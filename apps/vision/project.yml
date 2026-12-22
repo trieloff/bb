@@ -1,0 +1,67 @@
+name: BBVision
+options:
+  deploymentTarget:
+    visionOS: "26.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/App.xcconfig
+  Release: Config/App.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    TARGETED_DEVICE_FAMILY: "7"
+targets:
+  BBVision:
+    type: application
+    platform: visionOS
+    sources:
+      - Sources
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID)
+        PRODUCT_NAME: BBVision
+        INFOPLIST_FILE: Config/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+  BBVisionTests:
+    type: bundle.unit-test
+    platform: visionOS
+    sources:
+      - Tests
+    dependencies:
+      - target: BBVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).tests
+        GENERATE_INFOPLIST_FILE: YES
+  # Taps through the app against a running bb; see README.md. Skipped without one.
+  BBVisionUITests:
+    type: bundle.ui-testing
+    platform: visionOS
+    sources:
+      - path: UITests
+        excludes: ["*.mjs"]
+    dependencies:
+      - target: BBVision
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).uitests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  BBVision:
+    build:
+      targets:
+        BBVision: all
+        BBVisionTests: [test]
+        BBVisionUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - BBVisionTests
+        - BBVisionUITests
+    archive:
+      config: Release

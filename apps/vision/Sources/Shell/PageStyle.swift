@@ -1,0 +1,93 @@
+import Foundation
+
+/// How a page is dressed for Apple Vision Pro before it draws.
+struct PageStyle: Equatable, Sendable {
+    /// Lets the window's glass show through the page.
+    var usesGlass: Bool
+
+    /// Runs before the page's own scripts. The defaults apply once: a choice
+    /// the person makes in bb's settings afterwards stays.
+    var script: String {
+        """
+        (function () {
+          try {
+            if (localStorage.getItem("bb.largeTouchTargets") === null)
+              localStorage.setItem("bb.largeTouchTargets", "true");
+            if (sessionStorage.getItem("bb.sidebar.open") === null)
+              sessionStorage.setItem("bb.sidebar.open", "false");
+          } catch (error) {}
+          var glass = document.createElement("style");
+          glass.id = "bb-vision-glass";
+          glass.media = "\(usesGlass ? "all" : "not all")";
+          glass.textContent = \(Self.quoted(Self.glass));
+          document.documentElement.appendChild(glass);
+        })();
+        """
+    }
+
+    var updateScript: String {
+        """
+        (function () {
+          var glass = document.getElementById("bb-vision-glass");
+          if (glass) glass.media = "\(usesGlass ? "all" : "not all")";
+        })();
+        """
+    }
+
+    /// Enlarges the page and lays it out again for the width that leaves.
+    /// WebKit's own pageZoom keeps the layout of a page that asks for the
+    /// device's width, as bb's does, so its right edge would leave the window.
+    static func scaleScript(_ scale: Double) -> String {
+        """
+        (function () {
+          var viewport = document.querySelector('meta[name="viewport"]');
+          if (!viewport) return;
+          if (!viewport.dataset.bbVision) viewport.dataset.bbVision = viewport.content;
+          var original = viewport.dataset.bbVision;
+          var kept = original.split(",").filter(function (part) {
+            return !/^\\s*(width|(initial|minimum|maximum)-scale|user-scalable)\\s*=/.test(part);
+          });
+          var scale = \(scale);
+          viewport.content = scale === 1 ? original : kept.concat([
+            "initial-scale=" + scale, "minimum-scale=" + scale, "maximum-scale=" + scale,
+            "user-scalable=no",
+          ]).join(",");
+        })();
+        """
+    }
+
+    /// Clears the few surfaces that paint the page's backdrop, over a tint that
+    /// keeps text readable in a bright room. They're named rather than changing
+    /// --background, which dialogs, sticky headers and icons need opaque; a
+    /// server whose web app names them differently stays opaque there. Text and
+    /// lines are lightened because bb's dark theme picks them for a near-black
+    /// page. Narrow windows, where the page slides over its sidebar, and light
+    /// themes stay opaque.
+    private static let glass = """
+        @media (min-width: 768px) {
+          html.dark {
+            --ink: oklch(0.97 0 0) !important;
+            --muted-foreground: oklch(0.88 0 0) !important;
+            --subtle-foreground: oklch(0.82 0 0) !important;
+            --readback-foreground: oklch(0.85 0 0) !important;
+            --border: color-mix(in oklab, white 24%, transparent) !important;
+            --border-hairline: color-mix(in oklab, white 24%, transparent) !important;
+            --border-seam: color-mix(in oklab, white 14%, transparent) !important;
+            --sidebar-border: color-mix(in oklab, white 14%, transparent) !important;
+            background: rgb(16 16 20 / 0.55) !important;
+          }
+          html.dark body,
+          html.dark .bg-sidebar,
+          html.dark main.bg-background,
+          html.dark main header.bg-surface-scrim,
+          html.dark main .relative.shrink-0.bg-background {
+            background-color: transparent !important;
+          }
+          html.dark main .bg-gradient-to-b.to-background { background-image: none !important; }
+        }
+        """
+
+    private static func quoted(_ text: String) -> String {
+        String(decoding: (try? JSONEncoder().encode(text)) ?? Data("\"\"".utf8), as: UTF8.self)
+    }
+}

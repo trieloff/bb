@@ -1,0 +1,10 @@
+// The identity this build ships under. Upstream's iPhone and iPad app is
+// app.getbb.mobile; a personal build needs a bundle identifier of its own.
+// Put your own values in Config/Local.xcconfig, which git ignores.
+BB_VISION_BUNDLE_ID = app.example.bbvision
+BB_VISION_DISPLAY_NAME = bb Vision
+DEVELOPMENT_TEAM =
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+
+#include? "Local.xcconfig"

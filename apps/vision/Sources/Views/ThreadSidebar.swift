@@ -1,0 +1,139 @@
+import SwiftUI
+
+/// The active server's threads as a native list: rows light up where the
+/// person looks, and any of them opens in a window of its own.
+struct ThreadSidebar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @Binding var selection: String?
+    @State private var search = ""
+    @State private var prompt: ThreadPrompt?
+
+    /// With the row's insets this makes 60 points, Apple's smallest
+    /// comfortable target for eyes.
+    static let rowHeight: CGFloat = 52
+
+    var body: some View {
+        List(selection: $selection) {
+            if !attention.isEmpty {
+                Section("Now") { rows(attention, showsProject: true) }
+            }
+            if !pinned.isEmpty {
+                Section("Pinned") { rows(pinned, showsProject: true) }
+            }
+            ForEach(remaining) { project in
+                Section(project.name) { rows(project.threads, showsProject: false) }
+            }
+        }
+        .listStyle(.sidebar)
+        .scrollInputBehavior(.enabled, for: .look)
+        .searchable(text: $search, prompt: "Search threads")
+        .refreshable { await model.board.refresh() }
+        .overlay { placeholder }
+        .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
+        .task { await model.board.watch() }
+    }
+
+    private func rows(_ threads: [ThreadSummary], showsProject: Bool) -> some View {
+        ForEach(threads) { thread in
+            ThreadRow(thread: thread, showsProject: showsProject) { openInWindow(thread) }
+                .tag(thread.id)
+                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 8))
+                .contextMenu {
+                    ThreadActionItems(
+                        thread: thread, link: link(to: thread),
+                        openInWindow: { openInWindow(thread) }, prompt: $prompt,
+                        onRemoval: { leave(thread) })
+                }
+        }
+    }
+
+    private func openInWindow(_ thread: ThreadSummary) {
+        guard let reference = reference(to: thread) else { return }
+        openWindow(id: WindowID.thread, value: reference)
+    }
+
+    /// The page doesn't stay on a thread archived or deleted from the list.
+    private func leave(_ thread: ThreadSummary) {
+        if selection == thread.id { model.requestedPath = "/" }
+    }
+
+    private func reference(to thread: ThreadSummary) -> ThreadReference? {
+        model.activeProfileID.map {
+            ThreadReference(profileID: $0, threadID: thread.id, projectID: thread.projectID)
+        }
+    }
+
+    private func link(to thread: ThreadSummary) -> URL? {
+        guard let server = model.activeProfile?.serverURL, let path = reference(to: thread)?.path
+        else { return nil }
+        return ServerAddress.pageURL(server: server, path: path)
+    }
+
+    // MARK: - Grouping
+
+    private func matches(_ thread: ThreadSummary) -> Bool {
+        search.isEmpty || thread.title.localizedStandardContains(search)
+            || thread.projectName.localizedStandardContains(search)
+    }
+
+    private var attention: [ThreadSummary] { model.board.live.filter(matches) }
+
+    private var pinned: [ThreadSummary] {
+        model.board.threads.filter { $0.isPinned && !$0.isLive && matches($0) }
+    }
+
+    private var remaining: [ProjectSummary] {
+        model.board.projects.compactMap { project in
+            let threads = project.threads.filter { !$0.isLive && !$0.isPinned && matches($0) }
+            return threads.isEmpty
+                ? nil : ProjectSummary(id: project.id, name: project.name, threads: threads)
+        }
+    }
+
+    @ViewBuilder
+    private var placeholder: some View {
+        if model.board.projects.isEmpty {
+            if let failure = model.board.failure {
+                ContentUnavailableView(
+                    "Couldn't load threads", systemImage: "wifi.exclamationmark",
+                    description: Text(failure))
+            } else if model.board.hasLoaded {
+                ContentUnavailableView(
+                    "No threads yet", systemImage: "bubble.left.and.text.bubble.right")
+            } else {
+                ProgressView()
+            }
+        } else if !search.isEmpty, attention.isEmpty, pinned.isEmpty, remaining.isEmpty {
+            ContentUnavailableView.search(text: search)
+        }
+    }
+}
+
+private struct ThreadRow: View {
+    let thread: ThreadSummary
+    let showsProject: Bool
+    let openInWindow: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            StateBadge(state: thread.state)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(thread.title).lineLimit(1)
+                if showsProject {
+                    Text("\(thread.state == .idle ? "" : thread.state.label + " · ")\(thread.projectName)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            Button("Open in its own window", systemImage: "macwindow.badge.plus", action: openInWindow)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .buttonBorderShape(.circle)
+                .help("Open in its own window")
+        }
+        .frame(minHeight: ThreadSidebar.rowHeight)
+    }
+}

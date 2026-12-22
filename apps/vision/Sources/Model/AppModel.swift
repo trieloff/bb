@@ -1,0 +1,200 @@
+import Foundation
+import Observation
+import UIKit
+import WebKit
+
+/// What every window shares: the known servers, the active one, its sign-in
+/// and its threads.
+@MainActor
+@Observable
+final class AppModel {
+    private(set) var profiles: [ServerProfile] = []
+    private(set) var activeProfileID: String?
+    let board = ThreadBoard()
+
+    /// A page the main window should show next, asked for from elsewhere.
+    var requestedPath: String?
+    /// A pairing link waiting for the person to confirm it.
+    var offeredPairing: ConnectPairing?
+    var isShowingServers = false
+
+    @ObservationIgnored private var sessions: [String: ServerSession] = [:]
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let credentials: CredentialStore
+    @ObservationIgnored let client: ConnectClient
+
+    private static let profilesKey = "servers"
+    private static let activeKey = "activeServer"
+
+    init(
+        defaults: UserDefaults = .standard, credentials: CredentialStore = CredentialStore(),
+        client: ConnectClient = ConnectClient()
+    ) {
+        self.defaults = defaults
+        self.credentials = credentials
+        self.client = client
+        if let data = defaults.data(forKey: Self.profilesKey),
+            let stored = try? JSONDecoder().decode([ServerProfile].self, from: data)
+        {
+            profiles = stored
+        }
+        let stored = defaults.string(forKey: Self.activeKey)
+        activeProfileID = profiles.first { $0.id == stored }?.id ?? profiles.first?.id
+        board.attach(activeProfile.map(session(for:)))
+    }
+
+    var activeProfile: ServerProfile? { profile(activeProfileID) }
+
+    func profile(_ id: String?) -> ServerProfile? { profiles.first { $0.id == id } }
+
+    func session(for profile: ServerProfile) -> ServerSession {
+        if let session = sessions[profile.id], session.profile.serverURL == profile.serverURL {
+            return session
+        }
+        let session = ServerSession(profile: profile, credentials: credentials, client: client)
+        sessions[profile.id] = session
+        return session
+    }
+
+    func activate(_ id: String) {
+        guard id != activeProfileID, let profile = profile(id) else { return }
+        activeProfileID = id
+        requestedPath = nil
+        save()
+        board.attach(session(for: profile))
+    }
+
+    // MARK: - Adding and removing servers
+
+    func addDirect(url: URL, label: String) async throws {
+        try await Self.checkServer(url)
+        let profile = ServerProfile(
+            id: existing(url)?.id ?? UUID().uuidString,
+            label: label.isEmpty ? (url.host() ?? url.absoluteString) : label,
+            serverURL: url, mode: .direct)
+        add(profile)
+    }
+
+    func pair(_ pairing: ConnectPairing, label: String) async throws {
+        let redeemed = try await client.redeem(
+            pairing, deviceName: "bb Vision on \(UIDevice.current.name)")
+        try addConnected(
+            url: redeemed.serverURL, label: label.isEmpty ? redeemed.handle : label,
+            credential: redeemed.credential)
+    }
+
+    /// Other servers on the same bb connect account, which the paired
+    /// credential opens too.
+    func accountServers() async throws -> [ConnectClient.AccountServer] {
+        guard let profile = profiles.first(where: { $0.mode == .connect }),
+            let credential = credentials.read(profile.id)
+        else { return [] }
+        let known = Set(profiles.compactMap { ServerAddress.origin($0.serverURL) })
+        return try await client.accountServers(server: profile.serverURL, credential: credential)
+            .filter { server in ServerAddress.origin(server.url).map { !known.contains($0) } ?? false }
+    }
+
+    func add(_ server: ConnectClient.AccountServer) throws {
+        guard let base = ConnectPairing.connectBase(of: server.url),
+            let sibling = profiles.first(where: {
+                $0.mode == .connect && ConnectPairing.connectBase(of: $0.serverURL) == base
+            }),
+            let credential = credentials.read(sibling.id)
+        else { throw ConnectClient.Failure.unauthorized }
+        try addConnected(
+            url: server.url, label: server.name.isEmpty ? server.handle : server.name,
+            credential: credential)
+    }
+
+    private func addConnected(url: URL, label: String, credential: String) throws {
+        let profile = ServerProfile(
+            id: existing(url)?.id ?? UUID().uuidString, label: label, serverURL: url, mode: .connect)
+        try credentials.write(credential, for: profile.id)
+        add(profile)
+    }
+
+    private func existing(_ url: URL) -> ServerProfile? {
+        profiles.first { ServerAddress.origin($0.serverURL) == ServerAddress.origin(url)
+            && $0.serverURL.path() == url.path() }
+    }
+
+    private func add(_ profile: ServerProfile) {
+        sessions.removeValue(forKey: profile.id)?.stop()
+        if let index = profiles.firstIndex(where: { $0.id == profile.id }) {
+            profiles[index] = profile
+        } else {
+            profiles.append(profile)
+        }
+        activeProfileID = profile.id
+        requestedPath = nil
+        save()
+        board.attach(session(for: profile))
+    }
+
+    func remove(_ profile: ServerProfile) {
+        sessions.removeValue(forKey: profile.id)?.stop()
+        credentials.remove(profile.id)
+        profiles.removeAll { $0.id == profile.id }
+        if activeProfileID == profile.id { activeProfileID = profiles.first?.id }
+        save()
+        board.attach(activeProfile.map(session(for:)))
+        guard let host = profile.serverURL.host() else { return }
+        Task {
+            let store = WKWebsiteDataStore.default()
+            let types = WKWebsiteDataStore.allWebsiteDataTypes()
+            let records = await store.dataRecords(ofTypes: types).filter {
+                $0.displayName == host
+            }
+            await store.removeData(ofTypes: types, for: records)
+            for cookie in await store.httpCookieStore.allCookies() where cookie.domain == host {
+                await store.httpCookieStore.deleteCookie(cookie)
+            }
+        }
+    }
+
+    private func save() {
+        defaults.set(try? JSONEncoder().encode(profiles), forKey: Self.profilesKey)
+        defaults.set(activeProfileID, forKey: Self.activeKey)
+    }
+
+    /// Whether a bb server answers at the address, before it's saved.
+    private static func checkServer(_ url: URL) async throws {
+        struct Health: Decodable { let ok: Bool }
+        var request = URLRequest(url: url.appending(path: "health"))
+        request.timeoutInterval = 8
+        let data: Data
+        do {
+            data = try await URLSession.shared.data(for: request).0
+        } catch {
+            throw ServerAddress.Problem(
+                message: "Could not reach the server: \(error.localizedDescription)")
+        }
+        guard (try? JSONDecoder().decode(Health.self, from: data))?.ok == true else {
+            throw ServerAddress.Problem(message: "That address answered, but it isn't a bb server.")
+        }
+    }
+
+    // MARK: - Links
+
+    enum Link: Equatable {
+        case pair(ConnectPairing?)
+        case agents
+        case thread(path: String)
+        case page(path: String)
+    }
+
+    /// Reads a `bbvision://` link: `pair?code=…`, `agents`, `window/` and a
+    /// thread's path for a window of its own, or a page's path.
+    static func link(_ url: URL) -> Link? {
+        guard url.scheme == "bbvision", let host = url.host() else { return nil }
+        switch host {
+        case "pair": return .pair(ConnectPairing.parse(url.absoluteString))
+        case "agents": return .agents
+        default: break
+        }
+        let query = url.query().map { "?\($0)" } ?? ""
+        let path = (host == "window" ? "" : "/" + host) + url.path() + query
+        guard ServerAddress.isAppPath(path) else { return nil }
+        return host == "window" ? .thread(path: path) : .page(path: path)
+    }
+}

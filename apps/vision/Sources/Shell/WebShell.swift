@@ -1,0 +1,533 @@
+import Observation
+import UIKit
+import WebKit
+
+/// One window's web page: a server's web app, and the native side of its bridge.
+@MainActor
+@Observable
+final class WebShell: NSObject {
+    enum Phase: Equatable {
+        case connecting
+        case loading
+        case ready
+        case needsPairing
+        case failed(String)
+    }
+
+    let profile: ServerProfile
+    private(set) var phase: Phase = .connecting
+    private(set) var path: String
+    private(set) var title = ""
+    private(set) var canGoBack = false
+
+    /// Opens a thread the page wants in a window of its own.
+    @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?
+
+    @ObservationIgnored let webView: WKWebView
+    @ObservationIgnored private let model: AppModel
+    @ObservationIgnored private let session: ServerSession
+    @ObservationIgnored private let voice = VoiceRecorder()
+    @ObservationIgnored private var style: PageStyle
+    @ObservationIgnored private var textScale: Double
+    /// Whether the page can go to a path without loading again.
+    @ObservationIgnored private var pageNavigates = false
+    /// Whether the server's web app has bb's larger touch targets. Without
+    /// them the whole page is enlarged instead.
+    @ObservationIgnored private var hasLargeTargets = true
+    @ObservationIgnored private var observation: NSKeyValueObservation?
+    @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
+    @ObservationIgnored private lazy var menus = PageMenuPresenter(webView: webView) {
+        [weak self] function, arguments in await self?.callMenus(function, arguments)
+    }
+
+    static let handlerName = "bbShell"
+    static let menuHandlerName = "bbMenus"
+    static let enlargedPageScale = 1.25
+
+    init(
+        profile: ServerProfile, path: String, model: AppModel, style: PageStyle, textScale: Double
+    ) {
+        self.profile = profile
+        self.path = path
+        self.model = model
+        self.style = style
+        self.textScale = textScale
+        session = model.session(for: profile)
+
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.applicationNameForUserAgent = "bbVision/\(Self.appVersion)"
+        webView = WKWebView(
+            frame: CGRect(x: 0, y: 0, width: 1000, height: 800), configuration: configuration)
+        super.init()
+
+        webView.navigationDelegate = self
+        webView.uiDelegate = self
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+        webView.underPageBackgroundColor = .clear
+        webView.scrollView.bounces = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // The window is dark glass, so pages that follow the system match it.
+        webView.overrideUserInterfaceStyle = .dark
+        #if DEBUG
+            webView.isInspectable = true
+        #endif
+        for name in [Self.handlerName, Self.menuHandlerName] {
+            webView.configuration.userContentController.add(MessageRelay(shell: self), name: name)
+        }
+        observation = webView.observe(\.canGoBack) { [weak self] _, _ in
+            Task { @MainActor in
+                guard let self else { return }
+                self.canGoBack = self.webView.canGoBack
+            }
+        }
+        installScripts()
+    }
+
+    static var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.0"
+    }
+
+    var thread: ThreadReference? { ThreadReference(profileID: profile.id, path: path) }
+
+    // MARK: - Loading
+
+    func start() async {
+        phase = .connecting
+        await session.prepare()
+        switch session.state {
+        case .ready:
+            load(path)
+        case .needsPairing:
+            phase = .needsPairing
+        case .failed(let detail):
+            phase = .failed(detail)
+        case .idle, .connecting:
+            break
+        }
+    }
+
+    func reload() async { await start() }
+
+    private func load(_ path: String) {
+        guard let url = ServerAddress.pageURL(server: profile.serverURL, path: path) else { return }
+        self.path = path
+        phase = .loading
+        pageNavigates = false
+        voice.discard()
+        webView.load(URLRequest(url: url))
+    }
+
+    func open(_ path: String) {
+        guard ServerAddress.isAppPath(path) else { return }
+        guard path != self.path || phase != .ready else { return }
+        if phase == .ready, pageNavigates {
+            self.path = path
+            send(["type": "navigate", "path": path])
+        } else if phase == .connecting {
+            self.path = path
+        } else {
+            load(path)
+        }
+    }
+
+    func goBack() { webView.goBack() }
+
+    /// The window came back to the front.
+    func resume() async {
+        await session.prepare()
+        if session.state == .needsPairing {
+            phase = .needsPairing
+        } else if phase == .ready {
+            send(["type": "resume"])
+        }
+    }
+
+    // MARK: - Appearance
+
+    func apply(style: PageStyle, textScale: Double) {
+        self.textScale = textScale
+        applyZoom()
+        guard style != self.style else { return }
+        self.style = style
+        installScripts()
+        webView.evaluateJavaScript(style.updateScript)
+    }
+
+    private func applyZoom() {
+        webView.evaluateJavaScript(
+            PageStyle.scaleScript(textScale * (hasLargeTargets ? 1 : Self.enlargedPageScale)))
+    }
+
+    private func readLargeTargets() async {
+        let result = try? await webView.evaluateJavaScript(
+            "document.documentElement.dataset.touchTargets === 'large'"
+                + " || localStorage.getItem('bb.largeTouchTargets') === 'false'")
+        hasLargeTargets = result as? Bool ?? false
+        applyZoom()
+    }
+
+    private func installScripts() {
+        let controller = webView.configuration.userContentController
+        controller.removeAllUserScripts()
+        let handshake = BridgeHandshake(
+            profile: profile, profiles: model.profiles, appVersion: Self.appVersion)
+        guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
+            let script = try? handshake.script(bridge: bridge)
+        else {
+            assertionFailure("The app is missing its page scripts")
+            return
+        }
+        for source in [style.script, script, menus + "\ninstallMenus();"] {
+            controller.addUserScript(
+                WKUserScript(
+                    source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        }
+    }
+
+    private static func source(_ name: String) -> String? {
+        Bundle.main.url(forResource: name, withExtension: "js")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    }
+
+    // MARK: - Bridge
+
+    func sendServers() {
+        installScripts()
+        guard
+            let data = try? JSONEncoder().encode(
+                BridgeHandshake.servers(model.profiles, active: profile.id)),
+            let servers = try? JSONSerialization.jsonObject(with: data)
+        else { return }
+        send(["type": "servers", "servers": servers])
+    }
+
+    private func send(_ event: [String: Any]) {
+        webView.callAsyncJavaScript(
+            "window.bb?.native?.__receive?.(event)", arguments: ["event": event], in: nil,
+            in: .page)
+    }
+
+    private func callMenus(_ function: String, _ arguments: [Any]) async -> Any? {
+        try? await webView.callAsyncJavaScript(
+            "return await window.__bbVisionMenus?.[name](...values)",
+            arguments: ["name": function, "values": arguments], in: nil, contentWorld: .page)
+    }
+
+    private func respond(_ id: String, _ result: Any = NSNull()) {
+        send(["type": "response", "id": id, "response": ["ok": true, "result": result]])
+    }
+
+    private func fail(_ id: String, _ error: String) {
+        send(["type": "response", "id": id, "response": ["ok": false, "error": error]])
+    }
+
+    fileprivate func receive(_ message: WKScriptMessage) {
+        guard message.frameInfo.isMainFrame, let url = message.frameInfo.request.url,
+            ServerAddress.origin(url) == ServerAddress.origin(profile.serverURL),
+            let json = message.body as? String
+        else { return }
+        if message.name == Self.menuHandlerName {
+            if let parsed = PageMenuMessage(json: json) {
+                menus.receive(parsed, scale: webView.scrollView.zoomScale)
+            }
+            return
+        }
+        guard let parsed = BridgeMessage(json: json) else { return }
+        switch parsed {
+        case .ready(let path):
+            self.path = path
+            phase = .ready
+            Task { await readLargeTargets() }
+        case .title(let title, let path):
+            self.title = title
+            self.path = path
+        case .capabilities(let capabilities):
+            pageNavigates = capabilities.contains("navigate")
+        case .openExternal(let url):
+            UIApplication.shared.open(url)
+        case .openNative:
+            model.isShowingServers = true
+        case .switchServer(let id):
+            model.activate(id)
+        case .request(let id, let request):
+            Task { await answer(id, request) }
+        }
+    }
+
+    private func answer(_ id: String, _ request: BridgeMessage.Request) async {
+        switch request {
+        case .voice(let action):
+            guard profile.serverURL.scheme == "https" else {
+                fail(id, "Voice recording isn't available on this page")
+                return
+            }
+            do {
+                switch action {
+                case .start:
+                    try await voice.start { [weak self] level in
+                        self?.send(["type": "voice-level", "level": level])
+                    }
+                    respond(id)
+                case .stop:
+                    respond(id, try voice.stop())
+                case .discard:
+                    voice.discard()
+                    respond(id)
+                }
+            } catch {
+                fail(id, error.localizedDescription)
+            }
+        case .openApplication(let url):
+            if await UIApplication.shared.open(url) {
+                respond(id)
+            } else {
+                fail(id, "No app on this device opens that link.")
+            }
+        case .share(let title, let text, let url):
+            var items: [Any] = []
+            if let text, !text.isEmpty { items.append(text) }
+            if let url { items.append(url) }
+            let shared = await share(items, title: title)
+            respond(id, ["shared": shared])
+        case .renewSession:
+            guard profile.mode == .connect else {
+                respond(id, ["renewed": false])
+                return
+            }
+            await session.prepare(force: true)
+            if session.state == .needsPairing { phase = .needsPairing }
+            respond(id, ["renewed": session.state == .ready])
+        case .unsupported(let kind):
+            fail(id, "This app doesn't support \(kind).")
+        }
+    }
+
+    // MARK: - Presenting
+
+    private func present(_ controller: UIViewController) -> Bool {
+        guard var presenter = webView.window?.rootViewController else { return false }
+        while let next = presenter.presentedViewController { presenter = next }
+        controller.popoverPresentationController?.sourceView = webView
+        controller.popoverPresentationController?.sourceRect = CGRect(
+            x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
+        presenter.present(controller, animated: true)
+        return true
+    }
+
+    private func share(_ items: [Any], title: String?) async -> Bool {
+        guard !items.isEmpty else { return false }
+        return await withCheckedContinuation { continuation in
+            let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+            sheet.title = title
+            sheet.completionWithItemsHandler = { _, completed, _, _ in
+                continuation.resume(returning: completed)
+            }
+            if !present(sheet) {
+                sheet.completionWithItemsHandler = nil
+                continuation.resume(returning: false)
+            }
+        }
+    }
+
+    /// Passes a page's messages on without keeping its shell alive, which
+    /// WebKit's strong reference to a handler would.
+    private final class MessageRelay: NSObject, WKScriptMessageHandler {
+        weak var shell: WebShell?
+        init(shell: WebShell) { self.shell = shell }
+        func userContentController(
+            _ controller: WKUserContentController, didReceive message: WKScriptMessage
+        ) {
+            shell?.receive(message)
+        }
+    }
+}
+
+// MARK: - Navigation
+
+extension WebShell: WKNavigationDelegate {
+    func webView(
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
+        if action.shouldPerformDownload { return .download }
+        // Frames inside the page hold plugin views and previews of their own.
+        if let target = action.targetFrame, !target.isMainFrame {
+            return ["http", "https", "about", "blob", "data"].contains(url.scheme ?? "")
+                ? .allow : .cancel
+        }
+        if action.targetFrame == nil { return .allow }
+        if ServerAddress.isPage(url, of: profile.serverURL) { return .allow }
+        openOutside(url)
+        return .cancel
+    }
+
+    func webView(
+        _ webView: WKWebView, decidePolicyFor response: WKNavigationResponse
+    ) async -> WKNavigationResponsePolicy {
+        guard response.isForMainFrame else { return .allow }
+        if let http = response.response as? HTTPURLResponse {
+            if http.statusCode >= 500 {
+                phase = .failed("The server answered HTTP \(http.statusCode).")
+                return .cancel
+            }
+            let disposition = http.value(forHTTPHeaderField: "content-disposition") ?? ""
+            if disposition.lowercased().hasPrefix("attachment") { return .download }
+        }
+        return response.canShowMIMEType ? .allow : .download
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        // A server too old to report itself ready still shows its page.
+        if phase == .loading {
+            phase = .ready
+            Task { await readLargeTargets() }
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
+        withError error: any Error
+    ) {
+        report(error)
+    }
+
+    func webView(
+        _ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error
+    ) {
+        report(error)
+    }
+
+    private func report(_ error: any Error) {
+        let error = error as NSError
+        let isInterruption = error.domain == "WebKitErrorDomain" && error.code == 102
+        if isInterruption || (error.domain == NSURLErrorDomain && error.code == NSURLErrorCancelled) {
+            return
+        }
+        phase = .failed(error.localizedDescription)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        voice.discard()
+        Task { await start() }
+    }
+
+    func webView(
+        _ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload
+    ) {
+        download.delegate = self
+    }
+
+    func webView(
+        _ webView: WKWebView, navigationResponse: WKNavigationResponse,
+        didBecome download: WKDownload
+    ) {
+        download.delegate = self
+    }
+
+    private func openOutside(_ url: URL) {
+        guard ["http", "https", "mailto"].contains(url.scheme ?? "") else { return }
+        UIApplication.shared.open(url)
+    }
+}
+
+// MARK: - Downloads
+
+extension WebShell: WKDownloadDelegate {
+    func download(
+        _ download: WKDownload, decideDestinationUsing response: URLResponse,
+        suggestedFilename: String
+    ) async -> URL? {
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "download-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = (suggestedFilename as NSString).lastPathComponent
+        let file = folder.appending(path: name.isEmpty || name == ".." ? "download" : name)
+        downloads[ObjectIdentifier(download)] = file
+        return file
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let file = downloads.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        Task {
+            _ = await share([file], title: file.lastPathComponent)
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        }
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) {
+        if let file = downloads.removeValue(forKey: ObjectIdentifier(download)) {
+            try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+        }
+        let alert = UIAlertController(
+            title: "Couldn't save the file", message: error.localizedDescription,
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        _ = present(alert)
+    }
+}
+
+// MARK: - Windows, dialogs and capture
+
+extension WebShell: WKUIDelegate {
+    func webView(
+        _ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+        for action: WKNavigationAction, windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        guard let url = action.request.url else { return nil }
+        guard let path = ServerAddress.pagePath(url, of: profile.serverURL) else {
+            openOutside(url)
+            return nil
+        }
+        if let thread = ThreadReference(profileID: profile.id, path: path), let onOpenThread {
+            onOpenThread(thread)
+        } else if path.hasPrefix("/api/") {
+            Task { await webView.startDownload(using: action.request).delegate = self }
+        } else {
+            open(path)
+        }
+        return nil
+    }
+
+    func webView(
+        _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
+        guard frame.isMainFrame, origin.host == profile.serverURL.host() else { return .deny }
+        return .grant
+    }
+
+    func webView(
+        _ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo
+    ) async {
+        await withCheckedContinuation { continuation in
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(
+                UIAlertAction(title: "OK", style: .default) { _ in continuation.resume() })
+            if !present(alert) { continuation.resume() }
+        }
+    }
+
+    func webView(
+        _ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+        initiatedByFrame frame: WKFrameInfo
+    ) async -> Bool {
+        await withCheckedContinuation { continuation in
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(
+                UIAlertAction(title: "Cancel", style: .cancel) { _ in
+                    continuation.resume(returning: false)
+                })
+            alert.addAction(
+                UIAlertAction(title: "OK", style: .default) { _ in
+                    continuation.resume(returning: true)
+                })
+            if !present(alert) { continuation.resume(returning: false) }
+        }
+    }
+}
