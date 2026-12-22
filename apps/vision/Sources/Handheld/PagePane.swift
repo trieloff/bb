@@ -4,6 +4,8 @@ import SwiftUI
 struct PagePane: View {
     let shell: WebShell
     @Binding var selection: String?
+    /// Whether the list, which has the button too, shows beside the page.
+    let isBesideList: Bool
     let onCompose: () -> Void
 
     var body: some View {
@@ -20,24 +22,26 @@ struct PagePane: View {
 
     @ToolbarContentBuilder
     private var controls: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { ComposeButton(action: onCompose) }
+        if !isBesideList {
+            ToolbarItem(placement: .topBarTrailing) { ComposeButton(action: onCompose) }
+        }
         PageMenuItems(shell: shell)
     }
 }
 
 /// The bar over a page.
 ///
-/// Where the system lays bars down the side of the window, under the camera of
-/// an iPhone Duo, the page's controls go there. Elsewhere a bar would only take
-/// height from the page, whose own header has a button for the list. Without a
-/// page there is no such header, and the bar has the way back.
+/// Where it fits beside the camera of an iPhone Duo, down the side or across the
+/// top, the page's controls go there. Elsewhere a bar would only take height from
+/// the page, whose own header has a button for the list. Without a page there is
+/// no such header, and the bar has the way back.
 struct PageBar: ViewModifier {
-    @Environment(\.barsRunDownSide) private var barsRunDownSide
+    @Environment(\.barsJoinCamera) private var barsJoinCamera
     let shell: WebShell
 
     func body(content: Content) -> some View {
         content.toolbarVisibility(
-            barsRunDownSide || shell.phase != .ready ? .visible : .hidden, for: .navigationBar)
+            barsJoinCamera || shell.phase != .ready ? .visible : .hidden, for: .navigationBar)
     }
 }
 

@@ -17,13 +17,14 @@ struct Browser: View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
             ThreadSidebar(selection: selection)
                 .navigationTitle(model.activeProfile?.label ?? "bb")
-                .navigationSplitViewColumnWidth(min: 280, ideal: 320, max: 420)
                 .modifier(ListControls(shell: shell, onCompose: compose))
                 // The page has the same button in its own header.
                 .toolbar(removing: shell?.phase == .ready ? .sidebarToggle : nil)
         } detail: {
             if let shell {
-                PagePane(shell: shell, selection: selection, onCompose: compose)
+                PagePane(
+                    shell: shell, selection: selection,
+                    isBesideList: !isCompact && columns != .detailOnly, onCompose: compose)
             }
         }
         .navigationSplitViewStyle(.balanced)

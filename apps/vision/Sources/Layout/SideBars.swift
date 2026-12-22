@@ -4,10 +4,13 @@ extension EnvironmentValues {
     /// Whether the system lays bars down the side of the window, as it does
     /// under the camera of an iPhone Duo.
     @Entry var barsRunDownSide = false
+    /// Whether a bar fits in the room the camera takes anyway: down the side,
+    /// or across the top of an open iPhone Duo held upright.
+    @Entry var barsJoinCamera = false
 }
 
 extension View {
-    /// Tells the views in it whether bars run down the side.
+    /// Tells the views in it where the system lays bars.
     func readsBarDirection() -> some View { modifier(BarDirection()) }
 }
 
@@ -29,8 +32,28 @@ private struct BarDirection: ViewModifier {
     @available(iOS 27.1, *)
     private struct BarDirectionReader<Content: View>: View {
         @Environment(\.toolbarVerticalEdge) private var edge
+        @Environment(\.horizontalSizeClass) private var horizontal
+        @Environment(\.verticalSizeClass) private var vertical
+        @State private var isUpright = false
         let content: Content
 
-        var body: some View { content.environment(\.barsRunDownSide, edge != nil) }
+        var body: some View {
+            content
+                .environment(\.barsRunDownSide, edge != nil)
+                .environment(\.barsJoinCamera, edge != nil || (isOpenDuo && isUpright))
+                .onGeometryChange(for: Bool.self) { proxy in
+                    // The keyboard counts as a safe area, and turns nothing.
+                    let insets = proxy.safeAreaInsets
+                    return proxy.size.height + insets.top + insets.bottom > proxy.size.width
+                } action: {
+                    isUpright = $0
+                }
+        }
+
+        /// No other iPhone has room both ways.
+        private var isOpenDuo: Bool {
+            UIDevice.current.userInterfaceIdiom == .phone
+                && horizontal == .regular && vertical == .regular
+        }
     }
 #endif

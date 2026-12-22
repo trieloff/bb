@@ -57,13 +57,16 @@ Settings → Mobile, or `bb connect machine-code`.
 ### iPhone Duo
 
 - Closed, it's an iPhone, with the page's controls in the column under the
-  camera. Open, the list and the page show side by side.
+  camera. Open, the list and the page show side by side, and the controls stay
+  beside the camera, whichever way it's held.
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
   flat one. The keyboard opens over the threads, so the page stays in view.
 
 `Sources/Layout/Fold.swift` finds the fold. The simulator for it needs the iOS
 27.1 runtime Apple made for iPhone Duo; the ordinary one refuses the device.
+Device Hub folds it. Without a screen, `xcrun devicectl device appResize start
+--preferred-size 951x669` shows the app at the size of the open display.
 
 ## Links
 
