@@ -249,7 +249,7 @@ export function TopLevelSidebarSection({
               }
               className={cn(
                 !collapseControl.isCollapsed && SIDEBAR_HOVER_ACTIONS_CLASS,
-                "relative z-20 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none ring-sidebar-ring focus-visible:ring-2",
+                "relative z-20 inline-flex size-6 touch:large-targets:size-9 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none ring-sidebar-ring focus-visible:ring-2",
                 SIDEBAR_CONTROL_STATE_CLASS,
                 LIST_HOVER_TRANSITION,
                 labelEditor && "hidden",

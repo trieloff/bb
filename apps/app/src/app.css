@@ -47,6 +47,13 @@
       --bb-sidebar-control-size: 36px;
       --bb-sidebar-control-icon-size: 20px;
     }
+
+    :root[data-touch-targets="large"] {
+      --bb-app-chrome-row-height: 4rem;
+      --bb-chrome-control-gap: 0.75rem;
+      --bb-sidebar-control-size: 48px;
+      --bb-sidebar-control-icon-size: 24px;
+    }
   }
 
   [data-sidebar-header-slot]

@@ -96,6 +96,15 @@
         // which reads as a white flash on every cold load. useTheme.ts owns
         // the class afterwards and reconciles it with the same preference.
         if (darkTheme) document.documentElement.classList.add("dark");
+        // Same reason: lib/large-touch-targets.ts owns this attribute once the
+        // app runs. Setting it here keeps the first paint from resizing.
+        try {
+          if (localStorage.getItem("bb.largeTouchTargets") === "true")
+            document.documentElement.setAttribute(
+              "data-touch-targets",
+              "large",
+            );
+        } catch {}
       })();
     </script>
   </head>

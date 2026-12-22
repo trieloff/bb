@@ -22,7 +22,8 @@ export type SettingsSearchCondition =
   | "sourceCodeRenderers"
   | "threadHeaderTitles"
   | "threadRailOutlines"
-  | "threadLists";
+  | "threadLists"
+  | "touchInput";
 
 interface SettingsSearchSetting {
   keywords: readonly string[];
@@ -156,6 +157,11 @@ export const SETTINGS_SEARCH_INDEX: Record<
       },
       { title: "Favicon color", keywords: ["icon", "tab"] },
       { title: "Fade inactive splits", keywords: ["dim", "panes", "focus"] },
+      {
+        title: "Larger touch targets",
+        keywords: ["vision pro", "size", "buttons", "spacing", "accessibility"],
+        when: "touchInput",
+      },
       {
         title: "Navigation",
         keywords: ["sidebar", "rail", "top list", "layout", "labels", "plugin"],

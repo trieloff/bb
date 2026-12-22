@@ -304,7 +304,10 @@ export function PluginSidebarFooterItems({
         ) : null,
       )}
       <SidebarMenuItem className="min-w-8 flex-1 touch:min-w-9">
-        <SidebarMenu ref={menuRef} className="flex-row items-center gap-1">
+        <SidebarMenu
+          ref={menuRef}
+          className="flex-row items-center gap-1 touch:large-targets:gap-2.25"
+        >
           {visible.map((item) => {
             const builtin =
               item.kind === "builtin"

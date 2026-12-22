@@ -129,6 +129,8 @@ import {
   useAppCommandShortcut,
 } from "@/components/commands/AppCommandProvider";
 import { useIsCompactViewport } from "@bb/shared-ui/hooks/use-compact-viewport";
+import { useTouchInput } from "@bb/shared-ui/hooks/use-pointer-coarse";
+import { largeTouchTargetsAtom } from "@/lib/large-touch-targets";
 import { useMobileVisualViewportHeight } from "./useMobileVisualViewportHeight";
 import { isIOSWebKit } from "@/lib/ios-webkit";
 import { wsManager } from "@/lib/ws";
@@ -148,6 +150,7 @@ const SettingsPageTitlePublisher = lazy(
 const SIDEBAR_WIDTH_KEY = "bb.sidebar.width";
 const SIDEBAR_OPEN_KEY = "bb.sidebar.open";
 const SIDEBAR_MIN_WIDTH = 240;
+const LARGE_TARGETS_SIDEBAR_MIN_WIDTH = 360;
 const SIDEBAR_MAX_WIDTH = 460;
 const SIDEBAR_DEFAULT_WIDTH = 320;
 
@@ -204,6 +207,15 @@ interface SidebarStateBridgeProps {
   children: ReactNode;
 }
 
+/** "New thread" and the history buttons do not fit side by side below this. */
+function useSidebarMinWidth(): number {
+  const largeTouchTargets = useAtomValue(largeTouchTargetsAtom);
+  const isTouchInput = useTouchInput();
+  return largeTouchTargets && isTouchInput
+    ? LARGE_TARGETS_SIDEBAR_MIN_WIDTH
+    : SIDEBAR_MIN_WIDTH;
+}
+
 type SidebarResizeStartEvent = ReactPointerEvent<HTMLDivElement>;
 type SidebarOpenChangeHandler = (open: boolean) => void;
 
@@ -215,6 +227,7 @@ function SidebarStateBridge({
   const hasRail = useSidebarNavigationPlacement() === "rail";
   const sidebarWidth = useAtomValue(sidebarWidthAtom);
   const sidebarLiveWidth = useAtomValue(sidebarLiveWidthAtom);
+  const sidebarMinWidth = useSidebarMinWidth();
   const handleOpenChange = useCallback<SidebarOpenChangeHandler>(
     (nextOpen) => {
       setOpen(nextOpen);
@@ -228,7 +241,7 @@ function SidebarStateBridge({
   });
   return (
     <SidebarProvider
-      width={`${sidebarLiveWidth ?? sidebarWidth}px`}
+      width={`${Math.max(sidebarMinWidth, sidebarLiveWidth ?? sidebarWidth)}px`}
       collapsedRailWidth={
         hasRail ? NAV_RAIL_COLLAPSED_SIDEBAR_WIDTH : undefined
       }
@@ -754,6 +767,7 @@ function AppLayoutContent({ children }: AppLayoutProps) {
     [],
   );
 
+  const sidebarMinWidth = useSidebarMinWidth();
   const handleResizeStart = useCallback(
     (event: SidebarResizeStartEvent) => {
       if (event.button !== 0 || !event.isPrimary) return;
@@ -764,11 +778,14 @@ function AppLayoutContent({ children }: AppLayoutProps) {
       };
       setIsSidebarResizing(true);
       startXRef.current = event.clientX;
-      startWidthRef.current = store.get(sidebarWidthAtom);
+      startWidthRef.current = Math.max(
+        sidebarMinWidth,
+        store.get(sidebarWidthAtom),
+      );
       liveWidthRef.current = startWidthRef.current;
       document.body.classList.add("sidebar-resizing");
     },
-    [store],
+    [sidebarMinWidth, store],
   );
 
   const endSidebarResize = useCallback(

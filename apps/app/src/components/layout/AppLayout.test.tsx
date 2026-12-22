@@ -11,6 +11,7 @@ import {
 import { makeThreadListEntry } from "@bb/test-helpers/domain-fixtures";
 import { buildBridgeInjectionScript } from "@bb/mobile-bridge";
 import { defaultAppSettings } from "@bb/domain";
+import { TOUCH_INPUT_QUERY } from "@bb/shared-ui/hooks/use-pointer-coarse";
 import { Popover, PopoverContent, PopoverTrigger } from "@bb/shared-ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@bb/shared-ui/tooltip";
 import { createPortal } from "react-dom";
@@ -31,6 +32,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppCommandProvider } from "@/components/commands/AppCommandProvider";
 import { AppLayout } from "./AppLayout";
 import { setCompactSecondaryPanelPresentation } from "@/components/ui/secondary-panel-shelf-visibility";
+import { LARGE_TOUCH_TARGETS_STORAGE_KEY } from "@/lib/large-touch-targets";
 import { beginSplitDrag } from "@/lib/split-drag";
 
 import { createQueryClientTestHarness } from "@/test/queryClientTestHarness";
@@ -619,6 +621,26 @@ describe("AppLayout sidebar resize drag", () => {
     expect(widthVar(root)).toBe("");
     expect(window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)).toBe("360");
     expect(document.body.classList.contains("sidebar-resizing")).toBe(false);
+  });
+
+  it("keeps the sidebar wide enough for larger touch targets, on touch only", () => {
+    window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, "320");
+    window.localStorage.setItem(LARGE_TOUCH_TARGETS_STORAGE_KEY, "true");
+    const width = () =>
+      widthVar(document.querySelector('[data-sidebar="gap"]'));
+
+    renderLayout();
+    expect(width()).toBe("320px");
+    cleanup();
+
+    const matchMedia = window.matchMedia;
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => {
+      const list = matchMedia(query);
+      return query === TOUCH_INPUT_QUERY ? { ...list, matches: true } : list;
+    });
+    renderLayout();
+    expect(width()).toBe("360px");
+    expect(window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY)).toBe("320");
   });
 
   it("does not start a drag from a right-click or a second finger", () => {

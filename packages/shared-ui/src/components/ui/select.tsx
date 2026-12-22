@@ -5,7 +5,10 @@ import { cn } from "../../lib/utils";
 import { usePortalScopeProps } from "../../lib/portal-scope";
 import { CONTROL_HOVER_TRANSITION } from "./motion.js";
 import { Icon } from "../../components/ui/icon.js";
-import { COARSE_POINTER_CHECK_SLOT_CLASS } from "./coarse-pointer-sizing.js";
+import {
+  COARSE_POINTER_CHECK_SLOT_CLASS,
+  LARGE_TARGET_ROW_HEIGHT_CLASS,
+} from "./coarse-pointer-sizing.js";
 import {
   type ResponsiveOverlayContextValue,
   COMPACT_SHEET_CONTENT_STYLE,
@@ -36,12 +39,13 @@ interface CompactSelectContextValue {
 
 const CompactSelectContext =
   React.createContext<CompactSelectContextValue | null>(null);
-const SelectOverlayContext =
-  React.createContext<ResponsiveOverlayContextValue>({
+const SelectOverlayContext = React.createContext<ResponsiveOverlayContextValue>(
+  {
     isCompactViewport: false,
     open: false,
     onOpenChange: () => {},
-  });
+  },
+);
 const CompactSelectListContext = React.createContext(false);
 const CompactSelectGroupLabelContext = React.createContext<string | undefined>(
   undefined,
@@ -505,6 +509,7 @@ const SelectItem = React.forwardRef<
           onKeyDown={onKeyDown}
           className={cn(
             "relative flex w-full cursor-default select-none items-center rounded-sm py-1.5 pl-2 pr-8 text-sm outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+            LARGE_TARGET_ROW_HEIGHT_CLASS,
             className,
           )}
           {...props}
@@ -536,6 +541,7 @@ const SelectItem = React.forwardRef<
         tabIndex={disabled ? undefined : 0}
         className={cn(
           "relative flex w-full cursor-default select-none items-center rounded-sm py-2 pl-2 pr-8 text-sm outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+          LARGE_TARGET_ROW_HEIGHT_CLASS,
           className,
         )}
         {...props}

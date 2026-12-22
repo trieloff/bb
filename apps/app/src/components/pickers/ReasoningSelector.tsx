@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import type { ReasoningLevel } from "@bb/domain";
+import { LARGE_TARGET_ROW_HEIGHT_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
 import { Icon } from "@bb/shared-ui/icon";
 import { LIST_HOVER_TRANSITION } from "@bb/shared-ui/motion";
 import type { PickerOption } from "@bb/shared-ui/option-picker";
@@ -48,6 +49,7 @@ export function ReasoningRow({
         className={cn(
           "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-xs hover:bg-state-hover focus-visible:bg-state-hover focus-visible:outline-none disabled:opacity-50 touch:py-2.5 touch:text-sm",
           LIST_HOVER_TRANSITION,
+          LARGE_TARGET_ROW_HEIGHT_CLASS,
         )}
       >
         Reasoning
@@ -92,6 +94,7 @@ export function ReasoningPage({
           className={cn(
             "flex w-full items-center gap-1.5 rounded-sm px-2 py-1.5 text-xs font-medium hover:bg-state-hover focus-visible:bg-state-hover focus-visible:outline-none touch:py-2.5 touch:text-sm",
             LIST_HOVER_TRANSITION,
+            LARGE_TARGET_ROW_HEIGHT_CLASS,
           )}
         >
           <Icon name="ChevronLeft" className="size-3.5" aria-hidden />
@@ -127,6 +130,7 @@ export function ReasoningPage({
                 className={cn(
                   "h-auto min-w-0 justify-between gap-3 rounded-sm px-2 py-1.5 text-left text-xs font-normal shadow-none hover:bg-state-hover hover:text-foreground focus-visible:bg-state-hover focus-visible:ring-inset data-[state=on]:bg-state-active data-[state=on]:text-foreground touch:py-2.5 touch:text-sm",
                   LIST_HOVER_TRANSITION,
+                  LARGE_TARGET_ROW_HEIGHT_CLASS,
                 )}
               >
                 <span className="min-w-0 break-words">

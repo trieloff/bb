@@ -361,7 +361,7 @@ export function ThreadDetailHeader({
         ) : null}
       </div>
       <div
-        className="ml-1 flex items-center gap-0.5"
+        className="ml-1 flex items-center gap-0.5 touch:large-targets:gap-2.25"
         data-thread-header-pane-actions=""
       >
         <PaneMaximizeButton />

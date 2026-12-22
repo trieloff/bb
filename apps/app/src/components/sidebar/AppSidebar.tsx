@@ -288,7 +288,7 @@ export function AppSidebar({
     >
       <SidebarMenu
         className={cn(
-          "flex-row items-center gap-1",
+          "flex-row items-center gap-1 touch:large-targets:gap-2.25",
           isFooterCustomizing && "hidden",
         )}
       >

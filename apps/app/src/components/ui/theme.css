@@ -21,6 +21,13 @@
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 
 /*
+ * "Larger touch targets" in Settings. Stack it on touch, as in
+ * `touch:large-targets:gap-3`, for spacing that a bigger --spacing alone does
+ * not get to 60 pt.
+ */
+@custom-variant large-targets (:root[data-touch-targets="large"] &);
+
+/*
  * Blink cannot anchor a `:has()` that Tailwind nests inside `:is()`/`:where()`
  * with a universal subject (the shape it emits for `group-has-*` variants).
  * With that shape present, every DOM insertion or removal under the page
@@ -154,6 +161,20 @@
     --text-sm--line-height: 1.375rem;
     --text-base: 1rem;
     --text-base--line-height: 1.5rem;
+  }
+
+  /* "Larger touch targets" in Settings, for Apple Vision Pro. Apple asks for
+     60 pt per control there, counting the space around it. Every touch size is
+     a multiple of --spacing, so raising it takes a 36 pt control to 48 pt and
+     widens the gaps with it. Type keeps the touch scale above. */
+  :root[data-touch-targets="large"] {
+    --spacing: calc(1rem / 3);
+    --bb-sidebar-row-height-coarse: 3.75rem;
+  }
+
+  :root[data-touch-targets="large"] [data-sidebar-sticky-stack] {
+    --bb-sidebar-sticky-label-height: 3.125rem;
+    --bb-sidebar-sticky-label-gap: 0.75rem;
   }
 }
 

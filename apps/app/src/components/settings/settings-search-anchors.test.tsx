@@ -2,8 +2,9 @@
 /// <reference types="vitest/jsdom" />
 
 import { cleanup, render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { TOUCH_INPUT_QUERY } from "@bb/shared-ui/hooks/use-pointer-coarse";
 import { TooltipProvider } from "@bb/shared-ui/tooltip";
 import {
   resetPluginSlotStoreForTest,
@@ -71,6 +72,14 @@ function registerReplacementPlugin() {
   }
 }
 
+function mockTouchScreen() {
+  const matchMedia = window.matchMedia;
+  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query === TOUCH_INPUT_QUERY,
+  }));
+}
+
 function renderSection(section: SettingsNavSection) {
   render(
     <MemoryRouter
@@ -94,6 +103,7 @@ function missingAnchors(titles: readonly string[]): string[] {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.localStorage.clear();
   resetPluginSlotStoreForTest();
   jsdom.reconfigure({ url: LOCAL_URL });
@@ -105,6 +115,7 @@ describe("settings search index", () => {
     async (section) => {
       jsdom.reconfigure({ url: REMOTE_URL });
       registerReplacementPlugin();
+      mockTouchScreen();
       renderSection(section);
 
       const titles = SETTINGS_SEARCH_INDEX[section.id].settings.map(

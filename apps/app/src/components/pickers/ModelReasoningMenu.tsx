@@ -14,7 +14,10 @@ import {
   type ServiceTier,
 } from "@bb/domain";
 import { Icon, type IconName } from "@bb/shared-ui/icon";
-import { COARSE_POINTER_ICON_SIZE_SHRINK_CLASS } from "@bb/shared-ui/coarse-pointer-sizing";
+import {
+  COARSE_POINTER_ICON_SIZE_SHRINK_CLASS,
+  LARGE_TARGET_ROW_HEIGHT_CLASS,
+} from "@bb/shared-ui/coarse-pointer-sizing";
 import { Popover, PopoverAnchor, PopoverContent } from "@bb/shared-ui/popover";
 import { Switch } from "@bb/shared-ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@bb/shared-ui/toggle-group";
@@ -347,7 +350,10 @@ export function ModelReasoningMenu({
               <div className="shrink-0 border-t border-border" />
               <div className="shrink-0 p-1">
                 <div
-                  className="flex items-center justify-between gap-3 rounded-sm px-2 py-[0.3125rem] text-xs"
+                  className={cn(
+                    "flex items-center justify-between gap-3 rounded-sm px-2 py-[0.3125rem] text-xs",
+                    LARGE_TARGET_ROW_HEIGHT_CLASS,
+                  )}
                   title={singleServiceTier.description}
                 >
                   <span className="flex min-w-0 items-center gap-2">
@@ -402,6 +408,7 @@ export function ModelReasoningMenu({
                       className={cn(
                         "h-6 min-w-0 flex-auto shrink-0 whitespace-nowrap rounded-sm px-1 text-xs font-normal shadow-none hover:bg-state-hover hover:text-foreground data-[state=on]:bg-state-active data-[state=on]:text-foreground data-[state=on]:hover:bg-state-active",
                         "touch:h-9 touch:text-sm",
+                        LARGE_TARGET_ROW_HEIGHT_CLASS,
                         LIST_HOVER_TRANSITION,
                       )}
                     >
@@ -426,7 +433,10 @@ export function ModelReasoningMenu({
                   <div className="shrink-0 border-t border-border" />
                   <div className="shrink-0 p-1">
                     <div
-                      className="flex items-center justify-between gap-3 rounded-sm px-2 py-[0.3125rem] text-xs"
+                      className={cn(
+                        "flex items-center justify-between gap-3 rounded-sm px-2 py-[0.3125rem] text-xs",
+                        LARGE_TARGET_ROW_HEIGHT_CLASS,
+                      )}
                       title={section.description ?? undefined}
                     >
                       <span className="min-w-0 truncate">
@@ -481,6 +491,7 @@ export function ModelReasoningMenu({
                         className={cn(
                           "h-6 min-w-0 flex-auto shrink-0 whitespace-nowrap rounded-sm px-1 text-xs font-normal shadow-none hover:bg-state-hover hover:text-foreground data-[state=on]:bg-state-active data-[state=on]:text-foreground data-[state=on]:hover:bg-state-active",
                           "touch:h-9 touch:text-sm",
+                          LARGE_TARGET_ROW_HEIGHT_CLASS,
                           LIST_HOVER_TRANSITION,
                         )}
                       >
@@ -551,6 +562,7 @@ function MoreModelsToggleRow({
       aria-expanded={expanded}
       className={cn(
         "relative flex w-full cursor-default select-none items-center gap-1 rounded-sm px-2 text-xs text-muted-foreground outline-none hover:bg-state-hover hover:text-foreground",
+        LARGE_TARGET_ROW_HEIGHT_CLASS,
         LIST_HOVER_TRANSITION,
         MENU_ITEM_LAST_HOVERED_CLASS,
         MENU_ROW_FOCUS_VISIBLE_CLASS,
@@ -655,6 +667,7 @@ function MoreModelsSubmenu({
           }}
           className={cn(
             "relative flex w-full cursor-default select-none items-center gap-1 rounded-sm px-2 py-[0.3125rem] text-xs text-muted-foreground outline-none hover:bg-state-hover hover:text-foreground",
+            LARGE_TARGET_ROW_HEIGHT_CLASS,
             LIST_HOVER_TRANSITION,
             MENU_ITEM_LAST_HOVERED_CLASS,
             MENU_ROW_FOCUS_VISIBLE_CLASS,
@@ -773,6 +786,7 @@ function MenuRowButton({
       onClick={onClick}
       className={cn(
         "relative flex w-full cursor-default select-none items-center justify-between gap-3 rounded-sm px-2 text-xs outline-none hover:bg-state-hover hover:text-foreground",
+        LARGE_TARGET_ROW_HEIGHT_CLASS,
         LIST_HOVER_TRANSITION,
         MENU_ITEM_LAST_HOVERED_CLASS,
         MENU_ROW_FOCUS_VISIBLE_CLASS,
@@ -821,6 +835,7 @@ function MenuActionButton({
       onClick={onClick}
       className={cn(
         "relative flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 text-xs outline-none hover:bg-state-hover hover:text-foreground",
+        LARGE_TARGET_ROW_HEIGHT_CLASS,
         LIST_HOVER_TRANSITION,
         MENU_ITEM_LAST_HOVERED_CLASS,
         MENU_ROW_FOCUS_VISIBLE_CLASS,

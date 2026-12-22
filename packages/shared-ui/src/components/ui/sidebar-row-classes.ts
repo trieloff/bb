@@ -3,6 +3,7 @@ import {
   COARSE_POINTER_ROW_HEIGHT_CLASS,
   COARSE_POINTER_ROW_ACTION_SIZE_CLASS,
   COARSE_POINTER_CHILD_ICON_BUTTON_CLASS,
+  LARGE_TARGET_GAP_CLASS,
 } from "./coarse-pointer-sizing";
 import { cn } from "../../lib/utils";
 import { CONTEXT_SELECTION_SURFACE_CLASS } from "./context-selection";
@@ -44,12 +45,12 @@ const SIDEBAR_CONTROL_BUTTON_BASE_CLASS = `${SIDEBAR_CONTROL_STATE_CLASS} relati
 
 export const SIDEBAR_CONTROL_BUTTON_CLASS = `${COARSE_POINTER_ROW_ACTION_SIZE_CLASS} ${SIDEBAR_CONTROL_BUTTON_BASE_CLASS}`;
 
-export const SIDEBAR_CONTROL_PRIMARY_BUTTON_CLASS = `h-7 w-7 touch:h-9 touch:w-8 ${SIDEBAR_CONTROL_BUTTON_BASE_CLASS}`;
+export const SIDEBAR_CONTROL_PRIMARY_BUTTON_CLASS = `h-7 w-7 touch:h-9 touch:w-8 touch:large-targets:w-9 ${SIDEBAR_CONTROL_BUTTON_BASE_CLASS}`;
 
-export const SIDEBAR_CONTROL_PAIR_GAP_CLASS = `${SIDEBAR_HOVER_ACTIONS_GAP_CLASS} touch:gap-0`;
+export const SIDEBAR_CONTROL_PAIR_GAP_CLASS = `${SIDEBAR_HOVER_ACTIONS_GAP_CLASS} touch:gap-0 ${LARGE_TARGET_GAP_CLASS}`;
 
 export const SIDEBAR_CONTROL_PAIR_SIZE_CLASS =
-  "h-7 w-[3.625rem] touch:h-9 touch:w-[4.25rem]";
+  "h-7 w-[3.625rem] touch:h-9 touch:w-[4.25rem] touch:large-targets:w-[6.75rem]";
 
 export function getSidebarThreadRowPaddingLeft(depth: number): number {
   return (

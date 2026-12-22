@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { TOUCH_INPUT_QUERY } from "@bb/shared-ui/hooks/use-pointer-coarse";
+import { TOUCH_TARGETS_ATTRIBUTE } from "@/lib/large-touch-targets";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const themeCss = withoutComments(readFileSync(join(here, "theme.css"), "utf8"));
@@ -12,6 +13,10 @@ const appCss = withoutComments(
 
 function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//gu, "");
+}
+
+function withoutVariants(source: string): string {
+  return source.replace(/@custom-variant[^;]*;/gu, "");
 }
 
 interface MediaBlock {
@@ -67,6 +72,22 @@ describe("touch sizing follows the input, not the width", () => {
       );
     expect(tied).toEqual([]);
   });
+
+  it.each([
+    ["theme.css", themeCss],
+    ["app.css", appCss],
+  ])(
+    "scales larger touch targets only on a touch screen in %s",
+    (_n, source) => {
+      const selector = `:root[${TOUCH_TARGETS_ATTRIBUTE}="large"]`;
+      const uses = (css: string) => css.split(selector).length - 1;
+      const usesOnTouch = mediaBlocks(source)
+        .filter((block) => block.prelude === TOUCH_INPUT_QUERY)
+        .reduce((total, block) => total + uses(block.body), 0);
+      expect(usesOnTouch).toBeGreaterThan(0);
+      expect(uses(withoutVariants(source))).toBe(usesOnTouch);
+    },
+  );
 
   it("gives Tailwind and JavaScript the same definition of a touch screen", () => {
     expect(themeCss).toContain(

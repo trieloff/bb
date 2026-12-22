@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTouchInput } from "@bb/shared-ui/hooks/use-pointer-coarse";
 import { useSystemConfig } from "@/hooks/queries/system-queries";
 import { useCliCommandStatus } from "@/hooks/queries/system-settings-queries";
 import { useLocalHostDaemonAccess } from "@/hooks/useHostDaemon";
@@ -10,6 +11,7 @@ import type { SettingsSearchCondition } from "./settings-search";
 
 export function useSettingsSearchConditions(): ReadonlySet<SettingsSearchCondition> {
   const pluginChoices = usePluginChoices();
+  const isTouchInput = useTouchInput();
   const choiceLabels = new Set(
     pluginChoices.slots.map((choice) => choice.label),
   );
@@ -60,6 +62,7 @@ export function useSettingsSearchConditions(): ReadonlySet<SettingsSearchConditi
       ["threadHeaderTitles", hasThreadHeaderTitles],
       ["threadRailOutlines", hasThreadRailOutlines],
       ["threadLists", hasThreadLists],
+      ["touchInput", isTouchInput],
     ];
     return new Set(
       conditions.flatMap(([condition, met]) => (met ? [condition] : [])),
@@ -78,6 +81,7 @@ export function useSettingsSearchConditions(): ReadonlySet<SettingsSearchConditi
     hasThreadHeaderTitles,
     hasThreadRailOutlines,
     hasThreadLists,
+    isTouchInput,
     performanceDiagnosticsAvailable,
     pluginUpdatesEnabled,
     rewritesLocalhostLinks,

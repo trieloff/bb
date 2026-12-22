@@ -57,6 +57,7 @@ import {
   FileOpenerChoicesSection,
   PluginSlotChoiceRows,
 } from "@/components/settings/PluginChoiceSettings";
+import { LargeTouchTargetsSetting } from "@/components/settings/LargeTouchTargetsSetting";
 import { SplitDimmingSetting } from "@/components/settings/SplitDimmingSetting";
 import { useSettingsNavState } from "@/components/settings/settings-nav";
 import {
@@ -865,6 +866,7 @@ export function AppearanceSettingsSection({
       <SettingsSection title="Interface">
         <div className="space-y-5">
           <SplitDimmingSetting />
+          <LargeTouchTargetsSetting />
           <PluginSlotChoiceRows />
           <SidebarFooterSettings />
         </div>

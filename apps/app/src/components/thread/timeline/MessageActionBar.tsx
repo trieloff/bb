@@ -194,7 +194,7 @@ const MENU_CONTENT_WIDTH_CLASS = "max-w-[min(16rem,calc(100vw-1rem))]";
 const ACTION_ROW_POSITION_CLASS =
   "absolute top-0 flex w-max items-center gap-2 data-[menu-open]:[&_button]:opacity-100 data-[menu-open]:[&_[data-message-action-metadata]]:opacity-100";
 const ACTION_ROW_CLASS =
-  "flex max-w-full items-center gap-2 overflow-hidden touch:-m-1.5 touch:gap-3 touch:p-1.5";
+  "flex max-w-full items-center gap-2 overflow-hidden touch:-m-1.5 touch:gap-3 touch:p-1.5 touch:large-targets:gap-4.25";
 
 export const BUBBLE_ALIGN_INSET_CLASS = "pr-[13px] touch:pr-[11px]";
 const BUBBLE_ALIGN_OFFSET_CLASS = "right-[13px] touch:right-[11px]";

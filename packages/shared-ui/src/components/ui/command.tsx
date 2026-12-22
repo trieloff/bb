@@ -1,7 +1,10 @@
 import * as React from "react";
 import { type DialogProps } from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive } from "cmdk";
-import { COARSE_POINTER_TEXT_BASE_CLASS } from "./coarse-pointer-sizing";
+import {
+  COARSE_POINTER_TEXT_BASE_CLASS,
+  LARGE_TARGET_ROW_HEIGHT_CLASS,
+} from "./coarse-pointer-sizing";
 import { cn } from "../../lib/utils";
 import { Icon } from "./icon";
 import { Dialog, DialogContent } from "../../components/ui/dialog";
@@ -115,6 +118,7 @@ const CommandItem = React.forwardRef<
     ref={ref}
     className={cn(
       "relative flex cursor-default gap-2 select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none data-[disabled=true]:pointer-events-none data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground data-[disabled=true]:opacity-50 [&_[data-icon-root]]:pointer-events-none [&_[data-icon-root]]:size-4 [&_[data-icon-root]]:shrink-0",
+      LARGE_TARGET_ROW_HEIGHT_CLASS,
       className,
     )}
     {...props}

@@ -883,7 +883,7 @@ function MarkdownCodeBlock({
         <span className="font-mono text-xs uppercase text-muted-foreground">
           {language ?? ""}
         </span>
-        <div className="flex items-center gap-0.5 touch:gap-5">
+        <div className="flex items-center gap-0.5 touch:gap-5 touch:large-targets:gap-6.25">
           <TooltipProvider delayDuration={300}>
             <Tooltip>
               <TooltipTrigger asChild>

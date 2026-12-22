@@ -9,6 +9,7 @@ import { ApplicationUrlDialog } from "./components/ApplicationUrlDialog";
 import { AppToaster } from "./components/AppToaster";
 import { RouteNavigationProvider } from "./components/ui/app-route-anchor";
 import { initializePreferredTheme } from "./hooks/useTheme";
+import { initializeTouchTargets } from "./lib/large-touch-targets";
 import { initializeFavicon } from "./lib/favicon-color-preference";
 import { installForeignDomMutationGuard } from "./lib/foreign-dom-mutation-guard";
 import { installAppQueryClientBrowserEvents } from "./lib/query-client";
@@ -68,6 +69,7 @@ seedPluginShellSummaryFromAppShell(
 );
 
 initializePreferredTheme();
+initializeTouchTargets();
 applyCachedAppThemeCss();
 initializeFavicon();
 applyAppFrameGeometry(document.documentElement, getBbDesktopInfo());

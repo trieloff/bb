@@ -273,6 +273,7 @@ function ExpandableTimelineRowComponent({
       className="w-full"
       headerClassName={cn(
         timelineRowHeaderClassName(horizontalPadding),
+        expandable && "touch:large-targets:min-h-9",
         headerClassName,
       )}
       contentClassName={cn(horizontalPaddingClass, "pb-1 pt-0.5")}

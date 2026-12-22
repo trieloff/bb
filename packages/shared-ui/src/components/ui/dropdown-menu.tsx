@@ -4,7 +4,10 @@ import { Slot } from "@radix-ui/react-slot";
 
 import { cn } from "../../lib/utils";
 import { usePortalScopeProps } from "../../lib/portal-scope";
-import { COARSE_POINTER_CHECK_SLOT_CLASS } from "./coarse-pointer-sizing.js";
+import {
+  COARSE_POINTER_CHECK_SLOT_CLASS,
+  LARGE_TARGET_ROW_HEIGHT_CLASS,
+} from "./coarse-pointer-sizing.js";
 import {
   type ResponsiveOverlayContextValue,
   COMPACT_SHEET_CONTENT_STYLE,
@@ -292,6 +295,7 @@ const DropdownMenuItem = React.forwardRef<
           aria-checked={ariaChecked}
           className={cn(
             "relative flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-[0.3125rem] touch:py-2 text-left text-xs outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>[data-icon-root]]:size-4 [&>[data-icon-root]]:shrink-0",
+            LARGE_TARGET_ROW_HEIGHT_CLASS,
             inset && "pl-8",
             variant === "destructive" && MENU_ITEM_DESTRUCTIVE_TOUCH_CLASS,
             className,
@@ -322,6 +326,7 @@ const DropdownMenuItem = React.forwardRef<
         asChild={asChild}
         className={cn(
           "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-[0.3125rem] text-xs outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>[data-icon-root]]:size-4 [&>[data-icon-root]]:shrink-0",
+          LARGE_TARGET_ROW_HEIGHT_CLASS,
           LIST_HOVER_TRANSITION,
           variant === "destructive"
             ? MENU_ITEM_DESTRUCTIVE_STATE_CLASS
@@ -386,6 +391,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
           aria-disabled={disabled || undefined}
           className={cn(
             "relative flex w-full cursor-default select-none items-center rounded-sm py-[0.3125rem] touch:py-2 pl-2 pr-8 text-left text-xs outline-none transition-colors focus:bg-state-hover focus:text-foreground active:bg-state-active active:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+            LARGE_TARGET_ROW_HEIGHT_CLASS,
             className,
           )}
           data-disabled={disabled ? "" : undefined}
@@ -419,6 +425,7 @@ const DropdownMenuCheckboxItem = React.forwardRef<
         ref={ref}
         className={cn(
           "relative flex cursor-default select-none items-center rounded-sm py-[0.3125rem] pl-2 pr-8 text-xs outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+          LARGE_TARGET_ROW_HEIGHT_CLASS,
           LIST_HOVER_TRANSITION,
           MENU_ITEM_LAST_HOVERED_CLASS,
           className,
@@ -494,6 +501,7 @@ const DropdownMenuRadioItem = React.forwardRef<
         ref={ref}
         className={cn(
           "relative flex cursor-default select-none items-center rounded-sm py-[0.3125rem] pl-8 pr-2 text-xs outline-none focus:bg-state-hover focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+          LARGE_TARGET_ROW_HEIGHT_CLASS,
           LIST_HOVER_TRANSITION,
           MENU_ITEM_LAST_HOVERED_CLASS,
           className,

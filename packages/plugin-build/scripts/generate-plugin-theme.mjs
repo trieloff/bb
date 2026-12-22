@@ -102,7 +102,7 @@ function extractThemeBlocks(css) {
   return blocks;
 }
 
-const PLUGIN_CUSTOM_VARIANTS = ["touch"];
+const PLUGIN_CUSTOM_VARIANTS = ["touch", "large-targets"];
 
 function extractCustomVariants(css, names) {
   const source = css.replace(/\/\*[\s\S]*?\*\//g, "");
