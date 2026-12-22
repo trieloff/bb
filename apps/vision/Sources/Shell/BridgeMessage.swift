@@ -18,6 +18,7 @@ enum BridgeMessage: Equatable, Sendable {
     case ready(path: String)
     case title(String, path: String)
     case capabilities([String])
+    case haptic(PageHaptic)
     case openExternal(URL)
     case openNative(String)
     case switchServer(String)
@@ -37,6 +38,10 @@ enum BridgeMessage: Equatable, Sendable {
             self = .title(message["title"] as? String ?? "", path: path)
         case "capabilities":
             self = .capabilities(message["capabilities"] as? [String] ?? [])
+        case "haptic":
+            guard let haptic = (message["kind"] as? String).flatMap(PageHaptic.init)
+            else { return nil }
+            self = .haptic(haptic)
         case "open-external":
             guard let url = Self.webURL(message["url"]) else { return nil }
             self = .openExternal(url)

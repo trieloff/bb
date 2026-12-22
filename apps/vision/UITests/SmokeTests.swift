@@ -55,8 +55,18 @@ final class SmokeTests: XCTestCase {
 
     /// For elements in a page, which XCTest may find but call not hittable.
     /// On visionOS an offset of zero is an element's centre, not its corner.
-    private func tapCenter(_ element: XCUIElement) {
-        element.coordinate(withNormalizedOffset: .zero).tap()
+    private func center(_ element: XCUIElement) -> XCUICoordinate {
+        #if os(visionOS)
+            element.coordinate(withNormalizedOffset: .zero)
+        #else
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        #endif
+    }
+
+    private func tapCenter(_ element: XCUIElement) { center(element).tap() }
+
+    private func inPage(_ name: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any)[name].firstMatch
     }
 
     func testChangesThreadsFromTheirMenu() throws {
@@ -107,7 +117,7 @@ final class SmokeTests: XCTestCase {
         expect(thread(title), "The native list didn't load")
         thread(title).tap()
         // WebKit reports a button with a menu as a pop-up button of its own kind.
-        let more = app.webViews.descendants(matching: .any)["Thread actions"].firstMatch
+        let more = inPage("Thread actions")
         expect(more, "The page has no thread menu")
 
         tapCenter(more)
@@ -132,7 +142,9 @@ final class SmokeTests: XCTestCase {
         field.tap()
         field.typeText(server)
         app.buttons["Connect"].tap()
-        expect(app.webViews.staticTexts["Ask anything."].firstMatch, "The page didn't open")
+        #if os(visionOS)
+            expect(app.webViews.staticTexts["Ask anything."].firstMatch, "The page didn't open")
+        #endif
 
         let thread = app.staticTexts["Add a dark mode toggle"].firstMatch
         expect(thread, "The native list didn't load")
@@ -141,11 +153,15 @@ final class SmokeTests: XCTestCase {
             app.webViews.staticTexts["Add a dark mode toggle"].firstMatch,
             "The page didn't go to the thread")
 
-        app.buttons["open-current-thread-in-window"].tap()
-        expect(
-            app.buttons["Show in the main window"].firstMatch, "The thread got no window of its own")
+        #if os(visionOS)
+            app.buttons["open-current-thread-in-window"].tap()
+            expect(
+                app.buttons["Show in the main window"].firstMatch,
+                "The thread got no window of its own")
+        #endif
     }
 
+    #if os(visionOS)
     func testLongPressInThePageOpensASystemMenu() throws {
         try launchConnected()
         let item = app.webViews.descendants(matching: .any)["Plugins"].firstMatch
@@ -158,6 +174,7 @@ final class SmokeTests: XCTestCase {
         item.coordinate(withNormalizedOffset: .zero).press(forDuration: 1.2)
         expect(menuItem("Hide from rail"), "The menu doesn't open again", within: 5)
     }
+    #endif
 
     func testPairsThroughBBConnect() throws {
         let connect = try address("BB_CONNECT")
@@ -169,8 +186,80 @@ final class SmokeTests: XCTestCase {
         expect(
             app.staticTexts["Add a dark mode toggle"].firstMatch,
             "The native list isn't signed in to the paired server")
-        expect(
-            app.webViews.staticTexts["Ask anything."].firstMatch,
-            "The page isn't signed in to the paired server")
+        #if os(visionOS)
+            expect(
+                app.webViews.staticTexts["Ask anything."].firstMatch,
+                "The page isn't signed in to the paired server")
+        #else
+            app.staticTexts["Add a dark mode toggle"].firstMatch.tap()
+            expect(inPage("Thread actions"), "The page isn't signed in to the paired server")
+        #endif
     }
+
+    #if os(iOS)
+        func testGoesBackToTheListFromAThread() throws {
+            try launchConnected()
+            let title = "Add a dark mode toggle"
+            expect(thread(title), "The native list didn't load")
+            thread(title).tap()
+            // Whatever its shortcut, the page's button for its own sidebar.
+            let button = app.webViews.buttons.matching(
+                NSPredicate(format: "label BEGINSWITH 'Toggle sidebar'")
+            ).firstMatch
+            expect(button, "The page has no button for the list")
+            let isAlone = !thread(title).isHittable
+            tapCenter(button)
+            if isAlone {
+                expect(app.buttons["New thread"].firstMatch, "The list didn't come back")
+                XCTAssertTrue(thread(title).isHittable)
+                // The same thread opens again, and a swipe goes back as well.
+                thread(title).tap()
+                expect(button, "The thread doesn't open a second time")
+                XCTAssertFalse(thread(title).isHittable)
+                let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+                edge.press(
+                    forDuration: 0.05,
+                    thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+                expect(app.buttons["New thread"].firstMatch, "The swipe didn't go back")
+            } else {
+                XCTAssertTrue(
+                    thread(title).waitForNonExistence(timeout: 5), "The list didn't make room")
+                tapCenter(button)
+                expect(thread(title), "The list didn't come back")
+            }
+        }
+
+        func testOpensAThreadInItsOwnWindowAndReturns() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad has windows.")
+            try launchConnected()
+            let title = "Add a dark mode toggle"
+            choose("Open in its own window", for: title)
+            expect(inPage("Thread actions"), "The new window doesn't show the thread")
+            XCTAssertFalse(thread(title).isHittable, "The new window has a list")
+            // The main window's page is still there, behind this one.
+            let button = app.webViews.buttons.matching(
+                NSPredicate(format: "label BEGINSWITH 'Toggle sidebar'")
+            ).allElementsBoundByIndex.first { $0.isHittable }
+            tapCenter(try XCTUnwrap(button, "The page has no button for the list"))
+            let isBack = expectation(
+                for: NSPredicate(format: "isHittable == true"), evaluatedWith: thread(title))
+            wait(for: [isBack], timeout: 10)
+            // Not looked up in the page: the closed one's no longer answers.
+            let row = app.cells.containing(.staticText, identifier: title).firstMatch
+            XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")
+        }
+
+        func testSwipesAThread() throws {
+            try launchConnected()
+            let title = "Write onboarding docs"
+            expect(thread(title), "The native list didn't load")
+            thread(title).swipeLeft()
+            expect(app.buttons["Archive"].firstMatch, "Swiping offers no archive", within: 5)
+            app.buttons["Archive"].firstMatch.tap()
+            expect(app.buttons["Undo"], "Archiving offers no undo", within: 5)
+            app.buttons["Undo"].tap()
+            expect(thread(title), "Undo didn't bring the thread back", within: 5)
+        }
+    #endif
 }

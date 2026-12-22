@@ -4,9 +4,15 @@ import SwiftUI
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
 
+    #if os(visionOS)
+        private static let symbol = "visionpro"
+    #else
+        private static let symbol = "bubble.left.and.text.bubble.right"
+    #endif
+
     var body: some View {
         ContentUnavailableView {
-            Label("Connect to your bb", systemImage: "visionpro")
+            Label("Connect to your bb", systemImage: Self.symbol)
         } description: {
             Text(
                 "Pair with a code from bb Settings → Mobile, or enter the address of a bb on your network."
@@ -54,7 +60,9 @@ struct ServersView: View {
                 Text(problem ?? "")
             }
         }
-        .frame(minWidth: 620, minHeight: 640)
+        #if os(visionOS)
+            .frame(minWidth: 620, minHeight: 640)
+        #endif
         .task { accountServers = (try? await model.accountServers()) ?? [] }
         .onChange(of: model.offeredPairing, initial: true) { _, offered in
             guard let offered else { return }
@@ -130,6 +138,13 @@ struct ServersView: View {
                 }
                 .labelStyle(.iconOnly)
             }
+            #if os(iOS)
+                PairingScanButton { code in
+                    pairing = ConnectPairing.parse(code)
+                    pairingText = pairing?.code ?? ""
+                    if pairing == nil { problem = "That isn't a pairing code from bb." } else { pair() }
+                }
+            #endif
             Button("Pair", action: pair).disabled(pairing == nil)
         } header: {
             Text("bb connect")

@@ -2,8 +2,9 @@
 # Archives bb Vision, checks the package and uploads it to App Store Connect,
 # which offers it in TestFlight once processed. README.md has the setup.
 #
-#   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload]
+#   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload] ios|visionos
 #
+# iPhone and iPad get one package, Apple Vision Pro another.
 # The App Store Connect API key is read from
 # ~/.appstoreconnect/private_keys/AuthKey_<id>.p8, or from ASC_KEY_PATH.
 # BUILD_NUMBER sets the build number (default: the UTC time, so each upload is
@@ -12,7 +13,13 @@ set -euo pipefail
 
 cd "${0:A:h:h}"
 upload=true
-[[ "${1:-}" == --no-upload ]] && upload=false
+[[ "${1:-}" == --no-upload ]] && { upload=false; shift; }
+type="${1:-}"
+case "$type" in
+  ios) platform=iOS ;;
+  visionos) platform=visionOS ;;
+  *) print -u2 "Name the platform: Scripts/testflight.sh [--no-upload] ios|visionos"; exit 1 ;;
+esac
 [[ -f Config/Local.xcconfig ]] || { print -u2 "Write Config/Local.xcconfig first; see README.md."; exit 1; }
 if $upload; then
   : "${ASC_KEY_ID:?set ASC_KEY_ID to the App Store Connect API key that uploads}"
@@ -36,7 +43,7 @@ profile="$(setting BB_VISION_PROFILE)"
 }
 
 "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
-  -destination 'generic/platform=visionOS' -derivedDataPath "$work/dd" \
+  -destination "generic/platform=$platform" -derivedDataPath "$work/dd" \
   -archivePath "$work/BBVision.xcarchive" -quiet \
   CURRENT_PROJECT_VERSION="$build_number" CODE_SIGN_STYLE=Manual \
   CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$profile" archive
@@ -69,11 +76,11 @@ entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist
 
 if ! $upload; then
   mkdir -p build
-  cp "$package" "build/bb-vision-$build_number.ipa"
-  print "Checked build $build_number: apps/vision/build/bb-vision-$build_number.ipa"
+  cp "$package" "build/bb-vision-$type-$build_number.ipa"
+  print "Checked build $build_number: apps/vision/build/bb-vision-$type-$build_number.ipa"
   exit 0
 fi
 key=(--apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID")
 [[ -z "${ASC_KEY_PATH:-}" ]] || key+=(--p8-file-path "$ASC_KEY_PATH")
-xcrun altool --upload-app --type visionos --file "$package" "${key[@]}"
-print "Uploaded build $build_number to App Store Connect."
+xcrun altool --upload-app --type "$type" --file "$package" "${key[@]}"
+print "Uploaded build $build_number for $platform to App Store Connect."

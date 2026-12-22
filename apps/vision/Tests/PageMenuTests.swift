@@ -47,6 +47,25 @@ struct PageMenuTests {
             });
           }
           document.addEventListener("pointerdown", function () { outside++; closeMenus(); });
+          // A sheet as bb draws one on a phone: kept once made, filled a moment
+          // after it first opens, and closed by its backdrop.
+          function openSheet(html) {
+            var sheet = document.querySelector("[data-persistent-drawer-content]");
+            if (!sheet) {
+              document.body.insertAdjacentHTML("beforeend",
+                '<div data-persistent-drawer-backdrop=""></div>' +
+                '<div role="dialog" data-persistent-drawer-content="" data-state="open">' +
+                '<div data-persistent-drawer-handle=""><div></div></div>' +
+                '<h2 class="sr-only">Menu</h2><div data-responsive-drawer-placeholder=""></div></div>');
+              sheet = document.body.lastElementChild;
+              sheet.previousElementSibling.onclick = function () { sheet.dataset.state = "closed"; };
+            }
+            sheet.dataset.state = "open";
+            setTimeout(function () {
+              sheet.lastElementChild.innerHTML = html;
+              sheet.lastElementChild.removeAttribute("data-responsive-drawer-placeholder");
+            }, 40);
+          }
         </script>
         """
 
@@ -187,6 +206,36 @@ struct PageMenuTests {
         let (token, _, _) = try await open(#"<div role="menuitem">A</div>"#)
         try await run("document.querySelector('[role=menu]').innerHTML = '<input>'")
         try await wait { inbox.messages.last == .close(token: token) }
+        #expect(try await hiddenMenus() == 0)
+    }
+
+    @Test func showsAPhonesSheetAsAMenu() async throws {
+        let items = """
+            <div>Thread</div><button type="button" role="menuitem">Copy link</button><hr>
+            <button type="button" role="menuitem" disabled data-disabled="">Move</button>
+            """
+        try await run("openSheet(html)", ["html": items])
+        #expect(try await hiddenMenus() == 2, "It shows before it has anything to show")
+        try await wait { !inbox.messages.isEmpty }
+        guard case .open(let token, _, let menu) = inbox.messages[0] else { throw TimedOut() }
+        #expect(menu.sections.map(\.title) == ["Thread", nil])
+        #expect(menu.sections.flatMap(\.items).map(\.disabled) == [false, true])
+
+        try await run("return await __bbVisionMenus.dismiss(token)", ["token": token])
+        let state = "return document.querySelector('[role=dialog]').dataset.state"
+        #expect(try await run(state) as? String == "closed")
+
+        inbox.messages = []
+        try await run("openSheet(html)", ["html": items])
+        try await wait { !inbox.messages.isEmpty }
+    }
+
+    @Test func leavesASheetThatIsMoreThanAMenu() async throws {
+        try await run(
+            "openSheet(html)",
+            ["html": #"<input placeholder="Search"><button role="menuitem">A</button>"#])
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(inbox.messages.isEmpty)
         #expect(try await hiddenMenus() == 0)
     }
 

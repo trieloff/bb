@@ -12,7 +12,8 @@ struct BridgeTests {
             BridgeMessage(json: #"{"type":"open-external","url":"https://example.com"}"#)
                 == .openExternal(URL(string: "https://example.com")!))
         #expect(BridgeMessage(json: #"{"type":"open-external","url":"file:///etc"}"#) == nil)
-        #expect(BridgeMessage(json: #"{"type":"haptic","kind":"success"}"#) == nil)
+        #expect(BridgeMessage(json: #"{"type":"haptic","kind":"impact-light"}"#) == .haptic(.light))
+        #expect(BridgeMessage(json: #"{"type":"haptic","kind":"buzz"}"#) == nil)
         #expect(BridgeMessage(json: "nonsense") == nil)
     }
 

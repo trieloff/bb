@@ -37,9 +37,12 @@ struct PageStyleTests {
         }
         #expect(await settles(at: 1000))
         for (scale, expected) in [(1.25, 800.0), (1.0, 1000.0), (0.8, 1250.0), (1.0, 1000.0)] {
-            _ = try await view.evaluateJavaScript(PageStyle.scaleScript(scale) + "; true")
-            let width = await width()
-            #expect(await settles(at: expected), "At \(scale) the page is \(width ?? -1) wide")
+            for isHeld in [false, true] {
+                let script = PageStyle.scaleScript(scale, isHeld: isHeld)
+                _ = try await view.evaluateJavaScript(script + "; true")
+                let width = await width()
+                #expect(await settles(at: expected), "At \(scale) the page is \(width ?? -1) wide")
+            }
         }
     }
 }

@@ -3,12 +3,18 @@ function installMenus() {
 
   var HIDDEN = "data-bb-vision-menu";
   var WRAPPER = "[data-radix-popper-content-wrapper]";
+  var SHEET = "[data-persistent-drawer-content]";
+  var BACKDROP = "[data-persistent-drawer-backdrop]";
+  var HANDLE = "[data-persistent-drawer-handle]";
+  var PLACEHOLDER = "data-responsive-drawer-placeholder";
   var ITEM = "[role^=menuitem]";
   var SKIPPED = ".sr-only, svg, kbd, [aria-hidden=true], [data-icon-root]";
   var CUSTOM =
     "input, textarea, select, iframe, canvas, video, [contenteditable=true]," +
     " [role=slider], [role=switch], [role=listbox], [role=combobox]," +
     " button:not([role^=menuitem])";
+
+  var RULE = "[role=separator], hr";
 
   var LONGEST_SUBTITLE = 60;
 
@@ -17,6 +23,8 @@ function installMenus() {
   var ids = new WeakMap();
   var nextId = 0;
   var pointer = { x: 0, y: 0 };
+  var pressed = null;
+  var pending = null;
 
   var post = function (message) {
     window.webkit.messageHandlers.bbMenus.postMessage(JSON.stringify(message));
@@ -94,7 +102,7 @@ function installMenus() {
     var sections = [{ title: null, items: [] }];
     var isCustom = false;
     var visit = function (element) {
-      if (isCustom || element.matches(WRAPPER)) return;
+      if (isCustom || element.matches(WRAPPER + ", " + HANDLE)) return;
       if (element.matches(ITEM)) {
         var item = readItem(element);
         var isCut =
@@ -104,13 +112,11 @@ function installMenus() {
         else sections[sections.length - 1].items.push(item);
       } else if (element.matches(CUSTOM)) {
         isCustom = true;
-      } else if (element.matches("[role=separator]")) {
+      } else if (element.matches(RULE)) {
         sections.push({ title: null, items: [] });
       } else if (element.matches(SKIPPED)) {
         return;
-      } else if (
-        element.querySelector(ITEM + ", [role=separator], " + CUSTOM)
-      ) {
+      } else if (element.querySelector(ITEM + ", " + RULE + ", " + CUSTOM)) {
         Array.prototype.forEach.call(element.children, visit);
       } else {
         var title = texts(element).join(" ");
@@ -128,6 +134,7 @@ function installMenus() {
   };
 
   var triggerOf = function (menu) {
+    if (menu.matches(SHEET)) return pressed;
     var label = menu.getAttribute("aria-labelledby");
     return label ? document.getElementById(label) : null;
   };
@@ -176,14 +183,16 @@ function installMenus() {
     }
   };
 
-  var show = function (wrapper, menu) {
+  var show = function (wrappers, menu) {
     var contents = read(menu);
     if (!contents) return;
     if (active) release(active);
-    wrapper.setAttribute(HIDDEN, "");
+    wrappers.forEach(function (wrapper) {
+      wrapper.setAttribute(HIDDEN, "");
+    });
     var session = {
       token: ++tokens,
-      wrappers: [wrapper],
+      wrappers: wrappers,
       menu: menu,
       json: JSON.stringify(contents),
       isRefreshing: false,
@@ -219,7 +228,7 @@ function installMenus() {
   var appear = function (wrapper, menu) {
     var trigger = triggerOf(menu);
     if (!trigger || !trigger.closest("[role=menu]")) {
-      show(wrapper, menu);
+      show([wrapper], menu);
       return;
     }
     var isHeld =
@@ -230,6 +239,19 @@ function installMenus() {
     if (!isHeld) return;
     wrapper.setAttribute(HIDDEN, "");
     active.wrappers.push(wrapper);
+  };
+
+  var rise = function (sheet) {
+    if (!isOpen(sheet) || (active && active.menu === sheet)) return;
+    var backdrop = sheet.previousElementSibling;
+    var parts =
+      backdrop && backdrop.matches(BACKDROP) ? [backdrop, sheet] : [sheet];
+    var isPending = sheet.querySelector("[" + PLACEHOLDER + "]") !== null;
+    pending = isPending ? sheet : null;
+    parts.forEach(function (part) {
+      part.toggleAttribute(HIDDEN, isPending);
+    });
+    if (!isPending) show(parts, sheet);
   };
 
   var isSamePage = function (session) {
@@ -247,13 +269,16 @@ function installMenus() {
   var close = function (session) {
     release(session);
     if (!isOpen(session.menu)) return Promise.resolve();
-    document.body.dispatchEvent(
+    var isSheet = session.menu.matches(SHEET);
+    var outside = isSheet ? session.wrappers[0] : document.body;
+    outside.dispatchEvent(
       new PointerEvent("pointerdown", {
         bubbles: true,
         button: 0,
         pointerType: "mouse",
       }),
     );
+    if (isSheet) outside.click();
     return wait(150).then(function () {
       if (isOpen(session.menu)) reveal(session);
     });
@@ -319,6 +344,10 @@ function installMenus() {
   var track = function (event) {
     if (!event.isTrusted) return;
     pointer = { x: event.clientX, y: event.clientY };
+    pressed =
+      event.type === "pointerdown"
+        ? event.target.closest('[aria-haspopup="menu"]')
+        : null;
   };
   window.addEventListener("pointerdown", track, true);
   window.addEventListener("contextmenu", track, true);
@@ -338,11 +367,25 @@ function installMenus() {
   document.documentElement.appendChild(style);
 
   var watch = function () {
+    var sheets = new MutationObserver(function (records) {
+      records.forEach(function (record) {
+        var sheet = record.target.closest(SHEET);
+        if (record.target === sheet || pending === sheet) rise(sheet);
+      });
+    });
     new MutationObserver(function (records) {
       records.forEach(function (record) {
         record.addedNodes.forEach(function (node) {
-          if (node.nodeType !== Node.ELEMENT_NODE || !node.matches(WRAPPER))
-            return;
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          if (node.matches(SHEET)) {
+            sheets.observe(node, {
+              attributes: true,
+              attributeFilter: ["data-state", PLACEHOLDER],
+              subtree: true,
+            });
+            rise(node);
+          }
+          if (!node.matches(WRAPPER)) return;
           var menu = node.querySelector("[role=menu]");
           if (menu) appear(node, menu);
         });

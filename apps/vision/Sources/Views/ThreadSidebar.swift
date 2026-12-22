@@ -1,17 +1,24 @@
 import SwiftUI
 
-/// The active server's threads as a native list: rows light up where the
-/// person looks, and any of them opens in a window of its own.
+/// The active server's threads as a native list. A thread opens in a window of
+/// its own from its row on Apple Vision Pro, and from its menu on iPad too.
 struct ThreadSidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @Binding var selection: String?
+    /// On the flat half of a folded iPhone Duo, where a search field would
+    /// only take room from the threads.
+    var isDesk = false
     @State private var search = ""
     @State private var prompt: ThreadPrompt?
 
-    /// With the row's insets this makes 60 points, Apple's smallest
-    /// comfortable target for eyes.
-    static let rowHeight: CGFloat = 52
+    #if os(visionOS)
+        /// With the row's insets this makes 60 points, Apple's smallest
+        /// comfortable target for eyes.
+        static let rowHeight: CGFloat = 52
+    #else
+        static let rowHeight: CGFloat = 36
+    #endif
 
     var body: some View {
         List(selection: $selection) {
@@ -26,8 +33,10 @@ struct ThreadSidebar: View {
             }
         }
         .listStyle(.sidebar)
-        .scrollInputBehavior(.enabled, for: .look)
-        .searchable(text: $search, prompt: "Search threads")
+        #if os(visionOS)
+            .scrollInputBehavior(.enabled, for: .look)
+        #endif
+        .modifier(ThreadSearch(text: $search, isOffered: !isDesk))
         .refreshable { await model.board.refresh() }
         .overlay { placeholder }
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
@@ -45,6 +54,8 @@ struct ThreadSidebar: View {
                         openInWindow: { openInWindow(thread) }, prompt: $prompt,
                         onRemoval: { leave(thread) })
                 }
+                .modifier(
+                    ThreadSwipeActions(thread: thread, prompt: $prompt) { leave(thread) })
         }
     }
 
@@ -110,6 +121,19 @@ struct ThreadSidebar: View {
     }
 }
 
+private struct ThreadSearch: ViewModifier {
+    @Binding var text: String
+    let isOffered: Bool
+
+    func body(content: Content) -> some View {
+        if isOffered {
+            content.searchable(text: $text, prompt: "Search threads")
+        } else {
+            content
+        }
+    }
+}
+
 private struct ThreadRow: View {
     let thread: ThreadSummary
     let showsProject: Bool
@@ -128,11 +152,16 @@ private struct ThreadRow: View {
                 }
             }
             Spacer(minLength: 0)
-            Button("Open in its own window", systemImage: "macwindow.badge.plus", action: openInWindow)
+            #if os(visionOS)
+                Button(
+                    "Open in its own window", systemImage: "macwindow.badge.plus",
+                    action: openInWindow
+                )
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
                 .buttonBorderShape(.circle)
                 .help("Open in its own window")
+            #endif
         }
         .frame(minHeight: ThreadSidebar.rowHeight)
     }

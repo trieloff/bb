@@ -1,4 +1,5 @@
 import Observation
+import SwiftUI
 import UIKit
 import WebKit
 
@@ -20,10 +21,17 @@ final class WebShell: NSObject {
     private(set) var title = ""
     private(set) var canGoBack = false
 
+    /// The theme chosen in bb's settings, or nil while it follows the system.
+    private(set) var theme: ColorScheme?
+    /// What the page paints behind itself, for the parts of the window beside it.
+    private(set) var pageColor: Color?
+
     /// Opens a thread the page wants in a window of its own.
     @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?
+    /// The page's sidebar button, which the native list answers.
+    @ObservationIgnored var onToggleList: (() -> Void)?
 
-    @ObservationIgnored let webView: WKWebView
+    @ObservationIgnored let webView: PageWebView
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let session: ServerSession
     @ObservationIgnored private let voice = VoiceRecorder()
@@ -34,7 +42,8 @@ final class WebShell: NSObject {
     /// Whether the server's web app has bb's larger touch targets. Without
     /// them the whole page is enlarged instead.
     @ObservationIgnored private var hasLargeTargets = true
-    @ObservationIgnored private var observation: NSKeyValueObservation?
+    @ObservationIgnored private var hasStarted = false
+    @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
     @ObservationIgnored private lazy var menus = PageMenuPresenter(webView: webView) {
         [weak self] function, arguments in await self?.callMenus(function, arguments)
@@ -42,6 +51,7 @@ final class WebShell: NSObject {
 
     static let handlerName = "bbShell"
     static let menuHandlerName = "bbMenus"
+    static let pageHandlerName = "bbPage"
     static let enlargedPageScale = 1.25
 
     init(
@@ -59,32 +69,45 @@ final class WebShell: NSObject {
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.applicationNameForUserAgent = "bbVision/\(Self.appVersion)"
-        webView = WKWebView(
+        webView = PageWebView(
             frame: CGRect(x: 0, y: 0, width: 1000, height: 800), configuration: configuration)
         super.init()
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
-        webView.isOpaque = false
-        webView.backgroundColor = .clear
-        webView.scrollView.backgroundColor = .clear
-        webView.underPageBackgroundColor = .clear
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        // The window is dark glass, so pages that follow the system match it.
-        webView.overrideUserInterfaceStyle = .dark
+        #if os(visionOS)
+            webView.isOpaque = false
+            webView.backgroundColor = .clear
+            webView.scrollView.backgroundColor = .clear
+            webView.underPageBackgroundColor = .clear
+            // The window is dark glass, so pages that follow the system match it.
+            webView.overrideUserInterfaceStyle = .dark
+        #endif
         #if DEBUG
             webView.isInspectable = true
         #endif
-        for name in [Self.handlerName, Self.menuHandlerName] {
+        for name in [Self.handlerName, Self.menuHandlerName, Self.pageHandlerName] {
             webView.configuration.userContentController.add(MessageRelay(shell: self), name: name)
         }
-        observation = webView.observe(\.canGoBack) { [weak self] _, _ in
-            Task { @MainActor in
-                guard let self else { return }
-                self.canGoBack = self.webView.canGoBack
-            }
-        }
+        observations.append(
+            webView.observe(\.canGoBack) { [weak self] _, _ in
+                Task { @MainActor in
+                    guard let self else { return }
+                    self.canGoBack = self.webView.canGoBack
+                }
+            })
+        #if !os(visionOS)
+            observations.append(
+                webView.observe(\.underPageBackgroundColor) { [weak self] _, _ in
+                    Task { @MainActor in
+                        guard let self else { return }
+                        self.pageColor = Color(uiColor: self.webView.underPageBackgroundColor)
+                    }
+                })
+        #endif
+        webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         installScripts()
     }
 
@@ -96,7 +119,14 @@ final class WebShell: NSObject {
 
     // MARK: - Loading
 
+    /// Opens the page, unless an earlier view of it already did.
+    func startOnce() async {
+        guard !hasStarted else { return }
+        await start()
+    }
+
     func start() async {
+        hasStarted = true
         phase = .connecting
         await session.prepare()
         switch session.state {
@@ -135,6 +165,15 @@ final class WebShell: NSObject {
         }
     }
 
+    func open(threadID id: String) {
+        guard let thread = model.board.threads.first(where: { $0.id == id }) else { return }
+        open(
+            ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path)
+    }
+
+    /// The page's address, to share.
+    var link: URL? { ServerAddress.pageURL(server: profile.serverURL, path: path) }
+
     func goBack() { webView.goBack() }
 
     /// The window came back to the front.
@@ -164,6 +203,15 @@ final class WebShell: NSObject {
     }
 
     private func readLargeTargets() async {
+        #if !os(visionOS)
+            // bb sizes its controls for fingers by itself.
+            applyZoom()
+        #else
+            await readRoomTargets()
+        #endif
+    }
+
+    private func readRoomTargets() async {
         let result = try? await webView.evaluateJavaScript(
             "document.documentElement.dataset.touchTargets === 'large'"
                 + " || localStorage.getItem('bb.largeTouchTargets') === 'false'")
@@ -175,14 +223,20 @@ final class WebShell: NSObject {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         let handshake = BridgeHandshake(
-            profile: profile, profiles: model.profiles, appVersion: Self.appVersion)
+            profile: profile, profiles: model.profiles, appVersion: Self.appVersion,
+            safeArea: .init(webView.safeAreaInsets), hasHaptics: PageHaptic.isSupported)
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
+            let page = Self.source("page"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
             return
         }
-        for source in [style.script, script, menus + "\ninstallMenus();"] {
+        var sources = [style.script, script, menus + "\ninstallMenus();"]
+        #if !os(visionOS)
+            sources.append(page + "\ninstallPage();")
+        #endif
+        for source in sources {
             controller.addUserScript(
                 WKUserScript(
                     source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -204,6 +258,17 @@ final class WebShell: NSObject {
             let servers = try? JSONSerialization.jsonObject(with: data)
         else { return }
         send(["type": "servers", "servers": servers])
+    }
+
+    private func sendInsets(_ insets: UIEdgeInsets) {
+        let safeArea = BridgeHandshake.Insets(insets)
+        send([
+            "type": "safe-area",
+            "safeArea": [
+                "top": safeArea.top, "right": safeArea.right, "bottom": safeArea.bottom,
+                "left": safeArea.left,
+            ],
+        ])
     }
 
     private func send(_ event: [String: Any]) {
@@ -237,6 +302,14 @@ final class WebShell: NSObject {
             }
             return
         }
+        if message.name == Self.pageHandlerName {
+            switch PageMessage(json: json) {
+            case .sidebar: onToggleList?()
+            case .theme(let theme): self.theme = theme
+            case nil: break
+            }
+            return
+        }
         guard let parsed = BridgeMessage(json: json) else { return }
         switch parsed {
         case .ready(let path):
@@ -248,6 +321,8 @@ final class WebShell: NSObject {
             self.path = path
         case .capabilities(let capabilities):
             pageNavigates = capabilities.contains("navigate")
+        case .haptic(let haptic):
+            haptic.play(in: webView)
         case .openExternal(let url):
             UIApplication.shared.open(url)
         case .openNative:

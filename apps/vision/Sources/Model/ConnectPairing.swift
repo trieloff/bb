@@ -1,8 +1,8 @@
 import Foundation
 
 /// What a pairing code carries: the code, and where to redeem it. bb shows it
-/// as a QR code, a link or plain text; Apple Vision Pro apps can't use the
-/// cameras to scan, so people paste or type it.
+/// as a QR code, a link or plain text. An iPhone or iPad scans it; Apple Vision
+/// Pro apps can't use the cameras for that, so people paste or type it there.
 struct ConnectPairing: Equatable, Sendable {
     static let defaultBase = URL(string: "https://getbb.app")!
 

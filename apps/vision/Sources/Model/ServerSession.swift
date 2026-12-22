@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import WebKit
 
 /// Keeps one server's web pages signed in. bb connect servers need a session
 /// cookie, which this mints from the paired credential and renews before it
@@ -107,7 +106,7 @@ final class ServerSession {
         ]
         if profile.serverURL.scheme == "https" { properties[.secure] = "TRUE" }
         guard let stored = HTTPCookie(properties: properties) else { return }
-        await WKWebsiteDataStore.default().httpCookieStore.setCookie(stored)
+        await PageCookies.shared.add(stored)
     }
 
     /// The cookies a page of this server would send, so the native list reads
@@ -115,7 +114,7 @@ final class ServerSession {
     func cookieHeader() async -> String? {
         guard let host = profile.serverURL.host()?.lowercased() else { return nil }
         let isSecure = profile.serverURL.scheme == "https"
-        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies().filter {
+        let cookies = await PageCookies.shared.current().filter {
             ConnectClient.cookieDomain($0.domain, covers: host) && (isSecure || !$0.isSecure)
         }
         return HTTPCookie.requestHeaderFields(with: cookies)["Cookie"]

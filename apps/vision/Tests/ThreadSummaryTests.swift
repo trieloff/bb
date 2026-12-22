@@ -66,11 +66,13 @@ struct ThreadSummaryTests {
                 == ["a", "b"])
     }
 
-    @MainActor @Test func placesEveryAgentInsideTheVolume() {
-        for count in 1...8 {
-            let places = (0..<count).map { AgentsScene.position($0, of: count) }
-            #expect(Set(places).count == count)
-            #expect(places.allSatisfy { abs($0.x) + 0.07 <= 0.38 && abs($0.y) <= 0.21 })
+    #if os(visionOS)
+        @MainActor @Test func placesEveryAgentInsideTheVolume() {
+            for count in 1...8 {
+                let places = (0..<count).map { AgentsScene.position($0, of: count) }
+                #expect(Set(places).count == count)
+                #expect(places.allSatisfy { abs($0.x) + 0.07 <= 0.38 && abs($0.y) <= 0.21 })
+            }
         }
-    }
+    #endif
 }

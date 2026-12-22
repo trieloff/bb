@@ -3,8 +3,24 @@ import WebKit
 
 private struct ShellWebView: UIViewRepresentable {
     let shell: WebShell
-    func makeUIView(context: Context) -> WKWebView { shell.webView }
-    func updateUIView(_ view: WKWebView, context: Context) {}
+
+    /// Holds the web view rather than being it: the shell outlives any one
+    /// view of its page, and an old one going away mustn't take the page along.
+    final class Holder: UIView {
+        func hold(_ page: PageWebView) {
+            guard page.superview !== self else { return }
+            page.frame = bounds
+            page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            addSubview(page)
+        }
+    }
+
+    func makeUIView(context: Context) -> Holder { Holder() }
+
+    func updateUIView(_ view: Holder, context: Context) {
+        view.hold(shell.webView)
+        shell.webView.isTopClear = context.environment.barsRunDownSide
+    }
 }
 
 /// A window's page, or what keeps it from showing.
@@ -18,18 +34,33 @@ struct ShellSurface: View {
 
     var body: some View {
         ZStack {
-            ShellWebView(shell: shell)
+            page
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
             status
         }
-        .task(id: ObjectIdentifier(shell)) { await shell.start() }
+        .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .onChange(of: usesGlass) { apply() }
         .onChange(of: textScale) { apply() }
         .onChange(of: model.profiles) { shell.sendServers() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await shell.resume() } }
         }
+    }
+
+    @ViewBuilder
+    private var page: some View {
+        #if os(visionOS)
+            ShellWebView(shell: shell)
+        #else
+            // The page runs under the bars above and below and keeps clear of
+            // them itself. Beside it the window takes over: that's where an
+            // iPhone Duo has its camera, clock and controls.
+            ShellWebView(shell: shell)
+                .ignoresSafeArea(.container, edges: .vertical)
+                .ignoresSafeArea(.keyboard)
+                .background { (shell.pageColor ?? Color(uiColor: .systemBackground)).ignoresSafeArea() }
+        #endif
     }
 
     private func apply() {
@@ -73,13 +104,15 @@ enum Preference {
     static let textScales: [Double] = [0.85, 1, 1.15, 1.3, 1.5]
 }
 
-/// How a window looks, for the More menu under it.
+/// How a window looks, for its More menu.
 struct AppearanceMenuItems: View {
     @AppStorage(Preference.glass) private var usesGlass = true
     @AppStorage(Preference.textScale) private var textScale = 1.0
 
     var body: some View {
-        Toggle("Glass background", systemImage: "square.on.square.dashed", isOn: $usesGlass)
+        #if os(visionOS)
+            Toggle("Glass background", systemImage: "square.on.square.dashed", isOn: $usesGlass)
+        #endif
         Picker("Text size", systemImage: "textformat.size", selection: $textScale) {
             ForEach(Preference.textScales, id: \.self) { scale in
                 Text(scale, format: .percent).tag(scale)

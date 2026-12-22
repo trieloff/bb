@@ -1,0 +1,49 @@
+import SwiftUI
+
+/// Where a partly closed iPhone Duo folds a view in two. The system names the
+/// region only while the device is folded, so a flat display has none.
+struct Fold: Equatable, Sendable {
+    enum Direction: Sendable {
+        /// Held like a book, with a side to the left and one to the right.
+        case upright
+        /// Standing like a laptop, one half upright and the other flat.
+        case across
+    }
+
+    /// The part to keep clear, in the coordinates of the view it divides.
+    let frame: CGRect
+    let direction: Direction
+
+    init?(region: CGRect, isActive: Bool, within size: CGSize) {
+        guard isActive else { return nil }
+        direction = region.height > region.width ? .upright : .across
+        let bounds = CGRect(origin: .zero, size: size)
+        frame = region.intersection(bounds)
+        // A fold along the view's own edge leaves it whole.
+        let isInside =
+            direction == .upright
+            ? region.minX > 1 && region.maxX < size.width - 1
+            : region.minY > 1 && region.maxY < size.height - 1
+        guard isInside else { return nil }
+    }
+
+    /// The fold through the view `proxy` measures.
+    static func dividing(_ proxy: GeometryProxy) -> Fold? {
+        #if os(iOS)
+            if #available(iOS 27.1, *) {
+                return proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
+                    .lazy.compactMap {
+                        Fold(region: $0.frame, isActive: $0.isActive, within: proxy.size)
+                    }.first
+            }
+        #endif
+        return nil
+    }
+}
+
+extension View {
+    /// Follows the fold through this view, nil while the display is flat.
+    func onFoldChange(_ action: @escaping (Fold?) -> Void) -> some View {
+        onGeometryChange(for: Fold?.self, of: Fold.dividing, action: action)
+    }
+}

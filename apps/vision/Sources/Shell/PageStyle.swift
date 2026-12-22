@@ -1,9 +1,15 @@
 import Foundation
 
-/// How a page is dressed for Apple Vision Pro before it draws.
+/// How a page is dressed for the device before it draws.
 struct PageStyle: Equatable, Sendable {
-    /// Lets the window's glass show through the page.
+    /// Lets the window's glass show through the page, on Apple Vision Pro.
     var usesGlass: Bool
+
+    #if os(visionOS)
+        static let isRoomSized = true
+    #else
+        static let isRoomSized = false
+    #endif
 
     /// Runs before the page's own scripts. The defaults apply once: a choice
     /// the person makes in bb's settings afterwards stays.
@@ -11,7 +17,7 @@ struct PageStyle: Equatable, Sendable {
         """
         (function () {
           try {
-            if (localStorage.getItem("bb.largeTouchTargets") === null)
+            if (\(Self.isRoomSized) && localStorage.getItem("bb.largeTouchTargets") === null)
               localStorage.setItem("bb.largeTouchTargets", "true");
             if (sessionStorage.getItem("bb.sidebar.open") === null)
               sessionStorage.setItem("bb.sidebar.open", "false");
@@ -37,7 +43,9 @@ struct PageStyle: Equatable, Sendable {
     /// Enlarges the page and lays it out again for the width that leaves.
     /// WebKit's own pageZoom keeps the layout of a page that asks for the
     /// device's width, as bb's does, so its right edge would leave the window.
-    static func scaleScript(_ scale: Double) -> String {
+    /// On iPhone and iPad the scale is held even at its normal size, since
+    /// WebKit otherwise zooms in on a small text field that gets the keyboard.
+    static func scaleScript(_ scale: Double, isHeld: Bool = !isRoomSized) -> String {
         """
         (function () {
           var viewport = document.querySelector('meta[name="viewport"]');
@@ -48,10 +56,10 @@ struct PageStyle: Equatable, Sendable {
             return !/^\\s*(width|(initial|minimum|maximum)-scale|user-scalable)\\s*=/.test(part);
           });
           var scale = \(scale);
-          viewport.content = scale === 1 ? original : kept.concat([
+          viewport.content = scale === 1 && !\(isHeld) ? original : kept.concat([
             "initial-scale=" + scale, "minimum-scale=" + scale, "maximum-scale=" + scale,
             "user-scalable=no",
-          ]).join(",");
+          ].concat(scale === 1 ? ["width=device-width"] : [])).join(",");
         })();
         """
     }

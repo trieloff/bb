@@ -139,6 +139,7 @@ final class AppModel {
         save()
         board.attach(activeProfile.map(session(for:)))
         guard let host = profile.serverURL.host() else { return }
+        PageCookies.shared.forget(host: host)
         Task {
             let store = WKWebsiteDataStore.default()
             let types = WKWebsiteDataStore.allWebsiteDataTypes()

@@ -39,9 +39,10 @@ enum ThreadPrompt: Equatable {
 }
 
 /// What long-pressing a thread offers: the web app's own thread actions, and
-/// opening it in the room.
+/// opening it in a window of its own.
 struct ThreadActionItems: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     let thread: ThreadSummary
     let link: URL?
     let openInWindow: () -> Void
@@ -51,7 +52,11 @@ struct ThreadActionItems: View {
 
     var body: some View {
         Section {
-            Button("Open in its own window", systemImage: "macwindow.badge.plus", action: openInWindow)
+            if supportsMultipleWindows {
+                Button(
+                    "Open in its own window", systemImage: "macwindow.badge.plus",
+                    action: openInWindow)
+            }
             if let link {
                 Button("Copy link", systemImage: "link") { UIPasteboard.general.url = link }
                 ShareLink(item: link)
@@ -76,7 +81,7 @@ struct ThreadActionItems: View {
             }
         }
         Section {
-            Button("Archive", systemImage: "archivebox") { Task { await archive() } }
+            ArchiveThreadButton(thread: thread, prompt: $prompt, onRemoval: onRemoval)
             Button("Delete…", systemImage: "trash", role: .destructive) {
                 Task {
                     guard let children = await model.board.childCount(of: thread, for: .delete)
@@ -89,6 +94,18 @@ struct ThreadActionItems: View {
 
     private func perform(_ action: ThreadBoard.Action) {
         Task { await model.board.perform(action, on: thread) }
+    }
+}
+
+/// Archives a thread, asking first when others under it would go along.
+struct ArchiveThreadButton: View {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+    @Binding var prompt: ThreadPrompt?
+    let onRemoval: () -> Void
+
+    var body: some View {
+        Button("Archive", systemImage: "archivebox") { Task { await archive() } }
     }
 
     private func archive() async {
@@ -176,9 +193,61 @@ struct ThreadActionPrompts: ViewModifier {
             .padding(.leading, 20)
             .padding(.trailing, 8)
             .padding(.vertical, 8)
-            .glassBackgroundEffect(in: .capsule)
+            .floatingGlass(in: .capsule)
             .padding(12)
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+    }
+}
+
+/// Swiping a thread's row on iPhone and iPad, for the actions used most.
+struct ThreadSwipeActions: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+    @Binding var prompt: ThreadPrompt?
+    let onRemoval: () -> Void
+
+    func body(content: Content) -> some View {
+        #if os(visionOS)
+            content
+        #else
+            content
+                .swipeActions(edge: .trailing) {
+                    ArchiveThreadButton(thread: thread, prompt: $prompt, onRemoval: onRemoval)
+                        .tint(.indigo)
+                }
+                .swipeActions(edge: .leading) {
+                    if thread.isUnread {
+                        Button("Mark read", systemImage: "envelope.open") { perform(.markRead) }
+                            .tint(.blue)
+                    } else {
+                        Button("Mark unread", systemImage: "envelope.badge") {
+                            perform(.markUnread)
+                        }
+                        .tint(.blue)
+                    }
+                    Button(
+                        thread.isPinned ? "Unpin" : "Pin",
+                        systemImage: thread.isPinned ? "pin.slash" : "pin"
+                    ) { perform(thread.isPinned ? .unpin : .pin) }
+                        .tint(.orange)
+                }
+        #endif
+    }
+
+    private func perform(_ action: ThreadBoard.Action) {
+        Task { await model.board.perform(action, on: thread) }
+    }
+}
+
+extension View {
+    /// The system's glass for something that floats over the window.
+    @ViewBuilder
+    func floatingGlass(in shape: some InsettableShape) -> some View {
+        #if os(visionOS)
+            glassBackgroundEffect(in: shape)
+        #else
+            glassEffect(.regular, in: shape)
+        #endif
     }
 }
