@@ -10,11 +10,14 @@ struct ThreadWindow: View {
     @State private var shell: WebShell?
 
     var body: some View {
-        Group {
+        NavigationStack {
             if let shell {
                 ShellSurface(shell: shell)
-                    .toolbar { controls(shell) }
-                    .onChange(of: ObjectIdentifier(shell), initial: true) { shell.take([.list]) }
+                    .modifier(PageBar(shell: shell))
+                    .toolbar {
+                        PageControls(shell: shell)
+                        controls(shell)
+                    }
             } else {
                 ContentUnavailableView(
                     "This server was removed", systemImage: "server.rack",
@@ -41,7 +44,6 @@ struct ThreadWindow: View {
         ToolbarItemGroup(placement: .bottomOrnament) {
             Button("Back", systemImage: "chevron.backward") { shell.goBack() }
                 .disabled(!shell.canGoBack)
-            ThreadDecisionButton(shell: shell)
             Button("Show in the main window", systemImage: "sidebar.leading") {
                 model.activate(shell.profile.id)
                 model.requestedPath = shell.path

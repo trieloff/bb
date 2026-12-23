@@ -12,7 +12,8 @@ struct PageStyle: Equatable, Sendable {
     #endif
 
     /// Runs before the page's own scripts. The defaults apply once: a choice
-    /// the person makes in bb's settings afterwards stays.
+    /// the person makes in bb's settings afterwards stays. Only the light theme
+    /// isn't one on Apple Vision Pro, whose windows are glass with light text.
     var script: String {
         """
         (function () {
@@ -22,6 +23,16 @@ struct PageStyle: Equatable, Sendable {
             if (sessionStorage.getItem("bb.sidebar.open") === null)
               sessionStorage.setItem("bb.sidebar.open", "false");
           } catch (error) {}
+          if (\(Self.isRoomSized)) {
+            var root = document.documentElement;
+            var darken = function () {
+              if (!root.classList.contains("dark")) root.classList.add("dark");
+            };
+            darken();
+            new MutationObserver(darken).observe(root, {
+              attributes: true, attributeFilter: ["class"],
+            });
+          }
           var glass = document.createElement("style");
           glass.id = "bb-vision-glass";
           glass.media = "\(usesGlass ? "all" : "not all")";
@@ -64,13 +75,12 @@ struct PageStyle: Equatable, Sendable {
         """
     }
 
-    /// Clears the few surfaces that paint the page's backdrop, over a tint that
-    /// keeps text readable in a bright room. They're named rather than changing
+    /// Clears the few surfaces that paint the page's backdrop, for the window's
+    /// to show; see ShellSurface. They're named rather than changing
     /// --background, which dialogs, sticky headers and icons need opaque; a
     /// server whose web app names them differently stays opaque there. Text and
     /// lines are lightened because bb's dark theme picks them for a near-black
-    /// page. Narrow windows, where the page slides over its sidebar, and light
-    /// themes stay opaque.
+    /// page. Narrow windows, where the page slides over its sidebar, stay opaque.
     private static let glass = """
         @media (min-width: 768px) {
           html.dark {
@@ -82,7 +92,7 @@ struct PageStyle: Equatable, Sendable {
             --border-hairline: color-mix(in oklab, white 24%, transparent) !important;
             --border-seam: color-mix(in oklab, white 14%, transparent) !important;
             --sidebar-border: color-mix(in oklab, white 14%, transparent) !important;
-            background: rgb(16 16 20 / 0.55) !important;
+            background: transparent !important;
           }
           html.dark body,
           html.dark .bg-sidebar,

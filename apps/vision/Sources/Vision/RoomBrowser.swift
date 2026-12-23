@@ -29,12 +29,11 @@ struct Browser: View {
                         }
                     } else {
                         ShellSurface(shell: shell)
-                            .toolbarVisibility(.hidden, for: .navigationBar)
+                            .modifier(PageBar(shell: shell))
+                            .toolbar { PageControls(shell: shell) }
                     }
                 }
                 .toolbar { controls(shell) }
-                // The threads are in the window's own list.
-                .onChange(of: ObjectIdentifier(shell), initial: true) { shell.take([.list]) }
             }
         }
         .onChange(of: model.requestedPath) { _, path in
@@ -79,13 +78,11 @@ struct Browser: View {
             }
             .disabled(shell.thread == nil)
             .accessibilityIdentifier("open-current-thread-in-window")
-            if !showsInbox { ThreadDecisionButton(shell: shell) }
             Toggle(
                 model.board.decisions == nil ? "Projects" : "Coordinators",
                 systemImage: "square.stack.3d.up.fill", isOn: isOverviewOpen
             )
             .accessibilityIdentifier("overview")
-            if shell.places.hasSections, !showsInbox { SectionsButton(shell: shell) }
             Menu("More", systemImage: "ellipsis") {
                 PlaceMenuItems(places: shell.places) { open($0, in: shell) }
                 Divider()

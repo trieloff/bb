@@ -29,18 +29,18 @@ struct PageParkingTests {
         window.isHidden = false
         shell.webView.loadHTMLString("<p>Hello</p>", baseURL: nil)
         try await Task.sleep(for: .seconds(1))
-        #expect(shell.webView.superview is PageHolder)
+        #expect(shell.webView.superview is ComposerHost)
         #expect(try await isHidden() == false)
 
         place.showsPage = false
         try await Task.sleep(for: .seconds(1))
-        #expect(shell.webView.superview != nil && !(shell.webView.superview is PageHolder))
+        #expect(shell.webView.superview != nil && !(shell.webView.superview is ComposerHost))
         #expect(shell.webView.window === window)
         #expect(try await isHidden() == false)
 
         place.showsPage = true
         try await Task.sleep(for: .seconds(1))
-        #expect(shell.webView.superview is PageHolder)
+        #expect(shell.webView.superview is ComposerHost)
         window.isHidden = true
     }
 

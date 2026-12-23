@@ -140,7 +140,7 @@ final class WebShell: NSObject {
         composer.onHandOver = { [weak self] in
             // Only once the web view has the keyboard does WebKit take note of
             // where in the page it goes.
-            guard let self, webView.becomeFirstResponder() else { return }
+            guard let self, webView.takeKeyboard() else { return }
             tell("__bbVisionComposer", "refocus", [])
         }
         composer.onOpenMenu = { [weak self] frame in
@@ -149,6 +149,7 @@ final class WebShell: NSObject {
             return webView.convert(frame, from: nil).midX / webView.scrollView.zoomScale
         }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
+        webView.isKeyboardTaken = { [weak self] in self?.composer.isEditing == true }
         installScripts()
     }
 
@@ -167,13 +168,8 @@ final class WebShell: NSObject {
     /// Whether the app shows the thread's card in the page's place. The board
     /// only has those of the active server.
     var takesCards: Bool {
-        guard profile.id == model.activeProfileID, model.board.inbox != nil else { return false }
-        #if os(visionOS)
-            return true
-        #else
-            // It shows with the message box, so the page keeps both or neither.
-            return composer.state != nil
-        #endif
+        // It shows with the message box, so the page keeps both or neither.
+        profile.id == model.activeProfileID && model.board.inbox != nil && composer.state != nil
     }
 
     /// Keeps the page in the window, unseen, once no view shows it. Outside of
@@ -302,6 +298,7 @@ final class WebShell: NSObject {
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let places = Self.source("places"), let conversation = Self.source("conversation"),
+            let composer = Self.source("composer"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -311,12 +308,11 @@ final class WebShell: NSObject {
             style.script, script, menus + "\ninstallMenus();", toolbar + "\ninstallToolbar();",
             places + "\ninstallPlaces();",
             conversation
-                + "\ninstallConversation(\(self.conversation.isWanted), \(!ConversationLayer.isOnTop));",
+                + "\ninstallConversation(\(self.conversation.isWanted));",
+            composer + "\ninstallComposer();",
         ]
         #if !os(visionOS)
-            guard let composer = Self.source("composer") else { return }
             sources.append(page + "\ninstallPage();")
-            sources.append(composer + "\ninstallComposer();")
         #endif
         for source in sources {
             controller.addUserScript(

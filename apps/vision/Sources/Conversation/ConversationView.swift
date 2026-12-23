@@ -42,8 +42,11 @@ struct ConversationLayer: View {
         static let isOnTop = false
     #endif
 
-    /// The page runs under the bars, and says how far below them it starts.
-    private static func inset(_ proxy: GeometryProxy) -> Double { proxy.safeAreaInsets.top }
+    /// On iPhone and iPad the page runs under the bars, and says how far below
+    /// them it starts.
+    private static func inset(_ proxy: GeometryProxy) -> Double {
+        isOnTop ? 0 : proxy.safeAreaInsets.top
+    }
 
     /// The page leaves room for a keyboard.
     private func height(_ proxy: GeometryProxy) -> Double {
@@ -294,19 +297,9 @@ private struct EndButton: View {
                 .frame(width: 40, height: 40)
         }
         .buttonStyle(.plain)
-        .modifier(Floating())
+        .floats(in: .circle, isButton: true)
         .overlay(alignment: .topTrailing) {
             if isRunning { Circle().fill(.tint).frame(width: 10, height: 10) }
-        }
-    }
-
-    private struct Floating: ViewModifier {
-        func body(content: Content) -> some View {
-            #if os(visionOS)
-                content.glassBackgroundEffect(in: .circle).hoverEffect()
-            #else
-                content.glassEffect(.regular.interactive(), in: .circle)
-            #endif
         }
     }
 }

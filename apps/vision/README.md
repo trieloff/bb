@@ -23,6 +23,14 @@ iPhone and iPad. Both share the rest.
   text or share it. Pictures and files open in the system's viewer, links to
   files in the page's right panel. Earlier messages load as you scroll up. "Messages as
   a web page" in the thread's or the More menu shows the page's instead.
+- **Message box**: the app's own, in glass, with the system's keyboard,
+  dictation and paste. The page's box is still there underneath and keeps the
+  draft, so mentions, commands, attachments, the model and voice input work as on
+  the web. Hold the send button for other ways to send. With a real keyboard,
+  Return sends, Shift-Return starts a line and bb's shortcuts work.
+- **Toolbar**: what the page has in its header is in the system's bar instead:
+  the title, the right panel and the thread's menu. A header with more in it than
+  a bar can show, as in a diff, stays the page's.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
   More menu has what's in them: Plugins, the pages of plugins in your order, and
   Settings. Settings keep their list of sections.
@@ -53,8 +61,7 @@ the server:
   answers. Answer with a tap or in your own words, run next steps, tick off or
   hand back loose ends, and look at pictures up close. Swipe or long-press an
   entry to snooze it or mark it read.
-- **A thread's card** shows with its page: in a line above the message box on
-  iPhone and iPad, and behind a button of the ornament on Apple Vision Pro. The
+- **A thread's card** shows with its page, in a line above the message box. The
   page then hides its own.
 
 And with any server:
@@ -81,7 +88,8 @@ Push notifications aren't supported: bb sends them to its official app only.
   and closes the tray.
 - **Ornament**: the window's controls sit under it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
-  system's. The More menu turns it off and changes the text size.
+  system's, and always dark, as windows are there. The More menu turns it off and
+  changes the text size.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -93,15 +101,8 @@ Settings → Mobile, or `bb connect machine-code`.
 
 - The list and the page show one after the other, or side by side where both
   fit. A swipe from the edge leads back to the list.
-- **Toolbar**: what the page has in its header is in the system's bar instead:
-  the title, the list, a new thread, the right panel and the thread's menu, which
-  has the text size, sharing and Reload as well. A header with more in it than a
-  bar can show, as in a diff, stays the page's.
-- **Message box**: the app's own, in glass, with the system's keyboard,
-  dictation, Scribble and paste. The page's box is still there underneath and
-  keeps the draft, so mentions, commands, attachments, the model and voice input
-  work as on the web. Hold the send button for other ways to send. With a real
-  keyboard, Return sends, Shift-Return starts a line and bb's shortcuts work.
+- The bar has the list and a new thread too, and the thread's menu the text size
+  and Reload.
 - Swipe a thread to archive it (or settle and snooze it), mark it read or pin it.
 - On iPad, a thread opens in a window of its own from its menu. The page's
   first button there takes it back to the main window.
@@ -242,8 +243,9 @@ hides its messages and says where they would be, by `data-thread-window`,
 `data-page-scroll-viewport` and `data-scroll-footer`, and what lies over them.
 `Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
 app's messages are behind the page, which lets touches on them through. On Apple
-Vision Pro they are in front, and make way for a dialog. A thread the app can't
-load, and one beside another in the page, stay the page's.
+Vision Pro they are in front, and go behind the page while something of its own
+covers them, such as a dialog. A thread the app can't load, and one beside another
+in the page, stay the page's.
 
 ## Page menus
 
@@ -268,7 +270,7 @@ page when they don't recognise it. When the web app changes, look here first.
 - `Resources/composer.js` finds the message box by the `data-promptbox-…`
   attributes and hides what's in it. It reads and writes the text through its
   TipTap editor, and presses its buttons for the app.
-  `Sources/Shell/PageComposer.swift` and `Sources/Handheld/Composer` are the
+  `Sources/Shell/PageComposer.swift` and `Sources/Composer` are the
   app's half. The page's draft is the one that counts: each has a version, and a
   change to an old one is dropped in favour of what the page has.
 

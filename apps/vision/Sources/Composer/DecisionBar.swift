@@ -27,7 +27,7 @@ struct DecisionBar: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 24))
+        .floats(in: .rect(cornerRadius: 24), isButton: true)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel("Decision: \(card.summary)")

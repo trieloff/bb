@@ -28,7 +28,8 @@ final class ComposerHost: UIView {
         }
     }
 
-    /// The app's messages lie behind the page, and get what's meant for them.
+    /// The app's messages lie behind the page, or in front of it, and get what's
+    /// meant for them.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event), let shell else { return false }
         if let box, !box.isHidden, box.isUserInteractionEnabled, box.frame.contains(point) {
@@ -45,12 +46,14 @@ final class ComposerHost: UIView {
         page.frame = bounds
         page.translatesAutoresizingMaskIntoConstraints = false
         addSubview(page)
-        keyboardLayoutGuide.usesBottomSafeArea = false
         let pageBottom = page.bottomAnchor.constraint(equalTo: bottomAnchor)
         pageBottom.priority = .defaultHigh
-        // The web view only makes room for a keyboard of its own.
-        keyboardTop = page.bottomAnchor.constraint(
-            lessThanOrEqualTo: keyboardLayoutGuide.topAnchor)
+        #if os(iOS)
+            // The web view only makes room for a keyboard of its own.
+            keyboardLayoutGuide.usesBottomSafeArea = false
+            keyboardTop = page.bottomAnchor.constraint(
+                lessThanOrEqualTo: keyboardLayoutGuide.topAnchor)
+        #endif
         NSLayoutConstraint.activate([
             page.topAnchor.constraint(equalTo: topAnchor),
             page.leadingAnchor.constraint(equalTo: leadingAnchor),

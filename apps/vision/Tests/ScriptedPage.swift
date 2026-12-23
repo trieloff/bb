@@ -13,7 +13,7 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
     let webView: WKWebView
 
     /// `scripts` are names of files, each with a function to install it, and
-    /// what that takes, if anything: "conversation(true, false)". They find
+    /// what that takes, if anything: "conversation(true)". They find
     /// the bridge's `window.bb.native` there, as in the app.
     init(_ html: String, scripts: String...) async throws {
         let configuration = WKWebViewConfiguration()

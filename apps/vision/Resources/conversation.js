@@ -1,4 +1,4 @@
-function installConversation(isWanted, isBehind) {
+function installConversation(isWanted) {
   if (window.__bbVisionConversation) return;
 
   var WINDOW = "[data-thread-window]:not([data-surface-tone])";
@@ -195,20 +195,18 @@ function installConversation(isWanted, isBehind) {
     " " +
     VIEWPORT +
     " { overflow-anchor: none; } " +
-    (isBehind
-      ? [
-          root + "body",
-          root + 'main[data-sidebar="inset"]',
-          inWindow + FOOTER + " > div",
-        ].join(", ") +
-        " { background: transparent !important; } " +
-        root +
-        '[data-variant="sidebar"][data-side="left"][role="dialog"][inert]' +
-        " { visibility: hidden !important; } " +
-        inWindow +
-        FOOTER +
-        " [data-overflow-fade] { display: none !important; } "
-      : "");
+    [
+      root + "body",
+      root + 'main[data-sidebar="inset"]',
+      inWindow + FOOTER + " > div",
+    ].join(", ") +
+    " { background: transparent !important; } " +
+    root +
+    '[data-variant="sidebar"][data-side="left"][role="dialog"][inert]' +
+    " { visibility: hidden !important; } " +
+    inWindow +
+    FOOTER +
+    " [data-overflow-fade] { display: none !important; }";
   document.documentElement.appendChild(style);
 
   new MutationObserver(lookSoon).observe(document, {

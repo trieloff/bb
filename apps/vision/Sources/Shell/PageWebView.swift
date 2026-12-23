@@ -21,6 +21,28 @@ final class PageWebView: WKWebView {
         onInsetsChange?(safeAreaInsets)
     }
 
+    /// Whether the app's own message box has the keyboard.
+    ///
+    /// The page has its box focused meanwhile, for which WebKit takes the
+    /// keyboard where it thinks there's a real one, as on Apple Vision Pro. Only
+    /// a touch in the page may have it.
+    var isKeyboardTaken: (() -> Bool)?
+    private var lastTouch = ContinuousClock.now - .seconds(60)
+
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        let view = super.hitTest(point, with: event)
+        if view != nil, event?.type == .touches { lastTouch = .now }
+        return view
+    }
+
+    override func becomeFirstResponder() -> Bool {
+        if isKeyboardTaken?() == true, .now - lastTouch > .seconds(1) { return false }
+        return super.becomeFirstResponder()
+    }
+
+    /// Gives the page the keyboard, whoever has it.
+    func takeKeyboard() -> Bool { super.becomeFirstResponder() }
+
     private func insetsChanged() {
         safeAreaInsetsDidChange()
         setNeedsLayout()

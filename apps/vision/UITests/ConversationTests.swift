@@ -52,7 +52,6 @@ extension SmokeTests {
         XCTAssertTrue(text.waitForNonExistence(timeout: 5))
     }
 
-    #if !os(visionOS)
     /// One of the last tests by its name: the message it sends moves its thread
     /// in the list, whose order others count on.
     func testTapsALinkToAThread() throws {
@@ -75,5 +74,4 @@ extension SmokeTests {
             conversation.staticTexts["The checkout test fails about one run in five. Find out why."].firstMatch,
             "The link doesn't open the thread")
     }
-    #endif
 }

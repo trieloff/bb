@@ -10,7 +10,7 @@ struct ComposerArea: View {
 
     var body: some View {
         if let state = composer.state {
-            GlassEffectContainer(spacing: 0) {
+            FloatingGroup {
                 VStack(spacing: 8) {
                     if let card = shell.card, card.isOpen, !isCrowded(state) {
                         DecisionBar(card: card) {
@@ -44,7 +44,7 @@ struct ComposerArea: View {
 /// The app's own message box. While it's idle on a narrow page it's a single
 /// line; writing, or a wider page, opens it up to show the page's other buttons.
 struct ComposerBox: View {
-    @ScaledMetric(relativeTo: .body) private var side = 36.0
+    @ScaledMetric(relativeTo: .body) private var side = ButtonSize.side
     let composer: PageComposer
     let state: PageComposer.State
 
@@ -58,7 +58,7 @@ struct ComposerBox: View {
                     RecordingBar(composer: composer, voice: voice, side: side)
                 }
             }
-            .glassEffect(.regular, in: .rect(cornerRadius: isOpen(state) ? 26 : 25))
+            .floats(in: .rect(cornerRadius: side / 2 + (isOpen(state) ? 8 : 7)))
             .onDrop(of: [.image, .pdf, .fileURL], isTargeted: nil) { providers in
                 composer.attach(providers)
                 return true
@@ -104,7 +104,7 @@ struct ComposerBox: View {
                     .padding(.bottom, 4)
             }
             if isOpen {
-                HStack(spacing: 2) {
+                HStack(spacing: ButtonSize.gap) {
                     ForEach(composer.controls.filter { $0.kind != .voice }) { control in
                         if control.id == firstOnTheRight { Spacer(minLength: 4) }
                         ControlButton(composer: composer, control: control, side: side)
@@ -132,7 +132,7 @@ private struct SendButtons: View {
     let side: Double
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: ButtonSize.gap) {
             if let voice = state.controls.first(where: { $0.kind == .voice }) {
                 ControlButton(composer: composer, control: voice, side: side)
             }
@@ -142,17 +142,18 @@ private struct SendButtons: View {
                 } label: {
                     Group {
                         if submit.isBusy == true {
-                            ProgressView().tint(Color(uiColor: .systemBackground))
+                            ProgressView().tint(Color.onLabel)
                         } else {
                             Image(systemName: symbol)
                                 .font(.system(size: side * 0.46, weight: .semibold))
                                 .contentTransition(.symbolEffect(.replace))
                         }
                     }
-                    .foregroundStyle(Color(uiColor: .systemBackground))
+                    .foregroundStyle(Color.onLabel)
                     .frame(width: side, height: side)
                     .background(Color(uiColor: .label).opacity(isEnabled ? 1 : 0.3), in: .circle)
-                    .padding(3)
+                    .lightsUp(in: .circle)
+                    .padding(ButtonSize.margin)
                     .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -208,7 +209,8 @@ private struct ControlButton: View {
                 .foregroundStyle(control.isOn ? Color.accentColor : Color(uiColor: .secondaryLabel))
                 .padding(.horizontal, control.label == nil ? 0 : 8)
                 .frame(minWidth: side, minHeight: side)
-                .padding(3)
+                .lightsUp(in: .capsule)
+                .padding(ButtonSize.margin)
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -341,7 +343,7 @@ private struct RecordingBar: View {
                     composer.press(voice.insert)
                 }
                 button(
-                    "Send voice input", "arrow.up", Color(uiColor: .label), Color(uiColor: .systemBackground)
+                    "Send voice input", "arrow.up", Color(uiColor: .label), Color.onLabel
                 ) { composer.press(voice.send) }
             }
         }
@@ -358,7 +360,8 @@ private struct RecordingBar: View {
                 .foregroundStyle(colour)
                 .frame(width: side, height: side)
                 .background(fill, in: .circle)
-                .padding(3)
+                .lightsUp(in: .circle)
+                .padding(ButtonSize.margin)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

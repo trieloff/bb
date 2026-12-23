@@ -74,13 +74,33 @@ final class SmokeTests: XCTestCase {
     /// goes, only to come back a moment later and move everything twice.
     private func settle() { sleep(2) }
 
-    /// The button for a thread's menu: the app's own, or on Apple Vision Pro
-    /// the page's, which WebKit reports as a pop-up button of its own kind.
-    var threadActions: XCUIElement {
+    var threadActions: XCUIElement { app.buttons["Thread actions"].firstMatch }
+
+    /// Whether a thread is open, by what only the bar of one has.
+    func expectThread(_ title: String, _ message: String) {
         #if os(visionOS)
-            inPage("Thread actions")
+            expect(app.navigationBars[title].firstMatch, message)
         #else
-            app.buttons["Thread actions"].firstMatch
+            expect(threadActions, message)
+        #endif
+    }
+
+    /// The buttons at the end of the bar. On visionOS XCTest doesn't find the
+    /// last ones of any bar, so there it takes them by their place.
+    enum BarButton: String {
+        case actions = "Thread actions"
+        case panel = "right panel"
+    }
+
+    func tap(_ button: BarButton) {
+        #if os(visionOS)
+            let bar = app.navigationBars.element(boundBy: 1)
+            let place = bar.frame.width / 2 - (button == .actions ? 46 : 106)
+            center(bar).withOffset(CGVector(dx: place, dy: 0)).tap()
+        #else
+            app.buttons.matching(
+                NSPredicate(format: "label ENDSWITH %@", button.rawValue)
+            ).firstMatch.tap()
         #endif
     }
 
@@ -221,15 +241,15 @@ final class SmokeTests: XCTestCase {
     func testShowsPageMenusAsSystemMenus() throws {
         try launchConnected()
         listed("Add a dark mode toggle").tap()
-        let more = threadActions
-        expect(more, "The page has no thread menu")
+        expectThread("Add a dark mode toggle", "The page has no thread menu")
+        expect(messageBox, "The thread didn't open")
 
-        tapCenter(more)
+        tap(.actions)
         expect(menuItem("Copy link"), "The page's menu didn't become a system menu", within: 5)
         menuItem("Copy link").tap()
         XCTAssertTrue(menuItem("Copy link").waitForNonExistence(timeout: 5))
 
-        tapCenter(more)
+        tap(.actions)
         expect(menuItem("Rename"), "The menu doesn't open a second time", within: 5)
         menuItem("Rename").tap()
         expect(
@@ -248,7 +268,7 @@ final class SmokeTests: XCTestCase {
         settle()
         app.buttons["Connect"].tap()
         #if os(visionOS)
-            expect(app.webViews.staticTexts["Ask anything."].firstMatch, "The page didn't open")
+            expect(messageBox, "The page didn't open")
         #endif
 
         listed("Add a dark mode toggle").tap()
@@ -280,10 +300,10 @@ final class SmokeTests: XCTestCase {
     func testLongPressInThePageOpensASystemMenu() throws {
         try launchConnected()
         listed("Add a dark mode toggle").tap()
-        expect(threadActions, "The thread didn't open")
-        let show = startingInPage("Show right panel")
-        if show.waitForExistence(timeout: 5) { tapCenter(show) }
+        expect(messageBox, "The thread didn't open")
         let add = startingInPage("Open new tab")
+        // The page remembers whether it was open.
+        if !add.waitForExistence(timeout: 5) { tap(.panel) }
         expect(add, "The page's right panel didn't open", within: 5)
         tapCenter(add)
         let tab = inPage("New tab")
@@ -298,12 +318,12 @@ final class SmokeTests: XCTestCase {
         menuItem("Close tab").tap()
         XCTAssertTrue(tab.waitForNonExistence(timeout: 5), "Choosing an item didn't reach the page")
     }
+    #endif
 
     /// bb adds the shortcut of a button to its name.
     private func startingInPage(_ name: String) -> XCUIElement {
         app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
-    #endif
 
     /// The page's own sidebar never shows, so the app has what's only there.
     func testOpensTheSettingsOfBB() throws {
@@ -340,13 +360,124 @@ final class SmokeTests: XCTestCase {
         pair.tap()
         let row = listed("Add a dark mode toggle")
         #if os(visionOS)
-            expect(
-                app.webViews.staticTexts["Ask anything."].firstMatch,
-                "The page isn't signed in to the paired server")
+            expect(messageBox, "The page isn't signed in to the paired server")
         #else
             row.tap()
             expect(threadActions, "The page isn't signed in to the paired server")
         #endif
+    }
+
+    var messageBox: XCUIElement { app.textViews["message-box"].firstMatch }
+
+    private var message: String { messageBox.value as? String ?? "" }
+
+    /// Opens a thread and its message box, without a draft from before.
+    private func startWriting(in title: String) {
+        listed(title).tap()
+        startWriting()
+    }
+
+    func startWriting() {
+        expect(messageBox, "The app has no message box for the page")
+        // The one of the page before may still be on its way out.
+        for _ in 0..<20 where !messageBox.isHittable { usleep(200_000) }
+        messageBox.tap()
+        waitForKeyboard()
+        expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
+        guard messageBox.value as? String != "" else { return }
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
+    }
+
+    /// Until the box has moved up above it.
+    private func waitForKeyboard() {
+        #if os(visionOS)
+            // It opens in the room, away from the window.
+            sleep(2)
+        #else
+        let keyboard = app.keyboards.firstMatch
+        expect(keyboard, "There's no keyboard", within: 5)
+        let send = app.buttons["send-message"].firstMatch
+        for _ in 0..<20 where send.frame.maxY > keyboard.frame.minY { usleep(200_000) }
+        XCTAssertLessThan(
+            send.frame.maxY, keyboard.frame.minY, "The keyboard covers the box")
+        #endif
+    }
+
+    func testWritesInTheAppsMessageBox() throws {
+        try launchConnected()
+        startWriting(in: "Speed up the search index")
+        app.typeText("One")
+        XCTAssertEqual(message, "One")
+
+        #if os(iOS)
+            // A tap on the messages ends writing, and the draft stays.
+            // At the edge of what's in view, where there's nothing to open: the
+            // scroll view itself goes on under the list of an iPad.
+            app.otherElements["conversation"].firstMatch
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
+            XCTAssertTrue(
+                app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stays")
+            messageBox.tap()
+            waitForKeyboard()
+        #endif
+        app.typeText(" two ")
+        XCTAssertEqual(message, "One two ", "Writing didn't go on at the end")
+
+        settle()
+        waitForKeyboard()
+        app.buttons["Prompt actions"].firstMatch.tap()
+        expect(menuItem("Skills"), "The page's menu isn't the system's", within: 5)
+        // By its place, once it stands still. XCTest may find it hidden, and
+        // then puts the keyboard away to look for it.
+        sleep(1)
+        tapCenter(menuItem("Skills"))
+        let isChosen = expectation(
+            for: NSPredicate(format: "value == 'One two /'"), evaluatedWith: messageBox)
+        wait(for: [isChosen], timeout: 5)
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        XCTAssertEqual(message, "One two")
+
+        app.buttons["send-message"].firstMatch.tap()
+        let isSent = expectation(
+            for: NSPredicate(format: "value == ''"), evaluatedWith: messageBox)
+        wait(for: [isSent], timeout: 10)
+        expect(
+            conversation.staticTexts["One two"].firstMatch, "The message wasn't sent")
+    }
+
+    func testShowsThePagesButtonsInTheBar() throws {
+        try launchConnected()
+        listed("Add a dark mode toggle").tap()
+        let talk = app.buttons["Talk to bb"].firstMatch
+        expect(talk, "The plugin's button isn't in the bar")
+        talk.tap()
+        let mute = app.buttons["Mute"].firstMatch
+        expect(mute, "The plugin wasn't told", within: 5)
+        mute.press(forDuration: 1)
+        expect(menuItem("Hang up"), "Holding the button offers no choices", within: 5)
+        menuItem("Hang up").tap()
+        expect(talk, "The plugin's choice wasn't told", within: 5)
+
+        // The page remembers whether its panel was open.
+        let tab = startingInPage("Open new tab")
+        if tab.exists {
+            tap(.panel)
+            XCTAssertTrue(tab.waitForNonExistence(timeout: 5), "The panel didn't close")
+        }
+        tap(.panel)
+        expect(tab, "The panel didn't open", within: 5)
+
+        tap(.actions)
+        expect(menuItem("Copy link"), "bb's items are missing", within: 5)
+        XCTAssertTrue(menuItem("Share…").exists, "The app's own items are missing")
+    }
+
+    func testStartsANewThread() throws {
+        try launchConnected()
+        expect(app.cells.firstMatch, "The native list didn't load")
+        app.buttons["New thread"].firstMatch.tap()
+        expect(messageBox, "The page for a new thread has no message box")
+        XCTAssertFalse(threadActions.exists)
     }
 
     #if os(iOS)
@@ -380,106 +511,6 @@ final class SmokeTests: XCTestCase {
                 app.buttons["Show Sidebar"].firstMatch.tap()
                 expect(row, "The list didn't come back")
             }
-        }
-
-        private var messageBox: XCUIElement { app.textViews["message-box"].firstMatch }
-
-        private var message: String { messageBox.value as? String ?? "" }
-
-        /// Opens a thread and its message box, without a draft from before.
-        private func startWriting(in title: String) {
-            listed(title).tap()
-            startWriting()
-        }
-
-        func startWriting() {
-            expect(messageBox, "The app has no message box for the page")
-            // The one of the page before may still be on its way out.
-            for _ in 0..<20 where !messageBox.isHittable { usleep(200_000) }
-            messageBox.tap()
-            waitForKeyboard()
-            expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
-            guard messageBox.value as? String != "" else { return }
-            app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
-        }
-
-        /// Until the box has moved up above it.
-        private func waitForKeyboard() {
-            let keyboard = app.keyboards.firstMatch
-            expect(keyboard, "There's no keyboard", within: 5)
-            let send = app.buttons["send-message"].firstMatch
-            for _ in 0..<20 where send.frame.maxY > keyboard.frame.minY { usleep(200_000) }
-            XCTAssertLessThan(
-                send.frame.maxY, keyboard.frame.minY, "The keyboard covers the box")
-        }
-
-        func testWritesInTheAppsMessageBox() throws {
-            try launchConnected()
-            startWriting(in: "Speed up the search index")
-            app.typeText("One")
-            XCTAssertEqual(message, "One")
-
-            // A tap on the messages ends writing, and the draft stays.
-            // At the edge of what's in view, where there's nothing to open: the
-            // scroll view itself goes on under the list of an iPad.
-            app.otherElements["conversation"].firstMatch
-                .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
-            XCTAssertTrue(
-                app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stays")
-            messageBox.tap()
-            waitForKeyboard()
-            app.typeText(" two ")
-            XCTAssertEqual(message, "One two ", "Writing didn't go on at the end")
-
-            settle()
-            waitForKeyboard()
-            app.buttons["Prompt actions"].firstMatch.tap()
-            expect(menuItem("Skills"), "The page's menu isn't the system's", within: 5)
-            // By its place, once it stands still. XCTest may find it hidden, and
-            // then puts the keyboard away to look for it.
-            sleep(1)
-            tapCenter(menuItem("Skills"))
-            let isChosen = expectation(
-                for: NSPredicate(format: "value == 'One two /'"), evaluatedWith: messageBox)
-            wait(for: [isChosen], timeout: 5)
-            app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
-            XCTAssertEqual(message, "One two")
-
-            app.buttons["send-message"].firstMatch.tap()
-            let isSent = expectation(
-                for: NSPredicate(format: "value == ''"), evaluatedWith: messageBox)
-            wait(for: [isSent], timeout: 10)
-            expect(
-                conversation.staticTexts["One two"].firstMatch, "The message wasn't sent")
-        }
-
-        func testShowsThePagesButtonsInTheBar() throws {
-            try launchConnected()
-            listed("Add a dark mode toggle").tap()
-            let talk = app.buttons["Talk to bb"].firstMatch
-            expect(talk, "The plugin's button isn't in the bar")
-            talk.tap()
-            let mute = app.buttons["Mute"].firstMatch
-            expect(mute, "The plugin wasn't told", within: 5)
-            mute.press(forDuration: 1)
-            expect(menuItem("Hang up"), "Holding the button offers no choices", within: 5)
-            menuItem("Hang up").tap()
-            expect(talk, "The plugin's choice wasn't told", within: 5)
-
-            app.buttons["Show right panel"].firstMatch.tap()
-            expect(app.buttons["Hide right panel"].firstMatch, "The panel didn't open", within: 5)
-
-            threadActions.tap()
-            expect(menuItem("Copy link"), "bb's items are missing", within: 5)
-            XCTAssertTrue(menuItem("Reload").exists, "The app's own items are missing")
-        }
-
-        func testStartsANewThread() throws {
-            try launchConnected()
-            expect(app.cells.firstMatch, "The native list didn't load")
-            app.buttons["New thread"].firstMatch.tap()
-            expect(messageBox, "The page for a new thread has no message box")
-            XCTAssertFalse(threadActions.exists)
         }
 
         func testListsCoordinatorsWithTheirProjects() throws {

@@ -1,46 +1,12 @@
 import SwiftUI
 import WebKit
 
-#if os(iOS)
-    typealias PageHolder = ComposerHost
-#else
-    /// Holds the web view rather than being it: the shell outlives any one
-    /// view of its page, and an old one going away mustn't take the page along.
-    final class PageHolder: UIView {
-        private var shell: WebShell?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard let shell else { return }
-            if window != nil {
-                hold(shell)
-            } else if shell.webView.superview === self {
-                shell.park()
-            }
-        }
-
-        /// The app's messages lie in front or behind.
-        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-            super.point(inside: point, with: event) && shell?.conversation.takes(point) != true
-        }
-
-        func hold(_ shell: WebShell) {
-            self.shell = shell
-            let page = shell.webView
-            guard page.superview !== self else { return }
-            page.frame = bounds
-            page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-            addSubview(page)
-        }
-    }
-#endif
-
 struct ShellWebView: UIViewRepresentable {
     let shell: WebShell
 
-    func makeUIView(context: Context) -> PageHolder { PageHolder() }
+    func makeUIView(context: Context) -> ComposerHost { ComposerHost() }
 
-    func updateUIView(_ view: PageHolder, context: Context) {
+    func updateUIView(_ view: ComposerHost, context: Context) {
         view.hold(shell)
         shell.webView.isTopClear = context.environment.barsRunDownSide
     }
@@ -75,19 +41,15 @@ struct ShellSurface: View {
     var body: some View {
         ZStack {
             if shell.phase == .ready {
-                ConversationLayer(shell: shell)
-                    .zIndex(isInFront ? 1 : 0)
-                    .opacity(ConversationLayer.isOnTop && !isInFront ? 0 : 1)
+                ConversationLayer(shell: shell).zIndex(isInFront ? 1 : 0)
             }
             page
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
             status
         }
-        #if !os(visionOS)
-            .background { ThreadDecisionPlace(shell: shell) }
-            .background { backdrop.ignoresSafeArea() }
-        #endif
+        .background { ThreadDecisionPlace(shell: shell) }
+        .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }
         .onChange(of: shell.takesCards) { shell.applyBar() }
@@ -100,15 +62,26 @@ struct ShellSurface: View {
         }
     }
 
-    #if !os(visionOS)
-        /// What the page would paint itself, if the messages didn't show through.
-        private var backdrop: Color {
-            (shell.conversation.current == nil ? nil : shell.conversation.color)
-                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
-        }
+    #if os(visionOS)
+        /// The list has lighter glass of its own.
+        private static let backdropEdges: Edge.Set = [.vertical, .trailing]
+    #else
+        private static let backdropEdges: Edge.Set = .all
     #endif
 
-    /// Something of the page's over the messages takes their place, where they
+    /// What the page would paint itself, if the messages didn't show through.
+    private var backdrop: Color {
+        #if os(visionOS)
+            // Text on plain glass is hard to read in a bright room.
+            if usesGlass { return Color(red: 0.06, green: 0.06, blue: 0.08).opacity(0.55) }
+            return shell.conversation.color ?? Color(white: 0.08)
+        #else
+            return (shell.conversation.current == nil ? nil : shell.conversation.color)
+                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
+        #endif
+    }
+
+    /// The messages make way for something of the page's over them, where they
     /// aren't behind the page anyway.
     private var isInFront: Bool {
         ConversationLayer.isOnTop && shell.conversation.place?.covers.isEmpty == true

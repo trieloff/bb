@@ -41,7 +41,7 @@ struct ConversationScriptTests {
     }
 
     @Test func saysWhereTheMessagesGo() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true, true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         let state = try await page.report(self.state) { $0 != nil }
         #expect(state?.threadID == "thr_abcdefghjk")
         #expect(state?.frame == .init(x: 0, y: 50, width: 400, height: 400))
@@ -51,7 +51,7 @@ struct ConversationScriptTests {
     }
 
     @Test func hidesThePagesMessagesOnlyWhileTheAppShowsThem() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true, true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }
         #expect(try await style(page, "#messages", "visibility") == "hidden")
         #expect(try await style(page, "#box", "visibility") == "visible")
@@ -61,15 +61,8 @@ struct ConversationScriptTests {
         #expect(try await style(page, "#box", "backgroundColor") == "rgb(10, 20, 30)")
     }
 
-    @Test func leavesThePagesColorsWhereTheAppIsOnTop() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true, false)")
-        _ = try await page.report(state) { $0 != nil }
-        #expect(try await style(page, "#messages", "visibility") == "hidden")
-        #expect(try await style(page, "#box", "backgroundColor") == "rgb(10, 20, 30)")
-    }
-
     @Test func reportsWhatLiesOverTheMessages() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true, true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }
         try await page.run("document.getElementById('sheet').show()")
         let state = try await page.report(self.state) { $0?.covers.isEmpty == false }
@@ -79,7 +72,7 @@ struct ConversationScriptTests {
     }
 
     @Test func leavesOtherPagesAndSplitViewsAlone() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true, true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }
         try await page.run(
             """
@@ -91,7 +84,7 @@ struct ConversationScriptTests {
     }
 
     @Test func opensThePagesOwnLink() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true, true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }
         let known = "__bbVisionConversation.openLink('/tmp/a b.md')"
         #expect(try await page.run("window.result = \(known) + ' ' + window.opened") == "true file")
