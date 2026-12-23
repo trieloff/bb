@@ -1,0 +1,152 @@
+import SwiftUI
+import Testing
+import UIKit
+
+@testable import BBVision
+
+@MainActor
+struct ConversationViewTests {
+    private let window: UIWindow
+    private let conversation: Conversation
+    private let host: UIHostingController<AnyView>
+    private let model: AppModel
+
+    init() throws {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        model = AppModel(
+            defaults: UserDefaults(suiteName: "ConversationViewTests")!,
+            credentials: CredentialStore(service: "ConversationViewTests"))
+        let profile = ServerProfile(
+            id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct)
+        conversation = Conversation(
+            threadID: "thr_a", projectID: nil, session: model.session(for: profile))
+        host = UIHostingController(rootView: AnyView(EmptyView()))
+        lay(footer: 80)
+        window.rootViewController = host
+        window.isHidden = false
+    }
+
+    private func lay(footer: Double) {
+        host.rootView = AnyView(
+            ConversationView(conversation: conversation, footer: footer)
+                .environment(conversation).environment(model))
+    }
+
+    private static func answer(_ id: String, lines: Int = 6) -> String {
+        let text = Array(repeating: "A line of \(id).", count: lines).joined(separator: "\\n\\n")
+        return """
+            {"kind":"answer","id":"\(id)","startedAt":1,"text":"\(text)",
+             "attachments":{"images":[],"files":[]},"isLive":false}
+            """
+    }
+
+    private func show(_ order: [String]?, _ rows: [String], isOpening: Bool = false) async throws {
+        let ids = try order.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        let json = """
+            {"order":\(ids ?? "null"),"rows":[\(rows.joined(separator: ","))],
+             "working":null,"hasOlder":false,"requests":[]}
+            """
+        conversation.show(
+            try JSONDecoder().decode(TimelineEngine.Update.self, from: Data(json.utf8)),
+            isOpening: isOpening)
+        try await settle()
+    }
+
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
+
+    private func showFour() async throws {
+        try await show(["a", "b", "c", "d"], ["a", "b", "c", "d"].map { Self.answer($0) })
+    }
+
+    private var scroll: UIScrollView {
+        get throws {
+            var views: [UIView] = [window]
+            var found: UIScrollView?
+            while let view = views.popLast() {
+                if let scroll = view as? UIScrollView, scroll.contentSize.height > 700 { found = scroll }
+                views += view.subviews
+            }
+            return try #require(found)
+        }
+    }
+
+    /// How far the end is below what shows.
+    private var below: Double {
+        get throws {
+            let scroll = try scroll
+            return scroll.contentSize.height + scroll.adjustedContentInset.bottom
+                - scroll.contentOffset.y - scroll.bounds.height
+        }
+    }
+
+    private func scrollUp(by distance: Double) async throws {
+        let scroll = try scroll
+        scroll.setContentOffset(
+            CGPoint(x: 0, y: scroll.contentOffset.y - distance), animated: false)
+        try await settle()
+    }
+
+    @Test func staysAtTheEndWhileItGrows() async throws {
+        try await showFour()
+        #expect(try abs(below) < 2)
+        try await show(["a", "b", "c", "d", "e"], [Self.answer("e")])
+        #expect(try abs(below) < 2)
+        try await show(nil, [Self.answer("e", lines: 12)])
+        #expect(try abs(below) < 2)
+        try await show(["a", "b", "c", "d"], [])
+        #expect(try abs(below) < 2)
+    }
+
+    @Test func staysAtTheEndWhileTheRoomChanges() async throws {
+        try await showFour()
+        lay(footer: 200)
+        try await settle()
+        #expect(try abs(below) < 2)
+        window.frame.size.height = 400
+        try await settle()
+        #expect(try abs(below) < 2)
+        window.frame.size.height = 600
+        lay(footer: 80)
+        try await settle()
+        #expect(try abs(below) < 2)
+    }
+
+    /// Under the bars of a screen, UIKit moves things along with the insets.
+    @Test func staysAtTheEndInAFullScreen() async throws {
+        window.frame = try #require(window.windowScene).effectiveGeometry.coordinateSpace.bounds
+        let order = (0..<30).map { "row-\($0)" }
+        try await show(order, order.map { Self.answer($0) })
+        for footer in [140.0, 98, 156, 142, 186, 60] {
+            lay(footer: footer)
+            try await settle()
+            #expect(try abs(below) < 2, "with \(footer) below")
+        }
+    }
+
+    @Test func leavesThePersonWhereTheyRead() async throws {
+        try await showFour()
+        try await scrollUp(by: 300)
+        let offset = try scroll.contentOffset.y
+        try await show(["a", "b", "c", "d", "e"], [Self.answer("e")])
+        #expect(try abs(scroll.contentOffset.y - offset) < 2)
+
+        // Nor does what comes in above move it.
+        let distance = try below
+        try await show(["x", "y", "a", "b", "c", "d", "e"], [Self.answer("x"), Self.answer("y")])
+        #expect(try abs(below - distance) < 2)
+        #expect(try scroll.contentOffset.y > offset + 100)
+    }
+
+    @Test func opensWhereItIs() async throws {
+        try await showFour()
+        let offset = try scroll.contentOffset.y
+        try await show(nil, [Self.answer("d", lines: 20)], isOpening: true)
+        #expect(try abs(scroll.contentOffset.y - offset) < 2)
+        // Closed again, nothing empty is left below.
+        try await show(nil, [Self.answer("d", lines: 2)], isOpening: true)
+        #expect(try abs(below) < 2)
+    }
+}

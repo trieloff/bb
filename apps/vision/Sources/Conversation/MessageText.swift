@@ -1,0 +1,306 @@
+import Foundation
+
+/// A message's Markdown, taken apart into what the app lays out.
+struct MessageText: Equatable, Sendable {
+    indirect enum Block: Equatable, Sendable {
+        case paragraph(AttributedString)
+        case heading(Int, AttributedString)
+        case code(language: String?, String)
+        case quote([Block])
+        case list([Item])
+        case table(Table)
+        case picture(String, alt: String)
+        case rule
+    }
+
+    struct Item: Equatable, Sendable {
+        enum Marker: Equatable, Sendable {
+            case bullet
+            case number(Int)
+            case task(isDone: Bool)
+        }
+        let marker: Marker
+        let blocks: [Block]
+    }
+
+    struct Table: Equatable, Sendable {
+        enum Alignment: Equatable, Sendable { case leading, center, trailing }
+        let alignments: [Alignment]
+        let rows: [[AttributedString]]
+        /// Whether the first row names the columns.
+        let hasHeader: Bool
+    }
+
+    let source: String
+    let blocks: [Block]
+
+    /// `keepsBreaks` is for what a person wrote, where a new line means one.
+    init(_ source: String, keepsBreaks: Bool = false) {
+        self.source = source
+        let parser = MessageTextParser(keepsBreaks: keepsBreaks)
+        blocks = parser.parse(source)
+    }
+
+    static func == (left: MessageText, right: MessageText) -> Bool { left.source == right.source }
+}
+
+extension MessageText: Decodable {
+    init(from decoder: any Decoder) throws {
+        self.init(try decoder.singleValueContainer().decode(String.self))
+    }
+}
+
+/// Where a link in a message leads, if not to an address.
+enum MessageLink: Equatable {
+    case thread(String)
+    case project(String)
+
+    static let scheme = "bb-mention"
+
+    init?(_ url: URL) {
+        guard url.scheme == Self.scheme else { return nil }
+        let id = url.lastPathComponent
+        self = url.host() == "project" ? .project(id) : .thread(id)
+    }
+
+    var url: URL? {
+        switch self {
+        case .thread(let id): URL(string: "\(Self.scheme)://thread/\(id)")
+        case .project(let id): URL(string: "\(Self.scheme)://project/\(id)")
+        }
+    }
+}
+
+/// Builds the blocks from Foundation's Markdown, which tells for each piece of
+/// text what it stands in, from the innermost to the outermost.
+private struct MessageTextParser {
+    typealias Block = MessageText.Block
+    private typealias Kind = PresentationIntent.Kind
+
+    let keepsBreaks: Bool
+
+    private struct Run {
+        let text: AttributedString
+        /// From the outermost to the innermost.
+        let path: [PresentationIntent.IntentType]
+    }
+
+    func parse(_ source: String) -> [Block] {
+        let options = AttributedString.MarkdownParsingOptions(
+            allowsExtendedAttributes: false, interpretedSyntax: .full,
+            failurePolicy: .returnPartiallyParsedIfPossible)
+        guard let text = try? AttributedString(markdown: source, options: options) else {
+            return [.paragraph(AttributedString(source))]
+        }
+        let runs = text.runs.map { run in
+            Run(
+                text: AttributedString(text[run.range]),
+                path: run.presentationIntent?.components.reversed() ?? [])
+        }
+        return blocks(runs[...], depth: 0)
+    }
+
+    /// The runs that share what they stand in at a depth.
+    private func groups(_ runs: ArraySlice<Run>, depth: Int) -> [ArraySlice<Run>] {
+        var groups: [ArraySlice<Run>] = []
+        var start = runs.startIndex
+        while start < runs.endIndex {
+            let identity = identity(runs[start], depth)
+            let end = runs[start...].firstIndex { self.identity($0, depth) != identity }
+            groups.append(runs[start..<(end ?? runs.endIndex)])
+            start = end ?? runs.endIndex
+        }
+        return groups
+    }
+
+    private func identity(_ run: Run, _ depth: Int) -> Int? {
+        run.path.indices.contains(depth) ? run.path[depth].identity : nil
+    }
+
+    private func kind(_ runs: ArraySlice<Run>, _ depth: Int) -> Kind? {
+        runs.first.flatMap { $0.path.indices.contains(depth) ? $0.path[depth].kind : nil }
+    }
+
+    private func blocks(_ runs: ArraySlice<Run>, depth: Int) -> [Block] {
+        groups(runs, depth: depth).flatMap { group -> [Block] in
+            switch kind(group, depth) {
+            case .header(let level): [.heading(level, inline(group))]
+            case .codeBlock(let language): [.code(language: language, code(group))]
+            case .thematicBreak: [.rule]
+            case .blockQuote: [.quote(blocks(group, depth: depth + 1))]
+            case .orderedList: [.list(items(group, depth: depth + 1, isOrdered: true))]
+            case .unorderedList: [.list(items(group, depth: depth + 1, isOrdered: false))]
+            case .table(let columns): [.table(table(group, depth: depth + 1, columns))]
+            default: paragraph(group)
+            }
+        }
+    }
+
+    private func code(_ runs: ArraySlice<Run>) -> String {
+        let text = runs.map { String($0.text.characters) }.joined()
+        return text.hasSuffix("\n") ? String(text.dropLast()) : text
+    }
+
+    // MARK: - Lists and tables
+
+    private func items(_ runs: ArraySlice<Run>, depth: Int, isOrdered: Bool) -> [MessageText.Item] {
+        groups(runs, depth: depth).map { group in
+            var blocks = blocks(group, depth: depth + 1)
+            if let isDone = Self.takeTask(&blocks) {
+                return .init(marker: .task(isDone: isDone), blocks: blocks)
+            }
+            guard isOrdered, case .listItem(let ordinal) = kind(group, depth) else {
+                return .init(marker: .bullet, blocks: blocks)
+            }
+            return .init(marker: .number(ordinal), blocks: blocks)
+        }
+    }
+
+    /// The box of a task is plain text to Foundation.
+    private static func takeTask(_ blocks: inout [Block]) -> Bool? {
+        guard case .paragraph(var text) = blocks.first else { return nil }
+        let start = String(text.characters.prefix(4)).lowercased()
+        guard start == "[ ] " || start == "[x] " else { return nil }
+        text.characters.removeFirst(4)
+        blocks[0] = .paragraph(text)
+        return start == "[x] "
+    }
+
+    private func table(
+        _ runs: ArraySlice<Run>, depth: Int, _ columns: [PresentationIntent.TableColumn]
+    ) -> MessageText.Table {
+        var hasHeader = false
+        let rows = groups(runs, depth: depth).map { row in
+            if kind(row, depth) == .tableHeaderRow { hasHeader = true }
+            var cells = [AttributedString](repeating: AttributedString(), count: columns.count)
+            for cell in groups(row, depth: depth + 1) {
+                guard case .tableCell(let column) = kind(cell, depth + 1), column < cells.count
+                else { continue }
+                cells[column] = inline(cell)
+            }
+            return cells
+        }
+        let alignments = columns.map { column -> MessageText.Table.Alignment in
+            switch column.alignment {
+            case .center: .center
+            case .right: .trailing
+            default: .leading
+            }
+        }
+        return .init(alignments: alignments, rows: rows, hasHeader: hasHeader)
+    }
+
+    // MARK: - Text
+
+    /// Pictures stand on their own; the text around them is split there.
+    private func paragraph(_ runs: ArraySlice<Run>) -> [Block] {
+        runs.split(omittingEmptySubsequences: false) { $0.text.runs.first?.imageURL != nil }
+            .enumerated()
+            .reduce(into: []) { blocks, part in
+                if part.offset > 0 {
+                    let picture = runs[runs.index(before: part.element.startIndex)].text
+                    if let url = picture.runs.first?.imageURL {
+                        blocks.append(
+                            .picture(
+                                url.relativeString.removingPercentEncoding ?? url.relativeString,
+                                alt: String(picture.characters)))
+                    }
+                }
+                let text = inline(part.element)
+                if text.characters.contains(where: { !$0.isWhitespace }) {
+                    blocks.append(.paragraph(text))
+                }
+            }
+    }
+
+    private func inline(_ runs: ArraySlice<Run>) -> AttributedString {
+        var text = runs.reduce(into: AttributedString()) { text, run in
+            text += styled(run.text)
+        }
+        MessageLinks.find(in: &text)
+        return text
+    }
+
+    private func styled(_ run: AttributedString) -> AttributedString {
+        var text = run
+        text.presentationIntent = nil
+        let intent = run.runs.first?.inlinePresentationIntent ?? []
+        if intent.contains(.softBreak) { return AttributedString(keepsBreaks ? "\n" : " ") }
+        if intent.contains(.lineBreak) { return AttributedString("\n") }
+        guard intent.contains(.inlineHTML) || intent.contains(.blockHTML) else { return text }
+        // The page draws a few tags. Without them the text still reads.
+        let source = String(run.characters)
+        let isBreak = source.range(of: "^<br\\s*/?>$", options: [.regularExpression, .caseInsensitive])
+        if isBreak != nil { return AttributedString("\n") }
+        return AttributedString(
+            source.replacingOccurrences(
+                of: "</?[A-Za-z][^>]*>|<!--.*?-->", with: "", options: .regularExpression))
+    }
+}
+
+/// Finds what's a link without being marked as one: addresses, and the ids of
+/// threads and projects.
+enum MessageLinks {
+    private nonisolated(unsafe) static let address = /https?:\/\/[^\s<>"'`]+/
+    private nonisolated(unsafe) static let mention =
+        /@?(?:thread:)?(thr_[a-z0-9]{10})(?:#msg=\d+)?|@?(?:project:)?(proj_[a-z0-9]{10})/
+
+    static func find(in text: inout AttributedString) {
+        let plain = String(text.characters)
+        guard plain.contains("://") || plain.contains("thr_") || plain.contains("proj_") else {
+            return
+        }
+        for match in plain.matches(of: address) {
+            let found = trimmed(plain[match.range])
+            guard let url = URL(string: String(found)) else { continue }
+            mark(found.startIndex..<found.endIndex, of: plain, as: url, in: &text)
+        }
+        for match in plain.matches(of: mention) {
+            let link: MessageLink? =
+                match.1.map { .thread(String($0)) } ?? match.2.map { .project(String($0)) }
+            guard let url = link?.url, isWord(match.range, of: plain) else { continue }
+            mark(match.range, of: plain, as: url, in: &text)
+        }
+    }
+
+    private static func mark(
+        _ range: Range<String.Index>, of plain: String, as url: URL,
+        in text: inout AttributedString
+    ) {
+        let start = plain.distance(from: plain.startIndex, to: range.lowerBound)
+        let count = plain.distance(from: range.lowerBound, to: range.upperBound)
+        let from = text.characters.index(text.startIndex, offsetBy: start)
+        let to = text.characters.index(from, offsetBy: count)
+        let isPlain = text[from..<to].runs.allSatisfy { run in
+            let isCode = run.inlinePresentationIntent?.contains(.code) ?? false
+            // A mention is one in code as well, an address there is an example.
+            return run.link == nil && (!isCode || url.scheme == MessageLink.scheme)
+        }
+        guard isPlain else { return }
+        text[from..<to].link = url
+    }
+
+    /// A sentence's end isn't the address's.
+    private static func trimmed(_ address: Substring) -> Substring {
+        var address = address
+        while let last = address.last {
+            let closes = last == ")" || last == "]"
+            let isOpened = address.contains(last == ")" ? "(" : "[")
+            guard ".,;:!?*_~".contains(last) || (closes && !isOpened) else { break }
+            address.removeLast()
+        }
+        return address
+    }
+
+    private static func isWord(_ range: Range<String.Index>, of text: String) -> Bool {
+        let isInside = { (character: Character) in
+            character.isLetter || character.isNumber || "_-/".contains(character)
+        }
+        if range.lowerBound > text.startIndex,
+            isInside(text[text.index(before: range.lowerBound)])
+        {
+            return false
+        }
+        return range.upperBound == text.endIndex || !isInside(text[range.upperBound])
+    }
+}

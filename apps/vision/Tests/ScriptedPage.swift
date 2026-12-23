@@ -12,8 +12,9 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
     private(set) var messages: [PageMessage] = []
     let webView: WKWebView
 
-    /// `scripts` are names of files, each with a function to install it. They
-    /// find the bridge's `window.bb.native` there, as in the app.
+    /// `scripts` are names of files, each with a function to install it, and
+    /// what that takes, if anything: "conversation(true, false)". They find
+    /// the bridge's `window.bb.native` there, as in the app.
     init(_ html: String, scripts: String...) async throws {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -22,9 +23,12 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
         super.init()
         var sources = ["window.bb = { native: {} };"]
         for script in scripts {
-            let url = try #require(Bundle.main.url(forResource: script, withExtension: "js"))
+            let name = String(script.prefix { $0 != "(" })
+            let arguments = script == name ? "()" : String(script.dropFirst(name.count))
+            let url = try #require(Bundle.main.url(forResource: name, withExtension: "js"))
             sources.append(
-                try String(contentsOf: url, encoding: .utf8) + "\ninstall\(script.capitalized)();")
+                try String(contentsOf: url, encoding: .utf8)
+                    + "\ninstall\(name.capitalized)\(arguments);")
         }
         let controller = configuration.userContentController
         controller.add(self, name: WebShell.pageHandlerName)

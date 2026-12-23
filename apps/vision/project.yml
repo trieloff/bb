@@ -4,6 +4,7 @@ options:
     iOS: "26.0"
     visionOS: "26.0"
   createIntermediateGroups: true
+  preGenCommand: cd ../../packages/vision-timeline && node scripts/build.mjs
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -25,6 +26,9 @@ targets:
       - path: Sources/Handheld
         destinationFilters: [iOS]
       - Resources
+      # bb's own code for conversations, built before the project is generated.
+      - path: ../../packages/vision-timeline/dist/timeline.js
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID)

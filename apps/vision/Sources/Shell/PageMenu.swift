@@ -270,6 +270,8 @@ enum PageMenuIcon {
         "ArrowUpDown": "arrow.up.arrow.down", "ArrowUpRight": "arrow.up.right",
         "BellDot": "bell.badge", "Bot": "cpu", "Brain": "brain", "Browser": "globe",
         "Bug": "ladybug", "Calendar": "calendar", "ChartColumn": "chart.bar",
+        "ChildThread": "arrow.turn.down.right",
+        "Compact": "arrow.down.right.and.arrow.up.left",
         "CircleCheck": "checkmark.circle", "CircleQuestion": "questionmark.circle",
         "CircleX": "xmark.circle", "Clean": "sparkles", "Clock": "clock", "Cloud": "cloud",
         "CloudOff": "icloud.slash", "Code": "chevron.left.forwardslash.chevron.right",

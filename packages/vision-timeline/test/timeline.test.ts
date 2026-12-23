@@ -1,0 +1,325 @@
+import { describe, expect, it } from "vitest";
+import type { TimelineRow } from "@bb/server-contract";
+import type {
+  DisplayActivity,
+  DisplayRow,
+  DisplayUpdate,
+} from "../src/display.js";
+import {
+  createTimeline,
+  type ThreadState,
+  type Timeline,
+} from "../src/index.js";
+
+const THREAD = "thr_demo";
+const START = 1_800_000_000_000;
+
+function base(seq: number, turnId = "t1") {
+  return {
+    id: `row-${seq}`,
+    threadId: THREAD,
+    turnId,
+    sourceSeqStart: seq,
+    sourceSeqEnd: seq,
+    startedAt: START + seq * 1000,
+    createdAt: START + seq * 1000,
+  };
+}
+
+function question(seq: number, text: string): TimelineRow {
+  return {
+    ...base(seq),
+    kind: "conversation",
+    role: "user",
+    messageSeq: seq,
+    text,
+    mentions: [],
+    attachments: null,
+    initiator: "user",
+    senderThreadId: null,
+    systemMessageKind: "unlabeled",
+    systemMessageSubject: null,
+    turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
+  };
+}
+
+function answer(seq: number, text: string): TimelineRow {
+  return {
+    ...base(seq),
+    kind: "conversation",
+    role: "assistant",
+    messageSeq: seq,
+    text,
+    attachments: null,
+    turnRequest: null,
+  };
+}
+
+function command(
+  seq: number,
+  text: string,
+  rest: Partial<Extract<TimelineRow, { workKind: "command" }>> = {},
+): TimelineRow {
+  return {
+    ...base(seq),
+    kind: "work",
+    workKind: "command",
+    status: "completed",
+    callId: `call-${seq}`,
+    command: text,
+    description: null,
+    cwd: "/demo",
+    source: null,
+    output: "",
+    exitCode: 0,
+    completedAt: START + seq * 1000 + 500,
+    approvalStatus: null,
+    activityIntents: [],
+    ...rest,
+  };
+}
+
+function snapshot(maxSeq: number, rows: TimelineRow[], rest: object = {}) {
+  return JSON.stringify({
+    maxSeq,
+    rows,
+    contextBoundarySeq: null,
+    completedTurnDisplay: "flat",
+    activePromptMode: null,
+    activeThinking: null,
+    activeWorkflows: [],
+    activeBackgroundCommands: [],
+    pendingSteers: [],
+    pendingTodos: null,
+    extensionStates: {},
+    providerCommands: [],
+    sessionOptions: null,
+    modelFallback: null,
+    contextWindowUsage: null,
+    timelinePage: {
+      returnedSegmentCount: 1,
+      olderCursor: null,
+      historySnapshot: null,
+      olderRowsSourceSeqEnd: null,
+    },
+    tag: `tag-${maxSeq}`,
+    ...rest,
+  });
+}
+
+function thread(rest: Partial<ThreadState> = {}): string {
+  return JSON.stringify({
+    id: THREAD,
+    status: "idle",
+    displayStatus: "idle",
+    hasPendingInteraction: false,
+    updatedAt: START,
+    lastReadAt: null,
+    latestAttentionAt: START,
+    activeTurnDisplay: null,
+    ...rest,
+  });
+}
+
+function render(timeline: Timeline): DisplayUpdate {
+  return JSON.parse(timeline.render()) as DisplayUpdate;
+}
+
+function started(rows: TimelineRow[], rest: Partial<ThreadState> = {}) {
+  const timeline = createTimeline();
+  timeline.setThread(thread(rest));
+  timeline.receive(snapshot(rows.length, rows));
+  return timeline;
+}
+
+function activity(row: DisplayRow | undefined): DisplayActivity {
+  if (row?.kind !== "activity")
+    throw new Error(`Not an activity: ${row?.kind}`);
+  return row;
+}
+
+describe("what changed", () => {
+  it("sends a row once, and again only after it changed", () => {
+    const timeline = started([question(1, "Hello"), answer(2, "Hi")]);
+    const first = render(timeline);
+    expect(first.order).toEqual(["row-1", "row-2"]);
+    expect(first.rows.map((row) => row.kind)).toEqual(["user", "answer"]);
+
+    expect(render(timeline)).toMatchObject({ order: null, rows: [] });
+
+    timeline.receive(
+      snapshot(3, [question(1, "Hello"), answer(2, "Hi there")]),
+    );
+    const next = render(timeline);
+    expect(next.order).toBeNull();
+    expect(next.rows).toMatchObject([{ id: "row-2", text: "Hi there" }]);
+  });
+
+  it("applies a delta, and asks for everything when it can't", () => {
+    const timeline = createTimeline();
+    const nothing = JSON.stringify(null);
+    expect(timeline.receive(nothing)).toBe("refetch");
+    timeline.receive(snapshot(5, [question(1, "Hello")]));
+    expect(timeline.receive(snapshot(4, []))).toBe("ignored");
+    expect(timeline.tag()).toBe("tag-5");
+  });
+});
+
+describe("the live connection", () => {
+  const changed = (id: string, ...changes: string[]) =>
+    JSON.stringify({ type: "changed", entity: "thread", id, changes });
+  const signal = (threadId: string, rows: TimelineRow[]) =>
+    JSON.stringify({
+      type: "thread-timeline",
+      target: { threadId },
+      timeline: JSON.parse(snapshot(9, rows)),
+    });
+
+  it("takes over what it says of this thread only", () => {
+    const timeline = started([question(1, "Hello")]);
+    render(timeline);
+    const rows = [question(1, "Hello"), answer(2, "Hi")];
+    expect(timeline.hear(signal("thr_other", rows))).toBe("ignored");
+    expect(timeline.hear(signal(THREAD, rows))).toBe("applied");
+    expect(render(timeline).order).toEqual(["row-1", "row-2"]);
+  });
+
+  it("knows which changes have something read again", () => {
+    const timeline = started([question(1, "Hello")]);
+    const outcomes = [
+      [THREAD, "status-changed"],
+      [THREAD, "title-changed", "history-rewritten"],
+      [THREAD, "title-changed"],
+      ["thr_other", "status-changed"],
+    ].map(([id = "", ...changes]) => timeline.hear(changed(id, ...changes)));
+    expect(outcomes).toEqual(["thread", "refetch", "ignored", "ignored"]);
+    expect(timeline.hear(JSON.stringify({ type: "pong" }))).toBe("ignored");
+  });
+});
+
+describe("a running thread", () => {
+  it("marks the answer being written and says that it works", () => {
+    const running = { status: "active", displayStatus: "active" } as const;
+    const timeline = started([question(1, "Hello"), answer(2, "Hi")], running);
+    const update = render(timeline);
+    expect(update.rows).toMatchObject([{}, { kind: "answer", isLive: true }]);
+    expect(update.working).toEqual({ label: "Working…", details: null });
+
+    timeline.setThread(thread());
+    const done = render(timeline);
+    expect(done.rows).toMatchObject([{ id: "row-2", isLive: false }]);
+    expect(done.working).toBeNull();
+  });
+
+  it("doesn't say so while it waits for the person", () => {
+    const timeline = started([question(1, "Hello")], {
+      status: "active",
+      displayStatus: "active",
+      hasPendingInteraction: true,
+    });
+    expect(render(timeline).working).toBeNull();
+  });
+});
+
+describe("a command", () => {
+  it("shows what it printed once opened", () => {
+    const row = command(2, "ls", { output: "README.md\n" });
+    const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
+    const closed = activity(render(timeline).rows[1]);
+    expect(closed).toMatchObject({
+      isExpandable: true,
+      isOpen: false,
+      bodies: [],
+    });
+
+    timeline.setOpen("row-2", true);
+    const [open] = render(timeline).rows;
+    expect(activity(open).bodies).toMatchObject([
+      { kind: "command", command: "ls", output: "README.md\n", exitCode: 0 },
+    ]);
+  });
+
+  it("fetches output the server left out, and says when that fails", () => {
+    const row = command(2, "ls", { contentDeferred: true });
+    const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
+    expect(render(timeline).requests).toEqual([]);
+
+    timeline.setOpen("row-2", true);
+    const asking = render(timeline);
+    expect(asking.requests).toMatchObject([
+      { rowId: "row-2", query: { turnId: "t1", itemId: "call-2" } },
+    ]);
+    expect(activity(asking.rows[0]).load).toBe("loading");
+    expect(render(timeline).requests).toEqual([]);
+
+    timeline.failDetail("row-2");
+    expect(activity(render(timeline).rows[0]).load).toBe("failed");
+
+    timeline.loadDetail("row-2");
+    expect(render(timeline).requests).toHaveLength(1);
+    const whole = command(2, "ls", { output: "src\n" });
+    timeline.addDetail(
+      "row-2",
+      JSON.stringify({ rows: [whole], olderCursor: null }),
+    );
+    expect(activity(render(timeline).rows[0])).toMatchObject({
+      load: null,
+      bodies: [{ kind: "command", output: "src\n" }],
+    });
+  });
+});
+
+describe("older messages", () => {
+  const cursor = { anchorSeq: 10, anchorId: "anchor" };
+  const page = {
+    returnedSegmentCount: 1,
+    olderCursor: cursor,
+    historySnapshot: null,
+    olderRowsSourceSeqEnd: null,
+  };
+
+  it("go above the ones there, unless they answer an old question", () => {
+    const timeline = createTimeline();
+    timeline.setThread(thread());
+    timeline.receive(
+      snapshot(11, [question(10, "Later"), answer(11, "Yes")], {
+        timelinePage: page,
+      }),
+    );
+    expect(render(timeline).hasOlder).toBe(true);
+    const query = timeline.olderQuery() ?? "";
+    expect(JSON.parse(query)).toMatchObject({ beforeAnchorSeq: "10" });
+
+    const older = snapshot(11, [question(1, "Earlier"), answer(2, "No")]);
+    timeline.prepend(
+      JSON.stringify({ beforeAnchorSeq: "3", beforeAnchorId: "other" }),
+      older,
+    );
+    expect(render(timeline).order).toBeNull();
+
+    timeline.prepend(query, older);
+    const update = render(timeline);
+    expect(update.order).toEqual(["row-1", "row-2", "row-10", "row-11"]);
+    expect(update.rows).toHaveLength(2);
+    expect(update.hasOlder).toBe(false);
+  });
+});
+
+describe("what's new since the last visit", () => {
+  it("is below a line, which stays while the person reads", () => {
+    const rows = [question(1, "Hello"), answer(2, "Hi"), answer(3, "Done")];
+    const unread = {
+      lastReadAt: START + 2500,
+      latestAttentionAt: START + 3000,
+    };
+    const timeline = started(rows, unread);
+    expect(render(timeline).order).toEqual([
+      "row-1",
+      "row-2",
+      "unread-divider",
+      "row-3",
+    ]);
+    timeline.setThread(thread({ ...unread, lastReadAt: START + 9000 }));
+    expect(render(timeline).order).toBeNull();
+  });
+});

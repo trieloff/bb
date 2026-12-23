@@ -30,6 +30,8 @@ final class WebShell: NSObject {
     let places = PagePlaces()
     /// The box the page has for writing.
     let composer = PageComposer()
+    /// The place the page has for a thread's messages.
+    let conversation: PageConversation
     /// Whether the person looks at the thread's card.
     var isShowingCard = false
 
@@ -75,6 +77,7 @@ final class WebShell: NSObject {
         self.style = style
         self.textScale = textScale
         session = model.session(for: profile)
+        conversation = PageConversation(isWanted: Preference.showsOwnMessages)
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
@@ -89,13 +92,18 @@ final class WebShell: NSObject {
         webView.uiDelegate = self
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // The app's own messages show through the page.
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         #if os(visionOS)
-            webView.isOpaque = false
-            webView.backgroundColor = .clear
-            webView.scrollView.backgroundColor = .clear
             webView.underPageBackgroundColor = .clear
             // The window is dark glass, so pages that follow the system match it.
             webView.overrideUserInterfaceStyle = .dark
+        #else
+            // The page keeps clear of the bar by itself, and the app's messages
+            // have an edge of their own there.
+            webView.scrollView.topEdgeEffect.isHidden = true
         #endif
         #if DEBUG
             webView.isInspectable = true
@@ -121,6 +129,13 @@ final class WebShell: NSObject {
         #endif
         composer.page = { [weak self] function, arguments in
             self?.tell("__bbVisionComposer", function, arguments)
+        }
+        conversation.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionConversation", function, arguments)
+        }
+        conversation.make = { [weak self] id in
+            guard let self else { return nil }
+            return Conversation(threadID: id, projectID: thread?.projectID, session: self.session)
         }
         composer.onHandOver = { [weak self] in
             // Only once the web view has the keyboard does WebKit take note of
@@ -207,6 +222,7 @@ final class WebShell: NSObject {
         toolbar.clear()
         places.leave()
         composer.clear()
+        conversation.clear()
         webView.load(URLRequest(url: url))
     }
 
@@ -285,7 +301,7 @@ final class WebShell: NSObject {
             safeArea: .init(webView.safeAreaInsets), hasHaptics: PageHaptic.isSupported)
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
-            let places = Self.source("places"),
+            let places = Self.source("places"), let conversation = Self.source("conversation"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -294,6 +310,8 @@ final class WebShell: NSObject {
         var sources = [
             style.script, script, menus + "\ninstallMenus();", toolbar + "\ninstallToolbar();",
             places + "\ninstallPlaces();",
+            conversation
+                + "\ninstallConversation(\(self.conversation.isWanted), \(!ConversationLayer.isOnTop));",
         ]
         #if !os(visionOS)
             guard let composer = Self.source("composer") else { return }
@@ -392,6 +410,12 @@ final class WebShell: NSObject {
 
     func toggleSections() { tell("__bbVisionPlaces", "toggleSections", []) }
 
+    /// Follows a link of a message the way the page does, such as to a file.
+    /// Answers whether the page has that link.
+    func openLink(_ address: String) async -> Bool {
+        await call("__bbVisionConversation", "openLink", [address]) as? Bool ?? false
+    }
+
     func scrollToTop() { tellToolbar("scrollToTop") }
 
     /// Opens the page's menu for its thread, with the app's own items below.
@@ -429,6 +453,8 @@ final class WebShell: NSObject {
             case .sections(let areOffered): places.hasSections = areOffered
             case .composer(let state): composer.receive(state)
             case .draft(let draft): composer.receive(draft)
+            case .conversation(let state):
+                conversation.receive(state, scale: webView.scrollView.zoomScale)
             case .card:
                 guard profile.id == model.activeProfileID else { break }
                 Task { await model.board.refreshInbox() }

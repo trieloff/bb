@@ -17,6 +17,12 @@ iPhone and iPad. Both share the rest.
 - **Thread list**: a native list with the threads that need you, failed, run or
   just finished on top, each with its pull request and what that waits for. Only
   threads that need you or failed have a sign of their own.
+- **Conversations**: a thread's messages are the app's own, live as the agent
+  works. Steps such as commands, edits and searches fold and open as in the web
+  app, in the same words. Long-press a message to copy it, take a part of its
+  text or share it. Pictures and files open in the system's viewer, links to
+  files in the page's right panel. Earlier messages load as you scroll up. "Messages as
+  a web page" in the thread's or the More menu shows the page's instead.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
   More menu has what's in them: Plugins, the pages of plugins in your order, and
   Settings. Settings keep their list of sections.
@@ -160,9 +166,12 @@ The handshake lists `toolbar` among the app's `capabilities`.
 
 ## Building
 
-Needs Xcode 27.1 or later with the iOS and visionOS SDKs, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+Needs Xcode 27.1 or later with the iOS and visionOS SDKs,
+[XcodeGen](https://github.com/yonaskolb/XcodeGen), and the repository's own
+packages, whose code for conversations goes into the app.
 
 ```sh
+pnpm install
 cd apps/vision
 xcodegen generate
 open BBVision.xcodeproj
@@ -216,6 +225,25 @@ has no keychain, so it can't pair.
 `packages/mobile-bridge/src/inject.ts`, and `Sources/Shell/BridgeMessage.swift`
 and `BridgeHandshake.swift` are the app's. When `packages/mobile-bridge` changes
 its version, messages or handshake, change them too.
+
+## Conversations
+
+The app shows a thread's messages itself but doesn't reimplement what bb does with
+them. `packages/vision-timeline` bundles bb's own code for it (`@bb/thread-view`
+and `@bb/client-core`) into `timeline.js`, which XcodeGen builds into the app and
+`Sources/Conversation/TimelineEngine.swift` runs in JavaScriptCore. It takes the
+server's answers and live changes, and says which entries changed and how they
+read. `TimelineRow.swift` has the same types as the package's `src/display.ts`.
+Change both together.
+
+The page stays, as everything else in it is still used: its message box, what
+waits above that, its right panel and its dialogs. `Resources/conversation.js`
+hides its messages and says where they would be, by `data-thread-window`,
+`data-page-scroll-viewport` and `data-scroll-footer`, and what lies over them.
+`Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
+app's messages are behind the page, which lets touches on them through. On Apple
+Vision Pro they are in front, and make way for a dialog. A thread the app can't
+load, and one beside another in the page, stay the page's.
 
 ## Page menus
 

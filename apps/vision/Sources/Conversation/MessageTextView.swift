@@ -1,0 +1,223 @@
+import SwiftUI
+
+/// Lays out a message's text as the app's own.
+struct MessageTextView: View {
+    let text: MessageText
+    var isQuiet = false
+
+    var body: some View {
+        MessageBlocks(blocks: text.blocks)
+            .font(isQuiet ? .subheadline : .body)
+            .foregroundStyle(isQuiet ? .secondary : .primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct MessageBlocks: View {
+    let blocks: [MessageText.Block]
+    var spacing = 12.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: spacing) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                MessageBlock(block: block)
+                    .padding(.top, index > 0 && block.isHeading ? 8 : 0)
+            }
+        }
+    }
+}
+
+extension MessageText.Block {
+    fileprivate var isHeading: Bool { if case .heading = self { true } else { false } }
+}
+
+private struct MessageBlock: View {
+    let block: MessageText.Block
+
+    var body: some View {
+        switch block {
+        case .paragraph(let text):
+            InlineText(text: text)
+        case .heading(let level, let text):
+            InlineText(text: text)
+                .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
+                .accessibilityAddTraits(.isHeader)
+        case .code(let language, let code):
+            CodeBlock(language: language, code: code)
+        case .quote(let blocks):
+            MessageBlocks(blocks: blocks)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) {
+                    Capsule().fill(.quaternary).frame(width: 3)
+                }
+        case .list(let items):
+            MessageList(items: items)
+        case .table(let table):
+            MessageTable(table: table)
+        case .picture(let source, let alt):
+            ConversationPicture(source: source, label: alt)
+        case .rule:
+            Divider().padding(.vertical, 4)
+        }
+    }
+}
+
+/// Text with links, code and the names of threads in it.
+private struct InlineText: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var colorScheme
+    let text: AttributedString
+
+    var body: some View {
+        Text(drawn).textSelection(.enabled).lineSpacing(2)
+    }
+
+    private var drawn: AttributedString {
+        var text = text
+        for run in text.runs.reversed() {
+            if let url = run.link, let link = MessageLink(url) {
+                // What the app can't open is no link either.
+                guard let name = name(of: link) else {
+                    text[run.range].link = nil
+                    continue
+                }
+                var named = AttributedString(name)
+                if case .thread = link { named.link = url }
+                text.replaceSubrange(run.range, with: named)
+            } else if run.inlinePresentationIntent?.contains(.code) == true {
+                text[run.range].backgroundColor = .primary.opacity(colorScheme == .dark ? 0.12 : 0.07)
+            }
+        }
+        return text
+    }
+
+    private func name(of link: MessageLink) -> String? {
+        switch link {
+        case .thread(let id): model.board.thread(id)?.title
+        case .project(let id): model.board.projects.first { $0.id == id }?.name
+        }
+    }
+}
+
+private struct MessageList: View {
+    @ScaledMetric(relativeTo: .body) private var indent = 24.0
+    let items: [MessageText.Item]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    marker(item.marker)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: indent - 6, alignment: .trailing)
+                    MessageBlocks(blocks: item.blocks, spacing: 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func marker(_ marker: MessageText.Item.Marker) -> some View {
+        switch marker {
+        case .bullet: Text(verbatim: "•")
+        case .number(let number): Text(verbatim: "\(number).").monospacedDigit()
+        case .task(let isDone):
+            Image(systemName: isDone ? "checkmark.square.fill" : "square")
+                .accessibilityLabel(isDone ? "Done" : "To do")
+        }
+    }
+}
+
+private struct MessageTable: View {
+    let table: MessageText.Table
+
+    var body: some View {
+        // As wide as the text if that will do, and to be pushed aside if not.
+        ViewThatFits(in: .horizontal) {
+            grid(isWhole: true)
+            ScrollView(.horizontal) { grid(isWhole: false) }
+                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        }
+    }
+
+    private func grid(isWhole: Bool) -> some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 8) {
+            ForEach(Array(table.rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider().gridCellUnsizedAxes(.horizontal) }
+                GridRow {
+                    ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
+                        InlineText(text: cell)
+                            .fontWeight(index == 0 && table.hasHeader ? .semibold : nil)
+                            .frame(maxWidth: isWhole ? nil : 320, alignment: .leading)
+                            .fixedSize(horizontal: isWhole, vertical: true)
+                            .gridColumnAlignment(alignment(column))
+                    }
+                }
+            }
+        }
+        .font(.subheadline)
+        .padding(.vertical, 4)
+    }
+
+    private func alignment(_ column: Int) -> HorizontalAlignment {
+        guard table.alignments.indices.contains(column) else { return .leading }
+        return switch table.alignments[column] {
+        case .leading: .leading
+        case .center: .center
+        case .trailing: .trailing
+        }
+    }
+}
+
+/// Code as it is, to push aside where it's too wide.
+struct CodeBlock: View {
+    var language: String?
+    let code: String
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            Text(verbatim: code)
+                .font(.callout.monospaced())
+                .textSelection(.enabled)
+                .fixedSize()
+                .padding(14)
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .padding(.trailing, 40)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.fill.quaternary, in: .rect(cornerRadius: 14))
+        .overlay(alignment: .topTrailing) { CopyButton(text: code).padding(4) }
+        .accessibilityLabel(language.map { "\($0) code" } ?? "Code")
+    }
+}
+
+/// Copies, and shows for a moment that it did.
+struct CopyButton: View {
+    let text: String
+    @State private var isDone = false
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = text
+            isDone = true
+        } label: {
+            Label(isDone ? "Copied" : "Copy", systemImage: isDone ? "checkmark" : "doc.on.doc")
+                .labelStyle(.iconOnly)
+                .font(.footnote)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(minWidth: 36, minHeight: 36)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .hoverEffect()
+        .sensoryFeedback(.success, trigger: isDone) { _, isDone in isDone }
+        .task(id: isDone) {
+            guard isDone, (try? await Task.sleep(for: .seconds(1.5))) != nil else { return }
+            isDone = false
+        }
+    }
+}

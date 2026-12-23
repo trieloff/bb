@@ -48,6 +48,8 @@ struct PageBar: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarVisibility(isShown ? .visible : .hidden, for: .navigationBar)
+            .toolbarBackgroundVisibility(
+                shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
             .background { if !isShown { SwipeBack() } }
             .background {
                 // The menu it is in is only made once it opens.
@@ -172,6 +174,7 @@ private struct AnchoredButton: View {
 /// doesn't have one of each.
 private struct ThreadMenuButton: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
+    @AppStorage(Preference.webMessages) private var showsWebMessages = false
     let shell: WebShell
 
     var body: some View {
@@ -199,6 +202,10 @@ private struct ThreadMenuButton: View {
             UIMenu(
                 title: "Text size", image: UIImage(systemName: "textformat.size"),
                 options: .singleSelection, children: sizes),
+            UIAction(
+                title: "Messages as a web page", image: UIImage(systemName: "globe"),
+                state: showsWebMessages ? .on : .off
+            ) { _ in showsWebMessages.toggle() },
         ]
     }
 }

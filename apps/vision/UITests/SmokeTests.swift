@@ -15,7 +15,7 @@ final class SmokeTests: XCTestCase {
         app.launch()
     }
 
-    private func address(_ name: String) throws -> String {
+    func address(_ name: String) throws -> String {
         guard let value = ProcessInfo.processInfo.environment[name], !value.isEmpty else {
             throw XCTSkip("Set TEST_RUNNER_\(name) to run this.")
         }
@@ -40,6 +40,9 @@ final class SmokeTests: XCTestCase {
     func thread(_ title: String) -> XCUIElement {
         app.cells.staticTexts[title].firstMatch
     }
+
+    /// The app's own view of a thread's messages.
+    var conversation: XCUIElement { app.scrollViews["conversation"].firstMatch }
 
     /// Scrolls the list to a thread, which a small screen has below or behind
     /// the search field.
@@ -82,7 +85,7 @@ final class SmokeTests: XCTestCase {
     }
 
     /// A row of the system's own menu, never one drawn by the page.
-    private func menuItem(_ title: String) -> XCUIElement {
+    func menuItem(_ title: String) -> XCUIElement {
         app.collectionViews.buttons[title].firstMatch
     }
 
@@ -158,8 +161,12 @@ final class SmokeTests: XCTestCase {
         for _ in 0..<2 where !row.exists {
             app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         }
+        var last = CGFloat.infinity
         for _ in 0..<10 where !row.exists {
-            if header.exists, header.isHittable, header.frame.maxY < app.frame.maxY - 90 {
+            // It stops moving where the list ends, clear of the field.
+            let bottom = header.exists ? header.frame.maxY : .infinity
+            defer { last = bottom }
+            if header.exists, header.isHittable, bottom < app.frame.maxY - 90 || bottom == last {
                 header.tap()
                 if row.waitForExistence(timeout: 3) { break }
                 // It was open, with the thread further down.
@@ -246,8 +253,8 @@ final class SmokeTests: XCTestCase {
 
         listed("Add a dark mode toggle").tap()
         expect(
-            app.webViews.staticTexts["Want me to make the change?"].firstMatch,
-            "The page didn't go to the thread")
+            conversation.staticTexts["Want me to make the change?"].firstMatch,
+            "The thread didn't open")
 
         #if os(visionOS)
             app.buttons["open-current-thread-in-window"].tap()
@@ -382,7 +389,13 @@ final class SmokeTests: XCTestCase {
         /// Opens a thread and its message box, without a draft from before.
         private func startWriting(in title: String) {
             listed(title).tap()
+            startWriting()
+        }
+
+        func startWriting() {
             expect(messageBox, "The app has no message box for the page")
+            // The one of the page before may still be on its way out.
+            for _ in 0..<20 where !messageBox.isHittable { usleep(200_000) }
             messageBox.tap()
             waitForKeyboard()
             expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
@@ -406,9 +419,11 @@ final class SmokeTests: XCTestCase {
             app.typeText("One")
             XCTAssertEqual(message, "One")
 
-            // Something else in the page ends writing, and the draft stays.
-            app.webViews.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-                .tap()
+            // A tap on the messages ends writing, and the draft stays.
+            // At the edge of what's in view, where there's nothing to open: the
+            // scroll view itself goes on under the list of an iPad.
+            app.otherElements["conversation"].firstMatch
+                .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
             XCTAssertTrue(
                 app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stays")
             messageBox.tap()
@@ -435,7 +450,7 @@ final class SmokeTests: XCTestCase {
                 for: NSPredicate(format: "value == ''"), evaluatedWith: messageBox)
             wait(for: [isSent], timeout: 10)
             expect(
-                app.webViews.staticTexts["One two"].firstMatch, "The page didn't send the message")
+                conversation.staticTexts["One two"].firstMatch, "The message wasn't sent")
         }
 
         func testShowsThePagesButtonsInTheBar() throws {

@@ -1,0 +1,285 @@
+import Foundation
+
+/// One entry of a conversation, as packages/vision-timeline describes it.
+enum TimelineRow: Identifiable, Equatable, Sendable {
+    case message(UserMessage)
+    case answer(Answer)
+    case notice(Notice)
+    case activity(Activity)
+    case divider(id: String)
+
+    var id: String {
+        switch self {
+        case .message(let row): row.id
+        case .answer(let row): row.id
+        case .notice(let row): row.id
+        case .activity(let row): row.id
+        case .divider(let id): id
+        }
+    }
+}
+
+extension TimelineRow: Decodable {
+    private enum Key: CodingKey { case kind, id }
+    private enum Kind: String, Decodable { case user, answer, notice, activity, divider }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        self =
+            switch try values.decode(Kind.self, forKey: .kind) {
+            case .user: .message(try UserMessage(from: decoder))
+            case .answer: .answer(try Answer(from: decoder))
+            case .notice: .notice(try Notice(from: decoder))
+            case .activity: .activity(try Activity(from: decoder))
+            case .divider: .divider(id: try values.decode(String.self, forKey: .id))
+            }
+    }
+}
+
+/// What came with a message.
+struct TimelineAttachments: Decodable, Equatable, Sendable {
+    struct File: Decodable, Hashable, Sendable {
+        let path, name: String
+        let sizeBytes: Int?
+    }
+    /// Addresses, or paths on the server.
+    let images: [String]
+    let files: [File]
+
+    var isEmpty: Bool { images.isEmpty && files.isEmpty }
+}
+
+/// What the person wrote.
+struct UserMessage: Equatable, Sendable {
+    let id: String
+    let startedAt: Double
+    let text: MessageText
+    let attachments: TimelineAttachments
+    /// What became of it, such as being sent into a running turn.
+    let label: String?
+    let isPending: Bool
+}
+
+extension UserMessage: Decodable {
+    /// A part of the text that stands for a file, thread or command, in UTF-16.
+    struct Mention: Decodable {
+        let start, end: Int
+        let label: String
+    }
+
+    private enum Key: CodingKey {
+        case id, startedAt, text, mentions, attachments, label, isPending
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        id = try values.decode(String.self, forKey: .id)
+        startedAt = try values.decode(Double.self, forKey: .startedAt)
+        attachments = try values.decode(TimelineAttachments.self, forKey: .attachments)
+        label = try values.decodeIfPresent(String.self, forKey: .label)
+        isPending = try values.decode(Bool.self, forKey: .isPending)
+        text = MessageText(
+            Self.naming(
+                try values.decode([Mention].self, forKey: .mentions),
+                in: try values.decode(String.self, forKey: .text)),
+            keepsBreaks: true)
+    }
+
+    /// Has the names in place of what they stand for, in bold.
+    static func naming(_ mentions: [Mention], in text: String) -> String {
+        let source = Array(text.utf16)
+        var named = ""
+        var end = 0
+        for mention in mentions.sorted(by: { $0.start < $1.start })
+        where mention.start >= end && mention.start < mention.end && mention.end <= source.count {
+            let label = mention.label.replacing(/[\\*_`\[\]<>]/) { "\\" + $0.output }
+            named += String(decoding: source[end..<mention.start], as: UTF16.self) + "**\(label)**"
+            end = mention.end
+        }
+        return named + String(decoding: source[end...], as: UTF16.self)
+    }
+}
+
+struct Answer: Decodable, Equatable, Sendable {
+    let id: String
+    let startedAt: Double
+    let text: MessageText
+    let attachments: TimelineAttachments
+    /// Whether the agent is still writing it.
+    let isLive: Bool
+}
+
+/// A message from another agent, bb or an automation.
+struct Notice: Decodable, Equatable, Sendable {
+    let id: String
+    let startedAt: Double
+    let title: TimelineTitle
+    let text: MessageText
+    let attachments: TimelineAttachments
+    let isOpen: Bool
+}
+
+struct TimelineTitle: Decodable, Equatable, Sendable {
+    struct Segment: Decodable, Equatable, Sendable {
+        enum Accent: String, Decodable, Sendable { case muted, subtle, file }
+        let text: String
+        let isStrong: Bool
+        let isLive: Bool
+        let accent: Accent?
+        let threadId: String?
+    }
+
+    enum Note: Decodable, Equatable, Sendable {
+        case text(String, isBad: Bool)
+        case since(Date)
+        case diff(added: Int, removed: Int)
+
+        private enum Key: CodingKey { case kind, text, isBad, startedAt, added, removed }
+        private enum Kind: String, Decodable { case text, since, diff }
+
+        init(from decoder: any Decoder) throws {
+            let values = try decoder.container(keyedBy: Key.self)
+            self =
+                switch try values.decode(Kind.self, forKey: .kind) {
+                case .text:
+                    .text(
+                        try values.decode(String.self, forKey: .text),
+                        isBad: try values.decode(Bool.self, forKey: .isBad))
+                case .since:
+                    .since(Date(milliseconds: try values.decode(Double.self, forKey: .startedAt)))
+                case .diff:
+                    .diff(
+                        added: try values.decode(Int.self, forKey: .added),
+                        removed: try values.decode(Int.self, forKey: .removed))
+                }
+        }
+    }
+
+    enum Tone: String, Decodable, Sendable { case `default`, summary, warning }
+
+    let segments: [Segment]
+    let notes: [Note]
+    let tone: Tone
+    /// The file it is about.
+    let path: String?
+    let plain: String
+
+    func with(_ segments: [Segment]) -> TimelineTitle {
+        .init(segments: segments, notes: notes, tone: tone, path: path, plain: plain)
+    }
+}
+
+extension TimelineTitle.Segment {
+    func saying(_ text: String) -> Self {
+        .init(text: text, isStrong: isStrong, isLive: isLive, accent: accent, threadId: threadId)
+    }
+}
+
+/// What an agent did: a command, a change, a search, or several of them.
+struct Activity: Decodable, Equatable, Sendable {
+    struct Tint: Decodable, Equatable, Sendable { let light, dark: String }
+    enum Load: String, Decodable, Sendable { case loading, failed, more, loadingMore }
+
+    let id: String
+    let startedAt: Double
+    let title: TimelineTitle
+    let glyph: String?
+    let tint: Tint?
+    /// Whether it is done with and can step back.
+    let isQuiet: Bool
+    let isExpandable: Bool
+    let isOpen: Bool
+    let isGroup: Bool
+    let bodies: [ActivityBody]
+    let children: [TimelineRow]
+    let load: Load?
+}
+
+enum ActivityBody: Equatable, Sendable {
+    struct Command: Decodable, Equatable, Sendable {
+        let command: String
+        let source: String?
+        let output: String
+        let exitCode: Int?
+        let note: String?
+    }
+    struct Tool: Decodable, Equatable, Sendable {
+        struct Argument: Decodable, Hashable, Sendable { let name, value: String }
+        let detail: String?
+        let name: String
+        let arguments: [Argument]
+        let output: String
+        let note: String?
+    }
+    struct Diff: Decodable, Equatable, Sendable {
+        let path, diff: String
+        let stderr: String?
+    }
+    struct Picture: Decodable, Equatable, Sendable { let path, error: String? }
+    struct Steps: Decodable, Equatable, Sendable {
+        struct Step: Decodable, Hashable, Sendable {
+            enum Status: String, Decodable, Sendable { case pending, active, completed, failed }
+            let text: String
+            let status: Status
+        }
+        let detail, explanation: String?
+        let steps: [Step]
+    }
+    struct Answers: Decodable, Equatable, Sendable {
+        struct Item: Decodable, Hashable, Sendable {
+            let question: String
+            let answer: String?
+        }
+        let items: [Item]
+    }
+    struct Agents: Decodable, Equatable, Sendable {
+        struct Agent: Decodable, Equatable, Identifiable, Sendable {
+            let id: Int
+            let label, state: String
+            let detail: String?
+        }
+        struct Phase: Decodable, Equatable, Sendable {
+            let title: String
+            let agents: [Agent]
+        }
+        let detail: String?
+        let phases: [Phase]
+        let error: String?
+    }
+
+    case command(Command)
+    case tool(Tool)
+    case diff(Diff)
+    case picture(Picture)
+    case steps(Steps)
+    case answers(Answers)
+    case agents(Agents)
+    case code(String)
+    case markdown(MessageText, isQuiet: Bool)
+}
+
+extension ActivityBody: Decodable {
+    private enum Key: CodingKey { case kind, text, isQuiet }
+    private enum Kind: String, Decodable {
+        case command, tool, diff, image, steps, answers, agents, code, markdown
+    }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        self =
+            switch try values.decode(Kind.self, forKey: .kind) {
+            case .command: .command(try Command(from: decoder))
+            case .tool: .tool(try Tool(from: decoder))
+            case .diff: .diff(try Diff(from: decoder))
+            case .image: .picture(try Picture(from: decoder))
+            case .steps: .steps(try Steps(from: decoder))
+            case .answers: .answers(try Answers(from: decoder))
+            case .agents: .agents(try Agents(from: decoder))
+            case .code: .code(try values.decode(String.self, forKey: .text))
+            case .markdown:
+                .markdown(
+                    try values.decode(MessageText.self, forKey: .text),
+                    isQuiet: try values.decode(Bool.self, forKey: .isQuiet))
+            }
+    }
+}

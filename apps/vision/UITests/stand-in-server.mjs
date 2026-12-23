@@ -144,9 +144,9 @@ const server = http.createServer(async (request, response) => {
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
-  if (isApp && thread) {
-    const [, id, verb] = thread;
-    const route = threadRoutes[`${request.method} ${verb}`];
+  const route = thread && threadRoutes[`${request.method} ${thread[2]}`];
+  if (isApp && thread && (route || request.method !== "GET")) {
+    const id = thread[1];
     const body = await read(request);
     if (route) answer(response, ...route(id, body ? JSON.parse(body) : {}));
     else answer(response, { code: "not_found", message: "Not found" }, 404);

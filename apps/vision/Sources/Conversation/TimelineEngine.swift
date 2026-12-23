@@ -1,0 +1,117 @@
+import Foundation
+import JavaScriptCore
+
+/// Runs bb's own code for conversations, built from packages/vision-timeline:
+/// what follows from the server's changes, and how to say what agents did.
+/// So the app shows the same as the web app, in the same words.
+actor TimelineEngine {
+    struct Failure: Error { let message: String }
+
+    enum Outcome: String {
+        case applied, ignored
+        /// Something is missing in between: the whole has to be read again.
+        case refetch
+        /// What there is to know of the thread itself changed.
+        case thread
+    }
+
+    /// What's asked of the server for an opened entry.
+    struct Request: Decodable, Sendable {
+        let rowId: String
+        let query: [String: String]
+    }
+
+    struct Working: Decodable, Equatable, Sendable {
+        let label: String
+        let details: String?
+    }
+
+    /// What changed since the last one.
+    struct Update: Decodable, Sendable {
+        /// Nil if the entries are the same, and in the same order.
+        let order: [String]?
+        let rows: [TimelineRow]
+        let working: Working?
+        let hasOlder: Bool
+        let requests: [Request]
+    }
+
+    /// What there is to know of the thread besides its entries.
+    struct ThreadState: Codable, Equatable, Sendable {
+        var id: String
+        var status: String
+        var displayStatus: String
+        var hasPendingInteraction: Bool
+        var updatedAt: Double
+        var lastReadAt: Double?
+        var latestAttentionAt: Double
+        var activeTurnDisplay: String?
+    }
+
+    private let context: JSContext
+    private let timeline: JSValue
+
+    init() throws {
+        guard let url = Bundle.main.url(forResource: "timeline", withExtension: "js"),
+            let context = JSContext()
+        else { throw Failure(message: "The app's timeline code is missing") }
+        context.evaluateScript(try String(contentsOf: url, encoding: .utf8))
+        guard
+            let timeline = context.objectForKeyedSubscript("BBTimeline")?
+                .invokeMethod("createTimeline", withArguments: []),
+            timeline.isObject
+        else { throw Failure(message: context.exception?.toString() ?? "No timeline") }
+        self.context = context
+        self.timeline = timeline
+    }
+
+    /// Takes what the server answered.
+    func receive(_ json: String) throws -> Outcome { try outcome("receive", json) }
+
+    /// Takes a message of the live connection.
+    func hear(_ json: String) throws -> Outcome { try outcome("hear", json) }
+
+    private func outcome(_ function: String, _ json: String) throws -> Outcome {
+        try Outcome(rawValue: call(function, json).toString()) ?? .refetch
+    }
+
+    func setThread(_ state: ThreadState) throws {
+        try call("setThread", String(decoding: JSONEncoder().encode(state), as: UTF8.self))
+    }
+
+    /// The version of what's here, for the server to send only what changed.
+    func tag() throws -> String? { try string("tag") }
+
+    /// What to ask for the entries before the oldest here.
+    func olderQuery() throws -> String? { try string("olderQuery") }
+
+    func prepend(_ json: String, for query: String) throws { try call("prepend", query, json) }
+    func recover() throws { try call("recover") }
+    func release() throws { try call("release") }
+
+    func setOpen(_ rowID: String, _ isOpen: Bool) throws { try call("setOpen", rowID, isOpen) }
+    func addDetail(_ rowID: String, _ json: String) throws { try call("addDetail", rowID, json) }
+    func failDetail(_ rowID: String) throws { try call("failDetail", rowID) }
+    func loadDetail(_ rowID: String) throws { try call("loadDetail", rowID) }
+
+    func render() throws -> Update {
+        let json = try call("render").toString() ?? ""
+        return try JSONDecoder().decode(Update.self, from: Data(json.utf8))
+    }
+
+    private func string(_ function: String) throws -> String? {
+        let value = try call(function)
+        return value.isString ? value.toString() : nil
+    }
+
+    @discardableResult
+    private func call(_ function: String, _ arguments: Any...) throws -> JSValue {
+        context.exception = nil
+        let value = timeline.invokeMethod(function, withArguments: arguments)
+        if let exception = context.exception {
+            throw Failure(message: exception.toString() ?? function)
+        }
+        guard let value else { throw Failure(message: function) }
+        return value
+    }
+}

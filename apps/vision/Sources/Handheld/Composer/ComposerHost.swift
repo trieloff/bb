@@ -28,6 +28,15 @@ final class ComposerHost: UIView {
         }
     }
 
+    /// The app's messages lie behind the page, and get what's meant for them.
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        guard super.point(inside: point, with: event), let shell else { return false }
+        if let box, !box.isHidden, box.isUserInteractionEnabled, box.frame.contains(point) {
+            return true
+        }
+        return !shell.conversation.takes(point)
+    }
+
     func hold(_ shell: WebShell) {
         guard shell.webView.superview !== self else { return }
         self.shell = shell

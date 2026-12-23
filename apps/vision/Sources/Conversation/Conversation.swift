@@ -1,0 +1,264 @@
+import Foundation
+import Observation
+
+/// One thread's conversation as the app shows it, kept up to date.
+@MainActor
+@Observable
+final class Conversation {
+    enum Phase: Equatable {
+        case loading, ready
+        case failed(String)
+    }
+
+    /// An entry that keeps its place while what it shows changes, so that one
+    /// being written doesn't have the others drawn again.
+    @MainActor
+    @Observable
+    final class Entry: Identifiable {
+        nonisolated let id: String
+        fileprivate(set) var row: TimelineRow
+
+        fileprivate init(_ row: TimelineRow) {
+            id = row.id
+            self.row = row
+        }
+    }
+
+    let threadID: String
+    let projectID: String?
+    private(set) var phase: Phase = .loading
+    private(set) var entries: [Entry] = []
+    private(set) var working: TimelineEngine.Working?
+    private(set) var hasOlder = false
+    private(set) var isLoadingOlder = false
+    /// Counts the messages the person sent since the conversation opened, for
+    /// the view to go to the end with each.
+    private(set) var sentCount = 0
+
+    @ObservationIgnored let session: ServerSession
+    @ObservationIgnored private var engine: TimelineEngine?
+    @ObservationIgnored private var isRendering = false
+    @ObservationIgnored private var isStale = false
+    @ObservationIgnored private var isOpening = false
+    /// What the person opened that still has to load.
+    @ObservationIgnored private var awaited: Set<String> = []
+    @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
+    @ObservationIgnored private var lastSent: String?
+    @ObservationIgnored private var turnDisplays: [String: String] = [:]
+
+    init(threadID: String, projectID: String?, session: ServerSession) {
+        self.threadID = threadID
+        self.projectID = projectID
+        self.session = session
+    }
+
+    /// Follows the thread until the caller stops.
+    func follow() async {
+        do {
+            let engine = try engine ?? TimelineEngine()
+            self.engine = engine
+            // The page shows up sooner than the live connection stands.
+            try await read(engine)
+            for await event in LiveFeed.events(session, threadID: threadID) {
+                try Task.checkCancellation()
+                await take(event, engine)
+            }
+        } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
+        } catch {
+            if entries.isEmpty { phase = .failed(error.localizedDescription) }
+        }
+    }
+
+    private func take(_ event: LiveFeed.Event, _ engine: TimelineEngine) async {
+        // What fails here comes again with the next change.
+        switch event {
+        case .connected:
+            try? await read(engine)
+        case .message(let json):
+            switch try? await engine.hear(json) {
+            case .applied: await render()
+            case .thread, .refetch: try? await read(engine)
+            case .ignored, nil: break
+            }
+        }
+    }
+
+    // MARK: - Reading
+
+    private func get(_ path: String, _ query: [String: String] = [:]) async throws -> Data {
+        let items = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        return try await ThreadBoard.send(
+            .init(method: "GET", path: path, query: items), session)
+    }
+
+    private func text(_ path: String, _ query: [String: String]) async throws -> String {
+        String(decoding: try await get(path, query), as: UTF8.self)
+    }
+
+    private func read(_ engine: TimelineEngine) async throws {
+        async let state: Void = readThread(engine)
+        try await readTimeline(engine)
+        try await state
+        await render()
+    }
+
+    private func readTimeline(_ engine: TimelineEngine) async throws {
+        var query = ["deferContent": "true"]
+        let path = "threads/\(threadID)/timeline"
+        if let tag = try await engine.tag() {
+            query["afterTag"] = tag
+            guard try await engine.receive(text(path, query)) == .refetch else { return }
+            query["afterTag"] = nil
+        }
+        _ = try await engine.receive(text(path, query))
+    }
+
+    private struct Thread: Decodable {
+        struct Runtime: Decodable { let displayStatus: String }
+        let id, providerId, status: String
+        let runtime: Runtime
+        let updatedAt, latestAttentionAt: Double
+        let lastReadAt: Double?
+    }
+
+    private func readThread(_ engine: TimelineEngine) async throws {
+        async let interactions = try? get("threads/\(threadID)/interactions")
+        let thread = try JSONDecoder().decode(
+            Thread.self, from: try await get("threads/\(threadID)"))
+        let pending = await interactions.flatMap {
+            try? JSONSerialization.jsonObject(with: $0) as? [Any]
+        }
+        try await engine.setThread(
+            .init(
+                id: thread.id, status: thread.status, displayStatus: thread.runtime.displayStatus,
+                hasPendingInteraction: pending?.isEmpty == false, updatedAt: thread.updatedAt,
+                lastReadAt: thread.lastReadAt, latestAttentionAt: thread.latestAttentionAt,
+                activeTurnDisplay: await turnDisplay(thread.providerId)))
+    }
+
+    /// Whether the provider's running turns show as single steps or as one.
+    private func turnDisplay(_ providerID: String) async -> String? {
+        struct Provider: Decodable {
+            let id: String
+            let activeTurnDisplay: String?
+        }
+        if turnDisplays.isEmpty, let data = try? await get("system/providers"),
+            let providers = try? JSONDecoder().decode([Provider].self, from: data)
+        {
+            turnDisplays = Dictionary(
+                providers.map { ($0.id, $0.activeTurnDisplay ?? "rows") }, uniquingKeysWith: { $1 })
+        }
+        return turnDisplays[providerID]
+    }
+
+    // MARK: - Showing
+
+    /// Several changes at once are drawn once.
+    private func render() async {
+        isStale = true
+        guard !isRendering, let engine else { return }
+        isRendering = true
+        defer { isRendering = false }
+        while isStale {
+            isStale = false
+            guard let update = try? await engine.render() else { continue }
+            show(update, isOpening: isOpening)
+            isOpening = false
+            for request in update.requests { load(request, engine) }
+        }
+    }
+
+    func show(_ update: TimelineEngine.Update, isOpening: Bool = false) {
+        var known = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
+        for row in update.rows {
+            if let entry = known[row.id] {
+                entry.row = row
+            } else {
+                known[row.id] = Entry(row)
+            }
+        }
+        let first = entries.first?.id
+        if let order = update.order { entries = order.compactMap { known[$0] } }
+        let place = entries.firstIndex { $0.id == first } ?? 0
+        growth = place > 0 ? .atStart : isOpening ? .inside : .atEnd
+        if working != update.working { working = update.working }
+        if hasOlder != update.hasOlder { hasOlder = update.hasOlder }
+        noticeSent()
+        if phase != .ready { phase = .ready }
+    }
+
+    /// Where the latest change was. Earlier entries come in all at once, but
+    /// what was opened may take several steps to its size.
+    func takeGrowth() -> ScrollKeeper.Growth {
+        defer { if growth == .atStart { growth = .atEnd } }
+        return growth
+    }
+
+    private func noticeSent() {
+        let last = entries.last { if case .message = $0.row { true } else { false } }?.id
+        if phase == .ready, let last, last != lastSent, entries.last?.id == last { sentCount += 1 }
+        lastSent = last
+    }
+
+    private func load(_ request: TimelineEngine.Request, _ engine: TimelineEngine) {
+        Task {
+            let path = "threads/\(threadID)/timeline/turn-summary-details"
+            do {
+                try await engine.addDetail(request.rowId, text(path, request.query))
+            } catch {
+                try? await engine.failDetail(request.rowId)
+            }
+            if awaited.remove(request.rowId) != nil { isOpening = true }
+            await render()
+        }
+    }
+
+    // MARK: - What the person does
+
+    /// Something in an entry folds or unfolds by the view's own doing.
+    func willUnfold() { growth = .inside }
+
+    func setOpen(_ rowID: String, _ isOpen: Bool) {
+        isOpening = true
+        if isOpen { awaited.insert(rowID) } else { awaited.remove(rowID) }
+        act { try await $0.setOpen(rowID, isOpen) }
+    }
+
+    /// Loads an entry's content again, or more of it.
+    func loadDetail(_ rowID: String) {
+        isOpening = true
+        awaited.insert(rowID)
+        act { try await $0.loadDetail(rowID) }
+    }
+
+    /// Lets go of older entries, once the person is back at the end.
+    func release() {
+        act { try await $0.release() }
+    }
+
+    private func act(_ change: @escaping @Sendable (TimelineEngine) async throws -> Void) {
+        guard let engine else { return }
+        Task {
+            try? await change(engine)
+            await render()
+        }
+    }
+
+    func loadOlder() async {
+        guard hasOlder, !isLoadingOlder, let engine, let query = try? await engine.olderQuery(),
+            let values = try? JSONDecoder().decode([String: String].self, from: Data(query.utf8))
+        else { return }
+        isLoadingOlder = true
+        defer { isLoadingOlder = false }
+        do {
+            try await engine.prepend(text("threads/\(threadID)/timeline", values), for: query)
+        } catch let failure as ThreadBoard.RequestFailure where failure.status == 400 {
+            // The place it asked from is gone, as after the thread was compacted.
+            try? await engine.recover()
+        } catch {
+            return
+        }
+        await render()
+    }
+}

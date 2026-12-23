@@ -19,6 +19,11 @@ import WebKit
             }
         }
 
+        /// The app's messages lie in front or behind.
+        override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+            super.point(inside: point, with: event) && shell?.conversation.takes(point) != true
+        }
+
         func hold(_ shell: WebShell) {
             self.shell = shell
             let page = shell.webView
@@ -63,11 +68,17 @@ struct ShellSurface: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Preference.glass) private var usesGlass = true
     @AppStorage(Preference.textScale) private var textScale = 1.0
+    @AppStorage(Preference.webMessages) private var showsWebMessages = false
 
     let shell: WebShell
 
     var body: some View {
         ZStack {
+            if shell.phase == .ready {
+                ConversationLayer(shell: shell)
+                    .zIndex(isInFront ? 1 : 0)
+                    .opacity(ConversationLayer.isOnTop && !isInFront ? 0 : 1)
+            }
             page
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
@@ -75,16 +86,32 @@ struct ShellSurface: View {
         }
         #if !os(visionOS)
             .background { ThreadDecisionPlace(shell: shell) }
+            .background { backdrop.ignoresSafeArea() }
         #endif
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }
         .onChange(of: shell.takesCards) { shell.applyBar() }
         .onChange(of: usesGlass) { apply() }
         .onChange(of: textScale) { apply() }
+        .onChange(of: showsWebMessages) { shell.conversation.want(!showsWebMessages) }
         .onChange(of: model.profiles) { shell.sendServers() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await shell.resume() } }
         }
+    }
+
+    #if !os(visionOS)
+        /// What the page would paint itself, if the messages didn't show through.
+        private var backdrop: Color {
+            (shell.conversation.current == nil ? nil : shell.conversation.color)
+                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
+        }
+    #endif
+
+    /// Something of the page's over the messages takes their place, where they
+    /// aren't behind the page anyway.
+    private var isInFront: Bool {
+        ConversationLayer.isOnTop && shell.conversation.place?.covers.isEmpty == true
     }
 
     @ViewBuilder
@@ -98,7 +125,6 @@ struct ShellSurface: View {
             ShellWebView(shell: shell)
                 .ignoresSafeArea(.container, edges: .vertical)
                 .ignoresSafeArea(.keyboard)
-                .background { (shell.pageColor ?? Color(uiColor: .systemBackground)).ignoresSafeArea() }
         #endif
     }
 
@@ -138,6 +164,9 @@ struct ShellSurface: View {
 
 /// Settings kept in UserDefaults, by key.
 enum Preference {
+    /// Whether the page shows a thread's messages instead of the app.
+    static let webMessages = "webMessages"
+    static var showsOwnMessages: Bool { !UserDefaults.standard.bool(forKey: webMessages) }
     static let glass = "glassBackground"
     static let textScale = "textScale"
     static let textScales: [Double] = [0.85, 1, 1.15, 1.3, 1.5]
@@ -147,6 +176,7 @@ enum Preference {
 struct AppearanceMenuItems: View {
     @AppStorage(Preference.glass) private var usesGlass = true
     @AppStorage(Preference.textScale) private var textScale = 1.0
+    @AppStorage(Preference.webMessages) private var showsWebMessages = false
 
     var body: some View {
         #if os(visionOS)
@@ -158,5 +188,6 @@ struct AppearanceMenuItems: View {
             }
         }
         .pickerStyle(.menu)
+        Toggle("Messages as a web page", systemImage: "globe", isOn: $showsWebMessages)
     }
 }
