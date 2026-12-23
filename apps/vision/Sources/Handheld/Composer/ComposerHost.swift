@@ -1,0 +1,98 @@
+import SwiftUI
+import UIKit
+
+/// The web view of a page, with the app's message box over the page's own.
+///
+/// It holds the web view rather than being it: the shell outlives any one view
+/// of its page, and an old one going away mustn't take the page along.
+final class ComposerHost: UIView {
+    private var shell: WebShell?
+    private var box: UIView?
+    private var pageBottom: NSLayoutConstraint?
+    private var keyboardTop: NSLayoutConstraint?
+    private var place: Place?
+
+    /// Where the box is in the page. It keeps to the nearer edge, so that it
+    /// stays put there while the page makes room for more lines or a keyboard.
+    private struct Place {
+        let left, width, height, top, bottom: NSLayoutConstraint
+    }
+
+    func hold(_ shell: WebShell) {
+        guard shell.webView.superview !== self else { return }
+        self.shell = shell
+        subviews.forEach { $0.removeFromSuperview() }
+        let page = shell.webView
+        page.frame = bounds
+        page.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(page)
+        keyboardLayoutGuide.usesBottomSafeArea = false
+        let pageBottom = page.bottomAnchor.constraint(equalTo: bottomAnchor)
+        pageBottom.priority = .defaultHigh
+        // The web view only makes room for a keyboard of its own.
+        keyboardTop = page.bottomAnchor.constraint(
+            lessThanOrEqualTo: keyboardLayoutGuide.topAnchor)
+        NSLayoutConstraint.activate([
+            page.topAnchor.constraint(equalTo: topAnchor),
+            page.leadingAnchor.constraint(equalTo: leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: trailingAnchor),
+            page.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            pageBottom,
+        ])
+        addBox(for: shell.composer, over: page)
+        setNeedsUpdateProperties()
+    }
+
+    private func addBox(for composer: PageComposer, over page: UIView) {
+        // Its place is the page's to say, whatever the screen's edges take.
+        let box = UIHostingConfiguration { ComposerBox(composer: composer).ignoresSafeArea() }
+            .margins(.all, 0)
+            .makeContentView()
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.backgroundColor = .clear
+        box.isHidden = true
+        addSubview(box)
+        let place = Place(
+            left: box.leftAnchor.constraint(equalTo: page.leftAnchor),
+            width: box.widthAnchor.constraint(equalToConstant: 300),
+            height: box.heightAnchor.constraint(equalToConstant: 50),
+            top: box.topAnchor.constraint(equalTo: page.topAnchor),
+            bottom: box.bottomAnchor.constraint(equalTo: page.bottomAnchor))
+        NSLayoutConstraint.activate([place.left, place.width, place.height, place.bottom])
+        self.box = box
+        self.place = place
+    }
+
+    /// UIKit calls this again when something it read of the shell changes.
+    override func updateProperties() {
+        super.updateProperties()
+        guard let shell, let box, let place else { return }
+        keyboardTop?.isActive = shell.composer.isEditing
+        guard let state = shell.composer.state, shell.phase == .ready else {
+            box.isHidden = true
+            return
+        }
+        let scale = shell.webView.scrollView.zoomScale
+        let below = state.frame.viewport - state.frame.y - state.frame.height
+        let isLow = below < state.frame.y
+        place.left.constant = state.frame.x * scale
+        place.width.constant = state.frame.width * scale
+        if shell.composer.height > 0 { place.height.constant = shell.composer.height }
+        place.top.constant = state.frame.y * scale
+        place.bottom.constant = -below * scale
+        // The one that goes comes first: they'd contradict each other.
+        (isLow ? place.top : place.bottom).isActive = false
+        (isLow ? place.bottom : place.top).isActive = true
+        box.isHidden = false
+        box.isUserInteractionEnabled = !state.isCovered
+        let alpha = state.isCovered ? 0.0 : 1
+        if box.alpha != alpha { UIView.animate(withDuration: 0.15) { box.alpha = alpha } }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let shell else { return }
+        let room = shell.webView.bounds.height
+        if shell.composer.room != room { shell.composer.room = room }
+    }
+}

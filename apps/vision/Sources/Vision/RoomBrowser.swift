@@ -54,5 +54,6 @@ struct Browser: View {
                 Button("Servers", systemImage: "server.rack") { model.isShowingServers = true }
             }
         }
+        PluginToolbarItems(shell: shell, placement: .bottomOrnament)
     }
 }

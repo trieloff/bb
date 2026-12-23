@@ -21,6 +21,73 @@ const liveThreads = [
   { title: "Profile the slow dashboard", status: "active" },
 ].map((thread, index) => ({ id: `thr_live_${index}`, ...thread }));
 
+const week = [null, 0.4, 0.6, 2.5, 1.2, null, 0.8, 0.5, 3, 9, 14, 6, 21, 40];
+const coordinators = [
+  {
+    title: "Webshop Coordinator",
+    status: "active",
+    headline: "Triage plan for the open issues waits on two answers",
+    openQuestions: 2,
+    metrics: [3, 1, 0, 90],
+    mttr: week,
+  },
+  {
+    title: "Billing Coordinator",
+    isUnread: true,
+    headline: "Queue 214 once CI is green",
+    openQuestions: 0,
+    metrics: [2, 0, 2, 9],
+    mttr: week.map((hours) => hours && hours / 20),
+  },
+  {
+    title: "Release Agent",
+    headline: "Waiting for the next release",
+    openQuestions: 0,
+    metrics: [0, 0, 0, 2],
+    mttr: [],
+  },
+].map((thread, index) => ({ id: `thr_coordinator_${index}`, ...thread }));
+
+const pluginAnswers = {
+  listCoordinators: () => ({
+    coordinators: coordinators.map(
+      ({ id, headline, openQuestions, metrics, mttr }) => {
+        const [prOpen, prDraft, prFailing, issuesOpen] = metrics;
+        return {
+          threadId: id,
+          headline,
+          openQuestions,
+          openThreads: 1,
+          metrics: { prOpen, prDraft, prFailing, issuesOpen, mttr },
+        };
+      },
+    ),
+  }),
+  listLifecycle: () => ({ rows: [] }),
+};
+
+const voicePlugin = `<script>
+  addEventListener("DOMContentLoaded", function () {
+    var toolbar = window.bb && window.bb.native && window.bb.native.toolbar;
+    if (!toolbar) return;
+    var state = "idle";
+    var show = function () {
+      var isLive = state !== "idle";
+      toolbar.set("voice", {
+        title: { idle: "Talk to bb", live: "Mute", muted: "Unmute" }[state],
+        symbol: { idle: "waveform", live: "mic.fill", muted: "mic.slash.fill" }[state],
+        isOn: isLive,
+        menu: isLive ? [{ id: "stop", title: "Hang up", symbol: "phone.down", isDestructive: true }] : [],
+        onSelect: function (choice) {
+          state = choice === "stop" ? "idle" : state === "live" ? "muted" : "live";
+          show();
+        },
+      });
+    };
+    show();
+  });
+</script>`;
+
 const changes = new Map();
 
 function changeOf(id) {
@@ -73,15 +140,17 @@ function withLiveThreads(bootstrap) {
   const [project] = bootstrap.projects;
   const model = project.threads[1];
   project.threads.push(
-    ...liveThreads.map(({ id, title, status, asks, isUnread }, index) => ({
-      ...model,
-      id,
-      title,
-      hasPendingInteraction: asks === true,
-      runtime: { displayStatus: status ?? "idle", failure: null },
-      lastReadAt: isUnread ? 0 : model.latestAttentionAt,
-      updatedAt: model.updatedAt - index,
-    })),
+    ...[...liveThreads, ...coordinators].map(
+      ({ id, title, status, asks, isUnread }, index) => ({
+        ...model,
+        id,
+        title,
+        hasPendingInteraction: asks === true,
+        runtime: { displayStatus: status ?? "idle", failure: null },
+        lastReadAt: isUnread ? 0 : model.latestAttentionAt,
+        updatedAt: model.updatedAt - index,
+      }),
+    ),
   );
   for (const { threads } of bootstrap.projects)
     for (const thread of threads) Object.assign(thread, changes.get(thread.id));
@@ -137,8 +206,11 @@ function forward(request, response, isNativeList) {
         answer(response, withLiveThreads(JSON.parse(await read(result))));
         return;
       }
+      const isPage = result.headers["content-type"]?.startsWith("text/html");
+      if (isPage) delete result.headers["content-length"];
       response.writeHead(result.statusCode, result.headers);
-      result.pipe(response);
+      if (isPage) response.end((await read(result)) + voicePlugin);
+      else result.pipe(response);
     },
   );
   upstream.on("error", () => answer(response, { error: "upstream" }, 502));
@@ -150,6 +222,11 @@ const server = http.createServer(async (request, response) => {
   if (await answerConnect(host, request, response)) return;
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
+  const rpc = /^\/api\/v1\/plugins\/decisions\/rpc\/(\w+)$/.exec(path);
+  if (isApp && rpc && pluginAnswers[rpc[1]]) {
+    answer(response, { ok: true, result: pluginAnswers[rpc[1]]() });
+    return;
+  }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
   if (isApp && thread) {
     const [, id, verb] = thread;

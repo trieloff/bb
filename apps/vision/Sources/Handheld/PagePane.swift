@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// The page beside or after the list.
+/// The page beside or after the list, under a bar with what the page would
+/// have in a header of its own.
 struct PagePane: View {
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
     @Binding var selection: String?
-    /// Whether the list, which has the button too, shows beside the page.
-    let isBesideList: Bool
+    let isCompact: Bool
     let onCompose: () -> Void
 
     var body: some View {
@@ -14,34 +15,65 @@ struct PagePane: View {
         } desk: {
             ThreadSidebar(selection: $selection, isDesk: true)
         }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar { controls }
         .modifier(PageBar(shell: shell))
-        .background { SwipeBack() }
+        .toolbar { controls }
     }
 
     @ToolbarContentBuilder
     private var controls: some ToolbarContent {
-        if !isBesideList {
+        PluginToolbarItems(shell: shell, placement: .topBarTrailing)
+        // Beside the camera there's room for it. In a bar on a phone it would
+        // only crowd the title, and the list has the button too.
+        if !isCompact || barsRunDownSide {
             ToolbarItem(placement: .topBarTrailing) { ComposeButton(action: onCompose) }
         }
-        PageMenuItems(shell: shell)
+        PageControls(shell: shell)
     }
 }
 
-/// The bar over a page.
+/// The bar over a page, or beside it.
 ///
-/// Where it fits beside the camera of an iPhone Duo, down the side or across the
-/// top, the page's controls go there. Elsewhere a bar would only take height from
-/// the page, whose own header has a button for the list. Without a page there is
-/// no such header, and the bar has the way back.
+/// It takes over the page's own header, which then gives its height to the
+/// page. Beside the camera of an iPhone Duo a title would add a band across the
+/// top, higher than that header, so there the page keeps a header with only the
+/// title. A header with more than a bar can show stays as it is, and the bar
+/// goes unless the camera takes its room anyway.
 struct PageBar: ViewModifier {
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
     @Environment(\.barsJoinCamera) private var barsJoinCamera
     let shell: WebShell
 
     func body(content: Content) -> some View {
-        content.toolbarVisibility(
-            barsJoinCamera || shell.phase != .ready ? .visible : .hidden, for: .navigationBar)
+        content
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarVisibility(isShown ? .visible : .hidden, for: .navigationBar)
+            .background { if !isShown { SwipeBack() } }
+            .background {
+                // The menu it is in is only made once it opens.
+                if shell.toolbar.header?.hasMenu == true { ReloadButton(shell: shell).hidden() }
+            }
+            .onChange(of: parts, initial: true) { shell.take(parts) }
+    }
+
+    private var header: PageToolbar.Header? { shell.toolbar.header }
+
+    private var isShown: Bool {
+        barsJoinCamera || shell.phase != .ready || header?.isSimple != false
+    }
+
+    private var title: String {
+        guard shell.phase == .ready, !barsRunDownSide, let header else { return "" }
+        return header.title.isEmpty && shell.path == "/" ? "New thread" : header.title
+    }
+
+    private var parts: [WebShell.BarPart] {
+        guard isShown, let header else { return [] }
+        var parts: [WebShell.BarPart] = [.list]
+        if header.panel != nil { parts.append(.panel) }
+        if header.hasMenu { parts.append(.menu) }
+        if header.isSimple, !barsRunDownSide { parts.append(.header) }
+        return parts
     }
 }
 
@@ -70,22 +102,109 @@ private struct DeskLayout<Page: View, Desk: View>: View {
     }
 }
 
-/// What the page's bar offers less often, in the system's own overflow menu.
-struct PageMenuItems: ToolbarContent {
+/// What the page has in its header, and what the app offers for any page.
+struct PageControls: ToolbarContent {
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
 
     var body: some ToolbarContent {
-        if #available(iOS 27, *) {
-            ToolbarOverflowMenu { items }
+        if let header = shell.toolbar.header, shell.phase == .ready {
+            if header.isSimple, !barsRunDownSide {
+                ForEach(header.items) { item in
+                    ToolbarItem(placement: .topBarTrailing) {
+                        AnchoredButton(title: item.title, symbol: item.image, isTitled: item.hasLabel) {
+                            shell.pressHeader(item, at: $0)
+                        }
+                        .disabled(item.isDisabled)
+                    }
+                }
+            }
+            if let panel = header.panel {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(
+                        panel.isOpen ? "Hide right panel" : "Show right panel",
+                        systemImage: "sidebar.trailing", action: shell.togglePanel)
+                }
+            }
+        }
+        if shell.phase == .ready, shell.toolbar.header?.hasMenu == true {
+            ToolbarItem(placement: .topBarTrailing) { ThreadMenuButton(shell: shell) }
+                .runningDownSide()
+        } else if #available(iOS 27, *) {
+            ToolbarOverflowMenu { PageMenuItems(shell: shell) }
         } else {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("More", systemImage: "ellipsis") { items }
+                Menu("More", systemImage: "ellipsis") { PageMenuItems(shell: shell) }
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var items: some View {
+/// A button that tells where in the window it is, for the page's menu to open
+/// from it.
+private struct AnchoredButton: View {
+    let title: String
+    let symbol: String
+    var isTitled = false
+    let action: (CGRect) -> Void
+    @State private var frame = CGRect.zero
+
+    var body: some View {
+        Button {
+            action(frame)
+        } label: {
+            Group {
+                if isTitled {
+                    Text(title)
+                } else {
+                    Label(title, systemImage: symbol)
+                }
+            }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        }
+    }
+}
+
+/// bb's menu for the thread, with the app's own items below, so that a bar
+/// doesn't have one of each.
+private struct ThreadMenuButton: View {
+    @AppStorage(Preference.textScale) private var textScale = 1.0
+    let shell: WebShell
+
+    var body: some View {
+        AnchoredButton(title: "Thread actions", symbol: "ellipsis") { frame in
+            shell.openThreadMenu(at: frame, adding: additions(frame))
+        }
+    }
+
+    private func reload() { Task { await shell.reload() } }
+
+    private func additions(_ frame: CGRect) -> [UIMenuElement] {
+        let share = UIAction(title: "Share…", image: UIImage(systemName: "square.and.arrow.up")) {
+            _ in shell.shareLink(from: frame)
+        }
+        let sizes = Preference.textScales.map { scale in
+            UIAction(
+                title: scale.formatted(.percent), state: scale == textScale ? .on : .off
+            ) { _ in textScale = scale }
+        }
+        return [
+            share,
+            UIAction(title: "Reload", image: UIImage(systemName: "arrow.clockwise")) { _ in
+                reload()
+            },
+            UIMenu(
+                title: "Text size", image: UIImage(systemName: "textformat.size"),
+                options: .singleSelection, children: sizes),
+        ]
+    }
+}
+
+/// What the app offers for any page.
+struct PageMenuItems: View {
+    let shell: WebShell
+
+    var body: some View {
         if let link = shell.link { ShareLink(item: link) }
         ReloadButton(shell: shell)
         AppearanceMenuItems()

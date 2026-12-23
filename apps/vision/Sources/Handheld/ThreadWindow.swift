@@ -14,15 +14,14 @@ struct ThreadWindow: View {
         NavigationStack {
             if let shell {
                 ShellSurface(shell: shell)
-                    .navigationTitle(shell.title)
-                    .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .topBarTrailing) {
+                        ToolbarItem(placement: .topBarLeading) {
                             Button("Show in the main window", systemImage: "sidebar.leading") {
                                 showInMainWindow(shell)
                             }
                         }
-                        PageMenuItems(shell: shell)
+                        PluginToolbarItems(shell: shell, placement: .topBarTrailing)
+                        PageControls(shell: shell)
                     }
                     .modifier(PageBar(shell: shell))
             } else {

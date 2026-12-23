@@ -68,6 +68,9 @@ struct ThreadActionItems: View {
             } else {
                 Button("Mark unread", systemImage: "envelope.badge") { perform(.markUnread) }
             }
+            if let wakesAt = model.board.decisions.snoozes[thread.id], wakesAt > .now {
+                Button("Wake now", systemImage: "alarm") { perform(.wake) }
+            }
             if thread.isPinned {
                 Button("Unpin", systemImage: "pin.slash") { perform(.unpin) }
             } else {

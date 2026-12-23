@@ -1,0 +1,960 @@
+function installComposer() {
+  if (window.__bbVisionComposer) return;
+
+  var FORM = '[data-app-composer-role="primary"] [data-promptbox]';
+  var NATIVE = "data-bb-vision-native";
+  var HEIGHT = "--bb-vision-composer-height";
+  var MAIN = "[data-promptbox-main]";
+  var INPUT = "[data-promptbox-input-region]";
+  var ROW = "[data-promptbox-action-row]";
+  var POPUP = "[data-promptbox-typeahead-menu]";
+  var EXPANDED = "[data-promptbox-expanded-only]";
+  var REPLACED = " > :not(" + POPUP + "):not(:has(" + POPUP + "))";
+  var CHIP = "[data-promptbox-attachments]";
+  var SUBMIT = "[data-promptbox-submit-action]";
+  var OPTIONS = 'button[aria-label="Send options"]';
+  var PLUS = "Prompt actions";
+  var REMOVE = "Remove ";
+  var UPLOADING = "Uploading ";
+  var QUOTE = "> ";
+  var THUMBNAIL = 160;
+  var SETTLED = 4;
+  var LONGEST_WATCH = 90;
+  var PATIENCE = 400;
+  var LEAVING = 500;
+  var OPEN = '[aria-haspopup][aria-expanded="true"]';
+  var POPPER = "[data-radix-popper-content-wrapper]";
+  var TAKEN_MENU = "data-bb-vision-menu";
+  var MOST_AIMS = 8;
+  var LAYERS =
+    "[data-radix-popper-content-wrapper], [data-persistent-drawer-content]";
+
+  var ids = new WeakMap();
+  var nextId = 0;
+  var pictures = new Map();
+  var last = "null";
+  var isDue = false;
+  var isWatching = false;
+  var watched = 0;
+  var stillFor = 0;
+  var lastFrame = "";
+  var tracked = null;
+  var version = 0;
+  var known = "";
+  var isApplying = false;
+  var height = 0;
+  var aimed = null;
+  var missing = null;
+  var silenced = [];
+  var isWanted = false;
+  var leftAt = -LEAVING;
+  var isLeft = false;
+
+  var post = function (message) {
+    window.webkit.messageHandlers.bbPage.postMessage(JSON.stringify(message));
+  };
+
+  var idOf = function (element) {
+    if (!ids.has(element)) ids.set(element, "c" + String(nextId++));
+    return ids.get(element);
+  };
+
+  var all = function (root, selector) {
+    return root ? Array.from(root.querySelectorAll(selector)) : [];
+  };
+
+  var isShown = function (element) {
+    return element.getClientRects().length > 0;
+  };
+
+  var labelOf = function (element) {
+    return (element.getAttribute("aria-label") || "").trim();
+  };
+
+  var find = function () {
+    var forms = all(document, FORM).filter(isShown);
+    return forms.length === 1 ? forms[0] : null;
+  };
+
+  var editorOf = function (form) {
+    var element = form && form.querySelector(INPUT + " .ProseMirror");
+    var editor = element && element.editor;
+    return editor && editor.view && !editor.isDestroyed ? editor : null;
+  };
+
+  var isUnderstood = function (form) {
+    var main = form.querySelector(MAIN);
+    if (!main || !form.querySelector(ROW + " " + SUBMIT)) return false;
+    var isKnown = function (element) {
+      return (
+        !isShown(element) ||
+        element.matches(
+          [INPUT, ROW, CHIP, POPUP, EXPANDED, "[data-promptbox-layout]"].join(),
+        ) ||
+        element.getBoundingClientRect().height < 1 ||
+        element.querySelector(POPUP) !== null
+      );
+    };
+    return (
+      Array.from(form.children).every(isKnown) &&
+      Array.from(main.children).every(isKnown)
+    );
+  };
+
+  var remember = function (key, picture) {
+    if (pictures.size > 200) pictures.clear();
+    pictures.set(key, picture);
+    lookSoon();
+  };
+
+  var draw = function (key, image, width, tall, isTemplate) {
+    try {
+      var canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = tall;
+      canvas.getContext("2d").drawImage(image, 0, 0, width, tall);
+      remember(key, {
+        data: canvas.toDataURL("image/png"),
+        isTemplate: isTemplate,
+      });
+    } catch {
+      remember(key, null);
+    }
+  };
+
+  var iconPicture = function (svg) {
+    var isTemplate = !/(fill|stroke)="(?!none|currentColor)[^"]+"/.test(
+      svg.outerHTML,
+    );
+    var copy = svg.cloneNode(true);
+    copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    copy.setAttribute("width", "60");
+    copy.setAttribute("height", "60");
+    copy.setAttribute(
+      "color",
+      isTemplate ? "black" : getComputedStyle(svg).color,
+    );
+    var key = new XMLSerializer().serializeToString(copy);
+    if (!pictures.has(key)) {
+      pictures.set(key, null);
+      var image = new Image();
+      image.onload = function () {
+        draw(key, image, 60, 60, isTemplate);
+      };
+      image.src = "data:image/svg+xml," + encodeURIComponent(key);
+    }
+    return pictures.get(key);
+  };
+
+  var logoPicture = function (logo) {
+    var source = logo.getAttribute("data-provider-logo");
+    if (!pictures.has(source)) {
+      pictures.set(source, null);
+      var image = new Image();
+      image.onload = function () {
+        var wide = image.naturalWidth || 1;
+        var tall = image.naturalHeight || 1;
+        var scale = 60 / Math.max(wide, tall);
+        draw(source, image, wide * scale, tall * scale, true);
+      };
+      image.src = source;
+    }
+    return pictures.get(source);
+  };
+
+  var thumbnail = function (media) {
+    var isVideo = media.tagName === "VIDEO";
+    var source = media.currentSrc || media.src;
+    if (!source || (isVideo ? media.readyState < 2 : !media.complete)) {
+      media.addEventListener(isVideo ? "loadeddata" : "load", lookSoon, {
+        once: true,
+      });
+      return null;
+    }
+    if (pictures.has(source)) return pictures.get(source);
+    var width = isVideo ? media.videoWidth : media.naturalWidth;
+    var tall = isVideo ? media.videoHeight : media.naturalHeight;
+    if (!width || !tall) return null;
+    pictures.set(source, null);
+    var scale = Math.min(1, THUMBNAIL / Math.min(width, tall));
+    draw(
+      source,
+      media,
+      Math.max(1, Math.round(width * scale)),
+      Math.max(1, Math.round(tall * scale)),
+      false,
+    );
+    return pictures.get(source);
+  };
+
+  var visibleText = function (control) {
+    var walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
+    var words = [];
+    while (walker.nextNode()) {
+      var parent = walker.currentNode.parentElement;
+      var word = walker.currentNode.data.trim();
+      if (word && !parent.closest(".sr-only") && isShown(parent))
+        words.push(word);
+    }
+    return words.join(" ").replace(/\s+/g, " ").slice(0, 80);
+  };
+
+  var describe = function (control, kind) {
+    var svg = all(control, "svg").find(function (candidate) {
+      return !candidate.closest('[data-icon^="Chevron"]');
+    });
+    var named = svg && svg.closest("[data-icon]");
+    var logo = control.querySelector("[data-provider-logo]");
+    var pressed = control.getAttribute("aria-pressed");
+    var label = visibleText(control);
+    return {
+      id: idOf(control),
+      kind: kind,
+      title: labelOf(control).replace(/ \([^)]*\)$/, "") || label,
+      label: label || null,
+      icon: named ? named.getAttribute("data-icon") : null,
+      picture: logo ? logoPicture(logo) : svg ? iconPicture(svg) : null,
+      isOn: pressed === "true",
+      opensPanel: control.getAttribute("aria-haspopup") === "dialog",
+      isDisabled: control.disabled === true,
+    };
+  };
+
+  var isVoice = function (control) {
+    return control.querySelector('[data-icon="Mic"]') !== null;
+  };
+
+  var controlsOf = function (form) {
+    return all(form, ROW + " [data-promptbox-standard-actions] button").filter(
+      function (control) {
+        return (
+          isShown(control) &&
+          !control.matches(SUBMIT) &&
+          !control.matches(OPTIONS)
+        );
+      },
+    );
+  };
+
+  var kindOf = function (control) {
+    if (labelOf(control) === PLUS) return "add";
+    return isVoice(control) ? "voice" : "other";
+  };
+
+  var submitKind = function (control) {
+    if (control.type === "submit") return "send";
+    return isVoice(control) ? "voice" : "stop";
+  };
+
+  var readVoice = function (form) {
+    if (!form.hasAttribute("data-promptbox-voice-active")) return null;
+    var buttons = all(form, "[data-promptbox-voice-controls] button");
+    if (buttons.length < 3) return null;
+    return {
+      cancel: idOf(buttons[0]),
+      insert: idOf(buttons[1]),
+      send: idOf(buttons[2]),
+      isTranscribing: buttons[2].disabled,
+    };
+  };
+
+  var readAttachments = function (form) {
+    var removals = all(form, MAIN + ' button[aria-label^="' + REMOVE + '"]');
+    var uploads = all(
+      form,
+      MAIN + ' [role=status][aria-label^="' + UPLOADING + '"]',
+    );
+    return removals
+      .map(function (button) {
+        var media = button.parentElement.querySelector("img, video");
+        return {
+          id: idOf(button),
+          name: labelOf(button).slice(REMOVE.length),
+          picture: media ? thumbnail(media) : null,
+          isUploading: false,
+        };
+      })
+      .concat(
+        uploads.map(function (upload) {
+          var media = upload.querySelector("img, video");
+          return {
+            id: idOf(upload),
+            name: labelOf(upload).slice(UPLOADING.length),
+            picture: media ? thumbnail(media) : null,
+            isUploading: true,
+          };
+        }),
+      );
+  };
+
+  var poppers = function () {
+    return all(document, POPPER).filter(function (popper) {
+      return (
+        isShown(popper) &&
+        !popper.hasAttribute(TAKEN_MENU) &&
+        !popper.querySelector("[role=tooltip]")
+      );
+    });
+  };
+
+  var release = function () {
+    if (aimed) aimed.control.style.removeProperty("transform");
+    aimed = null;
+  };
+
+  var aim = function (form) {
+    if (!aimed) return;
+    var control = aimed.control;
+    if (!form.contains(control) || (aimed.wasOpen && !control.matches(OPEN))) {
+      release();
+      return;
+    }
+    aimed.wasOpen = aimed.wasOpen || control.matches(OPEN);
+    var sided = poppers()[0];
+    sided = sided && sided.querySelector("[data-side]");
+    var box = form.getBoundingClientRect();
+    var rect = control.getBoundingClientRect();
+    var isAbove = sided
+      ? sided.getAttribute("data-side") === "top"
+      : box.top >= window.innerHeight - box.bottom;
+    var across = aimed.x - (rect.left + rect.width / 2);
+    var down = isAbove ? box.top - rect.top : box.bottom - rect.bottom;
+    if (Math.abs(across) + Math.abs(down) < 1 || aimed.count >= MOST_AIMS)
+      return;
+    aimed.count += 1;
+    aimed.across += across;
+    aimed.down += down;
+    control.style.transform =
+      "translate(" + aimed.across + "px, " + aimed.down + "px)";
+    if (aimed.wasOpen) window.dispatchEvent(new Event("resize"));
+  };
+
+  var aimAt = function (control, form, x) {
+    release();
+    if (typeof x !== "number") return;
+    aimed = {
+      control: control,
+      x: x,
+      across: 0,
+      down: 0,
+      count: 0,
+      wasOpen: false,
+    };
+    aim(form);
+  };
+
+  var isOverlapped = function (rect) {
+    return poppers().some(function (popper) {
+      var other = popper.getBoundingClientRect();
+      return (
+        other.left < rect.right &&
+        other.right > rect.left &&
+        other.top < rect.bottom - 8 &&
+        other.bottom > rect.top + 8
+      );
+    });
+  };
+
+  var isCovered = function (form, rect) {
+    if (isOverlapped(rect)) return true;
+    return [0.15, 0.5, 0.85].every(function (share) {
+      var top = document.elementFromPoint(
+        rect.left + rect.width * share,
+        rect.top + Math.min(rect.height, 48) / 2,
+      );
+      return top !== null && !form.contains(top) && !top.contains(form);
+    });
+  };
+
+  var frameOf = function (form) {
+    var rect = form.getBoundingClientRect();
+    return {
+      x: rect.left,
+      y: rect.top,
+      width: rect.width,
+      height: rect.height,
+      viewport: window.innerHeight,
+    };
+  };
+
+  var isFocused = function (editor) {
+    return document.activeElement === editor.view.dom;
+  };
+
+  var keepFocus = function (form, editor) {
+    if (isFocused(editor)) isLeft = false;
+    else if (performance.now() - leftAt < LEAVING) isLeft = true;
+    var active = document.activeElement;
+    var isIdle = !active || active === document.body || form.contains(active);
+    if (!isWanted || isLeft || isFocused(editor) || !isIdle) return;
+    if (form.querySelector(OPEN) || document.querySelector(LAYERS)) return;
+    window.__bbVisionComposer.focus();
+  };
+
+  var read = function (form, editor) {
+    var submit = form.querySelector(SUBMIT);
+    var chip = form.querySelector(CHIP);
+    var error = form.querySelector(
+      MAIN + " > " + EXPANDED + " .text-destructive",
+    );
+    var attachments = readAttachments(form);
+    var expanded = form.querySelector(ROW + " " + EXPANDED);
+    var row = form.querySelector(ROW);
+    var button = describe(submit, submitKind(submit));
+    button.isBusy = submit.getAttribute("aria-busy") === "true";
+    button.hasOptions =
+      form.querySelector(OPTIONS) !== null ||
+      submit.closest('span[style*="touch-callout"]') !== null;
+    return {
+      frame: frameOf(form),
+      placeholder: editor.view.dom.getAttribute("data-placeholder") || "",
+      isCollapsed: !expanded || !isShown(expanded),
+      isCompact: !window.matchMedia("(min-width: 768px)").matches,
+      isCovered: isCovered(form, form.getBoundingClientRect()),
+      isFocused: isFocused(editor),
+      isLeft: isLeft,
+      isSuggesting: form.querySelector(POPUP) !== null,
+      isLocked: !editor.isEditable,
+      isDisabled: row.closest("[inert]") !== null,
+      controls: controlsOf(form).map(function (control) {
+        return describe(control, kindOf(control));
+      }),
+      submit: button,
+      voice: readVoice(form),
+      attachments: attachments,
+      attachmentCount: chip
+        ? Number((visibleText(chip).match(/\d+/) || [0])[0])
+        : attachments.length,
+      error: error ? visibleText(error) : null,
+    };
+  };
+
+  var silence = function (form) {
+    var parts = all(form, MAIN + REPLACED);
+    silenced.forEach(function (part) {
+      if (!parts.includes(part)) part.removeAttribute("aria-hidden");
+    });
+    parts.forEach(function (part) {
+      if (part.getAttribute("aria-hidden") !== "true")
+        part.setAttribute("aria-hidden", "true");
+    });
+    silenced = parts;
+  };
+
+  var mark = function (form) {
+    all(document, "[" + NATIVE + "]").forEach(function (other) {
+      if (other !== form) other.removeAttribute(NATIVE);
+    });
+    silence(form);
+    if (!form) return;
+    if (!form.hasAttribute(NATIVE)) form.setAttribute(NATIVE, "");
+    var wanted = height ? height + "px" : "";
+    if (form.style.getPropertyValue(HEIGHT) !== wanted)
+      form.style.setProperty(HEIGHT, wanted);
+  };
+
+  var report = function (state) {
+    var json = JSON.stringify(state);
+    if (json === last) return;
+    last = json;
+    post({ type: "composer", composer: state });
+  };
+
+  var look = function () {
+    isDue = false;
+    var form = find();
+    var editor = editorOf(form);
+    var state = null;
+    if (editor && isUnderstood(form)) {
+      mark(form);
+      track(editor);
+      keepFocus(form, editor);
+      aim(form);
+      state = read(form, editor);
+    } else {
+      mark(null);
+      track(null);
+    }
+    if (JSON.stringify(state && state.frame) !== lastFrame) startWatch();
+    clearTimeout(missing);
+    if (state) report(state);
+    else missing = setTimeout(report, PATIENCE, null);
+  };
+
+  var watch = function () {
+    var form = find();
+    var frame = JSON.stringify(form && frameOf(form));
+    stillFor = frame === lastFrame ? stillFor + 1 : 0;
+    lastFrame = frame;
+    watched += 1;
+    if (stillFor === 0) look();
+    if (stillFor < SETTLED && watched < LONGEST_WATCH)
+      requestAnimationFrame(watch);
+    else isWatching = false;
+  };
+
+  function startWatch() {
+    if (isWatching) return;
+    isWatching = true;
+    stillFor = 0;
+    watched = 0;
+    requestAnimationFrame(watch);
+  }
+
+  function lookSoon() {
+    if (isDue) return;
+    isDue = true;
+    setTimeout(look, 60);
+  }
+
+  var lookClosely = function () {
+    startWatch();
+    lookSoon();
+  };
+
+  var newlineBetween = function (before, after) {
+    if (!before) return "";
+    var isQuote = before.type.name === "blockquote";
+    return isQuote && after.type.name !== "blockquote" ? "\n\n" : "\n";
+  };
+
+  var flatten = function (editor) {
+    var parts = [];
+    var points = [];
+    var offset = 0;
+    var add = function (text, position, size) {
+      if (!text) return;
+      if (size > 0)
+        points.push({
+          offset: offset,
+          length: text.length,
+          position: position,
+          size: size,
+        });
+      offset += text.length;
+      var previous = parts[parts.length - 1];
+      if (previous && previous.text !== undefined) previous.text += text;
+      else parts.push({ text: text });
+    };
+    var stop = function (position) {
+      points.push({ offset: offset, length: 0, position: position, size: 0 });
+    };
+    var addMention = function (node, position) {
+      var shown = editor.view.nodeDOM(position);
+      var label = shown ? (shown.textContent || "").trim() : "";
+      points.push({ offset: offset, length: 1, position: position, size: 1 });
+      offset += 1;
+      parts.push({
+        mention: JSON.stringify(node.toJSON()),
+        label: label || node.attrs.serializedText || "@",
+      });
+    };
+    var addInline = function (node, position, prefix) {
+      if (node.isText) {
+        add(node.text, position, node.nodeSize);
+      } else if (node.type.name === "hardBreak") {
+        add("\n", position, 1);
+        add(prefix, position + 1, 0);
+      } else if (node.type.name === "mention") {
+        addMention(node, position);
+      }
+    };
+    var addBlocks = function (parent, start, prefix) {
+      var before = null;
+      parent.forEach(function (block, at) {
+        var position = start + at;
+        add(newlineBetween(before, block), position, 0);
+        if (block.type.name === "blockquote") {
+          addBlocks(block, position + 1, prefix + QUOTE);
+        } else {
+          add(prefix, position + 1, 0);
+          stop(position + 1);
+          block.forEach(function (node, inside) {
+            addInline(node, position + 1 + inside, prefix);
+          });
+          stop(position + 1 + block.content.size);
+        }
+        before = block;
+      });
+    };
+    addBlocks(editor.state.doc, 0, "");
+    return { parts: parts, points: points };
+  };
+
+  var positionAt = function (points, offset) {
+    var found = points[0];
+    points.forEach(function (point) {
+      if (point.offset <= offset) found = point;
+    });
+    if (!found) return 1;
+    return found.position + Math.min(offset - found.offset, found.size);
+  };
+
+  var offsetAt = function (points, position) {
+    var found = points[0];
+    points.forEach(function (point) {
+      if (point.position <= position) found = point;
+    });
+    if (!found) return 0;
+    return found.offset + Math.min(position - found.position, found.length);
+  };
+
+  var linesOf = function (parts) {
+    var lines = [[]];
+    parts.forEach(function (part) {
+      if (part.mention !== undefined) {
+        lines[lines.length - 1].push(JSON.parse(part.mention));
+        return;
+      }
+      part.text.split("\n").forEach(function (text, index) {
+        if (index > 0) lines.push([]);
+        if (text) lines[lines.length - 1].push({ type: "text", text: text });
+      });
+    });
+    return lines;
+  };
+
+  var isQuoted = function (line) {
+    var text = line[0] && line[0].text;
+    return text !== undefined && (text === ">" || text.indexOf(QUOTE) === 0);
+  };
+
+  var unquoted = function (line) {
+    var rest = line[0].text.slice(QUOTE.length);
+    return (rest ? [{ type: "text", text: rest }] : []).concat(line.slice(1));
+  };
+
+  var paragraph = function (lines) {
+    var content = [];
+    lines.forEach(function (line, index) {
+      if (index > 0) content.push({ type: "hardBreak" });
+      content = content.concat(line);
+    });
+    return { type: "paragraph", content: content };
+  };
+
+  var build = function (parts) {
+    var lines = linesOf(parts);
+    var blocks = [];
+    var index = 0;
+    while (index < lines.length) {
+      var isQuote = isQuoted(lines[index]);
+      var end = index;
+      while (end < lines.length && isQuoted(lines[end]) === isQuote) end += 1;
+      var group = lines.slice(index, end);
+      if (isQuote) {
+        blocks.push({
+          type: "blockquote",
+          content: [paragraph(group.map(unquoted))],
+        });
+        if (
+          end + 1 < lines.length &&
+          !lines[end].length &&
+          !isQuoted(lines[end + 1])
+        )
+          end += 1;
+      } else {
+        blocks.push(paragraph(group));
+      }
+      index = end;
+    }
+    return { type: "doc", content: blocks };
+  };
+
+  var comparable = function (parts) {
+    return JSON.stringify(
+      parts.map(function (part) {
+        return part.mention || part.text.replace(/[ \t]+(?=\n|$)/g, "");
+      }),
+    );
+  };
+
+  var pushDraft = function () {
+    var draft = flatten(tracked);
+    var selection = tracked.state.selection;
+    known = comparable(draft.parts);
+    version += 1;
+    post({
+      type: "draft",
+      draft: {
+        version: version,
+        parts: draft.parts,
+        from: offsetAt(draft.points, selection.from),
+        to: offsetAt(draft.points, selection.to),
+      },
+    });
+  };
+
+  var onTransaction = function (event) {
+    if (isApplying || event.editor !== tracked) return;
+    if (!event.transaction.docChanged) return;
+    if (comparable(flatten(tracked).parts) !== known) pushDraft();
+    lookSoon();
+  };
+
+  function track(editor) {
+    if (editor === tracked) return;
+    if (tracked) tracked.off("transaction", onTransaction);
+    tracked = editor;
+    if (!editor) return;
+    editor.on("transaction", onTransaction);
+    pushDraft();
+  }
+
+  var applying = function (change) {
+    isApplying = true;
+    try {
+      change();
+    } finally {
+      isApplying = false;
+    }
+  };
+
+  var selectIn = function (editor, points, from, to) {
+    editor.commands.setTextSelection({
+      from: positionAt(points, from),
+      to: positionAt(points, to),
+    });
+  };
+
+  var replaceWith = function (editor, parts) {
+    var current = editor.state.doc;
+    var next = editor.schema.nodeFromJSON(build(parts));
+    var start = current.content.findDiffStart(next.content);
+    if (start === null) return;
+    var end = current.content.findDiffEnd(next.content);
+    var overlap = Math.max(0, start - Math.min(end.a, end.b));
+    var change = editor.state.tr.replace(
+      start,
+      end.a + overlap,
+      next.slice(start, end.b + overlap),
+    );
+    if (!change.doc.eq(next))
+      change = editor.state.tr.replaceWith(
+        0,
+        current.content.size,
+        next.content,
+      );
+    editor.view.dispatch(change);
+  };
+
+  var wait = function (milliseconds) {
+    return new Promise(function (resolve) {
+      setTimeout(resolve, milliseconds);
+    });
+  };
+
+  var press = function (control) {
+    return window.__bbVisionToolbar.press(control);
+  };
+
+  var hear = function (element, action, name, bubbling) {
+    var isHeard = false;
+    var listen = function () {
+      isHeard = true;
+    };
+    document.addEventListener(bubbling, listen, true);
+    action();
+    document.removeEventListener(bubbling, listen, true);
+    if (isHeard) return;
+    element.dispatchEvent(new FocusEvent(name));
+    element.dispatchEvent(new FocusEvent(bubbling, { bubbles: true }));
+  };
+
+  window.__bbVisionComposer = {
+    setHeight: function (value) {
+      height = Math.round(value * 2) / 2;
+      look();
+      lookClosely();
+    },
+    edit: function (edit) {
+      if (!tracked || tracked.isDestroyed) return;
+      if (edit.version !== version) {
+        pushDraft();
+        return;
+      }
+      applying(function () {
+        replaceWith(tracked, edit.parts);
+        selectIn(tracked, flatten(tracked).points, edit.from, edit.to);
+      });
+      var result = comparable(flatten(tracked).parts);
+      if (result !== comparable(edit.parts)) pushDraft();
+      else known = result;
+      lookSoon();
+    },
+    select: function (from, to) {
+      if (!tracked || tracked.isDestroyed) return;
+      applying(function () {
+        selectIn(tracked, flatten(tracked).points, from, to);
+      });
+      lookSoon();
+    },
+    focus: function () {
+      isWanted = true;
+      if (!tracked || tracked.isDestroyed) return;
+      var element = tracked.view.dom;
+      hear(
+        element,
+        function () {
+          element.focus({ preventScroll: true });
+        },
+        "focus",
+        "focusin",
+      );
+      lookSoon();
+    },
+    blur: function () {
+      isWanted = false;
+      if (!tracked || tracked.isDestroyed) return;
+      var element = tracked.view.dom;
+      hear(
+        element,
+        function () {
+          element.blur();
+        },
+        "blur",
+        "focusout",
+      );
+      lookSoon();
+    },
+    refocus: function () {
+      var element = document.activeElement;
+      if (!element || element === document.body) return;
+      element.blur();
+      element.focus({ preventScroll: true });
+    },
+    press: function (id, x) {
+      var form = find();
+      var control = all(form, "button").find(function (button) {
+        return ids.get(button) === id;
+      });
+      if (!control) return;
+      aimAt(control, form, x);
+      press(control);
+      lookSoon();
+    },
+    submit: async function () {
+      for (var tries = 0; tries < 20; tries += 1) {
+        var form = find();
+        var button = form && form.querySelector(SUBMIT);
+        if (button && button.type === "submit" && !button.disabled) {
+          button.click();
+          lookSoon();
+          return true;
+        }
+        await wait(50);
+      }
+      return false;
+    },
+    openOptions: function () {
+      var form = find();
+      var button = form && form.querySelector(OPTIONS);
+      if (button) {
+        press(button);
+        return;
+      }
+      var submit = form && form.querySelector(SUBMIT);
+      if (!submit) return;
+      submit.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
+      );
+    },
+    key: function (key, modifiers) {
+      if (!tracked || tracked.isDestroyed) return;
+      if (key === "Escape") leftAt = performance.now();
+      tracked.view.dom.dispatchEvent(
+        new KeyboardEvent(
+          "keydown",
+          Object.assign(
+            {
+              key: key,
+              code: /^[a-z]$/i.test(key) ? "Key" + key.toUpperCase() : key,
+              bubbles: true,
+              cancelable: true,
+            },
+            modifiers,
+          ),
+        ),
+      );
+      lookSoon();
+    },
+    attach: function (files) {
+      var form = find();
+      var input = form && form.querySelector("input[type=file]");
+      if (!input) return;
+      var transfer = new DataTransfer();
+      files.forEach(function (file) {
+        var bytes = Uint8Array.from(atob(file.data), function (character) {
+          return character.charCodeAt(0);
+        });
+        transfer.items.add(new File([bytes], file.name, { type: file.type }));
+      });
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      lookSoon();
+    },
+    openAttachment: function (id) {
+      var form = find();
+      var removal = all(form, "button").find(function (button) {
+        return ids.get(button) === id;
+      });
+      var preview = removal && removal.parentElement.querySelector("button");
+      if (preview && preview !== removal) preview.click();
+    },
+  };
+
+  var box = "[data-promptbox][" + NATIVE + "]";
+  var style = document.createElement("style");
+  style.textContent =
+    box +
+    " { height: var(" +
+    HEIGHT +
+    ") !important; min-height: 0 !important;" +
+    " background: transparent !important; border-color: transparent !important;" +
+    " box-shadow: none !important; transition: none !important; } " +
+    box +
+    " " +
+    MAIN +
+    REPLACED +
+    " { opacity: 0 !important; pointer-events: none !important; } ";
+  document.documentElement.appendChild(style);
+
+  new MutationObserver(lookSoon).observe(document, {
+    attributes: true,
+    attributeFilter: [
+      "aria-busy",
+      "aria-expanded",
+      "aria-label",
+      "aria-pressed",
+      "contenteditable",
+      "data-placeholder",
+      "data-promptbox-voice-active",
+      "data-state",
+      "disabled",
+      "inert",
+    ],
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
+  document.addEventListener(
+    "pointerdown",
+    function (event) {
+      var target = event.target;
+      if (!event.isTrusted || !(target instanceof Element)) return;
+      if (target.closest(FORM + ", " + LAYERS)) return;
+      leftAt = performance.now();
+      lookSoon();
+    },
+    true,
+  );
+  window.addEventListener("resize", lookClosely);
+  document.addEventListener("focusin", lookClosely, true);
+  document.addEventListener("focusout", lookClosely, true);
+  document.addEventListener("scroll", lookSoon, {
+    capture: true,
+    passive: true,
+  });
+  document.addEventListener("transitionend", lookSoon, true);
+  lookSoon();
+}

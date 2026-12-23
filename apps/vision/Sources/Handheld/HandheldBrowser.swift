@@ -17,14 +17,13 @@ struct Browser: View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
             ThreadSidebar(selection: selection)
                 .navigationTitle(model.activeProfile?.label ?? "bb")
-                .modifier(ListControls(shell: shell, onCompose: compose))
-                // The page has the same button in its own header.
-                .toolbar(removing: shell?.phase == .ready ? .sidebarToggle : nil)
+                .modifier(ListControls(shell: shell, onCompose: composeFromList))
+                // The threads are in view already, on the flat half.
+                .toolbar(removing: fold?.direction == .across ? .sidebarToggle : nil)
         } detail: {
             if let shell {
                 PagePane(
-                    shell: shell, selection: selection,
-                    isBesideList: !isCompact && columns != .detailOnly, onCompose: compose)
+                    shell: shell, selection: selection, isCompact: isCompact, onCompose: compose)
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -54,6 +53,10 @@ struct Browser: View {
             shell?.open(threadID: id)
             compactColumn = .detail
         }
+    }
+
+    private var composeFromList: (() -> Void)? {
+        isCompact ? { compose() } : nil
     }
 
     private func compose() {
@@ -90,7 +93,8 @@ struct Browser: View {
 private struct ListControls: ViewModifier {
     @Environment(AppModel.self) private var model
     let shell: WebShell?
-    let onCompose: () -> Void
+    /// Nil where the page, and its button for this, is in view too.
+    let onCompose: (() -> Void)?
 
     func body(content: Content) -> some View {
         content.toolbar {
@@ -110,8 +114,10 @@ private struct ListControls: ViewModifier {
                 }
             }
             DefaultToolbarItem(kind: .search, placement: .bottomBar)
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) { ComposeButton(action: onCompose) }
+            if let onCompose {
+                ToolbarSpacer(.fixed, placement: .bottomBar)
+                ToolbarItem(placement: .bottomBar) { ComposeButton(action: onCompose) }
+            }
         }
     }
 

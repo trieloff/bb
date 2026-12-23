@@ -44,6 +44,11 @@ struct Fold: Equatable, Sendable {
 extension View {
     /// Follows the fold through this view, nil while the display is flat.
     func onFoldChange(_ action: @escaping (Fold?) -> Void) -> some View {
-        onGeometryChange(for: Fold?.self, of: Fold.dividing, action: action)
+        background {
+            // A keyboard ends the view near the fold, which still divides it.
+            Color.clear
+                .onGeometryChange(for: Fold?.self, of: Fold.dividing, action: action)
+                .ignoresSafeArea(.keyboard)
+        }
     }
 }

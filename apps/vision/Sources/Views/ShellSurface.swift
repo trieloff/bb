@@ -1,24 +1,29 @@
 import SwiftUI
 import WebKit
 
-private struct ShellWebView: UIViewRepresentable {
-    let shell: WebShell
-
+#if os(iOS)
+    private typealias Holder = ComposerHost
+#else
     /// Holds the web view rather than being it: the shell outlives any one
     /// view of its page, and an old one going away mustn't take the page along.
-    final class Holder: UIView {
-        func hold(_ page: PageWebView) {
+    private final class Holder: UIView {
+        func hold(_ shell: WebShell) {
+            let page = shell.webView
             guard page.superview !== self else { return }
             page.frame = bounds
             page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             addSubview(page)
         }
     }
+#endif
+
+private struct ShellWebView: UIViewRepresentable {
+    let shell: WebShell
 
     func makeUIView(context: Context) -> Holder { Holder() }
 
     func updateUIView(_ view: Holder, context: Context) {
-        view.hold(shell.webView)
+        view.hold(shell)
         shell.webView.isTopClear = context.environment.barsRunDownSide
     }
 }

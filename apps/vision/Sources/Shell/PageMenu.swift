@@ -88,17 +88,32 @@ final class PageMenuPresenter {
     private struct Presentation {
         let token: Int
         let anchor: Anchor
+        let additions: [UIMenuElement]
         var hasChosen = false
+    }
+
+    /// A button of the app's own that opened one of the page's menus.
+    struct Opener {
+        /// Where it is in the window.
+        let frame: CGRect
+        /// What the app adds below what the page has.
+        let additions: [UIMenuElement]
+        fileprivate let time = ContinuousClock.now
     }
 
     private weak var webView: UIView?
     private let page: Page
     private var current: Presentation?
+    private var opener: Opener?
+    private static let patience: Duration = .seconds(2)
 
     init(webView: UIView, page: @escaping Page) {
         self.webView = webView
         self.page = page
     }
+
+    /// The next menu the page opens is this button's.
+    func expect(from opener: Opener) { self.opener = opener }
 
     /// `scale` is how much the page is enlarged: its points are the page's
     /// pixels times this.
@@ -108,7 +123,7 @@ final class PageMenuPresenter {
             show(menu, token: token, at: anchor, scale: scale)
         case .update(let token, let menu):
             guard let current, current.token == token else { return }
-            let updated = self.menu(menu, token: token)
+            let updated = self.menu(menu, token: token, additions: current.additions)
             current.anchor.menu = updated
             current.anchor.contextMenuInteraction?.updateVisibleMenu { visible in
                 visible.identifier == updated.identifier ? updated : visible
@@ -125,16 +140,21 @@ final class PageMenuPresenter {
             Task { _ = await page("reveal", [token]) }
             return
         }
+        let opener = opener.flatMap { $0.time.duration(to: .now) < Self.patience ? $0 : nil }
+        self.opener = nil
         let anchor = Anchor(type: .custom)
-        anchor.frame = Self.frame(rect, scale: scale, within: webView.bounds)
+        anchor.frame =
+            opener.map { webView.convert($0.frame, from: nil) }
+            ?? Self.frame(rect, scale: scale, within: webView.bounds)
         anchor.hoverStyle = nil
         anchor.isAccessibilityElement = false
         anchor.preferredMenuElementOrder = .fixed
         anchor.showsMenuAsPrimaryAction = true
-        anchor.menu = self.menu(menu, token: token)
+        anchor.menu = self.menu(menu, token: token, additions: opener?.additions ?? [])
         anchor.onEnd = { [weak self] in self?.ended(token) }
         webView.addSubview(anchor)
-        current = Presentation(token: token, anchor: anchor)
+        current = Presentation(
+            token: token, anchor: anchor, additions: opener?.additions ?? [])
         anchor.performPrimaryAction()
     }
 
@@ -174,10 +194,11 @@ final class PageMenuPresenter {
 
     // MARK: - Building
 
-    private func menu(_ menu: PageMenu, token: Int) -> UIMenu {
-        UIMenu(
+    private func menu(_ menu: PageMenu, token: Int, additions: [UIMenuElement]) -> UIMenu {
+        let ours = additions.isEmpty ? [] : [UIMenu(options: .displayInline, children: additions)]
+        return UIMenu(
             identifier: UIMenu.Identifier("page-menu-\(token)"),
-            children: elements(menu, token: token))
+            children: elements(menu, token: token) + ours)
     }
 
     private func elements(_ menu: PageMenu, token: Int) -> [UIMenuElement] {

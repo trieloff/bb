@@ -21,6 +21,13 @@ iPhone and iPad. Both share the rest.
   "…", long-press and dropdown menus open as system menus too, submenus
   included. Menus the system can't show whole stay the page's: those with a
   search field or long descriptions.
+- **Coordinators**: with the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions)
+  plugin on the server, coordinator threads have a section of their own, with
+  the plugin's status line, open questions, pull requests, issues and the time
+  things take to resolve. Quiet ones are tucked away below, and so are snoozed
+  threads.
+- **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
+  [below](#buttons-from-plugins).
 - Voice input, sharing, downloads and pairing codes from the clipboard use the
   system's own.
 
@@ -46,22 +53,31 @@ Settings → Mobile, or `bb connect machine-code`.
 ## On iPhone and iPad
 
 - The list and the page show one after the other, or side by side where both
-  fit. The page's own sidebar button leads to the native list, and so does a
-  swipe from the edge.
+  fit. A swipe from the edge leads back to the list.
+- **Toolbar**: what the page has in its header is in the system's bar instead:
+  the title, the list, a new thread, the right panel and the thread's menu, which
+  has the text size, sharing and Reload as well. A header with more in it than a
+  bar can show, as in a diff, stays the page's.
+- **Message box**: the app's own, in glass, with the system's keyboard,
+  dictation, Scribble and paste. The page's box is still there underneath and
+  keeps the draft, so mentions, commands, attachments, the model and voice input
+  work as on the web. Hold the send button for other ways to send. With a real
+  keyboard, Return sends, Shift-Return starts a line and bb's shortcuts work.
 - Swipe a thread to archive it, mark it read or pin it.
 - On iPad, a thread opens in a window of its own from its menu. The page's
-  sidebar button there takes it back to the main window.
+  first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.
 - The list's Servers menu also has the text size and Reload.
 
 ### iPhone Duo
 
-- Closed, it's an iPhone, with the page's controls in the column under the
-  camera. Open, the list and the page show side by side, and the controls stay
-  beside the camera, whichever way it's held.
+- Closed, it's an iPhone, with the toolbar in the column under the camera. Open,
+  the list and the page show side by side, and the toolbar stays beside the
+  camera, whichever way it's held.
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
-  flat one. The keyboard opens over the threads, so the page stays in view.
+  flat one. The keyboard opens over the threads, so the page and the message box
+  stay in view.
 
 `Sources/Layout/Fold.swift` finds the fold. The simulator for it needs the iOS
 27.1 runtime Apple made for iPhone Duo; the ordinary one refuses the device.
@@ -76,6 +92,37 @@ Device Hub folds it. Without a screen, `xcrun devicectl device appResize start
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
 | `bbvision://agents`              | the Agents volume, on Apple Vision Pro                          |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
+
+## Buttons from plugins
+
+A plugin's page code can add a button to the app's toolbar, beside the app's own.
+On iPhone Duo that is the column by the camera, on Apple Vision Pro the ornament.
+There is no toolbar in a browser or the official app, so check for it first:
+
+```js
+const toolbar = window.bb?.native?.toolbar;
+const remove = toolbar?.set("voice", {
+  title: "Mute",
+  symbol: "mic.fill",
+  isOn: true,
+  menu: [
+    { id: "stop", title: "Hang up", symbol: "phone.down", isDestructive: true },
+  ],
+  onSelect: (choice) => (choice === "stop" ? hangUp() : toggleMute()),
+});
+```
+
+- `set(id, item)` adds a button or replaces the one with that id, and returns a
+  function that removes it. Only `title` is required.
+- `symbol` names one of Apple's SF Symbols, `icon` one of bb's icons for when
+  there's no such symbol.
+- `isOn`, `isDisabled` and `isDestructive` change how it looks.
+- Tapping the button calls `onSelect(null)`. Holding it opens `menu`, and
+  `onSelect` gets the `id` of what is chosen there.
+- `setLevel(id, 0…1)` fills symbols that can show a level, such as `waveform`, as
+  often as you like.
+
+The handshake lists `toolbar` among the app's `capabilities`.
 
 ## Building
 
@@ -143,11 +190,28 @@ its version, messages or handshake, change them too.
 the page's item for the one chosen. It relies on their ARIA roles and
 `data-icon` names only; a menu it can't read stays as the page drew it.
 
-## The page on iPhone and iPad
+## The page's header and message box
 
-`Resources/page.js` sends the page's sidebar button to the native list and tells
-the app the page's theme. It relies on `[data-sidebar="trigger"]`,
-`data-no-sidebar-swipe` and the stored `bb.theme`.
+These scripts rely on what the web app has in its page, and leave a part to the
+page when they don't recognise it. When the web app changes, look here first.
+
+- `Resources/page.js` sends the page's sidebar button to the native list and
+  tells the app the page's theme, by `[data-sidebar="trigger"]`,
+  `data-no-sidebar-swipe` and the stored `bb.theme`.
+- `Resources/toolbar.js` has `bb.native.toolbar`, and reads the header by
+  `[data-testid="app-page-header-content-row"]` and the labels "Thread actions"
+  and "Show/Hide right panel". `Sources/Shell/PageToolbar.swift` is the app's
+  half.
+- `Resources/composer.js` finds the message box by the `data-promptbox-…`
+  attributes and hides what's in it. It reads and writes the text through its
+  TipTap editor, and presses its buttons for the app.
+  `Sources/Shell/PageComposer.swift` and `Sources/Handheld/Composer` are the
+  app's half. The page's draft is the one that counts: each has a version, and a
+  change to an old one is dropped in favour of what the page has.
+
+Coordinators and snoozed threads come from the decisions plugin's
+`listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.
+Without the plugin there are none.
 
 WebKit pauses a page that isn't in sight, as behind the list on an iPhone, and
 its cookies with it. `Sources/Model/PageCookies.swift` keeps the list working

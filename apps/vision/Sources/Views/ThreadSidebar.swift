@@ -11,6 +11,8 @@ struct ThreadSidebar: View {
     var isDesk = false
     @State private var search = ""
     @State private var prompt: ThreadPrompt?
+    @AppStorage("showsMoreCoordinators") private var showsMoreCoordinators = false
+    @AppStorage("showsSnoozed") private var showsSnoozed = false
 
     #if os(visionOS)
         /// With the row's insets this makes 60 points, Apple's smallest
@@ -21,15 +23,29 @@ struct ThreadSidebar: View {
     #endif
 
     var body: some View {
+        let shelves = shelves
         List(selection: $selection) {
-            if !attention.isEmpty {
-                Section("Now") { rows(attention, showsProject: true) }
+            if !shelves.now.isEmpty {
+                Section("Now") { rows(shelves.now) }
             }
-            if !pinned.isEmpty {
-                Section("Pinned") { rows(pinned, showsProject: true) }
+            if !shelves.pinned.isEmpty {
+                Section("Pinned") { rows(shelves.pinned) }
             }
-            ForEach(remaining) { project in
+            if !shelves.coordinators.isEmpty {
+                Section("Coordinators") { rows(shelves.coordinators) }
+            }
+            if !shelves.moreCoordinators.isEmpty {
+                Section("More coordinators", isExpanded: isExpanded($showsMoreCoordinators)) {
+                    rows(shelves.moreCoordinators)
+                }
+            }
+            ForEach(shelves.projects) { project in
                 Section(project.name) { rows(project.threads, showsProject: false) }
+            }
+            if !shelves.snoozed.isEmpty {
+                Section("Snoozed", isExpanded: isExpanded($showsSnoozed)) {
+                    rows(shelves.snoozed)
+                }
             }
         }
         .listStyle(.sidebar)
@@ -37,15 +53,18 @@ struct ThreadSidebar: View {
             .scrollInputBehavior(.enabled, for: .look)
         #endif
         .modifier(ThreadSearch(text: $search, isOffered: !isDesk))
-        .refreshable { await model.board.refresh() }
-        .overlay { placeholder }
+        .refreshable { await model.board.refreshAll() }
+        .overlay { placeholder(shelves) }
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
         .task { await model.board.watch() }
     }
 
-    private func rows(_ threads: [ThreadSummary], showsProject: Bool) -> some View {
+    private func rows(_ threads: [ThreadSummary], showsProject: Bool = true) -> some View {
         ForEach(threads) { thread in
-            ThreadRow(thread: thread, showsProject: showsProject) { openInWindow(thread) }
+            ThreadRow(
+                thread: thread, coordinator: model.board.decisions.coordinators[thread.id],
+                wakesAt: model.board.decisions.snoozes[thread.id], showsProject: showsProject
+            ) { openInWindow(thread) }
                 .tag(thread.id)
                 .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 8))
                 .contextMenu {
@@ -88,22 +107,21 @@ struct ThreadSidebar: View {
             || thread.projectName.localizedStandardContains(search)
     }
 
-    private var attention: [ThreadSummary] { model.board.live.filter(matches) }
-
-    private var pinned: [ThreadSummary] {
-        model.board.threads.filter { $0.isPinned && !$0.isLive && matches($0) }
+    private var shelves: ThreadShelves {
+        let projects = model.board.projects.map { project in
+            ProjectSummary(
+                id: project.id, name: project.name, threads: project.threads.filter(matches))
+        }
+        return ThreadShelves(projects: projects, decisions: model.board.decisions, at: .now)
     }
 
-    private var remaining: [ProjectSummary] {
-        model.board.projects.compactMap { project in
-            let threads = project.threads.filter { !$0.isLive && !$0.isPinned && matches($0) }
-            return threads.isEmpty
-                ? nil : ProjectSummary(id: project.id, name: project.name, threads: threads)
-        }
+    /// A folded section still shows what a search finds in it.
+    private func isExpanded(_ isShown: Binding<Bool>) -> Binding<Bool> {
+        search.isEmpty ? isShown : .constant(true)
     }
 
     @ViewBuilder
-    private var placeholder: some View {
+    private func placeholder(_ shelves: ThreadShelves) -> some View {
         if model.board.projects.isEmpty {
             if let failure = model.board.failure {
                 ContentUnavailableView(
@@ -115,7 +133,7 @@ struct ThreadSidebar: View {
             } else {
                 ProgressView()
             }
-        } else if !search.isEmpty, attention.isEmpty, pinned.isEmpty, remaining.isEmpty {
+        } else if !search.isEmpty, shelves.isEmpty {
             ContentUnavailableView.search(text: search)
         }
     }
@@ -136,6 +154,8 @@ private struct ThreadSearch: ViewModifier {
 
 private struct ThreadRow: View {
     let thread: ThreadSummary
+    let coordinator: Coordinator?
+    let wakesAt: Date?
     let showsProject: Bool
     let openInWindow: () -> Void
 
@@ -144,14 +164,16 @@ private struct ThreadRow: View {
             StateBadge(state: thread.state)
             VStack(alignment: .leading, spacing: 2) {
                 Text(thread.title).lineLimit(1)
-                if showsProject {
-                    Text("\(thread.state == .idle ? "" : thread.state.label + " · ")\(thread.projectName)")
+                if let coordinator {
+                    CoordinatorDetails(coordinator: coordinator)
+                } else if showsProject {
+                    Text(caption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             #if os(visionOS)
                 Button(
                     "Open in its own window", systemImage: "macwindow.badge.plus",
@@ -164,5 +186,14 @@ private struct ThreadRow: View {
             #endif
         }
         .frame(minHeight: ThreadSidebar.rowHeight)
+        .padding(.vertical, coordinator == nil ? 0 : 3)
+    }
+
+    private var caption: String {
+        var state = thread.state == .idle ? nil : thread.state.label
+        if let wakesAt, wakesAt > .now {
+            state = "Wakes \(wakesAt.formatted(.relative(presentation: .named)))"
+        }
+        return [state, thread.projectName].compactMap { $0 }.joined(separator: " · ")
     }
 }

@@ -8,13 +8,21 @@ final class ThreadBoard {
     private(set) var projects: [ProjectSummary] = []
     private(set) var hasLoaded = false
     private(set) var failure: String?
+    /// Empty for a server without the Decisions plugin.
+    private(set) var decisions = Decisions()
 
     @ObservationIgnored private var session: ServerSession?
     @ObservationIgnored private var polling: Task<Void, Never>?
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var loading: Task<Void, Never>?
 
+    /// When to ask the plugin again.
+    @ObservationIgnored private var nextDecisions = ContinuousClock.now
+
     private static let interval: Duration = .seconds(10)
+    private static let decisionsInterval: Duration = .seconds(30)
+    /// How long a server without the plugin isn't asked about it.
+    private static let decisionsPause: Duration = .seconds(300)
 
     var threads: [ThreadSummary] { projects.flatMap(\.threads) }
 
@@ -31,6 +39,8 @@ final class ThreadBoard {
         loading?.cancel()
         loading = nil
         projects = []
+        decisions = Decisions()
+        nextDecisions = .now
         hasLoaded = false
         failure = nil
         actionFailure = nil
@@ -60,6 +70,12 @@ final class ThreadBoard {
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
     }
 
+    /// Reads everything again, the plugin included.
+    func refreshAll() async {
+        nextDecisions = .now
+        await refresh()
+    }
+
     func refresh() async {
         if let loading {
             await loading.value
@@ -76,8 +92,11 @@ final class ThreadBoard {
         await session.prepare()
         guard session.state == .ready, session === self.session, !Task.isCancelled else { return }
         do {
+            async let decisions = isDecisionsDue ? Self.decisions(session) : nil
             let bootstrap = try await Self.fetch(session)
+            let answer = await decisions
             guard session === self.session, !Task.isCancelled else { return }
+            if let answer { receive(answer) }
             projects = bootstrap.summaries
             hasLoaded = true
             failure = nil
@@ -88,11 +107,50 @@ final class ThreadBoard {
         }
     }
 
+    // MARK: - The Decisions plugin
+
+    private var isDecisionsDue: Bool { ContinuousClock.now >= nextDecisions }
+
+    private func receive(_ answer: Result<Decisions, any Error>) {
+        switch answer {
+        case .success(let decisions):
+            if decisions != self.decisions { self.decisions = decisions }
+            nextDecisions = .now + Self.decisionsInterval
+        case .failure(let error):
+            let isMissing = (error as? RequestFailure)?.status == 404
+            // A server out of reach for a moment still has its coordinators.
+            if isMissing { decisions = Decisions() }
+            nextDecisions =
+                .now
+                + (isMissing || error is DecodingError
+                    ? Self.decisionsPause : Self.decisionsInterval)
+        }
+    }
+
+    private static func decisions(_ session: ServerSession) async -> Result<Decisions, any Error> {
+        do {
+            async let coordinators = send(rpc("listCoordinators"), session)
+            async let lifecycle = send(rpc("listLifecycle"), session)
+            return .success(
+                Decisions(
+                    coordinators: try DecisionsAnswer.coordinators(try await coordinators),
+                    snoozes: try DecisionsAnswer.snoozes(try await lifecycle)))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    nonisolated static func rpc(_ method: String, _ input: [String: String] = [:]) -> Request {
+        Request(
+            method: "POST", path: "\(DecisionsAnswer.plugin)/\(method)",
+            body: try? JSONEncoder().encode(input))
+    }
+
     // MARK: - Changing threads
 
     /// What a thread's menu does on the server.
     enum Action: Equatable, Sendable {
-        case markRead, markUnread, pin, unpin, regenerateTitle, archive, unarchive
+        case markRead, markUnread, pin, unpin, regenerateTitle, archive, unarchive, wake
         case rename(String)
         case delete
     }
@@ -114,6 +172,7 @@ final class ThreadBoard {
         guard let session else { return false }
         do {
             let data = try await Self.send(Self.request(action, threadID: thread.id), session)
+            if action == .wake { nextDecisions = .now }
             if action == .archive {
                 offerUndo(
                     Archived(title: thread.title, threadIDs: Self.archivedIDs(data) ?? [thread.id]))
@@ -205,6 +264,7 @@ final class ThreadBoard {
         case .regenerateTitle: Request(method: "POST", path: "\(thread)/title/regenerate")
         case .archive: Request(method: "POST", path: "\(thread)/archive-all")
         case .unarchive: Request(method: "POST", path: "\(thread)/unarchive")
+        case .wake: rpc("unsnooze", ["threadId": threadID])
         case .rename(let title):
             Request(method: "PATCH", path: thread, body: try? JSONEncoder().encode(["title": title]))
         case .delete:

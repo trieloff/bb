@@ -1,0 +1,155 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+/// Runs composer.js over a box marked up as bb's is, with just enough of an
+/// editor to read from.
+@MainActor
+struct ComposerScriptTests {
+    private static let box = """
+        <div data-app-composer-role="primary">
+          <form data-promptbox onsubmit="log.push('submit'); return false">
+            <div data-promptbox-layout><div data-promptbox-main>
+              <div data-promptbox-input-region>
+                <div class="ProseMirror" contenteditable data-placeholder="Ask anything"></div>
+              </div>
+              <div data-promptbox-action-row><div data-promptbox-expanded-only>
+                <div data-promptbox-standard-actions>
+                  <button type="button" aria-label="Prompt actions" onclick="log.push('add')">+</button>
+                  <button type="button" aria-label="Model" aria-haspopup="dialog">Fable</button>
+                  <button type="button" aria-label="Start voice input"><i data-icon="Mic"></i></button>
+                  <button data-promptbox-submit-action aria-label="Submit (Enter)">↑</button>
+                </div>
+              </div></div>
+            </div></div>
+          </form>
+        </div>
+        <script>
+          var log = [], listeners = [];
+          var text = (text) => ({ isText: true, text, nodeSize: text.length, type: { name: "text" } });
+          var leaf = (name) => ({ type: { name }, nodeSize: 1, attrs: {}, toJSON: () => ({ type: name }) });
+          var block = (name, children) => {
+            var size = children.reduce((sum, child) => sum + child.nodeSize, 0);
+            var forEach = (visit) =>
+              children.reduce((at, child) => (visit(child, at), at + child.nodeSize), 0);
+            return { type: { name }, nodeSize: size + 2, content: { size }, forEach };
+          };
+          var dom = document.querySelector(".ProseMirror");
+          var editor = {
+            isEditable: true,
+            view: { dom, nodeDOM: () => ({ textContent: "@read.md" }) },
+            state: { doc: block("doc", [block("paragraph", [])]), selection: { from: 1, to: 1 } },
+            on: (name, listener) => listeners.push(listener),
+            off: () => {},
+            commands: { setTextSelection: ({ from, to }) => log.push(from + "-" + to) },
+          };
+          dom.editor = editor;
+          function write(blocks, from, to) {
+            editor.state = { doc: block("doc", blocks), selection: { from, to } };
+            listeners.forEach((listener) => listener({ editor, transaction: { docChanged: true } }));
+          }
+        </script>
+        """
+
+    private func state(_ message: PageMessage) -> PageComposer.State?? {
+        if case .composer(let state) = message { state } else { nil }
+    }
+
+    private func draft(_ message: PageMessage) -> PageComposer.Draft? {
+        if case .draft(let draft) = message { draft } else { nil }
+    }
+
+    @Test func describesTheBoxAndHidesIt() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        let box = try #require(try await page.report(state))
+        #expect(box.placeholder == "Ask anything")
+        #expect(box.isCompact)
+        #expect(!box.isCollapsed)
+        #expect(!box.isCovered)
+        #expect(box.controls.map(\.kind) == [.add, .other, .voice])
+        #expect(box.controls.map(\.title) == ["Prompt actions", "Model", "Start voice input"])
+        #expect(box.controls[1].label == "Fable")
+        #expect(box.controls[1].opensPanel)
+        #expect(box.submit.kind == .send)
+        #expect(box.submit.title == "Submit")
+
+        let shown = try await page.run(
+            """
+            __bbVisionComposer.setHeight(123);
+            var input = document.querySelector("[data-promptbox-input-region]");
+            result = [
+              document.querySelector("form").getBoundingClientRect().height,
+              getComputedStyle(input).opacity, input.getAttribute("aria-hidden"),
+            ].join();
+            """)
+        #expect(shown == "123,0,true")
+        _ = try await page.report(state) { $0?.frame.height == 123 }
+
+        let pressed = try await page.run(
+            """
+            __bbVisionComposer.press("\(box.controls[0].id)", 20); __bbVisionComposer.submit();
+            result = log.join();
+            """)
+        #expect(pressed == "add,submit")
+    }
+
+    @Test func givesTheTextAsItIsSent() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        #expect(try await page.report(draft).parts == [])
+        try await page.run(
+            """
+            write([
+              block("paragraph", [text("One"), leaf("hardBreak"), text("two "), leaf("mention"), text("!")]),
+              block("blockquote", [block("paragraph", [text("quoted")])]),
+              block("paragraph", [text("end")]),
+            ], 11, 11);
+            """)
+        let draft = try await page.report(draft) { !$0.parts.isEmpty }
+        #expect(
+            draft.parts == [
+                .text("One\ntwo "), .mention(json: #"{"type":"mention"}"#, label: "@read.md"),
+                .text("!\n> quoted\n\nend"),
+            ])
+        // After the exclamation mark: the mention counts as one.
+        #expect(draft.from == 10)
+        #expect(draft.to == 10)
+
+        // The app counts as it shows it, the page in its own places.
+        let selected = try await page.run(
+            "log.length = 0; __bbVisionComposer.select(0, 9); result = log.join();")
+        #expect(selected == "1-10")
+    }
+
+    @Test func leavesABoxWithMoreInItToThePage() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        #expect(try await page.report(state) != nil)
+        try await page.run(
+            """
+            var notice = document.createElement("div");
+            notice.textContent = "Sends to another machine";
+            document.querySelector("[data-promptbox-main]").prepend(notice);
+            """)
+        _ = try await page.report(state) { $0 == nil }
+        let isShown = try await page.run(
+            """
+            var input = document.querySelector("[data-promptbox-input-region]");
+            result = [getComputedStyle(input).opacity, input.getAttribute("aria-hidden")].join();
+            """)
+        #expect(isShown == "1,")
+    }
+
+    @Test func keepsOutOfTheWayOfWhatOpensOverIt() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        _ = try await page.report(state) { $0?.isCovered == false }
+        try await page.run(
+            """
+            var sheet = document.createElement("div");
+            sheet.style = "position: fixed; inset: 0; background: white";
+            document.body.append(sheet);
+            """)
+        _ = try await page.report(state) { $0?.isCovered == true }
+        try await page.run("sheet.remove();")
+        _ = try await page.report(state) { $0?.isCovered == false }
+    }
+}

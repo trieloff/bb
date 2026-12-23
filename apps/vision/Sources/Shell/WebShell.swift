@@ -18,13 +18,16 @@ final class WebShell: NSObject {
     let profile: ServerProfile
     private(set) var phase: Phase = .connecting
     private(set) var path: String
-    private(set) var title = ""
     private(set) var canGoBack = false
 
     /// The theme chosen in bb's settings, or nil while it follows the system.
     private(set) var theme: ColorScheme?
     /// What the page paints behind itself, for the parts of the window beside it.
     private(set) var pageColor: Color?
+    /// The buttons the page would have in a bar.
+    let toolbar = PageToolbar()
+    /// The box the page has for writing.
+    let composer = PageComposer()
 
     /// Opens a thread the page wants in a window of its own.
     @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?
@@ -45,8 +48,11 @@ final class WebShell: NSObject {
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
+    /// What of the page's header the app shows in its place.
+    @ObservationIgnored private var barParts: [BarPart] = []
     @ObservationIgnored private lazy var menus = PageMenuPresenter(webView: webView) {
-        [weak self] function, arguments in await self?.callMenus(function, arguments)
+        [weak self] function, arguments in
+        await self?.call("__bbVisionMenus", function, arguments)
     }
 
     static let handlerName = "bbShell"
@@ -107,6 +113,20 @@ final class WebShell: NSObject {
                     }
                 })
         #endif
+        composer.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionComposer", function, arguments)
+        }
+        composer.onHandOver = { [weak self] in
+            // Only once the web view has the keyboard does WebKit take note of
+            // where in the page it goes.
+            guard let self, webView.becomeFirstResponder() else { return }
+            tell("__bbVisionComposer", "refocus", [])
+        }
+        composer.onOpenMenu = { [weak self] frame in
+            guard let self else { return 0 }
+            menus.expect(from: .init(frame: frame, additions: []))
+            return webView.convert(frame, from: nil).midX / webView.scrollView.zoomScale
+        }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         installScripts()
     }
@@ -149,6 +169,8 @@ final class WebShell: NSObject {
         phase = .loading
         pageNavigates = false
         voice.discard()
+        toolbar.clear()
+        composer.clear()
         webView.load(URLRequest(url: url))
     }
 
@@ -226,15 +248,19 @@ final class WebShell: NSObject {
             profile: profile, profiles: model.profiles, appVersion: Self.appVersion,
             safeArea: .init(webView.safeAreaInsets), hasHaptics: PageHaptic.isSupported)
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
-            let page = Self.source("page"),
+            let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
             return
         }
-        var sources = [style.script, script, menus + "\ninstallMenus();"]
+        var sources = [
+            style.script, script, menus + "\ninstallMenus();", toolbar + "\ninstallToolbar();",
+        ]
         #if !os(visionOS)
+            guard let composer = Self.source("composer") else { return }
             sources.append(page + "\ninstallPage();")
+            sources.append(composer + "\ninstallComposer();")
         #endif
         for source in sources {
             controller.addUserScript(
@@ -277,10 +303,61 @@ final class WebShell: NSObject {
             in: .page)
     }
 
-    private func callMenus(_ function: String, _ arguments: [Any]) async -> Any? {
+    /// Calls a function of what one of the app's scripts left in the page.
+    private func call(_ script: String, _ function: String, _ arguments: [Any] = []) async -> Any? {
         try? await webView.callAsyncJavaScript(
-            "return await window.__bbVisionMenus?.[name](...values)",
-            arguments: ["name": function, "values": arguments], in: nil, contentWorld: .page)
+            "return await window[script]?.[name](...values)",
+            arguments: ["script": script, "name": function, "values": arguments], in: nil,
+            contentWorld: .page)
+    }
+
+    /// Doesn't wait for the function, nor lets a later call overtake it.
+    private func tell(_ script: String, _ function: String, _ arguments: [Any]) {
+        webView.callAsyncJavaScript(
+            "window[script]?.[name](...values)",
+            arguments: ["script": script, "name": function, "values": arguments], in: nil,
+            in: .page)
+    }
+
+    // MARK: - Toolbar
+
+    private func tellToolbar(_ function: String, _ arguments: [Any] = []) {
+        tell("__bbVisionToolbar", function, arguments)
+    }
+
+    /// The parts of the page's header that a bar can show in its place.
+    enum BarPart: String { case list, panel, menu, header }
+
+    func take(_ parts: [BarPart]) {
+        guard parts != barParts else { return }
+        barParts = parts
+        applyBar()
+    }
+
+    private func applyBar() {
+        let parts = barParts.map(\.rawValue)
+        tellToolbar("take", [parts])
+    }
+
+    /// Runs what a plugin offered, or one of the choices in its menu.
+    func run(_ item: PageToolbar.Item, choice: PageToolbar.Item? = nil) {
+        tellToolbar("run", [item.id, choice?.id ?? NSNull()])
+    }
+
+    /// `frame` is where the button is in the window, for a menu to open from.
+    func pressHeader(_ item: PageToolbar.Item, at frame: CGRect) {
+        menus.expect(from: .init(frame: frame, additions: []))
+        tellToolbar("pressHeader", [item.id])
+    }
+
+    func togglePanel() { tellToolbar("togglePanel") }
+
+    func scrollToTop() { tellToolbar("scrollToTop") }
+
+    /// Opens the page's menu for its thread, with the app's own items below.
+    func openThreadMenu(at frame: CGRect, adding additions: [UIMenuElement]) {
+        menus.expect(from: .init(frame: frame, additions: additions))
+        tellToolbar("openMenu")
     }
 
     private func respond(_ id: String, _ result: Any = NSNull()) {
@@ -303,10 +380,13 @@ final class WebShell: NSObject {
             return
         }
         if message.name == Self.pageHandlerName {
-            switch PageMessage(json: json) {
+            guard let parsed = PageMessage(json: json) else { return }
+            switch parsed {
             case .sidebar: onToggleList?()
             case .theme(let theme): self.theme = theme
-            case nil: break
+            case .items, .level, .header: toolbar.receive(parsed)
+            case .composer(let state): composer.receive(state)
+            case .draft(let draft): composer.receive(draft)
             }
             return
         }
@@ -315,9 +395,10 @@ final class WebShell: NSObject {
         case .ready(let path):
             self.path = path
             phase = .ready
+            applyBar()
+            composer.sendHeight()
             Task { await readLargeTargets() }
-        case .title(let title, let path):
-            self.title = title
+        case .title(_, let path):
             self.path = path
         case .capabilities(let capabilities):
             pageNavigates = capabilities.contains("navigate")
@@ -346,6 +427,7 @@ final class WebShell: NSObject {
                 case .start:
                     try await voice.start { [weak self] level in
                         self?.send(["type": "voice-level", "level": level])
+                        self?.composer.hear(level)
                     }
                     respond(id)
                 case .stop:
@@ -384,14 +466,23 @@ final class WebShell: NSObject {
 
     // MARK: - Presenting
 
-    private func present(_ controller: UIViewController) -> Bool {
+    /// `frame` is what a popover points at in the window; nil for the page.
+    private func present(_ controller: UIViewController, from frame: CGRect? = nil) -> Bool {
         guard var presenter = webView.window?.rootViewController else { return false }
         while let next = presenter.presentedViewController { presenter = next }
         controller.popoverPresentationController?.sourceView = webView
-        controller.popoverPresentationController?.sourceRect = CGRect(
-            x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
+        controller.popoverPresentationController?.sourceRect =
+            frame.map { webView.convert($0, from: nil) }
+            ?? CGRect(x: webView.bounds.midX, y: webView.bounds.midY, width: 1, height: 1)
         presenter.present(controller, animated: true)
         return true
+    }
+
+    func shareLink(from frame: CGRect) {
+        guard let link else { return }
+        _ = present(
+            UIActivityViewController(activityItems: [link], applicationActivities: nil),
+            from: frame)
     }
 
     private func share(_ items: [Any], title: String?) async -> Bool {
@@ -460,6 +551,8 @@ extension WebShell: WKNavigationDelegate {
         // A server too old to report itself ready still shows its page.
         if phase == .loading {
             phase = .ready
+            applyBar()
+            composer.sendHeight()
             Task { await readLargeTargets() }
         }
     }

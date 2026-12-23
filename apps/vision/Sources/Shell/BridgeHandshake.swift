@@ -49,7 +49,7 @@ struct BridgeHandshake: Encodable, Sendable {
         let isSecure = profile.serverURL.scheme == "https"
         secureContext = isSecure
         capabilities =
-            ["share", "open-external", "safe-area", "open-native"]
+            ["share", "open-external", "safe-area", "open-native", "toolbar"]
             + (hasHaptics ? ["haptic"] : [])
             + (isSecure ? ["voice-recording"] : [])
         servers = Self.servers(profiles, active: profile.id)

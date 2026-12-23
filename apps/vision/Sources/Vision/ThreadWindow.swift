@@ -50,5 +50,6 @@ struct ThreadWindow: View {
                 AppearanceMenuItems()
             }
         }
+        PluginToolbarItems(shell: shell, placement: .bottomOrnament)
     }
 }

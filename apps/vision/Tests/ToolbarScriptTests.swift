@@ -1,0 +1,123 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+/// Runs toolbar.js under a header marked up as bb's is.
+@MainActor
+struct ToolbarScriptTests {
+    private static let header = """
+        <button data-sidebar="trigger" aria-label="Toggle sidebar"></button>
+        <header><div data-testid="app-page-header-content-row">
+          <div>
+            <span>Add a <b>dark mode</b> toggle</span>
+            <button aria-label="Thread actions" onclick="log.push('menu')"><i>…</i></button>
+          </div>
+          <div id="actions">
+            <button aria-label="Commit (⌘S)" onclick="log.push('commit')"><i data-icon="GitCommit"></i></button>
+            <button id="panel" aria-label="Show right panel (⌘B)" aria-expanded="false"
+              onclick="this.setAttribute('aria-expanded', 'true')"></button>
+          </div>
+        </div></header>
+        <script>var log = [];</script>
+        """
+
+    private func items(_ message: PageMessage) -> [PageToolbar.Item]? {
+        if case .items(let items) = message { items } else { nil }
+    }
+
+    private func header(_ message: PageMessage) -> PageToolbar.Header? {
+        if case .header(let header) = message { header } else { nil }
+    }
+
+    @Test func offersThePluginsButtons() async throws {
+        let page = try await ScriptedPage(Self.header, scripts: "toolbar")
+        try await page.run(
+            """
+            var bar = bb.native.toolbar;
+            var remove = bar.set("voice", { title: "Talk", onSelect: (choice) => log.push(choice) });
+            bar.set("voice", {
+              title: "Mute", symbol: "mic.fill", isOn: true,
+              menu: [{ id: "stop", title: "Hang up", isDestructive: true }, { title: "Has no id" }],
+              onSelect: (choice) => log.push(choice),
+            });
+            """)
+        let item = try #require(
+            try await page.report(items) { $0.first?.title == "Mute" }.first)
+        #expect(item.id == "voice")
+        #expect(item.image == "mic.fill")
+        #expect(item.isOn)
+        #expect(item.menu?.map(\.id) == ["stop"])
+        #expect(item.menu?.first?.isDestructive == true)
+
+        let chosen = try await page.run(
+            """
+            __bbVisionToolbar.run("voice", null); __bbVisionToolbar.run("voice", "stop");
+            result = JSON.stringify(log);
+            """)
+        #expect(chosen == #"[null,"stop"]"#)
+
+        try await page.run(#"bar.setLevel("voice", 0.52); bar.setLevel("nobody", 1);"#)
+        try await page.wait { page.messages.contains(.level(id: "voice", level: 0.5)) }
+
+        // As a plugin does that takes its button away before each change.
+        let count = page.messages.count
+        try await page.run(
+            #"var take = bar.set("voice", { title: "A" }); take(); bar.set("voice", { title: "B" });"#)
+        _ = try await page.report(items) { $0.first?.title == "B" }
+        #expect(page.messages.count == count + 1, "The button flickers")
+
+        // What the button was before is replaced already, and can't be removed.
+        try await page.run("remove();")
+        try await page.run(#"bar.set("other", { title: "Other" });"#)
+        #expect(try await page.report(items) { $0.count == 2 }.map(\.id) == ["voice", "other"])
+        #expect(
+            try await page.run(
+                "try { bar.set('x', {}); } catch (error) { result = error.name; }")
+                == "TypeError")
+    }
+
+    @Test func readsAndTakesTheHeader() async throws {
+        let page = try await ScriptedPage(Self.header, scripts: "toolbar")
+        let first = try await page.report(header)
+        #expect(first.title == "Add a dark mode toggle")
+        #expect(first.isSimple)
+        #expect(first.hasMenu)
+        #expect(first.panel == .init(isOpen: false))
+        #expect(first.items.map(\.title) == ["Commit"])
+
+        try await page.run("__bbVisionToolbar.togglePanel();")
+        #expect(try await page.report(header) { $0.panel?.isOpen == true }.items == first.items)
+        #expect(
+            try await page.run(
+                """
+                __bbVisionToolbar.openMenu();
+                __bbVisionToolbar.pressHeader("\(first.items[0].id)");
+                result = log.join();
+                """) == "menu,commit")
+
+        let seen = """
+            result = ["[data-sidebar=trigger]", "#panel", "header"]
+              .map((name) => getComputedStyle(document.querySelector(name)).visibility).join();
+            """
+        #expect(try await page.run(seen) == "visible,visible,visible")
+        #expect(
+            try await page.run(#"__bbVisionToolbar.take(["list", "panel"]);"# + seen)
+                == "hidden,hidden,visible")
+        #expect(
+            try await page.run(#"__bbVisionToolbar.take(["header"]);"# + seen)
+                == "visible,hidden,hidden")
+        // A name is typed in the header, so it has to come back for that.
+        #expect(
+            try await page.run(
+                #"document.querySelector("span").innerHTML = "<input>";"# + seen)
+                == "visible,visible,visible")
+    }
+
+    @Test func leavesAHeaderWithMoreInItToThePage() async throws {
+        let page = try await ScriptedPage(Self.header, scripts: "toolbar")
+        #expect(try await page.report(header).isSimple)
+        try await page.run(#"document.getElementById("actions").append("3 files changed");"#)
+        _ = try await page.report(header) { !$0.isSimple }
+    }
+}

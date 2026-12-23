@@ -1,8 +1,13 @@
 import SwiftUI
 
-/// What page.js reports from a page on iPhone and iPad.
+/// What page.js, toolbar.js and composer.js report from a page.
 enum PageMessage: Equatable {
     case sidebar
+    case items([PageToolbar.Item])
+    case level(id: String, level: Double)
+    case header(PageToolbar.Header?)
+    case composer(PageComposer.State?)
+    case draft(PageComposer.Draft)
     /// The theme chosen in bb's settings; nil follows the system.
     case theme(ColorScheme?)
 
@@ -14,6 +19,25 @@ enum PageMessage: Equatable {
         switch message["type"] as? String {
         case "sidebar":
             self = .sidebar
+        case "items":
+            guard let items = Self.decode([PageToolbar.Item].self, message["items"]) else {
+                return nil
+            }
+            self = .items(items)
+        case "level":
+            guard let id = message["id"] as? String, let level = message["level"] as? Double else {
+                return nil
+            }
+            self = .level(id: id, level: level)
+        case "header":
+            self = .header(Self.decode(PageToolbar.Header.self, message["header"]))
+        case "composer":
+            self = .composer(Self.decode(PageComposer.State.self, message["composer"]))
+        case "draft":
+            guard let draft = Self.decode(PageComposer.Draft.self, message["draft"]) else {
+                return nil
+            }
+            self = .draft(draft)
         case "theme":
             switch message["theme"] as? String {
             case "dark": self = .theme(.dark)
@@ -24,5 +48,12 @@ enum PageMessage: Equatable {
         default:
             return nil
         }
+    }
+
+    private static func decode<Value: Decodable>(_ type: Value.Type, _ value: Any?) -> Value? {
+        guard let value, JSONSerialization.isValidJSONObject(value),
+            let data = try? JSONSerialization.data(withJSONObject: value)
+        else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
     }
 }

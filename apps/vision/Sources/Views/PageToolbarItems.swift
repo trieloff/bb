@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// The buttons plugins put in the bar.
+struct PluginToolbarItems: ToolbarContent {
+    let shell: WebShell
+    var placement: ToolbarItemPlacement = .primaryAction
+
+    var body: some ToolbarContent {
+        ForEach(shell.toolbar.items) { item in
+            ToolbarItem(placement: placement) { PluginToolbarButton(shell: shell, offered: item) }
+                .runningDownSide()
+        }
+    }
+}
+
+extension ToolbarContent {
+    /// Keeps the item with the others where a bar runs down the side. The
+    /// system leaves views it doesn't know at the top, by themselves.
+    @ToolbarContentBuilder
+    func runningDownSide() -> some ToolbarContent {
+        #if os(iOS)
+            if #available(iOS 27.1, *) { axisBehavior(.verticalPreferred) } else { self }
+        #else
+            self
+        #endif
+    }
+}
+
+/// Pressing it does what the plugin says; holding it offers its other choices.
+private struct PluginToolbarButton: View {
+    let shell: WebShell
+    let offered: PageToolbar.Item
+
+    /// As it is now: a bar isn't told when only what's in an item changes.
+    private var item: PageToolbar.Item {
+        shell.toolbar.items.first { $0.id == offered.id } ?? offered
+    }
+
+    var body: some View {
+        Group {
+            if let choices = item.menu, !choices.isEmpty {
+                Menu {
+                    ForEach(choices) { choice in
+                        Button(
+                            choice.title, systemImage: choice.image,
+                            role: choice.isDestructive ? .destructive : nil
+                        ) { shell.run(item, choice: choice) }
+                        .disabled(choice.isDisabled)
+                    }
+                } label: {
+                    label
+                } primaryAction: {
+                    shell.run(item)
+                }
+            } else {
+                Button(role: item.isDestructive ? .destructive : nil) {
+                    shell.run(item)
+                } label: {
+                    label
+                }
+            }
+        }
+        .disabled(item.isDisabled)
+        .tint(item.isDestructive ? .red : item.isOn ? .accentColor : nil)
+        .accessibilityAddTraits(item.isOn ? .isSelected : [])
+        .help(item.title)
+    }
+
+    private var label: some View {
+        Label {
+            Text(item.title)
+        } icon: {
+            Image(systemName: item.image, variableValue: shell.toolbar.levels[item.id] ?? 1)
+                .contentTransition(.symbolEffect(.replace))
+        }
+    }
+}
