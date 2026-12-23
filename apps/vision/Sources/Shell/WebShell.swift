@@ -208,7 +208,7 @@ final class WebShell: NSObject {
     }
 
     func open(threadID id: String) {
-        guard let thread = model.board.threads.first(where: { $0.id == id }) else { return }
+        guard let thread = model.board.thread(id) else { return }
         open(
             ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path)
     }

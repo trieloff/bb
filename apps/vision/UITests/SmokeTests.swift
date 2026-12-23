@@ -41,13 +41,20 @@ final class SmokeTests: XCTestCase {
         app.cells.staticTexts[title].firstMatch
     }
 
-    /// Scrolls the list down to a thread, which a small screen has below or
-    /// behind the search field.
+    /// Scrolls the list to a thread, which a small screen has below or behind
+    /// the search field.
     func listed(_ title: String) -> XCUIElement {
-        let row = thread(title)
-        expect(thread("Migrate billing to the new API"), "The native list didn't load")
+        listed(thread(title), title)
+    }
+
+    private func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
+        expect(app.cells.firstMatch, "The native list didn't load")
+        // From the top, unless it's in view already.
+        if !row.exists {
+            for _ in 0..<2 { app.collectionViews.firstMatch.swipeDown(velocity: .fast) }
+        }
         var last = CGFloat.infinity
-        for _ in 0..<6 {
+        for _ in 0..<10 {
             if row.exists {
                 let bottom = row.frame.maxY
                 // It stops moving where the list ends, clear of the field.
@@ -119,9 +126,9 @@ final class SmokeTests: XCTestCase {
 
     func testRemovesThreadsFromTheirMenu() throws {
         try launchConnected()
-        choose("Archive", for: "Review the release notes")
+        choose("Settle", for: "Review the release notes")
         let undo = app.buttons["Undo"]
-        expect(undo, "Archiving offers no undo", within: 5)
+        expect(undo, "Settling offers no undo", within: 5)
         XCTAssertFalse(thread("Review the release notes").exists)
         undo.tap()
 
@@ -132,8 +139,8 @@ final class SmokeTests: XCTestCase {
             thread("Review the release notes").waitForNonExistence(timeout: 5),
             "The deleted thread is still listed")
 
-        choose("Archive", for: "Migrate billing to the new API")
-        expect(app.alerts["Archive thread?"], "Archiving children doesn't ask first", within: 5)
+        choose("Settle", for: "Migrate billing to the new API")
+        expect(app.alerts["Settle thread?"], "Settling children doesn't ask first", within: 5)
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(thread("Migrate billing to the new API").exists)
 
@@ -141,6 +148,63 @@ final class SmokeTests: XCTestCase {
         expect(
             app.alerts.staticTexts["No title service is available."],
             "The server's reason isn't shown", within: 5)
+    }
+
+    /// Opens a section that starts out folded, or finds it open from before.
+    private func openSection(_ name: String, showing title: String) -> XCUIElement {
+        let header = app.staticTexts[name].firstMatch
+        let row = thread(title)
+        for _ in 0..<10 where !row.exists {
+            if header.exists, header.isHittable, header.frame.maxY < app.frame.maxY - 90 {
+                header.tap()
+                if row.waitForExistence(timeout: 3) { break }
+                // It was open, with the thread further down.
+                header.tap()
+            }
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        return listed(title)
+    }
+
+    func testSnoozesAndWakesAThread() throws {
+        try launchConnected()
+        let title = "Load product photos lazily"
+        choose("Snooze until tomorrow", for: title)
+        expect(app.buttons["Undo"], "Snoozing offers no undo", within: 5)
+        // The end of the list moves down when the offer goes.
+        XCTAssertTrue(app.buttons["Undo"].waitForNonExistence(timeout: 15), "The undo stays")
+        _ = openSection("Snoozed", showing: title)
+        choose("Wake now", for: title)
+        listed(title).press(forDuration: 1.2)
+        // Nothing happened to it, so the plugin would let it rest for longer.
+        expect(menuItem("Snooze until tomorrow"), "It isn't awake again", within: 5)
+        XCTAssertFalse(menuItem("Wake now").exists)
+    }
+
+    func testMakesACoordinator() throws {
+        try launchConnected()
+        let title = "Make the cart remember coupons"
+        choose("Make coordinator", for: title)
+        _ = openSection("More Coordinators", showing: title)
+        choose("Not a coordinator", for: title)
+        XCTAssertTrue(
+            app.staticTexts["No status yet"].waitForNonExistence(timeout: 5),
+            "It's still a coordinator")
+    }
+
+    func testOpensAFamily() throws {
+        try launchConnected()
+        _ = listed("Migrate billing to the new API")
+        let fold = app.buttons["Show 2 child threads"].firstMatch
+        if fold.waitForExistence(timeout: 3) { fold.tap() }
+        _ = listed("Move the invoices")
+        _ = listed("Migrate billing to the new API")
+        app.buttons["Hide 2 child threads"].firstMatch.tap()
+        XCTAssertTrue(
+            thread("Move the invoices").waitForNonExistence(timeout: 5), "The family didn't fold")
+        XCTAssertTrue(
+            app.descendants(matching: .any)["Pull request 214, draft, 3 running"].firstMatch.exists,
+            "The row doesn't show its pull request")
     }
 
     func testShowsPageMenusAsSystemMenus() throws {
@@ -349,7 +413,7 @@ final class SmokeTests: XCTestCase {
 
         func testListsCoordinatorsWithTheirProjects() throws {
             try launchConnected()
-            _ = listed("Webshop Coordinator")
+            _ = listed("Billing Coordinator")
             let row = app.cells.containing(.staticText, identifier: "Webshop Coordinator")
                 .firstMatch
             for detail in ["2 open questions", "3 open pull requests", "90 open issues"] {
@@ -357,7 +421,26 @@ final class SmokeTests: XCTestCase {
                     row.descendants(matching: .any)[detail].firstMatch.exists,
                     "The row doesn't say: \(detail)")
             }
-            XCTAssertFalse(thread("Release Agent").exists, "A quiet coordinator isn't tucked away")
+            // The app remembers what's folded, so it may be open from before.
+            let quiet = thread("Release Agent")
+            if quiet.exists { app.staticTexts["More Coordinators"].firstMatch.tap() }
+            XCTAssertTrue(
+                quiet.waitForNonExistence(timeout: 5), "A quiet coordinator isn't tucked away")
+        }
+
+        func testGoesOnToTheNextThread() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the page.")
+            try launchConnected()
+            let title = "Fix the flaky checkout test"
+            listed(title).tap()
+            expect(app.navigationBars[title], "The thread didn't open")
+            choose("Settle", for: title)
+            expect(
+                app.navigationBars["Speed up the search index"],
+                "Settling a thread doesn't lead to the next one", within: 10)
+            app.buttons["Undo"].tap()
+            _ = listed(title)
         }
 
         func testOpensAThreadInItsOwnWindowAndReturns() throws {
@@ -383,9 +466,9 @@ final class SmokeTests: XCTestCase {
             try launchConnected()
             let title = "Write onboarding docs"
             listed(title).swipeLeft()
-            expect(app.buttons["Archive"].firstMatch, "Swiping offers no archive", within: 5)
-            app.buttons["Archive"].firstMatch.tap()
-            expect(app.buttons["Undo"], "Archiving offers no undo", within: 5)
+            expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)
+            app.buttons["Settle"].firstMatch.tap()
+            expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
             app.buttons["Undo"].tap()
             expect(thread(title), "Undo didn't bring the thread back", within: 5)
         }

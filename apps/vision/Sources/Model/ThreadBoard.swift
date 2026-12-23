@@ -8,8 +8,16 @@ final class ThreadBoard {
     private(set) var projects: [ProjectSummary] = []
     private(set) var hasLoaded = false
     private(set) var failure: String?
-    /// Empty for a server without the Decisions plugin.
-    private(set) var decisions = Decisions()
+    /// The pull requests of the threads' environments.
+    private(set) var pullRequests: [String: PullRequest] = [:]
+    /// Nil for a server without the Decisions plugin.
+    private(set) var decisions: Decisions?
+    /// The families that show their members. The plugin keeps this, so every
+    /// device has the same ones open.
+    private(set) var openFamilies: Set<String> = []
+    private(set) var arrivals = ShelfArrivals()
+    /// What the list goes by to tell ages and who has woken.
+    private(set) var time = Date.now
     /// What waits for the person; nil for a server without the plugin.
     private(set) var inbox: DecisionInbox?
     /// The part of each thread's entry the server is working on.
@@ -23,10 +31,15 @@ final class ThreadBoard {
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var inboxViewers = 0
     @ObservationIgnored private var loading: Task<Void, Never>?
+    /// Families being opened or folded on the server, and how many were. An
+    /// answer from before the latest is out of date.
+    @ObservationIgnored private var foldsUnderWay = 0
+    @ObservationIgnored private var foldsMade = 0
 
     /// When to ask the plugin again.
     @ObservationIgnored private var nextDecisions = ContinuousClock.now
     @ObservationIgnored private var nextInbox = ContinuousClock.now
+    @ObservationIgnored private var nextPullRequests = ContinuousClock.now
 
     private static let interval: Duration = .seconds(10)
     private static let decisionsInterval: Duration = .seconds(30)
@@ -34,6 +47,16 @@ final class ThreadBoard {
     private static let decisionsPause: Duration = .seconds(300)
 
     var threads: [ThreadSummary] { projects.flatMap(\.threads) }
+
+    func thread(_ id: String) -> ThreadSummary? {
+        threads.first { $0.id == id } ?? decisions?.settled.first { $0.id == id }
+    }
+
+    func pullRequests(of thread: ThreadSummary) -> [PullRequest] {
+        var urls: Set<URL> = []
+        return thread.environmentIDs.compactMap { pullRequests[$0] }
+            .filter { urls.insert($0.url).inserted }
+    }
 
     /// The threads doing or needing something, the most urgent first.
     var live: [ThreadSummary] {
@@ -48,8 +71,12 @@ final class ThreadBoard {
         loading?.cancel()
         loading = nil
         projects = []
-        decisions = Decisions()
+        pullRequests = [:]
+        decisions = nil
+        openFamilies = []
+        arrivals = ShelfArrivals()
         nextDecisions = .now
+        nextPullRequests = .now
         inbox = nil
         nextInbox = .now
         deciding = [:]
@@ -107,6 +134,7 @@ final class ThreadBoard {
     func refreshAll() async {
         nextDecisions = .now
         nextInbox = .now
+        nextPullRequests = .now
         await refresh()
     }
 
@@ -126,14 +154,37 @@ final class ThreadBoard {
         await session.prepare()
         guard session.state == .ready, session === self.session, !Task.isCancelled else { return }
         do {
-            async let decisions = isDecisionsDue ? Self.decisions(session) : nil
+            let isDue = isDecisionsDue
+            let arePullsDue = ContinuousClock.now >= nextPullRequests
+            let folds = foldsMade
+            async let plugin = isDue ? Self.decisions(session) : nil
             async let inbox = isInboxDue ? Self.inbox(session) : nil
             let bootstrap = try await Self.fetch(session)
-            let (answer, waiting) = await (decisions, inbox)
+            let time = Date.now
+            let projects = bootstrap.summaries(at: time)
+            let (state, waiting) = await (plugin, inbox)
+            let answer = state.map { $0.map { complete($0, projects) } }
+            let latest = (try? answer?.get()) ?? decisions
+            let threads = projects.flatMap(\.threads) + (latest?.settled ?? [])
+            async let pulls = arePullsDue ? Self.pullRequests(of: threads, session) : nil
+            async let open = isDue ? Self.openFamilies(among: threads, session) : nil
+            let (newPulls, nowOpen) = await (pulls, open)
             guard session === self.session, !Task.isCancelled else { return }
             if let answer { receive(answer) }
             if let waiting { receive(waiting) }
-            projects = bootstrap.summaries
+            if arePullsDue { nextPullRequests = .now + Self.decisionsInterval }
+            if let newPulls, newPulls != pullRequests { pullRequests = newPulls }
+            if let nowOpen, nowOpen != openFamilies, foldsUnderWay == 0, foldsMade == folds {
+                openFamilies = nowOpen
+            }
+            // The list is drawn anew for each of these, so only for a change.
+            if projects != self.projects { self.projects = projects }
+            if time.timeIntervalSince(self.time) > 30 { self.time = time }
+            if let decisions {
+                var arrivals = arrivals
+                arrivals.follow(threads, decisions, at: time)
+                if arrivals != self.arrivals { self.arrivals = arrivals }
+            }
             hasLoaded = true
             failure = nil
         } catch is CancellationError {
@@ -198,9 +249,25 @@ final class ThreadBoard {
             decisionFailures[call.threadID] = error.localizedDescription
         }
         // Its coordinator counts the questions left, and a snoozed one moves.
-        nextDecisions = .now
-        if viewers > 0 { await reload() } else { await refreshInbox() }
+        if viewers > 0 {
+            await reload(plugin: true)
+        } else {
+            nextDecisions = .now
+            await refreshInbox()
+        }
         return decisionFailures[call.threadID] == nil
+    }
+
+    /// Names the projects of the settled threads. Those of before stay where
+    /// they couldn't be read.
+    private func complete(_ state: PluginState, _ projects: [ProjectSummary]) -> Decisions {
+        var decisions = state.decisions
+        let names = Dictionary(projects.map { ($0.id, $0.name) }) { first, _ in first }
+        decisions.settled =
+            state.settled?.map {
+                $0.summary(projectName: names[$0.projectId] ?? "Another project", at: .now)
+            } ?? self.decisions?.settled ?? []
+        return decisions
     }
 
     private func receive(_ answer: Result<Decisions, any Error>) {
@@ -211,7 +278,7 @@ final class ThreadBoard {
         case .failure(let error):
             let isMissing = (error as? RequestFailure)?.status == 404
             // A server out of reach for a moment still has its coordinators.
-            if isMissing { decisions = Decisions() }
+            if isMissing { decisions = nil }
             nextDecisions =
                 .now
                 + (isMissing || error is DecodingError
@@ -219,43 +286,128 @@ final class ThreadBoard {
         }
     }
 
-    private static func decisions(_ session: ServerSession) async -> Result<Decisions, any Error> {
+    /// The plugin's own answers, and the threads bb archived lately.
+    private struct PluginState: Sendable {
+        var decisions = Decisions()
+        /// Nil when they couldn't be read.
+        var settled: [SidebarBootstrap.Thread]?
+    }
+
+    private static func decisions(_ session: ServerSession) async -> Result<PluginState, any Error> {
         do {
             async let coordinators = send(rpc("listCoordinators"), session)
             async let lifecycle = send(rpc("listLifecycle"), session)
-            return .success(
-                Decisions(
-                    coordinators: try DecisionsAnswer.coordinators(try await coordinators),
-                    snoozes: try DecisionsAnswer.snoozes(try await lifecycle)))
+            // An older version of the plugin may not have these.
+            async let automation = try? send(rpc("listAutomationThreads"), session)
+            async let settings = try? send(
+                Request(method: "GET", path: DecisionsAnswer.settings), session)
+            async let settled = try? settled(session)
+            var state = PluginState()
+            state.decisions.coordinators = try DecisionsAnswer.coordinators(try await coordinators)
+            try DecisionsAnswer.readLifecycle(try await lifecycle, into: &state.decisions)
+            if let ids = try? await automation.map(DecisionsAnswer.threadIDs) {
+                state.decisions.automation = Set(ids)
+            }
+            if let isGrouping = try? await settings.map(DecisionsAnswer.groupsByProject) {
+                state.decisions.groupsByProject = isGrouping
+            }
+            state.settled = await settled
+            return .success(state)
         } catch {
             return .failure(error)
         }
     }
 
-    nonisolated static func rpc(_ method: String, _ input: [String: String] = [:]) -> Request {
-        Request(
-            method: "POST", path: "\(DecisionsAnswer.plugin)/\(method)",
-            body: try? JSONEncoder().encode(input))
+    /// How long a settled thread stays in the list. bb keeps it for good.
+    private static let settledTime: TimeInterval = 24 * 60 * 60
+
+    private static func settled(_ session: ServerSession) async throws -> [SidebarBootstrap.Thread] {
+        let size = 100
+        let oldest = Date.now - settledTime
+        var threads: [SidebarBootstrap.Thread] = []
+        for page in 0..<5 {
+            let data = try await send(
+                Request(
+                    method: "GET", path: "threads",
+                    query: [
+                        URLQueryItem(name: "archived", value: "true"),
+                        URLQueryItem(name: "limit", value: String(size)),
+                        URLQueryItem(name: "offset", value: String(page * size)),
+                    ]), session)
+            let answer = try JSONDecoder().decode([SidebarBootstrap.Thread].self, from: data)
+            // The latest come first.
+            let recent = answer.filter { $0.archivedAt.map { Date(milliseconds: $0) > oldest } ?? false }
+            threads += recent
+            if recent.count < size { break }
+        }
+        return threads
+    }
+
+    private static func pullRequests(
+        of threads: [ThreadSummary], _ session: ServerSession
+    ) async -> [String: PullRequest]? {
+        let environments = Set(threads.flatMap(\.environmentIDs)).sorted()
+        var all: [String: PullRequest] = [:]
+        // No more at once than bb's plugin takes.
+        for start in stride(from: 0, to: environments.count, by: 200) {
+            let keys = Array(environments[start..<min(start + 200, environments.count)])
+            let call = Request(
+                method: "POST", path: "plugins/bb--github-pr-status/rpc/pullRequests",
+                body: try? JSONEncoder().encode(["keys": keys]))
+            guard let data = try? await send(call, session),
+                let pulls = try? PullRequest.byEnvironment(data)
+            else { return nil }
+            all.merge(pulls) { first, _ in first }
+        }
+        return all
+    }
+
+    // MARK: - Families
+
+    private static func openFamilies(
+        among threads: [ThreadSummary], _ session: ServerSession
+    ) async -> Set<String>? {
+        let families = Set(threads.compactMap(\.familyID))
+        guard !families.isEmpty else { return [] }
+        let call = Request(
+            method: "POST", path: "\(DecisionsAnswer.plugin)/listCollapsedThreads",
+            body: try? JSONEncoder().encode(["familyIds": families.sorted()]))
+        guard let data = try? await send(call, session),
+            let folded = try? DecisionsAnswer.threadIDs(data)
+        else { return nil }
+        return families.subtracting(folded)
+    }
+
+    func setFamily(_ id: String, isOpen: Bool) {
+        guard let session else { return }
+        if isOpen { openFamilies.insert(id) } else { openFamilies.remove(id) }
+        foldsUnderWay += 1
+        struct Input: Encodable {
+            let threadId: String
+            let collapsed: Bool
+        }
+        let call = Request(
+            method: "POST", path: "\(DecisionsAnswer.plugin)/setThreadCollapsed",
+            body: try? JSONEncoder().encode(Input(threadId: id, collapsed: !isOpen)))
+        Task {
+            // Nothing depends on it but how the list looks elsewhere.
+            _ = try? await Self.send(call, session)
+            foldsUnderWay -= 1
+            foldsMade += 1
+        }
     }
 
     // MARK: - Changing threads
 
-    /// What a thread's menu does on the server.
-    enum Action: Equatable, Sendable {
-        case markRead, markUnread, pin, unpin, regenerateTitle, archive, unarchive, wake
-        case rename(String)
-        case delete
+    /// What was just done to a thread and how to take it back, for a short while.
+    struct Undoable: Equatable, Sendable {
+        let message: String
+        let requests: [Request]
     }
 
-    /// Threads just archived, for a short while so they can be brought back.
-    struct Archived: Equatable, Sendable {
-        let title: String
-        let threadIDs: [String]
-    }
-
-    private(set) var archived: Archived?
+    private(set) var undoable: Undoable?
     var actionFailure: String?
-    @ObservationIgnored private var archivedExpiry: Task<Void, Never>?
+    @ObservationIgnored private var undoExpiry: Task<Void, Never>?
     private static let undoTime: Duration = .seconds(10)
 
     /// Whether the server did it. The list shows the result either way.
@@ -264,11 +416,9 @@ final class ThreadBoard {
         guard let session else { return false }
         do {
             let data = try await Self.send(Self.request(action, threadID: thread.id), session)
-            if action == .wake { nextDecisions = .now }
-            if action == .archive {
-                offerUndo(
-                    Archived(title: thread.title, threadIDs: Self.archivedIDs(data) ?? [thread.id]))
-            }
+            if let reason = DecisionsAnswer.refusal(data) { throw Refusal(reason: reason) }
+            apply(action, answer: data)
+            if let undoable = undoable(action, on: thread, answer: data) { offerUndo(undoable) }
         } catch is CancellationError {
             return false
         } catch {
@@ -276,8 +426,56 @@ final class ThreadBoard {
             await reload()
             return false
         }
-        await reload()
+        await reload(plugin: decisions != nil && action.movesThread)
         return true
+    }
+
+    /// Moves threads as soon as the server did, without waiting to read it all.
+    private func apply(_ action: Action, answer: Data) {
+        switch action {
+        case .snooze, .quickSnooze, .wake:
+            if let snoozes = try? DecisionsAnswer.snoozes(answer) { decisions?.snoozes = snoozes }
+        case .archive:
+            let ids = Set(Self.archivedIDs(answer) ?? [])
+            for thread in threads where ids.contains(thread.id) {
+                var settled = thread
+                settled.archivedAt = .now
+                decisions?.settled.append(settled)
+            }
+            projects = projects.map { project in
+                var project = project
+                project.threads.removeAll { ids.contains($0.id) }
+                return project
+            }
+        default: break
+        }
+    }
+
+    private struct Refusal: LocalizedError {
+        let reason: String
+        var errorDescription: String? { reason }
+    }
+
+    private func undoable(_ action: Action, on thread: ThreadSummary, answer: Data) -> Undoable? {
+        switch action {
+        case .archive:
+            let ids = Self.archivedIDs(answer) ?? [thread.id]
+            let verb = decisions == nil ? "Archived" : "Settled"
+            return Undoable(
+                message: ids.count > 1
+                    ? "\(verb) \(ids.count) threads" : "\(verb) “\(thread.title)”",
+                // Children first, as the web app does.
+                requests: ids.reversed().map { Self.request(.unarchive, threadID: $0) })
+        case .snooze(let until): return snoozed(thread, until: until)
+        case .quickSnooze: return snoozed(thread, until: DecisionsAnswer.wakeTime(answer))
+        default: return nil
+        }
+    }
+
+    private func snoozed(_ thread: ThreadSummary, until: Date?) -> Undoable {
+        Undoable(
+            message: until.map { "Snoozed until \($0.wakeTime(from: .now))" } ?? "Snoozed",
+            requests: [Self.request(.wake, threadID: thread.id)])
     }
 
     /// How many more threads archiving or deleting this one takes along.
@@ -299,113 +497,39 @@ final class ThreadBoard {
         }
     }
 
-    func undoArchive() async {
-        guard let session, let archived else { return }
+    func undo() async {
+        guard let session, let undoable else { return }
         clearUndo()
         do {
-            // Children first, as the web app does.
-            for id in archived.threadIDs.reversed() {
-                _ = try await Self.send(Self.request(.unarchive, threadID: id), session)
-            }
+            for request in undoable.requests { _ = try await Self.send(request, session) }
         } catch {
             actionFailure = error.localizedDescription
         }
-        await reload()
+        await reload(plugin: decisions != nil)
     }
 
-    private func offerUndo(_ archived: Archived) {
-        archivedExpiry?.cancel()
-        self.archived = archived
-        archivedExpiry = Task { [weak self] in
+    private func offerUndo(_ undoable: Undoable) {
+        undoExpiry?.cancel()
+        self.undoable = undoable
+        undoExpiry = Task { [weak self] in
             try? await Task.sleep(for: Self.undoTime)
-            if !Task.isCancelled { self?.archived = nil }
+            if !Task.isCancelled { self?.undoable = nil }
         }
     }
 
     private func clearUndo() {
-        archivedExpiry?.cancel()
-        archived = nil
+        undoExpiry?.cancel()
+        undoable = nil
     }
 
-    /// Reads the list again even if a read that began earlier still runs.
-    private func reload() async {
-        if let loading { await loading.value }
+    /// Reads the list again after a change, and with `plugin` what the plugin
+    /// makes of it. A read that began earlier may not know of the change.
+    private func reload(plugin: Bool = false) async {
+        while let earlier = loading {
+            await earlier.value
+            if loading == earlier { loading = nil }
+        }
+        if plugin { nextDecisions = .now }
         await refresh()
-    }
-
-    nonisolated static func archivedIDs(_ data: Data) -> [String]? {
-        struct Answer: Decodable { let archivedThreadIds: [String] }
-        return try? JSONDecoder().decode(Answer.self, from: data).archivedThreadIds
-    }
-
-    // MARK: - Requests
-
-    struct Request: Equatable, Sendable {
-        let method: String
-        let path: String
-        var query: [URLQueryItem] = []
-        var body: Data?
-    }
-
-    nonisolated static func request(_ action: Action, threadID: String) -> Request {
-        let thread = "threads/\(threadID)"
-        return switch action {
-        case .markRead: Request(method: "POST", path: "\(thread)/read")
-        case .markUnread: Request(method: "POST", path: "\(thread)/unread")
-        case .pin: Request(method: "POST", path: "\(thread)/pin")
-        case .unpin: Request(method: "POST", path: "\(thread)/unpin")
-        case .regenerateTitle: Request(method: "POST", path: "\(thread)/title/regenerate")
-        case .archive: Request(method: "POST", path: "\(thread)/archive-all")
-        case .unarchive: Request(method: "POST", path: "\(thread)/unarchive")
-        case .wake: rpc("unsnooze", ["threadId": threadID])
-        case .rename(let title):
-            Request(method: "PATCH", path: thread, body: try? JSONEncoder().encode(["title": title]))
-        case .delete:
-            // The person confirmed the children too: the dialog counted them.
-            Request(
-                method: "DELETE", path: thread,
-                body: try? JSONEncoder().encode(["childThreadsConfirmed": true]))
-        }
-    }
-
-    struct RequestFailure: Error, LocalizedError {
-        let status: Int
-        var detail: String?
-        var errorDescription: String? {
-            status == 401
-                ? "Sign in on the page first."
-                : detail ?? "The server answered HTTP \(status)."
-        }
-    }
-
-    private static func fetch(_ session: ServerSession) async throws -> SidebarBootstrap {
-        let data = try await send(Request(method: "GET", path: "sidebar-bootstrap"), session)
-        return try await Task.detached { try JSONDecoder().decode(SidebarBootstrap.self, from: data) }
-            .value
-    }
-
-    static func send(_ call: Request, _ session: ServerSession) async throws -> Data {
-        await session.prepare()
-        let url = session.profile.serverURL.appending(path: "api/v1/\(call.path)")
-        var request = URLRequest(url: call.query.isEmpty ? url : url.appending(queryItems: call.query))
-        request.httpMethod = call.method
-        request.httpBody = call.body
-        request.httpShouldHandleCookies = false
-        request.timeoutInterval = 20
-        if call.method != "GET" {
-            request.setValue("application/json", forHTTPHeaderField: "content-type")
-        }
-        if let cookies = await session.cookieHeader() {
-            request.setValue(cookies, forHTTPHeaderField: "cookie")
-        }
-        let (data, response) = try await URLSession.shared.data(for: request)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            struct Answer: Decodable { let message: String? }
-            throw RequestFailure(
-                status: status,
-                detail: (try? JSONDecoder().decode(Answer.self, from: data))?.message)
-        }
-        return data
     }
 }

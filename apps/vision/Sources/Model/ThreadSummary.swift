@@ -32,15 +32,33 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
     let isUnread: Bool
     let isPinned: Bool
     let updatedAt: Date
+    /// The thread that started this one.
+    var parentID: String?
+    /// A fork goes its own way, whatever it was made from.
+    var isFork = false
+    var environmentIDs: [String] = []
+    /// The plugin that started it.
+    var originPlugin: String?
+    var createdAt = Date.distantPast
+    /// When it last finished or asked something.
+    var attentionAt = Date.distantPast
+    var archivedAt: Date?
+    /// Its place among the pinned threads.
+    var pinOrder: String?
 
-    /// Worth showing among the live agents.
-    var isLive: Bool { state != .idle }
+    /// The thread it's listed under.
+    var familyID: String? { isFork ? nil : parentID }
+
+    /// Worth showing among the live agents. A thread another one started
+    /// reports to that one, so it counts only when it needs the person.
+    var isLive: Bool { state != .idle && (familyID == nil || state == .needsYou) }
 }
 
 struct ProjectSummary: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
-    let threads: [ThreadSummary]
+    var isPersonal = false
+    var threads: [ThreadSummary]
 }
 
 /// The server's answer to `GET /api/v1/sidebar-bootstrap`, reading only the
@@ -59,61 +77,133 @@ struct SidebarBootstrap: Decodable, Sendable {
         struct Activity: Decodable, Sendable {
             let activeWorkflowCount: Int?
             let activeBackgroundAgentCount: Int?
+            let activeBackgroundCommandCount: Int?
+            let activePlanModeCount: Int?
         }
         let id: String
         let projectId: String
         let title: String?
         let titleFallback: String?
         let parentThreadId: String?
+        let originKind: String?
+        let originPluginId: String?
+        let environmentId: String?
+        let workEnvironmentIds: [String]?
         let runtime: Runtime
         let activity: Activity?
         let hasPendingInteraction: Bool?
         let pinnedAt: Double?
+        let pinSortKey: String?
         let lastReadAt: Double?
         let latestAttentionAt: Double
+        let statusChangedAt: Double?
+        let createdAt: Double?
+        let archivedAt: Double?
         let updatedAt: Double
 
         /// A thread never opened isn't news by itself; the web app's own list
         /// treats it as unread, so this one does too.
         var isUnread: Bool { latestAttentionAt > (lastReadAt ?? 0) }
 
-        var state: ThreadSummary.State {
+        func state(at time: Date) -> ThreadSummary.State {
             if hasPendingInteraction == true { return .needsYou }
             switch runtime.displayStatus {
-            case "error": return .failed
+            // One that was looked at is old news.
+            case "error" where isUnread: return .failed
             case "active", "starting", "stopping", "provisioning": return .running
             default: break
             }
-            let background =
-                (activity?.activeWorkflowCount ?? 0) + (activity?.activeBackgroundAgentCount ?? 0)
-            if background > 0 { return .running }
+            if isBusyInBackground(at: time) { return .running }
             return isUnread ? .unread : .idle
+        }
+
+        /// How long nothing but a command counts as work. A test run is over by
+        /// then, and what goes on for longer is a server or a watcher.
+        private static let commandTime: TimeInterval = 30 * 60
+
+        private func isBusyInBackground(at time: Date) -> Bool {
+            guard let activity else { return false }
+            let work = [
+                activity.activeWorkflowCount, activity.activeBackgroundAgentCount,
+                activity.activePlanModeCount,
+            ]
+            if work.contains(where: { ($0 ?? 0) > 0 }) { return true }
+            guard (activity.activeBackgroundCommandCount ?? 0) > 0 else { return false }
+            // It began before the thread came to rest.
+            return statusChangedAt.map { time < Date(milliseconds: $0) + Self.commandTime } ?? true
+        }
+
+        func summary(projectName: String, at time: Date) -> ThreadSummary {
+            ThreadSummary(
+                id: id, projectID: projectId, projectName: projectName,
+                title: [title, titleFallback]
+                    .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .first { !$0.isEmpty } ?? "Untitled thread",
+                state: state(at: time), isUnread: isUnread, isPinned: pinnedAt != nil,
+                updatedAt: Date(milliseconds: updatedAt), parentID: parentThreadId,
+                isFork: originKind == "fork",
+                environmentIDs: environmentId.map { [$0] } ?? workEnvironmentIds ?? [],
+                originPlugin: originPluginId, createdAt: Date(milliseconds: createdAt ?? 0),
+                attentionAt: Date(milliseconds: latestAttentionAt),
+                archivedAt: archivedAt.map(Date.init(milliseconds:)),
+                pinOrder: pinnedAt == nil ? nil : pinSortKey)
         }
     }
 
     let projects: [Project]
     let personalProject: Project
 
-    /// Every project with threads, newest thread first. Threads another thread
-    /// started report to their parent, so they show only when they need the person.
-    var summaries: [ProjectSummary] {
-        ([personalProject] + projects).compactMap { project in
-            let threads =
-                project.threads
-                .filter { $0.parentThreadId == nil || $0.state == .needsYou }
-                .map { thread in
-                    ThreadSummary(
-                        id: thread.id, projectID: thread.projectId, projectName: project.name,
-                        title: [thread.title, thread.titleFallback]
-                            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-                            .first { !$0.isEmpty } ?? "Untitled thread",
-                        state: thread.state, isUnread: thread.isUnread,
-                        isPinned: thread.pinnedAt != nil,
-                        updatedAt: Date(timeIntervalSince1970: thread.updatedAt / 1000))
-                }
-                .sorted { $0.updatedAt > $1.updatedAt }
-            return threads.isEmpty
-                ? nil : ProjectSummary(id: project.id, name: project.name, threads: threads)
+    /// Every project in the order the server keeps, the personal one first.
+    func summaries(at time: Date) -> [ProjectSummary] {
+        ([personalProject] + projects).map { project in
+            ProjectSummary(
+                id: project.id, name: project.name, isPersonal: project.id == personalProject.id,
+                threads: project.threads.map { $0.summary(projectName: project.name, at: time) })
+        }
+    }
+}
+
+extension Date {
+    /// As the server counts time.
+    init(milliseconds: Double) { self.init(timeIntervalSince1970: milliseconds / 1000) }
+
+    var milliseconds: Int { Int((timeIntervalSince1970 * 1000).rounded()) }
+
+    /// When a snoozed thread is back, in words: "tomorrow, 09:00".
+    func wakeTime(from now: Date, calendar: Calendar = .current) -> String {
+        let time = formatted(date: .omitted, time: .shortened)
+        let days = calendar.dateComponents(
+            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: self)
+        ).day ?? 0
+        return switch days {
+        case 0: time
+        case 1: "tomorrow, \(time)"
+        case 2...6: "\(formatted(.dateTime.weekday(.wide))), \(time)"
+        default: "\(formatted(.dateTime.day().month(.wide))), \(time)"
+        }
+    }
+
+    /// How long ago this was, as short as it gets: "5m", "3h", "2d".
+    func age(at now: Date) -> String {
+        let minutes = Int(now.timeIntervalSince(self) / 60)
+        return switch minutes {
+        case ..<1: "now"
+        case ..<60: "\(minutes)m"
+        case ..<(24 * 60): "\(minutes / 60)h"
+        case ..<(7 * 24 * 60): "\(minutes / 60 / 24)d"
+        default: "\(minutes / 60 / 24 / 7)w"
+        }
+    }
+
+    /// How long until this, the same way. Hours go up to two days, so that
+    /// tomorrow morning isn't two days off.
+    func countdown(from now: Date) -> String {
+        let minutes = Int((timeIntervalSince(now) / 60).rounded(.up))
+        return switch minutes {
+        case ..<1: "now"
+        case ..<60: "\(minutes)m"
+        case ..<(48 * 60): "\((minutes + 59) / 60)h"
+        default: "\(minutes / 60 / 24)d"
         }
     }
 }

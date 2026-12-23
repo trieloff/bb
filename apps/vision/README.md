@@ -15,18 +15,29 @@ iPhone and iPad. Both share the rest.
 ## What's native everywhere
 
 - **Thread list**: a native list with the threads that need you, failed, run or
-  just finished on top.
+  just finished on top, each with its pull request and what that waits for.
 - **Menus**: long-press a thread for the web app's thread actions: open, copy
   link, share, read, pin, rename, archive (with undo) and delete. The page's own
   "…", long-press and dropdown menus open as system menus too, submenus
   included. Menus the system can't show whole stay the page's: those with a
   search field or long descriptions.
-- **Coordinators**: with the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions)
-  plugin on the server, coordinator threads have a section of their own, with
-  the plugin's status line, open questions, pull requests, issues and the time
-  things take to resolve. Quiet ones are tucked away below, and so are snoozed
-  threads.
-- **Decisions**: the same plugin's inbox opens from the top of the list, with
+
+With the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions) plugin on
+the server:
+
+- **Shelves**: the list has the plugin's sections: Pinned, with open questions
+  on top, Coordinators, Next Action, Waiting, Snoozed and, for a day, Settled.
+  They group by project if the plugin's setting says so. Sections and projects
+  fold.
+- **Families**: the threads a thread started are under it. A folded family shows
+  the most urgent state in it, and folds are the same on every device.
+- **Settle and snooze**: from a thread's menu, or on iPhone and iPad with a
+  swipe, both with undo. Snoozing lasts longer each time a thread comes back with
+  nothing new. Settling the open thread goes on to the next one.
+- **Coordinators** show the plugin's status line, open questions, pull requests,
+  issues and the time things take to resolve. Quiet ones are tucked away below.
+  A thread's menu makes it a coordinator, or no longer one.
+- **Decisions**: the plugin's inbox opens from the top of the list, with
   what failed, agents' questions, decision cards, stalled turns and unread
   answers. Answer with a tap or in your own words, run next steps, tick off or
   hand back loose ends, and look at pictures up close. Swipe or long-press an
@@ -34,6 +45,9 @@ iPhone and iPad. Both share the rest.
 - **A thread's card** shows with its page: in a line above the message box on
   iPhone and iPad, and behind a button of the ornament on Apple Vision Pro. The
   page then hides its own.
+
+And with any server:
+
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
 - Voice input, sharing, downloads and pairing codes from the clipboard use the
@@ -71,7 +85,7 @@ Settings → Mobile, or `bb connect machine-code`.
   keeps the draft, so mentions, commands, attachments, the model and voice input
   work as on the web. Hold the send button for other ways to send. With a real
   keyboard, Return sends, Shift-Return starts a line and bb's shortcuts work.
-- Swipe a thread to archive it, mark it read or pin it.
+- Swipe a thread to archive it (or settle and snooze it), mark it read or pin it.
 - On iPad, a thread opens in a window of its own from its menu. The page's
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.

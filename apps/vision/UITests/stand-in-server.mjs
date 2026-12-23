@@ -1,6 +1,14 @@
 import http from "node:http";
 import net from "node:net";
 import { decisionAnswers, decisionImage } from "./stand-in-decisions.mjs";
+import {
+  archivedThreads,
+  pullRequests,
+  shelfAnswers,
+  shelfSettings,
+  threadRoutes,
+  withThreads,
+} from "./stand-in-threads.mjs";
 
 const [port, upstreamPort] = process.argv.slice(2).map(Number);
 if (!port || !upstreamPort) {
@@ -14,58 +22,9 @@ const SESSION = "bbs=signed-in";
 const CONNECT_HOST = "localhost";
 const PAIRED_HOST = "bee.localhost";
 
-const liveThreads = [
-  { title: "Migrate billing to the new API", status: "active", children: 2 },
-  { title: "Review the release notes", asks: true },
-  { title: "Upgrade the iOS build", status: "error" },
-  { title: "Write onboarding docs", isUnread: true },
-  { title: "Profile the slow dashboard", status: "active" },
-].map((thread, index) => ({ id: `thr_live_${index}`, ...thread }));
-
-const week = [null, 0.4, 0.6, 2.5, 1.2, null, 0.8, 0.5, 3, 9, 14, 6, 21, 40];
-const coordinators = [
-  {
-    title: "Webshop Coordinator",
-    status: "active",
-    headline: "Triage plan for the open issues waits on two answers",
-    openQuestions: 2,
-    metrics: [3, 1, 0, 90],
-    mttr: week,
-  },
-  {
-    title: "Billing Coordinator",
-    isUnread: true,
-    headline: "Queue 214 once CI is green",
-    openQuestions: 0,
-    metrics: [2, 0, 2, 9],
-    mttr: week.map((hours) => hours && hours / 20),
-  },
-  {
-    title: "Release Agent",
-    headline: "Waiting for the next release",
-    openQuestions: 0,
-    metrics: [0, 0, 0, 2],
-    mttr: [],
-  },
-].map((thread, index) => ({ id: `thr_coordinator_${index}`, ...thread }));
-
 const pluginAnswers = {
-  ...decisionAnswers,
-  listCoordinators: () => ({
-    coordinators: coordinators.map(
-      ({ id, headline, openQuestions, metrics, mttr }) => {
-        const [prOpen, prDraft, prFailing, issuesOpen] = metrics;
-        return {
-          threadId: id,
-          headline,
-          openQuestions,
-          openThreads: 1,
-          metrics: { prOpen, prDraft, prFailing, issuesOpen, mttr },
-        };
-      },
-    ),
-  }),
-  listLifecycle: () => ({ rows: [] }),
+  "bb--github-pr-status": { pullRequests },
+  decisions: { ...decisionAnswers, ...shelfAnswers },
 };
 
 const voicePlugin = `<script>
@@ -90,13 +49,6 @@ const voicePlugin = `<script>
   });
 </script>`;
 
-const changes = new Map();
-
-function changeOf(id) {
-  if (!changes.has(id)) changes.set(id, {});
-  return changes.get(id);
-}
-
 function answer(response, body, status = 200) {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));
@@ -106,58 +58,6 @@ async function read(stream) {
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
   return Buffer.concat(chunks).toString("utf8");
-}
-
-const threadRoutes = {
-  "GET child-summary": (id) => {
-    const count = liveThreads.find((thread) => thread.id === id)?.children ?? 0;
-    return [{ nonDeletedChildCount: count, unarchivedDescendantCount: count }];
-  },
-  "POST read": (id) => change(id, { lastReadAt: Date.now() }),
-  "POST unread": (id) => change(id, { lastReadAt: 0 }),
-  "POST pin": (id) => change(id, { pinnedAt: Date.now() }),
-  "POST unpin": (id) => change(id, { pinnedAt: null }),
-  "POST title/regenerate": () => [
-    { code: "unavailable", message: "No title service is available." },
-    503,
-  ],
-  "POST archive-all": (id) => {
-    change(id, { isGone: true });
-    return [{ ok: true, archivedThreadIds: [id] }];
-  },
-  "POST unarchive": (id) => change(id, { isGone: false }),
-  "PATCH ": (id, body) => change(id, { title: body.title }),
-  "DELETE ": (id, body) =>
-    body.childThreadsConfirmed === true
-      ? change(id, { isGone: true })
-      : [{ code: "conflict", message: "Confirm the child threads." }, 409],
-};
-
-function change(id, fields) {
-  Object.assign(changeOf(id), fields);
-  return [{ ok: true }];
-}
-
-function withLiveThreads(bootstrap) {
-  const [project] = bootstrap.projects;
-  const model = project.threads[1];
-  project.threads.push(
-    ...[...liveThreads, ...coordinators].map(
-      ({ id, title, status, asks, isUnread }, index) => ({
-        ...model,
-        id,
-        title,
-        hasPendingInteraction: asks === true,
-        runtime: { displayStatus: status ?? "idle", failure: null },
-        lastReadAt: isUnread ? 0 : model.latestAttentionAt,
-        updatedAt: model.updatedAt - index,
-      }),
-    ),
-  );
-  for (const { threads } of bootstrap.projects)
-    for (const thread of threads) Object.assign(thread, changes.get(thread.id));
-  project.threads = project.threads.filter((thread) => !thread.isGone);
-  return bootstrap;
 }
 
 async function answerConnect(host, request, response) {
@@ -205,7 +105,7 @@ function forward(request, response, isNativeList) {
     { host: "127.0.0.1", port: upstreamPort, path, method, headers },
     async (result) => {
       if (isNativeList) {
-        answer(response, withLiveThreads(JSON.parse(await read(result))));
+        answer(response, withThreads(JSON.parse(await read(result))));
         return;
       }
       const isPage = result.headers["content-type"]?.startsWith("text/html");
@@ -224,11 +124,19 @@ const server = http.createServer(async (request, response) => {
   if (await answerConnect(host, request, response)) return;
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
-  const rpc = /^\/api\/v1\/plugins\/decisions\/rpc\/(\w+)$/.exec(path);
-  if (isApp && rpc && pluginAnswers[rpc[1]]) {
+  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/(\w+)$/.exec(path);
+  const call = rpc && pluginAnswers[rpc[1]]?.[rpc[2]];
+  if (isApp && call) {
     const body = await read(request);
-    const result = pluginAnswers[rpc[1]](body ? JSON.parse(body) : {});
-    answer(response, { ok: true, result });
+    answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
+    return;
+  }
+  if (isApp && path === "/api/v1/plugins/decisions/settings") {
+    answer(response, shelfSettings);
+    return;
+  }
+  if (isApp && path === "/api/v1/threads") {
+    answer(response, archivedThreads());
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {

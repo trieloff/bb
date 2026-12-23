@@ -1,0 +1,129 @@
+import Foundation
+
+/// What the board asks the server for.
+extension ThreadBoard {
+    /// What a thread's menu does on the server.
+    enum Action: Equatable, Sendable {
+        case markRead, markUnread, pin, unpin, regenerateTitle, archive, unarchive
+        case rename(String)
+        case delete
+        // The rest needs the Decisions plugin.
+        case snooze(until: Date)
+        /// The plugin wakes the thread when something happens to the pull request.
+        case quickSnooze(projectID: String, pullRequest: URL?)
+        case wake
+        case setCoordinator(Bool)
+
+        /// Whether the plugin has to be asked where the thread belongs now.
+        var movesThread: Bool {
+            switch self {
+            case .markRead, .markUnread, .pin, .unpin, .regenerateTitle, .rename: false
+            case .archive, .unarchive, .delete, .snooze, .quickSnooze, .wake, .setCoordinator: true
+            }
+        }
+    }
+
+    nonisolated static func archivedIDs(_ data: Data) -> [String]? {
+        struct Answer: Decodable { let archivedThreadIds: [String] }
+        return try? JSONDecoder().decode(Answer.self, from: data).archivedThreadIds
+    }
+
+    struct Request: Equatable, Sendable {
+        let method: String
+        let path: String
+        var query: [URLQueryItem] = []
+        var body: Data?
+    }
+
+    private struct SnoozeInput: Encodable {
+        let threadId: String
+        let snoozedUntil: Int
+    }
+
+    private struct QuickSnoozeInput: Encodable {
+        let threadId, projectId: String
+        let pullRequestUrl: URL?
+    }
+
+    /// A call to the Decisions plugin.
+    nonisolated static func rpc(
+        _ method: String, _ input: some Encodable = [String: String]()
+    ) -> Request {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return Request(
+            method: "POST", path: "\(DecisionsAnswer.plugin)/\(method)",
+            body: try? encoder.encode(input))
+    }
+
+    nonisolated static func request(_ action: Action, threadID: String) -> Request {
+        let thread = "threads/\(threadID)"
+        return switch action {
+        case .markRead: Request(method: "POST", path: "\(thread)/read")
+        case .markUnread: Request(method: "POST", path: "\(thread)/unread")
+        case .pin: Request(method: "POST", path: "\(thread)/pin")
+        case .unpin: Request(method: "POST", path: "\(thread)/unpin")
+        case .regenerateTitle: Request(method: "POST", path: "\(thread)/title/regenerate")
+        case .archive: Request(method: "POST", path: "\(thread)/archive-all")
+        case .unarchive: Request(method: "POST", path: "\(thread)/unarchive")
+        case .rename(let title):
+            Request(method: "PATCH", path: thread, body: try? JSONEncoder().encode(["title": title]))
+        case .delete:
+            // The person confirmed the children too: the dialog counted them.
+            Request(
+                method: "DELETE", path: thread,
+                body: try? JSONEncoder().encode(["childThreadsConfirmed": true]))
+        case .snooze(let until):
+            rpc("snooze", SnoozeInput(threadId: threadID, snoozedUntil: until.milliseconds))
+        case .quickSnooze(let projectID, let pullRequest):
+            rpc(
+                "quickSnooze",
+                QuickSnoozeInput(
+                    threadId: threadID, projectId: projectID, pullRequestUrl: pullRequest))
+        case .wake: rpc("unsnooze", ["threadId": threadID])
+        case .setCoordinator(let isOne):
+            rpc("setCoordinator", ["threadId": threadID, "value": isOne ? "on" : "off"])
+        }
+    }
+
+    struct RequestFailure: Error, LocalizedError {
+        let status: Int
+        var detail: String?
+        var errorDescription: String? {
+            status == 401
+                ? "Sign in on the page first."
+                : detail ?? "The server answered HTTP \(status)."
+        }
+    }
+
+    static func fetch(_ session: ServerSession) async throws -> SidebarBootstrap {
+        let data = try await send(Request(method: "GET", path: "sidebar-bootstrap"), session)
+        return try await Task.detached { try JSONDecoder().decode(SidebarBootstrap.self, from: data) }
+            .value
+    }
+
+    static func send(_ call: Request, _ session: ServerSession) async throws -> Data {
+        await session.prepare()
+        let url = session.profile.serverURL.appending(path: "api/v1/\(call.path)")
+        var request = URLRequest(url: call.query.isEmpty ? url : url.appending(queryItems: call.query))
+        request.httpMethod = call.method
+        request.httpBody = call.body
+        request.httpShouldHandleCookies = false
+        request.timeoutInterval = 20
+        if call.method != "GET" {
+            request.setValue("application/json", forHTTPHeaderField: "content-type")
+        }
+        if let cookies = await session.cookieHeader() {
+            request.setValue(cookies, forHTTPHeaderField: "cookie")
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            struct Answer: Decodable { let message: String? }
+            throw RequestFailure(
+                status: status,
+                detail: (try? JSONDecoder().decode(Answer.self, from: data))?.message)
+        }
+        return data
+    }
+}

@@ -1,0 +1,129 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+/// A server with one thread and the Decisions plugin, in place of the network.
+private final class BoardStub: URLProtocol, @unchecked Sendable {
+    static let host = "board.example.test"
+    nonisolated(unsafe) static var isCoordinator = false
+    nonisolated(unsafe) static var isSettled = false
+    /// How long it takes to answer with what was so when it was asked.
+    nonisolated(unsafe) static var delay = 0.0
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    private static let thread = """
+        {"id":"t","projectId":"p","title":"T","runtime":{"displayStatus":"idle"},"latestAttentionAt":1,
+         "updatedAt":1
+        """
+
+    override func startLoading() {
+        let url = request.url!
+        let delay = Self.delay
+        let method = url.lastPathComponent
+        let body: String? =
+            switch method {
+            case "sidebar-bootstrap":
+                """
+                {"projects":[{"id":"p","name":"P","threads":[\(Self.isSettled ? "" : Self.thread + "}")]}],
+                 "personalProject":{"id":"personal","name":"Personal","threads":[]}}
+                """
+            case "threads":
+                Self.isSettled
+                    ? "[\(Self.thread),\"archivedAt\":\(Date.now.milliseconds)}]" : "[]"
+            case "listCoordinators":
+                #"{"result":{"coordinators":[\#(Self.isCoordinator ? #"{"threadId":"t"}"# : "")]}}"#
+            case "listLifecycle": #"{"result":{"rows":[]}}"#
+            case "setCoordinator": #"{"result":{"ok":true}}"#
+            case "snooze": #"{"result":{"ok":false,"reason":"It has work left."}}"#
+            case "quickSnooze":
+                #"{"result":{"snoozedUntil":2000,"rows":[{"threadId":"t","snoozedUntil":2000,"snoozedAt":1}]}}"#
+            case "archive-all": #"{"ok":true,"archivedThreadIds":["t"]}"#
+            case "unarchive": "{}"
+            default: nil
+            }
+        switch method {
+        case "setCoordinator": Self.isCoordinator = true
+        case "archive-all": Self.isSettled = true
+        case "unarchive": Self.isSettled = false
+        default: break
+        }
+        Thread.sleep(forTimeInterval: method == "setCoordinator" ? 0 : delay)
+        client?.urlProtocol(
+            self,
+            didReceive: HTTPURLResponse(
+                url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil, headerFields: nil)!,
+            cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data((body ?? "{}").utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+@MainActor
+@Suite(.serialized)
+struct ThreadBoardTests {
+    private let board = ThreadBoard()
+
+    init() async {
+        URLProtocol.registerClass(BoardStub.self)
+        BoardStub.isCoordinator = false
+        BoardStub.isSettled = false
+        BoardStub.delay = 0
+        let profile = ServerProfile(
+            id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
+            mode: .direct)
+        board.attach(
+            ServerSession(
+                profile: profile, credentials: CredentialStore(service: "ThreadBoardTests"),
+                client: ConnectClient()))
+        await board.refresh()
+    }
+
+    /// A read that began before a change ends after it, with the old state.
+    @Test func seesAChangeMadeDuringARead() async throws {
+        let thread = try #require(board.thread("t"))
+        #expect(board.decisions?.coordinators.isEmpty == true)
+        BoardStub.delay = 0.3
+        let read = Task { await board.refreshAll() }
+        try await Task.sleep(for: .seconds(0.1))
+        #expect(await board.perform(.setCoordinator(true), on: thread))
+        #expect(board.decisions?.coordinators["t"] != nil)
+        await read.value
+        #expect(board.decisions?.coordinators["t"] != nil)
+    }
+
+    @Test func settlesAThreadAndTakesItBack() async throws {
+        let thread = try #require(board.thread("t"))
+        #expect(await board.perform(.archive, on: thread))
+        #expect(board.threads.isEmpty)
+        #expect(board.decisions?.settled.map(\.id) == ["t"])
+        #expect(board.undoable?.message == "Settled “T”")
+        await board.undo()
+        #expect(board.threads.map(\.id) == ["t"])
+        #expect(board.decisions?.settled.isEmpty == true && board.undoable == nil)
+    }
+
+    /// The rest of the reading takes a while over a slow connection.
+    @Test func movesAThreadBeforeReadingItAll() async throws {
+        let thread = try #require(board.thread("t"))
+        BoardStub.delay = 0.5
+        let snooze = Task {
+            await board.perform(.quickSnooze(projectID: "p", pullRequest: nil), on: thread)
+        }
+        try await Task.sleep(for: .seconds(0.75))
+        #expect(board.decisions?.snoozes["t"]?.until == Date(milliseconds: 2000))
+        #expect(board.undoable != nil)
+        #expect(await snooze.value)
+        #expect(board.decisions?.snoozes.isEmpty == true, "The server has the last word")
+    }
+
+    @Test func passesOnWhyThePluginRefused() async throws {
+        let thread = try #require(board.thread("t"))
+        #expect(await board.perform(.snooze(until: .now), on: thread) == false)
+        #expect(board.actionFailure == "It has work left.")
+        #expect(board.undoable == nil)
+    }
+}

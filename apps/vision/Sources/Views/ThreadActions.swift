@@ -3,19 +3,14 @@ import SwiftUI
 /// A thread action that waits for the person's answer first.
 enum ThreadPrompt: Equatable {
     case rename(ThreadSummary)
-    case archive(ThreadSummary, children: Int)
+    /// `next` is the thread to go on with.
+    case archive(ThreadSummary, children: Int, isSettling: Bool, next: String?)
     case delete(ThreadSummary, children: Int)
-
-    var thread: ThreadSummary {
-        switch self {
-        case .rename(let thread), .archive(let thread, _), .delete(let thread, _): thread
-        }
-    }
 
     var title: String {
         switch self {
         case .rename: "Rename thread"
-        case .archive: "Archive thread?"
+        case .archive(_, _, let isSettling, _): isSettling ? "Settle thread?" : "Archive thread?"
         case .delete: "Delete thread?"
         }
     }
@@ -23,7 +18,10 @@ enum ThreadPrompt: Equatable {
     var message: String {
         switch self {
         case .rename: ""
-        case .archive(_, let children):
+        case .archive(_, let children, true, _):
+            "Its \(Self.count(children)) will be settled too. "
+                + "They stay under Settled for a day, and in bb's archive for good."
+        case .archive(_, let children, false, _):
             "Its \(Self.count(children)) will be archived too. "
                 + "Archived threads stay available and can be unarchived."
         case .delete(let thread, let children):
@@ -38,17 +36,23 @@ enum ThreadPrompt: Equatable {
     }
 }
 
-/// What long-pressing a thread offers: the web app's own thread actions, and
-/// opening it in a window of its own.
+/// What long-pressing a thread offers: the web app's own thread actions, those
+/// of the Decisions plugin, and opening it in a window of its own.
 struct ThreadActionItems: View {
     @Environment(AppModel.self) private var model
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
-    let thread: ThreadSummary
+    @Environment(\.openURL) private var openURL
+    let family: ThreadFamily
     let link: URL?
     let openInWindow: () -> Void
     @Binding var prompt: ThreadPrompt?
+    /// The thread to go on with once this one is settled.
+    let next: String?
     /// The thread left the list by the person's own doing.
-    let onRemoval: () -> Void
+    let onRemoval: (String?) -> Void
+
+    private var thread: ThreadSummary { family.thread }
+    private var isSettled: Bool { family.shelf == .settled }
 
     var body: some View {
         Section {
@@ -57,34 +61,41 @@ struct ThreadActionItems: View {
                     "Open in its own window", systemImage: "macwindow.badge.plus",
                     action: openInWindow)
             }
+            ForEach(model.board.pullRequests(of: thread)) { pull in
+                Button("Pull request #\(String(pull.number))", systemImage: "arrow.triangle.pull") {
+                    openURL(pull.url)
+                }
+            }
             if let link {
                 Button("Copy link", systemImage: "link") { UIPasteboard.general.url = link }
                 ShareLink(item: link)
             }
         }
-        Section {
-            if thread.isUnread {
-                Button("Mark read", systemImage: "envelope.open") { perform(.markRead) }
-            } else {
-                Button("Mark unread", systemImage: "envelope.badge") { perform(.markUnread) }
+        if model.board.decisions != nil {
+            Section {
+                ParkingButtons(
+                    family: family, offersPreset: true, prompt: $prompt, next: next,
+                    onRemoval: onRemoval)
+                if thread.parentID == nil, !isSettled { coordinatorButton }
             }
-            if let wakesAt = model.board.decisions.snoozes[thread.id], wakesAt > .now {
-                Button("Wake now", systemImage: "alarm") { perform(.wake) }
+        }
+        if !isSettled {
+            Section {
+                ReadButton(thread: thread)
+                PinButton(thread: thread)
             }
-            if thread.isPinned {
-                Button("Unpin", systemImage: "pin.slash") { perform(.unpin) }
-            } else {
-                Button("Pin", systemImage: "pin") { perform(.pin) }
+            Section {
+                Button("Rename…", systemImage: "pencil") { prompt = .rename(thread) }
+                Button("Regenerate title", systemImage: "arrow.counterclockwise") {
+                    perform(.regenerateTitle)
+                }
             }
         }
         Section {
-            Button("Rename…", systemImage: "pencil") { prompt = .rename(thread) }
-            Button("Regenerate title", systemImage: "arrow.counterclockwise") {
-                perform(.regenerateTitle)
+            if model.board.decisions == nil {
+                ArchiveThreadButton(
+                    thread: thread, prompt: $prompt, next: next, onRemoval: onRemoval)
             }
-        }
-        Section {
-            ArchiveThreadButton(thread: thread, prompt: $prompt, onRemoval: onRemoval)
             Button("Delete…", systemImage: "trash", role: .destructive) {
                 Task {
                     guard let children = await model.board.childCount(of: thread, for: .delete)
@@ -95,28 +106,115 @@ struct ThreadActionItems: View {
         }
     }
 
+    @ViewBuilder
+    private var coordinatorButton: some View {
+        let isOne = model.board.decisions?.coordinators[thread.id] != nil
+        Button(
+            isOne ? "Not a coordinator" : "Make coordinator",
+            systemImage: "point.3.connected.trianglepath.dotted"
+        ) { perform(.setCoordinator(!isOne)) }
+    }
+
     private func perform(_ action: ThreadBoard.Action) {
         Task { await model.board.perform(action, on: thread) }
     }
 }
 
-/// Archives a thread, asking first when others under it would go along.
+private struct ReadButton: View {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+
+    var body: some View {
+        Button(
+            thread.isUnread ? "Mark read" : "Mark unread",
+            systemImage: thread.isUnread ? "envelope.open" : "envelope.badge"
+        ) {
+            Task {
+                await model.board.perform(thread.isUnread ? .markRead : .markUnread, on: thread)
+            }
+        }
+    }
+}
+
+private struct PinButton: View {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+
+    var body: some View {
+        Button(
+            thread.isPinned ? "Unpin" : "Pin", systemImage: thread.isPinned ? "pin.slash" : "pin"
+        ) { Task { await model.board.perform(thread.isPinned ? .unpin : .pin, on: thread) } }
+    }
+}
+
+/// Putting a thread away with the Decisions plugin, for a while or for good,
+/// and taking it out again.
+private struct ParkingButtons: View {
+    @Environment(AppModel.self) private var model
+    let family: ThreadFamily
+    /// Whether tomorrow is offered as well when the plugin would snooze longer.
+    let offersPreset: Bool
+    @Binding var prompt: ThreadPrompt?
+    let next: String?
+    let onRemoval: (String?) -> Void
+
+    private static let tomorrow = "Snooze until tomorrow"
+
+    var body: some View {
+        switch family.shelf.parking {
+        case .settled:
+            Button("Un-settle", systemImage: "arrow.uturn.backward") { perform(.unarchive) }
+        case .snoozed:
+            Button("Wake now", systemImage: "alarm") { perform(.wake) }
+        case nil:
+            ArchiveThreadButton(
+                thread: family.thread, prompt: $prompt, next: next, onRemoval: onRemoval)
+            // What still works or asks can't be put off.
+            if family.isAtRest, let decisions = model.board.decisions {
+                let quick = QuickSnooze(family.thread, decisions: decisions, at: .now)
+                Button(quick.title, systemImage: "clock") {
+                    perform(
+                        .quickSnooze(
+                            projectID: family.thread.projectID,
+                            pullRequest: model.board.pullRequests(of: family.thread).first?.url))
+                }
+                if offersPreset, quick.title != Self.tomorrow {
+                    Button(Self.tomorrow, systemImage: "clock") {
+                        perform(.snooze(until: QuickSnooze.morning(in: 1, from: .now)))
+                    }
+                }
+            }
+        }
+    }
+
+    private func perform(_ action: ThreadBoard.Action) {
+        Task { await model.board.perform(action, on: family.thread) }
+    }
+}
+
+/// Archives a thread, asking first when others under it would go along. The
+/// Decisions plugin calls that settling.
 struct ArchiveThreadButton: View {
     @Environment(AppModel.self) private var model
     let thread: ThreadSummary
     @Binding var prompt: ThreadPrompt?
-    let onRemoval: () -> Void
+    let next: String?
+    let onRemoval: (String?) -> Void
+
+    private var isSettling: Bool { model.board.decisions != nil }
 
     var body: some View {
-        Button("Archive", systemImage: "archivebox") { Task { await archive() } }
+        Button(
+            isSettling ? "Settle" : "Archive", systemImage: isSettling ? "checkmark" : "archivebox"
+        ) { Task { await archive() } }
     }
 
     private func archive() async {
         guard let children = await model.board.childCount(of: thread, for: .archive) else { return }
         if children > 0 {
-            prompt = .archive(thread, children: children)
+            prompt = .archive(thread, children: children, isSettling: isSettling, next: next)
         } else if await model.board.perform(.archive, on: thread) {
-            onRemoval()
+            onRemoval(next)
         }
     }
 }
@@ -125,7 +223,7 @@ struct ArchiveThreadButton: View {
 struct ThreadActionPrompts: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var prompt: ThreadPrompt?
-    let onRemoval: (ThreadSummary) -> Void
+    let onRemoval: (ThreadSummary, String?) -> Void
     @State private var title = ""
 
     func body(content: Content) -> some View {
@@ -145,7 +243,7 @@ struct ThreadActionPrompts: ViewModifier {
                 if case .rename(let thread) = prompt { title = thread.title }
             }
             .safeAreaInset(edge: .bottom) { undo }
-            .animation(.default, value: board.archived)
+            .animation(.default, value: board.undoable)
     }
 
     private var isPresenting: Binding<Bool> { isPresent($prompt) }
@@ -165,33 +263,30 @@ struct ThreadActionPrompts: ViewModifier {
                 guard !name.isEmpty, name != thread.title else { return }
                 Task { await model.board.perform(.rename(name), on: thread) }
             }
-        case .archive(let thread, _):
+        case .archive(let thread, _, let isSettling, let next):
             Button("Cancel", role: .cancel) {}
-            Button("Archive") { remove(.archive, thread) }
+            Button(isSettling ? "Settle" : "Archive") { remove(.archive, thread, next: next) }
         case .delete(let thread, _):
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { remove(.delete, thread) }
         }
     }
 
-    private func remove(_ action: ThreadBoard.Action, _ thread: ThreadSummary) {
+    private func remove(
+        _ action: ThreadBoard.Action, _ thread: ThreadSummary, next: String? = nil
+    ) {
         Task {
-            if await model.board.perform(action, on: thread) { onRemoval(thread) }
+            if await model.board.perform(action, on: thread) { onRemoval(thread, next) }
         }
     }
 
     @ViewBuilder
     private var undo: some View {
-        if let archived = model.board.archived {
+        if let undoable = model.board.undoable {
             HStack {
-                Text(
-                    archived.threadIDs.count > 1
-                        ? "Archived \(archived.threadIDs.count) threads"
-                        : "Archived “\(archived.title)”"
-                )
-                .lineLimit(1)
+                Text(undoable.message).lineLimit(1)
                 Spacer()
-                Button("Undo") { Task { await model.board.undoArchive() } }
+                Button("Undo") { Task { await model.board.undo() } }
             }
             .padding(.leading, 20)
             .padding(.trailing, 8)
@@ -206,9 +301,10 @@ struct ThreadActionPrompts: ViewModifier {
 /// Swiping a thread's row on iPhone and iPad, for the actions used most.
 struct ThreadSwipeActions: ViewModifier {
     @Environment(AppModel.self) private var model
-    let thread: ThreadSummary
+    let family: ThreadFamily
     @Binding var prompt: ThreadPrompt?
-    let onRemoval: () -> Void
+    let next: String?
+    let onRemoval: (String?) -> Void
 
     func body(content: Content) -> some View {
         #if os(visionOS)
@@ -216,30 +312,29 @@ struct ThreadSwipeActions: ViewModifier {
         #else
             content
                 .swipeActions(edge: .trailing) {
-                    ArchiveThreadButton(thread: thread, prompt: $prompt, onRemoval: onRemoval)
+                    if let decisions = model.board.decisions {
+                        // A coordinator stays, so it isn't put away in passing.
+                        if decisions.coordinators[family.id] == nil {
+                            ParkingButtons(
+                                family: family, offersPreset: false, prompt: $prompt, next: next,
+                                onRemoval: onRemoval
+                            )
+                            .tint(.indigo)
+                        }
+                    } else {
+                        ArchiveThreadButton(
+                            thread: family.thread, prompt: $prompt, next: next, onRemoval: onRemoval
+                        )
                         .tint(.indigo)
+                    }
                 }
                 .swipeActions(edge: .leading) {
-                    if thread.isUnread {
-                        Button("Mark read", systemImage: "envelope.open") { perform(.markRead) }
-                            .tint(.blue)
-                    } else {
-                        Button("Mark unread", systemImage: "envelope.badge") {
-                            perform(.markUnread)
-                        }
-                        .tint(.blue)
+                    if family.shelf != .settled {
+                        ReadButton(thread: family.thread).tint(.blue)
+                        PinButton(thread: family.thread).tint(.orange)
                     }
-                    Button(
-                        thread.isPinned ? "Unpin" : "Pin",
-                        systemImage: thread.isPinned ? "pin.slash" : "pin"
-                    ) { perform(thread.isPinned ? .unpin : .pin) }
-                        .tint(.orange)
                 }
         #endif
-    }
-
-    private func perform(_ action: ThreadBoard.Action) {
-        Task { await model.board.perform(action, on: thread) }
     }
 }
 

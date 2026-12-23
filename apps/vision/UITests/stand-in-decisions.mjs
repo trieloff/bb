@@ -133,7 +133,7 @@ const inbox = {
 };
 
 const LISTS = Object.keys(inbox);
-const drop = (threadId, lists = LISTS) => {
+export const drop = (threadId, lists = LISTS) => {
   for (const list of lists)
     inbox[list] = inbox[list].filter((entry) => entry.threadId !== threadId);
   return { ok: true };
@@ -169,10 +169,6 @@ export const decisionAnswers = {
   markThreadsRead({ threadIds }) {
     for (const id of threadIds) drop(id, ["unread", "stalled", "fyi"]);
     return { ok: true };
-  },
-  quickSnooze({ threadId }) {
-    drop(threadId);
-    return { snoozedUntil: Date.now() + 1440 * MINUTE };
   },
 };
 

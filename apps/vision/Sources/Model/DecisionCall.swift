@@ -85,22 +85,16 @@ struct DecisionCall: Equatable, Sendable {
 
 extension DecisionsAnswer {
     static func inbox(_ data: Data) throws -> DecisionInbox {
-        struct Envelope: Decodable { let result: DecisionInbox }
-        return try JSONDecoder().decode(Envelope.self, from: data).result
+        try PluginAnswer.result(DecisionInbox.self, data)
     }
 
     /// Why the plugin didn't do what it was asked, which it answers as a success.
     static func refusal(_ data: Data) -> String? {
-        struct Envelope: Decodable {
-            struct Result: Decodable {
-                let ok: Bool?
-                let reason: String?
-            }
-            let result: Result
+        struct Answer: Decodable {
+            let ok: Bool?
+            let reason: String?
         }
-        guard let result = try? JSONDecoder().decode(Envelope.self, from: data).result,
-            result.ok == false
-        else { return nil }
-        return result.reason ?? "The server didn't accept that."
+        guard let answer = try? PluginAnswer.result(Answer.self, data), answer.ok == false else { return nil }
+        return answer.reason ?? "The server didn't accept that."
     }
 }

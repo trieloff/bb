@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// The active server's threads as a native list. A thread opens in a window of
-/// its own from its row on Apple Vision Pro, and from its menu on iPad too.
+/// The active server's threads as a native list, on the shelves of the Decisions
+/// plugin where the server has it. A thread opens in a window of its own from
+/// its row on Apple Vision Pro, and from its menu on iPad too.
 struct ThreadSidebar: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -11,8 +12,8 @@ struct ThreadSidebar: View {
     var isDesk = false
     @State private var search = ""
     @State private var prompt: ThreadPrompt?
-    @AppStorage("showsMoreCoordinators") private var showsMoreCoordinators = false
-    @AppStorage("showsSnoozed") private var showsSnoozed = false
+    /// Sections and projects the person folded or opened, by themselves.
+    @AppStorage("listFolds") private var folds = ListFolds()
 
     #if os(visionOS)
         /// With the row's insets this makes 60 points, Apple's smallest
@@ -20,6 +21,14 @@ struct ThreadSidebar: View {
         static let rowHeight: CGFloat = 52
     #else
         static let rowHeight: CGFloat = 36
+    #endif
+
+    /// Beside a row's text and controls. The controls on Apple Vision Pro bring
+    /// room of their own.
+    #if os(visionOS)
+        private static let trailingInset: CGFloat = 8
+    #else
+        private static let trailingInset: CGFloat = 14
     #endif
 
     /// What the selection is while the inbox shows and not a thread.
@@ -35,26 +44,19 @@ struct ThreadSidebar: View {
                     .tag(Self.inbox)
                     .accessibilityIdentifier("decisions")
             }
-            if !shelves.now.isEmpty {
-                Section("Now") { rows(shelves.now) }
-            }
-            if !shelves.pinned.isEmpty {
-                Section("Pinned") { rows(shelves.pinned) }
-            }
-            if !shelves.coordinators.isEmpty {
-                Section("Coordinators") { rows(shelves.coordinators) }
-            }
-            if !shelves.moreCoordinators.isEmpty {
-                Section("More coordinators", isExpanded: isExpanded($showsMoreCoordinators)) {
-                    rows(shelves.moreCoordinators)
-                }
-            }
-            ForEach(shelves.projects) { project in
-                Section(project.name) { rows(project.threads, showsProject: false) }
-            }
-            if !shelves.snoozed.isEmpty {
-                Section("Snoozed", isExpanded: isExpanded($showsSnoozed)) {
-                    rows(shelves.snoozed)
+            ForEach(shelves.sections) { section in
+                if section.shelf.folding == .never {
+                    Section(section.title) { groups(section) }
+                } else {
+                    let isOpen = isOpen(section)
+                    Section(isExpanded: isOpen) {
+                        groups(section)
+                    } header: {
+                        HStack {
+                            Text(section.title)
+                            if !isOpen.wrappedValue { FoldedCount(section.groups) }
+                        }
+                    }
                 }
             }
         }
@@ -69,22 +71,46 @@ struct ThreadSidebar: View {
         .task { await model.board.watch() }
     }
 
-    private func rows(_ threads: [ThreadSummary], showsProject: Bool = true) -> some View {
-        ForEach(threads) { thread in
-            ThreadRow(
-                thread: thread, coordinator: model.board.decisions.coordinators[thread.id],
-                wakesAt: model.board.decisions.snoozes[thread.id], showsProject: showsProject
-            ) { openInWindow(thread) }
-                .tag(thread.id)
-                .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 8))
-                .contextMenu {
-                    ThreadActionItems(
-                        thread: thread, link: link(to: thread),
-                        openInWindow: { openInWindow(thread) }, prompt: $prompt,
-                        onRemoval: { leave(thread) })
+    @ViewBuilder
+    private func groups(_ section: ThreadShelves.Section) -> some View {
+        ForEach(section.groups) { group in
+            if group.name == nil {
+                rows(group.families, on: section.shelf)
+            } else {
+                let isOpen = isOpen(group, on: section.shelf)
+                ProjectHeader(group: group, isOpen: isOpen)
+                    .listRowInsets(
+                        EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: Self.trailingInset))
+                if isOpen.wrappedValue {
+                    rows(group.families, on: section.shelf, isInProject: true)
                 }
-                .modifier(
-                    ThreadSwipeActions(thread: thread, prompt: $prompt) { leave(thread) })
+            }
+        }
+    }
+
+    private func rows(
+        _ families: [ThreadFamily], on shelf: ThreadShelf, isInProject: Bool = false
+    ) -> some View {
+        let rows = ThreadListRow.rows(of: families) { isOpen($0) }
+        return ForEach(rows) { row in
+            let thread = row.family.thread
+            let next = ThreadListRow.next(after: row, in: rows)
+            ThreadRow(
+                row: row, showsProject: !isInProject && shelf != .project,
+                onFold: { fold(row) }, openInWindow: { openInWindow(thread) }
+            )
+            .tag(thread.id)
+            .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: Self.trailingInset))
+            .contextMenu {
+                ThreadActionItems(
+                    family: row.family, link: link(to: thread),
+                    openInWindow: { openInWindow(thread) }, prompt: $prompt, next: next,
+                    onRemoval: { leave(thread, for: $0) })
+            }
+            .modifier(
+                ThreadSwipeActions(family: row.family, prompt: $prompt, next: next) {
+                    leave(thread, for: $0)
+                })
         }
     }
 
@@ -93,9 +119,15 @@ struct ThreadSidebar: View {
         openWindow(id: WindowID.thread, value: reference)
     }
 
-    /// The page doesn't stay on a thread archived or deleted from the list.
-    private func leave(_ thread: ThreadSummary) {
-        if selection == thread.id { model.requestedPath = "/" }
+    /// The page doesn't stay on a thread archived or deleted from the list. With
+    /// the plugin it goes on to the next one, to get through them all.
+    private func leave(_ thread: ThreadSummary, for next: String?) {
+        guard selection == thread.id else { return }
+        if let next, model.board.decisions != nil {
+            selection = next
+        } else {
+            model.requestedPath = "/"
+        }
     }
 
     private func reference(to thread: ThreadSummary) -> ThreadReference? {
@@ -118,21 +150,49 @@ struct ThreadSidebar: View {
     }
 
     private var shelves: ThreadShelves {
-        let projects = model.board.projects.map { project in
-            ProjectSummary(
-                id: project.id, name: project.name, threads: project.threads.filter(matches))
+        let board = model.board
+        let projects = board.projects.map { project in
+            var project = project
+            project.threads.removeAll { !matches($0) }
+            return project
         }
-        return ThreadShelves(projects: projects, decisions: model.board.decisions, at: .now)
+        guard let decisions = board.decisions else { return ThreadShelves(projects: projects) }
+        return ThreadShelves(
+            projects: projects, settled: decisions.settled.filter(matches), decisions: decisions,
+            arrivals: board.arrivals, at: board.time)
     }
 
-    /// A folded section still shows what a search finds in it.
-    private func isExpanded(_ isShown: Binding<Bool>) -> Binding<Bool> {
-        search.isEmpty ? isShown : .constant(true)
+    // MARK: - Folding
+
+    private func isOpen(_ section: ThreadShelves.Section) -> Binding<Bool> {
+        isOpen(section.id, unless: section.shelf.folding == .folded)
+    }
+
+    /// Settled threads are for looking back, one project at a time.
+    private func isOpen(_ group: ThreadShelves.Group, on shelf: ThreadShelf) -> Binding<Bool> {
+        isOpen(group.id, unless: shelf == .settled)
+    }
+
+    /// Whatever is folded still shows what a search finds in it.
+    private func isOpen(_ id: String, unless startsFolded: Bool) -> Binding<Bool> {
+        guard search.isEmpty else { return .constant(true) }
+        return Binding { folds.changed.contains(id) == startsFolded } set: { isOpen in
+            if isOpen == startsFolded { folds.changed.insert(id) } else { folds.changed.remove(id) }
+        }
+    }
+
+    private func isOpen(_ family: ThreadFamily) -> Bool {
+        !search.isEmpty || model.board.openFamilies.contains(family.id)
+    }
+
+    private func fold(_ row: ThreadListRow) {
+        guard search.isEmpty else { return }
+        withAnimation { model.board.setFamily(row.id, isOpen: !row.isOpen) }
     }
 
     @ViewBuilder
     private func placeholder(_ shelves: ThreadShelves) -> some View {
-        if model.board.projects.isEmpty {
+        if model.board.threads.isEmpty, shelves.isEmpty {
             if let failure = model.board.failure {
                 ContentUnavailableView(
                     "Couldn't load threads", systemImage: "wifi.exclamationmark",
@@ -159,51 +219,5 @@ private struct ThreadSearch: ViewModifier {
         } else {
             content
         }
-    }
-}
-
-private struct ThreadRow: View {
-    let thread: ThreadSummary
-    let coordinator: Coordinator?
-    let wakesAt: Date?
-    let showsProject: Bool
-    let openInWindow: () -> Void
-
-    var body: some View {
-        HStack(spacing: 12) {
-            StateBadge(state: thread.state)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(thread.title).lineLimit(1)
-                if let coordinator {
-                    CoordinatorDetails(coordinator: coordinator)
-                } else if showsProject {
-                    Text(caption)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            #if os(visionOS)
-                Button(
-                    "Open in its own window", systemImage: "macwindow.badge.plus",
-                    action: openInWindow
-                )
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .buttonBorderShape(.circle)
-                .help("Open in its own window")
-            #endif
-        }
-        .frame(minHeight: ThreadSidebar.rowHeight)
-        .padding(.vertical, coordinator == nil ? 0 : 3)
-    }
-
-    private var caption: String {
-        var state = thread.state == .idle ? nil : thread.state.label
-        if let wakesAt, wakesAt > .now {
-            state = "Wakes \(wakesAt.formatted(.relative(presentation: .named)))"
-        }
-        return [state, thread.projectName].compactMap { $0 }.joined(separator: " · ")
     }
 }

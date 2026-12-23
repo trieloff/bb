@@ -26,7 +26,8 @@ struct CoordinatorDetails: View {
     struct Count: Identifiable, Equatable {
         let label: String
         let symbol: String
-        let color: Color
+        /// Nil for one that's neither good nor bad.
+        let color: Color?
         let value: Int
         var id: String { label }
     }
@@ -44,7 +45,7 @@ struct CoordinatorDetails: View {
                     label: "open pull requests", symbol: "arrow.triangle.pull", color: .green,
                     value: metrics.open),
                 Count(
-                    label: "draft pull requests", symbol: "circle.dashed", color: .secondary,
+                    label: "draft pull requests", symbol: "circle.dashed", color: nil,
                     value: metrics.draft),
                 Count(
                     label: "failing pull requests", symbol: "xmark", color: .red,
@@ -61,7 +62,7 @@ struct CoordinatorDetails: View {
                     color: .green, value: pulls.open),
                 Count(
                     label: "linked pull requests in draft", symbol: "circle.dashed",
-                    color: .secondary, value: pulls.draft),
+                    color: nil, value: pulls.draft),
                 Count(
                     label: "linked pull requests merged", symbol: "arrow.triangle.merge",
                     color: .purple, value: pulls.merged),
@@ -73,7 +74,7 @@ struct CoordinatorDetails: View {
         if let workers = coordinator.archivedWorkers {
             counts.append(
                 Count(
-                    label: "workers archived", symbol: "archivebox", color: .secondary,
+                    label: "workers archived", symbol: "archivebox", color: nil,
                     value: workers))
         }
         return counts.filter { $0.value > 0 }
@@ -91,7 +92,7 @@ private struct CountLabel: View {
             Text(count.value, format: .number).monospacedDigit()
         }
         .font(.caption.weight(.medium))
-        .foregroundStyle(count.color)
+        .readableForeground(count.color)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()
