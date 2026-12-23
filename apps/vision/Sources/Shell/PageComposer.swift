@@ -124,6 +124,13 @@ final class PageComposer {
         struct Footer: Decodable, Equatable, Sendable {
             let leading, trailing: [Control]
         }
+        /// What the page tells above the text, such as that a recording failed.
+        struct Notice: Decodable, Equatable, Identifiable, Sendable {
+            let says: Control
+            let controls: [Control]
+
+            var id: String { says.id }
+        }
         let frame: Frame
         let placeholder: String
         /// Whether the page shows one line, and only the most needed buttons.
@@ -143,6 +150,7 @@ final class PageComposer {
         let submit: Control
         /// Nil while the page hides it, or shows it itself.
         let footer: Footer?
+        let notices: [Notice]
         let voice: Voice?
         let attachments: [Attachment]
         /// The page only counts them while the box is collapsed.

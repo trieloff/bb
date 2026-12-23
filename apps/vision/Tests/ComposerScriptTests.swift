@@ -196,6 +196,40 @@ struct ComposerScriptTests {
         #expect(try await page.run("__bbVisionComposer.setHeight(175, 52);" + aim) == "52")
     }
 
+    @Test func tellsWhatIsAboveTheText() async throws {
+        let strips = """
+            <input type="file" style="display: none">
+            <div><div><i data-icon="MessageSquarePlus"><svg></svg></i><span>Handoff to new thread</span>
+              <button type="button" aria-label="Exit handoff" onclick="log.push('exit')"><svg></svg></button></div></div>
+            <div data-promptbox-failed-voice-recordings>
+              <div role="group" aria-label="Voice input failed"><i data-icon="Mic"><svg></svg></i>
+                <p><span>Voice input failed</span><span>&nbsp;· Timed out</span></p>
+                <button type="button" aria-label="Discard recording"><svg></svg></button>
+                <button type="button">Retry</button></div>
+              <div role="group" aria-label="Voice input failed"><p>Another</p></div>
+            </div>
+            <div data-promptbox-layout>
+            """
+        let page = try await ScriptedPage(
+            Self.box.replacing("<div data-promptbox-layout>", with: strips),
+            scripts: "toolbar", "composer")
+        let box = try #require(try await page.report(state) { $0 != nil })
+        #expect(
+            box.notices.map(\.says.title) == [
+                "Handoff to new thread", "Voice input failed · Timed out", "Another",
+            ])
+        #expect(box.notices.map(\.says.icon) == ["MessageSquarePlus", "Mic", nil])
+        #expect(
+            box.notices.map { $0.controls.map(\.title) } == [
+                ["Exit handoff"], ["Discard recording", "Retry"], [],
+            ])
+        let exit = try await page.run(
+            """
+            __bbVisionComposer.press("\(box.notices[0].controls[0].id)", 20); result = log.join();
+            """)
+        #expect(exit == "exit")
+    }
+
     @Test func tellsWhatTheLineUnderTheBoxHas() async throws {
         let footer = """
             <style>.shy { max-height: 0; overflow: hidden }</style>

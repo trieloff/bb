@@ -15,6 +15,16 @@ struct PageMenuTests {
         ) {
             (message.body as? String).flatMap(PageMenuMessage.init(json:)).map { messages.append($0) }
         }
+
+        /// What the last one says.
+        var menu: PageMenu? {
+            messages.lazy.compactMap {
+                switch $0 {
+                case .open(_, _, let menu), .update(_, let menu): menu
+                case .close, .logo: nil
+                }
+            }.last
+        }
     }
 
     private struct TimedOut: Error {}
@@ -65,6 +75,60 @@ struct PageMenuTests {
               setTimeout(closeMenus, 100);
             };
             document.body.appendChild(wrapper);
+          }
+          // bb's choice of a model, as it is when there's room for "More models" beside it.
+          var picker = { provider: "Codex", model: "Sol", effort: "High", fast: false, level: null };
+          function drawPicker() {
+            var check = (on) => '<svg data-icon="Check" style="opacity:' + (on ? 1 : 0) + '"></svg>';
+            var isDeep = picker.level === "reasoning", isWide = picker.level === "more";
+            document.getElementById("picker").innerHTML =
+              (isDeep ? '<div><div><button aria-label="Back to models"><svg data-icon="ChevronLeft" aria-hidden="true"></svg>Reasoning</button></div>' +
+                '<div role="radiogroup" aria-label="Reasoning">' + ["Low", "High"].map((name) =>
+                  '<button role="radio" aria-checked="' + (name === picker.effort) + '"><span>' + name +
+                  '<span style="display:block">About ' + name + '</span></span></button>').join("") + "</div></div>"
+                : '<div role="group" aria-label="Providers">' + ["Codex", "Pi"].map((name) =>
+                  '<button title="' + name + '" aria-pressed="' + (name === picker.provider) + '">' +
+                  '<span aria-hidden="true"><span data-provider-logo="data:image/svg+xml,' +
+                  encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="4"><rect width="8" height="4"/></svg>') +
+                  '"></span></span></button>').join("") + "</div>") +
+              '<div class="model-picker-body"' + (isDeep ? " hidden" : "") + "><div><div>Model</div>" +
+              (picker.provider === "Pi" ? '<div>Could not load models for Pi. <a href="#">CLI not found</a></div>'
+                : ["Sol", "Luna"].map((name) => '<button title="' + name + '" style="display:flex"' +
+                  (name === "Luna" ? " disabled" : "") + "><span>" + name + '<span style="margin-left:6px">1M</span></span><span>' +
+                  check(name === picker.model) + "</span></button>").join("") +
+                  '<button aria-haspopup="menu" aria-expanded="' + isWide + '"><span>More models</span><svg data-icon="ChevronRight"></svg></button>') +
+              '</div><div class="model-picker-settings"><div><button aria-label="Reasoning ' + picker.effort +
+              '" style="display:flex">Reasoning<span>' + picker.effort + "</span></button></div>" +
+              '<div><div title="Faster, for more"><span><svg data-icon="Zap"></svg><span>Fast mode</span></span>' +
+              '<button role="switch" aria-checked="' + picker.fast + '" aria-label="Fast mode"></button></div></div>' +
+              '<div><div>Speed</div><div role="radiogroup" aria-label="Speed"><button role="radio" aria-checked="true">Default</button>' +
+              '<button role="radio" aria-checked="false">Slow</button></div></div>' +
+              '<div><button><svg data-icon="MessageSquarePlus"></svg><span>Hand off</span></button></div></div></div>';
+            var beside = document.getElementById("beside");
+            if (isWide && !beside) {
+              document.body.insertAdjacentHTML("beforeend", '<div id="beside" data-radix-popper-content-wrapper="">' +
+                '<div role="dialog" data-state="open"><button title="Terra"><span>Terra</span><span>' + check(false) + "</span></button></div></div>");
+              beside = document.getElementById("beside");
+              beside.onclick = function () { Object.assign(picker, { model: "Terra", level: null }); drawPicker(); };
+              beside.onkeydown = function (event) { if (event.key === "Escape") { picker.level = null; drawPicker(); } };
+            } else if (!isWide && beside) beside.remove();
+          }
+          // Its contents arrive a moment after it opens.
+          function openModels() {
+            document.body.insertAdjacentHTML("beforeend", '<div data-radix-popper-content-wrapper="">' +
+              '<div role="dialog" data-state="open" id="picker"><div role="status" aria-label="Loading model picker"></div></div></div>');
+            document.getElementById("picker").onclick = function (event) {
+              var button = event.target.closest("button"), words = button.textContent;
+              if (button.matches("[role=switch]")) picker.fast = !picker.fast;
+              else if (button.matches("[aria-label='Back to models']")) picker.level = null;
+              else if (button.matches("[aria-haspopup]")) picker.level = "more";
+              else if (button.matches("[aria-label^=Reasoning]")) picker.level = "reasoning";
+              else if (button.matches("[aria-pressed]")) picker.provider = button.title;
+              else if (picker.level === "reasoning") Object.assign(picker, { effort: words.split("About")[0], level: null });
+              else clicks.push(words);
+              drawPicker();
+            };
+            setTimeout(drawPicker, 200);
           }
           function closeMenus() {
             document.querySelectorAll("[data-radix-popper-content-wrapper]").forEach(function (w) {
@@ -232,6 +296,76 @@ struct PageMenuTests {
         #expect(try await run("return clicks.join()") as? String == "shipping")
         try await wait { inbox.messages.last == .close(token: token) }
         #expect(try await run("return outside") as? Int == 0)
+    }
+
+    @Test func hasTheAppListTheModels() async throws {
+        try await run("openModels()")
+        try await wait { try await hiddenMenus() == 1 }
+        #expect(inbox.messages.isEmpty)
+        try await wait { inbox.menu != nil }
+        guard case .open(let token, _, let menu) = inbox.messages[0] else { throw TimedOut() }
+        #expect(menu.title == "Model" && menu.isList && !menu.isFurther && menu.search == nil)
+        #expect(menu.sections.map(\.style) == [.tabs, nil, .settings, .menu, .settings])
+        let items = menu.sections.map(\.items)
+        #expect(items[0].map(\.title) == ["Codex", "Pi"])
+        #expect(items[0].map(\.checked) == [true, false])
+        #expect(items[1].map(\.title) == ["Sol 1M", "Luna 1M", "More models"])
+        #expect(items[1].map(\.checked) == [true, false, nil])
+        #expect(items[1].map(\.disabled) == [false, true, false])
+        #expect(items[1].map(\.submenu) == [false, false, true])
+        #expect(items[2].map(\.title) == ["Reasoning", "Fast mode"])
+        #expect(items[2].map(\.subtitle) == ["High", "Faster, for more"])
+        #expect(items[2].map(\.isSwitch) == [false, true])
+        #expect(menu.sections[3].title == "Speed")
+        #expect(items[3].map(\.checked) == [true, false])
+        #expect(items[4].map(\.title) == ["Hand off"])
+        try await wait {
+            inbox.messages.contains {
+                if case .logo(let name, let data) = $0 {
+                    name == items[0][0].logo && UIImage(data: data) != nil
+                } else {
+                    false
+                }
+            }
+        }
+
+        /// What it says once the person has chosen `title`.
+        func choose(_ title: String) async throws -> PageMenu {
+            let item = try #require(
+                inbox.menu?.sections.flatMap(\.items).first { $0.title == title })
+            inbox.messages = []
+            try await run(
+                "return await __bbVisionMenus.choose(token, id)", ["token": token, "id": item.id])
+            try await wait { inbox.menu != nil }
+            return try #require(inbox.menu)
+        }
+        func isOn(_ menu: PageMenu, _ title: String) -> Bool? {
+            menu.sections.flatMap(\.items).first { $0.title == title }?.checked
+        }
+
+        let efforts = try await choose("Reasoning")
+        #expect(efforts.isFurther && efforts.title == "Reasoning")
+        #expect(efforts.sections.flatMap(\.items).map(\.title) == ["Low", "High"])
+        #expect(efforts.sections.flatMap(\.items).map(\.subtitle) == ["About Low", "About High"])
+        #expect(efforts.sections.flatMap(\.items).map(\.checked) == [false, true])
+        #expect(try await choose("Low").sections[2].items[0].subtitle == "Low")
+        #expect(isOn(try await choose("Fast mode"), "Fast mode") == true)
+
+        let more = try await choose("More models")
+        #expect(more.isFurther && more.title == "More models")
+        #expect(more.sections.flatMap(\.items).map(\.title) == ["Terra"])
+        #expect(try await hiddenMenus() == 2)
+        inbox.messages = []
+        try await run("__bbVisionMenus.back(token)", ["token": token])
+        try await wait { inbox.menu?.isFurther == false }
+        _ = try await choose("More models")
+        #expect(isOn(try await choose("Terra"), "Sol 1M") == false)
+
+        let failed = try await choose("Pi")
+        #expect(failed.sections.contains { $0.title == "Could not load models for Pi. CLI not found" })
+        #expect(failed.sections.flatMap(\.items).contains { $0.title == "CLI not found" })
+        #expect(try await run("return outside") as? Int == 0)
+        #expect(try await hiddenMenus() == 1)
     }
 
     @Test func opensASubmenuTheParentDoesNotContain() async throws {

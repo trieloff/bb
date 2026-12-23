@@ -50,7 +50,8 @@ iPhone and iPad. Both share the rest.
   link, share, read, pin, rename, archive (with undo) and delete. The page's own
   "…", long-press and dropdown menus open as system menus too, submenus
   included. What needs more words than a menu has room for, or a search field,
-  opens as a list of the app's: permission modes, projects, environments.
+  opens as a list of the app's: permission modes, projects, environments, and
+  the model with its reasoning and speed.
 
 With the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions) plugin on
 the server:
@@ -283,7 +284,8 @@ page's.
 `Sources/Shell/PageMenu.swift`, which shows a `UIMenu` in their place and clicks
 the page's item for the one chosen. A menu with long descriptions, and a popover
 or sheet with a `cmdk` list, goes to `Sources/Views/ChoicesPanel.swift` instead,
-where the page still does the searching. The script relies on ARIA roles,
+where the page still does the searching. The choice of a model goes there too,
+level by level. The script relies on ARIA roles,
 `cmdk-…` attributes and `data-icon` names only; what it can't read stays as the
 page drew it.
 

@@ -10,7 +10,7 @@ function installMenus() {
   var ITEM = "[role^=menuitem], [cmdk-item]";
   var COMMAND = "[cmdk-root]";
   var LIST = "[cmdk-list]";
-  var SEARCH = "[cmdk-input]";
+  var SEARCH = "[cmdk-input], [role=combobox]";
   var HEADING = "[cmdk-group-heading]";
   var UNSEEN = "[cmdk-label], [hidden]";
   var SKIPPED = ".sr-only, svg, kbd, [aria-hidden=true], [data-icon-root]";
@@ -21,6 +21,16 @@ function installMenus() {
 
   var RULE = "[role=separator], hr";
 
+  var MODELS = ".model-picker-body";
+  var SETTINGS = ".model-picker-settings";
+  var CONTENTS = [COMMAND, MODELS, ITEM].join();
+  var LOADING = "[" + PLACEHOLDER + "], [role=status][aria-label^=Loading]";
+  var LOGO = "[data-provider-logo]";
+  var FURTHER = "[aria-haspopup=menu]";
+  var BACK = '[aria-label="Back to models"], [aria-label="Exit handoff"]';
+  var LOGO_SIZE = 96;
+  var SEARCHED_FROM = 6;
+
   var LONGEST_SUBTITLE = 60;
 
   var active = null;
@@ -30,6 +40,7 @@ function installMenus() {
   var pointer = { x: 0, y: 0 };
   var pressed = null;
   var pending = null;
+  var logos = new Set();
 
   var post = function (message) {
     window.webkit.messageHandlers.bbMenus.postMessage(JSON.stringify(message));
@@ -41,6 +52,10 @@ function installMenus() {
     });
   };
 
+  var all = function (element, selector) {
+    return Array.from(element.querySelectorAll(selector));
+  };
+
   var idOf = function (element) {
     if (!ids.has(element)) ids.set(element, "i" + String(nextId++));
     return ids.get(element);
@@ -48,6 +63,10 @@ function installMenus() {
 
   var isOpen = function (menu) {
     return menu.isConnected && menu.getAttribute("data-state") !== "closed";
+  };
+
+  var isLoading = function (panel) {
+    return !panel.querySelector(CONTENTS) && !!panel.querySelector(LOADING);
   };
 
   var blockOf = function (node, item) {
@@ -66,7 +85,9 @@ function installMenus() {
       if (!node.data.trim() || (skipped && item.contains(skipped))) continue;
       var block = blockOf(node, item);
       var last = blocks[blocks.length - 1];
-      if (last && last.block === block) last.text += node.data;
+      var isApart = parseFloat(getComputedStyle(node.parentElement).marginLeft);
+      if (last && last.block === block)
+        last.text += (isApart > 0 ? " " : "") + node.data;
       else blocks.push({ block: block, text: node.data });
     }
     return blocks.map(function (entry) {
@@ -88,7 +109,7 @@ function installMenus() {
         var style = getComputedStyle(element);
         if (checked === null)
           checked = style.opacity !== "0" && style.visibility !== "hidden";
-      } else if (name !== "ChevronRight" && icon === null) icon = name;
+      } else if (!/^Chevron/.test(name) && icon === null) icon = name;
     });
     return {
       id: idOf(item),
@@ -98,9 +119,12 @@ function installMenus() {
       checked: checked,
       disabled:
         (disabled !== null && disabled !== "false") ||
+        item.disabled === true ||
         item.getAttribute("aria-disabled") === "true",
       destructive: /(^|\s)text-destructive(\s|$)/.test(item.className),
       submenu: item.getAttribute("aria-haspopup") === "menu",
+      logo: null,
+      isSwitch: false,
     };
   };
 
@@ -124,7 +148,187 @@ function installMenus() {
     );
   };
 
+  var drawLogo = function (url) {
+    if (logos.has(url)) return;
+    logos.add(url);
+    var image = new Image();
+    image.onload = function () {
+      var canvas = document.createElement("canvas");
+      canvas.width = canvas.height = LOGO_SIZE;
+      var scale = Math.min(LOGO_SIZE / image.width, LOGO_SIZE / image.height);
+      var width = image.width * scale;
+      var height = image.height * scale;
+      canvas
+        .getContext("2d")
+        .drawImage(
+          image,
+          (LOGO_SIZE - width) / 2,
+          (LOGO_SIZE - height) / 2,
+          width,
+          height,
+        );
+      post({ type: "logo", name: url, data: canvas.toDataURL().split(",")[1] });
+    };
+    image.onerror = function () {
+      logos.delete(url);
+    };
+    image.src = url;
+  };
+
+  var readProvider = function (tab) {
+    var item = readItem(tab);
+    var logo = tab.querySelector(LOGO);
+    item.title = tab.getAttribute("title") || item.title;
+    item.checked = tab.getAttribute("aria-pressed") === "true";
+    if (logo) {
+      item.logo = logo.getAttribute("data-provider-logo");
+      drawLogo(item.logo);
+    }
+    return item;
+  };
+
+  var readModel = function (button) {
+    var item = readItem(button);
+    if (item.disabled && button.title) item.subtitle = button.title;
+    if (!item.submenu && button.hasAttribute("aria-expanded"))
+      item.checked = null;
+    return item;
+  };
+
+  var readSetting = function (control) {
+    var item = readItem(control);
+    var label = control.getAttribute("aria-label");
+    if (control.matches("[role=switch]")) {
+      var row = control.parentElement;
+      var words = texts(row)[0] || "";
+      var icon = row.querySelector("[data-icon]");
+      item.isSwitch = true;
+      item.title = label || words;
+      item.subtitle =
+        (label &&
+          words.startsWith(label) &&
+          words.slice(label.length).trim()) ||
+        row.title ||
+        null;
+      item.icon = icon && icon.getAttribute("data-icon");
+    } else if (label && label.startsWith(item.title + " ")) {
+      item.submenu = true;
+      item.icon = "Brain";
+    }
+    return item;
+  };
+
+  var furtherOf = function (menu) {
+    if (!menu.querySelector(FURTHER + "[aria-expanded=true]")) return null;
+    return (
+      Array.from(document.querySelectorAll(WRAPPER + " > [role=dialog]")).find(
+        function (panel) {
+          return panel !== menu && isOpen(panel);
+        },
+      ) || null
+    );
+  };
+
+  var levelOf = function (title, isFurther, search, sections) {
+    return {
+      title: title,
+      search: search,
+      isList: true,
+      isFurther: isFurther,
+      sections: sections.filter(function (section) {
+        return section.items.length > 0 || section.title !== null;
+      }),
+    };
+  };
+
+  var readModels = function (menu) {
+    var body = menu.querySelector(MODELS);
+    var further = furtherOf(menu);
+    var back = menu.querySelector(BACK);
+    if (further)
+      return levelOf(texts(menu.querySelector(FURTHER))[0], true, null, [
+        { title: null, items: all(further, "button").map(readModel) },
+      ]);
+    if (body.hidden)
+      return levelOf(texts(back)[0], true, null, [
+        {
+          title: null,
+          items: all(body.parentElement, "[role=radio]")
+            .filter(function (choice) {
+              return !body.contains(choice);
+            })
+            .map(readItem),
+        },
+      ]);
+
+    var list = body.firstElementChild;
+    var models = { title: "Model", items: [] };
+    var hints = [];
+    Array.from(list.children).forEach(function (part) {
+      if (part.matches("button")) models.items.push(readModel(part));
+      else if (part.matches("[role=status]"))
+        hints.push(part.getAttribute("aria-label"));
+      else if (texts(part).join() !== models.title)
+        hints.push(texts(part).join(" "));
+    });
+    var links = all(list, "a").map(readItem);
+
+    var settings = [{ title: null, style: "settings", items: [] }];
+    all(
+      body,
+      SETTINGS +
+        " > * > button, " +
+        SETTINGS +
+        " [role=status], " +
+        SETTINGS +
+        " [role=switch], " +
+        SETTINGS +
+        " [role=radiogroup]",
+    ).forEach(function (control) {
+      var last = settings[settings.length - 1];
+      var label = control.getAttribute("aria-label");
+      if (control.matches("[role=radiogroup]"))
+        settings.push(
+          {
+            title: label,
+            style: "menu",
+            items: all(control, "[role=radio]").map(readItem),
+          },
+          { title: null, style: "settings", items: [] },
+        );
+      else if (control.matches("[role=status]")) last.title = label;
+      else last.items.push(readSetting(control));
+    });
+
+    var search = menu.querySelector(SEARCH);
+    var isLong =
+      models.items.length >= SEARCHED_FROM ||
+      list.querySelector("[aria-expanded]") !== null;
+    return levelOf(
+      back ? texts(back.parentElement)[0] : models.title,
+      back !== null,
+      search && (search.value !== "" || isLong) ? search.placeholder : null,
+      [
+        {
+          title: null,
+          style: "tabs",
+          items: all(menu, '[aria-label="Providers"] > button').map(
+            readProvider,
+          ),
+        },
+        models,
+      ].concat(
+        hints.map(function (hint) {
+          return { title: hint, items: [] };
+        }),
+        [{ title: null, items: links }],
+        settings,
+      ),
+    );
+  };
+
   var read = function (menu) {
+    if (menu.querySelector(MODELS)) return readModels(menu);
     var sections = [{ title: null, items: [] }];
     var isCustom = false;
     var isList = menu.querySelector(COMMAND) !== null;
@@ -169,6 +373,7 @@ function installMenus() {
       title: titleOf(menu),
       search: search,
       isList: isList,
+      isFurther: false,
       sections: sections,
     };
   };
@@ -217,6 +422,25 @@ function installMenus() {
     }
   };
 
+  var observe = function (session, element) {
+    session.observer.observe(element, {
+      attributes: true,
+      attributeFilter: [
+        "data-state",
+        "data-disabled",
+        "aria-checked",
+        "aria-current",
+        "aria-expanded",
+        "aria-pressed",
+        "class",
+        "disabled",
+      ],
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  };
+
   var show = function (wrappers, menu) {
     var contents = read(menu);
     if (!contents) return;
@@ -229,6 +453,8 @@ function installMenus() {
       wrappers: wrappers,
       menu: menu,
       isList: contents.isList,
+      staysOpen: menu.querySelector(COMMAND + ", " + MODELS) !== null,
+      items: menu.querySelector(MODELS) ? "a, button" : ITEM,
       json: JSON.stringify(contents),
       isRefreshing: false,
     };
@@ -239,18 +465,7 @@ function installMenus() {
         refresh(session);
       }, 30);
     });
-    session.observer.observe(menu, {
-      attributes: true,
-      attributeFilter: [
-        "data-state",
-        "data-disabled",
-        "aria-checked",
-        "aria-current",
-      ],
-      characterData: true,
-      childList: true,
-      subtree: true,
-    });
+    observe(session, menu);
     active = session;
     post({
       type: "open",
@@ -281,12 +496,37 @@ function installMenus() {
     var backdrop = sheet.previousElementSibling;
     var parts =
       backdrop && backdrop.matches(BACKDROP) ? [backdrop, sheet] : [sheet];
-    var isPending = sheet.querySelector("[" + PLACEHOLDER + "]") !== null;
+    var isPending = isLoading(sheet);
     pending = isPending ? sheet : null;
     parts.forEach(function (part) {
       part.toggleAttribute(HIDDEN, isPending);
     });
     if (!isPending) show(parts, sheet);
+  };
+
+  var arrive = function (wrapper) {
+    if (isLoading(wrapper)) {
+      wrapper.setAttribute(HIDDEN, "");
+      var loading = new MutationObserver(function () {
+        if (isLoading(wrapper)) return;
+        loading.disconnect();
+        wrapper.removeAttribute(HIDDEN);
+        if (wrapper.isConnected) arrive(wrapper);
+      });
+      loading.observe(wrapper, { childList: true, subtree: true });
+      return;
+    }
+    var menu =
+      wrapper.querySelector("[role=menu]") ||
+      (wrapper.querySelector(COMMAND + ", " + MODELS) &&
+        wrapper.querySelector("[role=dialog]"));
+    if (menu) appear(wrapper, menu);
+    else if (active && wrapper.contains(furtherOf(active.menu))) {
+      wrapper.setAttribute(HIDDEN, "");
+      active.wrappers.push(wrapper);
+      observe(active, wrapper);
+      refresh(active);
+    }
   };
 
   var isSamePage = function (session) {
@@ -301,9 +541,24 @@ function installMenus() {
     );
   };
 
+  var goBack = function (menu) {
+    var further = furtherOf(menu);
+    var back = menu.querySelector(BACK);
+    if (further)
+      further.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    else if (back) back.click();
+  };
+
   var close = function (session) {
     release(session);
     if (!isOpen(session.menu)) return Promise.resolve();
+    if (furtherOf(session.menu)) goBack(session.menu);
     var isSheet = session.menu.matches(SHEET);
     var outside = isSheet ? session.wrappers[0] : document.body;
     outside.dispatchEvent(
@@ -322,7 +577,7 @@ function installMenus() {
   var find = function (session, id) {
     var found = null;
     session.wrappers.forEach(function (wrapper) {
-      wrapper.querySelectorAll(ITEM).forEach(function (item) {
+      wrapper.querySelectorAll(session.items).forEach(function (item) {
         if (item.isConnected && ids.get(item) === id) found = item;
       });
     });
@@ -339,7 +594,7 @@ function installMenus() {
       if (!session) return Promise.resolve(false);
       var item = find(session, id);
       if (!item) return close(session).then(() => false);
-      if (session.menu.querySelector(COMMAND)) {
+      if (session.staysOpen) {
         item.click();
         return wait(60).then(function () {
           refresh(session);
@@ -374,6 +629,10 @@ function installMenus() {
         return wait(20).then(look);
       };
       return Promise.resolve(look());
+    },
+    back: function (token) {
+      var session = held(token);
+      if (session) goBack(session.menu);
     },
     search: function (token, text) {
       var session = held(token);
@@ -435,16 +694,12 @@ function installMenus() {
             sheets.observe(node, {
               attributes: true,
               attributeFilter: ["data-state", PLACEHOLDER],
+              childList: true,
               subtree: true,
             });
             rise(node);
           }
-          if (!node.matches(WRAPPER)) return;
-          var menu =
-            node.querySelector("[role=menu]") ||
-            (node.querySelector(COMMAND) &&
-              node.querySelector("[role=dialog]"));
-          if (menu) appear(node, menu);
+          if (node.matches(WRAPPER)) arrive(node);
         });
       });
     }).observe(document.body, { childList: true });

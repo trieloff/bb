@@ -25,6 +25,7 @@ struct PageComposerTests {
             "isCovered": isCovered, "isFocused": isFocused, "isLeft": isLeft,
             "isSuggesting": false, "isLocked": false, "isDisabled": false,
             "controls": [control("add"), control("other")], "submit": control(submit),
+            "notices": [[String: Any]](),
             "attachments": [Any](), "attachmentCount": 0,
         ]
         return try JSONDecoder().decode(

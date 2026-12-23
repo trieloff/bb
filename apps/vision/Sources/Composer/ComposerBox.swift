@@ -92,6 +92,7 @@ struct ComposerBox: View {
     private func content(_ state: PageComposer.State) -> some View {
         let isOpen = isOpen(state)
         return VStack(alignment: .leading, spacing: 0) {
+            ForEach(state.notices) { NoticeRow(composer: composer, notice: $0) }
             if isOpen, !state.attachments.isEmpty {
                 AttachmentStrip(composer: composer, attachments: state.attachments)
             }
@@ -142,6 +143,34 @@ struct ComposerBox: View {
     private var firstOnTheRight: String? {
         composer.controls.first { $0.kind == .other && $0.label == nil }?.id
     }
+}
+
+/// Something to know before sending, and what can be done about it.
+private struct NoticeRow: View {
+    let composer: PageComposer
+    let notice: PageComposer.State.Notice
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ControlIcon(control: notice.says, side: 16).foregroundStyle(.secondary)
+            Text(notice.says.title)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            ForEach(named + others) {
+                ControlButton(composer: composer, control: $0, side: ButtonSize.side)
+            }
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 6)
+        .padding(.top, 4)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var named: [PageComposer.Control] { notice.controls.filter { $0.label != nil } }
+    /// The one that removes it, which goes last.
+    private var others: [PageComposer.Control] { notice.controls.filter { $0.label == nil } }
 }
 
 /// The microphone, and the button that sends or stops.

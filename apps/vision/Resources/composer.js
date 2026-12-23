@@ -29,6 +29,7 @@ function installComposer() {
   var PLUGIN_ASK = ' > div > [data-testid="plugin-request-banner"]';
   var NATIVE = "data-bb-vision-native";
   var HEIGHT = "--bb-vision-composer-height";
+  var LAYOUT = "[data-promptbox-layout]";
   var MAIN = "[data-promptbox-main]";
   var INPUT = "[data-promptbox-input-region]";
   var ROW = "[data-promptbox-action-row]";
@@ -121,15 +122,28 @@ function installComposer() {
     return editor && editor.view && !editor.isDestroyed ? editor : null;
   };
 
+  var noticesOf = function (form) {
+    var layout = form.querySelector(":scope > " + LAYOUT);
+    var parts = Array.from(form.children);
+    return parts.slice(0, parts.indexOf(layout) + 1).filter(function (part) {
+      return (
+        part !== layout &&
+        isShown(part) &&
+        !part.querySelector(STRANGE) &&
+        wordsOf(part).length > 0
+      );
+    });
+  };
+
   var isUnderstood = function (form) {
     var main = form.querySelector(MAIN);
     if (!main || !form.querySelector(ROW + " " + SUBMIT)) return false;
+    var notices = noticesOf(form);
     var isKnown = function (element) {
       return (
         !isShown(element) ||
-        element.matches(
-          [INPUT, ROW, CHIP, POPUP, EXPANDED, "[data-promptbox-layout]"].join(),
-        ) ||
+        notices.includes(element) ||
+        element.matches([INPUT, ROW, CHIP, POPUP, EXPANDED, LAYOUT].join()) ||
         element.getBoundingClientRect().height < 1 ||
         element.querySelector(POPUP) !== null
       );
@@ -226,14 +240,14 @@ function installComposer() {
     return pictures.get(source);
   };
 
-  var wordsOf = function (control) {
+  var wordsOf = function (control, skipped) {
     var walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
     var words = [];
     while (walker.nextNode()) {
       var parent = walker.currentNode.parentElement;
       var word = walker.currentNode.data.trim();
-      if (word && !parent.closest(".sr-only") && isShown(parent))
-        words.push(word);
+      var isSkipped = parent.closest([".sr-only"].concat(skipped || []).join());
+      if (word && !isSkipped && isShown(parent)) words.push(word);
     }
     return words;
   };
@@ -311,6 +325,26 @@ function installComposer() {
       leading: itemsOf(footer.children[0]),
       trailing: Array.from(footer.children).slice(1).flatMap(itemsOf),
     };
+  };
+
+  var readNotices = function (form) {
+    return noticesOf(form)
+      .flatMap(function (part) {
+        var rows = all(part, "[role=group]");
+        return rows.length ? rows : [part];
+      })
+      .map(function (row) {
+        var says = describe(row, "label");
+        says.title = wordsOf(row, "button").join(" ");
+        return {
+          says: says,
+          controls: all(row, "button")
+            .filter(isShown)
+            .map(function (button) {
+              return describe(button, "other");
+            }),
+        };
+      });
   };
 
   var buttonsOf = function (form) {
@@ -501,6 +535,7 @@ function installComposer() {
       }),
       submit: button,
       footer: readFooter(footerOf(form)),
+      notices: readNotices(form),
       voice: readVoice(form),
       attachments: attachments,
       attachmentCount: chip

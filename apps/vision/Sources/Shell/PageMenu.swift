@@ -3,7 +3,17 @@ import UIKit
 /// A menu bb's web app opened, as menus.js reads it from the page.
 struct PageMenu: Decodable, Equatable, Sendable {
     struct Section: Decodable, Equatable, Sendable {
+        enum Style: String, Decodable, Sendable {
+            /// Kinds to choose from, whose choices the other sections have.
+            case tabs
+            /// Choices that go with whatever is chosen above.
+            case settings
+            /// One such setting with a few choices.
+            case menu
+        }
+
         let title: String?
+        let style: Style?
         let items: [Item]
     }
 
@@ -16,7 +26,11 @@ struct PageMenu: Decodable, Equatable, Sendable {
         let checked: Bool?
         let disabled: Bool
         let destructive: Bool
+        /// Whether it opens another level instead of choosing something.
         let submenu: Bool
+        /// The page's name for its picture, for `PageLogos`.
+        let logo: String?
+        let isSwitch: Bool
     }
 
     /// What it's for, as the page calls it.
@@ -25,7 +39,20 @@ struct PageMenu: Decodable, Equatable, Sendable {
     let search: String?
     /// Whether there's more to it than a menu of the system's can show.
     let isList: Bool
+    /// Whether this is a level that leads back to another.
+    let isFurther: Bool
     let sections: [Section]
+}
+
+/// The pictures of one color that the page has for some of its choices.
+@MainActor
+@Observable
+final class PageLogos {
+    private(set) var images: [String: UIImage] = [:]
+
+    fileprivate func add(_ data: Data, named name: String) {
+        images[name] = UIImage(data: data)?.withRenderingMode(.alwaysTemplate)
+    }
 }
 
 /// A choice of the page's, for the app to show in a list of its own.
@@ -36,19 +63,26 @@ final class PageChoices: Identifiable {
     /// Where in the window the button is that opened it.
     let frame: CGRect
     fileprivate(set) var menu: PageMenu
+    let logos: PageLogos
     @ObservationIgnored private let page: PageMenuPresenter.Page
 
     nonisolated let id = UUID()
 
-    init(token: Int, frame: CGRect, menu: PageMenu, page: @escaping PageMenuPresenter.Page) {
+    init(
+        token: Int, frame: CGRect, menu: PageMenu, logos: PageLogos,
+        page: @escaping PageMenuPresenter.Page
+    ) {
         self.token = token
         self.frame = frame
         self.menu = menu
+        self.logos = logos
         self.page = page
     }
 
     /// The page says itself whether that was all.
     func choose(_ item: PageMenu.Item) { tell("choose", [token, item.id]) }
+
+    func goBack() { tell("back", [token]) }
 
     func search(_ text: String) { tell("search", [token, text]) }
 
@@ -64,6 +98,7 @@ enum PageMenuMessage: Equatable, Sendable {
     case open(token: Int, anchor: CGRect, menu: PageMenu)
     case update(token: Int, menu: PageMenu)
     case close(token: Int)
+    case logo(name: String, data: Data)
 
     init?(json: String) {
         struct Fields: Decodable {
@@ -71,24 +106,31 @@ enum PageMenuMessage: Equatable, Sendable {
                 let x, y, width, height: Double
             }
             let type: String
-            let token: Int
+            let token: Int?
             let anchor: Anchor?
             let menu: PageMenu?
+            let name: String?
+            let data: Data?
         }
         guard let fields = try? JSONDecoder().decode(Fields.self, from: Data(json.utf8)) else {
             return nil
         }
+        if fields.type == "logo", let name = fields.name, let data = fields.data {
+            self = .logo(name: name, data: data)
+            return
+        }
+        guard let token = fields.token else { return nil }
         switch (fields.type, fields.menu, fields.anchor) {
         case ("open", let menu?, let anchor?):
             self = .open(
-                token: fields.token,
+                token: token,
                 anchor: CGRect(
                     x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height),
                 menu: menu)
         case ("update", let menu?, _):
-            self = .update(token: fields.token, menu: menu)
+            self = .update(token: token, menu: menu)
         case ("close", _, _):
-            self = .close(token: fields.token)
+            self = .close(token: token)
         default:
             return nil
         }
@@ -144,10 +186,11 @@ final class PageMenuPresenter {
     private var opener: Opener?
     /// Hands over what takes a list, and nil once the page is done with it.
     var onChoices: ((PageChoices?) -> Void)?
+    private let logos = PageLogos()
     private var choices: PageChoices? {
         didSet { if choices !== oldValue { onChoices?(choices) } }
     }
-    private static let patience: Duration = .seconds(2)
+    private static let patience: Duration = .seconds(5)
 
     init(webView: UIView, page: @escaping Page) {
         self.webView = webView
@@ -178,6 +221,8 @@ final class PageMenuPresenter {
             if choices?.token == token { choices = nil }
             guard let current, current.token == token else { return }
             end()
+        case .logo(let name, let data):
+            logos.add(data, named: name)
         }
     }
 
@@ -194,7 +239,8 @@ final class PageMenuPresenter {
             ?? Self.frame(rect, scale: scale, within: webView.bounds)
         if menu.isList {
             choices = PageChoices(
-                token: token, frame: webView.convert(frame, to: nil), menu: menu, page: page)
+                token: token, frame: webView.convert(frame, to: nil), menu: menu, logos: logos,
+                page: page)
             return
         }
         let anchor = Anchor(type: .custom)

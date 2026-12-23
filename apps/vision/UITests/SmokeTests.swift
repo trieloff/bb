@@ -564,6 +564,11 @@ final class SmokeTests: XCTestCase {
         func testOpensAThreadInItsOwnWindowAndReturns() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad has windows.")
+            addTeardownBlock { @MainActor [app] in
+                // Left open, it would be what the next test starts with.
+                let button = app.buttons["Show in the main window"].firstMatch
+                if button.exists { button.tap() }
+            }
             try launchConnected()
             let title = "Add a dark mode toggle"
             choose("Open in its own window", for: title)
@@ -571,13 +576,19 @@ final class SmokeTests: XCTestCase {
             expect(app.navigationBars[title], "The new window doesn't name the thread", within: 5)
             XCTAssertFalse(thread(title).isHittable, "The new window has a list")
             app.buttons["Show in the main window"].firstMatch.tap()
-            let isBack = expectation(
-                for: NSPredicate(format: "isHittable == true"), evaluatedWith: thread(title))
-            // The closed page is asked too, and it takes 30 seconds to give up on that.
-            wait(for: [isBack], timeout: 60)
-            // Not looked up in the page: the closed one's no longer answers.
+            // Not looked up in the page: the closed one's takes 30 seconds to give up.
             let row = app.cells.containing(.staticText, identifier: title).firstMatch
+            let isBack = expectation(
+                for: NSPredicate(format: "isHittable == true"), evaluatedWith: row)
+            wait(for: [isBack], timeout: 60)
             XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")
+
+            choose("Open in its own window", for: title)
+            let button = app.buttons["Show in the main window"].firstMatch
+            expect(button, "It opens only once")
+            expect(messageBox, "The window comes back without its page")
+            button.tap()
+            _ = listed(title)
         }
 
         func testSwipesAThread() throws {

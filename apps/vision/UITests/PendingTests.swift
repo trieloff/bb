@@ -165,4 +165,38 @@ extension SmokeTests {
             for: NSPredicate(format: "value CONTAINS 'demo-app'"), evaluatedWith: project)
         wait(for: [isChosen], timeout: 5)
     }
+
+    func testPicksAModel() throws {
+        try launchConnected()
+        listed("Speed up the search index").tap()
+        expect(messageBox, "The message box doesn't show up")
+        #if os(iOS)
+            startWriting()
+        #endif
+        let model = app.buttons["Provider, model and reasoning"].firstMatch
+        expect(model, "The box doesn't name the model", within: 5)
+        model.tap()
+        func choose(_ start: String) {
+            let choice = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start))
+                .firstMatch
+            expect(choice, "There is no \(start)", within: 5)
+            choice.tap()
+        }
+        choose("Reasoning")
+        expect(app.staticTexts["Reasoning"].firstMatch, "The levels don't show up", within: 5)
+        choose("Low")
+        choose("Reasoning, Low")
+        // Sliding in, it doesn't take a tap yet.
+        sleep(1)
+        app.buttons["previous-choices"].firstMatch.tap()
+        choose("GPT-5.6-Luna")
+        // The box says so too, but not to a test while this is open.
+        let isChosen = expectation(
+            for: NSPredicate(format: "isSelected == true"),
+            evaluatedWith: app.buttons["GPT-5.6-Luna"].firstMatch)
+        wait(for: [isChosen], timeout: 5)
+
+        choose("Hand off to new thread")
+        expect(app.staticTexts["Handoff to new thread"].firstMatch, "It doesn't start", within: 5)
+    }
 }
