@@ -120,6 +120,7 @@ class Timeline {
   #sent = new Map<string, string>();
   #order = "";
   #work = "[]";
+  #context = "null";
   #streamingId: string | null = null;
   #thinking: { id: string; label: string } | null = null;
 
@@ -285,6 +286,7 @@ class Timeline {
       working: isInRollUp ? null : working,
       hasOlder: (this.#loaded?.olderCursor ?? null) !== null,
       work: this.#changedWork(latest),
+      context: this.#changedContext(latest),
       requests: [...this.#requests.values()],
     };
     this.#requests.clear();
@@ -297,6 +299,16 @@ class Timeline {
     if (json === this.#work) return null;
     this.#work = json;
     return work;
+  }
+
+  #changedContext(
+    latest: ThreadTimelineResponse | null,
+  ): DisplayUpdate["context"] {
+    const usage = latest?.contextWindowUsage ?? null;
+    const json = JSON.stringify(usage);
+    if (json === this.#context) return null;
+    this.#context = json;
+    return { usage };
   }
 
   #receive(

@@ -337,5 +337,16 @@ describe("what's new since the last visit", () => {
     expect(render(timeline).work).toBeNull();
     timeline.receive(snapshot(4, rows, { pendingTodos: null }));
     expect(render(timeline).work).toEqual([]);
+
+    const usage = {
+      estimated: false,
+      modelContextWindow: 1000,
+      usedTokens: 420,
+    };
+    timeline.receive(snapshot(5, rows, { contextWindowUsage: usage }));
+    expect(render(timeline).context).toEqual({ usage });
+    expect(render(timeline).context).toBeNull();
+    timeline.receive(snapshot(6, rows, { contextWindowUsage: null }));
+    expect(render(timeline).context).toEqual({ usage: null });
   });
 });

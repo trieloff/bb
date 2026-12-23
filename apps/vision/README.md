@@ -37,6 +37,9 @@ iPhone and iPad. Both share the rest.
 - **Work under way**: the agent's to-do list, its workflows, what it runs in the
   background and the threads it started are in a line above the message box. Touch
   one for the details, to stop a command or to go to a thread.
+- **Project, machine, permissions and context**: what the page has in the line
+  under its message box is under the app's. The ring tells how full the agent's
+  context is, and opens to tell what of.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, the right panel and the thread's menu. A header with more in it than
   a bar can show, as in a diff, stays the page's.
@@ -267,6 +270,11 @@ for a plugin's request, which only the page can show.
 The work under way comes with the messages, in words from `src/work.ts`, and
 `Sources/Composer/WorkBar.swift` shows it. `composer.js` hides the page's cards
 for it by their labels, but only while the app's message box is there.
+
+The line under the box works like the box itself: `composer.js` lays the page's
+over the lower edge of its box, unseen, and `Sources/Composer/ComposerFooter.swift`
+shows what it has. A line with a field in it, which a plugin may add, stays the
+page's.
 
 ## Page menus
 

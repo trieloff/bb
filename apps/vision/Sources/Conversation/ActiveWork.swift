@@ -10,6 +10,8 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
         case todos, workflows, background
         /// The threads this one started, which the list of threads knows.
         case children
+        /// Not work, but what the agent keeps in mind for it.
+        case context
         var id: Self { self }
     }
 

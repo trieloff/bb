@@ -26,6 +26,11 @@ actor TimelineEngine {
         let details: String?
     }
 
+    /// How full the agent's context is, if that's known.
+    struct Context: Decodable, Sendable {
+        let usage: ContextUsage?
+    }
+
     /// What changed since the last one.
     struct Update: Decodable, Sendable {
         /// Nil if the entries are the same, and in the same order.
@@ -35,6 +40,8 @@ actor TimelineEngine {
         let hasOlder: Bool
         /// Nil if it's the same as before.
         var work: [ActiveWork]?
+        /// Nil if it's the same as before as well.
+        var context: Context?
         let requests: [Request]
     }
 

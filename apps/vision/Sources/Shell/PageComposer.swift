@@ -74,7 +74,13 @@ final class PageComposer {
     }
 
     struct Control: Decodable, Equatable, Identifiable, Sendable {
-        enum Kind: String, Decodable, Sendable { case add, voice, other, send, stop }
+        enum Kind: String, Decodable, Sendable {
+            case add, voice, other, send, stop
+            /// Only says something.
+            case label
+            /// Tells how full the agent's context is.
+            case context
+        }
         let id: String
         let kind: Kind
         let title: String
@@ -85,8 +91,12 @@ final class PageComposer {
         let picture: Picture?
         let isOn: Bool
         let isDisabled: Bool
-        /// Whether it opens more than a menu, which wants the keyboard's room.
+        /// Whether it opens something to choose from.
+        let isMenu: Bool
+        /// Whether that is more than a menu, which wants the keyboard's room.
         let opensPanel: Bool
+        /// How much of the context is used.
+        var percent: Int?
         var isBusy: Bool?
         /// Whether there are other ways to send, such as after the current run.
         var hasOptions: Bool?
@@ -110,6 +120,10 @@ final class PageComposer {
         struct Frame: Decodable, Equatable, Sendable {
             let x, y, width, height, viewport: Double
         }
+        /// What the page has in the line under the box.
+        struct Footer: Decodable, Equatable, Sendable {
+            let leading, trailing: [Control]
+        }
         let frame: Frame
         let placeholder: String
         /// Whether the page shows one line, and only the most needed buttons.
@@ -127,6 +141,8 @@ final class PageComposer {
         let isDisabled: Bool
         let controls: [Control]
         let submit: Control
+        /// Nil while the page hides it, or shows it itself.
+        let footer: Footer?
         let voice: Voice?
         let attachments: [Attachment]
         /// The page only counts them while the box is collapsed.

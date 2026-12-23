@@ -1,5 +1,8 @@
 import type { TimelineTitleTone } from "@bb/thread-view";
-import type { TimelineConversationAttachments } from "@bb/server-contract";
+import type {
+  ThreadContextWindowUsage,
+  TimelineConversationAttachments,
+} from "@bb/server-contract";
 
 export interface DisplaySegment {
   text: string;
@@ -141,6 +144,7 @@ export interface DisplayUpdate {
   working: { label: string; details: string | null } | null;
   hasOlder: boolean;
   work: DisplayWork[] | null;
+  context: { usage: ThreadContextWindowUsage | null } | null;
   requests: DisplayRequest[];
 }
 

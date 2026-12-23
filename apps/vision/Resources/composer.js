@@ -36,6 +36,12 @@ function installComposer() {
   var EXPANDED = "[data-promptbox-expanded-only]";
   var REPLACED = " > :not(" + POPUP + "):not(:has(" + POPUP + "))";
   var CHIP = "[data-promptbox-attachments]";
+  var FOOTER = "[data-follow-up-composer-footer], [data-new-thread-footer]";
+  var UNDER = "data-bb-vision-footer";
+  var STRANGE =
+    "input, textarea, select, iframe, [contenteditable=true]," +
+    " [role=slider], [role=switch], [role=checkbox]";
+  var CONTEXT = /^Context window (\d+)% used$/;
   var SUBMIT = "[data-promptbox-submit-action]";
   var OPTIONS = 'button[aria-label="Send options"]';
   var PLUS = "Prompt actions";
@@ -220,7 +226,7 @@ function installComposer() {
     return pictures.get(source);
   };
 
-  var visibleText = function (control) {
+  var wordsOf = function (control) {
     var walker = document.createTreeWalker(control, NodeFilter.SHOW_TEXT);
     var words = [];
     while (walker.nextNode()) {
@@ -229,7 +235,11 @@ function installComposer() {
       if (word && !parent.closest(".sr-only") && isShown(parent))
         words.push(word);
     }
-    return words.join(" ").replace(/\s+/g, " ").slice(0, 80);
+    return words;
+  };
+
+  var visibleText = function (control) {
+    return wordsOf(control).join(" ").replace(/\s+/g, " ").slice(0, 80);
   };
 
   var describe = function (control, kind) {
@@ -248,6 +258,7 @@ function installComposer() {
       icon: named ? named.getAttribute("data-icon") : null,
       picture: logo ? logoPicture(logo) : svg ? iconPicture(svg) : null,
       isOn: pressed === "true",
+      isMenu: control.hasAttribute("aria-haspopup"),
       opensPanel: control.getAttribute("aria-haspopup") === "dialog",
       isDisabled: control.disabled === true,
     };
@@ -272,6 +283,38 @@ function installComposer() {
   var kindOf = function (control) {
     if (labelOf(control) === PLUS) return "add";
     return isVoice(control) ? "voice" : "other";
+  };
+
+  var footerOf = function (form) {
+    var shell = form && form.closest(PRIMARY);
+    var footer = shell && shell.querySelector(FOOTER);
+    return footer && !footer.querySelector(STRANGE) ? footer : null;
+  };
+
+  var itemsOf = function (part) {
+    if (!part || !isShown(part)) return [];
+    if (part.matches("button")) {
+      var used = CONTEXT.exec(labelOf(part));
+      var control = describe(part, used ? "context" : "other");
+      if (used) control.percent = Number(used[1]);
+      return [control];
+    }
+    if (part.querySelector("button") || wordsOf(part).length > 1)
+      return Array.from(part.children).flatMap(itemsOf);
+    return visibleText(part) ? [describe(part, "label")] : [];
+  };
+
+  var readFooter = function (footer) {
+    if (!footer || !isShown(footer)) return null;
+    if (getComputedStyle(footer).maxHeight === "0px") return null;
+    return {
+      leading: itemsOf(footer.children[0]),
+      trailing: Array.from(footer.children).slice(1).flatMap(itemsOf),
+    };
+  };
+
+  var buttonsOf = function (form) {
+    return all(form, "button").concat(all(footerOf(form), "button"));
   };
 
   var submitKind = function (control) {
@@ -341,7 +384,7 @@ function installComposer() {
   var aim = function (form) {
     if (!aimed) return;
     var control = aimed.control;
-    if (!form.contains(control) || (aimed.wasOpen && !control.matches(OPEN))) {
+    if (!control.isConnected || (aimed.wasOpen && !control.matches(OPEN))) {
       release();
       return;
     }
@@ -457,6 +500,7 @@ function installComposer() {
         return describe(control, kindOf(control));
       }),
       submit: button,
+      footer: readFooter(footerOf(form)),
       voice: readVoice(form),
       attachments: attachments,
       attachmentCount: chip
@@ -466,8 +510,8 @@ function installComposer() {
     };
   };
 
-  var silence = function (form) {
-    var parts = all(form, MAIN + REPLACED);
+  var silence = function (form, footer) {
+    var parts = all(form, MAIN + REPLACED).concat(footer || []);
     silenced.forEach(function (part) {
       if (!parts.includes(part)) part.removeAttribute("aria-hidden");
     });
@@ -482,8 +526,13 @@ function installComposer() {
     all(document, "[" + NATIVE + "]").forEach(function (other) {
       if (other !== form) other.removeAttribute(NATIVE);
     });
-    silence(form);
+    var footer = footerOf(form);
+    all(document, "[" + UNDER + "]").forEach(function (other) {
+      if (other !== footer) other.removeAttribute(UNDER);
+    });
+    silence(form, footer);
     if (!form) return;
+    if (footer && !footer.hasAttribute(UNDER)) footer.setAttribute(UNDER, "");
     if (!form.hasAttribute(NATIVE)) form.setAttribute(NATIVE, "");
     var wanted = height ? height + "px" : "";
     if (form.style.getPropertyValue(HEIGHT) !== wanted)
@@ -898,7 +947,7 @@ function installComposer() {
     },
     press: function (id, x) {
       var form = find();
-      var control = all(form, "button").find(function (button) {
+      var control = buttonsOf(form).find(function (button) {
         return ids.get(button) === id;
       });
       if (!control) return;
@@ -989,7 +1038,18 @@ function installComposer() {
     " " +
     MAIN +
     REPLACED +
-    " { opacity: 0 !important; pointer-events: none !important; } " +
+    ", [" +
+    UNDER +
+    "] { opacity: 0 !important; pointer-events: none !important; } [" +
+    UNDER +
+    "] { position: absolute !important; inset: auto 0 0 !important;" +
+    " margin: 0 !important; transition: none !important; } [" +
+    UNDER +
+    "], [" +
+    UNDER +
+    "] > * { overflow: visible !important; } :has(> [" +
+    UNDER +
+    "]) { position: relative !important; } " +
     within(PRIMARY + "[" + ASKS + "] ") +
     ", [" +
     WORK +
@@ -1012,6 +1072,7 @@ function installComposer() {
       "aria-label",
       "aria-pressed",
       "contenteditable",
+      "data-follow-up-composer-footer-visible",
       "data-placeholder",
       "data-promptbox-voice-active",
       "data-state",

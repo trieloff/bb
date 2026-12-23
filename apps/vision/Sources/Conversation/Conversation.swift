@@ -32,6 +32,7 @@ final class Conversation {
     private(set) var working: TimelineEngine.Working?
     /// What the agent has going besides its answers.
     private(set) var work: [ActiveWork] = []
+    private(set) var context: ContextUsage?
     /// What the person stopped in the background, until it's gone.
     private(set) var stopping: Set<String> = []
     private(set) var stopFailure: String?
@@ -200,6 +201,7 @@ final class Conversation {
             self.work = work
             stopping.formIntersection(work.flatMap(\.items).compactMap(\.stopId))
         }
+        if let context = update.context { self.context = context.usage }
         noticeSent()
         if phase != .ready { phase = .ready }
     }

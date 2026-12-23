@@ -28,6 +28,10 @@ struct ComposerArea: View {
                         } action: {
                             composer.setLead($0)
                         }
+                    if let footer = state.footer, shell.ask == nil {
+                        // Closer to the box than what stands on it.
+                        ComposerFooter(shell: shell, footer: footer).padding(.top, -6)
+                    }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -204,10 +208,11 @@ private struct SendButtons: View {
 }
 
 /// One of the page's buttons.
-private struct ControlButton: View {
+struct ControlButton: View {
     let composer: PageComposer
     let control: PageComposer.Control
     let side: Double
+    var font = Font.subheadline
 
     var body: some View {
         AnchoredView { frame in
@@ -215,10 +220,14 @@ private struct ControlButton: View {
                 composer.press(control, at: frame())
             } label: {
                 HStack(spacing: 5) {
-                    icon
+                    ControlIcon(control: control, side: control.label == nil ? side * 0.5 : iconSide)
                     if let label = control.label {
-                        Text(label).font(.subheadline).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.caption2).foregroundStyle(.tertiary)
+                        Text(label).font(font).lineLimit(1)
+                        if control.isMenu {
+                            Image(systemName: "chevron.down")
+                                .font(.caption2)
+                                .foregroundStyle(.tertiary)
+                        }
                     }
                 }
                 .foregroundStyle(control.isOn ? Color.accentColor : Color(uiColor: .secondaryLabel))
@@ -236,13 +245,21 @@ private struct ControlButton: View {
         }
     }
 
-    @ViewBuilder private var icon: some View {
+    /// Beside smaller text it is smaller as well.
+    private var iconSide: Double { side * (font == .subheadline ? 0.5 : 0.44) }
+}
+
+struct ControlIcon: View {
+    let control: PageComposer.Control
+    let side: Double
+
+    var body: some View {
         if let symbol {
-            Image(systemName: symbol).font(.system(size: side * 0.5))
+            Image(systemName: symbol).font(.system(size: side))
         } else if let picture = control.picture?.image {
-            Image(uiImage: picture).resizable().scaledToFit().frame(width: side * 0.5)
+            Image(uiImage: picture).resizable().scaledToFit().frame(width: side)
         } else if control.label == nil {
-            Image(systemName: "puzzlepiece.extension").font(.system(size: side * 0.5))
+            Image(systemName: "puzzlepiece.extension").font(.system(size: side))
         }
     }
 
@@ -257,7 +274,7 @@ private struct ControlButton: View {
 
 /// Hands its content a way to tell where in the window it is, for a menu or
 /// popover of the page's to open from it.
-private struct AnchoredView<Content: View>: View {
+struct AnchoredView<Content: View>: View {
     @State private var frame = CGRect.zero
     @ViewBuilder let content: (@escaping () -> CGRect) -> Content
 

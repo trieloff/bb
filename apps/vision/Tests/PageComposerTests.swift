@@ -14,7 +14,8 @@ struct PageComposerTests {
     ) throws -> PageComposer.State {
         func control(_ kind: String) -> [String: Any] {
             [
-                "id": kind, "kind": kind, "title": kind, "isOn": false, "isDisabled": false,
+                "id": kind, "kind": kind, "title": kind, "isOn": false, "isMenu": true,
+                "isDisabled": false,
                 "opensPanel": kind == "other",
             ]
         }

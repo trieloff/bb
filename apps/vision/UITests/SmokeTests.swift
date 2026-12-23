@@ -545,10 +545,18 @@ final class SmokeTests: XCTestCase {
             let title = "Fix the flaky checkout test"
             listed(title).tap()
             expect(app.navigationBars[title], "The thread didn't open")
+            // Which one is next depends on how old they are by now.
+            let place = thread(title).frame.minY
+            let below = [
+                "Speed up the search index", "Add a dark mode toggle", "Upgrade the iOS build again",
+                "Write onboarding docs", "Make the cart remember coupons",
+            ].map(thread).filter { $0.exists && $0.frame.minY > place }
+            let next = try XCTUnwrap(below.min { $0.frame.minY < $1.frame.minY }).label
             choose("Settle", for: title)
-            expect(
-                app.navigationBars["Speed up the search index"],
-                "Settling a thread doesn't lead to the next one", within: 10)
+            let row = app.cells.containing(.staticText, identifier: next).firstMatch
+            let isNext = expectation(
+                for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)
+            wait(for: [isNext], timeout: 15)
             app.buttons["Undo"].tap()
             _ = listed(title)
         }
@@ -565,8 +573,8 @@ final class SmokeTests: XCTestCase {
             app.buttons["Show in the main window"].firstMatch.tap()
             let isBack = expectation(
                 for: NSPredicate(format: "isHittable == true"), evaluatedWith: thread(title))
-            // Finding it takes a while as long as the closed page is asked too.
-            wait(for: [isBack], timeout: 30)
+            // The closed page is asked too, and it takes 30 seconds to give up on that.
+            wait(for: [isBack], timeout: 60)
             // Not looked up in the page: the closed one's no longer answers.
             let row = app.cells.containing(.staticText, identifier: title).firstMatch
             XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")

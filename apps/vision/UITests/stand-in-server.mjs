@@ -23,6 +23,10 @@ if (!port || !upstreamPort) {
   process.exit(1);
 }
 
+const DEMO = {
+  host: `127.0.0.1:${upstreamPort}`,
+  "cf-connecting-ip": `stand-in-${port}-${Date.now()}`,
+};
 const PAIRING_CODE = "ABCD-1234";
 const CREDENTIAL = "device-secret";
 const SESSION = "bbs=signed-in";
@@ -104,7 +108,7 @@ async function answerConnect(host, request, response) {
 function forward(request, response, change) {
   const headers = {
     ...request.headers,
-    host: `127.0.0.1:${upstreamPort}`,
+    ...DEMO,
     "accept-encoding": "identity",
   };
   const { method, url: path } = request;
@@ -223,7 +227,7 @@ const server = http.createServer(async (request, response) => {
 
 server.on("upgrade", (request, socket, head) => {
   const upstream = net.connect(upstreamPort, "127.0.0.1", () => {
-    const headers = { ...request.headers, host: `127.0.0.1:${upstreamPort}` };
+    const headers = { ...request.headers, ...DEMO };
     const lines = Object.entries(headers).map(
       ([name, value]) => `${name}: ${value}`,
     );

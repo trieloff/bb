@@ -154,7 +154,7 @@ struct ComposerScriptTests {
         #expect(box.controls.map(\.kind) == [.add, .other, .voice])
         #expect(box.controls.map(\.title) == ["Prompt actions", "Model", "Start voice input"])
         #expect(box.controls[1].label == "Fable")
-        #expect(box.controls[1].opensPanel)
+        #expect(box.controls[1].isMenu && box.controls[1].opensPanel)
         #expect(box.submit.kind == .send)
         #expect(box.submit.title == "Submit")
 
@@ -194,6 +194,63 @@ struct ComposerScriptTests {
             """
         #expect(try await page.run("__bbVisionComposer.setHeight(123, 0);" + aim) == "0")
         #expect(try await page.run("__bbVisionComposer.setHeight(175, 52);" + aim) == "52")
+    }
+
+    @Test func tellsWhatTheLineUnderTheBoxHas() async throws {
+        let footer = """
+            <style>.shy { max-height: 0; overflow: hidden }</style>
+            <div data-new-thread-footer style="overflow: hidden">
+              <div><div>
+                <div title="Project: demo-app"><span><i data-icon="Folder"><svg></svg></i>
+                  <span class="sr-only">Project: </span><span>demo-app</span></span></div>
+                <button type="button" aria-label="Branch"><span>main</span></button>
+              </div></div>
+              <div>
+                <button type="button" aria-label="Permission mode" aria-haspopup="menu"
+                  onclick="log.push('mode')">Accept Edits</button>
+                <button type="button" aria-label="Context window 42% used"></button>
+              </div>
+            </div>
+            """
+        let page = try await ScriptedPage(
+            Self.box.replacing("</form>", with: "</form>" + footer), scripts: "toolbar", "composer")
+        let box = try #require(try await page.report(state) { $0?.footer != nil })
+        let line = try #require(box.footer)
+        #expect(line.leading.map(\.kind) == [.label, .other])
+        #expect(line.leading.map(\.title) == ["demo-app", "Branch"])
+        #expect(line.leading.map(\.icon) == ["Folder", nil])
+        #expect(line.trailing.map(\.kind) == [.other, .context])
+        #expect(line.trailing.map(\.isMenu) == [true, false])
+        #expect(line.trailing.map(\.label) == ["Accept Edits", nil])
+        #expect(line.trailing.map(\.percent) == [nil, 42])
+
+        // The app's line is part of the box, and the page's lies there, unseen.
+        let place = try await page.run(
+            """
+            __bbVisionComposer.setHeight(150);
+            var line = document.querySelector("[data-new-thread-footer]");
+            var bottom = (element) => Math.round(element.getBoundingClientRect().bottom);
+            result = [
+              getComputedStyle(line).opacity, line.getAttribute("aria-hidden"),
+              bottom(line) - bottom(document.querySelector("form")),
+            ].join();
+            """)
+        #expect(place == "0,true,0")
+        #expect(
+            try await page.run(
+                """
+                __bbVisionComposer.press("\(line.trailing[0].id)", 20); result = log.join();
+                """) == "mode")
+
+        // On a phone it goes away once the box closes.
+        try await page.run("line.className = 'shy'; line.setAttribute('data-state', 'closed');")
+        _ = try await page.report(state) { $0 != nil && $0?.footer == nil }
+        try await page.run("line.className = ''; line.setAttribute('data-state', 'open');")
+        _ = try await page.report(state) { $0?.footer != nil }
+        // What the app has nothing for stays with the page.
+        try await page.run("line.append(document.createElement('select'));")
+        _ = try await page.report(state) { $0 != nil && $0?.footer == nil }
+        #expect(try await page.run("result = getComputedStyle(line).opacity") == "1")
     }
 
     @Test func goesOnAtTheEndOfADraft() async throws {

@@ -79,7 +79,14 @@ struct WorkPlace: View {
                 attachmentAnchor: .rect(.rect(chip.offsetBy(dx: -place.minX, dy: -place.minY)))
             ) { section in
                 if let conversation = shell.conversation.current {
-                    WorkPanel(shell: shell, section: section).environment(conversation)
+                    Group {
+                        if section == .context {
+                            ContextPanel()
+                        } else {
+                            WorkPanel(shell: shell, section: section)
+                        }
+                    }
+                    .environment(conversation)
                 }
             }
         }
@@ -109,26 +116,43 @@ private struct WorkPanel: View {
     }
 
     var body: some View {
+        Panel(title: work?.title ?? "Threads at work", height: 320) {
+            ForEach(work?.items ?? []) { WorkItem(item: $0) }
+            ForEach(children) { child in
+                ChildRow(thread: child) {
+                    dismiss()
+                    shell.open(threadID: child.id)
+                }
+            }
+            if let failure = conversation.stopFailure {
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+            }
+        }
+        .onChange(of: work == nil && children.isEmpty) { _, isOver in
+            if isOver { dismiss() }
+        }
+    }
+}
+
+/// What a popover or sheet from around the message box looks like.
+struct Panel<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    /// How high the popover is.
+    let height: Double
+    @ViewBuilder let content: Content
+
+    var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    ForEach(work?.items ?? []) { WorkItem(item: $0) }
-                    ForEach(children) { child in
-                        ChildRow(thread: child) {
-                            dismiss()
-                            shell.open(threadID: child.id)
-                        }
-                    }
-                    if let failure = conversation.stopFailure {
-                        Label(failure, systemImage: "exclamationmark.triangle.fill")
-                            .font(.footnote)
-                            .foregroundStyle(.red)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                VStack(alignment: .leading, spacing: 20) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
             }
-            .navigationTitle(work?.title ?? "Threads at work")
+            .scrollBounceBehavior(.basedOnSize)
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -136,14 +160,11 @@ private struct WorkPanel: View {
                 }
             }
         }
-        .onChange(of: work == nil && children.isEmpty) { _, isOver in
-            if isOver { dismiss() }
-        }
         #if os(visionOS)
-            .frame(width: 480, height: 460)
+            .frame(width: 480, height: height + 140)
         #else
             // The size of a popover; a sheet has its own.
-            .frame(idealWidth: 380, idealHeight: 320)
+            .frame(idealWidth: 380, idealHeight: height)
             .presentationDetents([.medium, .large])
             .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         #endif

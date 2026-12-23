@@ -105,6 +105,26 @@ struct TimelineEngineTests {
         #expect(try await engine.render().work == nil)
     }
 
+    @Test func readsWhatTheContextIsMadeOf() throws {
+        let usage = try JSONDecoder().decode(
+            ContextUsage.self,
+            from: Data(
+                """
+                {"estimated":true,"modelContextWindow":200000,"usedTokens":170000,
+                 "cost":{"amount":0.0421,"currency":"USD"},
+                 "snapshot":{"capturedAt":"2026-01-01T00:00:00Z","categories":[
+                  {"id":"m","label":"Messages","kind":"used","tokens":150000,
+                   "entries":[{"id":"e","label":"Answers","tokens":9000}]},
+                  {"id":"f","label":"Free","kind":"free","tokens":30000,"entries":[]},
+                  {"id":"t","label":"Tools","kind":"deferred","tokens":5000,"entries":[]}]}}
+                """.utf8))
+        #expect(usage.share == 0.85)
+        #expect(usage.categories(.used).map(\.label) == ["Messages"])
+        #expect(usage.categories(.free, .reserved).map(\.id) == ["f"])
+        // Written as in the device's region.
+        #expect(usage.cost?.text.contains("0421") == true)
+    }
+
     @Test func understandsWhatAgentsAsk() async throws {
         let asks = try await TimelineEngine().asks(
             """
