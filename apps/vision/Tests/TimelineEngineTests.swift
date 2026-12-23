@@ -36,12 +36,14 @@ struct TimelineEngineTests {
             """),
     ]
 
-    private static func timeline(_ rows: [String], maxSeq: Int) -> String {
+    private static func timeline(
+        _ rows: [String], maxSeq: Int, todos: String = "null", commands: String = ""
+    ) -> String {
         """
         {"maxSeq":\(maxSeq),"rows":[\(rows.joined(separator: ","))],"contextBoundarySeq":null,
          "completedTurnDisplay":"flat","activePromptMode":null,"activeThinking":null,
-         "activeWorkflows":[],"activeBackgroundCommands":[],"pendingSteers":[],
-         "pendingTodos":null,"extensionStates":{},"providerCommands":[],"sessionOptions":null,"modelFallback":null,
+         "activeWorkflows":[],"activeBackgroundCommands":[\(commands)],"pendingSteers":[],
+         "pendingTodos":\(todos),"extensionStates":{},"providerCommands":[],"sessionOptions":null,"modelFallback":null,
          "contextWindowUsage":null,"tag":"tag-\(maxSeq)",
          "timelinePage":{"returnedSegmentCount":1,"olderCursor":null,"historySnapshot":null,
          "olderRowsSourceSeqEnd":null}}
@@ -73,6 +75,34 @@ struct TimelineEngineTests {
         #expect(step.title.plain.contains("ls"))
         #expect(answer.text.source == "It's **there**.")
         #expect(try await engine.tag() == "tag-3")
+    }
+
+    @Test func tellsOfWorkOnlyWhenItChanges() async throws {
+        let engine = try await started()
+        #expect(try await engine.render().work == nil)
+        let todos = """
+            {"sourceSeq":4,"updatedAt":1,"items":[
+             {"id":"a","text":"Read","status":"completed"},{"id":"b","text":"Write","status":"in_progress"}]}
+            """
+        let command = Self.row(
+            4,
+            """
+            "kind":"work","workKind":"workflow","status":"pending","itemId":"item","taskType":"local_bash",
+            "workflowName":null,"description":"Serve","model":null,"taskStatus":"running","stoppable":true,
+            "workflow":null,"usage":null,"summary":null,"error":null,"script":null,"completedAt":null
+            """)
+        let busy = Self.timeline(Self.rows, maxSeq: 4, todos: todos, commands: command)
+        #expect(try await engine.receive(busy) == .applied)
+        let work = try #require(try await engine.render().work)
+        #expect(work.map(\.id) == [.todos, .background])
+        #expect(work.map(\.label) == ["1/2 complete", "1 command"])
+        #expect(work[1].items.map(\.stopId) == ["item"])
+        guard case .steps(let steps) = work[0].items[0].bodies.first else {
+            Issue.record("\(work[0])")
+            return
+        }
+        #expect(steps.steps.map(\.text) == ["Write", "Read"])
+        #expect(try await engine.render().work == nil)
     }
 
     @Test func understandsWhatAgentsAsk() async throws {

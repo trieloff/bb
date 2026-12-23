@@ -24,6 +24,7 @@ final class PageComposer {
     @ObservationIgnored private(set) var written: Draft?
     /// Whether the app shows what agents ask, in the place of the box.
     @ObservationIgnored private var takesAsks = false
+    @ObservationIgnored private var takesWork = false
     /// Asks the box to take the keyboard, or let go of it.
     private(set) var focusRequest = FocusRequest(isFocused: false, count: 0)
     /// Whether what's written now has anything to send.
@@ -36,6 +37,8 @@ final class PageComposer {
     var room = 800.0
     /// Where in the window the line with the thread's card is.
     var cardFrame = CGRect.zero
+    /// The same for what tells of the thread's work.
+    var workFrames: [ActiveWork.Section: CGRect] = [:]
 
     /// Calls a function of composer.js.
     @ObservationIgnored var page: ((_ function: String, _ arguments: [Any]) -> Void)?
@@ -297,10 +300,18 @@ final class PageComposer {
         page?("takeAsks", [isTaken])
     }
 
+    /// Has the page leave out what the app tells of the thread's work, or not.
+    func takeWork(_ isTaken: Bool) {
+        guard isTaken != takesWork else { return }
+        takesWork = isTaken
+        page?("takeWork", [isTaken])
+    }
+
     /// Tells a page that has just loaded what it can't know yet.
     func introduce() {
         sendHeight()
         page?("takeAsks", [takesAsks])
+        page?("takeWork", [takesWork])
     }
 
     static func hasText(_ parts: [Part]) -> Bool {

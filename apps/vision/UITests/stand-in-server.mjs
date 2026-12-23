@@ -6,6 +6,7 @@ import {
   heardAnswers,
   isPending,
   setPending,
+  workOf,
 } from "./stand-in-pending.mjs";
 import {
   archivedThreads,
@@ -100,7 +101,7 @@ async function answerConnect(host, request, response) {
   return true;
 }
 
-function forward(request, response, isNativeList) {
+function forward(request, response, change) {
   const headers = {
     ...request.headers,
     host: `127.0.0.1:${upstreamPort}`,
@@ -110,8 +111,8 @@ function forward(request, response, isNativeList) {
   const upstream = http.request(
     { host: "127.0.0.1", port: upstreamPort, path, method, headers },
     async (result) => {
-      if (isNativeList) {
-        answer(response, withThreads(JSON.parse(await read(result))));
+      if (change) {
+        answer(response, change(JSON.parse(await read(result))));
         return;
       }
       const isPage = result.headers["content-type"]?.startsWith("text/html");
@@ -208,7 +209,16 @@ const server = http.createServer(async (request, response) => {
     else answer(response, { code: "not_found", message: "Not found" }, 404);
     return;
   }
-  forward(request, response, isApp && path === "/api/v1/sidebar-bootstrap");
+  const work = thread?.[2] === "timeline" ? workOf(thread[1]) : null;
+  if (work) {
+    const { searchParams } = new URL(request.url, "http://localhost");
+    searchParams.delete("afterTag");
+    request.url = `${path}?${searchParams}`;
+    forward(request, response, (timeline) => ({ ...timeline, ...work }));
+    return;
+  }
+  const isList = isApp && path === "/api/v1/sidebar-bootstrap";
+  forward(request, response, isList ? withThreads : null);
 });
 
 server.on("upgrade", (request, socket, head) => {

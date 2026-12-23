@@ -87,6 +87,84 @@ const queued = {
   failed: { text: "Deploy a preview", failureReason: "The host is offline" },
 };
 
+const task = (id, rest) => ({
+  id: `work_${id}`,
+  turnId: null,
+  sourceSeqStart: 1,
+  sourceSeqEnd: 1,
+  startedAt: Date.now() - 2 * MINUTE,
+  createdAt: Date.now() - 2 * MINUTE,
+  kind: "work",
+  workKind: "workflow",
+  status: "pending",
+  itemId: `item_${id}`,
+  taskType: "local_bash",
+  workflowName: null,
+  model: null,
+  taskStatus: "running",
+  stoppable: false,
+  workflow: null,
+  usage: null,
+  summary: null,
+  error: null,
+  script: null,
+  completedAt: null,
+  ...rest,
+});
+
+const agent = (index, phaseIndex, label, state, rest = {}) => ({
+  index,
+  label,
+  state,
+  model: "demo",
+  attempt: 1,
+  cached: false,
+  lastProgressAt: Date.now(),
+  phaseIndex,
+  ...rest,
+});
+
+const works = {
+  todos: {
+    pendingTodos: {
+      sourceSeq: 1,
+      updatedAt: Date.now(),
+      items: [
+        ["Read the tokens from one place", "completed"],
+        ["Add the dark set", "in_progress"],
+        ["Keep the choice between visits", "pending"],
+        ["Compare both themes page by page", "pending"],
+      ].map(([text, status], index) => ({ id: `todo_${index}`, text, status })),
+    },
+  },
+  workflow: {
+    activeWorkflows: [
+      task("review", {
+        workflowName: "Theme review",
+        description: "Reviews both themes",
+        workflow: {
+          phases: [
+            { index: 1, title: "Collect" },
+            { index: 2, title: "Review" },
+          ],
+          agents: [
+            agent(1, 1, "Find the pages", "done"),
+            agent(2, 2, "Contrast", "running", {
+              lastToolSummary: "Reads cart.css",
+            }),
+            agent(3, 2, "Focus rings", "queued"),
+          ],
+        },
+      }),
+    ],
+  },
+  command: {
+    activeBackgroundCommands: [
+      task("preview", { description: "Serve the preview", stoppable: true }),
+    ],
+  },
+};
+
 const waiting = new Map();
 const heard = [];
 let count = 0;
@@ -141,16 +219,20 @@ function message(threadId, name) {
   };
 }
 
-export function setPending(threadId, { asks = [], queue = [] }) {
+export function setPending(threadId, { asks = [], queue = [], work = [] }) {
   waiting.set(threadId, {
     asks: asks.map((name) => interaction(threadId, name)),
     queue: queue.map((name) => message(threadId, name)),
+    work: Object.assign({}, ...work.map((name) => works[name])),
   });
-  return ["interactions-changed", "queue-changed"];
+  return ["interactions-changed", "queue-changed", "history-rewritten"];
 }
 
+export const workOf = (threadId) => waiting.get(threadId)?.work ?? null;
+
 export const isPending = (threadId, path) =>
-  waiting.has(threadId) && /^(interactions|queued-messages)/.test(path);
+  waiting.has(threadId) &&
+  /^(interactions|queued-messages|background-tasks)/.test(path);
 
 export const heardAnswers = () => heard;
 
@@ -191,6 +273,13 @@ export function answerPending(method, threadId, path, body) {
     heard.push(body);
     thread.asks = thread.asks.filter((ask) => ask.id !== id);
     return { body: { ok: true }, changes: ["interactions-changed"] };
+  }
+  if (part === "background-tasks" && action === "stop") {
+    heard.push({ stop: id });
+    const rows = thread.work.activeBackgroundCommands ?? [];
+    const activeBackgroundCommands = rows.filter((row) => row.itemId !== id);
+    thread.work = { ...thread.work, activeBackgroundCommands };
+    return { body: { ok: true }, changes: ["history-rewritten"] };
   }
   if (part !== "queued-messages" || !id) return null;
   if (action === "edit-hold") return { body: { ok: true, leaseMs: MINUTE } };

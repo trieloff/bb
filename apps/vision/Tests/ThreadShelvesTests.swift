@@ -57,6 +57,17 @@ struct ThreadShelvesTests {
         }
     }
 
+    @Test func findsTheChildrenAtWork() {
+        var fork = thread("fork", .running, under: "t")
+        fork.isFork = true
+        let threads = [
+            thread("early", .running, under: "t", at: 1), thread("late", .running, under: "t", at: 2),
+            thread("asks", .needsYou, under: "t"), thread("done", .unread, under: "t"),
+            thread("other", .running, under: "u"), fork,
+        ]
+        #expect(threads.atWork(for: "t").map(\.id) == ["asks", "late", "early"])
+    }
+
     @Test func listsThreadsAsBeforeWithoutThePlugin() {
         let shelves = ThreadShelves(
             projects: projects([

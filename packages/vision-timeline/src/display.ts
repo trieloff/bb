@@ -140,7 +140,25 @@ export interface DisplayUpdate {
   rows: DisplayRow[];
   working: { label: string; details: string | null } | null;
   hasOlder: boolean;
+  work: DisplayWork[] | null;
   requests: DisplayRequest[];
+}
+
+export interface DisplayWorkItem {
+  id: string;
+  title: string | null;
+  detail: string | null;
+  notes: string[];
+  startedAt: number | null;
+  stopId: string | null;
+  bodies: DisplayBody[];
+}
+
+export interface DisplayWork {
+  kind: "todos" | "workflow" | "agent" | "command" | "script" | "mixed";
+  title: string;
+  label: string;
+  items: DisplayWorkItem[];
 }
 
 export interface DisplayRequest {

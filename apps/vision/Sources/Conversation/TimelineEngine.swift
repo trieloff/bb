@@ -33,6 +33,8 @@ actor TimelineEngine {
         let rows: [TimelineRow]
         let working: Working?
         let hasOlder: Bool
+        /// Nil if it's the same as before.
+        var work: [ActiveWork]?
         let requests: [Request]
     }
 

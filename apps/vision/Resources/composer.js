@@ -9,6 +9,23 @@ function installComposer() {
       return '> div > [data-testid="' + ask + '-banner"]';
     },
   );
+  var WORK = "data-bb-vision-work";
+  var WORK_CARDS =
+    ":is(div:has(> [data-prompt-stack-peek]), section:is(" +
+    [
+      "To-do list",
+      "Child threads",
+      "Workflow",
+      "Background agents",
+      "Background commands",
+      "Background scripts",
+      "Background activity",
+    ]
+      .map(function (label) {
+        return '[aria-label="' + label + '"]';
+      })
+      .join(", ") +
+    "))";
   var PLUGIN_ASK = ' > div > [data-testid="plugin-request-banner"]';
   var NATIVE = "data-bb-vision-native";
   var HEIGHT = "--bb-vision-composer-height";
@@ -813,6 +830,10 @@ function installComposer() {
       isAsking = isTaken;
       look();
     },
+    takeWork: function (isTaken) {
+      document.documentElement.toggleAttribute(WORK, isTaken);
+      lookClosely();
+    },
     setHeight: function (value, above) {
       height = Math.round(value * 2) / 2;
       lead = above || 0;
@@ -970,6 +991,16 @@ function installComposer() {
     REPLACED +
     " { opacity: 0 !important; pointer-events: none !important; } " +
     within(PRIMARY + "[" + ASKS + "] ") +
+    ", [" +
+    WORK +
+    "] " +
+    PRIMARY +
+    ":is([" +
+    ASKS +
+    "], :has([" +
+    NATIVE +
+    "])) " +
+    WORK_CARDS +
     " { display: none !important; }";
   document.documentElement.appendChild(style);
 

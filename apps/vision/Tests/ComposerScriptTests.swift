@@ -102,6 +102,38 @@ struct ComposerScriptTests {
         #expect(isPlain == "true")
     }
 
+    @Test func tellsOfTheWorkOnlyBesideItsOwnBox() async throws {
+        let cards = """
+            <div><div data-prompt-stack-peek></div><section aria-label="Workflows">Two</section></div>
+            <section aria-label="To-do list">1/2</section>
+            <section aria-label="Background commands">Serve</section>
+            <section aria-label="Thread history">Kept</section>
+            """
+        let page = try await ScriptedPage(
+            Self.box.replacing("<form", with: cards + "<form"), scripts: "toolbar", "composer")
+        _ = try await page.report(state) { $0 != nil }
+        let shown = """
+            result = Array.from(document.querySelectorAll("section"))
+              .filter((card) => card.getClientRects().length > 0)
+              .map((card) => card.getAttribute("aria-label")).join();
+            """
+        #expect(
+            try await page.run(shown) == "Workflows,To-do list,Background commands,Thread history")
+        #expect(
+            try await page.run("__bbVisionComposer.takeWork(true);" + shown) == "Thread history")
+
+        // Without the app's box there's nowhere for the app to show it.
+        try await page.run(
+            """
+            var notice = document.createElement("div");
+            notice.textContent = "Sends to another machine";
+            document.querySelector("[data-promptbox-main]").prepend(notice);
+            """)
+        _ = try await page.report(state) { $0 == nil }
+        #expect(
+            try await page.run(shown) == "Workflows,To-do list,Background commands,Thread history")
+    }
+
     @Test func leavesAPluginsQuestionToThePage() async throws {
         let page = try await ScriptedPage(Self.asked("plugin-request-banner"), scripts: "composer")
         try await page.run("__bbVisionComposer.takeAsks(true)")

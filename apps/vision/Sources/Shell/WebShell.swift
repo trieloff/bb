@@ -34,6 +34,8 @@ final class WebShell: NSObject {
     let conversation: PageConversation
     /// Whether the person looks at the thread's card.
     var isShowingCard = false
+    /// What the person looks into of the work above the message box.
+    var shownWork: ActiveWork.Section?
 
     /// Opens a thread the page wants in a window of its own.
     @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?

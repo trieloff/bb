@@ -34,6 +34,9 @@ iPhone and iPad. Both share the rest.
 - **Queued messages**: messages waiting for the agent to finish are at the end of
   the conversation, with a dashed outline. Touch one to send it now, edit it, send
   it later, move it or delete it.
+- **Work under way**: the agent's to-do list, its workflows, what it runs in the
+  background and the threads it started are in a line above the message box. Touch
+  one for the details, to stop a command or to go to a thread.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, the right panel and the thread's menu. A header with more in it than
   a bar can show, as in a diff, stays the page's.
@@ -187,7 +190,8 @@ open BBVision.xcodeproj
 Run the unit tests with the `BBVision` scheme. The UI tests tap through the app
 and are skipped without a server. `UITests/stand-in-server.mjs` adds what they
 need to `apps/demo-server`: live threads, thread changes, decisions, what agents
-ask, queued messages (`stand-in-pending.mjs`) and a bb connect.
+ask, queued messages and work under way (`stand-in-pending.mjs`), and a bb
+connect.
 Start it anew for each run, since it keeps the changes.
 
 ```sh
@@ -259,6 +263,10 @@ agents ask and the messages queued. The package puts both into words too, in
 `src/requests.ts` and `src/queue.ts`, and `AskCard.swift` and
 `QueuedMessages.swift` show them. The page's own stay hidden meanwhile, except
 for a plugin's request, which only the page can show.
+
+The work under way comes with the messages, in words from `src/work.ts`, and
+`Sources/Composer/WorkBar.swift` shows it. `composer.js` hides the page's cards
+for it by their labels, but only while the app's message box is there.
 
 ## Page menus
 

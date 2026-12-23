@@ -19,6 +19,9 @@ struct ComposerArea: View {
                         }
                         .modifier(ThreadDecisionAnchor(shell: shell))
                     }
+                    if let conversation = shell.conversation.current, !isCrowded(state) {
+                        WorkBar(shell: shell, conversation: conversation)
+                    }
                     box(state)
                         .onGeometryChange(for: Double.self) {
                             $0.frame(in: .named(Self.space)).minY

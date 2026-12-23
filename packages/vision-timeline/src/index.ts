@@ -56,8 +56,10 @@ import type {
   DisplayRequest,
   DisplayRow,
   DisplayUpdate,
+  DisplayWork,
 } from "./display.js";
 import { displayMessage, sentMessage } from "./messages.js";
+import { describeWork } from "./work.js";
 
 export interface ThreadState {
   id: string;
@@ -117,6 +119,7 @@ class Timeline {
   #cache = createTimelineViewRowsCache();
   #sent = new Map<string, string>();
   #order = "";
+  #work = "[]";
   #streamingId: string | null = null;
   #thinking: { id: string; label: string } | null = null;
 
@@ -281,10 +284,19 @@ class Timeline {
       ...this.#changes(shown),
       working: isInRollUp ? null : working,
       hasOlder: (this.#loaded?.olderCursor ?? null) !== null,
+      work: this.#changedWork(latest),
       requests: [...this.#requests.values()],
     };
     this.#requests.clear();
     return JSON.stringify(update);
+  }
+
+  #changedWork(latest: ThreadTimelineResponse | null): DisplayWork[] | null {
+    const work = latest === null ? [] : describeWork(latest);
+    const json = JSON.stringify(work);
+    if (json === this.#work) return null;
+    this.#work = json;
+    return work;
   }
 
   #receive(

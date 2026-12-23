@@ -30,6 +30,11 @@ final class Conversation {
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
     private(set) var working: TimelineEngine.Working?
+    /// What the agent has going besides its answers.
+    private(set) var work: [ActiveWork] = []
+    /// What the person stopped in the background, until it's gone.
+    private(set) var stopping: Set<String> = []
+    private(set) var stopFailure: String?
     private(set) var hasOlder = false
     private(set) var isLoadingOlder = false
     /// Counts the messages the person sent since the conversation opened, for
@@ -191,6 +196,10 @@ final class Conversation {
         growth = place > 0 ? .atStart : isOpening ? .inside : .atEnd
         if working != update.working { working = update.working }
         if hasOlder != update.hasOlder { hasOlder = update.hasOlder }
+        if let work = update.work {
+            self.work = work
+            stopping.formIntersection(work.flatMap(\.items).compactMap(\.stopId))
+        }
         noticeSent()
         if phase != .ready { phase = .ready }
     }
@@ -247,6 +256,20 @@ final class Conversation {
     func edit(_ message: QueuedMessage, _ text: String) async {
         guard let engine else { return }
         await pending.edit(message, text, with: engine)
+    }
+
+    /// Ends something that runs in the background.
+    func stopBackground(_ id: String) async {
+        stopping.insert(id)
+        stopFailure = nil
+        do {
+            _ = try await ThreadBoard.send(
+                .init(method: "POST", path: "threads/\(threadID)/background-tasks/\(id)/stop"),
+                session)
+        } catch {
+            stopping.remove(id)
+            stopFailure = error.localizedDescription
+        }
     }
 
     private func act(_ change: @escaping @Sendable (TimelineEngine) async throws -> Void) {

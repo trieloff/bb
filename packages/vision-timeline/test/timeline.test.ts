@@ -322,4 +322,20 @@ describe("what's new since the last visit", () => {
     timeline.setThread(thread({ ...unread, lastReadAt: START + 9000 }));
     expect(render(timeline).order).toBeNull();
   });
+
+  it("tells of what goes on beside the rows only when that changes", () => {
+    const rows = [question(1, "Go"), answer(2, "Going")];
+    const timeline = started(rows);
+    expect(render(timeline).work).toBeNull();
+    const todos = (status: string) => ({
+      sourceSeq: 2,
+      updatedAt: START,
+      items: [{ id: "a", text: "Write", status }],
+    });
+    timeline.receive(snapshot(3, rows, { pendingTodos: todos("pending") }));
+    expect(render(timeline).work).toMatchObject([{ label: "0/1 complete" }]);
+    expect(render(timeline).work).toBeNull();
+    timeline.receive(snapshot(4, rows, { pendingTodos: null }));
+    expect(render(timeline).work).toEqual([]);
+  });
 });

@@ -49,6 +49,7 @@ struct ShellSurface: View {
             status
         }
         .background { ThreadDecisionPlace(shell: shell) }
+        .background { WorkPlace(shell: shell) }
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }
@@ -152,6 +153,10 @@ private struct AskPresenter: ViewModifier {
             .onChange(of: shell.conversation.current?.pending.queue != nil, initial: true) { _, isTaken in
                 shell.conversation.takeQueue(isTaken)
             }
+            .onChange(of: shell.conversation.current?.phase == .ready, initial: true) { _, isTaken in
+                shell.composer.takeWork(isTaken)
+            }
+            .onChange(of: shell.conversation.current?.threadID) { shell.shownWork = nil }
     }
 }
 

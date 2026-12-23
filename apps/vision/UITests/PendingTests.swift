@@ -4,11 +4,13 @@ import XCTest
 /// once a test asks for them.
 extension SmokeTests {
     /// Has the thread wait for these, by the names stand-in-pending.mjs gives them.
-    private func wait(_ threadID: String, asks: [String] = [], queue: [String] = []) async throws {
+    private func wait(
+        _ threadID: String, asks: [String] = [], queue: [String] = [], work: [String] = []
+    ) async throws {
         let place = try address("BB_SERVER") + "/stand-in/pending/\(threadID)"
         var request = URLRequest(url: try XCTUnwrap(URL(string: place)))
         request.httpMethod = "POST"
-        request.httpBody = try JSONEncoder().encode(["asks": asks, "queue": queue])
+        request.httpBody = try JSONEncoder().encode(["asks": asks, "queue": queue, "work": work])
         _ = try await URLSession.shared.data(for: request)
     }
 
@@ -87,6 +89,33 @@ extension SmokeTests {
         menuItem("Delete").tap()
         XCTAssertTrue(edited.waitForNonExistence(timeout: 5), "It wasn't deleted")
         XCTAssertEqual(queued.count, 1)
+        try await wait(id)
+    }
+
+    func testLooksIntoTheWork() async throws {
+        let id = "thr_demo00000003"
+        try await wait(id, work: ["todos", "workflow", "command"])
+        try launchConnected()
+        listed("Speed up the search index").tap()
+        let todos = app.buttons["work-todos"].firstMatch
+        expect(todos, "The to-do list doesn't show up")
+        XCTAssertEqual(todos.value as? String, "1/4 complete")
+        todos.tap()
+        expect(app.staticTexts["Add the dark set"].firstMatch, "The to-do list doesn't open", within: 5)
+        app.buttons["Close"].firstMatch.tap()
+
+        // The line keeps up with the thread.
+        try await wait(id, work: ["command"])
+        XCTAssertTrue(todos.waitForNonExistence(timeout: 10), "The to-do list stays")
+        let command = app.buttons["work-background"].firstMatch
+        command.tap()
+        let stop = app.buttons["Stop Serve the preview"].firstMatch
+        expect(stop, "The command can't be stopped", within: 5)
+        stop.tap()
+        XCTAssertTrue(command.waitForNonExistence(timeout: 10), "The command isn't gone")
+        XCTAssertFalse(stop.exists, "What tells of it stays")
+        let heard = try await heard()
+        XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
         try await wait(id)
     }
 }
