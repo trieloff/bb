@@ -22,7 +22,7 @@ struct Browser: View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: column) {
             ThreadSidebar(selection: selection)
                 .navigationTitle(model.activeProfile?.label ?? "bb")
-                .modifier(ListControls(shell: shell, onCompose: composeFromList))
+                .modifier(ListControls(shell: shell, onOpen: open, onCompose: composeFromList))
                 // The threads are in view already, on the flat half.
                 .toolbar(removing: fold?.direction == .across ? .sidebarToggle : nil)
         } detail: {
@@ -113,9 +113,12 @@ struct Browser: View {
         isCompact ? { compose() } : nil
     }
 
-    private func compose() {
+    private func compose() { open("/") }
+
+    private func open(_ path: String) {
+        opened = []
         showsInbox = false
-        shell?.open("/")
+        shell?.open(path)
         compactColumn = .detail
     }
 
@@ -148,19 +151,25 @@ struct Browser: View {
 private struct ListControls: ViewModifier {
     @Environment(AppModel.self) private var model
     let shell: WebShell?
+    let onOpen: (String) -> Void
     /// Nil where the page, and its button for this, is in view too.
     let onCompose: (() -> Void)?
 
     func body(content: Content) -> some View {
         content.toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Menu("Servers", systemImage: "server.rack") {
-                    Picker("Server", selection: server) {
-                        ForEach(model.profiles) { Text($0.label).tag(Optional($0.id)) }
-                    }
-                    .pickerStyle(.inline)
-                    Button("Manage servers…", systemImage: "slider.horizontal.3") {
-                        model.isShowingServers = true
+                Menu("More", systemImage: "ellipsis") {
+                    if let shell { PlaceMenuItems(places: shell.places, open: onOpen) }
+                    Section {
+                        if model.profiles.count > 1 {
+                            Picker("Server", systemImage: "server.rack", selection: server) {
+                                ForEach(model.profiles) { Text($0.label).tag(Optional($0.id)) }
+                            }
+                            .pickerStyle(.menu)
+                        }
+                        Button("Manage servers…", systemImage: "slider.horizontal.3") {
+                            model.isShowingServers = true
+                        }
                     }
                     Section {
                         AppearanceMenuItems()

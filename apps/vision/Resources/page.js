@@ -13,6 +13,7 @@ function installPage() {
     "click",
     function (event) {
       if (!event.target.closest('[data-sidebar="trigger"]')) return;
+      if ((window.__bbVisionPlaces || {}).isToggling) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       post({ type: "sidebar" });

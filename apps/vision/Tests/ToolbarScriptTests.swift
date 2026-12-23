@@ -114,6 +114,27 @@ struct ToolbarScriptTests {
                 == "visible,visible,visible")
     }
 
+    /// The app lists the sections itself, so the way up isn't needed.
+    @Test func namesASectionOfTheSettings() async throws {
+        let page = try await ScriptedPage(
+            """
+            <script>history.replaceState(null, "", "/settings/appearance");</script>
+            <header><div data-testid="app-page-header-content-row"><div>
+              <nav aria-label="Breadcrumb"><a href="/settings">Settings</a>
+                <span aria-current="page">Appearance</span></nav>
+            </div></div></header>
+            """, scripts: "toolbar")
+        let settings = try await page.report(header) { $0.title == "Appearance" }
+        #expect(settings.isSimple)
+
+        try await page.run(
+            """
+            history.replaceState(null, "", "/plugins/github");
+            document.querySelector("span").textContent = "GitHub";
+            """)
+        #expect(try await page.report(header) { $0.title == "GitHub" }.isSimple == false)
+    }
+
     /// The row above the message box, which plugins and the page share.
     private static let context = """
         <section aria-label="Thread context before sending">

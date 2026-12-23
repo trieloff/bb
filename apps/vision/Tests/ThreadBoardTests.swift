@@ -8,6 +8,8 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     static let host = "board.example.test"
     nonisolated(unsafe) static var isCoordinator = false
     nonisolated(unsafe) static var isSettled = false
+    /// How many requests to snooze don't get through first.
+    nonisolated(unsafe) static var refusals = 0
     /// How long it takes to answer with what was so when it was asked.
     nonisolated(unsafe) static var delay = 0.0
 
@@ -51,11 +53,14 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         case "unarchive": Self.isSettled = false
         default: break
         }
+        let isRefused = method == "quickSnooze" && Self.refusals > 0
+        if isRefused { Self.refusals -= 1 }
         Thread.sleep(forTimeInterval: method == "setCoordinator" ? 0 : delay)
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
-                url: url, statusCode: body == nil ? 404 : 200, httpVersion: nil, headerFields: nil)!,
+                url: url, statusCode: isRefused ? 503 : body == nil ? 404 : 200, httpVersion: nil,
+                headerFields: nil)!,
             cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data((body ?? "{}").utf8))
         client?.urlProtocolDidFinishLoading(self)
@@ -72,6 +77,7 @@ struct ThreadBoardTests {
         BoardStub.isCoordinator = false
         BoardStub.isSettled = false
         BoardStub.delay = 0
+        BoardStub.refusals = 0
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -118,6 +124,14 @@ struct ThreadBoardTests {
         #expect(board.undoable != nil)
         #expect(await snooze.value)
         #expect(board.decisions?.snoozes.isEmpty == true, "The server has the last word")
+    }
+
+    /// As while the plugin starts again, or the tunnel does.
+    @Test func triesAgainWhenTheServerIsAway() async throws {
+        let thread = try #require(board.thread("t"))
+        BoardStub.refusals = 1
+        #expect(await board.perform(.quickSnooze(projectID: "p", pullRequest: nil), on: thread))
+        #expect(BoardStub.refusals == 0 && board.actionFailure == nil)
     }
 
     @Test func passesOnWhyThePluginRefused() async throws {

@@ -14,6 +14,7 @@ struct ThreadWindow: View {
             if let shell {
                 ShellSurface(shell: shell)
                     .toolbar { controls(shell) }
+                    .onChange(of: ObjectIdentifier(shell), initial: true) { shell.take([.list]) }
             } else {
                 ContentUnavailableView(
                     "This server was removed", systemImage: "server.rack",

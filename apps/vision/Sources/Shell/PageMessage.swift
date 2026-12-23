@@ -1,11 +1,14 @@
 import SwiftUI
 
-/// What page.js, toolbar.js and composer.js report from a page.
+/// What page.js, places.js, toolbar.js and composer.js report from a page.
 enum PageMessage: Equatable {
     case sidebar
     case items([PageToolbar.Item])
     case level(id: String, level: Double)
     case header(PageToolbar.Header?)
+    case places([PagePlaces.Place])
+    /// Whether the page has sections of its own to go to, as settings do.
+    case sections(Bool)
     case composer(PageComposer.State?)
     case draft(PageComposer.Draft)
     /// The theme chosen in bb's settings; nil follows the system.
@@ -35,6 +38,13 @@ enum PageMessage: Equatable {
             self = .level(id: id, level: level)
         case "header":
             self = .header(Self.decode(PageToolbar.Header.self, message["header"]))
+        case "places":
+            guard let places = Self.decode([PagePlaces.Place].self, message["places"]) else {
+                return nil
+            }
+            self = .places(places)
+        case "sections":
+            self = .sections(message["isOffered"] as? Bool == true)
         case "composer":
             self = .composer(Self.decode(PageComposer.State.self, message["composer"]))
         case "draft":

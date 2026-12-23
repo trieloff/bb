@@ -1,32 +1,27 @@
 import SwiftUI
 
-/// The lines under a coordinator's title: what its project has open, how fast
-/// work there is resolved, and the coordinator's own word on how it stands.
-struct CoordinatorDetails: View {
+/// What a coordinator's project has open, and how fast work there is resolved.
+struct CoordinatorFigures: View {
     let coordinator: Coordinator
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if !counts.isEmpty || !coordinator.resolutionHours.isEmpty {
-                HStack(spacing: 10) {
+        if !counts.isEmpty || !coordinator.resolutionHours.isEmpty {
+            HStack(alignment: .top, spacing: 12) {
+                WrappingRow(spacing: 12, lineSpacing: 2) {
                     ForEach(counts) { CountLabel(count: $0) }
-                    Spacer(minLength: 0)
-                    if !coordinator.resolutionHours.isEmpty {
-                        ResolutionSparkline(hours: coordinator.resolutionHours)
-                    }
+                }
+                Spacer(minLength: 0)
+                if !coordinator.resolutionHours.isEmpty {
+                    ResolutionSparkline(hours: coordinator.resolutionHours)
                 }
             }
-            Text(coordinator.headline ?? "No status yet")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
         }
     }
 
     struct Count: Identifiable, Equatable {
         let label: String
         let symbol: String
-        /// Nil for one that's neither good nor bad.
+        /// Only for one that asks for something to be done.
         let color: Color?
         let value: Int
         var id: String { label }
@@ -42,7 +37,7 @@ struct CoordinatorDetails: View {
         if let metrics = coordinator.metrics {
             counts += [
                 Count(
-                    label: "open pull requests", symbol: "arrow.triangle.pull", color: .green,
+                    label: "open pull requests", symbol: "arrow.triangle.pull", color: nil,
                     value: metrics.open),
                 Count(
                     label: "draft pull requests", symbol: "circle.dashed", color: nil,
@@ -51,7 +46,7 @@ struct CoordinatorDetails: View {
                     label: "failing pull requests", symbol: "xmark", color: .red,
                     value: metrics.failing),
                 Count(
-                    label: "open issues", symbol: "smallcircle.filled.circle", color: .green,
+                    label: "open issues", symbol: "smallcircle.filled.circle", color: nil,
                     value: metrics.issues),
             ]
         }
@@ -59,15 +54,15 @@ struct CoordinatorDetails: View {
             counts += [
                 Count(
                     label: "linked pull requests open", symbol: "arrow.triangle.pull",
-                    color: .green, value: pulls.open),
+                    color: nil, value: pulls.open),
                 Count(
                     label: "linked pull requests in draft", symbol: "circle.dashed",
                     color: nil, value: pulls.draft),
                 Count(
                     label: "linked pull requests merged", symbol: "arrow.triangle.merge",
-                    color: .purple, value: pulls.merged),
+                    color: nil, value: pulls.merged),
                 Count(
-                    label: "linked pull requests closed", symbol: "xmark.circle", color: .red,
+                    label: "linked pull requests closed", symbol: "xmark.circle", color: nil,
                     value: pulls.closed),
             ]
         }
@@ -82,7 +77,7 @@ struct CoordinatorDetails: View {
 }
 
 private struct CountLabel: View {
-    let count: CoordinatorDetails.Count
+    let count: CoordinatorFigures.Count
 
     var body: some View {
         HStack(spacing: 3) {
@@ -91,12 +86,55 @@ private struct CountLabel: View {
                 .imageScale(count.symbol.hasPrefix("arrow") ? .medium : .small)
             Text(count.value, format: .number).monospacedDigit()
         }
-        .font(.caption.weight(.medium))
+        .font(.footnote)
         .readableForeground(count.color)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()
         .accessibilityLabel("\(count.value) \(count.label)")
+    }
+}
+
+/// As many views beside each other as fit, and the others below them.
+struct WrappingRow: Layout {
+    let spacing: CGFloat
+    let lineSpacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(subviews, within: proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        let origins = place(subviews, within: bounds.width).origins
+        for (subview, origin) in zip(subviews, origins) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                proposal: .unspecified)
+        }
+    }
+
+    private func place(
+        _ subviews: Subviews, within width: CGFloat
+    ) -> (origins: [CGPoint], size: CGSize) {
+        var origins: [CGPoint] = []
+        var size = CGSize.zero
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        for subview in subviews {
+            let item = subview.sizeThatFits(.unspecified)
+            // Half a point, for what rounding adds.
+            if x > 0, x + item.width > width + 0.5 {
+                x = 0
+                y = size.height + lineSpacing
+            }
+            origins.append(CGPoint(x: x, y: y))
+            size.width = max(size.width, x + item.width)
+            size.height = max(size.height, y + item.height)
+            x += item.width + spacing
+        }
+        return (origins, size)
     }
 }
 
@@ -112,52 +150,33 @@ struct ResolutionSparkline: View {
 
     var body: some View {
         Canvas { context, size in
-            for guide in [Self.slow, Self.stalled] {
-                let y = Self.position(guide) * size.height
-                let line = Path { path in
-                    path.move(to: CGPoint(x: 0, y: y))
-                    path.addLine(to: CGPoint(x: size.width, y: y))
-                }
-                context.stroke(
-                    line, with: .style(.quaternary),
-                    style: StrokeStyle(lineWidth: 0.5, dash: guide == Self.stalled ? [1, 2] : []))
-            }
-            let points = points(in: size)
-            var line = Path()
-            for (index, point) in points.enumerated() {
-                guard let point else { continue }
-                if index > 0, points[index - 1] != nil {
-                    line.addLine(to: point)
-                } else {
-                    line.move(to: point)
-                }
-            }
+            // Above it, work took longer than a day.
+            let day = Self.position(Self.stalled) * size.height
+            context.stroke(
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: day))
+                    path.addLine(to: CGPoint(x: size.width, y: day))
+                }, with: .style(.quaternary), style: StrokeStyle(lineWidth: 0.5, dash: [1, 2]))
+            // On other days nothing was resolved.
+            let points = points(in: size).compactMap { $0 }
+            guard let last = points.last, let latest = hours.compactMap({ $0 }).last else { return }
             let stalled = Self.position(Self.stalled)
             let slow = Self.position(Self.slow)
             context.stroke(
-                line,
+                Path { $0.addLines(points) },
                 with: .linearGradient(
                     Gradient(stops: [
                         .init(color: .red, location: stalled), .init(color: .orange, location: stalled),
                         .init(color: .orange, location: slow), .init(color: .secondary, location: slow),
                     ]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)),
                 style: StrokeStyle(lineWidth: 1.2, lineJoin: .round))
-            // A day on its own is no line, and the latest is what counts.
-            let last = points.lastIndex { $0 != nil }
-            for (index, point) in points.enumerated() {
-                guard let point, let value = hours[index] else { continue }
-                let isAlone =
-                    (index == 0 || points[index - 1] == nil)
-                    && (index == points.count - 1 || points[index + 1] == nil)
-                guard isAlone || index == last else { continue }
-                let radius = index == last ? 1.75 : 1
-                context.fill(
-                    Path(
-                        ellipseIn: CGRect(
-                            x: point.x - radius, y: point.y - radius, width: radius * 2,
-                            height: radius * 2)),
-                    with: .color(Self.color(value)))
-            }
+            let radius = 1.75
+            context.fill(
+                Path(
+                    ellipseIn: CGRect(
+                        x: last.x - radius, y: last.y - radius, width: radius * 2,
+                        height: radius * 2)),
+                with: .color(Self.color(latest)))
         }
         .frame(width: width, height: height)
         .accessibilityElement()

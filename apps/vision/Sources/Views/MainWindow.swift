@@ -20,6 +20,7 @@ struct MainWindow: View {
                 Browser(shell: shell)
             }
         }
+        .background { if let shell { PageParking(shell: shell) } }
         #if os(visionOS)
             .frame(minWidth: 900, minHeight: 600)
         #endif
@@ -28,7 +29,7 @@ struct MainWindow: View {
         .onOpenURL { follow($0) }
         #if DEBUG
             // The Simulator asks before it opens a link, so scripts pass theirs
-            // at launch: -openLinks "bbvision://agents bbvision://window/…".
+            // at launch: -openLinks "bbvision://overview bbvision://window/…".
             .task {
                 let links = UserDefaults.standard.string(forKey: "openLinks") ?? ""
                 for link in links.split(separator: " ") {
@@ -39,8 +40,8 @@ struct MainWindow: View {
         #endif
         .onChange(of: model.activeProfile, initial: true) { _, profile in show(profile) }
         .onChange(of: model.requestedPath) { _, path in
-            guard let path else { return }
-            shell?.open(path)
+            guard let path, let shell else { return }
+            shell.open(path)
             model.requestedPath = nil
         }
         .onChange(of: shell?.path) { _, path in
@@ -55,9 +56,9 @@ struct MainWindow: View {
         case .pair(let pairing):
             model.offeredPairing = pairing
             model.isShowingServers = true
-        case .agents:
+        case .overview:
             #if os(visionOS)
-                openWindow(id: WindowID.agents, value: AgentsBoard.all)
+                openWindow(id: WindowID.overview, value: OverviewKey.only)
             #else
                 break
             #endif
@@ -83,8 +84,11 @@ struct MainWindow: View {
             return
         }
         guard shell?.profile != profile else { return }
+        // Another window may have asked for a thread before this one was open.
+        let path = model.requestedPath ?? (storedServer == profile.id ? storedPath : "/")
+        model.requestedPath = nil
         let next = WebShell(
-            profile: profile, path: storedServer == profile.id ? storedPath : "/", model: model,
+            profile: profile, path: path, model: model,
             style: PageStyle(usesGlass: usesGlass), textScale: textScale)
         if supportsMultipleWindows {
             next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }

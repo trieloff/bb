@@ -90,9 +90,11 @@ extension ThreadBoard {
         let status: Int
         var detail: String?
         var errorDescription: String? {
-            status == 401
-                ? "Sign in on the page first."
-                : detail ?? "The server answered HTTP \(status)."
+            switch status {
+            case 401: "Sign in on the page first."
+            case 503: detail ?? "bb can't be reached right now."
+            default: detail ?? "The server answered HTTP \(status)."
+            }
         }
     }
 
@@ -116,7 +118,14 @@ extension ThreadBoard {
         if let cookies = await session.cookieHeader() {
             request.setValue(cookies, forHTTPHeaderField: "cookie")
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        var (data, response) = try await URLSession.shared.data(for: request)
+        // bb connect and bb answer so before anything happens: while the tunnel
+        // comes back, or a plugin starts again.
+        for pause in [Duration.seconds(1), .seconds(3)] {
+            guard (response as? HTTPURLResponse)?.statusCode == 503 else { break }
+            try await Task.sleep(for: pause)
+            (data, response) = try await URLSession.shared.data(for: request)
+        }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             struct Answer: Decodable { let message: String? }

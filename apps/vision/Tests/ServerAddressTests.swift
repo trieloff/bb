@@ -63,7 +63,7 @@ struct ServerAddressTests {
         #expect(link("bbvision://threads/thr_a?x=1") == .page(path: "/threads/thr_a?x=1"))
         #expect(
             link("bbvision://window/projects/p/threads/t") == .thread(path: "/projects/p/threads/t"))
-        #expect(link("bbvision://agents") == .agents)
+        #expect(link("bbvision://overview") == .overview)
         #expect(
             link("bbvision://pair?code=abcd")
                 == .pair(ConnectPairing(code: "ABCD", base: ConnectPairing.defaultBase)))

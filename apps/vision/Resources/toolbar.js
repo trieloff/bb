@@ -10,6 +10,7 @@ function installToolbar() {
   var CONTEXT = '[aria-label="Thread context before sending"]';
   var CARD = '[role=group][aria-label="Open decisions"]';
   var PLUGIN = '[data-bb-plugin="decisions"]';
+  var CRUMBS = 'nav[aria-label="Breadcrumb"]';
   var TAKEN = "data-bb-vision-bar";
   var LEVEL_INTERVAL = 80;
   var HEADER_PATIENCE = 400;
@@ -175,12 +176,15 @@ function installToolbar() {
     var center = row.children[0];
     var actions = row.children[1];
     var menu = center.querySelector(MENU);
+    var isSettings = /^\/settings(\/|$)/.test(location.pathname);
     var others = Array.from(center.querySelectorAll(CONTROL)).filter(
       function (control) {
+        if (isSettings && control.closest(CRUMBS)) return false;
         return control !== menu && isShown(control);
       },
     );
-    var titled = center.cloneNode(true);
+    var crumb = center.querySelector(CRUMBS + ' [aria-current="page"]');
+    var titled = (crumb || center).cloneNode(true);
     titled
       .querySelectorAll("button, [aria-hidden=true]")
       .forEach(function (part) {

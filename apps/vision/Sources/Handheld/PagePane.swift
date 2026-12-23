@@ -119,6 +119,9 @@ struct PageControls: ToolbarContent {
                     }
                 }
             }
+            if shell.places.hasSections {
+                ToolbarItem(placement: .topBarTrailing) { SectionsButton(shell: shell) }
+            }
             if let panel = header.panel {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(

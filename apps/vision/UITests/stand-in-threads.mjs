@@ -46,7 +46,7 @@ const coordinators = [
     status: "active",
     headline: "Triage plan for the open issues waits on two answers",
     openQuestions: 2,
-    metrics: [3, 1, 0, 90],
+    metrics: [3, 1, 0, 90, 6.4, 14],
     mttr: week,
   },
   {
@@ -55,14 +55,14 @@ const coordinators = [
     age: 70,
     headline: "Queue 214 once CI is green",
     openQuestions: 0,
-    metrics: [2, 0, 2, 9],
+    metrics: [2, 0, 2, 9, 1.5, 6],
     mttr: week.map((hours) => hours && hours / 20),
   },
   {
     title: "Release Agent",
     headline: "Waiting for the next release",
     openQuestions: 0,
-    metrics: [0, 0, 0, 2],
+    metrics: [0, 0, 0, 2, 0, null],
     mttr: [],
   },
 ].map((thread, index) => ({ id: `thr_coordinator_${index}`, ...thread }));
@@ -177,7 +177,14 @@ export const shelfAnswers = {
       .filter(([, isOne]) => isOne)
       .map(([threadId]) => {
         const known = coordinators.find(({ id }) => id === threadId);
-        const [prOpen, prDraft, prFailing, issuesOpen] = known?.metrics ?? [];
+        const [
+          prOpen,
+          prDraft,
+          prFailing,
+          issuesOpen,
+          closedPerDay,
+          drainDays,
+        ] = known?.metrics ?? [];
         const { mttr } = known ?? {};
         return {
           threadId,
@@ -185,7 +192,15 @@ export const shelfAnswers = {
           openQuestions: known?.openQuestions ?? 0,
           openThreads: 1,
           metrics: known
-            ? { prOpen, prDraft, prFailing, issuesOpen, mttr }
+            ? {
+                prOpen,
+                prDraft,
+                prFailing,
+                issuesOpen,
+                closedPerDay,
+                drainDays,
+                mttr,
+              }
             : null,
         };
       }),

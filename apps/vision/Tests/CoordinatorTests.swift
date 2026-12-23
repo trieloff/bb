@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import BBVision
@@ -22,15 +23,33 @@ struct CoordinatorTests {
     @Test func readsThePluginsAnswers() throws {
         let rows = try DecisionsAnswer.coordinators(Data(Self.answer.utf8))
         let first = try #require(rows["thr_a"])
-        #expect(first.metrics == .init(open: 3, draft: 1, failing: 2, issues: 90))
+        #expect(
+            first.metrics
+                == .init(
+                    open: 3, draft: 1, failing: 2, issues: 90, closedPerDay: 4, drainDays: 20))
         #expect(first.resolutionHours == [nil, 0.5, 30])
         #expect(first.load == 97)
         #expect(!first.isQuiet)
         #expect(
-            CoordinatorDetails(coordinator: first).counts.map(\.value) == [2, 3, 1, 2, 90])
+            CoordinatorFigures(coordinator: first).counts.map(\.value) == [2, 3, 1, 2, 90])
         #expect(rows["thr_b"]?.archivedWorkers == 7)
         #expect(rows["thr_b"]?.isQuiet == true)
         #expect(rows["thr_c"]?.difficulty == nil)
+    }
+
+    /// Wider than its row, it would push the title out of the list.
+    @Test func wrapsFiguresThatDoNotFit() {
+        let coordinator = Coordinator(
+            id: "c", headline: "Everything at once", openQuestions: 12, openThreads: 13,
+            metrics: .init(open: 60, draft: 10, failing: 19, issues: 630),
+            resolutionHours: [1, 2, 3])
+        let figures = UIHostingController(
+            rootView: CoordinatorFigures(coordinator: coordinator))
+        func size(_ width: CGFloat) -> CGSize {
+            figures.sizeThatFits(in: CGSize(width: width, height: 1000))
+        }
+        #expect(size(180).width <= 180)
+        #expect(size(180).height > size(600).height)
     }
 
     @Test func plotsSlowerWorkHigher() {

@@ -15,7 +15,11 @@ iPhone and iPad. Both share the rest.
 ## What's native everywhere
 
 - **Thread list**: a native list with the threads that need you, failed, run or
-  just finished on top, each with its pull request and what that waits for.
+  just finished on top, each with its pull request and what that waits for. Only
+  threads that need you or failed have a sign of their own.
+- **bb's other pages**: the page's own sidebar and rail of icons don't show. The
+  More menu has what's in them: Plugins, the pages of plugins in your order, and
+  Settings. Settings keep their list of sections.
 - **Menus**: long-press a thread for the web app's thread actions: open, copy
   link, share, read, pin, rename, archive (with undo) and delete. The page's own
   "…", long-press and dropdown menus open as system menus too, submenus
@@ -27,15 +31,16 @@ the server:
 
 - **Shelves**: the list has the plugin's sections: Pinned, with open questions
   on top, Coordinators, Next Action, Waiting, Snoozed and, for a day, Settled.
-  They group by project if the plugin's setting says so. Sections and projects
-  fold.
+  They group by project if the plugin's setting says so, each project under a
+  heading of its own. Sections and projects fold.
 - **Families**: the threads a thread started are under it. A folded family shows
   the most urgent state in it, and folds are the same on every device.
 - **Settle and snooze**: from a thread's menu, or on iPhone and iPad with a
   swipe, both with undo. Snoozing lasts longer each time a thread comes back with
   nothing new. Settling the open thread goes on to the next one.
 - **Coordinators** show the plugin's status line, open questions, pull requests,
-  issues and the time things take to resolve. Quiet ones are tucked away below.
+  issues and the time things take to resolve. Colour is for what needs
+  something: open questions and failing checks. Quiet ones are tucked away below.
   A thread's menu makes it a coordinator, or no longer one.
 - **Decisions**: the plugin's inbox opens from the top of the list, with
   what failed, agents' questions, decision cards, stalled turns and unread
@@ -59,12 +64,18 @@ Push notifications aren't supported: bb sends them to its official app only.
 
 - **Windows**: any thread opens in a window of its own, which visionOS brings
   back where you left it.
-- **Rows** in the list are sized for eyes, and Look to Scroll works in it.
-- **Agents**: a volume with an orb for each live thread. Tap one to open it.
+- Look to Scroll works in the list.
+- **Coordinators**: a tray with a tower for each coordinator's project, or for
+  each project on a bb without bb-decisions. A tower is a stack of its pull
+  requests: a green disc is open, a thin ring is a draft and a red square has
+  failing checks. Purple beads around it are the issues closed on an average
+  day, its base is wider the more issues are open, and the pegs on it are
+  threads, blue while they run. An orange question mark waits for your answer.
+  Tap a tower for its figures. The button in the main window's toolbar opens
+  and closes the tray.
 - **Ornament**: the window's controls sit under it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
   system's. The More menu turns it off and changes the text size.
-- **Dim surroundings** while you read or write.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -89,7 +100,8 @@ Settings → Mobile, or `bb connect machine-code`.
 - On iPad, a thread opens in a window of its own from its menu. The page's
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.
-- The list's Servers menu also has the text size and Reload.
+- The list's More menu has bb's other pages, the servers, the text size and
+  Reload.
 
 ### iPhone Duo
 
@@ -112,7 +124,7 @@ Device Hub folds it. Without a screen, `xcrun devicectl device appResize start
 | -------------------------------- | --------------------------------------------------------------- |
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
-| `bbvision://agents`              | the Agents volume, on Apple Vision Pro                          |
+| `bbvision://overview`            | the tray of coordinators, on Apple Vision Pro                   |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
 
 ## Buttons from plugins

@@ -154,6 +154,10 @@ final class SmokeTests: XCTestCase {
     private func openSection(_ name: String, showing title: String) -> XCUIElement {
         let header = app.staticTexts[name].firstMatch
         let row = thread(title)
+        // It may be above what's in view, too.
+        for _ in 0..<2 where !row.exists {
+            app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        }
         for _ in 0..<10 where !row.exists {
             if header.exists, header.isHittable, header.frame.maxY < app.frame.maxY - 90 {
                 header.tap()
@@ -254,19 +258,71 @@ final class SmokeTests: XCTestCase {
     }
 
     #if os(visionOS)
+    func testShowsAndHidesTheCoordinators() throws {
+        try launchConnected()
+        // The visionOS simulator can't tap in a volume, only read what's there.
+        let tower = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@ AND value CONTAINS %@", "Webshop", "2 open questions"))
+        app.switches["overview"].firstMatch.tap()
+        expect(tower.firstMatch, "The tray has no tower for the coordinator")
+        app.switches["overview"].firstMatch.tap()
+        XCTAssertTrue(
+            tower.firstMatch.waitForNonExistence(timeout: 10), "The tray is still in the room")
+    }
+
     func testLongPressInThePageOpensASystemMenu() throws {
         try launchConnected()
-        let item = app.webViews.descendants(matching: .any)["Plugins"].firstMatch
-        expect(item, "The page's rail is missing")
-        item.coordinate(withNormalizedOffset: .zero).press(forDuration: 1.2)
-        expect(menuItem("Hide from rail"), "The long press opened no system menu", within: 5)
+        listed("Add a dark mode toggle").tap()
+        expect(threadActions, "The thread didn't open")
+        let show = startingInPage("Show right panel")
+        if show.waitForExistence(timeout: 5) { tapCenter(show) }
+        let add = startingInPage("Open new tab")
+        expect(add, "The page's right panel didn't open", within: 5)
+        tapCenter(add)
+        let tab = inPage("New tab")
+        expect(tab, "The panel has no new tab", within: 5)
+        center(tab).press(forDuration: 1.2)
+        expect(menuItem("Close tab"), "The long press opened no system menu", within: 5)
         // Beside the menu: it closes here and in the page, which can be used again.
         app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
-        expect(item, "The page is still covered", within: 5)
-        item.coordinate(withNormalizedOffset: .zero).press(forDuration: 1.2)
-        expect(menuItem("Hide from rail"), "The menu doesn't open again", within: 5)
+        expect(tab, "The page is still covered", within: 5)
+        center(tab).press(forDuration: 1.2)
+        expect(menuItem("Close tab"), "The menu doesn't open again", within: 5)
+        menuItem("Close tab").tap()
+        XCTAssertTrue(tab.waitForNonExistence(timeout: 5), "Choosing an item didn't reach the page")
+    }
+
+    /// bb adds the shortcut of a button to its name.
+    private func startingInPage(_ name: String) -> XCUIElement {
+        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
     }
     #endif
+
+    /// The page's own sidebar never shows, so the app has what's only there.
+    func testOpensTheSettingsOfBB() throws {
+        try launchConnected()
+        expect(app.cells.firstMatch, "The native list didn't load")
+        let more = app.buttons["More"].firstMatch
+        expect(more, "The list has no menu")
+        more.tap()
+        expect(menuItem("Plugins"), "The page's places are missing", within: 5)
+        menuItem("Settings").tap()
+        let setting = app.webViews.staticTexts["Navigate to threads on creation"].firstMatch
+        expect(setting, "The settings didn't open")
+        XCTAssertFalse(inPage("Home").exists, "The page still has its rail")
+
+        let section = app.webViews.links["Keyboard"].firstMatch
+        if !section.waitForExistence(timeout: 2) {
+            app.buttons["Sections"].firstMatch.tap()
+            expect(section, "The settings' sections don't show", within: 5)
+            // They slide in.
+            sleep(1)
+        }
+        tapCenter(section)
+        // The first tap in a page is lost if it's on a link.
+        if !setting.waitForNonExistence(timeout: 3) { tapCenter(section) }
+        XCTAssertTrue(setting.waitForNonExistence(timeout: 5), "The section didn't open")
+    }
 
     func testPairsThroughBBConnect() throws {
         let connect = try address("BB_CONNECT")

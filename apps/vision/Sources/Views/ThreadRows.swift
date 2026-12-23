@@ -41,52 +41,52 @@ struct ListFolds: RawRepresentable, Equatable {
     var rawValue: String { changed.sorted().joined(separator: "\n") }
 }
 
+/// A thread as Mail lists a message: what it's called and when it last had
+/// news, and below, quieter, what else there is to know.
 struct ThreadRow: View {
     @Environment(AppModel.self) private var model
     let row: ThreadListRow
     let showsProject: Bool
     let onFold: () -> Void
-    let openInWindow: () -> Void
 
-    @ScaledMetric(relativeTo: .body) private var indent = 22.0
+    @ScaledMetric(relativeTo: .body) private var indent = 20.0
 
     private var thread: ThreadSummary { row.family.thread }
 
     var body: some View {
         let coordinator = model.board.decisions?.coordinators[thread.id]
-        HStack(spacing: 12) {
-            StateBadge(state: row.state)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(thread.title)
-                        .fontWeight(row.isUnread ? .semibold : .regular)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    date
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    title
+                    if let coordinator {
+                        Text(coordinator.headline ?? "No status yet")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    } else {
+                        caption
+                    }
                 }
-                if let coordinator {
-                    CoordinatorDetails(coordinator: coordinator)
-                } else {
-                    caption
+                if !row.family.members.isEmpty {
+                    FoldButton(count: row.family.members.count, isOpen: row.isOpen, action: onFold)
                 }
             }
-            if !row.family.members.isEmpty {
-                FoldButton(count: row.family.members.count, isOpen: row.isOpen, action: onFold)
-            }
-            #if os(visionOS)
-                Button(
-                    "Open in its own window", systemImage: "macwindow.badge.plus",
-                    action: openInWindow
-                )
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .buttonBorderShape(.circle)
-                .help("Open in its own window")
-            #endif
+            if let coordinator { CoordinatorFigures(coordinator: coordinator) }
         }
         .padding(.leading, Double(min(row.depth, 3)) * indent)
-        .frame(minHeight: ThreadSidebar.rowHeight)
-        .padding(.vertical, coordinator == nil ? 0 : 3)
+    }
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // Only what's up to the person has a sign.
+            if row.state == .needsYou || row.state == .failed { StateBadge(state: row.state) }
+            Text(thread.title)
+                .fontWeight(row.isUnread ? .semibold : .regular)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            date
+        }
     }
 
     // MARK: - When
@@ -112,7 +112,7 @@ struct ThreadRow: View {
     private struct DateStyle: ViewModifier {
         func body(content: Content) -> some View {
             content
-                .font(.caption)
+                .font(.subheadline)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
                 .fixedSize()
@@ -131,7 +131,7 @@ struct ThreadRow: View {
             HStack(spacing: 8) {
                 if !text.isEmpty {
                     Text(text)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
@@ -151,7 +151,8 @@ struct ThreadRow: View {
     }
 }
 
-/// Shows or folds the threads a thread started.
+/// Shows or folds the threads a thread started, as the arrow of a mailbox does
+/// for the ones inside.
 private struct FoldButton: View {
     let count: Int
     let isOpen: Bool
@@ -159,17 +160,17 @@ private struct FoldButton: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
-                Text(count, format: .number).monospacedDigit()
-                FoldChevron(isOpen: isOpen)
+            HStack(spacing: 6) {
+                Text(count, format: .number).monospacedDigit().foregroundStyle(.secondary)
+                Image(systemName: "chevron.right")
+                    .imageScale(.small)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.tint)
+                    .rotationEffect(.degrees(isOpen ? 90 : 0))
             }
-            .font(.caption.weight(.medium))
-            .padding(.horizontal, 8)
-            .frame(minHeight: 26)
-            .foregroundStyle(.secondary)
-            .background(.fill.tertiary, in: .capsule)
-            // As large as a finger needs it, without spreading the row.
-            .padding(.vertical, 9)
+            .font(.body)
+            // As large as a finger or a look needs it.
+            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -178,13 +179,58 @@ private struct FoldButton: View {
     }
 }
 
-private struct FoldChevron: View {
-    let isOpen: Bool
+/// A part of the list under a heading: a shelf, or a project on one.
+struct ListSection<Rows: View>: View {
+    enum Level {
+        case shelf
+        /// Only the name of a shelf, close above its projects.
+        case heading
+        case project
+    }
+
+    private let title: String
+    private let level: Level
+    private let folded: [ThreadShelves.Group]
+    /// Nil for one that doesn't fold.
+    private let isOpen: Binding<Bool>?
+    private let rows: Rows
+
+    init(
+        _ title: String, level: Level = .shelf, folded: [ThreadShelves.Group],
+        isOpen: Binding<Bool>?, @ViewBuilder rows: () -> Rows
+    ) {
+        self.title = title
+        self.level = level
+        self.folded = folded
+        self.isOpen = isOpen
+        self.rows = rows()
+    }
 
     var body: some View {
-        Image(systemName: "chevron.right")
-            .imageScale(.small)
-            .rotationEffect(.degrees(isOpen ? 90 : 0))
+        Group {
+            if let isOpen {
+                Section(isExpanded: isOpen) {
+                    rows
+                } header: {
+                    heading(isOpen: isOpen.wrappedValue)
+                }
+            } else {
+                Section { rows } header: { heading(isOpen: true) }
+            }
+        }
+        .listSectionSpacing(level == .heading ? .custom(0) : .compact)
+    }
+
+    private func heading(isOpen: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+                .font(level == .project ? .subheadline.weight(.medium) : .title3.weight(.semibold))
+                // A heading is secondary by itself, so a style would add to that.
+                .foregroundStyle(level == .project ? Color.secondary : Color.primary)
+                .lineLimit(1)
+            if !isOpen { FoldedCount(folded) }
+        }
+        .textCase(nil)
     }
 }
 
@@ -211,40 +257,12 @@ struct FoldedCount: View {
             }
             Text(total, format: .number)
         }
-        .font(.caption.weight(.medium))
+        .font(.subheadline)
         .monospacedDigit()
         .foregroundStyle(.secondary)
         .accessibilityElement()
         .accessibilityLabel(
             "\(total) thread\(total == 1 ? "" : "s")"
                 + (needing > 0 ? ", \(needing) for you" : ""))
-    }
-}
-
-/// The name of a project above its threads on a shelf, to fold them.
-struct ProjectHeader: View {
-    let group: ThreadShelves.Group
-    @Binding var isOpen: Bool
-
-    var body: some View {
-        Button {
-            withAnimation { isOpen.toggle() }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "folder").imageScale(.small)
-                Text(group.name ?? "").lineLimit(1)
-                FoldChevron(isOpen: isOpen).foregroundStyle(.tertiary)
-                Spacer(minLength: 0)
-                if !isOpen { FoldedCount([group]) }
-            }
-            .font(.subheadline.weight(.medium))
-            .foregroundStyle(.secondary)
-            .frame(minHeight: ThreadSidebar.rowHeight)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
-        .accessibilityIdentifier("project-\(group.id)")
     }
 }

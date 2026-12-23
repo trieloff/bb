@@ -2,12 +2,25 @@ import SwiftUI
 import WebKit
 
 #if os(iOS)
-    private typealias Holder = ComposerHost
+    typealias PageHolder = ComposerHost
 #else
     /// Holds the web view rather than being it: the shell outlives any one
     /// view of its page, and an old one going away mustn't take the page along.
-    private final class Holder: UIView {
+    final class PageHolder: UIView {
+        private var shell: WebShell?
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let shell else { return }
+            if window != nil {
+                hold(shell)
+            } else if shell.webView.superview === self {
+                shell.park()
+            }
+        }
+
         func hold(_ shell: WebShell) {
+            self.shell = shell
             let page = shell.webView
             guard page.superview !== self else { return }
             page.frame = bounds
@@ -17,15 +30,31 @@ import WebKit
     }
 #endif
 
-private struct ShellWebView: UIViewRepresentable {
+struct ShellWebView: UIViewRepresentable {
     let shell: WebShell
 
-    func makeUIView(context: Context) -> Holder { Holder() }
+    func makeUIView(context: Context) -> PageHolder { PageHolder() }
 
-    func updateUIView(_ view: Holder, context: Context) {
+    func updateUIView(_ view: PageHolder, context: Context) {
         view.hold(shell)
         shell.webView.isTopClear = context.environment.barsRunDownSide
     }
+}
+
+/// Holds a window's page while something else has its place.
+struct PageParking: UIViewRepresentable {
+    let shell: WebShell
+
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.alpha = 0
+        view.clipsToBounds = true
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) { shell.parking = view }
 }
 
 /// A window's page, or what keeps it from showing.

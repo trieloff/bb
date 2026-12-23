@@ -26,6 +26,8 @@ final class WebShell: NSObject {
     private(set) var pageColor: Color?
     /// The buttons the page would have in a bar.
     let toolbar = PageToolbar()
+    /// Where the page can go besides its threads.
+    let places = PagePlaces()
     /// The box the page has for writing.
     let composer = PageComposer()
     /// Whether the person looks at the thread's card.
@@ -37,6 +39,8 @@ final class WebShell: NSObject {
     @ObservationIgnored var onToggleList: (() -> Void)?
 
     @ObservationIgnored let webView: PageWebView
+    /// Where the page waits while no view shows it.
+    @ObservationIgnored weak var parking: UIView?
     @ObservationIgnored private let model: AppModel
     @ObservationIgnored private let session: ServerSession
     @ObservationIgnored private let voice = VoiceRecorder()
@@ -157,6 +161,17 @@ final class WebShell: NSObject {
         #endif
     }
 
+    /// Keeps the page in the window, unseen, once no view shows it. Outside of
+    /// one WebKit would cut off its microphone and sound, as in a voice call.
+    func park() {
+        guard let parking, parking.window != nil else { return }
+        let size = webView.bounds.size
+        webView.translatesAutoresizingMaskIntoConstraints = true
+        webView.autoresizingMask = []
+        parking.addSubview(webView)
+        webView.frame = CGRect(origin: .zero, size: size)
+    }
+
     // MARK: - Loading
 
     /// Opens the page, unless an earlier view of it already did.
@@ -190,6 +205,7 @@ final class WebShell: NSObject {
         pageNavigates = false
         voice.discard()
         toolbar.clear()
+        places.leave()
         composer.clear()
         webView.load(URLRequest(url: url))
     }
@@ -269,6 +285,7 @@ final class WebShell: NSObject {
             safeArea: .init(webView.safeAreaInsets), hasHaptics: PageHaptic.isSupported)
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
+            let places = Self.source("places"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -276,6 +293,7 @@ final class WebShell: NSObject {
         }
         var sources = [
             style.script, script, menus + "\ninstallMenus();", toolbar + "\ninstallToolbar();",
+            places + "\ninstallPlaces();",
         ]
         #if !os(visionOS)
             guard let composer = Self.source("composer") else { return }
@@ -372,6 +390,8 @@ final class WebShell: NSObject {
 
     func togglePanel() { tellToolbar("togglePanel") }
 
+    func toggleSections() { tell("__bbVisionPlaces", "toggleSections", []) }
+
     func scrollToTop() { tellToolbar("scrollToTop") }
 
     /// Opens the page's menu for its thread, with the app's own items below.
@@ -405,6 +425,8 @@ final class WebShell: NSObject {
             case .sidebar: onToggleList?()
             case .theme(let theme): self.theme = theme
             case .items, .level, .header: toolbar.receive(parsed)
+            case .places(let places): self.places.receive(places)
+            case .sections(let areOffered): places.hasSections = areOffered
             case .composer(let state): composer.receive(state)
             case .draft(let draft): composer.receive(draft)
             case .card:

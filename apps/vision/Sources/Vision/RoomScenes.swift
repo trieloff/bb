@@ -25,11 +25,13 @@ struct RoomScenes: Scene {
         }
 
         // Opened with one fixed value, so there's a single one.
-        WindowGroup("Agents", id: WindowID.agents, for: AgentsBoard.self) { _ in
-            AgentsVolume().environment(model)
+        WindowGroup("Overview", id: WindowID.overview, for: OverviewKey.self) { _ in
+            OverviewVolume().environment(model)
         }
         .windowStyle(.volumetric)
-        .defaultSize(AgentsVolume.size, in: .meters)
+        .defaultSize(OverviewVolume.size, in: .meters)
+        // As large as the main window's text, from any distance.
+        .defaultWorldScaling(.dynamic)
         .defaultWindowPlacement { _, context in
             if let main = context.windows.first(where: { $0.id == WindowID.main }) {
                 return WindowPlacement(.leading(main))
@@ -39,5 +41,5 @@ struct RoomScenes: Scene {
     }
 }
 
-/// The agents volume's identity as a window.
-enum AgentsBoard: String, Codable, Hashable { case all }
+/// The overview's identity as a window.
+enum OverviewKey: String, Codable, Hashable { case only }

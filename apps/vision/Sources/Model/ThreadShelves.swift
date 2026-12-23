@@ -92,6 +92,8 @@ struct ThreadShelves: Equatable, Sendable {
         let id: String
         let title: String
         let groups: [Group]
+
+        var isByProject: Bool { groups.contains { $0.name != nil } }
     }
 
     /// The families of one project, or all of a section's.

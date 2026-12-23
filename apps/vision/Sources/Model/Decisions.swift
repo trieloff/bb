@@ -92,10 +92,15 @@ enum DecisionsAnswer {
     static let plugin = "plugins/decisions/rpc"
     static let settings = "plugins/decisions/settings"
 
+    /// The time the plugin's thread statistics are about.
+    private static let statsDays = 14.0
+
     private struct Coordinators: Decodable {
         struct Row: Decodable {
             struct Metrics: Decodable {
                 let prOpen, prDraft, prFailing, issuesOpen: Int
+                let closedPerDay: Double?
+                let drainDays: Int?
                 let mttr: [Double?]?
             }
             struct Pulls: Decodable { let open, draft, merged, closed: Int }
@@ -123,12 +128,15 @@ enum DecisionsAnswer {
                 metrics: row.metrics.map {
                     .init(
                         open: $0.prOpen, draft: $0.prDraft, failing: $0.prFailing,
-                        issues: $0.issuesOpen)
+                        issues: $0.issuesOpen, closedPerDay: $0.closedPerDay ?? 0,
+                        drainDays: $0.drainDays)
                 },
                 archivedPulls: row.archivedPulls.map {
                     .init(open: $0.open, draft: $0.draft, merged: $0.merged, closed: $0.closed)
                 },
                 archivedWorkers: row.threadStats.flatMap { $0.scope == "workers" ? $0.resolved : nil },
+                threadsPerDay: row.metrics == nil
+                    ? row.threadStats.map { Double($0.resolved) / Self.statsDays } : nil,
                 resolutionHours: row.metrics?.mttr ?? row.threadStats?.mttr ?? [])
         }
         return Dictionary(rows.map { ($0.id, $0) }) { first, _ in first }

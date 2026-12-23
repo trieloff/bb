@@ -20,7 +20,7 @@ struct PullRequestBadge: View {
                 Text(status.label).readableForeground(status.tone.color)
             }
         }
-        .font(.caption)
+        .font(.subheadline)
         .lineLimit(1)
         .accessibilityElement()
         .accessibilityLabel(description)

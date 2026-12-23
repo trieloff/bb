@@ -18,6 +18,16 @@ final class ComposerHost: UIView {
         let left, width, height, top, bottom: NSLayoutConstraint
     }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let shell else { return }
+        if window != nil {
+            hold(shell)
+        } else if shell.webView.superview === self {
+            shell.park()
+        }
+    }
+
     func hold(_ shell: WebShell) {
         guard shell.webView.superview !== self else { return }
         self.shell = shell

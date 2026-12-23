@@ -17,6 +17,8 @@ final class AppModel {
     /// A pairing link waiting for the person to confirm it.
     var offeredPairing: ConnectPairing?
     var isShowingServers = false
+    /// Whether the overview stands in the room, on Apple Vision Pro.
+    var isOverviewOpen = false
 
     @ObservationIgnored private var sessions: [String: ServerSession] = [:]
     @ObservationIgnored private let defaults: UserDefaults
@@ -179,18 +181,18 @@ final class AppModel {
 
     enum Link: Equatable {
         case pair(ConnectPairing?)
-        case agents
+        case overview
         case thread(path: String)
         case page(path: String)
     }
 
-    /// Reads a `bbvision://` link: `pair?code=…`, `agents`, `window/` and a
+    /// Reads a `bbvision://` link: `pair?code=…`, `overview`, `window/` and a
     /// thread's path for a window of its own, or a page's path.
     static func link(_ url: URL) -> Link? {
         guard url.scheme == "bbvision", let host = url.host() else { return nil }
         switch host {
         case "pair": return .pair(ConnectPairing.parse(url.absoluteString))
-        case "agents": return .agents
+        case "overview": return .overview
         default: break
         }
         let query = url.query().map { "?\($0)" } ?? ""

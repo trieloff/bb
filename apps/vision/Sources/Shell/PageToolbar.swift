@@ -52,7 +52,7 @@ final class PageToolbar {
             levels[id] = level
         case .header(let header):
             self.header = header
-        case .sidebar, .theme, .composer, .draft, .card:
+        case .sidebar, .places, .sections, .theme, .composer, .draft, .card:
             break
         }
     }
