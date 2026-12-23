@@ -26,8 +26,9 @@ iPhone and iPad. Both share the rest.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. The page's box is still there underneath and keeps the
   draft, so mentions, commands, attachments, the model and voice input work as on
-  the web. Hold the send button for other ways to send. With a real keyboard,
-  Return sends, Shift-Return starts a line and bb's shortcuts work.
+  the web. What `@` and `/` find is in a list beside the box. Hold the send button
+  for other ways to send. With a real keyboard, Return sends, Shift-Return starts
+  a line and bb's shortcuts work.
 - **What agents ask**: a question, a command or edit to approve or a plan to
   review takes the message box's place until you answer it. Several questions
   are answered in one go.
@@ -310,6 +311,10 @@ page when they don't recognise it. When the web app changes, look here first.
   page's menus open in the right place, it moves the button behind each one. The
   page closes a menu whose button goes out of sight, so the button has to stay
   within the box.
+- The page's list for `@` and `/` stays in the page, unseen and laid out at full
+  height: it only makes the rows it has room for.
+  `Sources/Composer/SuggestionList.swift` shows them, above the box or below it
+  as the page would. One with fields or a dialog in it stays the page's.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.

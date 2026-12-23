@@ -8,6 +8,8 @@ import UIKit
 final class ComposerHost: UIView {
     private var shell: WebShell?
     private var box: UIView?
+    private var suggestions: UIView?
+    private var suggestionsPlace: SuggestionsPlace?
     private var pageBottom: NSLayoutConstraint?
     private var keyboardTop: NSLayoutConstraint?
     private var place: Place?
@@ -16,6 +18,10 @@ final class ComposerHost: UIView {
     /// stays put there while the page makes room for more lines or a keyboard.
     private struct Place {
         let left, width, height, top, bottom: NSLayoutConstraint
+    }
+
+    private struct SuggestionsPlace {
+        let above, below, height: NSLayoutConstraint
     }
 
     override func didMoveToWindow() {
@@ -32,9 +38,11 @@ final class ComposerHost: UIView {
     /// meant for them.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event), let shell else { return false }
-        if let box, !box.isHidden, box.isUserInteractionEnabled, box.frame.contains(point) {
-            return true
+        let isOurs = [box, suggestions].contains {
+            $0.map { !$0.isHidden && $0.isUserInteractionEnabled && $0.frame.contains(point) }
+                ?? false
         }
+        if isOurs { return true }
         return !shell.conversation.takes(point)
     }
 
@@ -83,6 +91,47 @@ final class ComposerHost: UIView {
         NSLayoutConstraint.activate([place.left, place.width, place.height, place.bottom])
         self.box = box
         self.place = place
+        addSuggestions(for: shell, beside: box)
+    }
+
+    private func addSuggestions(for shell: WebShell, beside box: UIView) {
+        let list = UIHostingConfiguration {
+            SuggestionList(composer: shell.composer).ignoresSafeArea()
+        }
+        .margins(.all, 0)
+        .makeContentView()
+        list.translatesAutoresizingMaskIntoConstraints = false
+        list.backgroundColor = .clear
+        list.isHidden = true
+        addSubview(list)
+        let height = list.heightAnchor.constraint(equalToConstant: 0)
+        height.priority = .defaultHigh
+        let place = SuggestionsPlace(
+            above: list.bottomAnchor.constraint(equalTo: box.topAnchor),
+            below: list.topAnchor.constraint(equalTo: box.bottomAnchor, constant: 8),
+            height: height)
+        NSLayoutConstraint.activate([
+            list.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            list.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            list.topAnchor.constraint(
+                greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
+            list.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -8),
+            place.above, height,
+        ])
+        suggestions = list
+        suggestionsPlace = place
+    }
+
+    private func placeSuggestions() {
+        guard let shell, let suggestions, let suggestionsPlace else { return }
+        let content = shell.phase == .ready ? shell.composer.suggestions : nil
+        suggestions.isHidden = content == nil
+        guard let content else { return }
+        suggestionsPlace.height.constant = shell.composer.suggestionsHeight
+        // Above the box itself, whatever stands on it.
+        suggestionsPlace.above.constant = shell.composer.lead - 8
+        (content.isBelow ? suggestionsPlace.above : suggestionsPlace.below).isActive = false
+        (content.isBelow ? suggestionsPlace.below : suggestionsPlace.above).isActive = true
     }
 
     /// UIKit calls this again when something it read of the shell changes.
@@ -90,6 +139,7 @@ final class ComposerHost: UIView {
         super.updateProperties()
         guard let shell, let box, let place else { return }
         keyboardTop?.isActive = shell.composer.isEditing
+        placeSuggestions()
         guard let state = shell.composer.state, shell.phase == .ready else {
             box.isHidden = true
             return

@@ -199,4 +199,29 @@ extension SmokeTests {
         choose("Hand off to new thread")
         expect(app.staticTexts["Handoff to new thread"].firstMatch, "It doesn't start", within: 5)
     }
+
+    func testTakesASuggestion() throws {
+        try launchConnected()
+        listed("Speed up the search index").tap()
+        expect(messageBox, "The message box doesn't show up")
+        startWriting()
+        let suggested = app.scrollViews["suggestions"].buttons
+        messageBox.typeText("@dark")
+        let thread = suggested.matching(
+            NSPredicate(format: "label BEGINSWITH 'Add a dark mode toggle'")
+        ).firstMatch
+        expect(thread, "No thread is suggested")
+        thread.tap()
+        let isTaken = expectation(
+            for: NSPredicate(format: "NOT value CONTAINS '@dark'"), evaluatedWith: messageBox)
+        wait(for: [isTaken], timeout: 5)
+
+        messageBox.typeText("/recipe-3")
+        let command = suggested.matching(
+            NSPredicate(format: "label BEGINSWITH 'recipe-30'")
+        ).firstMatch
+        expect(command, "No command is suggested", within: 5)
+        command.tap()
+        XCTAssertTrue(command.waitForNonExistence(timeout: 5), "The list stays")
+    }
 }

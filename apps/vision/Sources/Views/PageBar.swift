@@ -69,18 +69,21 @@ struct PageControls: ToolbarContent {
 
     private enum Control: Identifiable {
         case item(PageToolbar.Item)
-        case sections, panel(isOpen: Bool)
+        case sections, panel(isOpen: Bool), comingPanel
 
         var id: String {
             switch self {
             case .item(let item): item.id
             case .sections: "sections"
-            case .panel: "panel"
+            case .panel, .comingPanel: "panel"
             }
         }
     }
 
     private var controls: [Control] {
+        // Its place is taken from the start, or the others would move as someone
+        // reaches for them.
+        if shell.phase == .connecting || shell.phase == .loading { return [.comingPanel] }
         guard let header = shell.toolbar.header, shell.phase == .ready else { return [] }
         var controls: [Control] = []
         if header.isSimple, !barsRunDownSide { controls += header.items.map(Control.item) }
@@ -103,6 +106,8 @@ struct PageControls: ToolbarContent {
             Button(
                 isOpen ? "Hide right panel" : "Show right panel",
                 systemImage: "sidebar.trailing", action: shell.togglePanel)
+        case .comingPanel:
+            Button("Right panel", systemImage: "sidebar.trailing") {}.disabled(true)
         }
     }
 

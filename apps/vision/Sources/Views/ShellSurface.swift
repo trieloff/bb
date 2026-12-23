@@ -88,6 +88,7 @@ struct ShellSurface: View {
     /// aren't behind the page anyway.
     private var isInFront: Bool {
         ConversationLayer.isOnTop && shell.conversation.place?.covers.isEmpty == true
+            && shell.composer.suggestions == nil
     }
 
     @ViewBuilder

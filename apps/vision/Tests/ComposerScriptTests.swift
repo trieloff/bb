@@ -230,6 +230,54 @@ struct ComposerScriptTests {
         #expect(exit == "exit")
     }
 
+    @Test func handsOverWhatThePageSuggests() async throws {
+        let popup = """
+            <div data-promptbox-typeahead-menu class="bottom-full"><div><div><div>
+              <div><div><span><span>Threads</span><span role="status"></span></span>
+                <button type="button" aria-label="Close suggestions">x</button></div>
+                <div>
+                  <button type="button" class="hover:bg-state-hover" onmousedown="log.push('first')"><div>
+                    <svg data-icon="UserRound"></svg><span>Fix the build</span><span>Docs</span>
+                    <span><span>child <i>thread</i></span></span></div></button>
+                  <button type="button" class="bg-state-active" onmousedown="log.push('second')"><div>
+                    <svg data-icon="UserRound"></svg><span>Ship it</span></div></button>
+                </div></div>
+            </div></div></div></div><div data-promptbox-action-row>
+            """
+        let page = try await ScriptedPage(
+            Self.box.replacing("<div data-promptbox-action-row>", with: popup),
+            scripts: "toolbar", "composer")
+        let box = try #require(try await page.report(state) { $0?.suggestions != nil })
+        let suggestions = try #require(box.suggestions)
+        #expect(!suggestions.isBelow && !suggestions.isError && suggestions.note == nil)
+        #expect(suggestions.groups.map(\.title) == ["Threads"])
+        let items = suggestions.groups[0].items
+        #expect(items.map(\.title) == ["Fix the build", "Ship it"])
+        #expect(items.map(\.label) == ["Docs · child · thread", nil])
+        #expect(items.map(\.icon) == ["UserRound", "UserRound"])
+        #expect(suggestions.current == items[1])
+        #expect(
+            try await page.run(
+                """
+                __bbVisionComposer.suggest("\(items[0].id)");
+                var list = document.querySelector("[data-promptbox-typeahead-menu]");
+                result = [log.join(), getComputedStyle(list).opacity].join();
+                """) == "first,0")
+
+        try await page.run(
+            """
+            list.innerHTML = '<div><div><div class="text-destructive"><div>Failed to load</div></div></div></div>';
+            """)
+        let failed = try await page.report(state) { $0?.suggestions?.note != nil }
+        #expect(failed?.suggestions?.note == "Failed to load")
+        #expect(failed?.suggestions?.isError == true)
+
+        // One a plugin makes stays the page's.
+        try await page.run("list.setAttribute('role', 'dialog'); list.append('x')")
+        _ = try await page.report(state) { $0?.isSuggesting == true && $0?.suggestions == nil }
+        #expect(try await page.run("result = getComputedStyle(list).opacity") == "1")
+    }
+
     @Test func tellsWhatTheLineUnderTheBoxHas() async throws {
         let footer = """
             <style>.shy { max-height: 0; overflow: hidden }</style>

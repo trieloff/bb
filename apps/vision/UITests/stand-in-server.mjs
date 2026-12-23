@@ -27,6 +27,19 @@ const DEMO = {
   host: `127.0.0.1:${upstreamPort}`,
   "cf-connecting-ip": `stand-in-${port}-${Date.now()}`,
 };
+const commands = [
+  ...Array.from({ length: 30 }, (_, index) => ({
+    name: `recipe-${index + 1}`,
+    source: "skill",
+    description: `Bake the cake number ${index + 1}`,
+  })),
+  { name: "review", source: "command", description: "Review local changes" },
+].map((command) => ({
+  origin: "user",
+  argumentHint: null,
+  submitOnSelect: false,
+  ...command,
+}));
 const PAIRING_CODE = "ABCD-1234";
 const CREDENTIAL = "device-secret";
 const SESSION = "bbs=signed-in";
@@ -180,6 +193,10 @@ const server = http.createServer(async (request, response) => {
   }
   if (isApp && path === "/api/v1/plugins/decisions/settings") {
     answer(response, shelfSettings);
+    return;
+  }
+  if (/^\/api\/v1\/projects\/[^/]+\/commands$/.test(path)) {
+    answer(response, { commands });
     return;
   }
   if (isApp && path === "/api/v1/threads") {

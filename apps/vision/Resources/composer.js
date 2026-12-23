@@ -39,6 +39,8 @@ function installComposer() {
   var CHIP = "[data-promptbox-attachments]";
   var FOOTER = "[data-follow-up-composer-footer], [data-new-thread-footer]";
   var UNDER = "data-bb-vision-footer";
+  var SUGGESTIONS = "data-bb-vision-suggestions";
+  var CLOSE = "Close suggestions";
   var STRANGE =
     "input, textarea, select, iframe, [contenteditable=true]," +
     " [role=slider], [role=switch], [role=checkbox]";
@@ -347,6 +349,58 @@ function installComposer() {
       });
   };
 
+  var suggestionsOf = function (form) {
+    var popup = form && form.querySelector(POPUP);
+    if (!popup || popup.matches("[role=dialog]")) return null;
+    return popup.querySelector(STRANGE) ? null : popup;
+  };
+
+  var suggestedBy = function (part) {
+    return all(part, "button").filter(function (button) {
+      return labelOf(button) !== CLOSE;
+    });
+  };
+
+  var readSuggestion = function (row) {
+    var parts = Array.from(row.firstElementChild.children);
+    if (wordsOf(parts[0]).length === 0) parts.shift();
+    var says = describe(row, "other");
+    says.title = wordsOf(parts[0]).join(" ");
+    says.label =
+      parts
+        .slice(1)
+        .flatMap(function (part) {
+          return wordsOf(part);
+        })
+        .join(" · ") || null;
+    says.isOn = /(^|\s)bg-state-active(\s|$)/.test(row.className);
+    if (says.icon) says.picture = null;
+    return says;
+  };
+
+  var readSuggestions = function (form) {
+    var popup = suggestionsOf(form);
+    if (!popup) return null;
+    var groups = all(popup, "[role=status]")
+      .map(function (status) {
+        return status.parentElement.parentElement;
+      })
+      .filter(function (header) {
+        return suggestedBy(header.parentElement).length > 0;
+      });
+    return {
+      isBelow: popup.classList.contains("top-full"),
+      isError: popup.querySelector(".text-destructive") !== null,
+      note: groups.length ? null : wordsOf(popup, "button").join(" "),
+      groups: groups.map(function (header) {
+        return {
+          title: wordsOf(header, "button").join(" "),
+          items: suggestedBy(header.parentElement).map(readSuggestion),
+        };
+      }),
+    };
+  };
+
   var buttonsOf = function (form) {
     return all(form, "button").concat(all(footerOf(form), "button"));
   };
@@ -528,6 +582,7 @@ function installComposer() {
       isFocused: isFocused(editor),
       isLeft: isLeft,
       isSuggesting: form.querySelector(POPUP) !== null,
+      suggestions: readSuggestions(form),
       isLocked: !editor.isEditable,
       isDisabled: row.closest("[inert]") !== null,
       controls: controlsOf(form).map(function (control) {
@@ -566,7 +621,13 @@ function installComposer() {
       if (other !== footer) other.removeAttribute(UNDER);
     });
     silence(form, footer);
+    var suggestions = suggestionsOf(form);
+    all(document, "[" + SUGGESTIONS + "]").forEach(function (other) {
+      if (other !== suggestions) other.removeAttribute(SUGGESTIONS);
+    });
     if (!form) return;
+    if (suggestions && !suggestions.hasAttribute(SUGGESTIONS))
+      suggestions.setAttribute(SUGGESTIONS, "");
     if (footer && !footer.hasAttribute(UNDER)) footer.setAttribute(UNDER, "");
     if (!form.hasAttribute(NATIVE)) form.setAttribute(NATIVE, "");
     var wanted = height ? height + "px" : "";
@@ -1016,6 +1077,17 @@ function installComposer() {
         new MouseEvent("contextmenu", { bubbles: true, cancelable: true }),
       );
     },
+    suggest: function (id) {
+      var popup = suggestionsOf(find());
+      var row = suggestedBy(popup).find(function (button) {
+        return ids.get(button) === id;
+      });
+      if (row)
+        row.dispatchEvent(
+          new MouseEvent("mousedown", { bubbles: true, cancelable: true }),
+        );
+      lookSoon();
+    },
     key: function (key, modifiers) {
       if (!tracked || tracked.isDestroyed) return;
       if (key === "Escape") leftAt = performance.now();
@@ -1096,7 +1168,15 @@ function installComposer() {
     NATIVE +
     "])) " +
     WORK_CARDS +
-    " { display: none !important; }";
+    " { display: none !important; } [" +
+    SUGGESTIONS +
+    "] { position: fixed !important; inset: 0 auto auto 0 !important;" +
+    " width: 100%; height: 1px; overflow: hidden; opacity: 0 !important;" +
+    " pointer-events: none !important; } [" +
+    SUGGESTIONS +
+    "] > *, [" +
+    SUGGESTIONS +
+    "] > * > * { max-height: none !important; }";
   document.documentElement.appendChild(style);
 
   new MutationObserver(lookSoon).observe(document, {

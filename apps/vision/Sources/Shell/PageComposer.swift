@@ -35,6 +35,8 @@ final class PageComposer {
     private(set) var lead = 0.0
     /// How high the page is, for the box to leave most of it in view.
     var room = 800.0
+    /// How high the list of suggestions would like to be.
+    var suggestionsHeight = 0.0
     /// Where in the window the line with the thread's card is.
     var cardFrame = CGRect.zero
     /// The same for what tells of the thread's work.
@@ -131,6 +133,22 @@ final class PageComposer {
 
             var id: String { says.id }
         }
+        /// What could go where the cursor is, such as a file or a command.
+        struct Suggestions: Decodable, Equatable, Sendable {
+            struct Group: Decodable, Equatable, Sendable {
+                let title: String
+                let items: [Control]
+            }
+            /// Whether there is more room below the box than above it.
+            let isBelow: Bool
+            let isError: Bool
+            /// What the page says while it has nothing to suggest.
+            let note: String?
+            let groups: [Group]
+
+            /// The one the keyboard would take.
+            var current: Control? { groups.lazy.flatMap(\.items).first(where: \.isOn) }
+        }
         let frame: Frame
         let placeholder: String
         /// Whether the page shows one line, and only the most needed buttons.
@@ -144,6 +162,8 @@ final class PageComposer {
         let isLeft: Bool
         /// Whether the page suggests what could go where the cursor is.
         let isSuggesting: Bool
+        /// Nil as well if it does so in a way only the page can show.
+        let suggestions: Suggestions?
         let isLocked: Bool
         let isDisabled: Bool
         let controls: [Control]
@@ -300,6 +320,14 @@ final class PageComposer {
         lastKey = .now
         page?("key", [key, modifiers])
     }
+
+    /// What to suggest to whoever writes. The page does so for a draft it only kept, too.
+    var suggestions: State.Suggestions? {
+        guard isEditing, let state, !state.isCovered else { return nil }
+        return state.suggestions
+    }
+
+    func take(_ suggestion: Control) { page?("suggest", [suggestion.id]) }
 
     /// Has the page leave as much room as the app's box takes.
     func setHeight(_ height: Double) {
