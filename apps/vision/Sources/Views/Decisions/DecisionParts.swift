@@ -1,0 +1,190 @@
+import SwiftUI
+
+/// Places views in lines, like words. One too wide for a line gets all of it
+/// and wraps within.
+struct FlowLayout: Layout {
+    #if os(visionOS)
+        /// Eyes need more than fingers do between two things.
+        var spacing = 14.0
+    #else
+        var spacing = 8.0
+    #endif
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let frames = frames(subviews, width: proposal.width ?? .infinity)
+        return CGSize(
+            width: proposal.width ?? frames.map(\.maxX).max() ?? 0,
+            height: frames.map(\.maxY).max() ?? 0)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        for (view, frame) in zip(subviews, frames(subviews, width: bounds.width)) {
+            view.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                proposal: ProposedViewSize(frame.size))
+        }
+    }
+
+    private func frames(_ subviews: Subviews, width: Double) -> [CGRect] {
+        var frames: [CGRect] = []
+        var line = CGRect.zero
+        for view in subviews {
+            var size = view.sizeThatFits(.unspecified)
+            if size.width > width {
+                size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+            }
+            if line.maxX > 0, line.maxX + size.width > width {
+                line = CGRect(x: 0, y: line.maxY + spacing, width: 0, height: 0)
+            }
+            frames.append(CGRect(origin: CGPoint(x: line.maxX, y: line.minY), size: size))
+            line.size = CGSize(
+                width: line.width + size.width + spacing, height: max(line.height, size.height))
+        }
+        return frames
+    }
+}
+
+/// One of several answers. The one the agent recommends stands out.
+struct ChoiceButton: View {
+    let title: String
+    var isProminent = false
+    var isChosen = false
+    var isBusy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if isBusy {
+                    ProgressView().controlSize(.mini)
+                } else if isChosen {
+                    Image(systemName: "checkmark").imageScale(.small)
+                }
+                Text(title).multilineTextAlignment(.leading)
+            }
+            .font(.subheadline.weight(.medium))
+        }
+        .modifier(Style(isProminent: isProminent))
+        .buttonBorderShape(.roundedRectangle(radius: 16))
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+
+    private struct Style: ViewModifier {
+        let isProminent: Bool
+
+        func body(content: Content) -> some View {
+            if isProminent {
+                content.buttonStyle(.borderedProminent)
+                    #if os(visionOS)
+                        // The glass of the others is as light as the accent.
+                        .tint(.indigo)
+                    #endif
+            } else {
+                content.buttonStyle(.bordered)
+            }
+        }
+    }
+}
+
+/// What took the place of buttons that did their work.
+struct SettledLabel: View {
+    let title: String
+
+    init(_ title: String) { self.title = title }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: "checkmark").foregroundStyle(.green)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .labelIconToTitleSpacing(5)
+    }
+}
+
+/// Asks for an answer in the person's own words.
+struct ReplySheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let question: String
+    let send: (String) -> Void
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Your answer", text: $text, axis: .vertical)
+                        .lineLimit(3...12)
+                        .focused($isFocused)
+                        .accessibilityIdentifier("decision-reply")
+                } header: {
+                    Text(question)
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
+                        .textCase(nil)
+                        .padding(.bottom, 4)
+                }
+            }
+            .navigationTitle("Reply")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Send", systemImage: "arrow.up") {
+                        send(answer)
+                        dismiss()
+                    }
+                    .disabled(answer.isEmpty)
+                }
+            }
+        }
+        .onAppear { isFocused = true }
+        #if !os(visionOS)
+            .presentationDetents([.medium, .large])
+        #endif
+    }
+
+    private var answer: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+}
+
+extension DecisionInbox.Subject {
+    /// Where and since when, for under a title.
+    func caption(at time: Date) -> String {
+        let age =
+            time.timeIntervalSince(date) < 60
+            ? "now" : date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow))
+        return [projectName, age].compactMap { $0 }.joined(separator: " · ")
+    }
+}
+
+/// Why the server didn't do the last thing asked of it here.
+struct DecisionFailure: View {
+    let board: ThreadBoard
+    let threadID: String
+
+    var body: some View {
+        if let failure = board.decisionFailures[threadID] {
+            Label(failure, systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(.red)
+        }
+    }
+}
+
+extension View {
+    /// Buttons of a size for what the person points with: eyes, or a finger.
+    func sizesDecisions() -> some View {
+        #if os(visionOS)
+            controlSize(.large)
+        #else
+            self
+        #endif
+    }
+}

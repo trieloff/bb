@@ -40,6 +40,7 @@ struct ThreadWindow: View {
         ToolbarItemGroup(placement: .bottomOrnament) {
             Button("Back", systemImage: "chevron.backward") { shell.goBack() }
                 .disabled(!shell.canGoBack)
+            ThreadDecisionButton(shell: shell)
             Button("Show in the main window", systemImage: "sidebar.leading") {
                 model.activate(shell.profile.id)
                 model.requestedPath = shell.path

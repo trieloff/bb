@@ -5,7 +5,7 @@ import XCTest
 /// TEST_RUNNER_BB_CONNECT the same one at localhost, where it's a bb connect.
 @MainActor
 final class SmokeTests: XCTestCase {
-    private let app = XCUIApplication()
+    let app = XCUIApplication()
 
     override func setUp() async throws { continueAfterFailure = false }
 
@@ -22,13 +22,13 @@ final class SmokeTests: XCTestCase {
         return value
     }
 
-    private func expect(_ element: XCUIElement, _ message: String, within seconds: Double = 20) {
+    func expect(_ element: XCUIElement, _ message: String, within seconds: Double = 20) {
         guard !element.waitForExistence(timeout: seconds) else { return }
         XCTFail("\(message)\n\(app.debugDescription)")
     }
 
     /// Starts with the server already added.
-    private func launchConnected() throws {
+    func launchConnected() throws {
         let profile = """
             [{"id":"test","label":"Test","serverURL":"\(try address("BB_SERVER"))","mode":"direct"}]
             """
@@ -37,13 +37,13 @@ final class SmokeTests: XCTestCase {
         app.launch()
     }
 
-    private func thread(_ title: String) -> XCUIElement {
+    func thread(_ title: String) -> XCUIElement {
         app.cells.staticTexts[title].firstMatch
     }
 
     /// Scrolls the list down to a thread, which a small screen has below or
     /// behind the search field.
-    private func listed(_ title: String) -> XCUIElement {
+    func listed(_ title: String) -> XCUIElement {
         let row = thread(title)
         expect(thread("Migrate billing to the new API"), "The native list didn't load")
         var last = CGFloat.infinity
@@ -66,7 +66,7 @@ final class SmokeTests: XCTestCase {
 
     /// The button for a thread's menu: the app's own, or on Apple Vision Pro
     /// the page's, which WebKit reports as a pop-up button of its own kind.
-    private var threadActions: XCUIElement {
+    var threadActions: XCUIElement {
         #if os(visionOS)
             inPage("Thread actions")
         #else
@@ -372,7 +372,8 @@ final class SmokeTests: XCTestCase {
             app.buttons["Show in the main window"].firstMatch.tap()
             let isBack = expectation(
                 for: NSPredicate(format: "isHittable == true"), evaluatedWith: thread(title))
-            wait(for: [isBack], timeout: 10)
+            // Finding it takes a while as long as the closed page is asked too.
+            wait(for: [isBack], timeout: 30)
             // Not looked up in the page: the closed one's no longer answers.
             let row = app.cells.containing(.staticText, identifier: title).firstMatch
             XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")

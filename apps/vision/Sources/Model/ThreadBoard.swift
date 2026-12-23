@@ -10,14 +10,23 @@ final class ThreadBoard {
     private(set) var failure: String?
     /// Empty for a server without the Decisions plugin.
     private(set) var decisions = Decisions()
+    /// What waits for the person; nil for a server without the plugin.
+    private(set) var inbox: DecisionInbox?
+    /// The part of each thread's entry the server is working on.
+    private(set) var deciding: [String: String] = [:]
+    /// Why the server didn't do the last thing asked about a thread's entry.
+    private(set) var decisionFailures: [String: String] = [:]
 
-    @ObservationIgnored private var session: ServerSession?
+    @ObservationIgnored private(set) var session: ServerSession?
     @ObservationIgnored private var polling: Task<Void, Never>?
+    /// How many views show the list, and how many only what waits.
     @ObservationIgnored private var viewers = 0
+    @ObservationIgnored private var inboxViewers = 0
     @ObservationIgnored private var loading: Task<Void, Never>?
 
     /// When to ask the plugin again.
     @ObservationIgnored private var nextDecisions = ContinuousClock.now
+    @ObservationIgnored private var nextInbox = ContinuousClock.now
 
     private static let interval: Duration = .seconds(10)
     private static let decisionsInterval: Duration = .seconds(30)
@@ -41,38 +50,63 @@ final class ThreadBoard {
         projects = []
         decisions = Decisions()
         nextDecisions = .now
+        inbox = nil
+        nextInbox = .now
+        deciding = [:]
+        decisionFailures = [:]
         hasLoaded = false
         failure = nil
         actionFailure = nil
         clearUndo()
-        if viewers > 0 { Task { await refresh() } }
+        if viewers + inboxViewers > 0 { Task { await poll() } }
     }
 
-    /// Reads the list on a timer while `viewers` views show it.
+    /// Reads the list on a timer while views show it.
     func watch() async {
         viewers += 1
-        defer {
-            viewers -= 1
-            if viewers == 0 {
-                polling?.cancel()
-                polling = nil
-            }
-        }
+        await follow()
+        viewers -= 1
+        stopUnwatched()
+    }
+
+    /// Reads only what waits, for a view without the list.
+    func watchInbox() async {
+        inboxViewers += 1
+        await follow()
+        inboxViewers -= 1
+        stopUnwatched()
+    }
+
+    /// Lasts as long as the view's task.
+    private func follow() async {
         if polling == nil {
             polling = Task { [weak self] in
                 while !Task.isCancelled {
-                    await self?.refresh()
+                    await self?.poll()
                     try? await Task.sleep(for: Self.interval)
                 }
             }
+        } else if viewers == 1 {
+            // Lately only the inbox was read.
+            await refresh()
         }
-        // Lasts as long as the view's task.
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    private func stopUnwatched() {
+        guard viewers + inboxViewers == 0 else { return }
+        polling?.cancel()
+        polling = nil
+    }
+
+    private func poll() async {
+        if viewers > 0 { await refresh() } else { await refreshInbox() }
     }
 
     /// Reads everything again, the plugin included.
     func refreshAll() async {
         nextDecisions = .now
+        nextInbox = .now
         await refresh()
     }
 
@@ -93,10 +127,12 @@ final class ThreadBoard {
         guard session.state == .ready, session === self.session, !Task.isCancelled else { return }
         do {
             async let decisions = isDecisionsDue ? Self.decisions(session) : nil
+            async let inbox = isInboxDue ? Self.inbox(session) : nil
             let bootstrap = try await Self.fetch(session)
-            let answer = await decisions
+            let (answer, waiting) = await (decisions, inbox)
             guard session === self.session, !Task.isCancelled else { return }
             if let answer { receive(answer) }
+            if let waiting { receive(waiting) }
             projects = bootstrap.summaries
             hasLoaded = true
             failure = nil
@@ -110,6 +146,62 @@ final class ThreadBoard {
     // MARK: - The Decisions plugin
 
     private var isDecisionsDue: Bool { ContinuousClock.now >= nextDecisions }
+    private var isInboxDue: Bool { ContinuousClock.now >= nextInbox }
+
+    /// Reads only what waits, as when a page shows a new card.
+    func refreshInbox() async {
+        guard let session, isInboxDue else { return }
+        await session.prepare()
+        guard session.state == .ready else { return }
+        let answer = await Self.inbox(session)
+        guard session === self.session, !Task.isCancelled else { return }
+        receive(answer)
+    }
+
+    private func receive(_ answer: Result<DecisionInbox, any Error>) {
+        switch answer {
+        case .success(let inbox):
+            if inbox != self.inbox { self.inbox = inbox }
+        case .failure(let error):
+            // A server out of reach for a moment still has what waited.
+            guard (error as? RequestFailure)?.status == 404 || error is DecodingError else { return }
+            inbox = nil
+            nextInbox = .now + Self.decisionsPause
+        }
+    }
+
+    private static func inbox(_ session: ServerSession) async -> Result<DecisionInbox, any Error> {
+        do {
+            // The null asks for every project.
+            let input = ["projectId": String?.none]
+            let data = try await send(
+                Request(
+                    method: "POST", path: "\(DecisionsAnswer.plugin)/listDecisions",
+                    body: try JSONEncoder().encode(input)), session)
+            return .success(try DecisionsAnswer.inbox(data))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// Whether the server did it. If not, `decisionFailures` has the reason.
+    @discardableResult
+    func decide(_ call: DecisionCall) async -> Bool {
+        guard let session, deciding[call.threadID] == nil else { return false }
+        deciding[call.threadID] = call.part
+        decisionFailures[call.threadID] = nil
+        defer { deciding[call.threadID] = nil }
+        do {
+            let data = try await Self.send(call.request, session)
+            decisionFailures[call.threadID] = DecisionsAnswer.refusal(data)
+        } catch {
+            decisionFailures[call.threadID] = error.localizedDescription
+        }
+        // Its coordinator counts the questions left, and a snoozed one moves.
+        nextDecisions = .now
+        if viewers > 0 { await reload() } else { await refreshInbox() }
+        return decisionFailures[call.threadID] == nil
+    }
 
     private func receive(_ answer: Result<Decisions, any Error>) {
         switch answer {
@@ -251,6 +343,7 @@ final class ThreadBoard {
     struct Request: Equatable, Sendable {
         let method: String
         let path: String
+        var query: [URLQueryItem] = []
         var body: Data?
     }
 
@@ -291,10 +384,10 @@ final class ThreadBoard {
             .value
     }
 
-    private static func send(_ call: Request, _ session: ServerSession) async throws -> Data {
+    static func send(_ call: Request, _ session: ServerSession) async throws -> Data {
         await session.prepare()
-        var request = URLRequest(
-            url: session.profile.serverURL.appending(path: "api/v1/\(call.path)"))
+        let url = session.profile.serverURL.appending(path: "api/v1/\(call.path)")
+        var request = URLRequest(url: call.query.isEmpty ? url : url.appending(queryItems: call.query))
         request.httpMethod = call.method
         request.httpBody = call.body
         request.httpShouldHandleCookies = false

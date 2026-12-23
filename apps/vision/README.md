@@ -26,6 +26,14 @@ iPhone and iPad. Both share the rest.
   the plugin's status line, open questions, pull requests, issues and the time
   things take to resolve. Quiet ones are tucked away below, and so are snoozed
   threads.
+- **Decisions**: the same plugin's inbox opens from the top of the list, with
+  what failed, agents' questions, decision cards, stalled turns and unread
+  answers. Answer with a tap or in your own words, run next steps, tick off or
+  hand back loose ends, and look at pictures up close. Swipe or long-press an
+  entry to snooze it or mark it read.
+- **A thread's card** shows with its page: in a line above the message box on
+  iPhone and iPad, and behind a button of the ornament on Apple Vision Pro. The
+  page then hides its own.
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
 - Voice input, sharing, downloads and pairing codes from the clipboard use the
@@ -136,7 +144,8 @@ open BBVision.xcodeproj
 
 Run the unit tests with the `BBVision` scheme. The UI tests tap through the app
 and are skipped without a server. `UITests/stand-in-server.mjs` adds what they
-need to `apps/demo-server`: live threads, thread changes and a bb connect.
+need to `apps/demo-server`: live threads, thread changes, decisions and a bb
+connect.
 Start it anew for each run, since it keeps the changes.
 
 ```sh

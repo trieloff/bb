@@ -1,0 +1,180 @@
+const MINUTE = 60_000;
+const project = { projectId: "proj_demo00000001", projectName: "demo-app" };
+
+const about = (threadId, title, minutes, fields) => ({
+  threadId,
+  ...project,
+  title,
+  at: Date.now() - minutes * MINUTE,
+  ...fields,
+});
+
+const inbox = {
+  failed: [
+    about("thr_live_2", "Upgrade the iOS build", 12, {
+      detail: "The provider ended the turn: usage limit reached.",
+      archived: false,
+      parentTitle: "Release Agent",
+    }),
+  ],
+  questions: [
+    about("thr_live_1", "Review the release notes", 3, {
+      interactionId: "int_1",
+      via: "resolve",
+      questions: [
+        {
+          id: "tone",
+          prompt: "Should the notes name the people who reported the bugs?",
+          multiSelect: false,
+          allowFreeText: true,
+          options: [
+            { value: "yes", label: "Yes, by handle (Recommended)" },
+            { value: "no", label: "No names" },
+          ],
+        },
+      ],
+    }),
+    about("thr_live_0", "Migrate billing to the new API", 9, {
+      interactionId: "int_2",
+      via: "respond",
+      questions: [
+        {
+          id: "plans",
+          prompt: "Which plans move first?",
+          multiSelect: true,
+          allowFreeText: false,
+          options: [
+            { value: "free", label: "Free" },
+            { value: "team", label: "Team" },
+            { value: "business", label: "Business" },
+          ],
+        },
+        {
+          id: "when",
+          prompt: "When may it start?",
+          multiSelect: false,
+          allowFreeText: true,
+          options: [
+            { value: "now", label: "Right away" },
+            { value: "weekend", label: "At the weekend" },
+          ],
+        },
+      ],
+    }),
+  ],
+  approvals: [],
+  cards: [
+    about("thr_demo00000001", "Add a dark mode toggle", 25, {
+      summary: "The toggle works in all browsers. Two choices are left.",
+      items: [
+        {
+          id: "q1",
+          kind: "question",
+          text: "Which colour should the new icon have?",
+          options: ["Teal", "Blue", "Pink"],
+          recommended: "Teal",
+          images: ["teal.png", "blue.png", "pink.png"],
+          state: "open",
+        },
+        {
+          id: "q2",
+          kind: "question",
+          text: "Should the toggle follow the system until someone changes it?",
+          options: ["Follow the system", "Start light"],
+          recommended: "Follow the system",
+          state: "open",
+        },
+        {
+          id: "n1",
+          kind: "next",
+          text: "Merge the pull request and deploy it to staging",
+          state: "open",
+        },
+        {
+          id: "l1",
+          kind: "loose",
+          text: "Check the contrast of the chart labels by eye",
+          state: "open",
+        },
+      ],
+    }),
+    about("thr_coordinator_0", "Webshop Coordinator", 48, {
+      summary: "The triage plan for the open issues needs two answers.",
+      items: [
+        {
+          id: "q1",
+          kind: "question",
+          text: "Close the issues nobody answered for a year?",
+          options: ["Close them", "Ask once more first", "Leave them"],
+          recommended: "Ask once more first",
+          state: "open",
+        },
+        {
+          id: "l1",
+          kind: "loose",
+          text: "Two reports have no steps to reproduce",
+          state: "open",
+        },
+      ],
+    }),
+  ],
+  stalled: [
+    about("thr_live_4", "Profile the slow dashboard", 95, {
+      excerpt: "I'm recording a trace of the first load now.",
+    }),
+  ],
+  unread: [
+    about("thr_live_3", "Write onboarding docs", 140, {
+      excerpt:
+        "The guide covers signing up, inviting a team and the first project. The screenshots show the old sidebar, so they need another round.",
+    }),
+  ],
+  fyi: [{ threadId: "thr_demo00000003", title: "Speed up the search index" }],
+};
+
+const LISTS = Object.keys(inbox);
+const drop = (threadId, lists = LISTS) => {
+  for (const list of lists)
+    inbox[list] = inbox[list].filter((entry) => entry.threadId !== threadId);
+  return { ok: true };
+};
+
+const OUTCOMES = {
+  answer: "answered",
+  run: "sent",
+  handBack: "handedBack",
+  done: "done",
+  reopen: "open",
+};
+
+export const decisionAnswers = {
+  listDecisions: () => ({
+    ...inbox,
+    idleMinutes: 60,
+    generatedAt: Date.now(),
+  }),
+  actOnCard({ threadId, itemId, action, answer }) {
+    const card = inbox.cards.find((entry) => entry.threadId === threadId);
+    const item = card?.items.find((entry) => entry.id === itemId);
+    if (!item) return { ok: false, reason: "This card is gone." };
+    item.state = OUTCOMES[action];
+    if (answer) item.answer = answer;
+    return { ok: true };
+  },
+  clearCard: ({ threadId }) => drop(threadId, ["cards"]),
+  answerInteraction: ({ threadId }) => drop(threadId, ["questions"]),
+  dismissFailure: ({ threadId }) => drop(threadId, ["failed"]),
+  retryThread: () => ({ ok: false, reason: "The usage limit still holds." }),
+  continueThread: ({ threadId }) => drop(threadId, ["stalled"]),
+  markThreadsRead({ threadIds }) {
+    for (const id of threadIds) drop(id, ["unread", "stalled", "fyi"]);
+    return { ok: true };
+  },
+  quickSnooze({ threadId }) {
+    drop(threadId);
+    return { snoozedUntil: Date.now() + 1440 * MINUTE };
+  },
+};
+
+export const decisionImage = (index) =>
+  `/icon-192-${["teal", "blue", "pink"][index]}.png`;

@@ -77,10 +77,10 @@ struct PageBar: ViewModifier {
     }
 }
 
-/// Lays the page out for an iPhone Duo standing like a laptop: the page keeps
-/// to the upright half, and the flat one holds what's for touching. That is
+/// Lays a page out for an iPhone Duo standing like a laptop: it keeps to the
+/// upright half, and the flat one holds what's for touching. That is
 /// also where the keyboard opens, so writing leaves the conversation in view.
-private struct DeskLayout<Page: View, Desk: View>: View {
+struct DeskLayout<Page: View, Desk: View>: View {
     @ViewBuilder let page: Page
     @ViewBuilder let desk: Desk
 

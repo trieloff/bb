@@ -43,6 +43,7 @@ function installComposer() {
   var known = "";
   var isApplying = false;
   var height = 0;
+  var lead = 0;
   var aimed = null;
   var missing = null;
   var silenced = [];
@@ -318,7 +319,7 @@ function installComposer() {
       ? sided.getAttribute("data-side") === "top"
       : box.top >= window.innerHeight - box.bottom;
     var across = aimed.x - (rect.left + rect.width / 2);
-    var down = isAbove ? box.top - rect.top : box.bottom - rect.bottom;
+    var down = isAbove ? box.top + lead - rect.top : box.bottom - rect.bottom;
     if (Math.abs(across) + Math.abs(down) < 1 || aimed.count >= MOST_AIMS)
       return;
     aimed.count += 1;
@@ -762,8 +763,9 @@ function installComposer() {
   };
 
   window.__bbVisionComposer = {
-    setHeight: function (value) {
+    setHeight: function (value, above) {
       height = Math.round(value * 2) / 2;
+      lead = above || 0;
       look();
       lookClosely();
     },

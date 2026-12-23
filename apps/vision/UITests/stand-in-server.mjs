@@ -1,5 +1,6 @@
 import http from "node:http";
 import net from "node:net";
+import { decisionAnswers, decisionImage } from "./stand-in-decisions.mjs";
 
 const [port, upstreamPort] = process.argv.slice(2).map(Number);
 if (!port || !upstreamPort) {
@@ -49,6 +50,7 @@ const coordinators = [
 ].map((thread, index) => ({ id: `thr_coordinator_${index}`, ...thread }));
 
 const pluginAnswers = {
+  ...decisionAnswers,
   listCoordinators: () => ({
     coordinators: coordinators.map(
       ({ id, headline, openQuestions, metrics, mttr }) => {
@@ -224,8 +226,14 @@ const server = http.createServer(async (request, response) => {
   const [path] = request.url.split("?");
   const rpc = /^\/api\/v1\/plugins\/decisions\/rpc\/(\w+)$/.exec(path);
   if (isApp && rpc && pluginAnswers[rpc[1]]) {
-    answer(response, { ok: true, result: pluginAnswers[rpc[1]]() });
+    const body = await read(request);
+    const result = pluginAnswers[rpc[1]](body ? JSON.parse(body) : {});
+    answer(response, { ok: true, result });
     return;
+  }
+  if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
+    const { searchParams } = new URL(request.url, "http://localhost");
+    request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
   if (isApp && thread) {

@@ -1,33 +1,69 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// The app's message box, and the card of the thread's agent on top of it.
+struct ComposerArea: View {
+    nonisolated private static let space = "composer"
+    let shell: WebShell
+
+    private var composer: PageComposer { shell.composer }
+
+    var body: some View {
+        if let state = composer.state {
+            GlassEffectContainer(spacing: 0) {
+                VStack(spacing: 8) {
+                    if let card = shell.card, card.isOpen, !isCrowded(state) {
+                        DecisionBar(card: card) {
+                            composer.requestFocus(false)
+                            shell.isShowingCard = true
+                        }
+                        .modifier(ThreadDecisionAnchor(shell: shell))
+                    }
+                    ComposerBox(composer: composer, state: state)
+                        .onGeometryChange(for: Double.self) {
+                            $0.frame(in: .named(Self.space)).minY
+                        } action: {
+                            composer.setLead($0)
+                        }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .coordinateSpace(.named(Self.space))
+            .onGeometryChange(for: Double.self) { $0.size.height } action: {
+                composer.setHeight($0)
+            }
+        }
+    }
+
+    /// On a phone what is being written needs the room above the keyboard.
+    private func isCrowded(_ state: PageComposer.State) -> Bool {
+        composer.isEditing && state.isCompact
+    }
+}
+
 /// The app's own message box. While it's idle on a narrow page it's a single
 /// line; writing, or a wider page, opens it up to show the page's other buttons.
 struct ComposerBox: View {
     @ScaledMetric(relativeTo: .body) private var side = 36.0
     let composer: PageComposer
+    let state: PageComposer.State
 
     var body: some View {
-        if let state = composer.state {
-            content(state)
-                .fixedSize(horizontal: false, vertical: true)
-                .opacity(state.voice == nil ? 1 : 0)
-                .accessibilityHidden(state.voice != nil)
-                .overlay {
-                    if let voice = state.voice {
-                        RecordingBar(composer: composer, voice: voice, side: side)
-                    }
+        content(state)
+            .fixedSize(horizontal: false, vertical: true)
+            .opacity(state.voice == nil ? 1 : 0)
+            .accessibilityHidden(state.voice != nil)
+            .overlay {
+                if let voice = state.voice {
+                    RecordingBar(composer: composer, voice: voice, side: side)
                 }
-                .glassEffect(.regular, in: .rect(cornerRadius: isOpen(state) ? 26 : 25))
-                .onGeometryChange(for: Double.self) { $0.size.height } action: {
-                    composer.setHeight($0)
-                }
-                .onDrop(of: [.image, .pdf, .fileURL], isTargeted: nil) { providers in
-                    composer.attach(providers)
-                    return true
-                }
-                .disabled(state.isDisabled)
-        }
+            }
+            .glassEffect(.regular, in: .rect(cornerRadius: isOpen(state) ? 26 : 25))
+            .onDrop(of: [.image, .pdf, .fileURL], isTargeted: nil) { providers in
+                composer.attach(providers)
+                return true
+            }
+            .disabled(state.isDisabled)
     }
 
     private func isOpen(_ state: PageComposer.State) -> Bool {

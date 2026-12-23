@@ -24,10 +24,14 @@ final class PageComposer {
     private(set) var focusRequest = FocusRequest(isFocused: false, count: 0)
     /// Whether what's written now has anything to send.
     private(set) var hasText = false
-    /// How high the app's box is.
+    /// How high the app's box is, with what stands on it.
     private(set) var height = 0.0
+    /// How much of that isn't the box.
+    private(set) var lead = 0.0
     /// How high the page is, for the box to leave most of it in view.
     var room = 800.0
+    /// Where in the window the line with the thread's card is.
+    var cardFrame = CGRect.zero
 
     /// Calls a function of composer.js.
     @ObservationIgnored var page: ((_ function: String, _ arguments: [Any]) -> Void)?
@@ -271,8 +275,15 @@ final class PageComposer {
         sendHeight()
     }
 
+    /// The page's menus open above the box, not above what stands on it.
+    func setLead(_ lead: Double) {
+        guard abs(lead - self.lead) >= 0.5 else { return }
+        self.lead = lead
+        sendHeight()
+    }
+
     /// A page that has just loaded doesn't know it yet.
-    func sendHeight() { page?("setHeight", [height]) }
+    func sendHeight() { page?("setHeight", [height, lead]) }
 
     static func hasText(_ parts: [Part]) -> Bool {
         parts.contains {

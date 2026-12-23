@@ -39,13 +39,13 @@ final class ComposerHost: UIView {
             page.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
             pageBottom,
         ])
-        addBox(for: shell.composer, over: page)
+        addBox(for: shell, over: page)
         setNeedsUpdateProperties()
     }
 
-    private func addBox(for composer: PageComposer, over page: UIView) {
+    private func addBox(for shell: WebShell, over page: UIView) {
         // Its place is the page's to say, whatever the screen's edges take.
-        let box = UIHostingConfiguration { ComposerBox(composer: composer).ignoresSafeArea() }
+        let box = UIHostingConfiguration { ComposerArea(shell: shell).ignoresSafeArea() }
             .margins(.all, 0)
             .makeContentView()
         box.translatesAutoresizingMaskIntoConstraints = false

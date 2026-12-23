@@ -22,9 +22,19 @@ struct ThreadSidebar: View {
         static let rowHeight: CGFloat = 36
     #endif
 
+    /// What the selection is while the inbox shows and not a thread.
+    static let inbox = "inbox"
+
     var body: some View {
         let shelves = shelves
         List(selection: $selection) {
+            if let inbox = model.board.inbox, search.isEmpty {
+                Label("Decisions", systemImage: "checklist")
+                    .badge(inbox.count)
+                    .frame(minHeight: Self.rowHeight)
+                    .tag(Self.inbox)
+                    .accessibilityIdentifier("decisions")
+            }
             if !shelves.now.isEmpty {
                 Section("Now") { rows(shelves.now) }
             }

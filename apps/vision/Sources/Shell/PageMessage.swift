@@ -10,6 +10,8 @@ enum PageMessage: Equatable {
     case draft(PageComposer.Draft)
     /// The theme chosen in bb's settings; nil follows the system.
     case theme(ColorScheme?)
+    /// What the Decisions plugin shows of the thread's card changed.
+    case card
 
     init?(json: String) {
         guard
@@ -19,6 +21,8 @@ enum PageMessage: Equatable {
         switch message["type"] as? String {
         case "sidebar":
             self = .sidebar
+        case "card":
+            self = .card
         case "items":
             guard let items = Self.decode([PageToolbar.Item].self, message["items"]) else {
                 return nil

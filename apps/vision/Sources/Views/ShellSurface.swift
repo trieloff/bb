@@ -44,7 +44,12 @@ struct ShellSurface: View {
                 .accessibilityHidden(shell.phase != .ready)
             status
         }
+        #if !os(visionOS)
+            .background { ThreadDecisionPlace(shell: shell) }
+        #endif
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
+        .task { await model.board.watchInbox() }
+        .onChange(of: shell.takesCards) { shell.applyBar() }
         .onChange(of: usesGlass) { apply() }
         .onChange(of: textScale) { apply() }
         .onChange(of: model.profiles) { shell.sendServers() }

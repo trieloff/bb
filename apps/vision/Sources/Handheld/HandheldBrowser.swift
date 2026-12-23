@@ -12,9 +12,14 @@ struct Browser: View {
     @State private var fold: Fold?
     /// The columns to bring back once the device is flat again.
     @State private var flatColumns: NavigationSplitViewVisibility?
+    /// Whether the inbox has the page's place, and the page opens from there.
+    @State private var showsInbox = false
+    @State private var opened: [ThreadReference] = []
+    /// While the page goes back to the inbox.
+    @State private var isReturning = false
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
+        NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: column) {
             ThreadSidebar(selection: selection)
                 .navigationTitle(model.activeProfile?.label ?? "bb")
                 .modifier(ListControls(shell: shell, onCompose: composeFromList))
@@ -22,8 +27,14 @@ struct Browser: View {
                 .toolbar(removing: fold?.direction == .across ? .sidebarToggle : nil)
         } detail: {
             if let shell {
-                PagePane(
-                    shell: shell, selection: selection, isCompact: isCompact, onCompose: compose)
+                if showsInbox {
+                    NavigationStack(path: inboxPath) {
+                        inbox(shell)
+                            .navigationDestination(for: ThreadReference.self) { _ in page(shell) }
+                    }
+                } else {
+                    page(shell)
+                }
             }
         }
         .navigationSplitViewStyle(.balanced)
@@ -37,20 +48,63 @@ struct Browser: View {
         // The page loads before anyone gets to it.
         .task(id: shell.map(ObjectIdentifier.init)) { await shell?.startOnce() }
         .onChange(of: model.requestedPath) { _, path in
-            if path != nil, path != "/" { compactColumn = .detail }
+            guard let path else { return }
+            showsInbox = false
+            if path != "/" { compactColumn = .detail }
         }
+        .onChange(of: model.activeProfileID) { showsInbox = false }
     }
 
     private var isCompact: Bool { sizeClass == .compact }
+
+    /// With one column, the system takes going back from the page to the inbox
+    /// for going back to the threads as well.
+    private var column: Binding<NavigationSplitViewColumn> {
+        Binding { compactColumn } set: { next in
+            if next == .sidebar, showsInbox, isReturning || !opened.isEmpty { return }
+            compactColumn = next
+        }
+    }
+
+    private var inboxPath: Binding<[ThreadReference]> {
+        Binding { opened } set: { next in
+            if next.count < opened.count {
+                isReturning = true
+                Task { isReturning = false }
+            }
+            opened = next
+        }
+    }
+
+    private func page(_ shell: WebShell) -> some View {
+        PagePane(shell: shell, selection: selection, isCompact: isCompact, onCompose: compose)
+    }
+
+    private func inbox(_ shell: WebShell) -> some View {
+        DeskLayout {
+            DecisionInboxView { subject in
+                let thread = ThreadReference(
+                    profileID: shell.profile.id, threadID: subject.id, projectID: subject.projectID)
+                shell.open(thread.path)
+                opened = [thread]
+            }
+        } desk: {
+            ThreadSidebar(selection: selection, isDesk: true)
+        }
+        .navigationBarTitleDisplayMode(.inline)
+    }
 
     /// With one column, nothing is selected while the list shows, so tapping
     /// the thread left a moment ago goes back to it.
     private var selection: Binding<String?> {
         Binding {
-            isCompact && compactColumn == .sidebar ? nil : shell?.thread?.threadID
+            if isCompact, compactColumn == .sidebar { return nil }
+            return showsInbox ? ThreadSidebar.inbox : shell?.thread?.threadID
         } set: { id in
             guard let id else { return }
-            shell?.open(threadID: id)
+            opened = []
+            showsInbox = id == ThreadSidebar.inbox
+            if !showsInbox { shell?.open(threadID: id) }
             compactColumn = .detail
         }
     }
@@ -60,6 +114,7 @@ struct Browser: View {
     }
 
     private func compose() {
+        showsInbox = false
         shell?.open("/")
         compactColumn = .detail
     }

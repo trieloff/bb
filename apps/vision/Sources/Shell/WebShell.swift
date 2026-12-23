@@ -28,6 +28,8 @@ final class WebShell: NSObject {
     let toolbar = PageToolbar()
     /// The box the page has for writing.
     let composer = PageComposer()
+    /// Whether the person looks at the thread's card.
+    var isShowingCard = false
 
     /// Opens a thread the page wants in a window of its own.
     @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?
@@ -136,6 +138,24 @@ final class WebShell: NSObject {
     }
 
     var thread: ThreadReference? { ThreadReference(profileID: profile.id, path: path) }
+
+    /// What the thread's agent put before the person.
+    var card: DecisionInbox.Card? {
+        guard takesCards, let thread else { return nil }
+        return model.board.inbox?.card(of: thread.threadID)
+    }
+
+    /// Whether the app shows the thread's card in the page's place. The board
+    /// only has those of the active server.
+    var takesCards: Bool {
+        guard profile.id == model.activeProfileID, model.board.inbox != nil else { return false }
+        #if os(visionOS)
+            return true
+        #else
+            // It shows with the message box, so the page keeps both or neither.
+            return composer.state != nil
+        #endif
+    }
 
     // MARK: - Loading
 
@@ -326,7 +346,7 @@ final class WebShell: NSObject {
     }
 
     /// The parts of the page's header that a bar can show in its place.
-    enum BarPart: String { case list, panel, menu, header }
+    enum BarPart: String { case list, panel, menu, header, card }
 
     func take(_ parts: [BarPart]) {
         guard parts != barParts else { return }
@@ -334,9 +354,9 @@ final class WebShell: NSObject {
         applyBar()
     }
 
-    private func applyBar() {
-        let parts = barParts.map(\.rawValue)
-        tellToolbar("take", [parts])
+    func applyBar() {
+        let parts = barParts + (takesCards ? [.card] : [])
+        tellToolbar("take", [parts.map(\.rawValue)])
     }
 
     /// Runs what a plugin offered, or one of the choices in its menu.
@@ -387,6 +407,9 @@ final class WebShell: NSObject {
             case .items, .level, .header: toolbar.receive(parsed)
             case .composer(let state): composer.receive(state)
             case .draft(let draft): composer.receive(draft)
+            case .card:
+                guard profile.id == model.activeProfileID else { break }
+                Task { await model.board.refreshInbox() }
             }
             return
         }

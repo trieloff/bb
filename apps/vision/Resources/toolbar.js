@@ -7,6 +7,9 @@ function installToolbar() {
   var LIST = '[data-sidebar="trigger"]';
   var MENU = 'button[aria-label="Thread actions"]';
   var CONTROL = "button, a[href]";
+  var CONTEXT = '[aria-label="Thread context before sending"]';
+  var CARD = '[role=group][aria-label="Open decisions"]';
+  var PLUGIN = '[data-bb-plugin="decisions"]';
   var TAKEN = "data-bb-vision-bar";
   var LEVEL_INTERVAL = 80;
   var HEADER_PATIENCE = 400;
@@ -28,6 +31,7 @@ function installToolbar() {
   var isDue = false;
   var isReporting = false;
   var missing = null;
+  var lastCard = "";
 
   var idOf = function (element) {
     if (!ids.has(element)) ids.set(element, "h" + String(nextId++));
@@ -193,8 +197,19 @@ function installToolbar() {
     return header;
   };
 
+  var lookAtCard = function () {
+    var parts = document.querySelectorAll(CONTEXT + " " + PLUGIN);
+    var card = Array.from(parts, function (part) {
+      return part.textContent;
+    }).join(" ");
+    if (card === lastCard) return;
+    lastCard = card;
+    post({ type: "card" });
+  };
+
   var look = function () {
     isDue = false;
+    lookAtCard();
     var header = readHeader();
     clearTimeout(missing);
     if (header) {
@@ -289,11 +304,21 @@ function installToolbar() {
       .join(", ");
   };
   var HIDE = " { visibility: hidden !important; } ";
+  var GONE = " { display: none !important; } ";
   var IDLE = HEADER + ":not(:has(input, textarea, [contenteditable=true]))";
   var style = document.createElement("style");
   style.textContent =
     taken("list", LIST) +
     HIDE +
+    taken("card", CONTEXT + " " + CARD) +
+    GONE +
+    taken("card", CONTEXT + " " + PLUGIN) +
+    GONE +
+    taken(
+      "card",
+      CONTEXT + ":has(" + CARD + "):not(:has([role=group]:not(" + CARD + ")))",
+    ) +
+    GONE +
     taken("panel", PANEL) +
     HIDE +
     taken("menu", ROW + " " + MENU) +

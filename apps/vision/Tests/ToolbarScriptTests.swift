@@ -114,6 +114,41 @@ struct ToolbarScriptTests {
                 == "visible,visible,visible")
     }
 
+    /// The row above the message box, which plugins and the page share.
+    private static let context = """
+        <section aria-label="Thread context before sending">
+          <span role="group" aria-label="Open decisions" class="open">
+            <span data-bb-plugin="decisions">Decision 1 question</span>
+          </span>
+          <span role="group" aria-label="Parent thread" class="other">Part of Release</span>
+          <div data-bb-plugin="decisions" class="details"></div>
+        </section>
+        """
+
+    @Test func givesTheThreadsCardToTheApp() async throws {
+        let page = try await ScriptedPage(Self.context, scripts: "toolbar")
+        func cards() -> Int { page.messages.count { $0 == .card } }
+        try await page.wait { cards() == 1 }
+
+        let seen = """
+            result = ["section", ".open", ".other", ".details"]
+              .map((name) => document.querySelector(name).getClientRects().length > 0).join();
+            """
+        #expect(try await page.run(seen) == "true,true,true,true")
+        #expect(
+            try await page.run(#"__bbVisionToolbar.take(["card"]);"# + seen)
+                == "true,false,true,false")
+        // Nothing else is in the row, so it would be an empty frame.
+        #expect(
+            try await page.run(#"document.querySelector(".other").remove();"# + "result = document.querySelector('section').getClientRects().length;")
+                == "0")
+
+        // Out of sight, the page still says when to look again.
+        try await page.run(
+            "document.querySelector('[data-bb-plugin]').textContent = 'Decision 2 questions';")
+        try await page.wait { cards() == 2 }
+    }
+
     @Test func leavesAHeaderWithMoreInItToThePage() async throws {
         let page = try await ScriptedPage(Self.header, scripts: "toolbar")
         #expect(try await page.report(header).isSimple)

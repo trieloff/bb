@@ -92,6 +92,18 @@ struct ComposerScriptTests {
             result = log.join();
             """)
         #expect(pressed == "add,submit")
+
+        // Menus open above the box, wherever what stands on it begins.
+        try await page.run(#"document.querySelector("form").style.marginTop = "300px";"#)
+        let aim = """
+            __bbVisionComposer.press("\(box.controls[0].id)", 20);
+            var form = document.querySelector("form");
+            var button = document.querySelector("[data-promptbox-action-row] button");
+            result = Math.round(
+              button.getBoundingClientRect().top - form.getBoundingClientRect().top);
+            """
+        #expect(try await page.run("__bbVisionComposer.setHeight(123, 0);" + aim) == "0")
+        #expect(try await page.run("__bbVisionComposer.setHeight(175, 52);" + aim) == "52")
     }
 
     @Test func givesTheTextAsItIsSent() async throws {
