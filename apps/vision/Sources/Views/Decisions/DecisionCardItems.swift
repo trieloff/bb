@@ -126,6 +126,8 @@ enum DecisionRequest {
     case reply(String, (String) -> Void)
     /// Pictures to look at, and the one to begin with.
     case pictures([URL], URL)
+    /// Something longer to read, with a title.
+    case text(String, MessageText)
 }
 
 extension View {
@@ -143,6 +145,7 @@ private struct DecisionPresenter: ViewModifier {
             .sheet(item: reply) { reply in
                 ReplySheet(question: reply.id, send: reply.send)
             }
+            .sheet(item: reading) { ReadingSheet(title: $0.id, text: $0.text) }
             .quickLookPreview(shown, in: pictures)
     }
 
@@ -154,6 +157,17 @@ private struct DecisionPresenter: ViewModifier {
     private var reply: Binding<Reply?> {
         Binding {
             if case .reply(let question, let send) = request { Reply(id: question, send: send) } else { nil }
+        } set: { if $0 == nil { request = nil } }
+    }
+
+    private struct Reading: Identifiable {
+        let id: String
+        let text: MessageText
+    }
+
+    private var reading: Binding<Reading?> {
+        Binding {
+            if case .text(let title, let text) = request { Reading(id: title, text: text) } else { nil }
         } set: { if $0 == nil { request = nil } }
     }
 

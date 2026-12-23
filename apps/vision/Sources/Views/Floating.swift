@@ -22,6 +22,19 @@ extension View {
         #endif
     }
 
+    /// The same for something with buttons and more to read in it, neither of
+    /// which glass is good for.
+    @ViewBuilder
+    func floatsSolidly(in shape: some InsettableShape) -> some View {
+        #if os(visionOS)
+            floats(in: shape)
+        #else
+            background(Color(uiColor: .tertiarySystemBackground), in: shape)
+                .overlay { shape.strokeBorder(.quaternary, lineWidth: 0.5) }
+                .shadow(color: .black.opacity(0.12), radius: 14, y: 4)
+        #endif
+    }
+
     /// Lights up in this shape when looked at, on Apple Vision Pro.
     @ViewBuilder
     func lightsUp(in shape: some Shape) -> some View {

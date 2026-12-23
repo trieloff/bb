@@ -154,6 +154,31 @@ struct ReplySheet: View {
     private var answer: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
+/// Something with more to it than its place has room for.
+struct ReadingSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let text: MessageText
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                MessageTextView(text: text)
+                    .frame(maxWidth: 760, alignment: .leading)
+                    .padding(20)
+                    .frame(maxWidth: .infinity)
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", role: .close) { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 extension DecisionInbox.Subject {
     /// Where and since when, for under a title.
     func caption(at time: Date) -> String {

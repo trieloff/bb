@@ -1,0 +1,280 @@
+import type { PendingInteraction, ThreadQueuedMessage } from "@bb/domain";
+import { describe, expect, it } from "vitest";
+import type { DisplayAsk, DisplayQueued } from "../src/display.js";
+import { describeQueue, describeRequests, editQueued } from "../src/index.js";
+
+const NOW = 1_800_000_000_000;
+
+function asked(
+  id: string,
+  payload: PendingInteraction["payload"],
+  rest: { status?: PendingInteraction["status"]; createdAt?: number } = {},
+): PendingInteraction {
+  return {
+    id,
+    threadId: "thr_demo",
+    turnId: "t1",
+    origin: {
+      kind: "provider",
+      providerId: "demo",
+      providerThreadId: "p1",
+      providerRequestId: "r1",
+    },
+    status: "pending",
+    statusReason: null,
+    createdAt: NOW,
+    resolvedAt: null,
+    resolution: null,
+    payload,
+    ...rest,
+  } as PendingInteraction;
+}
+
+function described(...interactions: PendingInteraction[]): DisplayAsk[] {
+  return JSON.parse(describeRequests(JSON.stringify(interactions)));
+}
+
+function queued(
+  id: string,
+  rest: Partial<ThreadQueuedMessage> = {},
+): ThreadQueuedMessage {
+  return {
+    id,
+    origin: null,
+    originPluginId: null,
+    initiator: "user",
+    senderThreadId: null,
+    threadId: "thr_demo",
+    content: [{ type: "text", text: `Message ${id}`, mentions: [] }],
+    model: "demo",
+    reasoningLevel: "medium",
+    permissionMode: "full",
+    serviceTier: "default",
+    groupWithNext: false,
+    sendAt: null,
+    state: "queued",
+    waitingOn: { kind: "thread-busy" },
+    failureReason: null,
+    payload: { kind: "inline" },
+    systemNotice: null,
+    editable: true,
+    createdAt: NOW,
+    updatedAt: NOW,
+    ...rest,
+  };
+}
+
+function queue(...messages: ThreadQueuedMessage[]): DisplayQueued[] {
+  return JSON.parse(describeQueue(JSON.stringify(messages), "active"));
+}
+
+describe("requests", () => {
+  it("offers a command's decisions with what each grants", () => {
+    const sessionGrant = { network: { enabled: true }, fileSystem: null };
+    const [ask] = described(
+      asked("i1", {
+        kind: "approval",
+        reason: null,
+        availableDecisions: ["deny", "allow_for_session", "allow_once"],
+        subject: {
+          kind: "command",
+          itemId: "c1",
+          command: "/bin/zsh -lc 'pnpm test'",
+          cwd: "/demo",
+          actions: [{ type: "unknown", command: "/bin/zsh -lc 'pnpm test'" }],
+          sessionGrant,
+        },
+      }),
+    );
+    expect(ask).toMatchObject({
+      kind: "approval",
+      title: "Do you want to run this command?",
+      command: "pnpm test",
+    });
+    if (ask?.kind !== "approval") throw new Error("not an approval");
+    expect(ask.details[0]).toBe("/demo");
+    expect(ask.details.some((line) => line.includes("pnpm"))).toBe(false);
+    expect(ask.choices.map(({ title, role }) => [title, role])).toEqual([
+      ["Allow once", "main"],
+      ["Allow for session", "other"],
+      ["Deny", "deny"],
+    ]);
+    expect(ask.choices.map(({ resolution }) => JSON.parse(resolution))).toEqual(
+      [
+        { decision: "allow_once", grantedPermissions: null },
+        { decision: "allow_for_session", grantedPermissions: sessionGrant },
+        { decision: "deny" },
+      ],
+    );
+  });
+
+  it("puts the oldest first and leaves out what is settled", () => {
+    const question = (id: string) => ({
+      id,
+      prompt: `Which ${id}?`,
+      multiSelect: false,
+      allowFreeText: true,
+      required: true,
+    });
+    const asks = described(
+      asked(
+        "late",
+        { kind: "user_question", questions: [question("a")] },
+        { createdAt: NOW + 5, status: "resolving" },
+      ),
+      asked(
+        "done",
+        { kind: "user_question", questions: [question("b")] },
+        {
+          status: "resolved",
+        },
+      ),
+      asked("early", { kind: "user_question", questions: [question("c")] }),
+    );
+    expect(asks.map(({ id }) => id)).toEqual(["early", "late"]);
+    expect(asks[0]).toMatchObject({
+      isAnswered: false,
+      questions: [{ prompt: "Which c?", options: [], isRequired: true }],
+    });
+    expect(asks[1]).toMatchObject({ isAnswered: true });
+  });
+
+  it("names a plan's decisions, and leaves a plugin's request to the page", () => {
+    const [plan, other] = described(
+      asked("p1", {
+        kind: "approval",
+        reason: null,
+        availableDecisions: ["allow_once", "deny"],
+        subject: {
+          kind: "plan",
+          itemId: "p",
+          plan: "1. Start",
+          planFilePath: null,
+        },
+      }),
+      asked(
+        "p2",
+        { kind: "demo/form", title: "Pick a seat", data: {} },
+        { createdAt: NOW + 1 },
+      ),
+    );
+    expect(plan).toMatchObject({ kind: "plan", plan: "1. Start" });
+    if (plan?.kind !== "plan") throw new Error("not a plan");
+    expect(plan.choices.map(({ title }) => title)).toEqual([
+      "Approve plan",
+      "Keep planning",
+    ]);
+    expect(other).toEqual({ kind: "page", id: "p2" });
+  });
+});
+
+describe("the queue", () => {
+  it("says what a message waits for, and whether it can go now", () => {
+    const messages = queue(
+      queued("next"),
+      queued("later", { waitingOn: { kind: "time" }, sendAt: NOW + 60_000 }),
+      queued("held", {
+        waitingOn: {
+          kind: "plugin",
+          pluginId: "thread-limit",
+          reason: "3 of 3 running",
+        },
+      }),
+      queued("reply", { waitingOn: { kind: "interaction" } }),
+      queued("broken", { failureReason: "Host is gone" }),
+    );
+    expect(messages.map(({ wait, canSend }) => [wait, canSend])).toEqual([
+      [null, true],
+      ["Scheduled for {time}", true],
+      ["Held by Thread limit · 3 of 3 running", true],
+      ["Waiting for your reply", false],
+      ["Host is gone", true],
+    ]);
+    expect(messages.at(-1)?.isBad).toBe(true);
+  });
+
+  it("tells the person's messages from bb's and other agents'", () => {
+    const [notice, agent, retry] = queue(
+      queued("notice", {
+        initiator: "system",
+        editable: false,
+        systemNotice: {
+          kind: "child-completed",
+          subject: {
+            kind: "thread",
+            threadId: "thr_child",
+            threadName: "Fix the login",
+          },
+        },
+      }),
+      queued("agent", { initiator: "agent", senderThreadId: "thr_other" }),
+      queued("retry", {
+        editable: false,
+        payload: {
+          kind: "retry",
+          retryOfTurnRequestId: "creq_demo",
+          attempt: 2,
+          reason: "Rate limited",
+        } as ThreadQueuedMessage["payload"],
+      }),
+    );
+    expect(notice).toMatchObject({
+      title: "Fix the login finished",
+      isOwn: false,
+      text: null,
+    });
+    expect(agent).toMatchObject({ isOwn: false, senderThreadId: "thr_other" });
+    expect(retry).toMatchObject({
+      title: "Retry of the failed turn",
+      wait: "Rate limited · attempt 2",
+      canReschedule: false,
+    });
+  });
+
+  it("keeps mentions, files and hidden parts when a message is edited", () => {
+    const hidden = {
+      type: "text" as const,
+      text: "for the agent",
+      mentions: [],
+      visibility: "agent-only" as const,
+    };
+    const file = { type: "localFile" as const, path: "/demo/a.txt" };
+    const resource = {
+      kind: "project" as const,
+      projectId: "proj_demo",
+      label: "demo",
+    };
+    const message = queued("m", {
+      content: [
+        hidden,
+        {
+          type: "text",
+          text: "Look at @demo and @demo",
+          mentions: [
+            { start: 8, end: 13, resource },
+            { start: 18, end: 23, resource },
+          ],
+        },
+        file,
+      ],
+    });
+    const edited = editQueued(
+      JSON.stringify([message]),
+      "m",
+      "Please look at @demo soon",
+    );
+    expect(JSON.parse(edited ?? "null")).toEqual({
+      expectedUpdatedAt: NOW,
+      input: [
+        hidden,
+        {
+          type: "text",
+          text: "Please look at @demo soon",
+          mentions: [{ start: 15, end: 20, resource }],
+        },
+        file,
+      ],
+    });
+    expect(editQueued(JSON.stringify([message]), "gone", "x")).toBeNull();
+  });
+});

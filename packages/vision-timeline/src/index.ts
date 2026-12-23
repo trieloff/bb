@@ -99,6 +99,7 @@ const REWRITES: readonly ThreadChangeKind[] = [
 ];
 const STATE_CHANGES: readonly ThreadChangeKind[] = [
   "interactions-changed",
+  "queue-changed",
   "read-state-changed",
   "status-changed",
 ];
@@ -720,4 +721,6 @@ function streamingMessageId(
 export function createTimeline(): Timeline {
   return new Timeline();
 }
+export { describeQueue, editQueued } from "./queue.js";
+export { describeRequests } from "./requests.js";
 export type { Timeline };

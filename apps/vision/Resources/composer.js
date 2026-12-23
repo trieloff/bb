@@ -1,7 +1,15 @@
 function installComposer() {
   if (window.__bbVisionComposer) return;
 
-  var FORM = '[data-app-composer-role="primary"] [data-promptbox]';
+  var PRIMARY = '[data-app-composer-role="primary"]';
+  var FORM = PRIMARY + " [data-promptbox]";
+  var ASKS = "data-bb-vision-asks";
+  var STACKED = ["approval", "plan-review", "user-question"].map(
+    function (ask) {
+      return '> div > [data-testid="' + ask + '-banner"]';
+    },
+  );
+  var PLUGIN_ASK = ' > div > [data-testid="plugin-request-banner"]';
   var NATIVE = "data-bb-vision-native";
   var HEIGHT = "--bb-vision-composer-height";
   var MAIN = "[data-promptbox-main]";
@@ -48,6 +56,7 @@ function installComposer() {
   var missing = null;
   var silenced = [];
   var isWanted = false;
+  var isAsking = false;
   var leftAt = -LEAVING;
   var isLeft = false;
 
@@ -58,6 +67,12 @@ function installComposer() {
   var idOf = function (element) {
     if (!ids.has(element)) ids.set(element, "c" + String(nextId++));
     return ids.get(element);
+  };
+
+  var within = function (start) {
+    return STACKED.map(function (ask) {
+      return start + ask;
+    }).join(", ");
   };
 
   var all = function (root, selector) {
@@ -299,7 +314,10 @@ function installComposer() {
   };
 
   var release = function () {
-    if (aimed) aimed.control.style.removeProperty("transform");
+    if (aimed) {
+      aimed.control.style.removeProperty("transform");
+      aimed.control.style.removeProperty("transition");
+    }
     aimed = null;
   };
 
@@ -341,6 +359,7 @@ function installComposer() {
       count: 0,
       wasOpen: false,
     };
+    control.style.transition = "none";
     aim(form);
   };
 
@@ -461,8 +480,24 @@ function installComposer() {
     post({ type: "composer", composer: state });
   };
 
+  var takeAsks = function (isTaken) {
+    all(document, PRIMARY).forEach(function (shell) {
+      var asks = shell.querySelector(within(":scope ")) !== null;
+      var isOurs = shell.querySelector(":scope" + PLUGIN_ASK) === null;
+      var slot = shell.querySelector("[data-follow-up-composer]");
+      var isShowing = isTaken && asks && isOurs && slot !== null;
+      if (shell.hasAttribute(ASKS) !== isShowing)
+        shell.toggleAttribute(ASKS, isShowing);
+      if (!slot) return;
+      if (isShowing && slot.hidden)
+        slot.style.setProperty("display", "block", "important");
+      else if (slot.style.display) slot.style.removeProperty("display");
+    });
+  };
+
   var look = function () {
     isDue = false;
+    takeAsks(isAsking);
     var form = find();
     var editor = editorOf(form);
     var state = null;
@@ -473,6 +508,7 @@ function installComposer() {
       aim(form);
       state = read(form, editor);
     } else {
+      takeAsks(false);
       mark(null);
       track(null);
     }
@@ -693,15 +729,6 @@ function installComposer() {
     lookSoon();
   };
 
-  function track(editor) {
-    if (editor === tracked) return;
-    if (tracked) tracked.off("transaction", onTransaction);
-    tracked = editor;
-    if (!editor) return;
-    editor.on("transaction", onTransaction);
-    pushDraft();
-  }
-
   var applying = function (change) {
     isApplying = true;
     try {
@@ -717,6 +744,25 @@ function installComposer() {
       to: positionAt(points, to),
     });
   };
+
+  var continueAtEnd = function (editor) {
+    var draft = flatten(editor);
+    if (!draft.parts.length) return;
+    var end = offsetAt(draft.points, editor.state.doc.content.size);
+    applying(function () {
+      selectIn(editor, draft.points, end, end);
+    });
+  };
+
+  function track(editor) {
+    if (editor === tracked) return;
+    if (tracked) tracked.off("transaction", onTransaction);
+    tracked = editor;
+    if (!editor) return;
+    continueAtEnd(editor);
+    editor.on("transaction", onTransaction);
+    pushDraft();
+  }
 
   var replaceWith = function (editor, parts) {
     var current = editor.state.doc;
@@ -763,6 +809,10 @@ function installComposer() {
   };
 
   window.__bbVisionComposer = {
+    takeAsks: function (isTaken) {
+      isAsking = isTaken;
+      look();
+    },
     setHeight: function (value, above) {
       height = Math.round(value * 2) / 2;
       lead = above || 0;
@@ -918,7 +968,9 @@ function installComposer() {
     " " +
     MAIN +
     REPLACED +
-    " { opacity: 0 !important; pointer-events: none !important; } ";
+    " { opacity: 0 !important; pointer-events: none !important; } " +
+    within(PRIMARY + "[" + ASKS + "] ") +
+    " { display: none !important; }";
   document.documentElement.appendChild(style);
 
   new MutationObserver(lookSoon).observe(document, {
@@ -933,6 +985,7 @@ function installComposer() {
       "data-promptbox-voice-active",
       "data-state",
       "disabled",
+      "hidden",
       "inert",
     ],
     characterData: true,

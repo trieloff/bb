@@ -49,6 +49,7 @@ actor TimelineEngine {
     }
 
     private let context: JSContext
+    private let code: JSValue
     private let timeline: JSValue
 
     init() throws {
@@ -56,12 +57,12 @@ actor TimelineEngine {
             let context = JSContext()
         else { throw Failure(message: "The app's timeline code is missing") }
         context.evaluateScript(try String(contentsOf: url, encoding: .utf8))
-        guard
-            let timeline = context.objectForKeyedSubscript("BBTimeline")?
-                .invokeMethod("createTimeline", withArguments: []),
+        guard let code = context.objectForKeyedSubscript("BBTimeline"),
+            let timeline = code.invokeMethod("createTimeline", withArguments: []),
             timeline.isObject
         else { throw Failure(message: context.exception?.toString() ?? "No timeline") }
         self.context = context
+        self.code = code
         self.timeline = timeline
     }
 
@@ -99,15 +100,36 @@ actor TimelineEngine {
         return try JSONDecoder().decode(Update.self, from: Data(json.utf8))
     }
 
+    /// What agents wait for, from the server's list.
+    func asks(_ json: String) throws -> [ThreadAsk] {
+        let asks = try call("describeRequests", json, on: code).toString() ?? ""
+        return try JSONDecoder().decode([ThreadAsk].self, from: Data(asks.utf8))
+    }
+
+    /// The messages still to be sent, from the server's list.
+    func queue(_ json: String, status: String) throws -> [QueuedMessage] {
+        let queue = try call("describeQueue", json, status, on: code).toString() ?? ""
+        return try JSONDecoder().decode([QueuedMessage].self, from: Data(queue.utf8))
+    }
+
+    /// What to send the server for a queued message to say something else. It
+    /// keeps its files, and the mentions that are still in it.
+    func editing(_ id: String, in json: String, to text: String) throws -> String? {
+        let edit = try call("editQueued", json, id, text, on: code)
+        return edit.isString ? edit.toString() : nil
+    }
+
     private func string(_ function: String) throws -> String? {
         let value = try call(function)
         return value.isString ? value.toString() : nil
     }
 
     @discardableResult
-    private func call(_ function: String, _ arguments: Any...) throws -> JSValue {
+    private func call(
+        _ function: String, _ arguments: Any..., on object: JSValue? = nil
+    ) throws -> JSValue {
         context.exception = nil
-        let value = timeline.invokeMethod(function, withArguments: arguments)
+        let value = (object ?? timeline).invokeMethod(function, withArguments: arguments)
         if let exception = context.exception {
             throw Failure(message: exception.toString() ?? function)
         }

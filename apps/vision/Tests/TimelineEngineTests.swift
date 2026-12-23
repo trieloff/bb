@@ -75,6 +75,53 @@ struct TimelineEngineTests {
         #expect(try await engine.tag() == "tag-3")
     }
 
+    @Test func understandsWhatAgentsAsk() async throws {
+        let asks = try await TimelineEngine().asks(
+            """
+            [{"id":"i1","threadId":"thr_a","turnId":"t1","status":"pending","statusReason":null,
+              "origin":{"kind":"provider","providerId":"codex","providerThreadId":"p",
+                "providerRequestId":"r"},
+              "createdAt":1,"resolvedAt":null,"resolution":null,
+              "payload":{"kind":"user_question","questions":[
+                {"id":"a","prompt":"Which?","multiSelect":true,"allowFreeText":false,
+                 "required":false,"options":[{"label":"One (Recommended)","value":"1"}]}]}},
+             {"id":"i2","threadId":"thr_a","turnId":"t1","status":"pending","statusReason":null,
+              "origin":{"kind":"provider","providerId":"codex","providerThreadId":"p",
+                "providerRequestId":"r"},
+              "createdAt":2,"resolvedAt":null,"resolution":null,
+              "payload":{"kind":"approval","reason":null,"availableDecisions":["allow_once","deny"],
+                "subject":{"kind":"plan","itemId":"p","plan":"1. Start","planFilePath":null}}}]
+            """)
+        guard case .questions(let inquiry) = asks.first, case .plan(let plan) = asks.last else {
+            Issue.record("\(asks)")
+            return
+        }
+        #expect(inquiry.questions.first?.options.first?.title == "One")
+        #expect(inquiry.questions.first?.isRequired == false)
+        #expect(plan.choices.map(\.role) == [.main, .deny])
+        #expect(plan.choices.first?.resolution.contains("allow_once") == true)
+    }
+
+    @Test func understandsAndEditsTheQueue() async throws {
+        let engine = try TimelineEngine()
+        let json = """
+            [{"id":"q1","origin":null,"originPluginId":null,"initiator":"user","senderThreadId":null,
+              "threadId":"thr_a","content":[{"type":"text","text":"Then test","mentions":[]}],
+              "model":"m","reasoningLevel":"medium","permissionMode":"full","serviceTier":"default",
+              "groupWithNext":false,"sendAt":1800000000000,"state":"queued",
+              "waitingOn":{"kind":"time"},"failureReason":null,"payload":{"kind":"inline"},
+              "systemNotice":null,"editable":true,"createdAt":1,"updatedAt":7}]
+            """
+        let queue = try await engine.queue(json, status: "active")
+        let message = try #require(queue.first)
+        #expect(message.text == "Then test" && message.isOwn && message.canSend)
+        let caption = try #require(message.caption())
+        #expect(caption.hasPrefix("Scheduled for ") && !caption.contains("{"))
+        let edit = try #require(try await engine.editing("q1", in: json, to: "Then lint"))
+        #expect(edit.contains("Then lint") && edit.contains("\"expectedUpdatedAt\":7"))
+        #expect(try await engine.editing("gone", in: json, to: "Then lint") == nil)
+    }
+
     @Test func opensAStep() async throws {
         let engine = try await started()
         _ = try await engine.render()

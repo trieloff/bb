@@ -20,6 +20,8 @@ struct ComposerText: UIViewRepresentable {
         let view = ComposerTextView()
         view.delegate = context.coordinator
         view.composer = composer
+        // The page only tells of a draft again once it's another one.
+        if let written = composer.written { context.coordinator.show(written, in: view) }
         return view
     }
 
@@ -85,6 +87,8 @@ struct ComposerText: UIViewRepresentable {
                 Task { view.selectedRange = NSRange(location: view.textStorage.length, length: 0) }
             }
             composer.began()
+            let range = view.selectedRange
+            composer.select(from: range.location, to: range.upperBound)
         }
 
         func textViewDidEndEditing(_ view: UITextView) { composer.ended() }

@@ -28,6 +28,12 @@ iPhone and iPad. Both share the rest.
   draft, so mentions, commands, attachments, the model and voice input work as on
   the web. Hold the send button for other ways to send. With a real keyboard,
   Return sends, Shift-Return starts a line and bb's shortcuts work.
+- **What agents ask**: a question, a command or edit to approve or a plan to
+  review takes the message box's place until you answer it. Several questions
+  are answered in one go.
+- **Queued messages**: messages waiting for the agent to finish are at the end of
+  the conversation, with a dashed outline. Touch one to send it now, edit it, send
+  it later, move it or delete it.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, the right panel and the thread's menu. A header with more in it than
   a bar can show, as in a diff, stays the page's.
@@ -180,8 +186,8 @@ open BBVision.xcodeproj
 
 Run the unit tests with the `BBVision` scheme. The UI tests tap through the app
 and are skipped without a server. `UITests/stand-in-server.mjs` adds what they
-need to `apps/demo-server`: live threads, thread changes, decisions and a bb
-connect.
+need to `apps/demo-server`: live threads, thread changes, decisions, what agents
+ask, queued messages (`stand-in-pending.mjs`) and a bb connect.
 Start it anew for each run, since it keeps the changes.
 
 ```sh
@@ -244,8 +250,15 @@ hides its messages and says where they would be, by `data-thread-window`,
 `Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
 app's messages are behind the page, which lets touches on them through. On Apple
 Vision Pro they are in front, and go behind the page while something of its own
-covers them, such as a dialog. A thread the app can't load, and one beside another
-in the page, stay the page's.
+covers them, such as a dialog. They keep clear of the strip the page's "Thread
+context" card takes. A thread the app can't load, and one beside another in the
+page, stay the page's.
+
+`Sources/Conversation/Pending.swift` has what a thread waits with: what its
+agents ask and the messages queued. The package puts both into words too, in
+`src/requests.ts` and `src/queue.ts`, and `AskCard.swift` and
+`QueuedMessages.swift` show them. The page's own stay hidden meanwhile, except
+for a plugin's request, which only the page can show.
 
 ## Page menus
 
@@ -272,7 +285,10 @@ page when they don't recognise it. When the web app changes, look here first.
   TipTap editor, and presses its buttons for the app.
   `Sources/Shell/PageComposer.swift` and `Sources/Composer` are the
   app's half. The page's draft is the one that counts: each has a version, and a
-  change to an old one is dropped in favour of what the page has.
+  change to an old one is dropped in favour of what the page has. To have the
+  page's menus open in the right place, it moves the button behind each one. The
+  page closes a menu whose button goes out of sight, so the button has to stay
+  within the box.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.

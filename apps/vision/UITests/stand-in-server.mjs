@@ -2,6 +2,12 @@ import http from "node:http";
 import net from "node:net";
 import { decisionAnswers, decisionImage } from "./stand-in-decisions.mjs";
 import {
+  answerPending,
+  heardAnswers,
+  isPending,
+  setPending,
+} from "./stand-in-pending.mjs";
+import {
   archivedThreads,
   pullRequests,
   shelfAnswers,
@@ -119,9 +125,45 @@ function forward(request, response, isNativeList) {
   request.pipe(upstream);
 }
 
+const sockets = new Set();
+
+function announce(id, changes) {
+  const text = JSON.stringify({
+    type: "changed",
+    entity: "thread",
+    id,
+    changes,
+  });
+  const frame = Buffer.concat([
+    Buffer.from([0x81, 126, text.length >> 8, text.length & 255]),
+    Buffer.from(text),
+  ]);
+  for (const socket of sockets) socket.write(frame);
+}
+
+function controlOf(request, response) {
+  const place = /^\/stand-in\/pending\/(\w+)$/.exec(request.url);
+  if (place && request.method === "POST") {
+    return async () => {
+      const changes = setPending(place[1], JSON.parse(await read(request)));
+      announce(place[1], changes);
+      answer(response, { ok: true });
+    };
+  }
+  if (request.url === "/stand-in/heard") {
+    return async () => answer(response, heardAnswers());
+  }
+  return null;
+}
+
 const server = http.createServer(async (request, response) => {
   const host = (request.headers.host ?? "").split(":")[0];
   if (await answerConnect(host, request, response)) return;
+  const control = controlOf(request, response);
+  if (control) {
+    await control();
+    return;
+  }
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/(\w+)$/.exec(path);
@@ -144,6 +186,20 @@ const server = http.createServer(async (request, response) => {
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
+  if (thread && isPending(thread[1], thread[2])) {
+    const body = await read(request);
+    const [, id, rest] = thread;
+    const reply = answerPending(
+      request.method,
+      id,
+      rest,
+      body ? JSON.parse(body) : {},
+    );
+    if (reply) answer(response, reply.body, reply.status);
+    else answer(response, { code: "not_found", message: "Not found" }, 404);
+    if (reply?.changes) announce(id, reply.changes);
+    return;
+  }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];
   if (isApp && thread && (route || request.method !== "GET")) {
     const id = thread[1];
@@ -167,6 +223,8 @@ server.on("upgrade", (request, socket, head) => {
     upstream.write(head);
     upstream.pipe(socket).pipe(upstream);
   });
+  sockets.add(socket);
+  socket.on("close", () => sockets.delete(socket));
   upstream.on("error", () => socket.destroy());
   socket.on("error", () => upstream.destroy());
 });

@@ -42,6 +42,8 @@ struct DecisionInbox: Equatable, Sendable {
             let prompt: String
             let multiSelect: Bool
             let allowFreeText: Bool
+            /// Whether there has to be an answer, as there does if it isn't said.
+            var isRequired: Bool?
             let options: [Option]
         }
 
@@ -57,8 +59,6 @@ struct DecisionInbox: Equatable, Sendable {
         let via: String
         let questions: [Question]
 
-        /// Whether one tap answers all there is.
-        var isSimple: Bool { questions.count == 1 && !questions[0].multiSelect }
     }
 
     struct Approval: Equatable, Sendable {

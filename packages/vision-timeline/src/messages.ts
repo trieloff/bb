@@ -56,8 +56,10 @@ export function displayAttachments(raw: RawAttachments): DisplayAttachments {
   };
 }
 
-function systemTitle(row: TimelineUserConversationRow): DisplayTitle {
-  const subject = row.systemMessageSubject;
+export function systemTitle(
+  kind: TimelineUserConversationRow["systemMessageKind"],
+  subject: TimelineUserConversationRow["systemMessageSubject"],
+): DisplayTitle {
   const thread = (verb: string) =>
     subject?.kind === "thread"
       ? titleOf(
@@ -69,7 +71,7 @@ function systemTitle(row: TimelineUserConversationRow): DisplayTitle {
         )
       : null;
   const about = (): DisplayTitle | null => {
-    switch (row.systemMessageKind) {
+    switch (kind) {
       case "ownership-assigned":
         return thread("assigned to you");
       case "ownership-removed":
@@ -127,7 +129,12 @@ function noticeOf(
   const text = row.text
     .slice(computeMutedPrefixLength(row.initiator, row.text))
     .trimStart();
-  if (row.initiator === "system") return { title: systemTitle(row), text };
+  if (row.initiator === "system") {
+    return {
+      title: systemTitle(row.systemMessageKind, row.systemMessageSubject),
+      text,
+    };
+  }
   if (row.senderThreadId === null) return null;
   return {
     title: titleOf(

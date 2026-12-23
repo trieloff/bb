@@ -1,0 +1,202 @@
+import Foundation
+import Observation
+
+/// What waits in a thread: its agent for an answer, and messages to be sent.
+@MainActor
+@Observable
+final class Pending {
+    /// What the agent stopped for, the first first. Nil if it couldn't be read,
+    /// and the page has to ask.
+    private(set) var asks: [ThreadAsk]? = []
+    /// Nil if it couldn't be read, and the page has to show it.
+    private(set) var queue: [QueuedMessage]? = []
+    /// What the person chose, by request, until the agent has it.
+    private(set) var chosen: [String: String] = [:]
+    /// Why the last thing the person did wasn't done.
+    private(set) var failure: String?
+
+    /// Reads the thread again.
+    @ObservationIgnored var reload: (() async -> Void)?
+    @ObservationIgnored private let path: String
+    @ObservationIgnored private let session: ServerSession
+    /// The queue as the server has it.
+    @ObservationIgnored private var list = "[]"
+    @ObservationIgnored private var status = ""
+    @ObservationIgnored private var reads = 0
+    @ObservationIgnored private var lastRead = 0
+
+    init(threadID: String, session: ServerSession) {
+        path = "threads/\(threadID)"
+        self.session = session
+    }
+
+    /// The request to show. One with a view of its own in the page keeps all of
+    /// them there.
+    var ask: ThreadAsk? {
+        asks?.contains { $0.isForPage } == false ? asks?.first : nil
+    }
+
+    func isBusy(_ ask: ThreadAsk) -> Bool { ask.isAnswered || chosen[ask.id] != nil }
+
+    // MARK: - Reading
+
+    struct Lists: Sendable {
+        let interactions, queue: String?
+        fileprivate let turn: Int
+    }
+
+    func fetch() async -> Lists {
+        reads += 1
+        let turn = reads
+        async let interactions = text("interactions")
+        async let queue = text("queued-messages")
+        return await Lists(interactions: interactions, queue: queue, turn: turn)
+    }
+
+    private func text(_ part: String) async -> String? {
+        guard let data = try? await send("GET", part) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Answers whether the person has something new in the queue.
+    @discardableResult
+    func show(
+        _ lists: Lists, status: String, displayStatus: String, with engine: TimelineEngine
+    ) async -> Bool {
+        var asks: [ThreadAsk]?
+        var queue: [QueuedMessage]?
+        if let list = lists.interactions { asks = try? await engine.asks(list) }
+        if let list = lists.queue { queue = try? await engine.queue(list, status: status) }
+        // One that took longer has nothing to say any more.
+        guard lists.turn > lastRead else { return false }
+        lastRead = lists.turn
+        self.status = displayStatus
+        list = lists.queue ?? "[]"
+        let known = Set((self.queue ?? []).map(\.id))
+        if self.asks != asks { self.asks = asks }
+        if self.queue != queue { self.queue = queue }
+        let left = chosen.filter { choice in asks?.contains { $0.id == choice.key } == true }
+        if left != chosen { chosen = left }
+        return queue?.contains { $0.isOwn && !known.contains($0.id) } == true
+    }
+
+    // MARK: - What the person does
+
+    func choose(_ choice: ThreadAsk.Choice, for ask: ThreadAsk) async {
+        await answer(ask, choice.id, Data(choice.resolution.utf8))
+    }
+
+    /// Answers whether the server took it.
+    @discardableResult
+    func answer(
+        _ ask: ThreadAsk, with answers: [String: DecisionInbox.Inquiry.Answer]
+    ) async -> Bool {
+        guard let body = ThreadAsk.resolution(answers) else { return false }
+        return await answer(ask, "", body)
+    }
+
+    @discardableResult
+    private func answer(_ ask: ThreadAsk, _ choice: String, _ body: Data) async -> Bool {
+        guard !isBusy(ask) else { return false }
+        chosen[ask.id] = choice
+        let isDone = await act("POST", "interactions/\(ask.id)/resolve", body)
+        if !isDone { chosen[ask.id] = nil }
+        return isDone
+    }
+
+    /// Ends the run that asked.
+    func stop() async { await act("POST", "stop") }
+
+    func sendNow(_ message: QueuedMessage) async {
+        let isStarting = ["provisioning", "starting"].contains(status)
+        await act("POST", part(message, "send"), Self.json(["mode": isStarting ? "steer" : "auto"]))
+    }
+
+    func remove(_ message: QueuedMessage) async { await act("DELETE", part(message)) }
+
+    func edit(_ message: QueuedMessage, _ text: String, with engine: TimelineEngine) async {
+        guard let body = try? await engine.editing(message.id, in: list, to: text) else { return }
+        await act("PATCH", part(message), Data(body.utf8))
+    }
+
+    /// Sends it then, or as soon as the thread is ready.
+    func schedule(_ message: QueuedMessage, for date: Date?) async {
+        let time = date.map { Int($0.timeIntervalSince1970 * 1000) }
+        await act(
+            "PATCH", part(message),
+            Self.json([
+                "expectedUpdatedAt": Int(message.updatedAt), "sendAt": time.map { $0 as Any } ?? NSNull(),
+            ]))
+    }
+
+    /// The neighbours it would have after moving that many places; nil if there
+    /// is no such place.
+    static func neighbours(
+        of id: String, in ids: [String], movedBy steps: Int
+    ) -> (previous: String?, next: String?)? {
+        guard let index = ids.firstIndex(of: id), ids.indices.contains(index + steps) else { return nil }
+        var ids = ids
+        ids.remove(at: index)
+        let place = index + steps
+        return (place > 0 ? ids[place - 1] : nil, place < ids.count ? ids[place] : nil)
+    }
+
+    func canMove(_ message: QueuedMessage, by steps: Int) -> Bool {
+        Self.neighbours(of: message.id, in: (queue ?? []).map(\.id), movedBy: steps) != nil
+    }
+
+    func move(_ message: QueuedMessage, by steps: Int) async {
+        let ids = (queue ?? []).map(\.id)
+        guard let place = Self.neighbours(of: message.id, in: ids, movedBy: steps) else { return }
+        await act(
+            "PATCH", part(message, "order"),
+            Self.json([
+                "previousQueuedMessageId": place.previous.map { $0 as Any } ?? NSNull(),
+                "nextQueuedMessageId": place.next.map { $0 as Any } ?? NSNull(),
+            ]))
+    }
+
+    /// Keeps it from being sent while the person is at it.
+    func hold(_ message: QueuedMessage) async {
+        struct Hold: Decodable { let leaseMs: Double }
+        let path = part(message, "edit-hold")
+        while !Task.isCancelled {
+            guard let data = try? await send("POST", path),
+                let hold = try? JSONDecoder().decode(Hold.self, from: data)
+            else { break }
+            try? await Task.sleep(for: .milliseconds(max(1000, hold.leaseMs / 2)))
+        }
+        // The task that ends here can't ask for anything any more.
+        Task { _ = try? await self.send("DELETE", path) }
+    }
+
+    func forgetFailure() { failure = nil }
+
+    // MARK: - The server
+
+    private func part(_ message: QueuedMessage, _ action: String? = nil) -> String {
+        (["queued-messages", message.id] + [action].compactMap { $0 }).joined(separator: "/")
+    }
+
+    private static func json(_ value: [String: Any]) -> Data? {
+        try? JSONSerialization.data(withJSONObject: value, options: .sortedKeys)
+    }
+
+    @discardableResult
+    private func act(_ method: String, _ part: String, _ body: Data? = nil) async -> Bool {
+        failure = nil
+        do {
+            _ = try await send(method, part, body)
+        } catch {
+            failure = error.localizedDescription
+        }
+        let isDone = failure == nil
+        await reload?()
+        return isDone
+    }
+
+    private func send(_ method: String, _ part: String, _ body: Data? = nil) async throws -> Data {
+        try await ThreadBoard.send(
+            .init(method: method, path: "\(path)/\(part)", body: body), session)
+    }
+}

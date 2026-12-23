@@ -4,7 +4,10 @@ function installConversation(isWanted) {
   var WINDOW = "[data-thread-window]:not([data-surface-tone])";
   var VIEWPORT = "[data-page-scroll-viewport]";
   var FOOTER = "[data-scroll-footer]";
+  var BESIDE =
+    "[data-scroll-overlay] :is([data-thread-context-card], [data-thread-rail])";
   var NATIVE = "data-bb-vision-conversation";
+  var QUEUE = "data-bb-vision-queue";
   var THREAD = /\/threads\/(thr_[^/?#]+)/;
   var STEPS = [0.04, 0.27, 0.5, 0.73, 0.96];
   var SETTLED = 4;
@@ -45,26 +48,49 @@ function installConversation(isWanted) {
     };
   };
 
+  var keptFree = function (viewport) {
+    var right = viewport.getBoundingClientRect().right;
+    var content = viewport.firstElementChild;
+    var padding = content ? getComputedStyle(content).paddingInlineEnd : "";
+    var beside = viewport.closest(WINDOW).querySelectorAll(BESIDE);
+    return Array.from(beside).reduce(
+      function (most, element) {
+        var rect = element.getBoundingClientRect();
+        return rect.width < 1 ? most : Math.max(most, right - rect.left);
+      },
+      parseFloat(padding) || 0,
+    );
+  };
+
+  var frameOf = function (viewport) {
+    var frame = rectOf(viewport);
+    frame.width -= keptFree(viewport);
+    return frame;
+  };
+
   var outermost = function (element, viewport) {
     var found = element;
-    while (found.parentElement && !found.parentElement.contains(viewport)) {
-      found = found.parentElement;
+    var parent = element.parentElement;
+    while (parent && !parent.contains(viewport)) {
+      if (getComputedStyle(parent).pointerEvents !== "none") found = parent;
+      parent = parent.parentElement;
     }
     var isBare = found !== element && !found.getClientRects().length;
     return isBare ? element : found;
   };
 
   var coversOf = function (viewport, footer) {
-    var rect = viewport.getBoundingClientRect();
-    var bottom = footer ? footer.getBoundingClientRect().top : rect.bottom;
-    var tall = bottom - rect.top;
+    var rect = frameOf(viewport);
+    var bottom = rect.y + rect.height;
+    if (footer) bottom = footer.getBoundingClientRect().top;
+    var tall = bottom - rect.y;
     var covers = new Set();
     if (tall < 1) return [];
     STEPS.forEach(function (across) {
       STEPS.forEach(function (down) {
         var top = document.elementFromPoint(
-          rect.left + rect.width * across,
-          rect.top + tall * down,
+          rect.x + rect.width * across,
+          rect.y + tall * down,
         );
         if (!top || top.contains(viewport)) return;
         if (viewport.contains(top) && !(footer && footer.contains(top))) return;
@@ -97,7 +123,7 @@ function installConversation(isWanted) {
     var footer = found.viewport.querySelector(FOOTER);
     return {
       threadID: found.id,
-      frame: rectOf(found.viewport),
+      frame: frameOf(found.viewport),
       footer: footer ? footer.getBoundingClientRect().height : 0,
       covers: coversOf(found.viewport, footer),
       color: colorOf(),
@@ -122,7 +148,7 @@ function installConversation(isWanted) {
 
   var watch = function () {
     var found = find();
-    var frame = JSON.stringify(found && rectOf(found.viewport));
+    var frame = JSON.stringify(found && frameOf(found.viewport));
     stillFor = frame === lastFrame ? stillFor + 1 : 0;
     lastFrame = frame;
     watched += 1;
@@ -155,6 +181,10 @@ function installConversation(isWanted) {
   };
 
   window.__bbVisionConversation = {
+    takeQueue: function (value) {
+      document.documentElement.toggleAttribute(QUEUE, value);
+      lookSoon();
+    },
     take: function (value) {
       isTaken = value;
       look();
@@ -206,12 +236,24 @@ function installConversation(isWanted) {
     " { visibility: hidden !important; } " +
     inWindow +
     FOOTER +
-    " [data-overflow-fade] { display: none !important; }";
+    " [data-overflow-fade] { display: none !important; } html[" +
+    NATIVE +
+    "][" +
+    QUEUE +
+    '] [data-app-composer-role="primary"] section[aria-label="Queued messages"]' +
+    " { display: none !important; }";
   document.documentElement.appendChild(style);
 
   new MutationObserver(lookSoon).observe(document, {
     attributes: true,
-    attributeFilter: ["class", "data-state", "hidden", "open", "style"],
+    attributeFilter: [
+      "class",
+      "data-bb-vision-asks",
+      "data-state",
+      "hidden",
+      "open",
+      "style",
+    ],
     childList: true,
     subtree: true,
   });

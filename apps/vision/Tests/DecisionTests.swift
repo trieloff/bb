@@ -45,7 +45,7 @@ struct DecisionTests {
         #expect(inbox.quiet.map(\.threadId) == ["z"])
 
         let inquiry = try #require(inbox.inquiries.first)
-        #expect(inquiry.isSimple)
+        #expect(inquiry.questions.isSimple)
         #expect(inquiry.questions[0].options.map(\.title) == ["Yes", "No"])
         #expect(inquiry.questions[0].options.map(\.isRecommended) == [true, false])
     }

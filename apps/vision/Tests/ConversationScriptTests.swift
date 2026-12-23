@@ -71,6 +71,53 @@ struct ConversationScriptTests {
         _ = try await page.report(self.state) { $0?.covers.isEmpty == true }
     }
 
+    @Test func staysClearOfWhatThePageHasBesideTheMessages() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        _ = try await page.report(state) { $0?.frame.width == 400 }
+        // Its wrapper takes no touches, so only the card itself is in the way.
+        try await page.run(
+            """
+            document.querySelector("section").insertAdjacentHTML("beforeend",
+              `<div data-scroll-overlay
+                 style="position: fixed; inset: 0; pointer-events: none">
+                 <div data-thread-context-card style="position: absolute; right: 10px; top: 60px;
+                   width: 90px; height: 80px; pointer-events: auto">Changes</div></div>`)
+            """)
+        let state = try await page.report(self.state) { $0?.frame.width == 300 }
+        #expect(state?.covers == [])
+        try await page.run("document.querySelector('[data-thread-context-card]').hidden = true")
+        _ = try await page.report(self.state) { $0?.frame.width == 400 }
+    }
+
+    @Test func onlyCountsWhatTakesTouchesAsACover() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        _ = try await page.report(state) { $0 != nil }
+        try await page.run(
+            """
+            document.body.insertAdjacentHTML("beforeend",
+              `<div style="position: fixed; inset: 0; pointer-events: none">
+                 <p style="position: absolute; margin: 0; left: 0; top: 60px; width: 200px;
+                   height: 120px; pointer-events: auto"><b>Saved</b></p></div>`)
+            """)
+        let state = try await page.report(self.state) { $0?.covers.isEmpty == false }
+        #expect(state?.covers == [.init(x: 0, y: 60, width: 200, height: 120)])
+    }
+
+    @Test func leavesTheQueueToWhoeverShowsIt() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        _ = try await page.report(state) { $0 != nil }
+        try await page.run(
+            """
+            document.getElementById("box").innerHTML = `<div data-app-composer-role="primary">
+              <section id="queue" aria-label="Queued messages">Next</section></div>`
+            """)
+        #expect(try await style(page, "#queue", "display") == "block")
+        try await page.run("__bbVisionConversation.takeQueue(true)")
+        #expect(try await style(page, "#queue", "display") == "none")
+        try await page.run("__bbVisionConversation.take(false)")
+        #expect(try await style(page, "#queue", "display") == "block")
+    }
+
     @Test func leavesOtherPagesAndSplitViewsAlone() async throws {
         let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }

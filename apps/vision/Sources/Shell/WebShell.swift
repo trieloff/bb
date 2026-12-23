@@ -43,7 +43,7 @@ final class WebShell: NSObject {
     @ObservationIgnored let webView: PageWebView
     /// Where the page waits while no view shows it.
     @ObservationIgnored weak var parking: UIView?
-    @ObservationIgnored private let model: AppModel
+    @ObservationIgnored let model: AppModel
     @ObservationIgnored private let session: ServerSession
     @ObservationIgnored private let voice = VoiceRecorder()
     @ObservationIgnored private var style: PageStyle
@@ -158,6 +158,12 @@ final class WebShell: NSObject {
     }
 
     var thread: ThreadReference? { ThreadReference(profileID: profile.id, path: path) }
+
+    /// What the message box or its place asks the window to show.
+    var request: DecisionRequest?
+
+    /// What the thread's agent stopped for, if the app is the one to ask.
+    var ask: ThreadAsk? { conversation.current?.pending.ask }
 
     /// What the thread's agent put before the person.
     var card: DecisionInbox.Card? {
@@ -463,7 +469,8 @@ final class WebShell: NSObject {
             self.path = path
             phase = .ready
             applyBar()
-            composer.sendHeight()
+            composer.introduce()
+            conversation.introduce()
             Task { await readLargeTargets() }
         case .title(_, let path):
             self.path = path
@@ -619,7 +626,8 @@ extension WebShell: WKNavigationDelegate {
         if phase == .loading {
             phase = .ready
             applyBar()
-            composer.sendHeight()
+            composer.introduce()
+            conversation.introduce()
             Task { await readLargeTargets() }
         }
     }

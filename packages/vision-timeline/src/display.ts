@@ -148,4 +148,64 @@ export interface DisplayRequest {
   query: Record<string, string>;
 }
 
+export interface DisplayChoice {
+  id: string;
+  title: string;
+  role: "main" | "other" | "deny";
+  resolution: string;
+}
+
+export interface DisplayQuestion {
+  id: string;
+  prompt: string;
+  multiSelect: boolean;
+  allowFreeText: boolean;
+  isRequired: boolean;
+  options: { value: string; label: string; description: string | null }[];
+}
+
+export type DisplayAsk =
+  | {
+      kind: "questions";
+      id: string;
+      isAnswered: boolean;
+      questions: DisplayQuestion[];
+    }
+  | {
+      kind: "approval";
+      id: string;
+      isAnswered: boolean;
+      title: string;
+      command: string | null;
+      headline: string | null;
+      details: string[];
+      text: string | null;
+      choices: DisplayChoice[];
+    }
+  | {
+      kind: "plan";
+      id: string;
+      isAnswered: boolean;
+      title: string;
+      plan: string;
+      path: string | null;
+      choices: DisplayChoice[];
+    }
+  | { kind: "page"; id: string };
+
+export interface DisplayQueued {
+  id: string;
+  updatedAt: number;
+  title: string;
+  text: string | null;
+  wait: string | null;
+  sendAt: number | null;
+  isBad: boolean;
+  isOwn: boolean;
+  senderThreadId: string | null;
+  attachments: number;
+  canSend: boolean;
+  canReschedule: boolean;
+}
+
 export type RawAttachments = TimelineConversationAttachments | null;

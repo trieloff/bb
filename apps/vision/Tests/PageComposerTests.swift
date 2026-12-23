@@ -63,6 +63,14 @@ struct PageComposerTests {
         #expect(composer.focusRequest.isFocused)
     }
 
+    @Test func aNewBoxGoesOnWithWhatWasWritten() throws {
+        composer.receive(PageComposer.Draft(version: 3, parts: [.text("One")], from: 3, to: 3))
+        #expect(composer.written?.parts == [.text("One")])
+        composer.edit([.text("One two")], from: 7, to: 7)
+        #expect(composer.written == .init(version: 3, parts: [.text("One two")], from: 7, to: 7))
+        #expect(composer.draft.parts == [.text("One")], "The box that wrote it has it already")
+    }
+
     @Test func sendsOrStops() throws {
         composer.receive(try state(submit: "stop"))
         #expect(calls { composer.submit() } == ["press"])

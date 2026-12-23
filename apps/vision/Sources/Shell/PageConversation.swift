@@ -48,6 +48,8 @@ final class PageConversation {
     /// The latest first. Going back to one shows it at once.
     @ObservationIgnored private var recent: [Conversation] = []
     @ObservationIgnored private var threadID: String?
+    /// Whether the app shows what is still to be sent as well.
+    @ObservationIgnored private var takesQueue = false
     @ObservationIgnored private var lastStir = ContinuousClock.now - .seconds(60)
 
     private static let kept = 5
@@ -103,6 +105,15 @@ final class PageConversation {
         recent = Array(recent.prefix(Self.kept))
         page?("take", [current != nil])
     }
+
+    func takeQueue(_ isTaken: Bool) {
+        guard isTaken != takesQueue else { return }
+        takesQueue = isTaken
+        introduce()
+    }
+
+    /// Tells a page that has just loaded what it can't know yet.
+    func introduce() { page?("takeQueue", [takesQueue]) }
 
     /// The page went away.
     func clear() {

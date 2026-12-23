@@ -55,7 +55,14 @@ struct DecisionInboxView: View {
             Section("Questions") {
                 ForEach(inbox.inquiries, id: \.id) { inquiry in
                     row(inquiry.subject) {
-                        InquiryQuestions(board: board, inquiry: inquiry) { request = $0 }
+                        InquiryQuestions(
+                            questions: inquiry.questions,
+                            isBusy: board.deciding[inquiry.subject.id] != nil
+                        ) {
+                            request = $0
+                        } send: {
+                            await board.decide(.answer(inquiry, with: $0))
+                        }
                         DecisionFailure(board: board, threadID: inquiry.subject.id)
                     }
                 }

@@ -3,14 +3,22 @@ import SwiftUI
 /// Questions an agent stopped for. One alone is answered with a tap; several
 /// go together once each has an answer.
 struct InquiryQuestions: View {
-    let board: ThreadBoard
-    let inquiry: DecisionInbox.Inquiry
+    typealias Question = DecisionInbox.Inquiry.Question
+    typealias Answer = DecisionInbox.Inquiry.Answer
+
+    let questions: [Question]
+    let isBusy: Bool
+    /// Has something shown that needs more room.
     let present: (DecisionRequest) -> Void
-    @State private var answers: [String: DecisionInbox.Inquiry.Answer] = [:]
+    /// Answers whether they arrived.
+    let send: ([String: Answer]) async -> Bool
+    @State private var answers: [String: Answer] = [:]
+
+    private var isSimple: Bool { questions.isSimple }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ForEach(inquiry.questions) { question in
+            ForEach(questions) { question in
                 VStack(alignment: .leading, spacing: 10) {
                     Text(question.prompt)
                         .font(.subheadline.weight(.semibold))
@@ -20,51 +28,50 @@ struct InquiryQuestions: View {
                             let isChosen = answer(to: question).selected.contains(option.value)
                             ChoiceButton(
                                 title: option.title,
-                                isProminent: inquiry.isSimple ? option.isRecommended : isChosen,
+                                isProminent: isSimple ? option.isRecommended : isChosen,
                                 isChosen: isChosen
                             ) { choose(option, for: question) }
                             .accessibilityHint(hint(option))
                             .help(hint(option))
                         }
-                        if question.allowFreeText {
-                            Button("Reply…") {
-                                present(.reply(question.prompt) { reply($0, to: question) })
-                            }
-                            .font(.subheadline)
-                            .buttonStyle(.borderless)
-                            .padding(.horizontal, 8)
-                            .frame(minHeight: 36)
-                        }
+                        if question.allowFreeText { replyButton(question) }
                     }
                     if let text = answer(to: question).freeText { SettledLabel(text) }
                 }
             }
-            if !inquiry.isSimple {
-                Button("Send answers", systemImage: "arrow.up") { send() }
+            if !isSimple {
+                Button("Send answers", systemImage: "arrow.up") { submit() }
                     .font(.subheadline.weight(.medium))
                     .buttonStyle(.borderedProminent)
-                    .disabled(inquiry.questions.contains { answer(to: $0).isEmpty })
+                    .disabled(!questions.areAnswered(by: answers))
             }
         }
         .labelStyle(.titleAndIcon)
-        .disabled(board.deciding[inquiry.subject.id] != nil)
+        .disabled(isBusy)
     }
 
-    private func answer(
-        to question: DecisionInbox.Inquiry.Question
-    ) -> DecisionInbox.Inquiry.Answer {
-        answers[question.id] ?? .init()
+    @ViewBuilder
+    private func replyButton(_ question: Question) -> some View {
+        let reply = { present(.reply(question.prompt) { take($0, for: question) }) }
+        if question.options.isEmpty {
+            ChoiceButton(title: "Reply…", isProminent: true, action: reply)
+        } else {
+            Button("Reply…", action: reply)
+                .font(.subheadline)
+                .buttonStyle(.borderless)
+                .padding(.horizontal, 8)
+                .frame(minHeight: 36)
+        }
     }
 
-    private func hint(_ option: DecisionInbox.Inquiry.Question.Option) -> String {
+    private func answer(to question: Question) -> Answer { answers[question.id] ?? .init() }
+
+    private func hint(_ option: Question.Option) -> String {
         [option.isRecommended ? "Recommended" : nil, option.description]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
-    private func choose(
-        _ option: DecisionInbox.Inquiry.Question.Option,
-        for question: DecisionInbox.Inquiry.Question
-    ) {
+    private func choose(_ option: Question.Option, for question: Question) {
         var selected = question.multiSelect ? answer(to: question).selected : []
         if let index = selected.firstIndex(of: option.value) {
             selected.remove(at: index)
@@ -72,19 +79,30 @@ struct InquiryQuestions: View {
             selected.append(option.value)
         }
         answers[question.id] = .init(selected: selected)
-        if inquiry.isSimple { send() }
+        if isSimple { submit() }
     }
 
-    private func reply(_ text: String, to question: DecisionInbox.Inquiry.Question) {
+    private func take(_ text: String, for question: Question) {
         answers[question.id] = .init(freeText: text)
-        if inquiry.questions.count == 1 { send() }
+        if questions.count == 1 { submit() }
     }
 
-    private func send() {
+    private func submit() {
         Task {
-            let isDone = await board.decide(.answer(inquiry, with: answers))
+            let isDone = await send(answers)
             // One tap sent it, so another has to start afresh.
-            if !isDone, inquiry.isSimple { answers = [:] }
+            if !isDone, isSimple { answers = [:] }
         }
+    }
+}
+
+extension [DecisionInbox.Inquiry.Question] {
+    /// Whether one tap answers all there is.
+    var isSimple: Bool { count == 1 && !self[0].multiSelect }
+
+    func areAnswered(by answers: [String: DecisionInbox.Inquiry.Answer]) -> Bool {
+        let answered = Set(answers.filter { !$0.value.isEmpty }.keys)
+        return !answered.isEmpty
+            && allSatisfy { $0.isRequired == false || answered.contains($0.id) }
     }
 }

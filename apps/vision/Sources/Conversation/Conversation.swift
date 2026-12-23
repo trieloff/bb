@@ -26,6 +26,7 @@ final class Conversation {
 
     let threadID: String
     let projectID: String?
+    let pending: Pending
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
     private(set) var working: TimelineEngine.Working?
@@ -50,6 +51,11 @@ final class Conversation {
         self.threadID = threadID
         self.projectID = projectID
         self.session = session
+        pending = Pending(threadID: threadID, session: session)
+        pending.reload = { [weak self] in
+            guard let self, let engine = self.engine else { return }
+            try? await read(engine)
+        }
     }
 
     /// Follows the thread until the caller stops.
@@ -123,16 +129,17 @@ final class Conversation {
     }
 
     private func readThread(_ engine: TimelineEngine) async throws {
-        async let interactions = try? get("threads/\(threadID)/interactions")
+        async let lists = pending.fetch()
         let thread = try JSONDecoder().decode(
             Thread.self, from: try await get("threads/\(threadID)"))
-        let pending = await interactions.flatMap {
-            try? JSONSerialization.jsonObject(with: $0) as? [Any]
-        }
+        let hasNew = await pending.show(
+            lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
+        // What the person just wrote waits at the end.
+        if hasNew, phase == .ready { sentCount += 1 }
         try await engine.setThread(
             .init(
                 id: thread.id, status: thread.status, displayStatus: thread.runtime.displayStatus,
-                hasPendingInteraction: pending?.isEmpty == false, updatedAt: thread.updatedAt,
+                hasPendingInteraction: pending.asks?.isEmpty == false, updatedAt: thread.updatedAt,
                 lastReadAt: thread.lastReadAt, latestAttentionAt: thread.latestAttentionAt,
                 activeTurnDisplay: await turnDisplay(thread.providerId)))
     }
@@ -235,6 +242,11 @@ final class Conversation {
     /// Lets go of older entries, once the person is back at the end.
     func release() {
         act { try await $0.release() }
+    }
+
+    func edit(_ message: QueuedMessage, _ text: String) async {
+        guard let engine else { return }
+        await pending.edit(message, text, with: engine)
     }
 
     private func act(_ change: @escaping @Sendable (TimelineEngine) async throws -> Void) {

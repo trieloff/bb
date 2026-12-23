@@ -42,7 +42,12 @@ struct ComposerScriptTests {
             state: { doc: block("doc", [block("paragraph", [])]), selection: { from: 1, to: 1 } },
             on: (name, listener) => listeners.push(listener),
             off: () => {},
-            commands: { setTextSelection: ({ from, to }) => log.push(from + "-" + to) },
+            commands: {
+              setTextSelection: ({ from, to }) => {
+                log.push(from + "-" + to);
+                editor.state = { doc: editor.state.doc, selection: { from, to } };
+              },
+            },
           };
           dom.editor = editor;
           function write(blocks, from, to) {
@@ -58,6 +63,53 @@ struct ComposerScriptTests {
 
     private func draft(_ message: PageMessage) -> PageComposer.Draft? {
         if case .draft(let draft) = message { draft } else { nil }
+    }
+
+    /// The box as it is while an agent waits for an answer.
+    private static func asked(_ banner: String) -> String {
+        """
+        <style>@layer base { [hidden] { display: none !important } }</style>
+        """
+            + box.replacing("<form", with: """
+                <div><section data-testid="\(banner)">May I?</section></div>
+                <div><div data-follow-up-composer hidden><form
+                """
+            ).replacing("</form>", with: "</form></div></div>")
+    }
+
+    @Test func givesItsPlaceToAnAgentsQuestion() async throws {
+        let page = try await ScriptedPage(Self.asked("approval-banner"), scripts: "composer")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!page.messages.contains { state($0) != nil })
+        func banner() async throws -> String? {
+            try await page.run(
+                "result = getComputedStyle(document.querySelector('section')).display")
+        }
+        #expect(try await banner() == "block")
+        try await page.run("__bbVisionComposer.takeAsks(true)")
+        _ = try await page.report(state) { $0 != nil }
+        #expect(try await banner() == "none")
+
+        // Once it's answered the page shows its box again by itself.
+        try await page.run(
+            """
+            document.querySelector("section").remove();
+            document.querySelector("[data-follow-up-composer]").hidden = false;
+            """)
+        try await page.run("__bbVisionComposer.takeAsks(false)")
+        let isPlain = try await page.run(
+            "result = document.querySelector('[data-follow-up-composer]').style.display === ''")
+        #expect(isPlain == "true")
+    }
+
+    @Test func leavesAPluginsQuestionToThePage() async throws {
+        let page = try await ScriptedPage(Self.asked("plugin-request-banner"), scripts: "composer")
+        try await page.run("__bbVisionComposer.takeAsks(true)")
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!page.messages.contains { state($0) != nil })
+        let display = try await page.run(
+            "result = getComputedStyle(document.querySelector('section')).display")
+        #expect(display == "block")
     }
 
     @Test func describesTheBoxAndHidesIt() async throws {
@@ -94,7 +146,13 @@ struct ComposerScriptTests {
         #expect(pressed == "add,submit")
 
         // Menus open above the box, wherever what stands on it begins.
-        try await page.run(#"document.querySelector("form").style.marginTop = "300px";"#)
+        try await page.run(
+            """
+            document.querySelector("form").style.marginTop = "300px";
+            // bb's buttons ease every move, and a menu closes once its button is out of sight.
+            document.querySelector("[aria-label='Prompt actions']").style.cssText =
+              "transition: transform 1s";
+            """)
         let aim = """
             __bbVisionComposer.press("\(box.controls[0].id)", 20);
             var form = document.querySelector("form");
@@ -104,6 +162,17 @@ struct ComposerScriptTests {
             """
         #expect(try await page.run("__bbVisionComposer.setHeight(123, 0);" + aim) == "0")
         #expect(try await page.run("__bbVisionComposer.setHeight(175, 52);" + aim) == "52")
+    }
+
+    @Test func goesOnAtTheEndOfADraft() async throws {
+        let kept = """
+            <script>editor.state.doc = block("doc", [block("paragraph", [text("One two")])]);</script>
+            """
+        let page = try await ScriptedPage(Self.box + kept, scripts: "toolbar", "composer")
+        let draft = try await page.report(draft)
+        #expect(draft.parts == [.text("One two")])
+        #expect(draft.from == 7)
+        #expect(draft.to == 7)
     }
 
     @Test func givesTheTextAsItIsSent() async throws {

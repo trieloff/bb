@@ -20,6 +20,10 @@ final class PageComposer {
     private(set) var controls: [Control] = []
     /// Whether the person is writing in the app's box.
     private(set) var isEditing = false
+    /// What's written now, for a box that starts out anew.
+    @ObservationIgnored private(set) var written: Draft?
+    /// Whether the app shows what agents ask, in the place of the box.
+    @ObservationIgnored private var takesAsks = false
     /// Asks the box to take the keyboard, or let go of it.
     private(set) var focusRequest = FocusRequest(isFocused: false, count: 0)
     /// Whether what's written now has anything to send.
@@ -168,6 +172,7 @@ final class PageComposer {
 
     func receive(_ draft: Draft) {
         self.draft = draft
+        written = draft
         hasText = Self.hasText(draft.parts)
     }
 
@@ -187,6 +192,7 @@ final class PageComposer {
 
     func edit(_ parts: [Part], from: Int, to: Int) {
         hasText = Self.hasText(parts)
+        written = Draft(version: draft.version, parts: parts, from: from, to: to)
         let values = parts.map { part -> [String: Any] in
             switch part {
             case .text(let text): ["text": text]
@@ -282,8 +288,20 @@ final class PageComposer {
         sendHeight()
     }
 
-    /// A page that has just loaded doesn't know it yet.
-    func sendHeight() { page?("setHeight", [height, lead]) }
+    private func sendHeight() { page?("setHeight", [height, lead]) }
+
+    /// Has the page leave its place for what agents ask to the app, or not.
+    func takeAsks(_ isTaken: Bool) {
+        guard isTaken != takesAsks else { return }
+        takesAsks = isTaken
+        page?("takeAsks", [isTaken])
+    }
+
+    /// Tells a page that has just loaded what it can't know yet.
+    func introduce() {
+        sendHeight()
+        page?("takeAsks", [takesAsks])
+    }
 
     static func hasText(_ parts: [Part]) -> Bool {
         parts.contains {

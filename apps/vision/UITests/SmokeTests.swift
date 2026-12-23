@@ -116,7 +116,8 @@ final class SmokeTests: XCTestCase {
     }
 
     /// For elements in a page, which XCTest may find but call not hittable.
-    /// On visionOS an offset of zero is an element's centre, not its corner.
+    /// On visionOS an offset counts from where XCTest would tap the element,
+    /// its centre for most, not from its corner.
     private func center(_ element: XCUIElement) -> XCUICoordinate {
         #if os(visionOS)
             element.coordinate(withNormalizedOffset: .zero)
@@ -381,11 +382,18 @@ final class SmokeTests: XCTestCase {
         expect(messageBox, "The app has no message box for the page")
         // The one of the page before may still be on its way out.
         for _ in 0..<20 where !messageBox.isHittable { usleep(200_000) }
-        messageBox.tap()
+        // Beside a draft, to go on at its end. XCTest itself would tap its first
+        // character, and visionOS counts from there.
+        #if os(visionOS)
+            messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0)).tap()
+        #else
+            messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        #endif
         waitForKeyboard()
         expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
         guard messageBox.value as? String != "" else { return }
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
+        XCTAssertEqual(message, "", "The draft from before stays")
     }
 
     /// Until the box has moved up above it.

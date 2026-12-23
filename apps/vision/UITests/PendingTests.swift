@@ -1,0 +1,92 @@
+import XCTest
+
+/// Answers agents and changes the queue, which the stand-in server has only
+/// once a test asks for them.
+extension SmokeTests {
+    /// Has the thread wait for these, by the names stand-in-pending.mjs gives them.
+    private func wait(_ threadID: String, asks: [String] = [], queue: [String] = []) async throws {
+        let place = try address("BB_SERVER") + "/stand-in/pending/\(threadID)"
+        var request = URLRequest(url: try XCTUnwrap(URL(string: place)))
+        request.httpMethod = "POST"
+        request.httpBody = try JSONEncoder().encode(["asks": asks, "queue": queue])
+        _ = try await URLSession.shared.data(for: request)
+    }
+
+    /// The bodies of the requests the server got about them, as text.
+    private func heard() async throws -> String {
+        let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/heard"))
+        return String(decoding: try await URLSession.shared.data(from: url).0, as: UTF8.self)
+    }
+
+    private var ask: XCUIElement { app.otherElements["ask"].firstMatch }
+    private func choice(_ title: String) -> XCUIElement { app.buttons[title].firstMatch }
+
+    func testAnswersAnAgent() async throws {
+        let id = "thr_demo00000001"
+        try await wait(id)
+        try launchConnected()
+        listed("Add a dark mode toggle").tap()
+        startWriting()
+        app.typeText("Half a thought")
+        try await wait(id, asks: ["question", "approval"])
+        expect(choice("In the settings"), "The question doesn't show up")
+        XCTAssertTrue(messageBox.waitForNonExistence(timeout: 5), "The message box stays")
+        choice("In the settings").tap()
+        expect(choice("Allow once"), "The next request doesn't show up")
+        choice("Allow once").tap()
+        expect(messageBox, "The message box doesn't come back")
+        XCTAssertEqual(messageBox.value as? String, "Half a thought")
+        let heard = try await heard()
+        XCTAssertTrue(heard.contains(#""selected":["In the settings"]"#), heard)
+        XCTAssertTrue(heard.contains("allow_once"), heard)
+        startWriting()
+    }
+
+    func testAnswersSeveralQuestionsAtOnce() async throws {
+        let id = "thr_demo00000001"
+        try await wait(id, asks: ["questions"])
+        try launchConnected()
+        listed("Add a dark mode toggle").tap()
+        expect(choice("Home"), "The questions don't show up")
+        let send = choice("Send answers")
+        XCTAssertFalse(send.isEnabled)
+        choice("In the header").tap()
+        choice("Home").tap()
+        choice("Help").tap()
+        XCTAssertTrue(send.isEnabled, "The optional question holds the answers up")
+        send.tap()
+        expect(messageBox, "The message box doesn't come back")
+        let heard = try await heard()
+        XCTAssertTrue(heard.contains(#""selected":["Home","Help"]"#), heard)
+    }
+
+    func testChangesTheQueue() async throws {
+        let id = "thr_demo00000002"
+        try await wait(id, queue: ["next", "later"])
+        try launchConnected()
+        listed("Fix the flaky checkout test").tap()
+        let queued = app.buttons.matching(identifier: "Queued message")
+        expect(conversation.staticTexts["Then check the contrast of the links"].firstMatch, "There's no queue")
+        XCTAssertEqual(queued.count, 2)
+
+        queued.firstMatch.tap()
+        expect(menuItem("Edit…"), "The queued message has no menu", within: 5)
+        menuItem("Edit…").tap()
+        let editor = app.textViews["queued-text"].firstMatch
+        expect(editor, "The message can't be edited", within: 5)
+        editor.tap()
+        app.typeText(" too")
+        app.buttons["Save"].firstMatch.tap()
+        let edited = conversation.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", " too")
+        ).firstMatch
+        expect(edited, "The edit isn't there")
+
+        queued.firstMatch.tap()
+        expect(menuItem("Delete"), "The queued message has no menu", within: 5)
+        menuItem("Delete").tap()
+        XCTAssertTrue(edited.waitForNonExistence(timeout: 5), "It wasn't deleted")
+        XCTAssertEqual(queued.count, 1)
+        try await wait(id)
+    }
+}

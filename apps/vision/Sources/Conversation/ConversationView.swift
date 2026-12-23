@@ -111,6 +111,7 @@ struct ConversationView: View {
                 if let working = conversation.working {
                     WorkingView(working: working).padding(.top, 8)
                 }
+                QueuedMessages()
             }
             .frame(maxWidth: 760)
             .padding(.horizontal, 20)

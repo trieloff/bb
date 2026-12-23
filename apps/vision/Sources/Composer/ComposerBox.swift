@@ -19,7 +19,7 @@ struct ComposerArea: View {
                         }
                         .modifier(ThreadDecisionAnchor(shell: shell))
                     }
-                    ComposerBox(composer: composer, state: state)
+                    box(state)
                         .onGeometryChange(for: Double.self) {
                             $0.frame(in: .named(Self.space)).minY
                         } action: {
@@ -32,6 +32,18 @@ struct ComposerArea: View {
             .onGeometryChange(for: Double.self) { $0.size.height } action: {
                 composer.setHeight($0)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func box(_ state: PageComposer.State) -> some View {
+        if let ask = shell.ask, let conversation = shell.conversation.current {
+            // Nothing of the window's environment gets here.
+            AskCard(shell: shell, pending: conversation.pending, ask: ask)
+                .environment(shell.model)
+                .environment(conversation)
+        } else {
+            ComposerBox(composer: composer, state: state)
         }
     }
 

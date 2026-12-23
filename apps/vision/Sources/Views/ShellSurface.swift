@@ -52,6 +52,7 @@ struct ShellSurface: View {
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }
+        .modifier(AskPresenter(shell: shell))
         .onChange(of: shell.takesCards) { shell.applyBar() }
         .onChange(of: usesGlass) { apply() }
         .onChange(of: textScale) { apply() }
@@ -132,6 +133,25 @@ struct ShellSurface: View {
                 Button("Servers") { model.isShowingServers = true }
             }
         }
+    }
+}
+
+/// Shows what the place of the message box has no room for.
+private struct AskPresenter: ViewModifier {
+    @Bindable var shell: WebShell
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                Color.clear.presentsDecisions($shell.request)
+                    .environment(shell.conversation.current)
+            }
+            .onChange(of: shell.conversation.current?.pending.asks != nil, initial: true) { _, isTaken in
+                shell.composer.takeAsks(isTaken)
+            }
+            .onChange(of: shell.conversation.current?.pending.queue != nil, initial: true) { _, isTaken in
+                shell.conversation.takeQueue(isTaken)
+            }
     }
 }
 
