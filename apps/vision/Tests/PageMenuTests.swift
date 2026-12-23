@@ -41,6 +41,31 @@ struct PageMenuTests {
             });
             document.body.appendChild(wrapper);
           }
+          // A popover with a list to search, which the page does by itself.
+          function openPicker(names) {
+            var wrapper = document.createElement("div");
+            wrapper.setAttribute("data-radix-popper-content-wrapper", "");
+            wrapper.innerHTML = '<div role="dialog" data-state="open" aria-label="Project">' +
+              '<div cmdk-root=""><label cmdk-label="">Search projects</label>' +
+              '<div cmdk-input-wrapper=""><input cmdk-input="" role="combobox" placeholder="Search projects"></div>' +
+              '<div cmdk-list="" role="listbox"><div cmdk-group="">' +
+              '<div cmdk-group-heading="" aria-hidden="true">Recent</div>' +
+              '<div role="group"></div></div></div></div></div>';
+            var input = wrapper.querySelector("input"), list = wrapper.querySelector("[role=group]");
+            input.oninput = function () {
+              list.innerHTML = names.filter((name) => name.includes(input.value)).map((name) =>
+                '<div cmdk-item="" role="option" data-disabled="false" aria-disabled="false"' +
+                (name === names[0] ? ' aria-current="true"' : "") + ">" + name + "</div>").join("") ||
+                "<p>Nothing found</p>";
+            };
+            input.oninput();
+            list.onclick = function (event) {
+              clicks.push(event.target.textContent);
+              wrapper.firstChild.dataset.state = "closed";
+              setTimeout(closeMenus, 100);
+            };
+            document.body.appendChild(wrapper);
+          }
           function closeMenus() {
             document.querySelectorAll("[data-radix-popper-content-wrapper]").forEach(function (w) {
               w.remove();
@@ -145,7 +170,6 @@ struct PageMenuTests {
     @Test(arguments: [
         #"<input placeholder="Search"><div role="menuitem">A</div>"#,
         #"<div role="menuitem">A <button>Remove</button></div>"#,
-        #"<div role="menuitem">Full Access <p>No sandbox and no approvals: the agent can run anything on your machine.</p></div>"#,
         "<div>Loading</div>",
     ])
     func leavesMenusItCannotShow(_ html: String) async throws {
@@ -162,6 +186,51 @@ struct PageMenuTests {
             "return await __bbVisionMenus.choose(token, id)",
             ["token": token, "id": menu.sections[0].items[1].id])
         #expect(try await run("return clicks.join()") as? String == "b")
+        #expect(try await run("return outside") as? Int == 0)
+    }
+
+    @Test func hasTheAppListWhatNeedsMoreWords() async throws {
+        let words = "No sandbox and no approvals: the agent can run anything on your machine."
+        try await run("document.getElementById('more').setAttribute('aria-label', 'Permission mode')")
+        let (token, _, menu) = try await open(
+            #"<div role="menuitem" id="ask">Ask</div><div role="menuitem" id="full">Full<p>\#(words)</p></div>"#,
+            trigger: "more")
+        #expect(menu.isList && menu.search == nil)
+        #expect(menu.title == "Permission mode")
+        #expect(menu.sections[0].items.map(\.subtitle) == [nil, words])
+        try await run(
+            "return await __bbVisionMenus.choose(token, id)",
+            ["token": token, "id": menu.sections[0].items[1].id])
+        #expect(try await run("return clicks.join()") as? String == "full")
+        #expect(inbox.messages.last == .close(token: token))
+    }
+
+    @Test func searchesThePagesList() async throws {
+        try await run("openPicker(['shop', 'shipping', 'docs'])")
+        try await wait { !inbox.messages.isEmpty }
+        guard case .open(let token, _, let menu) = inbox.messages[0] else { throw TimedOut() }
+        #expect(menu.isList)
+        #expect(menu.title == "Project")
+        #expect(menu.search == "Search projects")
+        let recent = try #require(menu.sections.first { $0.title == "Recent" })
+        #expect(recent.items.map(\.title) == ["shop", "shipping", "docs"])
+        #expect(recent.items.map(\.checked) == [true, nil, nil])
+        #expect(recent.items.map(\.disabled) == [false, false, false])
+
+        func search(_ text: String) async throws -> PageMenu {
+            inbox.messages = []
+            try await run("__bbVisionMenus.search(token, text)", ["token": token, "text": text])
+            try await wait { !inbox.messages.isEmpty }
+            guard case .update(token, let menu) = inbox.messages[0] else { throw TimedOut() }
+            return menu
+        }
+        #expect(try await search("zzz").sections.map(\.title).last == "Nothing found")
+        let found = try await search("ship").sections.flatMap(\.items)
+        #expect(found.map(\.title) == ["shipping"])
+        try await run(
+            "return await __bbVisionMenus.choose(token, id)", ["token": token, "id": found[0].id])
+        #expect(try await run("return clicks.join()") as? String == "shipping")
+        try await wait { inbox.messages.last == .close(token: token) }
         #expect(try await run("return outside") as? Int == 0)
     }
 
@@ -233,7 +302,7 @@ struct PageMenuTests {
     @Test func leavesASheetThatIsMoreThanAMenu() async throws {
         try await run(
             "openSheet(html)",
-            ["html": #"<input placeholder="Search"><button role="menuitem">A</button>"#])
+            ["html": #"<input placeholder="Name"><button role="menuitem">A</button>"#])
         try await Task.sleep(for: .milliseconds(200))
         #expect(inbox.messages.isEmpty)
         #expect(try await hiddenMenus() == 0)

@@ -131,19 +131,15 @@ extension SmokeTests {
         let mode = app.buttons["Permission mode"].firstMatch
         expect(mode, "The line under the box doesn't show up", within: 5)
         XCTAssertTrue((mode.value as? String)?.hasSuffix("Edits") == true, "\(mode.value ?? "")")
-        #if os(iOS)
-            mode.tap()
-            let full = app.descendants(matching: .any).matching(
-                NSPredicate(format: "label BEGINSWITH 'Full Access'")
-            ).firstMatch
-            expect(full, "The mode has no menu", within: 5)
-            full.tap()
-            // The page's sheet takes the keyboard, and the line goes with it.
-            if !mode.waitForExistence(timeout: 3) { startWriting() }
-            let isFull = expectation(
-                for: NSPredicate(format: "value BEGINSWITH 'Full'"), evaluatedWith: mode)
-            wait(for: [isFull], timeout: 5)
-        #endif
+        mode.tap()
+        let full = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Full Access'")
+        ).firstMatch
+        expect(full, "The modes don't show up", within: 5)
+        full.tap()
+        let isFull = expectation(
+            for: NSPredicate(format: "value BEGINSWITH 'Full'"), evaluatedWith: mode)
+        wait(for: [isFull], timeout: 5)
 
         app.buttons["context-window"].firstMatch.tap()
         let used = app.staticTexts.matching(
@@ -152,5 +148,21 @@ extension SmokeTests {
         expect(used, "The context doesn't open", within: 5)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(used.waitForNonExistence(timeout: 5), "It stays open")
+    }
+
+    func testPicksAProject() throws {
+        try launchConnected()
+        app.buttons["New thread"].firstMatch.tap()
+        let project = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Project'")
+        ).firstMatch
+        expect(project, "The line under the box doesn't show up")
+        project.tap()
+        let choice = app.buttons["demo-app"].firstMatch
+        expect(app.staticTexts["Project"].firstMatch, "The projects don't show up", within: 5)
+        choice.tap()
+        let isChosen = expectation(
+            for: NSPredicate(format: "value CONTAINS 'demo-app'"), evaluatedWith: project)
+        wait(for: [isChosen], timeout: 5)
     }
 }

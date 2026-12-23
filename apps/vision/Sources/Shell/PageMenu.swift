@@ -19,7 +19,44 @@ struct PageMenu: Decodable, Equatable, Sendable {
         let submenu: Bool
     }
 
+    /// What it's for, as the page calls it.
+    let title: String?
+    /// What its field for searching says while it's empty, if it has one.
+    let search: String?
+    /// Whether there's more to it than a menu of the system's can show.
+    let isList: Bool
     let sections: [Section]
+}
+
+/// A choice of the page's, for the app to show in a list of its own.
+@MainActor
+@Observable
+final class PageChoices: Identifiable {
+    let token: Int
+    /// Where in the window the button is that opened it.
+    let frame: CGRect
+    fileprivate(set) var menu: PageMenu
+    @ObservationIgnored private let page: PageMenuPresenter.Page
+
+    nonisolated let id = UUID()
+
+    init(token: Int, frame: CGRect, menu: PageMenu, page: @escaping PageMenuPresenter.Page) {
+        self.token = token
+        self.frame = frame
+        self.menu = menu
+        self.page = page
+    }
+
+    /// The page says itself whether that was all.
+    func choose(_ item: PageMenu.Item) { tell("choose", [token, item.id]) }
+
+    func search(_ text: String) { tell("search", [token, text]) }
+
+    func dismiss() { tell("dismiss", [token]) }
+
+    private func tell(_ function: String, _ arguments: [Any]) {
+        Task { _ = await page(function, arguments) }
+    }
 }
 
 /// What menus.js tells the app.
@@ -105,6 +142,11 @@ final class PageMenuPresenter {
     private let page: Page
     private var current: Presentation?
     private var opener: Opener?
+    /// Hands over what takes a list, and nil once the page is done with it.
+    var onChoices: ((PageChoices?) -> Void)?
+    private var choices: PageChoices? {
+        didSet { if choices !== oldValue { onChoices?(choices) } }
+    }
     private static let patience: Duration = .seconds(2)
 
     init(webView: UIView, page: @escaping Page) {
@@ -122,6 +164,10 @@ final class PageMenuPresenter {
         case .open(let token, let anchor, let menu):
             show(menu, token: token, at: anchor, scale: scale)
         case .update(let token, let menu):
+            if let choices, choices.token == token {
+                choices.menu = menu
+                return
+            }
             guard let current, current.token == token else { return }
             let updated = self.menu(menu, token: token, additions: current.additions)
             current.anchor.menu = updated
@@ -129,6 +175,7 @@ final class PageMenuPresenter {
                 visible.identifier == updated.identifier ? updated : visible
             }
         case .close(let token):
+            if choices?.token == token { choices = nil }
             guard let current, current.token == token else { return }
             end()
         }
@@ -142,10 +189,16 @@ final class PageMenuPresenter {
         }
         let opener = opener.flatMap { $0.time.duration(to: .now) < Self.patience ? $0 : nil }
         self.opener = nil
-        let anchor = Anchor(type: .custom)
-        anchor.frame =
+        let frame =
             opener.map { webView.convert($0.frame, from: nil) }
             ?? Self.frame(rect, scale: scale, within: webView.bounds)
+        if menu.isList {
+            choices = PageChoices(
+                token: token, frame: webView.convert(frame, to: nil), menu: menu, page: page)
+            return
+        }
+        let anchor = Anchor(type: .custom)
+        anchor.frame = frame
         anchor.hoverStyle = nil
         anchor.isAccessibilityElement = false
         anchor.preferredMenuElementOrder = .fixed
@@ -160,6 +213,7 @@ final class PageMenuPresenter {
 
     /// The page's own menu is gone, so this one goes too.
     private func end() {
+        choices = nil
         guard let current else { return }
         self.current = nil
         current.anchor.onEnd = nil

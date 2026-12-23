@@ -50,6 +50,7 @@ struct ShellSurface: View {
         }
         .background { ThreadDecisionPlace(shell: shell) }
         .background { WorkPlace(shell: shell) }
+        .background { ChoicesPlace(shell: shell) }
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }

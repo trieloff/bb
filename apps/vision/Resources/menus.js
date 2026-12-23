@@ -7,7 +7,12 @@ function installMenus() {
   var BACKDROP = "[data-persistent-drawer-backdrop]";
   var HANDLE = "[data-persistent-drawer-handle]";
   var PLACEHOLDER = "data-responsive-drawer-placeholder";
-  var ITEM = "[role^=menuitem]";
+  var ITEM = "[role^=menuitem], [cmdk-item]";
+  var COMMAND = "[cmdk-root]";
+  var LIST = "[cmdk-list]";
+  var SEARCH = "[cmdk-input]";
+  var HEADING = "[cmdk-group-heading]";
+  var UNSEEN = "[cmdk-label], [hidden]";
   var SKIPPED = ".sr-only, svg, kbd, [aria-hidden=true], [data-icon-root]";
   var CUSTOM =
     "input, textarea, select, iframe, canvas, video, [contenteditable=true]," +
@@ -76,6 +81,7 @@ function installMenus() {
       ? item.getAttribute("aria-checked") === "true"
       : null;
     if (item.getAttribute("aria-current") === "true") checked = true;
+    var disabled = item.getAttribute("data-disabled");
     item.querySelectorAll("[data-icon]").forEach(function (element) {
       var name = element.getAttribute("data-icon");
       if (name === "Check") {
@@ -91,26 +97,53 @@ function installMenus() {
       icon: icon,
       checked: checked,
       disabled:
-        item.hasAttribute("data-disabled") ||
+        (disabled !== null && disabled !== "false") ||
         item.getAttribute("aria-disabled") === "true",
       destructive: /(^|\s)text-destructive(\s|$)/.test(item.className),
       submenu: item.getAttribute("aria-haspopup") === "menu",
     };
   };
 
+  var triggerOf = function (menu) {
+    if (menu.matches(SHEET)) return pressed;
+    var label = menu.getAttribute("aria-labelledby");
+    if (label) return document.getElementById(label);
+    return menu.id
+      ? document.querySelector('[aria-controls="' + CSS.escape(menu.id) + '"]')
+      : null;
+  };
+
+  var titleOf = function (menu) {
+    var trigger = triggerOf(menu);
+    var heading = menu.matches(SHEET) && menu.querySelector("h2");
+    return (
+      (heading && heading.textContent.trim()) ||
+      menu.getAttribute("aria-label") ||
+      (trigger && trigger.getAttribute("aria-label")) ||
+      null
+    );
+  };
+
   var read = function (menu) {
     var sections = [{ title: null, items: [] }];
     var isCustom = false;
+    var isList = menu.querySelector(COMMAND) !== null;
+    var hasSubmenu = false;
+    var search = null;
     var visit = function (element) {
-      if (isCustom || element.matches(WRAPPER + ", " + HANDLE)) return;
-      if (element.matches(ITEM)) {
+      if (isCustom || element.matches([WRAPPER, HANDLE, UNSEEN].join())) return;
+      if (element.matches(SEARCH)) {
+        search = element.getAttribute("placeholder") || "";
+      } else if (element.matches(HEADING)) {
+        sections.push({ title: element.textContent.trim(), items: [] });
+      } else if (element.matches(ITEM)) {
         var item = readItem(element);
-        var isCut =
-          item.subtitle !== null && item.subtitle.length > LONGEST_SUBTITLE;
-        if (!item.title || isCut || element.querySelector(CUSTOM))
-          isCustom = true;
+        if (item.subtitle !== null && item.subtitle.length > LONGEST_SUBTITLE)
+          isList = true;
+        if (item.submenu) hasSubmenu = true;
+        if (!item.title || element.querySelector(CUSTOM)) isCustom = true;
         else sections[sections.length - 1].items.push(item);
-      } else if (element.matches(CUSTOM)) {
+      } else if (element.matches(CUSTOM) && !element.matches(LIST)) {
         isCustom = true;
       } else if (element.matches(RULE)) {
         sections.push({ title: null, items: [] });
@@ -130,13 +163,14 @@ function installMenus() {
     var hasItems = sections.some(function (section) {
       return section.items.length > 0;
     });
-    return isCustom || !hasItems ? null : { sections: sections };
-  };
-
-  var triggerOf = function (menu) {
-    if (menu.matches(SHEET)) return pressed;
-    var label = menu.getAttribute("aria-labelledby");
-    return label ? document.getElementById(label) : null;
+    if (isCustom || (isList && hasSubmenu)) return null;
+    if (!hasItems && search === null) return null;
+    return {
+      title: titleOf(menu),
+      search: search,
+      isList: isList,
+      sections: sections,
+    };
   };
 
   var anchorOf = function (menu) {
@@ -194,6 +228,7 @@ function installMenus() {
       token: ++tokens,
       wrappers: wrappers,
       menu: menu,
+      isList: contents.isList,
       json: JSON.stringify(contents),
       isRefreshing: false,
     };
@@ -304,8 +339,16 @@ function installMenus() {
       if (!session) return Promise.resolve(false);
       var item = find(session, id);
       if (!item) return close(session).then(() => false);
+      if (session.menu.querySelector(COMMAND)) {
+        item.click();
+        return wait(60).then(function () {
+          refresh(session);
+          return true;
+        });
+      }
       session.observer.disconnect();
       item.click();
+      if (session.isList) post({ type: "close", token: token });
       return wait(150).then(function () {
         if (!isOpen(session.menu)) release(session);
         else if (isSamePage(session)) return close(session).then(() => true);
@@ -325,11 +368,22 @@ function installMenus() {
               '[role=menu][aria-labelledby="' + CSS.escape(trigger.id) + '"]',
             )
           : null;
-        if (submenu) return read(submenu);
+        var contents = submenu && read(submenu);
+        if (submenu) return contents && !contents.isList ? contents : null;
         if (attempts++ > 25 || active !== session) return null;
         return wait(20).then(look);
       };
       return Promise.resolve(look());
+    },
+    search: function (token, text) {
+      var session = held(token);
+      var input = session && session.menu.querySelector(SEARCH);
+      if (!input) return;
+      Object.getOwnPropertyDescriptor(
+        HTMLInputElement.prototype,
+        "value",
+      ).set.call(input, text);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
     },
     reveal: function (token) {
       var session = held(token);
@@ -386,7 +440,10 @@ function installMenus() {
             rise(node);
           }
           if (!node.matches(WRAPPER)) return;
-          var menu = node.querySelector("[role=menu]");
+          var menu =
+            node.querySelector("[role=menu]") ||
+            (node.querySelector(COMMAND) &&
+              node.querySelector("[role=dialog]"));
           if (menu) appear(node, menu);
         });
       });

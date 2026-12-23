@@ -36,6 +36,8 @@ final class WebShell: NSObject {
     var isShowingCard = false
     /// What the person looks into of the work above the message box.
     var shownWork: ActiveWork.Section?
+    /// What the page has the person choose from.
+    private(set) var choices: PageChoices?
 
     /// Opens a thread the page wants in a window of its own.
     @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?
@@ -150,6 +152,7 @@ final class WebShell: NSObject {
             menus.expect(from: .init(frame: frame, additions: []))
             return webView.convert(frame, from: nil).midX / webView.scrollView.zoomScale
         }
+        menus.onChoices = { [weak self] in self?.choices = $0 }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.isKeyboardTaken = { [weak self] in self?.composer.isEditing == true }
         installScripts()
@@ -178,6 +181,12 @@ final class WebShell: NSObject {
     var takesCards: Bool {
         // It shows with the message box, so the page keeps both or neither.
         profile.id == model.activeProfileID && model.board.inbox != nil && composer.state != nil
+    }
+
+    /// The person closed the page's choices.
+    func leaveChoices() {
+        choices?.dismiss()
+        choices = nil
     }
 
     /// Keeps the page in the window, unseen, once no view shows it. Outside of
@@ -223,6 +232,7 @@ final class WebShell: NSObject {
         phase = .loading
         pageNavigates = false
         voice.discard()
+        choices = nil
         toolbar.clear()
         places.leave()
         composer.clear()

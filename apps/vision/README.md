@@ -49,8 +49,8 @@ iPhone and iPad. Both share the rest.
 - **Menus**: long-press a thread for the web app's thread actions: open, copy
   link, share, read, pin, rename, archive (with undo) and delete. The page's own
   "…", long-press and dropdown menus open as system menus too, submenus
-  included. Menus the system can't show whole stay the page's: those with a
-  search field or long descriptions.
+  included. What needs more words than a menu has room for, or a search field,
+  opens as a list of the app's: permission modes, projects, environments.
 
 With the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions) plugin on
 the server:
@@ -281,8 +281,11 @@ page's.
 `Resources/menus.js` watches for the menus the web app opens (Radix's
 `[role=menu]`, and on a phone the sheets it shows instead), hides them, and describes them to
 `Sources/Shell/PageMenu.swift`, which shows a `UIMenu` in their place and clicks
-the page's item for the one chosen. It relies on their ARIA roles and
-`data-icon` names only; a menu it can't read stays as the page drew it.
+the page's item for the one chosen. A menu with long descriptions, and a popover
+or sheet with a `cmdk` list, goes to `Sources/Views/ChoicesPanel.swift` instead,
+where the page still does the searching. The script relies on ARIA roles,
+`cmdk-…` attributes and `data-icon` names only; what it can't read stays as the
+page drew it.
 
 ## The page's header and message box
 
