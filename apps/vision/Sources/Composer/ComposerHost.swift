@@ -145,7 +145,8 @@ final class ComposerHost: UIView {
     /// UIKit calls this again when something it read of the shell changes.
     override func updateProperties() {
         super.updateProperties()
-        guard let shell, let box, let place else { return }
+        // Once the page is elsewhere, nothing here can be tied to it.
+        guard let shell, shell.webView.superview === self, let box, let place else { return }
         keyboardTop?.isActive = shell.composer.isEditing
         placeSuggestions()
         guard let state = shell.composer.state, shell.phase == .ready else {

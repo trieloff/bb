@@ -119,6 +119,14 @@ struct ThreadBoardTests {
         #expect(board.decisions?.settled.isEmpty == true && board.undoable == nil)
     }
 
+    @Test func offersToTakeItBackForAWhileOnly() async throws {
+        let thread = try #require(board.thread("t"))
+        board.undoTime = .milliseconds(100)
+        #expect(await board.perform(.archive, on: thread))
+        try await until { board.undoable == nil }
+        #expect(board.decisions?.settled.map(\.id) == ["t"], "It's settled all the same")
+    }
+
     /// The rest of the reading takes a while over a slow connection.
     @Test func movesAThreadBeforeReadingItAll() async throws {
         let thread = try #require(board.thread("t"))

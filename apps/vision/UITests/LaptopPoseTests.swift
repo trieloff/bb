@@ -12,12 +12,11 @@
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The fold is only pretended on iPads.")
             let middle = 600.0
-            try launchConnected(with: ["-pretendFold", "\(middle)"])
+            try begin(fold: middle)
             let title = "Billing Coordinator"
             _ = listed(title)
             let rows = threads.cells.staticTexts.matching(identifier: title)
-            let isOnlyOne = NSPredicate(format: "count == 1")
-            wait(for: [expectation(for: isOnlyOne, evaluatedWith: rows)], timeout: 10)
+            XCTAssertTrue(until(within: 10) { rows.count == 1 }, "There are \(rows.count) lists")
             XCTAssertGreaterThan(rows.firstMatch.frame.minY, middle, "The threads are up there")
             for name in ["Hide Sidebar", "Show Sidebar"] {
                 XCTAssertFalse(app.buttons[name].exists, "There's a button for a second list")
@@ -26,7 +25,7 @@
             app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.25)).press(
                 forDuration: 0.05,
                 thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.25)))
-            wait(for: [expectation(for: isOnlyOne, evaluatedWith: rows)], timeout: 10)
+            XCTAssertTrue(until(within: 10) { rows.count == 1 }, "There are \(rows.count) lists")
 
             let thread = "Add a dark mode toggle"
             listed(thread).tap()

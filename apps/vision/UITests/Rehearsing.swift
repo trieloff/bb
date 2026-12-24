@@ -1,0 +1,149 @@
+import XCTest
+
+/// The demo server's threads, which can be written to.
+enum DemoThread: String {
+    case toggle = "Add a dark mode toggle"
+    case checkout = "Fix the flaky checkout test"
+    case search = "Speed up the search index"
+
+    var title: String { rawValue }
+
+    var id: String {
+        switch self {
+        case .toggle: "thr_demo00000001"
+        case .checkout: "thr_demo00000002"
+        case .search: "thr_demo00000003"
+        }
+    }
+
+    var path: String { "/projects/proj_demo00000001/threads/\(id)" }
+}
+
+/// What a thread waits with, by the names stand-in-pending.mjs gives them.
+struct Pending: Encodable {
+    var asks: [String] = []
+    var queue: [String] = []
+    var work: [String] = []
+}
+
+/// What a test begins with; see stand-in-rehearsal.mjs and `Rehearsal`.
+private struct Beginning: Encodable {
+    var server: String?
+    var path = "/"
+    var links = ""
+    var fold = 0.0
+    var undoTime: Double
+    var pending: [String: Pending] = [:]
+    var leftOut: [String] = []
+}
+
+/// Looks again and again until it's so. XCTest's own waits look once a second
+/// only, and first after one.
+@MainActor
+func until(within seconds: Double = 5, _ isSo: () throws -> Bool) rethrows -> Bool {
+    let end = Date.now.addingTimeInterval(seconds)
+    while Date.now < end {
+        if try isSo() { return true }
+        RunLoop.current.run(until: .now.addingTimeInterval(0.05))
+    }
+    return try isSo()
+}
+
+extension XCUIElement {
+    func comes(within seconds: Double = 5) -> Bool { until(within: seconds) { exists } }
+    func goes(within seconds: Double = 5) -> Bool { until(within: seconds) { !exists } }
+
+    /// Until it has kept its place for a moment.
+    func rest() {
+        var place = frame
+        var since = Date.now
+        _ = until {
+            let next = exists ? frame : .null
+            if next != place { (place, since) = (next, .now) }
+            return Date.now.timeIntervalSince(since) > 0.3
+        }
+    }
+}
+
+/// All tests share a launch of the app. Each begins with a server as new and an
+/// app that remembers nothing.
+extension SmokeTests {
+    private static var isLaunched = false
+
+    /// Begins with the thread in front, or else with the page for a new one and,
+    /// on a phone, the list.
+    func begin(
+        in thread: DemoThread? = nil, waitingWith pending: Pending? = nil,
+        leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
+        fold: Double = 0, undoTime: Double = 10
+    ) throws {
+        let server = try address("BB_SERVER")
+        if Self.isLaunched {
+            XCTAssertEqual(app.state, .runningForeground, "The app quit after the last test")
+        } else {
+            try launch(connectedTo: server)
+        }
+        let id = thread?.id
+        let beginning = Beginning(
+            server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
+            undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
+            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [])
+        struct Answer: Decodable { let hasBegun: Bool }
+        let answer = try JSONDecoder().decode(
+            Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
+        XCTAssertTrue(answer.hasBegun, "The app doesn't begin anew")
+        isListAtTop = true
+    }
+
+    /// The app opens the server it kept, as it does for a person.
+    private func launch(connectedTo server: String) throws {
+        let profile = """
+            [{"id":"test","label":"Test","serverURL":"\(server)","mode":"direct"}]
+            """
+        let hex = Data(profile.utf8).map { String(format: "%02x", $0) }.joined()
+        app.launchArguments = [
+            "-servers", "<\(hex)>", "-activeServer", "test", "-rehearse", server,
+        ]
+        if ProcessInfo.processInfo.environment["BB_ANIMATED"] == "1" {
+            app.launchArguments += ["-animated", "YES"]
+        }
+        app.launch()
+        Self.isLaunched = true
+        expect(threads.cells.firstMatch, "The app doesn't open the server it kept")
+    }
+
+    /// Has the next test launch the app again.
+    func quit() {
+        app.terminate()
+        Self.isLaunched = false
+    }
+
+    /// Asks the stand-in server for something only tests do.
+    @discardableResult
+    func ask(_ place: String, _ body: Data? = nil) throws -> Data {
+        let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/" + place))
+        var request = URLRequest(url: url)
+        request.httpMethod = body == nil ? "GET" : "POST"
+        request.httpBody = body
+        let result = Reply()
+        URLSession.shared.dataTask(with: request) { data, _, error in
+            result.value = error.map { .failure($0) } ?? .success(data ?? Data())
+            result.isIn.signal()
+        }.resume()
+        result.isIn.wait()
+        return try XCTUnwrap(result.value).get()
+    }
+
+    /// Has the thread wait with something else from now on.
+    func change(_ thread: DemoThread, to pending: Pending) throws {
+        try ask("pending/\(thread.id)", JSONEncoder().encode(pending))
+    }
+
+    /// The bodies of the requests the server got about what waits, as text.
+    func heard() throws -> String { String(decoding: try ask("heard"), as: UTF8.self) }
+}
+
+private final class Reply: @unchecked Sendable {
+    let isIn = DispatchSemaphore(value: 0)
+    var value: Result<Data, any Error>?
+}

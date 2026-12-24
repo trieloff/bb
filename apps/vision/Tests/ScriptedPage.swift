@@ -1,16 +1,36 @@
 import Foundation
 import Testing
+import UIKit
 import WebKit
 
 @testable import BBVision
 
+/// Shows a web view in the app's window for as long as this lives. WebKit slows
+/// down the scripts of a page nobody can see.
+@MainActor
+final class Staged {
+    private let webView: WKWebView
+
+    init(_ webView: WKWebView) throws {
+        self.webView = webView
+        let window = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows).first)
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        window.insertSubview(webView, at: 0)
+    }
+
+    isolated deinit { webView.removeFromSuperview() }
+}
+
 /// A real web view with some of the app's page scripts, and what they report.
 @MainActor
-final class ScriptedPage: NSObject, WKScriptMessageHandler {
+final class ScriptedPage {
     struct TimedOut: Error {}
 
     private(set) var messages: [PageMessage] = []
     let webView: WKWebView
+    private let staged: Staged
 
     /// `scripts` are names of files, each with a function to install it, and
     /// what that takes, if anything: "conversation(true)". They find
@@ -21,7 +41,7 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
         configuration.websiteDataStore = .nonPersistent()
         webView = WKWebView(
             frame: CGRect(x: 0, y: 0, width: 400, height: 600), configuration: configuration)
-        super.init()
+        staged = try Staged(webView)
         var sources = ["window.bb = { native: {} };", earlier]
         for script in scripts {
             let name = String(script.prefix { $0 != "(" })
@@ -32,8 +52,9 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
                     + "\ninstall\(name.capitalized)\(arguments);")
         }
         let controller = configuration.userContentController
-        controller.add(self, name: WebShell.pageHandlerName)
-        controller.add(self, name: WebShell.menuHandlerName)
+        let listener = Listener(page: self)
+        controller.add(listener, name: WebShell.pageHandlerName)
+        controller.add(listener, name: WebShell.menuHandlerName)
         controller.addScriptMessageHandler(
             PictureRelay(), contentWorld: .page, name: PictureRelay.name)
         for source in sources {
@@ -47,9 +68,20 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
         try await wait { self.webView.estimatedProgress == 1 && !self.webView.isLoading }
     }
 
-    func userContentController(
-        _ controller: WKUserContentController, didReceive message: WKScriptMessage
-    ) {
+    /// The web view keeps this, which mustn't keep the page in turn.
+    private final class Listener: NSObject, WKScriptMessageHandler {
+        weak var page: ScriptedPage?
+
+        init(page: ScriptedPage) { self.page = page }
+
+        func userContentController(
+            _ controller: WKUserContentController, didReceive message: WKScriptMessage
+        ) {
+            page?.receive(message)
+        }
+    }
+
+    private func receive(_ message: WKScriptMessage) {
         // Menus are for another part of the app, and PageMenuTests looks at them.
         guard message.name == WebShell.pageHandlerName else { return }
         guard let json = message.body as? String, let parsed = PageMessage(json: json) else {

@@ -50,6 +50,8 @@ final class PageComposer {
     @ObservationIgnored var onOpenMenu: ((CGRect) -> Double)?
     /// The page opened something of its own for a key, and gets the next ones.
     @ObservationIgnored var onHandOver: (() -> Void)?
+    /// When the box got the keyboard it has.
+    @ObservationIgnored private(set) var editingSince: ContinuousClock.Instant?
     @ObservationIgnored private var lastPress = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastKey = ContinuousClock.now - .seconds(60)
 
@@ -255,12 +257,14 @@ final class PageComposer {
     func began() {
         guard !isEditing else { return }
         isEditing = true
+        editingSince = .now
         page?("focus", [])
     }
 
     func ended() {
         guard isEditing else { return }
         isEditing = false
+        editingSince = nil
         page?("blur", [])
     }
 

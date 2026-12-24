@@ -2,17 +2,16 @@ import XCTest
 
 /// The page's dialogs, which the app shows its own way.
 extension SmokeTests {
-    private func open(_ item: String, of title: String) {
-        listed(title).tap()
+    private func open(_ item: String, of thread: DemoThread) throws {
+        try begin(in: thread)
         expect(messageBox, "The thread didn't open")
         tap(.actions)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
         chooseMenuItem(item)
     }
 
-    func testRenamesAThread() async throws {
-        try launchConnected()
-        open("Rename", of: "Speed up the search index")
+    func testRenamesAThread() throws {
+        try open("Rename", of: .search)
         let alert = app.alerts["Rename thread"].firstMatch
         expect(alert, "It doesn't ask for the name", within: 5)
         let field = alert.textFields.firstMatch
@@ -20,17 +19,20 @@ extension SmokeTests {
         field.tap()
         field.typeText(" again")
         alert.buttons["Rename"].firstMatch.tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "It stays open")
-        try await Task.sleep(for: .seconds(1))
-        let answers = try await heard()
+        XCTAssertTrue(alert.goes(), "It stays open")
         // The tap may have put the cursor between two words.
-        XCTAssertTrue(answers.contains("thr_demo00000003") && answers.contains(" again"), answers)
+        var answers = ""
+        let isRenamed = try until {
+            answers = try heard()
+            return answers.contains(DemoThread.search.id) && answers.contains(" again")
+        }
+        XCTAssertTrue(isRenamed, answers)
+        sleep(1)
         XCTAssertFalse(app.alerts.firstMatch.exists, "It comes back")
     }
 
     func testAsksBeforeItDeletes() throws {
-        try launchConnected()
-        open("Delete", of: "Fix the flaky checkout test")
+        try open("Delete", of: .checkout)
         let alert = app.alerts["Delete thread?"].firstMatch
         expect(alert, "It doesn't ask", within: 5)
         let words = alert.staticTexts.matching(
@@ -38,14 +40,14 @@ extension SmokeTests {
         XCTAssertTrue(words.firstMatch.exists, "It doesn't say what goes with it")
         XCTAssertTrue(alert.buttons["Delete"].exists)
         alert.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 5), "It stays open")
+        XCTAssertTrue(alert.goes(), "It stays open")
         // The page's is gone as well, or this wouldn't open.
         tap(.actions)
         expect(menuItem("Copy link"), "The page still waits", within: 5)
     }
 
     func testPicksAFolderForAProject() throws {
-        try launchConnected()
+        try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         let project = app.buttons.matching(
@@ -67,7 +69,7 @@ extension SmokeTests {
         folder("Go to parent folder").tap()
         expect(folder("notes"), "There's no way back up", within: 5)
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5), "It stays open")
+        XCTAssertTrue(sheet.goes(), "It stays open")
         expect(messageBox, "The page still waits", within: 5)
     }
 }

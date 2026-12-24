@@ -1,8 +1,6 @@
 import XCTest
 
-/// Decides things as the stand-in server's Decisions plugin lists them. The
-/// server remembers, so no test counts on what another one decides, and those
-/// that count on all of it have it start over.
+/// Decides things as the stand-in server's Decisions plugin lists them.
 extension SmokeTests {
     private func button(_ title: String) -> XCUIElement { app.buttons[title].firstMatch }
 
@@ -12,44 +10,29 @@ extension SmokeTests {
     private var queue: XCUIElement { app.collectionViews["decision-queue"].firstMatch }
     private var detail: XCUIElement { app.collectionViews["decision-detail"].firstMatch }
 
-    /// Has the stand-in server begin again, or make another change.
-    private func change(_ name: String = "") throws -> URLRequest {
-        let place = try address("BB_SERVER") + "/stand-in/decisions" + name
-        var request = URLRequest(url: try XCTUnwrap(URL(string: place)))
-        request.httpMethod = "POST"
-        return request
-    }
-
-    private func startOver() async throws {
-        _ = try await URLSession.shared.data(for: change())
-    }
-
     /// Scrolls the inbox down to an entry's button.
     private func waiting(_ title: String) -> XCUIElement {
         let button = button(title)
-        for _ in 0..<8 where !(button.exists && button.isHittable) {
-            inbox.swipeUp(velocity: .slow)
-        }
+        reach(button, in: inbox)
         expect(button, "The inbox has no “\(title)”", within: 5)
         return button
     }
 
     private func openInbox(as list: XCUIElement) throws {
-        try launchConnected()
+        try begin()
         let row = app.staticTexts["Decisions"].firstMatch
         expect(row, "The list has no inbox")
         row.tap()
         expect(list, "The inbox doesn't open")
     }
 
-    func testDecidesInAWideWindow() async throws {
+    func testDecidesInAWideWindow() throws {
         #if os(iOS)
             try XCTSkipIf(
                 UIDevice.current.userInterfaceIdiom != .pad, "There's no room for both")
             XCUIDevice.shared.orientation = .landscapeLeft
             defer { XCUIDevice.shared.orientation = .portrait }
         #endif
-        try await startOver()
         try openInbox(as: queue)
         expect(detail.staticTexts["Upgrade the iOS build"].firstMatch, "It doesn't begin with one")
 
@@ -88,7 +71,7 @@ extension SmokeTests {
         let docs = queue.cells.containing(
             NSPredicate(format: "label CONTAINS 'Write onboarding docs'")
         ).firstMatch
-        for _ in 0..<4 where !(docs.exists && docs.isHittable) { queue.swipeUp(velocity: .slow) }
+        reach(docs, in: queue)
         docs.tap()
         let word = "Inviting a team has a page of its own."
         expect(
@@ -97,11 +80,10 @@ extension SmokeTests {
         XCTAssertTrue(docs.exists, "Looking at it was enough to read it off")
     }
 
-    func testDecidesInTheInbox() async throws {
+    func testDecidesInTheInbox() throws {
         #if os(visionOS)
             throw XCTSkip("Its window is wide")
         #endif
-        try await startOver()
         try openInbox(as: inbox)
         expect(button("Retry"), "The inbox doesn't list what failed")
         button("Retry").tap()
@@ -109,12 +91,12 @@ extension SmokeTests {
             app.staticTexts["The usage limit still holds."].firstMatch,
             "Failing to retry isn't explained", within: 5)
         button("Dismiss").tap()
-        XCTAssertTrue(button("Retry").waitForNonExistence(timeout: 5), "It's still listed")
+        XCTAssertTrue(button("Retry").goes(), "It's still listed")
 
         // One question goes with a tap, two only once both have an answer.
         button("Yes, by handle").tap()
         XCTAssertTrue(
-            button("Yes, by handle").waitForNonExistence(timeout: 5), "It's still asked")
+            button("Yes, by handle").goes(), "It's still asked")
         let send = waiting("Send answers")
         button("Free").tap()
         button("Team").tap()
@@ -122,21 +104,21 @@ extension SmokeTests {
         button("At the weekend").tap()
         XCTAssertTrue(send.isEnabled)
         send.tap()
-        XCTAssertTrue(send.waitForNonExistence(timeout: 5), "The questions are still asked")
+        XCTAssertTrue(send.goes(), "The questions are still asked")
 
         waiting("Run").tap()
         expect(app.staticTexts["Sent"].firstMatch, "The next step didn't start", within: 5)
         waiting("Ask once more first").tap()
         XCTAssertTrue(
-            button("Leave them").waitForNonExistence(timeout: 5), "The answer didn't count")
+            button("Leave them").goes(), "The answer didn't count")
 
         let summary = "The triage plan for the open issues needs two answers."
         let card = inbox.staticTexts[summary].firstMatch
-        for _ in 0..<2 where !card.isHittable { inbox.swipeDown(velocity: .slow) }
+        reach(card, in: inbox, down: false)
         card.swipeLeft()
         expect(button("Clear card"), "A swipe doesn't offer to clear the card", within: 5)
         button("Clear card").tap()
-        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The card is still there")
+        XCTAssertTrue(card.goes(), "The card is still there")
     }
 
     func testOpensAThreadFromTheInbox() throws {
@@ -145,9 +127,7 @@ extension SmokeTests {
         #endif
         try openInbox(as: inbox)
         let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
-        for _ in 0..<4 where !(title.exists && title.isHittable) {
-            inbox.swipeUp(velocity: .slow)
-        }
+        reach(title, in: inbox)
         title.tap()
         expect(threadActions, "The thread didn't open")
         app.buttons["BackButton"].firstMatch.tap()
@@ -163,7 +143,7 @@ extension SmokeTests {
         #else
             let isDocked = false
         #endif
-        try launchConnected()
+        try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "There's nowhere to write")
@@ -179,17 +159,14 @@ extension SmokeTests {
         XCTAssertTrue(project.isHittable, "The project can't be chosen")
         XCTAssertFalse(app.staticTexts["The page's own list"].exists, "The page has its own, too")
         let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
-        for _ in 0..<4 where !(title.exists && title.isHittable) {
-            inbox.swipeUp(velocity: .slow)
-        }
+        reach(title, in: inbox)
         title.tap()
         expectThread("Add a dark mode toggle", "It doesn't open")
-        XCTAssertTrue(inbox.waitForNonExistence(timeout: 5), "The decisions stay")
+        XCTAssertTrue(inbox.goes(), "The decisions stay")
     }
 
     func testDecidesOnTheThreadsCard() throws {
-        try launchConnected()
-        listed("Add a dark mode toggle").tap()
+        try begin(in: .toggle)
         let card = app.buttons["thread-decision"].firstMatch
         expect(card, "The thread doesn't show its card")
         card.tap()
@@ -203,39 +180,25 @@ extension SmokeTests {
     }
 
     /// Its coordinator counts the question all the same, and the tray shows it.
-    func testShowsTheCardOfASnoozedThread() async throws {
-        try await startOver()
-        let isLeftOut = try change("/thr_demo00000001/leave-out")
-        _ = try await URLSession.shared.data(for: isLeftOut)
-        let restored = try change()
-        addTeardownBlock { _ = try await URLSession.shared.data(for: restored) }
-        try launchConnected()
-        listed("Add a dark mode toggle").tap()
+    func testShowsTheCardOfASnoozedThread() throws {
+        try begin(in: .toggle, leavingItsCardOut: true)
         expect(button("thread-decision"), "The thread doesn't show its card")
         button("thread-decision").tap()
         expect(button("Teal"), "The card doesn't open", within: 5)
         button("Teal").tap()
-        XCTAssertTrue(button("Pink").waitForNonExistence(timeout: 5), "The answer didn't count")
+        XCTAssertTrue(button("Pink").goes(), "The answer didn't count")
     }
 
     func testHandsBackALooseEnd() throws {
-        try launchConnected()
-        listed("Add a dark mode toggle").tap()
+        try begin(in: .toggle)
         expect(button("thread-decision"), "The thread doesn't show its card")
         button("thread-decision").tap()
         let card = app.collectionViews["decision-card"].firstMatch
         expect(card, "The card doesn't open", within: 5)
         let done = card.switches["Done: Tell the support team"].firstMatch
-        for _ in 0..<8 where !(done.exists && done.isHittable) {
-            #if os(visionOS)
-                card.swipeUp(velocity: .slow)
-            #else
-                drag(card, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.3))
-            #endif
-        }
+        reach(done, in: card)
         done.tap()
-        let isDone = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: done)
-        wait(for: [isDone], timeout: 5)
+        XCTAssertTrue(until { done.value as? String == "1" }, "It isn't ticked off")
 
         XCTAssertFalse(button("Hand back").exists, "It takes no swipe to hand something back")
         let row = card.staticTexts["Check the contrast of the chart labels by eye"].firstMatch

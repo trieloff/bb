@@ -197,6 +197,11 @@ const waiting = new Map();
 const heard = [];
 let count = 0;
 
+export function restorePending() {
+  waiting.clear();
+  heard.length = 0;
+}
+
 function interaction(threadId, name) {
   count += 1;
   return {

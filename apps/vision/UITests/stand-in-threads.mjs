@@ -88,19 +88,27 @@ const change = (id, fields) => {
   return [{ ok: true }];
 };
 
-const snoozes = new Map(
-  others
-    .filter((thread) => thread.snoozedFor)
-    .map(({ id, snoozedFor }) => [
-      id,
-      { snoozedUntil: Date.now() + snoozedFor, snoozedAt: minutesAgo(60) },
-    ]),
-);
+const snoozes = new Map();
 const steps = new Map();
 const expanded = new Set();
-const coordinating = new Map(coordinators.map(({ id }) => [id, true]));
+const coordinating = new Map();
 
 let model;
+
+export function restoreThreads() {
+  for (const kept of [changes, snoozes, steps, expanded, coordinating])
+    kept.clear();
+  for (const { id, snoozedFor } of others) {
+    if (snoozedFor)
+      snoozes.set(id, {
+        snoozedUntil: Date.now() + snoozedFor,
+        snoozedAt: minutesAgo(60),
+      });
+  }
+  for (const { id } of coordinators) coordinating.set(id, true);
+  model = undefined;
+}
+restoreThreads();
 const threadOf = (thread) => {
   const { id, title, status, asks, isUnread, parent, age = 0 } = thread;
   const at = minutesAgo(age);

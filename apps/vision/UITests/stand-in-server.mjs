@@ -1,6 +1,11 @@
 import http from "node:http";
 import net from "node:net";
-import { ARCHIVED, setArchived, withArchived } from "./stand-in-archive.mjs";
+import {
+  ARCHIVED,
+  restoreArchive,
+  setArchived,
+  withArchived,
+} from "./stand-in-archive.mjs";
 import {
   decisionAnswers,
   decisionImage,
@@ -16,12 +21,21 @@ import {
   hear,
   heardAnswers,
   isPending,
+  restorePending,
   setPending,
   workOf,
 } from "./stand-in-pending.mjs";
 import {
+  awaitOrder,
+  forgetfulPage,
+  reportBegun,
+  startOver,
+  takeOldPage,
+} from "./stand-in-rehearsal.mjs";
+import {
   archivedThreads,
   pullRequests,
+  restoreThreads,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
@@ -34,10 +48,25 @@ if (!port || !upstreamPort) {
   process.exit(1);
 }
 
+let visits = 0;
+function newVisitor() {
+  visits += 1;
+  return `stand-in-${port}-${Date.now()}-${visits}`;
+}
+
 const DEMO = {
   host: `127.0.0.1:${upstreamPort}`,
-  "cf-connecting-ip": `stand-in-${port}-${Date.now()}`,
+  "cf-connecting-ip": newVisitor(),
 };
+
+function restoreAll() {
+  DEMO["cf-connecting-ip"] = newVisitor();
+  restoreArchive();
+  restoreDecisions();
+  restorePending();
+  restoreThreads();
+}
+
 const commands = [
   ...Array.from({ length: 30 }, (_, index) => ({
     name: `recipe-${index + 1}`,
@@ -148,10 +177,18 @@ function forward(request, response, change) {
       }
       const isPage = result.headers["content-type"]?.startsWith("text/html");
       if (isPage) delete result.headers["content-length"];
+      if (path.startsWith("/assets/"))
+        result.headers["cache-control"] = "public, max-age=31536000, immutable";
       response.writeHead(result.statusCode, result.headers);
-      if (isPage)
-        response.end((await read(result)) + voicePlugin + homeSection);
-      else result.pipe(response);
+      if (isPage) {
+        const page = await read(result);
+        const isOld = takeOldPage();
+        response.end(
+          (isOld ? page.replace("<head>", `<head>${forgetfulPage}`) : page) +
+            voicePlugin +
+            homeSection,
+        );
+      } else result.pipe(response);
     },
   );
   upstream.on("error", () => answer(response, { error: "upstream" }, 502));
@@ -175,6 +212,24 @@ function announce(id, changes) {
 }
 
 function controlOf(request, response) {
+  if (request.url === "/stand-in/next") {
+    return async () => awaitOrder(response);
+  }
+  if (request.url === "/stand-in/start-over" && request.method === "POST") {
+    return async () => {
+      const { pending, leftOut, ...order } = JSON.parse(await read(request));
+      restoreAll();
+      for (const [id, names] of Object.entries(pending)) setPending(id, names);
+      for (const id of leftOut) leaveCardOut(id);
+      answer(response, { hasBegun: await startOver(order) });
+    };
+  }
+  if (request.url === "/stand-in/begun" && request.method === "POST") {
+    return async () => {
+      reportBegun();
+      answer(response, { ok: true });
+    };
+  }
   const place = /^\/stand-in\/pending\/(\w+)$/.exec(request.url);
   if (place && request.method === "POST") {
     return async () => {
@@ -190,16 +245,6 @@ function controlOf(request, response) {
       announce(archive[1], ARCHIVED);
       answer(response, { ok: true });
     };
-  }
-  if (request.url === "/stand-in/decisions" && request.method === "POST") {
-    return async () => {
-      restoreDecisions();
-      answer(response, { ok: true });
-    };
-  }
-  const leftOut = /^\/stand-in\/decisions\/(\w+)\/leave-out$/.exec(request.url);
-  if (leftOut && request.method === "POST") {
-    return async () => answer(response, leaveCardOut(leftOut[1]));
   }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());

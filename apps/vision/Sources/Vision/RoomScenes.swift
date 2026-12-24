@@ -7,13 +7,21 @@ struct RoomScenes: Scene {
     var body: some Scene {
         // One main window: a second would show the same server and threads.
         Window("bb", id: WindowID.main) {
-            MainWindow().environment(model)
+            MainWindow()
+                #if DEBUG
+                    .modifier(Rehearsed(isMain: true))
+                #endif
+                .environment(model)
         }
         .defaultSize(width: 1500, height: 960)
         .windowResizability(.contentMinSize)
 
         WindowGroup("Thread", id: WindowID.thread, for: ThreadReference.self) { reference in
-            ThreadWindow(reference: reference.wrappedValue).environment(model)
+            ThreadWindow(reference: reference.wrappedValue)
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
         }
         .defaultSize(width: 1000, height: 960)
         .windowResizability(.contentMinSize)
@@ -26,7 +34,11 @@ struct RoomScenes: Scene {
 
         // Opened with one fixed value, so there's a single one.
         WindowGroup("Overview", id: WindowID.overview, for: OverviewKey.self) { _ in
-            OverviewVolume().environment(model)
+            OverviewVolume()
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
         }
         .windowStyle(.volumetric)
         .defaultSize(OverviewVolume.size, in: .meters)

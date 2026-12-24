@@ -1,0 +1,195 @@
+#if DEBUG
+    import Observation
+    import SwiftUI
+    import UIKit
+
+    /// Lets the UI tests share a launch. Before each, the stand-in server has the
+    /// app begin anew: with nothing it remembers, and a model and views of their
+    /// own. Only a debug build with the launch argument
+    /// `-rehearse <address of the server>` does so.
+    @MainActor
+    @Observable
+    final class Rehearsal {
+        /// What a test begins with.
+        private struct Order: Decodable {
+            /// Nil begins without a server.
+            let server: URL?
+            let path: String
+            let links: String
+            /// See `Fold.pretended`.
+            let fold: Double
+            /// How many seconds something done can be taken back.
+            let undoTime: Double
+        }
+
+        static let shared = Rehearsal()
+
+        /// Nil until the first test asks for one, so that the app starts as ever.
+        private(set) var model: AppModel?
+        @ObservationIgnored private var opening: CheckedContinuation<Void, Never>?
+        @ObservationIgnored private let network = URLSession(configuration: .ephemeral)
+
+        /// The next page's, with nothing in it yet.
+        @ObservationIgnored private var nextWebView: PageWebView?
+
+        private(set) var isHurried = false
+
+        private init() {
+            guard let address = UserDefaults.standard.string(forKey: "rehearse"),
+                let server = URL(string: address)
+            else { return }
+            isHurried = !UserDefaults.standard.bool(forKey: "animated")
+            hurry()
+            Task { await follow(server) }
+        }
+
+        /// The main window shows this model.
+        func hasOpened(with model: AppModel) {
+            guard model === self.model else { return }
+            opening?.resume()
+            opening = nil
+        }
+
+        /// While something reads the app's accessibility, as UI tests do, WebKit
+        /// takes over a second to start a process for a page. So the next one is
+        /// started ahead.
+        func takeWebView() -> PageWebView? {
+            guard model != nil else { return nil }
+            defer {
+                nextWebView = WebShell.makeWebView()
+                nextWebView?.evaluateJavaScript("0")
+            }
+            return nextWebView
+        }
+
+        private func follow(_ server: URL) async {
+            var next = URLRequest(url: server.appending(path: "stand-in/next"))
+            next.timeoutInterval = 60 * 60
+            var begun = URLRequest(url: server.appending(path: "stand-in/begun"))
+            begun.httpMethod = "POST"
+            while !Task.isCancelled {
+                do {
+                    let order = try JSONDecoder().decode(
+                        Order.self, from: try await network.data(for: next).0)
+                    try await begin(order)
+                    _ = try await network.data(for: begun)
+                } catch {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+        }
+
+        private func begin(_ order: Order) async throws {
+            Self.windows.forEach(Self.clear)
+            model?.board.attach(nil)
+
+            let defaults = UserDefaults.standard
+            defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
+            Bundle.main.bundleIdentifier.map(defaults.removePersistentDomain)
+            if let server = order.server {
+                let profile = ServerProfile(
+                    id: "test", label: "Test", serverURL: server, mode: .direct)
+                defaults.set(try JSONEncoder().encode([profile]), forKey: "servers")
+            }
+            defaults.set(order.links, forKey: "openLinks")
+            defaults.set(order.fold, forKey: "pretendFold")
+
+            let model = AppModel()
+            model.board.undoTime = .seconds(order.undoTime)
+            // Not the page this window had last.
+            if order.server != nil { model.requestedPage = .init(path: "/") }
+            await withCheckedContinuation { opening in
+                self.opening = opening
+                self.model = model
+            }
+            await rest()
+            // As a link does, which goes from the list to the page on a phone.
+            if order.path != "/" { model.requestedPage = .init(path: order.path) }
+        }
+
+        /// Until the app has nothing left to do for now, with its views laid out and
+        /// drawn. What it's asked before may pass them by.
+        private func rest() async {
+            await withCheckedContinuation { resting in
+                let afterDrawing = 3_000_000
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    nil, CFRunLoopActivity.beforeWaiting.rawValue, false, afterDrawing
+                ) { _, _ in resting.resume() }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
+        }
+
+        private static var windows: [UIWindow] {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows)
+        }
+
+        /// Puts away what a test left open over a window: the keyboard, menus,
+        /// alerts and sheets.
+        private static func clear(_ window: UIWindow) {
+            window.endEditing(true)
+            for view in views(in: window) {
+                for case let menu as UIContextMenuInteraction in view.interactions {
+                    menu.dismissMenu()
+                }
+            }
+            window.rootViewController?.dismiss(animated: false)
+        }
+
+        private static func views(in window: UIWindow) -> [UIView] {
+            var views: [UIView] = [window]
+            var next = 0
+            while next < views.count {
+                views += views[next].subviews
+                next += 1
+            }
+            return views
+        }
+
+        /// What's scrolled would glide on for two seconds, which a test waits for.
+        private static func stopGliding(_ view: UIView) {
+            guard let view = view as? UIScrollView, view.isDecelerating else { return }
+            let insets = view.adjustedContentInset
+            let end = view.contentSize.height + insets.bottom - view.bounds.height
+            // From beyond its ends it comes back by itself.
+            guard view.contentOffset.y > -insets.top, view.contentOffset.y < end else { return }
+            view.setContentOffset(view.contentOffset, animated: false)
+        }
+
+        /// A test waits for each animation to end before it goes on.
+        private func hurry() {
+            guard isHurried else { return }
+            UIView.setAnimationsEnabled(false)
+            Task {
+                let shown = NotificationCenter.default.notifications(
+                    named: UIWindow.didBecomeVisibleNotification)
+                Self.windows.forEach { $0.layer.speed = Self.haste }
+                for await window in shown.map({ $0.object as? UIWindow }) {
+                    window?.layer.speed = Self.haste
+                }
+            }
+            Task {
+                while (try? await Task.sleep(for: .milliseconds(100))) != nil {
+                    Self.windows.flatMap(Self.views).forEach(Self.stopGliding)
+                }
+            }
+        }
+
+        private static let haste: Float = 20
+    }
+
+    /// Has a window begin anew whenever a UI test does.
+    struct Rehearsed: ViewModifier {
+        @Environment(AppModel.self) private var first
+        var isMain = false
+
+        func body(content: Content) -> some View {
+            let model = Rehearsal.shared.model ?? first
+            content
+                .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
+                .environment(model)
+                .transaction { if Rehearsal.shared.isHurried { $0.disablesAnimations = true } }
+                .id(ObjectIdentifier(model))
+        }
+    }
+#endif

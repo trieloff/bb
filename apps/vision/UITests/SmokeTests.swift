@@ -6,6 +6,7 @@ import XCTest
 @MainActor
 final class SmokeTests: XCTestCase {
     let app = XCUIApplication()
+    var isListAtTop = false
 
     override func setUp() async throws {
         continueAfterFailure = false
@@ -17,10 +18,14 @@ final class SmokeTests: XCTestCase {
         #endif
     }
 
-    private func launch(links: String = "") {
-        // An empty server list, whatever an earlier run saved: "[]" as data.
-        app.launchArguments = ["-servers", "<5b5d>", "-openLinks", links]
-        app.launch()
+    override func tearDown() async throws {
+        guard testRun?.totalFailureCount != 0 else { return }
+        // XCTest would take several a second of every test, which takes time.
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.lifetime = .keepAlways
+        add(picture)
+        // Whatever went wrong, the next one is spared it.
+        quit()
     }
 
     func address(_ name: String) throws -> String {
@@ -31,18 +36,8 @@ final class SmokeTests: XCTestCase {
     }
 
     func expect(_ element: XCUIElement, _ message: String, within seconds: Double = 20) {
-        guard !element.waitForExistence(timeout: seconds) else { return }
+        guard !element.comes(within: seconds) else { return }
         XCTFail("\(message)\n\(app.debugDescription)")
-    }
-
-    /// Starts with the server already added.
-    func launchConnected(with arguments: [String] = []) throws {
-        let profile = """
-            [{"id":"test","label":"Test","serverURL":"\(try address("BB_SERVER"))","mode":"direct"}]
-            """
-        let hex = Data(profile.utf8).map { String(format: "%02x", $0) }.joined()
-        app.launchArguments = ["-servers", "<\(hex)>", "-activeServer", "test"] + arguments
-        app.launch()
     }
 
     /// The app's list of threads. Others name threads, too.
@@ -64,9 +59,7 @@ final class SmokeTests: XCTestCase {
     private func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
         expect(threads.cells.firstMatch, "The native list didn't load")
         // From the top, unless it's in view already.
-        if !row.exists {
-            for _ in 0..<2 { threads.firstMatch.swipeDown(velocity: .fast) }
-        }
+        if !row.exists { showTopOfList() }
         var last = CGFloat.infinity
         for _ in 0..<10 {
             if row.exists {
@@ -75,10 +68,64 @@ final class SmokeTests: XCTestCase {
                 if bottom < app.frame.maxY - 90 || bottom == last { return row }
                 last = bottom
             }
-            threads.firstMatch.swipeUp(velocity: .slow)
+            scrollList()
         }
         XCTFail("“\(title)” isn't in the list\n\(app.debugDescription)")
         return row
+    }
+
+    /// Takes back what put a thread away. The offer slides in over the button for
+    /// a new thread, and the thread may come back out of view.
+    private func undo(_ title: String) {
+        let button = app.buttons["Undo"].firstMatch
+        button.rest()
+        button.tap()
+        if !thread(title).comes(within: 3) { _ = listed(title) }
+    }
+
+    private func showTopOfList() {
+        guard !isListAtTop else { return }
+        let first = threads.cells.staticTexts["decisions"].firstMatch
+        for _ in 0..<8 where !(first.exists && first.isHittable) {
+            scroll(threads.firstMatch, down: false)
+        }
+        isListAtTop = true
+    }
+
+    private func scrollList() {
+        isListAtTop = false
+        scroll(threads.firstMatch)
+    }
+
+    /// Scrolls until it's clear of the lower edge. XCTest would tap what has only
+    /// its first line in view, and miss.
+    func reach(_ element: XCUIElement, in view: XCUIElement, down isDown: Bool = true) {
+        for _ in 0..<8 {
+            if element.exists, element.isHittable,
+                element.frame.maxY < min(view.frame.maxY, app.frame.maxY) - 40
+            {
+                return
+            }
+            scroll(view, down: isDown)
+        }
+    }
+
+    /// Goes on by half of what's in view.
+    func scroll(_ view: XCUIElement, down isDown: Bool = true) {
+        #if os(visionOS)
+            if isDown { view.swipeUp(velocity: .slow) } else { view.swipeDown(velocity: .slow) }
+        #else
+            // From the app's corner, or XCTest looks for the view five more times.
+            let frame = view.frame
+            let corner = app.coordinate(withNormalizedOffset: .zero)
+            let low = corner.withOffset(
+                CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.75))
+            let high = corner.withOffset(
+                CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.25))
+            (isDown ? low : high).press(
+                forDuration: 0, thenDragTo: isDown ? high : low, withVelocity: .fast,
+                thenHoldForDuration: 0)
+        #endif
     }
 
     /// Typed keys count as a real keyboard's, for which the one on the screen
@@ -120,10 +167,18 @@ final class SmokeTests: XCTestCase {
         app.collectionViews.buttons[title].firstMatch
     }
 
-    private func choose(_ item: String, for title: String) {
-        listed(title).press(forDuration: 1.2)
+    private func choose(_ item: String, for title: String, movingIt isMoving: Bool = false) {
+        let row = listed(title)
+        let place = row.frame
+        row.press(forDuration: 0.8)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
         chooseMenuItem(item)
+        // Or else the next tap would go where it was.
+        if isMoving {
+            XCTAssertTrue(until { !row.exists || row.frame != place }, "“\(title)” stays")
+            // It comes back out of view, or in a moment.
+            _ = row.comes(within: 1)
+        }
     }
 
     /// Apple Vision Pro's menus come forward for a moment, and what's meant for
@@ -131,7 +186,7 @@ final class SmokeTests: XCTestCase {
     func chooseMenuItem(_ title: String) {
         menuItem(title).tap()
         #if os(visionOS)
-            if !menuItem(title).waitForNonExistence(timeout: 2) { menuItem(title).tap() }
+            if !menuItem(title).goes(within: 2) { menuItem(title).tap() }
         #endif
     }
 
@@ -153,11 +208,11 @@ final class SmokeTests: XCTestCase {
     }
 
     func testChangesThreadsFromTheirMenu() throws {
-        try launchConnected()
+        try begin()
         choose("Mark read", for: "Write onboarding docs")
         choose("Mark unread", for: "Write onboarding docs")
-        choose("Pin", for: "Write onboarding docs")
-        choose("Unpin", for: "Write onboarding docs")
+        choose("Pin", for: "Write onboarding docs", movingIt: true)
+        choose("Unpin", for: "Write onboarding docs", movingIt: true)
 
         choose("Rename…", for: "Upgrade the iOS build")
         let name = app.alerts.textFields.firstMatch
@@ -169,18 +224,17 @@ final class SmokeTests: XCTestCase {
     }
 
     func testRemovesThreadsFromTheirMenu() throws {
-        try launchConnected()
+        try begin()
         choose("Settle", for: "Review the release notes")
-        let undo = app.buttons["Undo"]
-        expect(undo, "Settling offers no undo", within: 5)
-        XCTAssertFalse(thread("Review the release notes").exists)
-        undo.tap()
+        expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
+        XCTAssertTrue(thread("Review the release notes").goes(), "It's still listed")
+        undo("Review the release notes")
 
         choose("Delete…", for: "Review the release notes")
         expect(app.alerts["Delete thread?"], "Deleting doesn't ask first", within: 5)
         app.alerts.buttons["Delete"].tap()
         XCTAssertTrue(
-            thread("Review the release notes").waitForNonExistence(timeout: 5),
+            thread("Review the release notes").goes(),
             "The deleted thread is still listed")
 
         choose("Settle", for: "Migrate billing to the new API")
@@ -195,13 +249,12 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Opens a section that starts out folded, or finds it open from before.
-    private func openSection(_ name: String, showing title: String) -> XCUIElement {
+    private func openSection(
+        _ name: String, showing title: String, isBelow: Bool = false
+    ) -> XCUIElement {
         let header = app.staticTexts[name].firstMatch
         let row = thread(title)
-        // It may be above what's in view, too.
-        for _ in 0..<2 where !row.exists {
-            threads.firstMatch.swipeDown(velocity: .fast)
-        }
+        if !row.exists, !isBelow { showTopOfList() }
         var last = CGFloat.infinity
         for _ in 0..<10 where !row.exists {
             // It stops moving where the list ends, clear of the field.
@@ -209,59 +262,59 @@ final class SmokeTests: XCTestCase {
             defer { last = bottom }
             if header.exists, header.isHittable, bottom < app.frame.maxY - 90 || bottom == last {
                 header.tap()
-                if row.waitForExistence(timeout: 3) { break }
+                if row.comes(within: 3) { break }
                 // It was open, with the thread further down.
                 header.tap()
             }
-            threads.firstMatch.swipeUp(velocity: .slow)
+            scrollList()
         }
         return listed(title)
     }
 
     func testSnoozesAndWakesAThread() throws {
-        try launchConnected()
+        try begin(undoTime: 2)
         let title = "Load product photos lazily"
         choose("Snooze until tomorrow", for: title)
         expect(app.buttons["Undo"], "Snoozing offers no undo", within: 5)
         // The end of the list moves down when the offer goes.
-        XCTAssertTrue(app.buttons["Undo"].waitForNonExistence(timeout: 15), "The undo stays")
-        _ = openSection("Snoozed", showing: title)
+        XCTAssertTrue(app.buttons["Undo"].goes(within: 15), "The undo stays")
+        _ = openSection("Snoozed", showing: title, isBelow: true)
         choose("Wake now", for: title)
-        listed(title).press(forDuration: 1.2)
+        listed(title).press(forDuration: 0.8)
         // Nothing happened to it, so the plugin would let it rest for longer.
         expect(menuItem("Snooze until tomorrow"), "It isn't awake again", within: 5)
         XCTAssertFalse(menuItem("Wake now").exists)
     }
 
     func testMakesACoordinator() throws {
-        try launchConnected()
+        try begin()
         let title = "Make the cart remember coupons"
         choose("Make coordinator", for: title)
+        XCTAssertTrue(thread(title).goes(), "It's still among the threads")
         _ = openSection("More Coordinators", showing: title)
         choose("Not a coordinator", for: title)
         XCTAssertTrue(
-            app.staticTexts["No status yet"].waitForNonExistence(timeout: 5),
+            app.staticTexts["No status yet"].goes(),
             "It's still a coordinator")
     }
 
     func testOpensAFamily() throws {
-        try launchConnected()
+        try begin()
         _ = listed("Migrate billing to the new API")
         let fold = app.buttons["Show 2 child threads"].firstMatch
-        if fold.waitForExistence(timeout: 3) { fold.tap() }
+        if fold.comes(within: 3) { fold.tap() }
         _ = listed("Move the invoices")
         _ = listed("Migrate billing to the new API")
         app.buttons["Hide 2 child threads"].firstMatch.tap()
         XCTAssertTrue(
-            thread("Move the invoices").waitForNonExistence(timeout: 5), "The family didn't fold")
+            thread("Move the invoices").goes(), "The family didn't fold")
         XCTAssertTrue(
             app.descendants(matching: .any)["Pull request 214, draft, 3 running"].firstMatch.exists,
             "The row doesn't show its pull request")
     }
 
     func testShowsPageMenusAsSystemMenus() throws {
-        try launchConnected()
-        listed("Add a dark mode toggle").tap()
+        try begin(in: .toggle)
         expectThread("Add a dark mode toggle", "The page has no thread menu")
         expect(messageBox, "The thread didn't open")
 
@@ -272,7 +325,7 @@ final class SmokeTests: XCTestCase {
                 menuItem("Copy link").frame.maxX, app.frame.midX, "It isn't at its button")
         #endif
         chooseMenuItem("Copy link")
-        XCTAssertTrue(menuItem("Copy link").waitForNonExistence(timeout: 5))
+        XCTAssertTrue(menuItem("Copy link").goes())
 
         tap(.actions)
         expect(menuItem("Rename"), "The menu doesn't open a second time", within: 5)
@@ -283,13 +336,12 @@ final class SmokeTests: XCTestCase {
     }
 
     func testAddsAServerAndOpensThreads() throws {
-        let server = try address("BB_SERVER")
-        launch()
+        try begin(isConnected: false)
         app.buttons["Add a server"].tap()
         let field = app.textFields["http://192.168.1.20:18524"]
         expect(field, "The address field is missing")
         field.tap()
-        field.typeText(server)
+        field.typeText(try address("BB_SERVER"))
         settle()
         app.buttons["Connect"].tap()
         #if os(visionOS)
@@ -311,7 +363,7 @@ final class SmokeTests: XCTestCase {
 
     #if os(visionOS)
     func testShowsAndHidesTheCoordinators() throws {
-        try launchConnected()
+        try begin()
         // The visionOS simulator can't tap in a volume, only read what's there.
         let tower = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@ AND value CONTAINS %@", "Webshop", "2 open questions"))
@@ -319,29 +371,31 @@ final class SmokeTests: XCTestCase {
         expect(tower.firstMatch, "The tray has no tower for the coordinator")
         app.switches["overview"].firstMatch.tap()
         XCTAssertTrue(
-            tower.firstMatch.waitForNonExistence(timeout: 10), "The tray is still in the room")
+            tower.firstMatch.goes(within: 10), "The tray is still in the room")
     }
 
     func testLongPressInThePageOpensASystemMenu() throws {
-        try launchConnected()
-        listed("Add a dark mode toggle").tap()
+        try begin(in: .toggle)
         expect(messageBox, "The thread didn't open")
         let add = startingInPage("Open new tab")
         // The page remembers whether it was open.
-        if !add.waitForExistence(timeout: 5) { tap(.panel) }
+        if !add.comes() { tap(.panel) }
         expect(add, "The page's right panel didn't open", within: 5)
         tapCenter(add)
         let tab = inPage("New tab")
         expect(tab, "The panel has no new tab", within: 5)
-        center(tab).press(forDuration: 1.2)
+        center(tab).press(forDuration: 0.8)
         expect(menuItem("Close tab"), "The long press opened no system menu", within: 5)
         // Beside the menu: it closes here and in the page, which can be used again.
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
+        let beside = app.windows.firstMatch.coordinate(
+            withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1))
+        beside.tap()
+        if !menuItem("Close tab").goes(within: 2) { beside.tap() }
         expect(tab, "The page is still covered", within: 5)
-        center(tab).press(forDuration: 1.2)
+        center(tab).press(forDuration: 0.8)
         expect(menuItem("Close tab"), "The menu doesn't open again", within: 5)
         chooseMenuItem("Close tab")
-        XCTAssertTrue(tab.waitForNonExistence(timeout: 5), "Choosing an item didn't reach the page")
+        XCTAssertTrue(tab.goes(), "Choosing an item didn't reach the page")
     }
     #endif
 
@@ -352,7 +406,7 @@ final class SmokeTests: XCTestCase {
 
     /// The page's own sidebar never shows, so the app has what's only there.
     func testOpensTheSettingsOfBB() throws {
-        try launchConnected()
+        try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         let more = app.buttons["More"].firstMatch
         expect(more, "The list has no menu")
@@ -364,21 +418,24 @@ final class SmokeTests: XCTestCase {
         XCTAssertFalse(inPage("Home").exists, "The page still has its rail")
 
         let section = app.webViews.links["Keyboard"].firstMatch
-        if !section.waitForExistence(timeout: 2) {
-            app.buttons["Sections"].firstMatch.tap()
+        let sections = app.buttons["Sections"].firstMatch
+        _ = until { section.exists || sections.exists }
+        if !section.exists {
+            sections.tap()
             expect(section, "The settings' sections don't show", within: 5)
             // They slide in.
-            sleep(1)
+            section.rest()
         }
         tapCenter(section)
         // The first tap in a page is lost if it's on a link.
-        if !setting.waitForNonExistence(timeout: 3) { tapCenter(section) }
-        XCTAssertTrue(setting.waitForNonExistence(timeout: 5), "The section didn't open")
+        if !setting.goes(within: 3) { tapCenter(section) }
+        XCTAssertTrue(setting.goes(), "The section didn't open")
     }
 
     func testPairsThroughBBConnect() throws {
         let connect = try address("BB_CONNECT")
-        launch(links: "bbvision://pair?code=ABCD-1234&apex=\(connect)")
+        try begin(
+            isConnected: false, links: "bbvision://pair?code=ABCD-1234&apex=\(connect)")
         let pair = app.buttons["Pair"]
         expect(pair, "The pairing link didn't open the form")
         XCTAssertTrue(app.staticTexts["This code pairs with \(connect)."].exists)
@@ -396,48 +453,51 @@ final class SmokeTests: XCTestCase {
 
     private var message: String { messageBox.value as? String ?? "" }
 
-    /// Opens a thread and its message box, without a draft from before.
-    private func startWriting(in title: String) {
-        listed(title).tap()
-        startWriting()
-    }
-
+    /// In the message box, without a draft from before.
     func startWriting() {
         expect(messageBox, "The app has no message box for the page")
         // The one of the page before may still be on its way out.
-        for _ in 0..<20 where !messageBox.isHittable { usleep(200_000) }
-        // Beside a draft, to go on at its end. XCTest itself would tap its first
-        // character, and visionOS counts from there.
-        #if os(visionOS)
-            messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0)).tap()
-        #else
-            messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-        #endif
-        waitForKeyboard()
+        _ = until { messageBox.isHittable }
+        tapBesideDraft()
         expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
         guard messageBox.value as? String != "" else { return }
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
         XCTAssertEqual(message, "", "The draft from before stays")
     }
 
+    /// To go on at the end of a draft. XCTest itself would tap its first
+    /// character, and visionOS counts from there.
+    private func tapBesideDraft() {
+        #if os(visionOS)
+            messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0)).tap()
+        #else
+            messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        #endif
+        waitForKeyboard()
+    }
+
+    /// Whether what's typed goes to the message box.
+    private var hasKeyboard: Bool {
+        messageBox.value(forKey: "hasKeyboardFocus") as? Bool == true
+    }
+
     /// Until the box has moved up above it.
     private func waitForKeyboard() {
         #if os(visionOS)
             // It opens in the room, away from the window.
-            sleep(2)
+            XCTAssertTrue(until { hasKeyboard }, "There's no keyboard")
         #else
         let keyboard = app.keyboards.firstMatch
         expect(keyboard, "There's no keyboard", within: 5)
         let send = app.buttons["send-message"].firstMatch
-        for _ in 0..<20 where send.frame.maxY > keyboard.frame.minY { usleep(200_000) }
-        XCTAssertLessThan(
-            send.frame.maxY, keyboard.frame.minY, "The keyboard covers the box")
+        XCTAssertTrue(
+            until { send.frame.maxY < keyboard.frame.minY }, "The keyboard covers the box")
         #endif
     }
 
     func testWritesInTheAppsMessageBox() throws {
-        try launchConnected()
-        startWriting(in: "Speed up the search index")
+        try begin(in: .search)
+        startWriting()
         app.typeText("One")
         XCTAssertEqual(message, "One")
 
@@ -448,9 +508,8 @@ final class SmokeTests: XCTestCase {
             app.otherElements["conversation"].firstMatch
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
             XCTAssertTrue(
-                app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard stays")
-            messageBox.tap()
-            waitForKeyboard()
+                app.keyboards.firstMatch.goes(), "The keyboard stays")
+            tapBesideDraft()
         #endif
         app.typeText(" two ")
         XCTAssertEqual(message, "One two ", "Writing didn't go on at the end")
@@ -461,25 +520,20 @@ final class SmokeTests: XCTestCase {
         expect(menuItem("Skills"), "The page's menu isn't the system's", within: 5)
         // By its place, once it stands still. XCTest may find it hidden, and
         // then puts the keyboard away to look for it.
-        sleep(1)
+        menuItem("Skills").rest()
         tapCenter(menuItem("Skills"))
-        let isChosen = expectation(
-            for: NSPredicate(format: "value == 'One two /'"), evaluatedWith: messageBox)
-        wait(for: [isChosen], timeout: 5)
+        XCTAssertTrue(until { message == "One two /" }, "The box has “\(message)”")
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
         XCTAssertEqual(message, "One two")
 
         app.buttons["send-message"].firstMatch.tap()
-        let isSent = expectation(
-            for: NSPredicate(format: "value == ''"), evaluatedWith: messageBox)
-        wait(for: [isSent], timeout: 10)
+        XCTAssertTrue(until(within: 10) { message.isEmpty }, "The box still has “\(message)”")
         expect(
             conversation.staticTexts["One two"].firstMatch, "The message wasn't sent")
     }
 
     func testShowsThePagesButtonsInTheBar() throws {
-        try launchConnected()
-        listed("Add a dark mode toggle").tap()
+        try begin(in: .toggle)
         let talk = app.buttons["Talk to bb"].firstMatch
         expect(talk, "The plugin's button isn't in the bar")
         talk.tap()
@@ -494,7 +548,7 @@ final class SmokeTests: XCTestCase {
         let tab = startingInPage("Open new tab")
         if tab.exists {
             tap(.panel)
-            XCTAssertTrue(tab.waitForNonExistence(timeout: 5), "The panel didn't close")
+            XCTAssertTrue(tab.goes(), "The panel didn't close")
         }
         tap(.panel)
         expect(tab, "The panel didn't open", within: 5)
@@ -505,7 +559,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testStartsANewThread() throws {
-        try launchConnected()
+        try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "The page for a new thread has no message box")
@@ -514,12 +568,12 @@ final class SmokeTests: XCTestCase {
 
     #if os(iOS)
         func testGoesBackToTheListFromAThread() throws {
-            try launchConnected()
+            try begin()
             let title = "Add a dark mode toggle"
             let row = listed(title)
             row.tap()
             expect(messageBox, "The thread didn't open")
-            if !row.isHittable {
+            if !row.exists || !row.isHittable {
                 let back = app.buttons["BackButton"].firstMatch
                 expect(back, "There's no way back to the list", within: 5)
                 back.tap()
@@ -528,7 +582,7 @@ final class SmokeTests: XCTestCase {
                 // The same thread opens again, and a swipe goes back as well.
                 row.tap()
                 expect(messageBox, "The thread doesn't open a second time")
-                XCTAssertFalse(row.isHittable)
+                XCTAssertFalse(row.exists && row.isHittable)
                 let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
                 edge.press(
                     forDuration: 0.05,
@@ -539,14 +593,14 @@ final class SmokeTests: XCTestCase {
                 let hide = app.buttons["Hide Sidebar"].firstMatch
                 try XCTSkipUnless(hide.exists, "The list has half of the display to itself.")
                 hide.tap()
-                XCTAssertTrue(row.waitForNonExistence(timeout: 5), "The list didn't make room")
+                XCTAssertTrue(row.goes(), "The list didn't make room")
                 app.buttons["Show Sidebar"].firstMatch.tap()
                 expect(row, "The list didn't come back")
             }
         }
 
         func testListsCoordinatorsWithTheirProjects() throws {
-            try launchConnected()
+            try begin()
             _ = listed("Billing Coordinator")
             let row = threads.cells.containing(.staticText, identifier: "Webshop Coordinator")
                 .firstMatch
@@ -559,30 +613,27 @@ final class SmokeTests: XCTestCase {
             let quiet = thread("Release Agent")
             if quiet.exists { app.staticTexts["More Coordinators"].firstMatch.tap() }
             XCTAssertTrue(
-                quiet.waitForNonExistence(timeout: 5), "A quiet coordinator isn't tucked away")
+                quiet.goes(), "A quiet coordinator isn't tucked away")
         }
 
         func testGoesOnToTheNextThread() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the page.")
-            try launchConnected()
+            try begin()
             let title = "Fix the flaky checkout test"
             listed(title).tap()
             expect(app.navigationBars[title], "The thread didn't open")
             // Which one is next depends on how old they are by now.
             let place = thread(title).frame.minY
             let below = [
-                "Speed up the search index", "Add a dark mode toggle", "Upgrade the iOS build again",
+                "Speed up the search index", "Add a dark mode toggle", "Upgrade the iOS build",
                 "Write onboarding docs", "Make the cart remember coupons",
             ].map(thread).filter { $0.exists && $0.frame.minY > place }
             let next = try XCTUnwrap(below.min { $0.frame.minY < $1.frame.minY }).label
             choose("Settle", for: title)
             let row = threads.cells.containing(.staticText, identifier: next).firstMatch
-            let isNext = expectation(
-                for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)
-            wait(for: [isNext], timeout: 15)
-            app.buttons["Undo"].tap()
-            _ = listed(title)
+            XCTAssertTrue(until(within: 15) { row.isSelected }, "It doesn't go on to “\(next)”")
+            undo(title)
         }
 
         func testOpensAThreadInItsOwnWindowAndReturns() throws {
@@ -593,7 +644,7 @@ final class SmokeTests: XCTestCase {
                 let button = app.buttons["Show in the main window"].firstMatch
                 if button.exists { button.tap() }
             }
-            try launchConnected()
+            try begin()
             let title = "Add a dark mode toggle"
             choose("Open in its own window", for: title)
             expect(messageBox, "The new window doesn't show the thread")
@@ -602,9 +653,8 @@ final class SmokeTests: XCTestCase {
             app.buttons["Show in the main window"].firstMatch.tap()
             // Not looked up in the page: the closed one's takes 30 seconds to give up.
             let row = threads.cells.containing(.staticText, identifier: title).firstMatch
-            let isBack = expectation(
-                for: NSPredicate(format: "isHittable == true"), evaluatedWith: row)
-            wait(for: [isBack], timeout: 60)
+            XCTAssertTrue(
+                until(within: 60) { row.isHittable }, "The main window doesn't come back")
             XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")
 
             choose("Open in its own window", for: title)
@@ -616,14 +666,13 @@ final class SmokeTests: XCTestCase {
         }
 
         func testSwipesAThread() throws {
-            try launchConnected()
+            try begin()
             let title = "Write onboarding docs"
             listed(title).swipeLeft()
             expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)
             app.buttons["Settle"].firstMatch.tap()
             expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
-            app.buttons["Undo"].tap()
-            expect(thread(title), "Undo didn't bring the thread back", within: 5)
+            undo(title)
         }
     #endif
 }

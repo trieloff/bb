@@ -2,22 +2,23 @@ import XCTest
 
 /// Reads a thread's messages in the app's own view of them.
 extension SmokeTests {
-    private func open(_ title: String) throws {
-        try launchConnected()
-        listed(title).tap()
+    private func open(_ thread: DemoThread) throws {
+        try begin(in: thread)
         expect(conversation, "The app doesn't show the messages")
     }
 
     /// Brings something further up out from under the bar.
     private func reveal(_ element: XCUIElement) {
+        // It has no place yet while the conversation is laid out.
+        _ = until { !element.frame.isEmpty }
         for _ in 0..<4 where element.frame.minY < app.frame.minY + 130 {
-            conversation.swipeDown(velocity: .slow)
+            scroll(conversation, down: false)
         }
-        sleep(1)
+        element.rest()
     }
 
     func testOpensWhatTheAgentDid() throws {
-        try open("Add a dark mode toggle")
+        try open(.toggle)
         let step = conversation.buttons.matching(
             NSPredicate(format: "label CONTAINS %@", "rg -n 'theme' src")
         ).firstMatch
@@ -30,18 +31,18 @@ extension SmokeTests {
         let place = step.frame.minY
         step.tap()
         expect(output, "The command doesn't open", within: 5)
-        sleep(1)
+        step.rest()
         XCTAssertEqual(step.frame.minY, place, accuracy: 2, "It moved away when it opened")
         step.tap()
-        XCTAssertTrue(output.waitForNonExistence(timeout: 5), "The command doesn't close")
+        XCTAssertTrue(output.goes(), "The command doesn't close")
     }
 
     func testOffersWhatToDoWithAMessage() throws {
-        try open("Add a dark mode toggle")
+        try open(.toggle)
         let message = conversation.staticTexts["Add a dark mode toggle to the settings screen."]
         expect(message.firstMatch, "The person's message is missing")
         reveal(message.firstMatch)
-        message.firstMatch.press(forDuration: 1.2)
+        message.firstMatch.press(forDuration: 0.8)
         expect(menuItem("Copy"), "The message has no menu", within: 5)
         chooseMenuItem("Select text…")
         let text = app.textViews.matching(
@@ -49,13 +50,11 @@ extension SmokeTests {
         ).firstMatch
         expect(text, "The text can't be selected", within: 5)
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(text.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(text.goes())
     }
 
-    /// One of the last tests by its name: the message it sends moves its thread
-    /// in the list, whose order others count on.
     func testTapsALinkToAThread() throws {
-        try open("Speed up the search index")
+        try open(.search)
         startWriting()
         let address = try address("BB_SERVER") + "/projects/proj_demo00000001/threads/thr_demo00000002"
         app.typeText(address)

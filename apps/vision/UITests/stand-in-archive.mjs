@@ -2,6 +2,8 @@ const archived = new Set();
 
 export const ARCHIVED = ["archived-changed"];
 
+export const restoreArchive = () => archived.clear();
+
 export function setArchived(id, isArchived) {
   if (isArchived) archived.add(id);
   else archived.delete(id);

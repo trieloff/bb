@@ -537,7 +537,12 @@ final class ThreadBoard {
     private(set) var undoable: Undoable?
     var actionFailure: String?
     @ObservationIgnored private var undoExpiry: Task<Void, Never>?
-    private static let undoTime: Duration = .seconds(10)
+    #if DEBUG
+        /// Tests don't wait as long.
+        @ObservationIgnored var undoTime: Duration = .seconds(10)
+    #else
+        private let undoTime: Duration = .seconds(10)
+    #endif
 
     /// Whether the server did it. The list shows the result either way.
     @discardableResult
@@ -640,8 +645,8 @@ final class ThreadBoard {
     private func offerUndo(_ undoable: Undoable) {
         undoExpiry?.cancel()
         self.undoable = undoable
-        undoExpiry = Task { [weak self] in
-            try? await Task.sleep(for: Self.undoTime)
+        undoExpiry = Task { [weak self, undoTime] in
+            try? await Task.sleep(for: undoTime)
             if !Task.isCancelled { self?.undoable = nil }
         }
     }
