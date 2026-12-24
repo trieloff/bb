@@ -186,6 +186,7 @@ final class WebShell: NSObject {
         menus.onChoices = { [weak self] in self?.choices = $0 }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
+        composer.lastTouch = { [weak self] in self?.webView.lastTouch }
         installScripts()
     }
 
