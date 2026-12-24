@@ -252,13 +252,18 @@ async function ownSimulators() {
   return (await findSimulators()).filter(({ name }) => names.includes(name));
 }
 
-async function shutDownLeftovers() {
+async function putAway(udid) {
+  await run(XCRUN, ["simctl", "shutdown", udid]);
+  await run(XCRUN, ["simctl", "erase", udid]);
+}
+
+async function putAwayLeftovers() {
   for (const { state, udid } of await ownSimulators())
-    if (state !== "Shutdown") await run(XCRUN, ["simctl", "shutdown", udid]);
+    if (state !== "Shutdown") await putAway(udid);
 }
 
 async function deleteSimulators() {
-  await shutDownLeftovers();
+  await putAwayLeftovers();
   for (const { name, udid } of await ownSimulators()) {
     await simctl("delete", udid);
     console.log(`Deleted ${name}`);
@@ -431,7 +436,7 @@ function watchTests(state) {
 
 async function test(name, port) {
   const { model, platform } = SIMULATORS[name];
-  await shutDownLeftovers();
+  await putAwayLeftovers();
   const udid = await simulatorFor(SIMULATORS[name]);
   const results = path.join(BUILD, `${name}.xcresult`);
   rmSync(results, { recursive: true, force: true });
@@ -493,7 +498,7 @@ async function test(name, port) {
       unit: Number(UNIT_TIME.exec(tests.result.output)?.[1] ?? 0) * SECOND,
     };
   } finally {
-    await run(XCRUN, ["simctl", "shutdown", udid]);
+    await putAway(udid);
     booted = null;
   }
 }
