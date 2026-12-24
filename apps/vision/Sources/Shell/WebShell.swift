@@ -95,13 +95,11 @@ final class WebShell: NSObject {
         session = model.session(for: profile)
         conversation = PageConversation(isWanted: Preference.showsOwnMessages)
 
-        let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .default()
-        configuration.allowsInlineMediaPlayback = true
-        configuration.mediaTypesRequiringUserActionForPlayback = []
-        configuration.applicationNameForUserAgent = "bbVision/\(Self.appVersion)"
-        webView = PageWebView(
-            frame: CGRect(x: 0, y: 0, width: 1000, height: 800), configuration: configuration)
+        #if DEBUG
+            webView = Rehearsal.shared.takeWebView() ?? Self.makeWebView()
+        #else
+            webView = Self.makeWebView()
+        #endif
         super.init()
 
         webView.navigationDelegate = self
@@ -189,6 +187,16 @@ final class WebShell: NSObject {
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.isKeyboardTaken = { [weak self] in self?.composer.isEditing == true }
         installScripts()
+    }
+
+    static func makeWebView() -> PageWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .default()
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.applicationNameForUserAgent = "bbVision/\(appVersion)"
+        return PageWebView(
+            frame: CGRect(x: 0, y: 0, width: 1000, height: 800), configuration: configuration)
     }
 
     static var appVersion: String {

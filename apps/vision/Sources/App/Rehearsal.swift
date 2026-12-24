@@ -29,6 +29,9 @@
         @ObservationIgnored private var opening: CheckedContinuation<Void, Never>?
         @ObservationIgnored private let network = URLSession(configuration: .ephemeral)
 
+        /// The next page's, with nothing in it yet.
+        @ObservationIgnored private var nextWebView: PageWebView?
+
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
                 let server = URL(string: address)
@@ -42,6 +45,18 @@
             guard model === self.model else { return }
             opening?.resume()
             opening = nil
+        }
+
+        /// While something reads the app's accessibility, as UI tests do, WebKit
+        /// takes over a second to start a process for a page. So the next one is
+        /// started ahead.
+        func takeWebView() -> PageWebView? {
+            guard model != nil else { return nil }
+            defer {
+                nextWebView = WebShell.makeWebView()
+                nextWebView?.evaluateJavaScript("0")
+            }
+            return nextWebView
         }
 
         private func follow(_ server: URL) async {
@@ -84,8 +99,21 @@
                 self.opening = opening
                 self.model = model
             }
+            await rest()
             // As a link does, which goes from the list to the page on a phone.
             if order.path != "/" { model.requestedPage = .init(path: order.path) }
+        }
+
+        /// Until the app has nothing left to do for now, with its views laid out and
+        /// drawn. What it's asked before may pass them by.
+        private func rest() async {
+            await withCheckedContinuation { resting in
+                let afterDrawing = 3_000_000
+                let observer = CFRunLoopObserverCreateWithHandler(
+                    nil, CFRunLoopActivity.beforeWaiting.rawValue, false, afterDrawing
+                ) { _, _ in resting.resume() }
+                CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
+            }
         }
 
         private static var windows: [UIWindow] {
@@ -134,6 +162,8 @@
             content
                 .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
                 .environment(model)
+                // They fade for two seconds, and a test waits for that, too.
+                .scrollIndicators(.never)
                 .id(ObjectIdentifier(model))
         }
     }
