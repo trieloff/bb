@@ -125,14 +125,32 @@
         /// alerts and sheets.
         private static func clear(_ window: UIWindow) {
             window.endEditing(true)
-            var views: [UIView] = [window]
-            while let view = views.popLast() {
+            for view in views(in: window) {
                 for case let menu as UIContextMenuInteraction in view.interactions {
                     menu.dismissMenu()
                 }
-                views += view.subviews
             }
             window.rootViewController?.dismiss(animated: false)
+        }
+
+        private static func views(in window: UIWindow) -> [UIView] {
+            var views: [UIView] = [window]
+            var next = 0
+            while next < views.count {
+                views += views[next].subviews
+                next += 1
+            }
+            return views
+        }
+
+        /// What's scrolled would glide on for two seconds, which a test waits for.
+        private static func stopGliding(_ view: UIView) {
+            guard let view = view as? UIScrollView, view.isDecelerating else { return }
+            let insets = view.adjustedContentInset
+            let end = view.contentSize.height + insets.bottom - view.bounds.height
+            // From beyond its ends it comes back by itself.
+            guard view.contentOffset.y > -insets.top, view.contentOffset.y < end else { return }
+            view.setContentOffset(view.contentOffset, animated: false)
         }
 
         /// A test waits for each animation to end before it goes on.
@@ -145,6 +163,11 @@
                 Self.windows.forEach { $0.layer.speed = Self.haste }
                 for await window in shown.map({ $0.object as? UIWindow }) {
                     window?.layer.speed = Self.haste
+                }
+            }
+            Task {
+                while (try? await Task.sleep(for: .milliseconds(100))) != nil {
+                    Self.windows.flatMap(Self.views).forEach(Self.stopGliding)
                 }
             }
         }
@@ -162,8 +185,6 @@
             content
                 .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
                 .environment(model)
-                // They fade for two seconds, and a test waits for that, too.
-                .scrollIndicators(.never)
                 .id(ObjectIdentifier(model))
         }
     }

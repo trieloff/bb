@@ -69,23 +69,48 @@ final class SmokeTests: XCTestCase {
         return row
     }
 
+    /// Once undone, wherever the list has it by then.
+    private func expectBack(_ title: String) {
+        if !thread(title).comes(within: 3) { _ = listed(title) }
+    }
+
     private func showTopOfList() {
         guard !isListAtTop else { return }
-        for _ in 0..<2 { threads.firstMatch.swipeDown(velocity: .fast) }
+        let first = threads.cells.staticTexts["decisions"].firstMatch
+        for _ in 0..<8 where !(first.exists && first.isHittable) {
+            scroll(threads.firstMatch, down: false)
+        }
         isListAtTop = true
     }
 
-    /// Goes on by half of what's in view, and stands still at once.
     private func scrollList() {
         isListAtTop = false
+        scroll(threads.firstMatch)
+    }
+
+    /// Scrolls until it's clear of the lower edge. XCTest would tap what has only
+    /// its first line in view, and miss.
+    func reach(_ element: XCUIElement, in view: XCUIElement, down isDown: Bool = true) {
+        for _ in 0..<8 {
+            if element.exists, element.isHittable,
+                element.frame.maxY < min(view.frame.maxY, app.frame.maxY) - 40
+            {
+                return
+            }
+            scroll(view, down: isDown)
+        }
+    }
+
+    /// Goes on by half of what's in view.
+    func scroll(_ view: XCUIElement, down isDown: Bool = true) {
         #if os(visionOS)
-            threads.firstMatch.swipeUp(velocity: .slow)
+            if isDown { view.swipeUp(velocity: .slow) } else { view.swipeDown(velocity: .slow) }
         #else
-            let list = threads.firstMatch
-            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(
-                forDuration: 0,
-                thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25)),
-                withVelocity: .fast, thenHoldForDuration: 0.05)
+            let low = view.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+            let high = view.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            (isDown ? low : high).press(
+                forDuration: 0, thenDragTo: isDown ? high : low, withVelocity: .fast,
+                thenHoldForDuration: 0)
         #endif
     }
 
@@ -183,6 +208,7 @@ final class SmokeTests: XCTestCase {
         expect(undo, "Settling offers no undo", within: 5)
         XCTAssertFalse(thread("Review the release notes").exists)
         undo.tap()
+        expectBack("Review the release notes")
 
         choose("Delete…", for: "Review the release notes")
         expect(app.alerts["Delete thread?"], "Deleting doesn't ask first", within: 5)
@@ -368,8 +394,10 @@ final class SmokeTests: XCTestCase {
         XCTAssertFalse(inPage("Home").exists, "The page still has its rail")
 
         let section = app.webViews.links["Keyboard"].firstMatch
-        if !section.comes(within: 2) {
-            app.buttons["Sections"].firstMatch.tap()
+        let sections = app.buttons["Sections"].firstMatch
+        _ = until { section.exists || sections.exists }
+        if !section.exists {
+            sections.tap()
             expect(section, "The settings' sections don't show", within: 5)
             // They slide in.
             section.rest()
@@ -582,7 +610,7 @@ final class SmokeTests: XCTestCase {
             let row = threads.cells.containing(.staticText, identifier: next).firstMatch
             XCTAssertTrue(until(within: 15) { row.isSelected }, "It doesn't go on to “\(next)”")
             app.buttons["Undo"].tap()
-            _ = listed(title)
+            expectBack(title)
         }
 
         func testOpensAThreadInItsOwnWindowAndReturns() throws {
@@ -622,7 +650,7 @@ final class SmokeTests: XCTestCase {
             app.buttons["Settle"].firstMatch.tap()
             expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
             app.buttons["Undo"].tap()
-            expect(thread(title), "Undo didn't bring the thread back", within: 5)
+            expectBack(title)
         }
     #endif
 }

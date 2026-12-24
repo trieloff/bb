@@ -13,9 +13,7 @@ extension SmokeTests {
     /// Scrolls the inbox down to an entry's button.
     private func waiting(_ title: String) -> XCUIElement {
         let button = button(title)
-        for _ in 0..<8 where !(button.exists && button.isHittable) {
-            inbox.swipeUp(velocity: .slow)
-        }
+        reach(button, in: inbox)
         expect(button, "The inbox has no “\(title)”", within: 5)
         return button
     }
@@ -73,7 +71,7 @@ extension SmokeTests {
         let docs = queue.cells.containing(
             NSPredicate(format: "label CONTAINS 'Write onboarding docs'")
         ).firstMatch
-        for _ in 0..<4 where !(docs.exists && docs.isHittable) { queue.swipeUp(velocity: .slow) }
+        reach(docs, in: queue)
         docs.tap()
         let word = "Inviting a team has a page of its own."
         expect(
@@ -116,7 +114,7 @@ extension SmokeTests {
 
         let summary = "The triage plan for the open issues needs two answers."
         let card = inbox.staticTexts[summary].firstMatch
-        for _ in 0..<2 where !card.isHittable { inbox.swipeDown(velocity: .slow) }
+        reach(card, in: inbox, down: false)
         card.swipeLeft()
         expect(button("Clear card"), "A swipe doesn't offer to clear the card", within: 5)
         button("Clear card").tap()
@@ -129,9 +127,7 @@ extension SmokeTests {
         #endif
         try openInbox(as: inbox)
         let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
-        for _ in 0..<4 where !(title.exists && title.isHittable) {
-            inbox.swipeUp(velocity: .slow)
-        }
+        reach(title, in: inbox)
         title.tap()
         expect(threadActions, "The thread didn't open")
         app.buttons["BackButton"].firstMatch.tap()
@@ -163,9 +159,7 @@ extension SmokeTests {
         XCTAssertTrue(project.isHittable, "The project can't be chosen")
         XCTAssertFalse(app.staticTexts["The page's own list"].exists, "The page has its own, too")
         let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
-        for _ in 0..<4 where !(title.exists && title.isHittable) {
-            inbox.swipeUp(velocity: .slow)
-        }
+        reach(title, in: inbox)
         title.tap()
         expectThread("Add a dark mode toggle", "It doesn't open")
         XCTAssertTrue(inbox.goes(), "The decisions stay")
@@ -202,13 +196,7 @@ extension SmokeTests {
         let card = app.collectionViews["decision-card"].firstMatch
         expect(card, "The card doesn't open", within: 5)
         let done = card.switches["Done: Tell the support team"].firstMatch
-        for _ in 0..<8 where !(done.exists && done.isHittable) {
-            #if os(visionOS)
-                card.swipeUp(velocity: .slow)
-            #else
-                drag(card, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.3))
-            #endif
-        }
+        reach(done, in: card)
         done.tap()
         XCTAssertTrue(until { done.value as? String == "1" }, "It isn't ticked off")
 

@@ -10,7 +10,7 @@ extension SmokeTests {
     /// Brings something further up out from under the bar.
     private func reveal(_ element: XCUIElement) {
         for _ in 0..<4 where element.frame.minY < app.frame.minY + 130 {
-            conversation.swipeDown(velocity: .slow)
+            scroll(conversation, down: false)
         }
         element.rest()
     }
