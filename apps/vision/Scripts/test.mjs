@@ -26,12 +26,13 @@ const XCRUN = "/usr/bin/xcrun";
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const UNIT_TESTS_AT_ONCE = 6;
-const TEST_LIMIT = MINUTE;
-const START_LIMIT = 2 * MINUTE;
+const TEST_LIMIT = 2 * MINUTE;
+const START_LIMIT = 8 * MINUTE;
+const START_LIMIT_WITHOUT_PERMISSION = 3 * MINUTE;
 const SILENCE_LIMIT = 3 * MINUTE;
 const HAS_STARTED = /^(Test Suite .* started|. Test run started)/mu;
 const UNIT_TIME = /Test run with \d+ tests .* after ([\d.]+) seconds/u;
-const NO_PERMISSION = `No test started within ${START_LIMIT / MINUTE} minutes. macOS may be waiting for a password
+const NO_PERMISSION = `No test started within ${START_LIMIT_WITHOUT_PERMISSION / MINUTE} minutes. macOS may be waiting for a password
 before Xcode may take control of a process; an approval lasts 10 hours. Run a test
 from Xcode to be asked for it, or turn developer mode on for good:
   sudo DevToolsSecurity -enable`;
@@ -77,6 +78,7 @@ if (options.help || unknown.length > 0) {
 
 const running = new Set();
 let booted = null;
+let isPermitted = true;
 
 function start(command, args, { log, ...settings } = {}) {
   const child = spawn(command, args, {
@@ -399,7 +401,10 @@ function watchTests(state) {
       state.hasStarted = HAS_STARTED.test(output);
     });
     const timer = setInterval(() => {
-      const limit = state.hasStarted ? SILENCE_LIMIT : START_LIMIT;
+      const startLimit = isPermitted
+        ? START_LIMIT
+        : START_LIMIT_WITHOUT_PERMISSION;
+      const limit = state.hasStarted ? SILENCE_LIMIT : startLimit;
       const since = state.hasStarted ? latest : began;
       if (Date.now() - since > limit) stop(child);
     }, SECOND);
@@ -460,10 +465,12 @@ async function test(name, port) {
         },
       ),
     );
-    if (!state.hasStarted) throw new NoTestStarted(NO_PERMISSION);
+    if (!state.hasStarted && !isPermitted)
+      throw new NoTestStarted(NO_PERMISSION);
     return {
       model,
       cases: await readResults(results),
+      hasStarted: state.hasStarted,
       hasFinished: tests.result.code === 0,
       boot: boot.time,
       unit: Number(UNIT_TIME.exec(tests.result.output)?.[1] ?? 0) * SECOND,
@@ -488,7 +495,8 @@ const clock = (time) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-function summarize({ model, cases, hasFinished, boot, unit, total }) {
+function summarize(outcome) {
+  const { model, cases, hasStarted, hasFinished, boot, unit, total } = outcome;
   const count = (result) =>
     cases.filter((test) => test.result === result).length;
   const onScreen = cases
@@ -501,7 +509,9 @@ function summarize({ model, cases, hasFinished, boot, unit, total }) {
       `  ✘ ${test.name}`,
       ...[...messages(test)].map((message) => `      ${message}`),
     ]),
-    ...(isSound || failed.length > 0 ? [] : ["  ✘ The run broke off"]),
+    ...(isSound || failed.length > 0
+      ? []
+      : [`  ✘ ${hasStarted ? "The run broke off" : "No test started"}`]),
   ];
   return {
     isSound,
@@ -541,7 +551,8 @@ if (options.clean || options["delete-simulators"]) {
 const { output: security } = await run("/usr/sbin/DevToolsSecurity", [
   "-status",
 ]);
-if (security.includes("disabled"))
+isPermitted = !security.includes("disabled");
+if (!isPermitted)
   console.log(
     "Developer mode is off, so tests only start while an approval by password lasts.",
   );
