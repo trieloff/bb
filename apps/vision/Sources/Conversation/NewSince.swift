@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Where the person left off, and what happened since in a sentence.
+/// Where the person left off, and the sentence that tells most of what
+/// happened since.
 struct NewSince: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
@@ -40,7 +41,7 @@ struct NewSince: View {
         .accessibilityIdentifier("new-since")
     }
 
-    /// The coordinator's own words, or the device's for what the agent said.
+    /// The coordinator's status, or what matters most of what the agent said.
     private var news: String? { headline ?? NewsWriter.shared.lines[place] }
 
     private var headline: String? {
@@ -54,11 +55,11 @@ struct NewSince: View {
 
 extension Conversation {
     /// What the agent said since the person left off.
-    var newAnswers: [String] {
+    var newAnswers: [MessageText] {
         guard let start = entries.firstIndex(where: \.isDivider) else { return [] }
         return entries[start...].compactMap { entry in
             guard case .answer(let answer) = entry.row, !answer.isLive else { return nil }
-            return answer.text.source
+            return answer.text
         }
     }
 }

@@ -18,13 +18,13 @@ import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
 import {
   answerPending,
-  changeTimeline,
   hasRows,
   hear,
   heardAnswers,
   isPending,
   restorePending,
   setPending,
+  timelineChange,
 } from "./stand-in-pending.mjs";
 import {
   awaitOrder,
@@ -42,6 +42,7 @@ import {
   notificationAnswers,
   pullRequestAnswers,
   restoreThreads,
+  setAtWork,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
@@ -231,6 +232,7 @@ function controlOf(request, response) {
       restoreAll();
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);
+        if (names.work?.includes("running")) setAtWork(id);
         setPending(id, names);
       }
       for (const id of leftOut) leaveCardOut(id);
@@ -373,9 +375,7 @@ const server = http.createServer(async (request, response) => {
     const { searchParams } = new URL(request.url, "http://localhost");
     searchParams.delete("afterTag");
     request.url = `${path}?${searchParams}`;
-    forward(request, response, (timeline) =>
-      changeTimeline(thread[1], timeline),
-    );
+    forward(request, response, timelineChange(thread[1]));
     return;
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
@@ -387,6 +387,8 @@ const server = http.createServer(async (request, response) => {
     forward(request, response, isAbout ? withArchived : null);
   }
 });
+
+process.on("unhandledRejection", (error) => console.error(error));
 
 server.on("upgrade", (request, socket, head) => {
   const upstream = net.connect(upstreamPort, "127.0.0.1", () => {

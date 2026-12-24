@@ -26,8 +26,8 @@ iPhone and iPad. Both share the rest.
   instead.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time. A coordinator's status line is below it; in other threads
-  the model on your device sums up long news in a sentence, if there is one. No
-  text leaves the device for that. What other threads wrote is folded into one
+  the model on your device, if there is one, picks the sentence that matters most
+  from long news. No text leaves the device for that. What other threads wrote is folded into one
   line, and opened, each message leads to its thread.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
   in the message or as a file, runs right there at its own height, and large in a

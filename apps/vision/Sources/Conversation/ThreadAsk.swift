@@ -190,8 +190,6 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
 
     func caption(now: Date = .now, calendar: Calendar = .current) -> String {
         guard let date else { return wait }
-        let isToday = calendar.isDate(date, inSameDayAs: now)
-        let time = date.formatted(date: isToday ? .omitted : .abbreviated, time: .shortened)
-        return wait.replacing("{time}", with: time)
+        return wait.replacing("{time}", with: date.wakeTime(from: now, calendar: calendar))
     }
 }

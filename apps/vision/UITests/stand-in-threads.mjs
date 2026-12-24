@@ -97,7 +97,6 @@ const expanded = new Set();
 const coordinating = new Map();
 const merged = new Set();
 const levels = new Map();
-const environments = new Map();
 
 let model;
 
@@ -110,7 +109,6 @@ export function restoreThreads() {
     coordinating,
     merged,
     levels,
-    environments,
   ])
     kept.clear();
   for (const { id, snoozedFor } of others) {
@@ -149,11 +147,10 @@ const isListed = (thread) => !thread.isDeleted && thread.archivedAt === null;
 export function withThreads(bootstrap) {
   const [project] = bootstrap.projects;
   model ??= project.threads[1];
-  for (const { id, environmentId } of project.threads)
-    if (environmentId) environments.set(environmentId, id);
   const known = project.threads.map((thread) => ({
     ...thread,
     archivedAt: null,
+    environmentId: thread.environmentId ?? `env_${thread.id}`,
     ...changes.get(thread.id),
   }));
   const more = [...live, ...children, ...coordinators, ...settled];
@@ -183,8 +180,7 @@ const titles = {
   205: "Fix the footer links",
 };
 
-const threadOfEnvironment = (key) =>
-  environments.get(key) ?? key.replace("env_", "");
+const threadOfEnvironment = (key) => key.replace("env_", "");
 
 function pullRequests({ keys }) {
   const rows = keys.map((key) => {
@@ -262,6 +258,13 @@ export function aboutThread(path) {
 
 export const leaveUnread = (id) =>
   change(id, { lastReadAt: minutesAgo(1), latestAttentionAt: Date.now() });
+
+export const setAtWork = (id) =>
+  change(id, {
+    status: "active",
+    runtime: { displayStatus: "active", failure: null },
+    statusChangedAt: Date.now() - 42_000,
+  });
 
 export const withChanges = (thread) => ({
   ...thread,
@@ -359,6 +362,13 @@ export const threadRoutes = {
     return [{ nonDeletedChildCount: count, unarchivedDescendantCount: count }];
   },
   "POST read": (id) => change(id, { lastReadAt: Date.now() }),
+  "POST stop": (id) => {
+    hear({ stop: id });
+    return change(id, {
+      status: "idle",
+      runtime: { displayStatus: "idle", failure: null },
+    });
+  },
   "POST unread": (id) => change(id, { lastReadAt: 0 }),
   "POST pin": (id) => change(id, { pinnedAt: Date.now(), pinSortKey: "a" }),
   "POST unpin": (id) => change(id, { pinnedAt: null, pinSortKey: null }),

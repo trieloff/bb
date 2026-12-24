@@ -54,6 +54,8 @@ final class ThreadFacts {
     private(set) var isCompacting = false
     /// Pull requests on their way, by environment.
     private(set) var merging: Set<String> = []
+    /// Those bb took, which GitHub may still call open for a while.
+    private(set) var merged: Set<String> = []
     var failure: String?
 
     @ObservationIgnored private var session: ServerSession?
@@ -186,6 +188,7 @@ final class ThreadFacts {
                 Self.rpc(
                     plugin, "merge", ["environmentId": environmentID, "method": method.rawValue]),
                 session)
+            merged.insert(environmentID)
             _ = try? await ThreadBoard.send(
                 Self.rpc(plugin, "refresh", ["environmentId": environmentID]), session)
             return true

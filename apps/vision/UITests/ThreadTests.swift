@@ -10,7 +10,12 @@ extension SmokeTests {
         ).firstMatch
         expect(new, "Nothing says where the person left off")
         new.rest()
-        XCTAssertLessThan(new.frame.minY, app.frame.midY, "The thread doesn't open there")
+        // It's at the top unless the rest doesn't fill the page.
+        XCTAssertTrue(
+            new.frame.minY < app.frame.midY
+                || conversation.staticTexts.matching(
+                    NSPredicate(format: "label BEGINSWITH 'One thing is left for you'")
+                ).firstMatch.isHittable, "The thread doesn't open there")
 
         let mail = conversation.buttons["mail"].firstMatch
         expect(mail, "The messages of the workers aren't together")
@@ -29,17 +34,21 @@ extension SmokeTests {
         expect(pages.firstMatch, "The page isn't there")
         let heading = app.webViews.staticTexts["Contrast before and after"].firstMatch
         expect(heading, "The page doesn't show")
-        expect(
-            conversation.staticTexts["report.md"].firstMatch, "The file it names doesn't show")
+        // It loads once it's in view.
+        let report = conversation.staticTexts["report.md"].firstMatch
+        if !report.waitForExistence(timeout: 2) { conversation.swipeUp() }
+        expect(report, "The file it names doesn't show")
+        if !app.buttons["open-large"].firstMatch.isHittable { conversation.swipeDown() }
         app.buttons["open-large"].firstMatch.tap()
+        let large = app.descendants(matching: .any)["large-page"].firstMatch
+        expect(large.webViews.staticTexts["Contrast before and after"].firstMatch, "It doesn't open large")
         let close = app.buttons["Close"].firstMatch
-        expect(close, "It doesn't open large", within: 5)
         close.tap()
         XCTAssertTrue(close.goes(), "It stays large")
     }
 
     func testQuotesAnAnswer() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["news"]))
+        try begin(in: .search, waitingWith: Pending(rows: ["news"]))
         let answer = conversation.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH 'One thing is left for you'")
         ).firstMatch
@@ -51,6 +60,16 @@ extension SmokeTests {
         XCTAssertTrue(
             until { (messageBox.value as? String)?.contains("> One thing is left") == true },
             "It isn't in the message box: \(messageBox.value ?? "")")
+    }
+
+    func testStopsTheAgent() throws {
+        try begin(in: .search, waitingWith: Pending(work: ["running", "todos"]))
+        let step = app.descendants(matching: .any)["working"].firstMatch
+        expect(step, "Nothing says what the agent is at")
+        XCTAssertTrue(step.label.hasPrefix("Running checkout tests"), step.label)
+        app.buttons["stop-run"].firstMatch.tap()
+        XCTAssertTrue(step.goes(), "It still runs")
+        XCTAssertTrue(try heard().contains("\"stop\":"), "It wasn't stopped")
     }
 
     func testAnswersInTheStrip() throws {

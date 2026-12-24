@@ -46,6 +46,8 @@ struct DetailsPulls: View {
         ) {
             if facts.merging.contains(entry.environmentID) {
                 ProgressView().frame(minWidth: 44, minHeight: 44)
+            } else if pull.canMerge, facts.merged.contains(entry.environmentID) {
+                Text("Merging…").font(.subheadline).foregroundStyle(Shade.softWords)
             } else if pull.canMerge {
                 Button("Merge") { asked = entry }
                     .buttonStyle(AttentionButtonStyle(tone: .plain))
@@ -67,7 +69,7 @@ struct DetailsPulls: View {
 
     private func merge(_ entry: FamilyPull, by method: ThreadFacts.MergeMethod) {
         Task {
-            if await facts.merge(entry.environmentID, by: method) { await model.board.refresh() }
+            if await facts.merge(entry.environmentID, by: method) { await model.board.refreshAll() }
         }
     }
 }

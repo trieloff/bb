@@ -188,6 +188,9 @@ const works = {
       }),
     ],
   },
+  running: {
+    activeThinking: { id: "thinking", text: "**Running checkout tests**" },
+  },
   command: {
     activeBackgroundCommands: [
       task("preview", { description: "Serve the preview", stoppable: true }),
@@ -269,14 +272,16 @@ export function setPending(
   return ["interactions-changed", "queue-changed", "history-rewritten"];
 }
 
-export function changeTimeline(threadId, timeline) {
+export function timelineChange(threadId) {
   const { work, rows } = waiting.get(threadId);
-  const more = rows(threadId, timeline.maxSeq);
-  return {
-    ...timeline,
-    ...work,
-    maxSeq: timeline.maxSeq + more.length,
-    rows: [...timeline.rows, ...more],
+  return (timeline) => {
+    const more = rows(threadId, timeline.maxSeq);
+    return {
+      ...timeline,
+      ...work,
+      maxSeq: timeline.maxSeq + more.length,
+      rows: [...timeline.rows, ...more],
+    };
   };
 }
 

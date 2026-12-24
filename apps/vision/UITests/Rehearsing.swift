@@ -115,6 +115,9 @@ extension SmokeTests {
         }
         app.launch()
         Self.isLaunched = true
+        // The system may bring back only a thread's own window of an earlier run.
+        let other = app.buttons["Show in the main window"].firstMatch
+        if !until(within: 5, { threads.cells.firstMatch.exists }), other.exists { other.tap() }
         expect(threads.cells.firstMatch, "The app doesn't open the server it kept")
     }
 
