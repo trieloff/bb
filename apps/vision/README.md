@@ -218,12 +218,39 @@ xcodegen generate
 open BBVision.xcodeproj
 ```
 
-Run the unit tests with the `BBVision` scheme. The UI tests tap through the app
-and are skipped without a server. `UITests/stand-in-server.mjs` adds what they
-need to `apps/demo-server`: live threads, thread changes, decisions, what agents
-ask, queued messages and work under way (`stand-in-pending.mjs`), and a bb
-connect.
-Start it anew for each run, since it keeps the changes.
+## Testing
+
+```sh
+node Scripts/test.mjs
+```
+
+builds the app, runs the unit tests (`Tests/`) and the UI tests (`UITests/`) on an
+iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch and an Apple Vision Pro, one after
+the other, and prints for each what passed, what failed and how long it took. It
+makes simulators of its own the first time and only ever has one of them running.
+
+- Name some of `phone`, `duo`, `pad` and `vision` to run only those.
+- `--only SmokeTests/testStartsANewThread` runs a single test, `--no-build` uses the
+  last build again.
+- `--animated` leaves the system's animations at their own speed.
+- `--clean` deletes the simulators and builds. The logs and results are in
+  `build/test` until then.
+
+The UI tests tap through the app and are skipped without a server.
+`UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
+threads, thread changes, decisions, what agents ask, queued messages and work under
+way (`stand-in-pending.mjs`), and a bb connect.
+
+They share one launch of the app, as launching it takes longer than most of them.
+Each starts with `begin`, which has the server forget all changes
+(`stand-in-rehearsal.mjs`) and the app start over with new views and nothing it
+remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
+count on what an earlier one did. After one that failed, the app is launched again.
+Wait for what you need with `expect` or `until`, which look many times a second.
+XCTest's own waits take at least a second each.
+
+To run them from Xcode, start the servers yourself and name them in the scheme's
+environment:
 
 ```sh
 (cd ../demo-server && pnpm exec wrangler dev --local --port 8787) &
@@ -233,9 +260,6 @@ TEST_RUNNER_BB_SERVER=http://127.0.0.1:8788 TEST_RUNNER_BB_CONNECT=http://localh
   -scheme BBVision -destination 'platform=visionOS Simulator,name=Apple Vision Pro' \
   CODE_SIGN_IDENTITY=- test
 ```
-
-For iPhone and iPad, use a destination such as
-`'platform=iOS Simulator,name=iPhone 18 Pro'`.
 
 Don't build with `CODE_SIGNING_ALLOWED=NO` for the Simulator: an unsigned app
 has no keychain, so it can't pair.

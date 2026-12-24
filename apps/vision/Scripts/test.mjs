@@ -1,0 +1,490 @@
+#!/usr/bin/env node
+import { spawn } from "node:child_process";
+import {
+  createWriteStream,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
+import net from "node:net";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+
+const APP = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const REPO = path.resolve(APP, "../..");
+const BUILD = path.join(APP, "build/test");
+const LOGS = path.join(BUILD, "logs");
+const XCODEBUILD = "/usr/bin/xcodebuild";
+const XCRUN = "/usr/bin/xcrun";
+
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const UNIT_TESTS_AT_ONCE = 6;
+const TEST_LIMIT = MINUTE;
+const START_LIMIT = 2 * MINUTE;
+const SILENCE_LIMIT = 3 * MINUTE;
+const HAS_STARTED = /^(Test Suite .* started|. Test run started)/mu;
+const NO_PERMISSION = `No test started within ${START_LIMIT / MINUTE} minutes. macOS may be waiting for a password
+before Xcode may take control of a process; an approval lasts 10 hours. Run a test
+from Xcode to be asked for it, or turn developer mode on for good:
+  sudo DevToolsSecurity -enable`;
+
+const IOS = { sdk: "iphonesimulator", name: "iOS Simulator" };
+const VISIONOS = { sdk: "xrsimulator", name: "visionOS Simulator" };
+const SIMULATORS = {
+  phone: { model: "iPhone 18 Pro", platform: IOS },
+  duo: { model: "iPhone Duo", platform: IOS },
+  pad: { model: "iPad Pro 11-inch (M5)", platform: IOS },
+  vision: { model: "Apple Vision Pro", platform: VISIONOS },
+};
+
+const USAGE = `usage: node Scripts/test.mjs [options] [${Object.keys(SIMULATORS).join("|")} …]
+
+Runs the unit and UI tests, on one simulator after the other.
+
+  --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread
+  --no-build             the products of the last build
+  --animated             with the system's animations at their own speed
+  --clean                deletes the simulators and builds of earlier runs`;
+
+const { values: options, positionals } = parseArgs({
+  allowPositionals: true,
+  options: {
+    only: { type: "string", multiple: true, default: [] },
+    "no-build": { type: "boolean", default: false },
+    animated: { type: "boolean", default: false },
+    clean: { type: "boolean", default: false },
+    help: { type: "boolean", default: false },
+  },
+});
+
+const chosen = positionals.length > 0 ? positionals : Object.keys(SIMULATORS);
+const unknown = chosen.filter((name) => !(name in SIMULATORS));
+if (options.help || unknown.length > 0) {
+  console.log(USAGE);
+  process.exit(options.help ? 0 : 1);
+}
+
+const running = new Set();
+let booted = null;
+
+function start(command, args, { log, ...settings } = {}) {
+  const child = spawn(command, args, {
+    cwd: APP,
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+    ...settings,
+  });
+  running.add(child);
+  child.on("close", () => running.delete(child));
+  if (log) {
+    const file = createWriteStream(path.join(LOGS, log));
+    child.stdout.pipe(file, { end: false });
+    child.stderr.pipe(file, { end: false });
+    child.on("close", () => file.end());
+  }
+  return child;
+}
+
+function stop(child) {
+  try {
+    process.kill(-child.pid, "SIGTERM");
+  } catch (error) {
+    if (error.code !== "ESRCH") throw error;
+  }
+}
+
+function run(
+  command,
+  args,
+  { patience = 10 * MINUTE, watch = () => {}, ...settings } = {},
+) {
+  return new Promise((resolve, reject) => {
+    const child = start(command, args, settings);
+    const output = [];
+    child.stdout.on("data", (chunk) => output.push(chunk));
+    child.stderr.on("data", (chunk) => output.push(chunk));
+    watch(child);
+    const timer = setTimeout(() => stop(child), patience);
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, output: Buffer.concat(output).toString("utf8") });
+    });
+  });
+}
+
+async function need(command, args, settings) {
+  const { code, output } = await run(command, args, settings);
+  if (code !== 0) {
+    const tail = output.split("\n").slice(-40).join("\n");
+    throw new Error(`${path.basename(command)} ${args[0]} failed\n${tail}`);
+  }
+  return output;
+}
+
+const simctl = (...args) => need(XCRUN, ["simctl", ...args]);
+
+async function timed(work) {
+  const began = Date.now();
+  const result = await work();
+  return { result, time: Date.now() - began };
+}
+
+const simulatorName = ({ model }) => `${model} [bb Vision tests]`;
+
+async function findSimulators() {
+  const { devices } = JSON.parse(await simctl("list", "devices", "-j"));
+  return Object.values(devices).flat();
+}
+
+async function simulatorFor(simulator) {
+  const name = simulatorName(simulator);
+  const known = (await findSimulators()).find(
+    (device) => device.name === name && device.isAvailable,
+  );
+  return known?.udid ?? (await simctl("create", name, simulator.model)).trim();
+}
+
+async function clean() {
+  const names = Object.values(SIMULATORS).map(simulatorName);
+  for (const { name, udid } of await findSimulators()) {
+    if (!names.includes(name)) continue;
+    await run(XCRUN, ["simctl", "shutdown", udid]);
+    await simctl("delete", udid);
+    console.log(`Deleted ${name}`);
+  }
+  rmSync(BUILD, { recursive: true, force: true });
+}
+
+const productsOf = ({ sdk }) => path.join(BUILD, sdk);
+
+async function build() {
+  await need(
+    "pnpm",
+    [
+      "exec",
+      "turbo",
+      "run",
+      "build",
+      "--filter=@bb/demo-server",
+      "--output-logs=errors-only",
+    ],
+    { cwd: REPO, log: "demo-server-build.log" },
+  );
+  await need("xcodegen", ["generate", "--quiet"]);
+  const platforms = new Set(chosen.map((name) => SIMULATORS[name].platform));
+  for (const platform of platforms) {
+    await need(
+      XCODEBUILD,
+      [
+        "-project",
+        "BBVision.xcodeproj",
+        "-scheme",
+        "BBVision",
+        "-configuration",
+        "Debug",
+        "-destination",
+        `generic/platform=${platform.name}`,
+        "-derivedDataPath",
+        productsOf(platform),
+        "ARCHS=arm64",
+        "COMPILER_INDEX_STORE_ENABLE=NO",
+        "CODE_SIGN_IDENTITY=-",
+        "build-for-testing",
+      ],
+      { log: `build-${platform.sdk}.log` },
+    );
+  }
+}
+
+async function testRunOf(platform) {
+  const folder = path.join(productsOf(platform), "Build/Products");
+  const [latest] = readdirSync(folder)
+    .filter((name) => name.endsWith(".xctestrun"))
+    .map((name) => path.join(folder, name))
+    .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+  if (!latest) throw new Error("There's nothing built yet.");
+  await need("/usr/bin/plutil", [
+    "-replace",
+    "BBVisionTests.InProcessParallelizationEnabled",
+    "-bool",
+    "YES",
+    latest,
+  ]);
+  return latest;
+}
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const probe = net.createServer();
+    probe.on("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address();
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function answers(url) {
+  const end = Date.now() + MINUTE;
+  while (Date.now() < end) {
+    const response = await fetch(url).catch(() => null);
+    if (response?.ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(`${url} doesn't answer; see ${LOGS}`);
+}
+
+async function startServers() {
+  const demo = await freePort();
+  start(
+    "pnpm",
+    ["exec", "wrangler", "dev", "--local", "--port", String(demo)],
+    {
+      cwd: path.join(REPO, "apps/demo-server"),
+      log: "demo-server.log",
+    },
+  );
+  await answers(`http://127.0.0.1:${demo}/health`);
+  const port = await freePort();
+  start(
+    process.execPath,
+    ["UITests/stand-in-server.mjs", String(port), String(demo)],
+    { log: "stand-in-server.log" },
+  );
+  await answers(`http://127.0.0.1:${port}/health`);
+  return port;
+}
+
+function bundleOf(only) {
+  const isScreenTest = only.startsWith("SmokeTests");
+  return `${isScreenTest ? "BBVisionUITests" : "BBVisionTests"}/${only}`;
+}
+
+function* testCases(nodes, bundle) {
+  for (const node of nodes) {
+    if (node.nodeType === "Test Case") yield { ...node, bundle };
+    else
+      yield* testCases(
+        node.children ?? [],
+        /bundle$/iu.test(node.nodeType) ? node.name : bundle,
+      );
+  }
+}
+
+function* messages(node) {
+  for (const child of node.children ?? []) {
+    if (child.nodeType === "Failure Message") yield child.name.split("\n")[0];
+    else yield* messages(child);
+  }
+}
+
+async function readResults(bundle) {
+  const report = JSON.parse(
+    await need(XCRUN, [
+      "xcresulttool",
+      "get",
+      "test-results",
+      "tests",
+      "--path",
+      bundle,
+    ]),
+  );
+  return [...testCases(report.testNodes)];
+}
+
+class NoTestStarted extends Error {}
+
+function watchTests(state) {
+  return (child) => {
+    let latest = Date.now();
+    const began = latest;
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      latest = Date.now();
+      if (state.hasStarted) return;
+      output += chunk;
+      state.hasStarted = HAS_STARTED.test(output);
+    });
+    const timer = setInterval(() => {
+      const limit = state.hasStarted ? SILENCE_LIMIT : START_LIMIT;
+      const since = state.hasStarted ? latest : began;
+      if (Date.now() - since > limit) stop(child);
+    }, SECOND);
+    child.on("close", () => clearInterval(timer));
+  };
+}
+
+async function test(name, port) {
+  const { model, platform } = SIMULATORS[name];
+  const udid = await simulatorFor(SIMULATORS[name]);
+  const results = path.join(BUILD, `${name}.xcresult`);
+  rmSync(results, { recursive: true, force: true });
+  const testRun = await testRunOf(platform);
+  const state = { hasStarted: false };
+  booted = udid;
+  try {
+    const boot = await timed(() =>
+      need(XCRUN, ["simctl", "bootstatus", udid, "-b"], {
+        patience: 3 * MINUTE,
+      }),
+    );
+    const tests = await timed(() =>
+      run(
+        XCODEBUILD,
+        [
+          "-xctestrun",
+          testRun,
+          "-destination",
+          `platform=${platform.name},id=${udid}`,
+          "-derivedDataPath",
+          productsOf(platform),
+          "-resultBundlePath",
+          results,
+          "-collect-test-diagnostics",
+          "never",
+          "-test-timeouts-enabled",
+          "YES",
+          "-default-test-execution-time-allowance",
+          String(TEST_LIMIT / SECOND),
+          "-maximum-test-execution-time-allowance",
+          String(TEST_LIMIT / SECOND),
+          ...options.only.map((only) => `-only-testing:${bundleOf(only)}`),
+          "test-without-building",
+        ],
+        {
+          log: `${name}.log`,
+          patience: 30 * MINUTE,
+          watch: watchTests(state),
+          env: {
+            ...process.env,
+            TEST_RUNNER_BB_SERVER: `http://127.0.0.1:${port}`,
+            TEST_RUNNER_BB_CONNECT: `http://localhost:${port}`,
+            TEST_RUNNER_BB_ANIMATED: options.animated ? "1" : "0",
+            TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:
+              String(UNIT_TESTS_AT_ONCE),
+          },
+        },
+      ),
+    );
+    if (!state.hasStarted) throw new NoTestStarted(NO_PERMISSION);
+    return {
+      model,
+      cases: await readResults(results),
+      hasFinished: tests.result.code === 0,
+      boot: boot.time,
+      tests: tests.time,
+    };
+  } finally {
+    await run(XCRUN, ["simctl", "shutdown", udid]);
+    booted = null;
+  }
+}
+
+const COLUMNS = [24, 8, 8, 9, 8, 8, 8, 8];
+const line = (cells) =>
+  cells
+    .map((cell, index) =>
+      index === 0
+        ? cell.padEnd(COLUMNS[index])
+        : String(cell).padStart(COLUMNS[index]),
+    )
+    .join("");
+const clock = (time) => {
+  const seconds = Math.round(time / SECOND);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+function summarize({ model, cases, hasFinished, boot, tests, total }) {
+  const count = (result) =>
+    cases.filter((test) => test.result === result).length;
+  const spent = (bundle) =>
+    cases
+      .filter((test) => test.bundle === bundle)
+      .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
+  const failed = cases.filter((test) => test.result === "Failed");
+  const isSound = hasFinished && failed.length === 0;
+  const details = [
+    ...failed.flatMap((test) => [
+      `  ✘ ${test.name}`,
+      ...[...messages(test)].map((message) => `      ${message}`),
+    ]),
+    ...(isSound || failed.length > 0 ? [] : ["  ✘ The run broke off"]),
+  ];
+  return {
+    isSound,
+    details,
+    row: line([
+      model,
+      count("Passed"),
+      count("Failed"),
+      count("Skipped"),
+      clock(boot),
+      clock(spent("BBVisionTests")),
+      clock(spent("BBVisionUITests")),
+      clock(total ?? boot + tests),
+    ]),
+  };
+}
+
+function stopAll() {
+  for (const child of running) stop(child);
+}
+
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.on(signal, async () => {
+    stopAll();
+    if (booted) await run(XCRUN, ["simctl", "shutdown", booted]);
+    process.exit(1);
+  });
+}
+
+if (options.clean) {
+  await clean();
+  process.exit(0);
+}
+
+const { output: security } = await run("/usr/sbin/DevToolsSecurity", [
+  "-status",
+]);
+if (security.includes("disabled"))
+  console.log(
+    "Developer mode is off, so tests only start while an approval by password lasts.",
+  );
+
+mkdirSync(LOGS, { recursive: true });
+if (!options["no-build"]) {
+  const { time } = await timed(build);
+  console.log(`Built in ${clock(time)}.`);
+}
+
+const began = Date.now();
+const summaries = [];
+try {
+  const port = await startServers();
+  console.log(
+    line(["", "passed", "failed", "skipped", "start", "unit", "UI", "total"]),
+  );
+  for (const name of chosen) {
+    const { result, time } = await timed(() => test(name, port));
+    const summary = summarize({ ...result, total: time });
+    summaries.push(summary);
+    console.log([summary.row, ...summary.details].join("\n"));
+  }
+} catch (error) {
+  if (!(error instanceof NoTestStarted)) throw error;
+  console.error(`\n${error.message}`);
+  process.exitCode = 1;
+} finally {
+  stopAll();
+}
+if (process.exitCode) process.exit();
+
+const isSound = summaries.every((summary) => summary.isSound);
+console.log(
+  `\n${isSound ? "All passed" : "Some failed"} in ${clock(Date.now() - began)}. Logs: ${path.relative(process.cwd(), LOGS)}`,
+);
+process.exit(isSound ? 0 : 1);
