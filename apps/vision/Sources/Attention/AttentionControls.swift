@@ -121,6 +121,8 @@ struct UndoLabel: View {
                     .labelStyle(.titleAndIcon)
             }
             .buttonStyle(AttentionButtonStyle(tone: .plain, height: 34))
+            // In a narrow bar the text gives way, not the way back.
+            .fixedSize()
             .accessibilityIdentifier("undo-answer")
         }
         .font(.body.weight(.semibold))
