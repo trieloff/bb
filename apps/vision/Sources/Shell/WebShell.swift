@@ -122,6 +122,8 @@ final class WebShell: NSObject {
         for name in [Self.handlerName, Self.menuHandlerName, Self.pageHandlerName] {
             webView.configuration.userContentController.add(MessageRelay(shell: self), name: name)
         }
+        webView.configuration.userContentController.addScriptMessageHandler(
+            PictureRelay(), contentWorld: .page, name: PictureRelay.name)
         observations.append(
             webView.observe(\.canGoBack) { [weak self] _, _ in
                 Task { @MainActor in
@@ -351,7 +353,7 @@ final class WebShell: NSObject {
             let places = Self.source("places"), let conversation = Self.source("conversation"),
             let composer = Self.source("composer"), let context = Self.source("context"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
-            let home = Self.source("home"),
+            let home = Self.source("home"), let pictures = Self.source("pictures"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -364,7 +366,7 @@ final class WebShell: NSObject {
                 + "\ninstallConversation(\(self.conversation.isWanted));",
             composer + "\ninstallComposer();", context + "\ninstallContext();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
-            home + "\ninstallHome();",
+            home + "\ninstallHome();", pictures + "\ninstallPictures();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")

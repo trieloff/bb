@@ -29,6 +29,8 @@ iPhone and iPad. Both share the rest.
   the web. What `@` and `/` find is in a list beside the box. Hold the send button
   for other ways to send. With a real keyboard, Return sends, Shift-Return starts
   a line and bb's shortcuts work.
+- **HEIC pictures** are converted to JPEG before they leave the device, as bb and
+  most agents can't open them. They keep their size, but not where they were taken.
 - **What agents ask**: a question, a command or edit to approve or a plan to
   review takes the message box's place until you answer it. Several questions
   are answered in one go.
@@ -345,6 +347,10 @@ page when they don't recognise it. When the web app changes, look here first.
   `Sources/Views/NoticeViews.swift` are the app's half. The page still decides
   how long a message stays. A card with anything but words, rows and buttons in it
   stays the page's.
+- `Resources/pictures.js` wraps the page's `fetch` and has
+  `Sources/Shell/PictureRelay.swift` convert the HEIC pictures in what it uploads:
+  a form's files, or a file sent by itself, whose name and type may be in the
+  address.
 - `Resources/home.js` hides what plugins add below the message box for a new
   thread, `[data-testid="plugin-homepage-sections"]`, and says where it would be.
   It does so only for bb-decisions, whose inbox the app has. Where another plugin

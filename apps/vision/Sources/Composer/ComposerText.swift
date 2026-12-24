@@ -359,15 +359,18 @@ extension PageComposer {
             var files: [File] = []
             for provider in providers {
                 guard
-                    let type = provider.registeredContentTypes.first(where: {
+                    var type = provider.registeredContentTypes.first(where: {
                         !$0.isDynamic && ($0.conforms(to: .image) || $0.conforms(to: .data))
-                    }), let data = await provider.data(for: type)
+                    }), var data = await provider.data(for: type)
                 else { continue }
-                let ending = type.preferredFilenameExtension ?? "bin"
-                let stem = provider.suggestedName ?? (type.conforms(to: .image) ? "Image" : "File")
+                if SharedPicture.isNeeded(for: type),
+                    let picture = await SharedPicture.converting(data)
+                {
+                    (data, type) = (picture.data, picture.type)
+                }
                 files.append(
                     File(
-                        name: stem.hasSuffix("." + ending) ? stem : "\(stem).\(ending)",
+                        name: SharedPicture.name(provider.suggestedName, for: type),
                         type: type.preferredMIMEType ?? "application/octet-stream", data: data))
             }
             if !files.isEmpty { attach(files) }
