@@ -9,8 +9,7 @@ extension SmokeTests {
             XCUIDevice.shared.orientation = .landscapeLeft
             addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         #endif
-        try launchConnected()
-        listed("Fix the flaky checkout test").tap()
+        try begin(in: .checkout)
         expect(messageBox, "The thread didn't open")
         #if os(iOS)
             let button = app.buttons["Thread context"].firstMatch

@@ -9,12 +9,20 @@ struct HandheldScenes: Scene {
         // Always the same value, so asking for it brings the one main window
         // forward instead of making another.
         WindowGroup("bb", id: WindowID.main, for: MainWindowKey.self) { _ in
-            MainWindow().environment(model)
+            MainWindow()
+                #if DEBUG
+                    .modifier(Rehearsed(isMain: true))
+                #endif
+                .environment(model)
         } defaultValue: {
             .only
         }
         WindowGroup("Thread", id: WindowID.thread, for: ThreadReference.self) { reference in
-            ThreadWindow(reference: reference.wrappedValue).environment(model)
+            ThreadWindow(reference: reference.wrappedValue)
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
         }
     }
 }

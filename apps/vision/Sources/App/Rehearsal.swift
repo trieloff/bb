@@ -1,0 +1,137 @@
+#if DEBUG
+    import Observation
+    import SwiftUI
+    import UIKit
+
+    /// Lets the UI tests share a launch. Before each, the stand-in server has the
+    /// app begin anew: with nothing it remembers, and a model and views of their
+    /// own. Only a debug build with the launch argument
+    /// `-rehearse <address of the server>` does so.
+    @MainActor
+    @Observable
+    final class Rehearsal {
+        /// What a test begins with.
+        private struct Order: Decodable {
+            /// Nil begins without a server.
+            let server: URL?
+            let path: String
+            let links: String
+            /// See `Fold.pretended`.
+            let fold: Double
+            /// How many seconds something done can be taken back.
+            let undoTime: Double
+        }
+
+        static let shared = Rehearsal()
+
+        /// Nil until the first test asks for one, so that the app starts as ever.
+        private(set) var model: AppModel?
+        @ObservationIgnored private var opening: CheckedContinuation<Void, Never>?
+        @ObservationIgnored private let network = URLSession(configuration: .ephemeral)
+
+        private init() {
+            guard let address = UserDefaults.standard.string(forKey: "rehearse"),
+                let server = URL(string: address)
+            else { return }
+            hurry()
+            Task { await follow(server) }
+        }
+
+        /// The main window shows this model.
+        func hasOpened(with model: AppModel) {
+            guard model === self.model else { return }
+            opening?.resume()
+            opening = nil
+        }
+
+        private func follow(_ server: URL) async {
+            var next = URLRequest(url: server.appending(path: "stand-in/next"))
+            next.timeoutInterval = 60 * 60
+            var begun = URLRequest(url: server.appending(path: "stand-in/begun"))
+            begun.httpMethod = "POST"
+            while !Task.isCancelled {
+                do {
+                    let order = try JSONDecoder().decode(
+                        Order.self, from: try await network.data(for: next).0)
+                    try await begin(order)
+                    _ = try await network.data(for: begun)
+                } catch {
+                    try? await Task.sleep(for: .milliseconds(200))
+                }
+            }
+        }
+
+        private func begin(_ order: Order) async throws {
+            Self.windows.forEach(Self.clear)
+            model?.board.attach(nil)
+
+            let defaults = UserDefaults.standard
+            defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
+            Bundle.main.bundleIdentifier.map(defaults.removePersistentDomain)
+            if let server = order.server {
+                let profile = ServerProfile(
+                    id: "test", label: "Test", serverURL: server, mode: .direct)
+                defaults.set(try JSONEncoder().encode([profile]), forKey: "servers")
+            }
+            defaults.set(order.links, forKey: "openLinks")
+            defaults.set(order.fold, forKey: "pretendFold")
+
+            let model = AppModel()
+            model.board.undoTime = .seconds(order.undoTime)
+            if order.server != nil { model.requestedPage = .init(path: order.path) }
+            await withCheckedContinuation { opening in
+                self.opening = opening
+                self.model = model
+            }
+        }
+
+        private static var windows: [UIWindow] {
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows)
+        }
+
+        /// Puts away what a test left open over a window: the keyboard, menus,
+        /// alerts and sheets.
+        private static func clear(_ window: UIWindow) {
+            window.endEditing(true)
+            var views: [UIView] = [window]
+            while let view = views.popLast() {
+                for case let menu as UIContextMenuInteraction in view.interactions {
+                    menu.dismissMenu()
+                }
+                views += view.subviews
+            }
+            window.rootViewController?.dismiss(animated: false)
+        }
+
+        /// A test waits for each animation to end before it goes on.
+        private func hurry() {
+            guard !UserDefaults.standard.bool(forKey: "animated") else { return }
+            UIView.setAnimationsEnabled(false)
+            Task {
+                let shown = NotificationCenter.default.notifications(
+                    named: UIWindow.didBecomeVisibleNotification)
+                Self.windows.forEach { $0.layer.speed = Self.haste }
+                for await window in shown.map({ $0.object as? UIWindow }) {
+                    window?.layer.speed = Self.haste
+                }
+            }
+        }
+
+        private static let haste: Float = 20
+    }
+
+    /// Has a window begin anew whenever a UI test does.
+    struct Rehearsed: ViewModifier {
+        @Environment(AppModel.self) private var first
+        var isMain = false
+
+        func body(content: Content) -> some View {
+            let model = Rehearsal.shared.model ?? first
+            content
+                .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
+                .environment(model)
+                .id(ObjectIdentifier(model))
+        }
+    }
+#endif
