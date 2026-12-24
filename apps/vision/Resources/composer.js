@@ -68,7 +68,7 @@ function installComposer() {
   var ids = new WeakMap();
   var nextId = 0;
   var pictures = new Map();
-  var last = "null";
+  var last = "";
   var isDue = false;
   var isWatching = false;
   var watched = 0;
@@ -85,6 +85,7 @@ function installComposer() {
   var silenced = [];
   var isWanted = false;
   var isAsking = false;
+  var takesForms = false;
   var leftAt = -LEAVING;
   var isLeft = false;
 
@@ -646,8 +647,9 @@ function installComposer() {
 
   var takeAsks = function (isTaken) {
     all(document, PRIMARY).forEach(function (shell) {
-      var asks = shell.querySelector(within(":scope ")) !== null;
-      var isOurs = shell.querySelector(":scope" + PLUGIN_ASK) === null;
+      var hasForm = shell.querySelector(":scope" + PLUGIN_ASK) !== null;
+      var asks = hasForm || shell.querySelector(within(":scope ")) !== null;
+      var isOurs = takesForms || !hasForm;
       var slot = shell.querySelector("[data-follow-up-composer]");
       var isShowing = isTaken && asks && isOurs && slot !== null;
       if (shell.hasAttribute(ASKS) !== isShowing)
@@ -978,8 +980,9 @@ function installComposer() {
 
   window.__bbVisionComposer = {
     work: WORK_CARDS,
-    takeAsks: function (isTaken) {
+    takeAsks: function (isTaken, hasForms) {
       isAsking = isTaken;
+      takesForms = hasForms === true;
       look();
     },
     takeWork: function (isTaken) {
@@ -1165,6 +1168,12 @@ function installComposer() {
     UNDER +
     "]) { position: relative !important; } " +
     within(PRIMARY + "[" + ASKS + "] ") +
+    ", " +
+    PRIMARY +
+    "[" +
+    ASKS +
+    "]" +
+    PLUGIN_ASK +
     ", [" +
     WORK +
     "] " +

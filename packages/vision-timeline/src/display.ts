@@ -1,3 +1,4 @@
+import type { JsonValue } from "@bb/domain";
 import type { TimelineTitleTone } from "@bb/thread-view";
 import type {
   ThreadContextWindowUsage,
@@ -213,6 +214,7 @@ export type DisplayAsk =
       path: string | null;
       choices: DisplayChoice[];
     }
+  | { kind: "secrets"; id: string; isAnswered: boolean; form: JsonValue }
   | { kind: "page"; id: string };
 
 export interface DisplayQueued {

@@ -75,6 +75,34 @@ const payloads = {
     "deny",
     "allow_once",
   ]),
+  secrets: {
+    kind: "plugin",
+    title: "Add secrets",
+    data: {
+      purpose: "Lets the shop send receipts and take test payments.",
+      destination: {
+        kind: "dotenv",
+        path: "/Users/demo/Developer/demo-app/apps/shop/.env.local",
+      },
+      fields: [
+        {
+          name: "MAIL_API_KEY",
+          description: "API key of the mail service, for receipts",
+        },
+        { name: "PAYMENTS_TOKEN", description: null },
+      ],
+    },
+  },
+  form: {
+    kind: "plugin",
+    title: "Pick a palette",
+    data: { colors: ["#224488", "#cc6633"] },
+  },
+};
+
+const plugins = {
+  secrets: { pluginId: "secrets", rendererId: "secret-request" },
+  form: { pluginId: "palettes", rendererId: "palette" },
 };
 
 const queued = {
@@ -175,12 +203,14 @@ function interaction(threadId, name) {
     id: `pint_${count}`,
     threadId,
     turnId: "turn_1",
-    origin: {
-      kind: "provider",
-      providerId: "codex",
-      providerThreadId: "p1",
-      providerRequestId: `r${count}`,
-    },
+    origin: plugins[name]
+      ? { kind: "plugin", ...plugins[name] }
+      : {
+          kind: "provider",
+          providerId: "codex",
+          providerThreadId: "p1",
+          providerRequestId: `r${count}`,
+        },
     status: "pending",
     statusReason: null,
     createdAt: Date.now() + count,
@@ -270,8 +300,8 @@ export function answerPending(method, threadId, path, body) {
     if (path === "interactions") return { body: thread.asks };
     return path === "queued-messages" ? { body: thread.queue } : null;
   }
-  if (part === "interactions" && action === "resolve") {
-    heard.push(body);
+  if (part === "interactions" && action) {
+    heard.push(action === "resolve" ? body : { [action]: body ?? null });
     thread.asks = thread.asks.filter((ask) => ask.id !== id);
     return { body: { ok: true }, changes: ["interactions-changed"] };
   }

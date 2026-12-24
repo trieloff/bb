@@ -139,9 +139,18 @@ struct ComposerScriptTests {
         try await page.run("__bbVisionComposer.takeAsks(true)")
         try await Task.sleep(for: .milliseconds(200))
         #expect(!page.messages.contains { state($0) != nil })
-        let display = try await page.run(
-            "result = getComputedStyle(document.querySelector('section')).display")
-        #expect(display == "block")
+        let display = "result = getComputedStyle(document.querySelector('section')).display"
+        #expect(try await page.run(display) == "block")
+
+        // With a form of its own for it, the app shows that instead.
+        try await page.run("__bbVisionComposer.takeAsks(true, true)")
+        _ = try await page.report(state) { $0 != nil }
+        #expect(try await page.run(display) == "none")
+    }
+
+    @Test func tellsAFreshPageHasNoBox() async throws {
+        let page = try await ScriptedPage(Self.asked("plugin-request-banner"), scripts: "composer")
+        _ = try await page.report(state) { $0 == nil }
     }
 
     @Test func describesTheBoxAndHidesIt() async throws {

@@ -62,6 +62,41 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""selected":["Home","Help"]"#), heard)
     }
 
+    func testAddsSecretsAndLeavesOtherFormsToThePage() async throws {
+        let id = "thr_demo00000001"
+        try await wait(id, asks: ["secrets"])
+        try launchConnected()
+        listed("Add a dark mode toggle").tap()
+        expect(choice("Enter…"), "The request for secrets doesn't show up")
+        XCTAssertFalse(messageBox.exists, "The message box stays")
+        choice("Enter…").tap()
+        let key = app.secureTextFields["secret-MAIL_API_KEY"].firstMatch
+        expect(key, "There's nowhere to enter the first one")
+        let add = app.buttons["add-secrets"].firstMatch
+        XCTAssertFalse(add.isEnabled)
+        key.tap()
+        key.typeText("demo-key-1\n")
+        app.secureTextFields["secret-PAYMENTS_TOKEN"].firstMatch.typeText("demo-token-2")
+        XCTAssertTrue(add.isEnabled, "It isn't enough")
+        add.tap()
+        expect(messageBox, "The message box doesn't come back")
+        let answer = #"{"respond":{"value":{"values":{"MAIL_API_KEY":"demo-key-1","#
+            + #""PAYMENTS_TOKEN":"demo-token-2"}}}}"#
+        var heard = try await heard()
+        XCTAssertTrue(heard.contains(answer), heard)
+
+        try await wait(id, asks: ["secrets"])
+        expect(choice("Decline"), "The next request doesn't show up")
+        choice("Decline").tap()
+        expect(messageBox, "The message box doesn't come back")
+        heard = try await self.heard()
+        XCTAssertTrue(heard.contains(#""cancel""#), heard)
+
+        try await wait(id, asks: ["form"])
+        XCTAssertTrue(messageBox.waitForNonExistence(timeout: 8), "The box covers the page's form")
+        XCTAssertFalse(ask.exists)
+    }
+
     func testChangesTheQueue() async throws {
         let id = "thr_demo00000002"
         try await wait(id, queue: ["next", "later"])

@@ -104,6 +104,8 @@ enum DecisionRequest {
     case pictures([URL], URL)
     /// Something longer to read, with a title.
     case text(String, MessageText)
+    /// What an agent needs entered, and the thread that waits for it.
+    case secrets(ThreadAsk.Secrets, Pending)
 }
 
 extension View {
@@ -122,6 +124,7 @@ private struct DecisionPresenter: ViewModifier {
                 ReplySheet(question: reply.id, send: reply.send)
             }
             .sheet(item: reading) { ReadingSheet(title: $0.id, text: $0.text) }
+            .sheet(item: entry) { SecretSheet(ask: $0.ask, pending: $0.pending) }
             .quickLookPreview(shown, in: pictures)
     }
 
@@ -144,6 +147,22 @@ private struct DecisionPresenter: ViewModifier {
     private var reading: Binding<Reading?> {
         Binding {
             if case .text(let title, let text) = request { Reading(id: title, text: text) } else { nil }
+        } set: { if $0 == nil { request = nil } }
+    }
+
+    private struct Entry: Identifiable {
+        let ask: ThreadAsk.Secrets
+        let pending: Pending
+        var id: String { ask.id }
+    }
+
+    private var entry: Binding<Entry?> {
+        Binding {
+            if case .secrets(let ask, let pending) = request {
+                Entry(ask: ask, pending: pending)
+            } else {
+                nil
+            }
         } set: { if $0 == nil { request = nil } }
     }
 

@@ -12,6 +12,7 @@ import type {
 } from "@bb/domain";
 import {
   isApprovalPendingInteractionPayload,
+  isPluginPendingInteraction,
   isUserQuestionPendingInteractionPayload,
 } from "@bb/domain";
 import {
@@ -38,6 +39,8 @@ const CHOICES: Record<
   },
   deny: { order: 2, role: "deny", label: "Deny", plan: "Keep planning" },
 };
+
+const SECRETS = { pluginId: "secrets", rendererId: "secret-request" };
 
 type OtherSubject = Exclude<
   PendingInteractionApprovalSubject,
@@ -142,6 +145,12 @@ function describe(interaction: PendingInteraction): DisplayAsk {
         })),
       })),
     };
+  }
+  if (isPluginPendingInteraction(interaction)) {
+    const { pluginId, rendererId } = interaction.origin;
+    return pluginId === SECRETS.pluginId && rendererId === SECRETS.rendererId
+      ? { kind: "secrets", id, isAnswered, form: interaction.payload.data }
+      : { kind: "page", id };
   }
   if (!isApprovalPendingInteractionPayload(payload))
     return { kind: "page", id };

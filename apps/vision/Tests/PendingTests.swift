@@ -34,6 +34,22 @@ struct PendingTests {
                 """)
     }
 
+    @Test func answersWithSecretsByTheirNames() throws {
+        let body = try #require(ThreadAsk.Secrets.response(["KEY": "a\"b", "TOKEN": "c"]))
+        #expect(
+            String(decoding: body, as: UTF8.self)
+                == #"{"value":{"values":{"KEY":"a\"b","TOKEN":"c"}}}"#)
+    }
+
+    @Test(arguments: [
+        ("plain", true), ("with space ", true), ("it's # fine", true), (#"it's "fine""#, true),
+        ("", false), ("two\nlines", false), (#"it's "not" #1"#, false),
+        (String(repeating: "x", count: 16 * 1024 + 1), false),
+    ])
+    func knowsWhatASecretsFileCanHold(_ value: String, _ isFine: Bool) {
+        #expect(ThreadAsk.Secrets.canKeep(value) == isFine)
+    }
+
     @Test func wantsAnAnswerToWhatIsRequired() {
         func question(_ id: String, isRequired: Bool?) -> DecisionInbox.Inquiry.Question {
             .init(

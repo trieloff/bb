@@ -152,6 +152,28 @@ struct TimelineEngineTests {
         #expect(plan.choices.first?.resolution.contains("allow_once") == true)
     }
 
+    @Test func takesTheFormForSecretsIfItKnowsIt() async throws {
+        func ask(_ destination: String) async throws -> ThreadAsk? {
+            try await TimelineEngine().asks(
+                """
+                [{"id":"i1","threadId":"thr_a","turnId":null,"status":"pending","statusReason":null,
+                  "origin":{"kind":"plugin","pluginId":"secrets","rendererId":"secret-request"},
+                  "createdAt":1,"resolvedAt":null,"resolution":null,
+                  "payload":{"kind":"plugin","title":"Add secrets","data":{"purpose":null,
+                    "destination":{"kind":"\(destination)","path":"/a/.env","machine":"studio"},
+                    "fields":[{"name":"KEY","description":"A key"}]}}}]
+                """
+            ).first
+        }
+        guard case .secrets(let secrets) = try await ask("dotenv") else {
+            Issue.record("The app leaves the form to the page")
+            return
+        }
+        #expect(secrets.form.destination.machine == "studio")
+        #expect(secrets.form.fields.map(\.description) == ["A key"])
+        #expect(try await ask("vault") == .page(id: "i1"))
+    }
+
     @Test func understandsAndEditsTheQueue() async throws {
         let engine = try TimelineEngine()
         let json = """

@@ -11,6 +11,18 @@ struct AskCard: View {
         VStack(alignment: .leading, spacing: 12) {
             header
             FittingScroll(limit: max(120, shell.composer.room * 0.4)) { content }
+            if case .secrets(let secrets) = ask {
+                FlowLayout {
+                    ChoiceButton(title: "Enter…", isProminent: true) {
+                        shell.request = .secrets(secrets, pending)
+                    }
+                    ChoiceButton(
+                        title: "Decline", isBusy: pending.chosen[ask.id] == Pending.declining
+                    ) { Task { await pending.decline(ask) } }
+                    .accessibilityHint("Goes on without it")
+                }
+                .disabled(pending.isBusy(ask))
+            }
             if !choices.isEmpty {
                 FlowLayout {
                     ForEach(choices) { choice in
@@ -57,7 +69,7 @@ struct AskCard: View {
                     Button("Read", systemImage: "arrow.up.left.and.arrow.down.right") {
                         shell.request = .text(ask.title, MessageText(ask.plan))
                     }
-                case .approval, .page: EmptyView()
+                case .approval, .secrets, .page: EmptyView()
                 }
             }
             .font(.footnote.weight(.medium))
@@ -71,6 +83,7 @@ struct AskCard: View {
         case .questions(let ask): ask.questions.count == 1 ? "Question" : "Questions"
         case .approval: "Approval needed"
         case .plan: "Plan to review"
+        case .secrets(let ask): ask.form.fields.count == 1 ? "Secret needed" : "Secrets needed"
         case .page: ""
         }
     }
@@ -80,6 +93,7 @@ struct AskCard: View {
         case .questions, .page: "questionmark.bubble.fill"
         case .approval: "hand.raised.fill"
         case .plan: "list.bullet.clipboard.fill"
+        case .secrets: "key.fill"
         }
     }
 
@@ -87,7 +101,7 @@ struct AskCard: View {
         switch ask {
         case .approval(let ask): ask.choices
         case .plan(let ask): ask.choices
-        case .questions, .page: []
+        case .questions, .secrets, .page: []
         }
     }
 
@@ -110,6 +124,7 @@ struct AskCard: View {
                     Text(path).font(.caption.monospaced()).foregroundStyle(.secondary)
                 }
             }
+        case .secrets(let ask): SecretsContent(form: ask.form)
         case .page: EmptyView()
         }
     }

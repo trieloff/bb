@@ -168,6 +168,27 @@ describe("requests", () => {
   });
 });
 
+describe("a plugin's request", () => {
+  const form = { purpose: null, fields: [{ name: "KEY", description: null }] };
+  const askedBy = (pluginId: string, rendererId: string) =>
+    ({
+      ...asked("p1", { kind: "plugin", title: "Add", data: form } as never),
+      origin: { kind: "plugin", pluginId, rendererId },
+    }) as PendingInteraction;
+
+  it("hands the form for secrets over as it is", () => {
+    expect(described(askedBy("secrets", "secret-request"))).toEqual([
+      { kind: "secrets", id: "p1", isAnswered: false, form },
+    ]);
+  });
+
+  it("leaves every other form to the page", () => {
+    const page = [{ kind: "page", id: "p1" }];
+    expect(described(askedBy("secrets", "other"))).toEqual(page);
+    expect(described(askedBy("other", "secret-request"))).toEqual(page);
+  });
+});
+
 describe("the queue", () => {
   it("says what a message waits for, and whether it can go now", () => {
     const messages = queue(

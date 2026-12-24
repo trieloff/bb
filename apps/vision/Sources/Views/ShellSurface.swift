@@ -169,9 +169,8 @@ private struct AskPresenter: ViewModifier {
                 Color.clear.presentsDecisions($shell.request)
                     .environment(shell.conversation.current)
             }
-            .onChange(of: shell.conversation.current?.pending.asks != nil, initial: true) { _, isTaken in
-                shell.composer.takeAsks(isTaken)
-            }
+            .onChange(of: takesAsks, initial: true) { takeAsks() }
+            .onChange(of: takesForms) { takeAsks() }
             .onChange(of: shell.conversation.current?.pending.queue != nil, initial: true) { _, isTaken in
                 shell.conversation.takeQueue(isTaken)
             }
@@ -180,6 +179,10 @@ private struct AskPresenter: ViewModifier {
             }
             .onChange(of: shell.conversation.current?.threadID) { shell.shownWork = nil }
     }
+
+    private var takesAsks: Bool { shell.conversation.current?.pending.asks != nil }
+    private var takesForms: Bool { shell.conversation.current?.pending.takesForms == true }
+    private func takeAsks() { shell.composer.takeAsks(takesAsks, hasForms: takesForms) }
 }
 
 /// Settings kept in UserDefaults, by key.

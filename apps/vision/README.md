@@ -34,6 +34,10 @@ iPhone and iPad. Both share the rest.
 - **What agents ask**: a question, a command or edit to approve or a plan to
   review takes the message box's place until you answer it. Several questions
   are answered in one go.
+- **Secrets**: when an agent needs a key or a password, a card says what for, and
+  a sheet takes it in fields that hide what you enter and can fill it in from
+  Passwords. bb puts it into the file the agent named; the agent isn't shown it.
+  What other plugins ask with a form of their own stays in the page.
 - **Queued messages**: messages waiting for the agent to finish are at the end of
   the conversation, with a dashed outline. Touch one to send it now, edit it, send
   it later, move it or delete it.

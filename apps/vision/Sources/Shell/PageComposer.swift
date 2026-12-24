@@ -24,6 +24,7 @@ final class PageComposer {
     @ObservationIgnored private(set) var written: Draft?
     /// Whether the app shows what agents ask, in the place of the box.
     @ObservationIgnored private var takesAsks = false
+    @ObservationIgnored private var takesForms = false
     @ObservationIgnored private var takesWork = false
     /// Asks the box to take the keyboard, or let go of it.
     private(set) var focusRequest = FocusRequest(isFocused: false, count: 0)
@@ -345,11 +346,13 @@ final class PageComposer {
 
     private func sendHeight() { page?("setHeight", [height, lead]) }
 
-    /// Has the page leave its place for what agents ask to the app, or not.
-    func takeAsks(_ isTaken: Bool) {
-        guard isTaken != takesAsks else { return }
+    /// Has the page leave its place for what agents ask to the app, or not. The
+    /// forms of plugins it only leaves with `hasForms`.
+    func takeAsks(_ isTaken: Bool, hasForms: Bool = false) {
+        guard isTaken != takesAsks || hasForms != takesForms else { return }
         takesAsks = isTaken
-        page?("takeAsks", [isTaken])
+        takesForms = hasForms
+        page?("takeAsks", [isTaken, hasForms])
     }
 
     /// Has the page leave out what the app tells of the thread's work, or not.
@@ -362,7 +365,7 @@ final class PageComposer {
     /// Tells a page that has just loaded what it can't know yet.
     func introduce() {
         sendHeight()
-        page?("takeAsks", [takesAsks])
+        page?("takeAsks", [takesAsks, takesForms])
         page?("takeWork", [takesWork])
     }
 

@@ -38,9 +38,54 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
         let choices: [Choice]
     }
 
+    /// Passwords, keys and the like, which go to a file rather than the agent.
+    struct Secrets: Decodable, Equatable, Identifiable, Sendable {
+        struct Field: Decodable, Equatable, Identifiable, Sendable {
+            let name: String
+            let description: String?
+            var id: String { name }
+        }
+        struct Destination: Decodable, Equatable, Sendable {
+            enum Kind: String, Decodable, Sendable { case dotenv }
+            let kind: Kind
+            let path: String
+            let machine: String?
+        }
+        struct Form: Decodable, Equatable, Sendable {
+            let purpose: String?
+            let destination: Destination
+            let fields: [Field]
+        }
+        let id: String
+        let isAnswered: Bool
+        let form: Form
+
+        private static let longest = 16 * 1024
+
+        /// Whether a file of this kind can hold it, by the rules of the plugin
+        /// that writes it.
+        static func canKeep(_ value: String) -> Bool {
+            guard !value.isEmpty, value.utf16.count <= longest,
+                !value.unicodeScalars.contains(where: { "\n\r\0".unicodeScalars.contains($0) })
+            else { return false }
+            if !value.contains("'") { return true }
+            if !value.contains("\""), !value.contains("\\n"), !value.contains("\\r") { return true }
+            return !value.contains("#")
+                && value == value.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        /// What the server takes for the values, by the names of their fields.
+        static func response(_ values: [String: String]) -> Data? {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .sortedKeys
+            return try? encoder.encode(["value": ["values": values]])
+        }
+    }
+
     case questions(Inquiry)
     case approval(Approval)
     case plan(Plan)
+    case secrets(Secrets)
     /// A plugin asks, with a view of its own in the page.
     case page(id: String)
 
@@ -49,6 +94,7 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
         case .questions(let ask): ask.id
         case .approval(let ask): ask.id
         case .plan(let ask): ask.id
+        case .secrets(let ask): ask.id
         case .page(let id): id
         }
     }
@@ -59,6 +105,7 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
         case .questions(let ask): ask.isAnswered
         case .approval(let ask): ask.isAnswered
         case .plan(let ask): ask.isAnswered
+        case .secrets(let ask): ask.isAnswered
         case .page: false
         }
     }
@@ -80,7 +127,7 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
 
 extension ThreadAsk: Decodable {
     private enum Key: CodingKey { case kind, id }
-    private enum Kind: String, Decodable { case questions, approval, plan, page }
+    private enum Kind: String, Decodable { case questions, approval, plan, secrets, page }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -89,8 +136,16 @@ extension ThreadAsk: Decodable {
             case .questions: .questions(try Inquiry(from: decoder))
             case .approval: .approval(try Approval(from: decoder))
             case .plan: .plan(try Plan(from: decoder))
+            case .secrets: try Self.secrets(from: decoder)
             case .page: .page(id: try values.decode(String.self, forKey: .id))
             }
+    }
+
+    /// The form is the plugin's own. One the app doesn't know stays in the page.
+    private static func secrets(from decoder: any Decoder) throws -> ThreadAsk {
+        if let ask = try? Secrets(from: decoder), !ask.form.fields.isEmpty { return .secrets(ask) }
+        let values = try decoder.container(keyedBy: Key.self)
+        return .page(id: try values.decode(String.self, forKey: .id))
     }
 }
 

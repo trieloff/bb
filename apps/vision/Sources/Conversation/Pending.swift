@@ -36,6 +36,12 @@ final class Pending {
         asks?.contains { $0.isForPage } == false ? asks?.first : nil
     }
 
+    /// Whether the app asks for what a plugin's form in the page would.
+    var takesForms: Bool {
+        guard ask != nil, let asks else { return false }
+        return asks.contains { if case .secrets = $0 { true } else { false } }
+    }
+
     func isBusy(_ ask: ThreadAsk) -> Bool { ask.isAnswered || chosen[ask.id] != nil }
 
     // MARK: - Reading
@@ -95,11 +101,25 @@ final class Pending {
         return await answer(ask, "", body)
     }
 
+    /// Puts them where the agent wants them. Answers whether the server took them.
+    func add(_ values: [String: String], for ask: ThreadAsk) async -> Bool {
+        guard let body = ThreadAsk.Secrets.response(values) else { return false }
+        return await answer(ask, "", body, by: "respond")
+    }
+
+    /// Goes on without what a plugin asks for.
+    func decline(_ ask: ThreadAsk) async { await answer(ask, Self.declining, nil, by: "cancel") }
+
+    /// What is chosen by that, instead of one of the agent's choices.
+    static let declining = "decline"
+
     @discardableResult
-    private func answer(_ ask: ThreadAsk, _ choice: String, _ body: Data) async -> Bool {
+    private func answer(
+        _ ask: ThreadAsk, _ choice: String, _ body: Data?, by action: String = "resolve"
+    ) async -> Bool {
         guard !isBusy(ask) else { return false }
         chosen[ask.id] = choice
-        let isDone = await act("POST", "interactions/\(ask.id)/resolve", body)
+        let isDone = await act("POST", "interactions/\(ask.id)/\(action)", body)
         if !isDone { chosen[ask.id] = nil }
         return isDone
     }
