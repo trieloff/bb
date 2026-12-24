@@ -231,6 +231,25 @@ extension SmokeTests {
         expect(app.staticTexts["Handoff to new thread"].firstMatch, "It doesn't start", within: 5)
     }
 
+    #if os(iOS)
+        /// Beside the list, where it stays in view.
+        func testKeepsTheBoxFromThreadToThread() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
+            try begin(in: .search)
+            expect(messageBox, "The message box doesn't show up")
+            for next in [DemoThread.checkout, .toggle] {
+                listed(next.title).tap()
+                let isThere = app.navigationBars[next.title].firstMatch
+                XCTAssertFalse(
+                    until(within: 3) { !messageBox.exists }, "The box goes on the way")
+                XCTAssertTrue(isThere.exists, "The thread didn't open")
+                XCTAssertTrue(
+                    until { messageBox.label.contains(next.title) }, messageBox.label)
+            }
+        }
+    #endif
+
     func testTakesASuggestion() throws {
         try begin(in: .search)
         expect(messageBox, "The message box doesn't show up")
