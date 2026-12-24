@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What there is to know about the thread, beside its messages, in the place
-/// the page has for it.
+/// The details of the thread, beside its messages, in the place the page has
+/// for them.
 struct ThreadContextLayer: View {
     let shell: WebShell
 
@@ -9,7 +9,7 @@ struct ThreadContextLayer: View {
         if let state = shell.context.pinned {
             let frame = state.frame.scaled(by: shell.webView.scrollView.zoomScale)
             GeometryReader { proxy in
-                ScrollView { ThreadContextList(context: shell.context, state: state).padding(8) }
+                ScrollView { ThreadDetails(shell: shell).padding(10) }
                     .scrollBounceBehavior(.basedOnSize)
                     .frame(maxHeight: frame.height)
                     .fixedSize(horizontal: false, vertical: true)
@@ -39,29 +39,23 @@ struct ThreadContextPlace: View {
                     set: { if !$0 { shell.context.close() } }),
                 attachmentAnchor: .rect(.rect(button))
             ) {
-                Panel(title: "Thread context", height: 320) {
-                    if let state = shell.context.opened {
-                        if state.sections.isEmpty {
-                            Text("Changes, pull requests and related threads show up here.")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            ThreadContextList(context: shell.context, state: state)
-                        }
-                    }
+                Panel(title: "Details", height: 640) {
+                    ThreadDetails(shell: shell) { shell.context.close() }
                 }
             }
         }
     }
 }
 
-private struct ThreadContextList: View {
+/// Rows as the page has them, for what the app doesn't know itself.
+struct ThreadContextList: View {
     let context: PageContext
-    let state: PageContext.State
+    let sections: [PageContext.Section]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(state.sections) { section in
-                if section.id != state.sections.first?.id { Divider().padding(.horizontal, 8) }
+            ForEach(sections) { section in
+                if section.id != sections.first?.id { Divider().padding(.horizontal, 8) }
                 VStack(alignment: .leading, spacing: 0) {
                     if let title = section.title { heading(title, of: section) }
                     ForEach(section.rows) { ThreadContextRow(context: context, row: $0) }

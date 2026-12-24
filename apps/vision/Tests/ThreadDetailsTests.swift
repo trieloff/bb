@@ -1,0 +1,79 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+/// What the details of a thread say, and in which words.
+struct ThreadDetailsTests {
+    private func pull(
+        _ state: String, _ attention: String, _ checks: String, failed: Int = 0,
+        mergeability: String = "blocked"
+    ) throws -> PullRequest {
+        try JSONDecoder().decode(
+            PullRequest.self,
+            from: Data(
+                """
+                {"number":1,"title":"A","url":"https://example.com/1","state":"\(state)",
+                 "attention":"\(attention)","mergeability":{"state":"\(mergeability)"},
+                 "checks":{"state":"\(checks)","failedCount":\(failed),"pendingCount":1}}
+                """.utf8))
+    }
+
+    @Test func saysHowAPullRequestStands() throws {
+        #expect(try pull("open", "checks_failed", "failing", failed: 2).standing == "2 checks fail")
+        #expect(try pull("open", "ready_to_merge", "passing").standing == "Checks are green")
+        #expect(try pull("draft", "checks_pending", "pending").standing == "Draft, a check is running")
+        #expect(try pull("open", "conflicts", "passing").standing == "Conflicts with its base")
+        #expect(try pull("merged", "merged", "passing").standing == "Merged")
+    }
+
+    @Test func offersToMergeOnlyWhatGitHubTakes() throws {
+        #expect(try pull("open", "ready_to_merge", "passing", mergeability: "mergeable").canMerge)
+        #expect(try !pull("open", "ready_to_merge", "passing").canMerge)
+        #expect(try !pull("draft", "none", "passing", mergeability: "mergeable").canMerge)
+    }
+
+    @Test func addsUpTheChangesOfAllFolders() throws {
+        let row = #"{"outcome":"available","workspace":{"allChanges":{"insertions":3,"deletions":1,"fileCount":2}}}"#
+        func changes(_ rows: String) throws -> ThreadFacts.Changes? {
+            try ThreadFacts.changes(Data(#"{"ok":true,"result":{\#(rows)}}"#.utf8))
+        }
+        #expect(
+            try changes(#""a":\#(row),"b":\#(row),"c":{"outcome":"failed","message":"No"}"#)
+                == .init(files: 4, insertions: 6, deletions: 2))
+        #expect(try changes(#""c":{"outcome":"failed","message":"No"}"#) == nil)
+    }
+}
+
+/// What the person finds when they come back to a thread.
+@MainActor
+struct ThreadReturnTests {
+    private final class Asked: @unchecked Sendable { var count = 0 }
+
+    @Test func writesNewsOnceAndOnlyAboutEnough() async {
+        let asked = Asked()
+        let writer = NewsWriter { _ in
+            asked.count += 1
+            return " All checks pass. "
+        }
+        let place = NewsWriter.Place(threadID: "thr_a", since: .distantPast)
+        await writer.write(place, from: ["Short."])
+        #expect(asked.count == 0 && writer.lines[place] == nil)
+        let long = String(repeating: "The page follows the theme. ", count: 20)
+        await writer.write(place, from: [long])
+        await writer.write(place, from: [long])
+        #expect(asked.count == 1 && writer.lines[place] == "All checks pass.")
+    }
+
+    @Test func givesTheModelTheEndOfALotOfText() throws {
+        let text = String(repeating: "a", count: 9000) + "end"
+        let material = try #require(NewsWriter.material([text]))
+        #expect(material.count == 6000 && material.hasSuffix("end"))
+    }
+
+    @Test func quotesBelowWhatIsWritten() {
+        #expect(PageComposer.quoting("One\n\nTwo\n", after: []) == [.text("> One\n>\n> Two\n")])
+        #expect(
+            PageComposer.quoting("One", after: [.text("So:")]) == [.text("So:"), .text("\n> One\n")])
+    }
+}

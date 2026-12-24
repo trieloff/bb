@@ -25,7 +25,14 @@ final class PageContext {
         let toggleID: String?
         let isCollapsed: Bool
         let actions: [Action]
-        let rows: [Row]
+        var rows: [Row]
+
+        /// With only the rows that are left; nil if there's nothing left to show.
+        func without(_ isKnown: (Row) -> Bool) -> Section? {
+            var section = self
+            section.rows.removeAll(where: isKnown)
+            return section.rows.isEmpty && (!rows.isEmpty || !isCollapsed) ? nil : section
+        }
     }
 
     struct Row: Decodable, Equatable, Identifiable, Sendable {

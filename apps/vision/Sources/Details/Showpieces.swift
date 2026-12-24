@@ -1,0 +1,43 @@
+import Foundation
+
+/// A page or picture an agent put in the thread.
+struct Showpiece: Identifiable, Equatable {
+    let id: String
+    /// The message it's in.
+    let entryID: String
+    let title: String
+    let symbol: String
+}
+
+extension Conversation {
+    /// Those in the messages that are here, the latest first.
+    var showpieces: [Showpiece] {
+        entries.reversed().flatMap { entry -> [Showpiece] in
+            guard case .answer(let answer) = entry.row else { return [] }
+            return answer.text.showpieces.enumerated().map { index, piece in
+                Showpiece(
+                    id: "\(entry.id)#\(index)", entryID: entry.id, title: piece.title,
+                    symbol: piece.symbol)
+            }
+        }
+    }
+}
+
+extension MessageText {
+    fileprivate var showpieces: [(title: String, symbol: String)] {
+        // Most messages have none, and needn't be gone through.
+        source.contains("inline-vis") || source.contains("![") ? Self.showpieces(in: blocks) : []
+    }
+
+    private static func showpieces(in blocks: [Block]) -> [(title: String, symbol: String)] {
+        blocks.flatMap { block -> [(title: String, symbol: String)] in
+            switch block {
+            case .page(let page): [(page.name, "macwindow")]
+            case .picture(_, let alt): [(alt.isEmpty ? "Picture" : alt, "photo")]
+            case .quote(let blocks): showpieces(in: blocks)
+            case .list(let items): items.flatMap { showpieces(in: $0.blocks) }
+            default: []
+            }
+        }
+    }
+}
