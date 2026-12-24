@@ -84,22 +84,38 @@ struct DecisionColumns: View {
             .sharedBackgroundVisibility(.hidden)
         #endif
         if let shown {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Group {
-                    actions(shown).snooze
-                    if case .card(let card) = shown {
-                        ClearCardButton(board: board, card: card)
-                    } else {
-                        actions(shown).finish
+            #if os(visionOS)
+                // One item: once their number changes, those of a bar are there to
+                // see but not for VoiceOver.
+                ToolbarItem(placement: .topBarTrailing) {
+                    HStack(spacing: 12) {
+                        changes(shown)
+                        openButton(shown)
                     }
+                    .buttonBorderShape(.circle)
                 }
-                .disabled(isDone(shown))
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("Open thread", systemImage: "arrow.up.forward") { open(shown.subject) }
-                    .keyboardShortcut("o", modifiers: .command)
+            #else
+                ToolbarItemGroup(placement: .topBarTrailing) { changes(shown) }
+                ToolbarItem(placement: .topBarTrailing) { openButton(shown) }
+            #endif
+        }
+    }
+
+    private func changes(_ entry: DecisionInbox.Entry) -> some View {
+        Group {
+            actions(entry).snooze
+            if case .card(let card) = entry {
+                ClearCardButton(board: board, card: card)
+            } else {
+                actions(entry).finish
             }
         }
+        .disabled(isDone(entry))
+    }
+
+    private func openButton(_ entry: DecisionInbox.Entry) -> some View {
+        Button("Open thread", systemImage: "arrow.up.forward") { open(entry.subject) }
+            .keyboardShortcut("o", modifiers: .command)
     }
 
     private func actions(_ entry: DecisionInbox.Entry) -> DecisionActions {
@@ -421,7 +437,13 @@ private struct ReplyBar: View {
         .padding(16)
         .floats(in: .rect(cornerRadius: 24))
         .padding(12)
-        .onAppear { isFocused = true }
+        .task {
+            #if os(visionOS)
+                // It takes no notice while the bar moves in.
+                try? await Task.sleep(for: .seconds(0.6))
+            #endif
+            isFocused = true
+        }
     }
 
     private var answer: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
