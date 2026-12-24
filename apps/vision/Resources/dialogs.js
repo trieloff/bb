@@ -6,6 +6,7 @@ function installDialogs() {
   var BACKDROP = "[data-persistent-drawer-backdrop]";
   var LOADING = "[data-responsive-drawer-placeholder]";
   var TAKEN = "data-bb-vision-dialog";
+  var MENU = "data-bb-vision-menu";
   var UNSEEN =
     ".sr-only, svg, [hidden], [aria-hidden=true], [data-icon-root]," +
     " [data-persistent-drawer-handle], script, style";
@@ -243,10 +244,24 @@ function installDialogs() {
     var message = namesOf(dialog, "aria-describedby")[0];
     if (!title || !dialog.contains(title) || !tidy(title.textContent))
       return null;
-    if (all(dialog, UNKNOWN).some(isUnknown)) return null;
-    var controls = all(dialog, CONTROL).filter(isShown);
-    var labels = new Set(controls.flatMap(labelsOf));
+    if (hasUnknown(dialog)) return null;
     var footer = footerOf(dialog);
+    return {
+      id: idOf(dialog),
+      title: tidy(title.textContent),
+      message: (message && wordsOf(message)) || null,
+      items: itemsOf(dialog, [title, message, footer]),
+      actions: all(footer, "button").filter(isShown).map(readControl),
+    };
+  };
+
+  var hasUnknown = function (element) {
+    return all(element, UNKNOWN).some(isUnknown);
+  };
+
+  var itemsOf = function (root, skipped) {
+    var controls = all(root, CONTROL).filter(isShown);
+    var labels = new Set(controls.flatMap(labelsOf));
     var items = [];
 
     var say = function (element, text) {
@@ -261,8 +276,7 @@ function installDialogs() {
     };
 
     var visit = function (element) {
-      if (element === title || element === message || element === footer)
-        return;
+      if (skipped.includes(element)) return;
       if (element.matches(UNSEEN) || !isShown(element)) {
         if (getComputedStyle(element).display !== "contents") return;
       }
@@ -275,9 +289,17 @@ function installDialogs() {
         items.push(readPath(up));
         return;
       }
-      var inside = all(element, CONTROL).filter(isShown);
+      var inside = all(element, CONTROL).filter(function (control) {
+        var isLeftOut = skipped.some(function (part) {
+          return part && part.contains(control);
+        });
+        return isShown(control) && !isLeftOut && !control.closest("[inert]");
+      });
       var isLabel = labels.has(element);
-      var isWhole = isParagraph(element) && !element.contains(title);
+      var hasSkipped = skipped.some(function (part) {
+        return part && element.contains(part);
+      });
+      var isWhole = isParagraph(element) && !hasSkipped;
       if (isWhole || isLabel) {
         if (!isLabel && !inside.some(isLabelled))
           say(element, wordsOf(element));
@@ -290,14 +312,8 @@ function installDialogs() {
       });
     };
 
-    visit(dialog);
-    return {
-      id: idOf(dialog),
-      title: tidy(title.textContent),
-      message: (message && wordsOf(message)) || null,
-      items: items,
-      actions: all(footer, "button").filter(isShown).map(readControl),
-    };
+    visit(root);
+    return items;
   };
 
   var isLabelled = function (control) {
@@ -316,7 +332,11 @@ function installDialogs() {
     return (
       Array.from(document.body.children)
         .filter(function (element) {
-          return element.matches(DIALOG) && isOpen(element);
+          return (
+            element.matches(DIALOG) &&
+            isOpen(element) &&
+            !element.hasAttribute(MENU)
+          );
         })
         .pop() || null
     );
@@ -400,6 +420,15 @@ function installDialogs() {
   };
 
   window.__bbVisionDialogs = {
+    reader: {
+      hasUnknown: hasUnknown,
+      iconOf: iconOf,
+      idOf: idOf,
+      isShown: isShown,
+      itemsOf: itemsOf,
+      readControl: readControl,
+      wordsOf: wordsOf,
+    },
     type: function (id, value) {
       var control = held(id);
       if (control) type(control, value);
@@ -450,7 +479,7 @@ function installDialogs() {
       if (node.nodeType !== Node.ELEMENT_NODE || !node.matches(DIALOG)) return;
       drawers.observe(node, {
         attributes: true,
-        attributeFilter: ["data-state", "inert"],
+        attributeFilter: ["data-state", "inert", MENU],
       });
     };
     Array.from(document.body.children).forEach(meet);

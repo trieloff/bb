@@ -46,19 +46,26 @@ struct ShellSurface: View {
             page
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
-            if shell.phase == .ready { ThreadContextLayer(shell: shell).zIndex(2) }
+            if shell.phase == .ready {
+                ThreadContextLayer(shell: shell).zIndex(2)
+                NoticeLayer(shell: shell).zIndex(2)
+                HomeLayer(shell: shell).zIndex(2)
+                ToastLayer(notices: shell.notices).zIndex(3)
+            }
             status
         }
         .background { ThreadDecisionPlace(shell: shell) }
         .background { WorkPlace(shell: shell) }
         .background { ChoicesPlace(shell: shell) }
         .background { ThreadContextPlace(shell: shell) }
+        .background { ChipPlace(notices: shell.notices) }
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }
         .modifier(AskPresenter(shell: shell))
         .modifier(DialogPresenter(dialogs: shell.dialogs))
         .onChange(of: shell.takesCards) { shell.applyBar() }
+        .onChange(of: shell.takesInbox) { shell.applyBar() }
         .onChange(of: usesGlass) { apply() }
         .onChange(of: textScale) { apply() }
         .onChange(of: showsWebMessages) { shell.conversation.want(!showsWebMessages) }

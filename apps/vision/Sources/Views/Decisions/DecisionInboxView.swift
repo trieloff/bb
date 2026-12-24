@@ -5,25 +5,18 @@ struct DecisionInboxView: View {
     @Environment(AppModel.self) private var model
     /// Opens the thread an entry is about.
     let open: (DecisionInbox.Subject) -> Void
-    @State private var request: DecisionRequest?
 
     private var board: ThreadBoard { model.board }
 
     var body: some View {
         GeometryReader { proxy in
-            List {
-                if let inbox = board.inbox { sections(inbox) }
-            }
-            .listStyle(.insetGrouped)
-            .accessibilityIdentifier("decision-inbox")
-            // Lines as long as the window is wide are hard to read.
-            .safeAreaPadding(.horizontal, max(0, (proxy.size.width - 760) / 2))
+            DecisionInboxList(open: open)
+                // Lines as long as the window is wide are hard to read.
+                .safeAreaPadding(.horizontal, max(0, (proxy.size.width - 760) / 2))
         }
-        .animation(.default, value: board.inbox)
         .overlay { placeholder }
         .navigationTitle("Decisions")
         .refreshable { await board.refreshAll() }
-        .presentsDecisions($request)
         .task { await board.watchInbox() }
     }
 
@@ -38,6 +31,82 @@ struct DecisionInboxView: View {
         } else {
             ProgressView()
         }
+    }
+}
+
+/// The same below the message box for a new thread, in the place the page has
+/// for it.
+struct HomeLayer: View {
+    let shell: WebShell
+    private static let fade = 16.0
+
+    var body: some View {
+        if let place = shell.home {
+            GeometryReader { proxy in
+                DecisionInboxList(open: open, rowBackground: Self.rowBackground)
+                    .scrollContentBackground(.hidden)
+                    .contentMargins(.horizontal, 0, for: .scrollContent)
+                    .contentMargins(.top, Self.fade, for: .scrollContent)
+                    .mask { mask }
+                    .frame(width: place.width)
+                    .padding(.leading, place.minX)
+                    .padding(.top, max(0, place.minY - ConversationLayer.inset(proxy)))
+            }
+            // The page may have something over it, and suggestions may go there.
+            .opacity(isCovered ? 0 : 1)
+            .allowsHitTesting(!isCovered)
+            .accessibilityHidden(isCovered)
+        }
+    }
+
+    private var isCovered: Bool {
+        shell.composer.state?.isCovered == true || shell.composer.suggestions != nil
+    }
+
+    private var mask: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: Self.fade)
+            Color.black
+        }
+        .ignoresSafeArea()
+    }
+
+    private func open(_ subject: DecisionInbox.Subject) {
+        shell.open(
+            ThreadReference(
+                profileID: shell.profile.id, threadID: subject.id, projectID: subject.projectID
+            ).path)
+    }
+
+    /// The page is white where a list's own background would be grey.
+    private static var rowBackground: Color? {
+        #if os(visionOS)
+            nil
+        #else
+            Color(uiColor: .secondarySystemBackground)
+        #endif
+    }
+}
+
+struct DecisionInboxList: View {
+    @Environment(AppModel.self) private var model
+    /// Opens the thread an entry is about.
+    let open: (DecisionInbox.Subject) -> Void
+    /// Nil for the one lists have.
+    var rowBackground: Color?
+    @State private var request: DecisionRequest?
+
+    private var board: ThreadBoard { model.board }
+
+    var body: some View {
+        List {
+            if let inbox = board.inbox { sections(inbox).listRowBackground(rowBackground) }
+        }
+        .listStyle(.insetGrouped)
+        .accessibilityIdentifier("decision-inbox")
+        .animation(.default, value: board.inbox)
+        .presentsDecisions($request)
     }
 
     @ViewBuilder

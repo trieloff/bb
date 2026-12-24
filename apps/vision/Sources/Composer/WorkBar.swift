@@ -1,21 +1,23 @@
 import SwiftUI
 
-/// What goes on in a thread besides its messages, in a line above the message
-/// box. Each opens to tell more.
+/// What goes on in a thread besides its messages, and what the page has to say
+/// about it, in a line above the message box. Each opens to tell more.
 struct WorkBar: View {
     let shell: WebShell
-    let conversation: Conversation
+    let conversation: Conversation?
 
     private var children: [ThreadSummary] {
-        shell.model.board.threads.atWork(for: conversation.threadID)
+        conversation.map { shell.model.board.threads.atWork(for: $0.threadID) } ?? []
     }
 
     var body: some View {
         let children = children
-        if !conversation.work.isEmpty || !children.isEmpty {
+        let work = conversation?.work ?? []
+        let chips = shell.notices.state.chips
+        if !work.isEmpty || !children.isEmpty || !chips.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    ForEach(conversation.work) { work in
+                    ForEach(work) { work in
                         chip(work.id, work.symbol, work.label, title: work.title)
                     }
                     if !children.isEmpty {
@@ -24,6 +26,7 @@ struct WorkBar: View {
                             .children, needsYou ? "questionmark.bubble" : "arrow.turn.down.right",
                             WorkPanel.count(children), title: "Threads", isUrgent: needsYou)
                     }
+                    ForEach(chips) { ChipButton(notices: shell.notices, chip: $0) }
                 }
             }
             .scrollIndicators(.hidden)
@@ -45,15 +48,8 @@ struct WorkBar: View {
                     .foregroundStyle(isUrgent ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
                 Text(label).lineLimit(1).truncationMode(.middle).monospacedDigit()
             }
-            .font(.subheadline)
-            .padding(.horizontal, 14)
-            .frame(maxWidth: 280)
-            .frame(height: ButtonSize.side)
-            .contentShape(.capsule)
         }
-        .buttonStyle(.plain)
-        .fixedSize()
-        .floats(in: .capsule, isButton: true)
+        .buttonStyle(ChipStyle())
         .onGeometryChange(for: CGRect.self) {
             $0.frame(in: .global)
         } action: {
@@ -62,6 +58,21 @@ struct WorkBar: View {
         .accessibilityLabel(title)
         .accessibilityValue(label)
         .accessibilityIdentifier("work-\(section.rawValue)")
+    }
+}
+
+/// A small button in the line above the message box.
+struct ChipStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline)
+            .padding(.horizontal, 14)
+            .frame(maxWidth: 280)
+            .frame(height: ButtonSize.side)
+            .contentShape(.capsule)
+            .fixedSize()
+            .floats(in: .capsule, isButton: true)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 

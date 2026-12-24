@@ -61,6 +61,28 @@ struct ConversationScriptTests {
         #expect(try await style(page, "#box", "backgroundColor") == "rgb(10, 20, 30)")
     }
 
+    /// What a script changes brings all of them to look again. If one of them
+    /// did so each time, they'd never stop.
+    @Test func leavesTheSettledPageInPeace() async throws {
+        let page = try await ScriptedPage(
+            Self.page, scripts: "menus", "toolbar", "places", "conversation(true)", "composer",
+            "context", "dialogs", "notices", "home")
+        _ = try await page.report(state) { $0 != nil }
+        try await Task.sleep(for: .seconds(1))
+        try await page.run(
+            """
+            var changes = [];
+            new MutationObserver((records) => changes.push(...records)).observe(document, {
+              attributes: true, characterData: true, childList: true, subtree: true });
+            document.getElementById("box").title = "Changed";
+            """)
+        try await Task.sleep(for: .seconds(1))
+        #expect(
+            try await page.run(
+                "result = changes.map((change) => change.target.id + change.type).join()")
+                == "boxattributes")
+    }
+
     @Test func reportsWhatLiesOverTheMessages() async throws {
         let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }

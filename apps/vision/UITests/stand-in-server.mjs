@@ -1,7 +1,9 @@
 import http from "node:http";
 import net from "node:net";
+import { ARCHIVED, setArchived, withArchived } from "./stand-in-archive.mjs";
 import { decisionAnswers, decisionImage } from "./stand-in-decisions.mjs";
 import { folder } from "./stand-in-folders.mjs";
+import { homeSection } from "./stand-in-home.mjs";
 import {
   answerPending,
   hear,
@@ -128,18 +130,20 @@ function forward(request, response, change) {
     ...DEMO,
     "accept-encoding": "identity",
   };
+  delete headers["if-none-match"];
   const { method, url: path } = request;
   const upstream = http.request(
     { host: "127.0.0.1", port: upstreamPort, path, method, headers },
     async (result) => {
-      if (change) {
+      if (change && result.statusCode === 200) {
         answer(response, change(JSON.parse(await read(result))));
         return;
       }
       const isPage = result.headers["content-type"]?.startsWith("text/html");
       if (isPage) delete result.headers["content-length"];
       response.writeHead(result.statusCode, result.headers);
-      if (isPage) response.end((await read(result)) + voicePlugin);
+      if (isPage)
+        response.end((await read(result)) + voicePlugin + homeSection);
       else result.pipe(response);
     },
   );
@@ -169,6 +173,14 @@ function controlOf(request, response) {
     return async () => {
       const changes = setPending(place[1], JSON.parse(await read(request)));
       announce(place[1], changes);
+      answer(response, { ok: true });
+    };
+  }
+  const archive = /^\/stand-in\/archive\/(\w+)$/.exec(request.url);
+  if (archive && request.method === "POST") {
+    return async () => {
+      setArchived(archive[1], true);
+      announce(archive[1], ARCHIVED);
       answer(response, { ok: true });
     };
   }
@@ -225,7 +237,7 @@ const server = http.createServer(async (request, response) => {
   }
   if (path === "/api/v1/threads") {
     forward(request, response, (threads) =>
-      threads.map((child) =>
+      withArchived(threads).map((child) =>
         child.id === CHILD ? { ...child, parentThreadId: PARENT } : child,
       ),
     );
@@ -258,6 +270,12 @@ const server = http.createServer(async (request, response) => {
     else answer(response, { code: "not_found", message: "Not found" }, 404);
     return;
   }
+  if (thread && request.method === "POST" && thread[2] === "unarchive") {
+    setArchived(thread[1], false);
+    announce(thread[1], ARCHIVED);
+    answer(response, { ok: true });
+    return;
+  }
   if (thread && request.method === "PATCH") {
     hear({ thread: thread[1], ...JSON.parse(await read(request)) });
     answer(response, { ok: true });
@@ -271,8 +289,12 @@ const server = http.createServer(async (request, response) => {
     forward(request, response, (timeline) => ({ ...timeline, ...work }));
     return;
   }
-  const isList = isApp && path === "/api/v1/sidebar-bootstrap";
-  forward(request, response, isList ? withThreads : null);
+  const isList = path === "/api/v1/sidebar-bootstrap";
+  if (isApp) forward(request, response, isList ? withThreads : null);
+  else {
+    const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
+    forward(request, response, isAbout ? withArchived : null);
+  }
 });
 
 server.on("upgrade", (request, socket, head) => {

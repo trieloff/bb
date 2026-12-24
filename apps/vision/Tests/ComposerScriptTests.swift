@@ -391,6 +391,17 @@ struct ComposerScriptTests {
         #expect(isShown == "1,")
     }
 
+    @Test func goesWithThePagesBoxHoweverBusyThePageIs() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        _ = try await page.report(state) { $0 != nil }
+        try await page.run(
+            """
+            setInterval(() => document.body.toggleAttribute("hidden"), 100);
+            document.querySelector("[data-app-composer-role]").remove();
+            """)
+        _ = try await page.report(state) { $0 == nil }
+    }
+
     @Test func keepsOutOfTheWayOfWhatOpensOverIt() async throws {
         let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
         _ = try await page.report(state) { $0?.isCovered == false }

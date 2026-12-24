@@ -34,6 +34,9 @@ final class WebShell: NSObject {
     let context = PageContext()
     /// What the page asks in a dialog.
     let dialogs = PageDialogs()
+    let notices = PageNotices()
+    /// Where the decisions go in the page for a new thread.
+    private(set) var home: CGRect?
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
     /// Whether the person looks at the thread's card.
@@ -158,6 +161,12 @@ final class WebShell: NSObject {
             self?.menus.expect(
                 from: .init(frame: view.convert(view.bounds, to: nil), view: view))
         }
+        notices.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionNotices", function, arguments)
+        }
+        notices.onOpenMenu = { [weak self] frame in
+            self?.menus.expect(from: .init(frame: frame))
+        }
         composer.onHandOver = { [weak self] in
             // Only once the web view has the keyboard does WebKit take note of
             // where in the page it goes.
@@ -193,11 +202,14 @@ final class WebShell: NSObject {
         return model.board.inbox?.card(of: thread.threadID)
     }
 
-    /// Whether the app shows the thread's card in the page's place. The board
-    /// only has those of the active server.
+    /// Whether the app shows what waits for the person in the page's place. The
+    /// board only knows that of the active server.
+    var takesInbox: Bool { profile.id == model.activeProfileID && model.board.inbox != nil }
+
+    /// The same for the thread's card.
     var takesCards: Bool {
         // It shows with the message box, so the page keeps both or neither.
-        profile.id == model.activeProfileID && model.board.inbox != nil && composer.state != nil
+        takesInbox && composer.state != nil
     }
 
     /// The person closed the page's choices.
@@ -256,6 +268,8 @@ final class WebShell: NSObject {
         conversation.clear()
         context.clear()
         dialogs.clear()
+        notices.clear()
+        home = nil
         webView.load(URLRequest(url: url))
     }
 
@@ -336,7 +350,8 @@ final class WebShell: NSObject {
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let places = Self.source("places"), let conversation = Self.source("conversation"),
             let composer = Self.source("composer"), let context = Self.source("context"),
-            let dialogs = Self.source("dialogs"),
+            let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
+            let home = Self.source("home"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -348,7 +363,8 @@ final class WebShell: NSObject {
             conversation
                 + "\ninstallConversation(\(self.conversation.isWanted));",
             composer + "\ninstallComposer();", context + "\ninstallContext();",
-            dialogs + "\ninstallDialogs();",
+            dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
+            home + "\ninstallHome();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")
@@ -428,6 +444,7 @@ final class WebShell: NSObject {
     func applyBar() {
         let parts = barParts + (takesCards ? [.card] : [])
         tellToolbar("take", [parts.map(\.rawValue)])
+        tell("__bbVisionHome", "take", [takesInbox])
     }
 
     /// Runs what a plugin offered, or one of the choices in its menu.
@@ -495,6 +512,8 @@ final class WebShell: NSObject {
                 conversation.receive(state, scale: webView.scrollView.zoomScale)
             case .context(let state): context.receive(state)
             case .dialog(let dialog): dialogs.receive(dialog)
+            case .notices(let state): notices.receive(state)
+            case .home(let frame): home = frame?.scaled(by: webView.scrollView.zoomScale)
             case .card:
                 guard profile.id == model.activeProfileID else { break }
                 Task { await model.board.refreshInbox() }

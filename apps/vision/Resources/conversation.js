@@ -100,13 +100,13 @@ function installConversation(isWanted) {
     return Array.from(covers).map(rectOf);
   };
 
+  var probe = document.createElement("div");
+  probe.className = "bg-background";
+  probe.hidden = true;
+
   var colorOf = function () {
-    var probe = document.createElement("div");
-    probe.className = "bg-background";
-    probe.hidden = true;
-    document.body.appendChild(probe);
+    if (!probe.isConnected) document.body.appendChild(probe);
     var color = getComputedStyle(probe).backgroundColor;
-    probe.remove();
     if (colors.has(color)) return colors.get(color);
     var context = document.createElement("canvas").getContext("2d");
     context.fillStyle = color;

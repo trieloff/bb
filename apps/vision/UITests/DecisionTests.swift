@@ -69,6 +69,30 @@ extension SmokeTests {
         #endif
     }
 
+    func testListsDecisionsWhereANewThreadStarts() throws {
+        #if os(iOS)
+            try XCTSkipIf(
+                UIDevice.current.userInterfaceIdiom != .pad, "A phone's page has none there")
+            // Upright, there's as little room for the page beside the threads.
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+        #endif
+        try launchConnected()
+        expect(app.cells.firstMatch, "The native list didn't load")
+        app.buttons["New thread"].firstMatch.tap()
+        expect(messageBox, "There's nowhere to write")
+        expect(inbox, "The decisions aren't below it")
+        XCTAssertGreaterThan(inbox.frame.minY, messageBox.frame.maxY)
+        XCTAssertFalse(app.staticTexts["The page's own list"].exists, "The page has its own, too")
+        let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
+        for _ in 0..<4 where !(title.exists && title.isHittable) {
+            inbox.swipeUp(velocity: .slow)
+        }
+        title.tap()
+        expect(app.navigationBars["Add a dark mode toggle"].firstMatch, "It doesn't open")
+        XCTAssertTrue(inbox.waitForNonExistence(timeout: 5), "The decisions stay")
+    }
+
     func testDecidesOnTheThreadsCard() throws {
         try launchConnected()
         listed("Add a dark mode toggle").tap()

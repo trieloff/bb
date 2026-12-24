@@ -32,6 +32,7 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
         }
         let controller = configuration.userContentController
         controller.add(self, name: WebShell.pageHandlerName)
+        controller.add(self, name: WebShell.menuHandlerName)
         for source in sources {
             controller.addUserScript(
                 WKUserScript(
@@ -46,6 +47,8 @@ final class ScriptedPage: NSObject, WKScriptMessageHandler {
     func userContentController(
         _ controller: WKUserContentController, didReceive message: WKScriptMessage
     ) {
+        // Menus are for another part of the app, and PageMenuTests looks at them.
+        guard message.name == WebShell.pageHandlerName else { return }
         guard let json = message.body as? String, let parsed = PageMessage(json: json) else {
             Issue.record("The app doesn't understand \(message.body)")
             return

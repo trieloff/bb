@@ -90,6 +90,26 @@ struct DialogScriptTests {
         #expect(try await page.run("result = log.pop();") == "escape")
     }
 
+    /// On a phone the list of models is in a sheet as well, and has nothing in it
+    /// that a dialog couldn't have once it shows how hard a model can think.
+    @Test func leavesASheetToTheMenuThatHasIt() async throws {
+        let levels = """
+            <h2 id="t">Reasoning</h2>
+            <div><button aria-label="Back to models">Reasoning</button>
+              <button role="radio" aria-checked="true">High</button>
+              <div class="model-picker-body" hidden></div></div>
+            """
+        let page = try await ScriptedPage(
+            Self.page(levels), scripts: "menus", "toolbar", "dialogs")
+        try await page.run("rise();")
+        try await Task.sleep(for: .milliseconds(500))
+        #expect(page.messages.isEmpty)
+        #expect(try await page.run(Self.opacity) == "0")
+
+        try await page.run("__bbVisionMenus.reveal(1);")
+        #expect(try await opened(page).title == "Reasoning")
+    }
+
     @Test func readsEveryKindOfControl() async throws {
         let page = try await ScriptedPage(
             Self.page(

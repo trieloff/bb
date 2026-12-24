@@ -677,9 +677,13 @@ function installComposer() {
       track(null);
     }
     if (JSON.stringify(state && state.frame) !== lastFrame) startWatch();
-    clearTimeout(missing);
-    if (state) report(state);
-    else missing = setTimeout(report, PATIENCE, null);
+    if (state) {
+      clearTimeout(missing);
+      missing = null;
+      report(state);
+    } else if (missing === null) {
+      missing = setTimeout(report, PATIENCE, null);
+    }
   };
 
   var watch = function () {
@@ -973,6 +977,7 @@ function installComposer() {
   };
 
   window.__bbVisionComposer = {
+    work: WORK_CARDS,
     takeAsks: function (isTaken) {
       isAsking = isTaken;
       look();

@@ -19,8 +19,15 @@ struct ComposerArea: View {
                         }
                         .modifier(ThreadDecisionAnchor(shell: shell))
                     }
-                    if let conversation = shell.conversation.current, !isCrowded(state) {
-                        WorkBar(shell: shell, conversation: conversation)
+                    // With a place of their own, they're about to go there.
+                    ForEach(shell.notices.state.frame == nil ? shell.notices.state.cards : []) {
+                        card in
+                        if card.isAlert == true || !isCrowded(state) {
+                            NoticeCard(notices: shell.notices, notice: card)
+                        }
+                    }
+                    if !isCrowded(state) {
+                        WorkBar(shell: shell, conversation: shell.conversation.current)
                     }
                     box(state)
                         .onGeometryChange(for: Double.self) {

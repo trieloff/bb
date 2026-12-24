@@ -47,6 +47,10 @@ iPhone and iPad. Both share the rest.
 - **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
   delete it or which folder a new project is in, the app asks with an alert or a
   sheet.
+- **Notices**: bb's short messages, such as "Thread link copied", come in from the
+  top. Swipe one up to dismiss it. What bb says above its message box, such as
+  that a thread is archived or which thread started it, is above the app's, with
+  its buttons.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, the right panel and the thread's menu. A header with more in it than
   a bar can show, as in a diff, stays the page's.
@@ -80,7 +84,8 @@ the server:
   what failed, agents' questions, decision cards, stalled turns and unread
   answers. Answer with a tap or in your own words, run next steps, tick off or
   hand back loose ends, and look at pictures up close. Swipe or long-press an
-  entry to snooze it or mark it read.
+  entry to snooze it or mark it read. In a wide window the inbox is also under the
+  message box for a new thread.
 - **A thread's card** shows with its page, in a line above the message box. The
   page then hides its own.
 
@@ -258,10 +263,10 @@ server's answers and live changes, and says which entries changed and how they
 read. `TimelineRow.swift` has the same types as the package's `src/display.ts`.
 Change both together.
 
-The page stays, as everything else in it is still used: its message box, what
-waits above that and its right panel. `Resources/conversation.js`
-hides its messages and says where they would be, by `data-thread-window`,
-`data-page-scroll-viewport` and `data-scroll-footer`, and what lies over them.
+The page stays, as it does the work behind the app's message box, and its right
+panel shows as it is. `Resources/conversation.js` hides its messages and says
+where they would be, by `data-thread-window`, `data-page-scroll-viewport` and
+`data-scroll-footer`, and what lies over them.
 `Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
 app's messages are behind the page, which lets touches on them through. On Apple
 Vision Pro they are in front, and go behind the page while something of its own
@@ -330,6 +335,16 @@ page when they don't recognise it. When the web app changes, look here first.
   switches, choices, lists and buttons. `Sources/Shell/PageDialog.swift` and
   `Sources/Views/DialogViews.swift` are the app's half. A dialog with anything
   else in it, such as a tab or a picture, stays the page's.
+- `Resources/notices.js` reads the page's short messages by
+  `[data-sonner-toast]`, and the cards above its message box, the first thing in
+  `[data-promptbox-shell]`. `Sources/Shell/PageNotices.swift` and
+  `Sources/Views/NoticeViews.swift` are the app's half. The page still decides
+  how long a message stays. A card with anything but words, rows and buttons in it
+  stays the page's.
+- `Resources/home.js` hides what plugins add below the message box for a new
+  thread, `[data-testid="plugin-homepage-sections"]`, and says where it would be.
+  It does so only for bb-decisions, whose inbox the app has. Where another plugin
+  has something there too, all of it stays the page's.
 - The page for a new thread also lists recent ones. They are in the app's list
   already, so `composer.js` hides them there.
 

@@ -158,7 +158,7 @@ private struct ThreadContextRow: View {
                 .foregroundStyle(row.isExpanded == nil ? .primary : .secondary)
             Spacer(minLength: 0)
             if let detail = row.detail {
-                Text(Self.coloured(detail))
+                Text(AttributedString(changes: detail))
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -174,11 +174,13 @@ private struct ThreadContextRow: View {
         // The page has pictures of its own for some, such as a thread's state.
         return row.icon.map { PageMenuIcon.symbol(for: $0) ?? "smallcircle.filled.circle" }
     }
+}
 
-    /// Lines added and removed, in the colours of the page's.
-    static func coloured(_ detail: String) -> AttributedString {
-        var text = AttributedString()
-        for (index, word) in detail.split(separator: " ").enumerated() {
+extension AttributedString {
+    /// Has lines added and removed, such as "+12 −3", in their colours.
+    init(changes text: String) {
+        self.init()
+        for (index, word) in text.split(separator: " ").enumerated() {
             var part = AttributedString((index > 0 ? " " : "") + word)
             if word.count > 1, word.dropFirst().allSatisfy({ $0.isNumber || $0 == "," }) {
                 switch word.first {
@@ -187,9 +189,8 @@ private struct ThreadContextRow: View {
                 default: break
                 }
             }
-            text += part
+            self += part
         }
-        return text
     }
 }
 

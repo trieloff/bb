@@ -216,14 +216,15 @@ function installToolbar() {
     isDue = false;
     lookAtCard();
     var header = readHeader();
-    clearTimeout(missing);
     if (header) {
+      clearTimeout(missing);
+      missing = null;
       report("header", header);
-      return;
+    } else if (missing === null) {
+      missing = setTimeout(function () {
+        report("header", readHeader());
+      }, HEADER_PATIENCE);
     }
-    missing = setTimeout(function () {
-      report("header", readHeader());
-    }, HEADER_PATIENCE);
   };
 
   var lookSoon = function () {
