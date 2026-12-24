@@ -37,8 +37,11 @@ final class SmokeTests: XCTestCase {
         app.launch()
     }
 
+    /// The app's list of threads. Others name threads, too.
+    var threads: XCUIElementQuery { app.collectionViews.matching(identifier: "threads") }
+
     func thread(_ title: String) -> XCUIElement {
-        app.cells.staticTexts[title].firstMatch
+        threads.cells.staticTexts[title].firstMatch
     }
 
     /// The app's own view of a thread's messages.
@@ -51,10 +54,10 @@ final class SmokeTests: XCTestCase {
     }
 
     private func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
-        expect(app.cells.firstMatch, "The native list didn't load")
+        expect(threads.cells.firstMatch, "The native list didn't load")
         // From the top, unless it's in view already.
         if !row.exists {
-            for _ in 0..<2 { app.collectionViews.firstMatch.swipeDown(velocity: .fast) }
+            for _ in 0..<2 { threads.firstMatch.swipeDown(velocity: .fast) }
         }
         var last = CGFloat.infinity
         for _ in 0..<10 {
@@ -64,7 +67,7 @@ final class SmokeTests: XCTestCase {
                 if bottom < app.frame.maxY - 90 || bottom == last { return row }
                 last = bottom
             }
-            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+            threads.firstMatch.swipeUp(velocity: .slow)
         }
         XCTFail("“\(title)” isn't in the list\n\(app.debugDescription)")
         return row
@@ -180,7 +183,7 @@ final class SmokeTests: XCTestCase {
         let row = thread(title)
         // It may be above what's in view, too.
         for _ in 0..<2 where !row.exists {
-            app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+            threads.firstMatch.swipeDown(velocity: .fast)
         }
         var last = CGFloat.infinity
         for _ in 0..<10 where !row.exists {
@@ -193,7 +196,7 @@ final class SmokeTests: XCTestCase {
                 // It was open, with the thread further down.
                 header.tap()
             }
-            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+            threads.firstMatch.swipeUp(velocity: .slow)
         }
         return listed(title)
     }
@@ -333,7 +336,7 @@ final class SmokeTests: XCTestCase {
     /// The page's own sidebar never shows, so the app has what's only there.
     func testOpensTheSettingsOfBB() throws {
         try launchConnected()
-        expect(app.cells.firstMatch, "The native list didn't load")
+        expect(threads.cells.firstMatch, "The native list didn't load")
         let more = app.buttons["More"].firstMatch
         expect(more, "The list has no menu")
         more.tap()
@@ -486,7 +489,7 @@ final class SmokeTests: XCTestCase {
 
     func testStartsANewThread() throws {
         try launchConnected()
-        expect(app.cells.firstMatch, "The native list didn't load")
+        expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "The page for a new thread has no message box")
         XCTAssertFalse(threadActions.exists)
@@ -528,7 +531,7 @@ final class SmokeTests: XCTestCase {
         func testListsCoordinatorsWithTheirProjects() throws {
             try launchConnected()
             _ = listed("Billing Coordinator")
-            let row = app.cells.containing(.staticText, identifier: "Webshop Coordinator")
+            let row = threads.cells.containing(.staticText, identifier: "Webshop Coordinator")
                 .firstMatch
             for detail in ["2 open questions", "3 open pull requests", "90 open issues"] {
                 XCTAssertTrue(
@@ -557,7 +560,7 @@ final class SmokeTests: XCTestCase {
             ].map(thread).filter { $0.exists && $0.frame.minY > place }
             let next = try XCTUnwrap(below.min { $0.frame.minY < $1.frame.minY }).label
             choose("Settle", for: title)
-            let row = app.cells.containing(.staticText, identifier: next).firstMatch
+            let row = threads.cells.containing(.staticText, identifier: next).firstMatch
             let isNext = expectation(
                 for: NSPredicate(format: "isSelected == true"), evaluatedWith: row)
             wait(for: [isNext], timeout: 15)
@@ -581,7 +584,7 @@ final class SmokeTests: XCTestCase {
             XCTAssertFalse(thread(title).isHittable, "The new window has a list")
             app.buttons["Show in the main window"].firstMatch.tap()
             // Not looked up in the page: the closed one's takes 30 seconds to give up.
-            let row = app.cells.containing(.staticText, identifier: title).firstMatch
+            let row = threads.cells.containing(.staticText, identifier: title).firstMatch
             let isBack = expectation(
                 for: NSPredicate(format: "isHittable == true"), evaluatedWith: row)
             wait(for: [isBack], timeout: 60)

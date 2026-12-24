@@ -46,7 +46,7 @@ extension SmokeTests {
 
     func testPicksAFolderForAProject() throws {
         try launchConnected()
-        expect(app.cells.firstMatch, "The native list didn't load")
+        expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         let project = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH 'Project'")

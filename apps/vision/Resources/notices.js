@@ -23,6 +23,7 @@ function installNotices() {
   var TAKEN = "data-bb-vision-notice";
   var STACK = "data-bb-vision-stack";
   var HEIGHT = "--bb-vision-notices-height";
+  var SQUEEZED = "[data-promptbox-hide-tiny]";
   var KNOWN = ["words", "row", "button"];
   var NOTHING = { toasts: [], chips: [], cards: [], frame: null };
 
@@ -33,8 +34,18 @@ function installNotices() {
     return root ? Array.from(root.querySelectorAll(selector)) : [];
   };
 
+  var isMeant = function (element) {
+    if (reader.isShown(element)) return true;
+    var slot = element.closest(SQUEEZED);
+    return (
+      slot !== null &&
+      reader.isShown(slot.parentElement) &&
+      (element === slot || getComputedStyle(element).display !== "none")
+    );
+  };
+
   var shown = function (root, selector) {
-    return all(root, selector).filter(reader.isShown);
+    return all(root, selector).filter(isMeant);
   };
 
   var partsOf = function (element) {
@@ -207,7 +218,7 @@ function installNotices() {
     var isStrip = card.matches(STRIP);
     var segments = isStrip || card.matches(HISTORY) ? partsOf(card)[0] : null;
     var asides = partsOf(segments).filter(function (segment) {
-      return reader.isShown(segment) && (isStrip || isAside(segment));
+      return isMeant(segment) && (isStrip || isAside(segment));
     });
     var chips = asides.flatMap(function (segment) {
       return chipsOf(segment, card);

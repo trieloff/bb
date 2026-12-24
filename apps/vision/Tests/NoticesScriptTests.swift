@@ -87,6 +87,26 @@ struct NoticesScriptTests {
             try await page.run("result = document.getElementById('stack').offsetHeight") == "90")
     }
 
+    /// It leaves its buttons out where its own box is narrow, such as on a
+    /// closed iPhone Duo.
+    @Test func hasTheButtonsThePageHasNoRoomFor() async throws {
+        let page = try await open(
+            """
+            <style>[data-promptbox-hide-tiny] { display: none !important; }</style>
+            <section aria-label="Thread history"><div style="display: flex">
+              <div role="status" aria-label="Thread is archived"><svg data-icon="Archive"></svg>
+                <span aria-hidden="true">Thread is archived</span></div>
+              <div data-promptbox-hide-tiny><button>Unarchive</button>
+                <button style="display: none">Hidden anyway</button></div>
+            </div></section>
+            """)
+        let card = try #require(try await page.report(state) { $0.hasCards }.cards.first)
+        #expect(card.title == "Thread is archived" && card.message == nil)
+        #expect(card.actions.map(\.title) == ["Unarchive"])
+        try await page.run("__bbVisionNotices.press('\(card.actions[0].id)')")
+        #expect(try await page.run(Self.log) == "Unarchive")
+    }
+
     @Test func makesALineOfWhatThePageKnowsOfTheThread() async throws {
         let page = try await open(
             """

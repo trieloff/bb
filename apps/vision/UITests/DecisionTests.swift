@@ -78,7 +78,7 @@ extension SmokeTests {
             defer { XCUIDevice.shared.orientation = .portrait }
         #endif
         try launchConnected()
-        expect(app.cells.firstMatch, "The native list didn't load")
+        expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "There's nowhere to write")
         expect(inbox, "The decisions aren't below it")

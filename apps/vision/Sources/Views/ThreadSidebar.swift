@@ -53,6 +53,7 @@ struct ThreadSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .accessibilityIdentifier("threads")
         #if os(visionOS)
             .scrollInputBehavior(.enabled, for: .look)
         #endif

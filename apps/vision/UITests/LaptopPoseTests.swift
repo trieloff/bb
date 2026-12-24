@@ -3,7 +3,7 @@
 
     extension SmokeTests {
         private var hasThreadsInView: Bool {
-            app.cells.allElementsBoundByIndex.contains(where: \.isHittable)
+            threads.cells.allElementsBoundByIndex.contains(where: \.isHittable)
         }
 
         /// An iPhone Duo standing like a laptop, on an iPad, whose window is as
@@ -15,7 +15,7 @@
             try launchConnected(with: ["-pretendFold", "\(middle)"])
             let title = "Billing Coordinator"
             _ = listed(title)
-            let rows = app.cells.staticTexts.matching(identifier: title)
+            let rows = threads.cells.staticTexts.matching(identifier: title)
             let isOnlyOne = NSPredicate(format: "count == 1")
             wait(for: [expectation(for: isOnlyOne, evaluatedWith: rows)], timeout: 10)
             XCTAssertGreaterThan(rows.firstMatch.frame.minY, middle, "The threads are up there")
