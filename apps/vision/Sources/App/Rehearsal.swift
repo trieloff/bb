@@ -32,10 +32,13 @@
         /// The next page's, with nothing in it yet.
         @ObservationIgnored private var nextWebView: PageWebView?
 
+        private(set) var isHurried = false
+
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
                 let server = URL(string: address)
             else { return }
+            isHurried = !UserDefaults.standard.bool(forKey: "animated")
             hurry()
             Task { await follow(server) }
         }
@@ -155,7 +158,7 @@
 
         /// A test waits for each animation to end before it goes on.
         private func hurry() {
-            guard !UserDefaults.standard.bool(forKey: "animated") else { return }
+            guard isHurried else { return }
             UIView.setAnimationsEnabled(false)
             Task {
                 let shown = NotificationCenter.default.notifications(
@@ -185,6 +188,7 @@
             content
                 .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
                 .environment(model)
+                .transaction { if Rehearsal.shared.isHurried { $0.disablesAnimations = true } }
                 .id(ObjectIdentifier(model))
         }
     }

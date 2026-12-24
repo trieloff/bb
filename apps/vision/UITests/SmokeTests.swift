@@ -69,8 +69,12 @@ final class SmokeTests: XCTestCase {
         return row
     }
 
-    /// Once undone, wherever the list has it by then.
-    private func expectBack(_ title: String) {
+    /// Takes back what put a thread away. The offer slides in over the button for
+    /// a new thread, and the thread may come back out of view.
+    private func undo(_ title: String) {
+        let button = app.buttons["Undo"].firstMatch
+        button.rest()
+        button.tap()
         if !thread(title).comes(within: 3) { _ = listed(title) }
     }
 
@@ -204,11 +208,9 @@ final class SmokeTests: XCTestCase {
     func testRemovesThreadsFromTheirMenu() throws {
         try begin()
         choose("Settle", for: "Review the release notes")
-        let undo = app.buttons["Undo"]
-        expect(undo, "Settling offers no undo", within: 5)
-        XCTAssertFalse(thread("Review the release notes").exists)
-        undo.tap()
-        expectBack("Review the release notes")
+        expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
+        XCTAssertTrue(thread("Review the release notes").goes(), "It's still listed")
+        undo("Review the release notes")
 
         choose("Delete…", for: "Review the release notes")
         expect(app.alerts["Delete thread?"], "Deleting doesn't ask first", within: 5)
@@ -366,7 +368,10 @@ final class SmokeTests: XCTestCase {
         center(tab).press(forDuration: 0.8)
         expect(menuItem("Close tab"), "The long press opened no system menu", within: 5)
         // Beside the menu: it closes here and in the page, which can be used again.
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1)).tap()
+        let beside = app.windows.firstMatch.coordinate(
+            withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1))
+        beside.tap()
+        if !menuItem("Close tab").goes(within: 2) { beside.tap() }
         expect(tab, "The page is still covered", within: 5)
         center(tab).press(forDuration: 0.8)
         expect(menuItem("Close tab"), "The menu doesn't open again", within: 5)
@@ -609,8 +614,7 @@ final class SmokeTests: XCTestCase {
             choose("Settle", for: title)
             let row = threads.cells.containing(.staticText, identifier: next).firstMatch
             XCTAssertTrue(until(within: 15) { row.isSelected }, "It doesn't go on to “\(next)”")
-            app.buttons["Undo"].tap()
-            expectBack(title)
+            undo(title)
         }
 
         func testOpensAThreadInItsOwnWindowAndReturns() throws {
@@ -649,8 +653,7 @@ final class SmokeTests: XCTestCase {
             expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)
             app.buttons["Settle"].firstMatch.tap()
             expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
-            app.buttons["Undo"].tap()
-            expectBack(title)
+            undo(title)
         }
     #endif
 }

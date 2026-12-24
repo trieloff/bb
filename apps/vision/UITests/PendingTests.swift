@@ -115,7 +115,7 @@ extension SmokeTests {
         expect(stop, "The command can't be stopped", within: 5)
         stop.tap()
         XCTAssertTrue(command.goes(within: 10), "The command isn't gone")
-        XCTAssertFalse(stop.exists, "What tells of it stays")
+        XCTAssertTrue(stop.goes(), "What tells of it stays")
         let heard = try heard()
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
     }
