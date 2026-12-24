@@ -236,6 +236,8 @@ for a full run to end. The locks are in `~/Library/Caches/bb-vision-tests` and a
 free again as soon as the run that has them ends, however it does. Anything else that
 boots a simulator or builds can join in with
 `lockf -k ~/Library/Caches/bb-vision-tests/simulator.lock <command>`, or `build.lock`.
+`Scripts/test.mjs` needs no `lockf` around it; with one it keeps the simulator for all
+its devices and lets nobody in between.
 
 - Name some of `phone`, `duo`, `pad` and `vision` to run only those.
 - `--only SmokeTests/testStartsANewThread` runs a single test, `--no-build` uses the
