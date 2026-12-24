@@ -146,6 +146,12 @@ struct ComposerScriptTests {
         try await page.run("__bbVisionComposer.takeAsks(true, true)")
         _ = try await page.report(state) { $0 != nil }
         #expect(try await page.run(display) == "none")
+
+        // The page has the form a little longer than the app has the question.
+        #expect(
+            try await page.run("__bbVisionComposer.takeAsks(true, false);" + display) == "none")
+        _ = try await page.report(state) { $0 == nil }
+        #expect(try await page.run(display) == "block")
     }
 
     @Test func tellsAFreshPageHasNoBox() async throws {

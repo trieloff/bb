@@ -131,6 +131,7 @@ struct SecretSheet: View {
                 .font(.caption.monospaced())
                 .textSelection(.enabled)
         }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func value(_ field: ThreadAsk.Secrets.Field) -> Binding<String> {

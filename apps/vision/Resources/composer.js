@@ -58,6 +58,7 @@ function installComposer() {
   var LONGEST_WATCH = 90;
   var PATIENCE = 400;
   var LEAVING = 500;
+  var CATCHING_UP = 3000;
   var OPEN = '[aria-haspopup][aria-expanded="true"]';
   var POPPER = "[data-radix-popper-content-wrapper]";
   var TAKEN_MENU = "data-bb-vision-menu";
@@ -86,6 +87,7 @@ function installComposer() {
   var isWanted = false;
   var isAsking = false;
   var takesForms = false;
+  var formLeaving = null;
   var leftAt = -LEAVING;
   var isLeft = false;
 
@@ -982,7 +984,13 @@ function installComposer() {
     work: WORK_CARDS,
     takeAsks: function (isTaken, hasForms) {
       isAsking = isTaken;
-      takesForms = hasForms === true;
+      clearTimeout(formLeaving);
+      if (hasForms || !takesForms) takesForms = hasForms === true;
+      else
+        formLeaving = setTimeout(function () {
+          takesForms = false;
+          look();
+        }, CATCHING_UP);
       look();
     },
     takeWork: function (isTaken) {

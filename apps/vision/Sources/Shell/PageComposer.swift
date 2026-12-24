@@ -347,7 +347,8 @@ final class PageComposer {
     private func sendHeight() { page?("setHeight", [height, lead]) }
 
     /// Has the page leave its place for what agents ask to the app, or not. The
-    /// forms of plugins it only leaves with `hasForms`.
+    /// forms of plugins it only leaves with `hasForms`, and for a moment after,
+    /// until it has caught up with the answer.
     func takeAsks(_ isTaken: Bool, hasForms: Bool = false) {
         guard isTaken != takesAsks || hasForms != takesForms else { return }
         takesAsks = isTaken
