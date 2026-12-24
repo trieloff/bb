@@ -162,10 +162,18 @@ final class SmokeTests: XCTestCase {
         app.collectionViews.buttons[title].firstMatch
     }
 
-    private func choose(_ item: String, for title: String) {
-        listed(title).press(forDuration: 0.8)
+    private func choose(_ item: String, for title: String, movingIt isMoving: Bool = false) {
+        let row = listed(title)
+        let place = row.frame
+        row.press(forDuration: 0.8)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
         chooseMenuItem(item)
+        // Or else the next tap would go where it was.
+        if isMoving {
+            XCTAssertTrue(until { !row.exists || row.frame != place }, "“\(title)” stays")
+            // It comes back out of view, or in a moment.
+            _ = row.comes(within: 1)
+        }
     }
 
     /// Apple Vision Pro's menus come forward for a moment, and what's meant for
@@ -198,8 +206,8 @@ final class SmokeTests: XCTestCase {
         try begin()
         choose("Mark read", for: "Write onboarding docs")
         choose("Mark unread", for: "Write onboarding docs")
-        choose("Pin", for: "Write onboarding docs")
-        choose("Unpin", for: "Write onboarding docs")
+        choose("Pin", for: "Write onboarding docs", movingIt: true)
+        choose("Unpin", for: "Write onboarding docs", movingIt: true)
 
         choose("Rename…", for: "Upgrade the iOS build")
         let name = app.alerts.textFields.firstMatch
@@ -496,7 +504,6 @@ final class SmokeTests: XCTestCase {
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
             XCTAssertTrue(
                 app.keyboards.firstMatch.goes(), "The keyboard stays")
-            messageBox.rest()
             tapBesideDraft()
         #endif
         app.typeText(" two ")
