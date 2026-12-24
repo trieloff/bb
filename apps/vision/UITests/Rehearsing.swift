@@ -54,12 +54,16 @@ extension XCUIElement {
     func comes(within seconds: Double = 5) -> Bool { until(within: seconds) { exists } }
     func goes(within seconds: Double = 5) -> Bool { until(within: seconds) { !exists } }
 
+    /// Nil if it's gone, for which `frame` would fail the test. A list may take a
+    /// row away and bring it back at any time.
+    var place: CGRect? { (try? snapshot())?.frame }
+
     /// Until it has kept its place for a moment.
     func rest() {
-        var place = frame
+        var place = self.place
         var since = Date.now
         _ = until {
-            let next = exists ? frame : .null
+            let next = self.place
             if next != place { (place, since) = (next, .now) }
             return Date.now.timeIntervalSince(since) > 0.3
         }

@@ -32,6 +32,9 @@
         /// The next page's, with nothing in it yet.
         @ObservationIgnored private var nextWebView: PageWebView?
 
+        /// How many windows there are beside the main one.
+        @ObservationIgnored fileprivate var others = 0
+
         private(set) var isHurried = false
 
         private init() {
@@ -104,8 +107,18 @@
                 self.model = model
             }
             await rest()
+            await otherWindowsClose()
             // As a link does, which goes from the list to the page on a phone.
             if order.path != "/" { model.requestedPage = .init(path: order.path) }
+        }
+
+        /// Those a test left open, or that the system brought back at the launch, go
+        /// by themselves. See `Rehearsed`.
+        private func otherWindowsClose() async {
+            let end = ContinuousClock.now + .seconds(2)
+            while others > 0, ContinuousClock.now < end {
+                try? await Task.sleep(for: .milliseconds(20))
+            }
         }
 
         /// Until the app has nothing left to do for now, with its views laid out and
@@ -179,9 +192,10 @@
         private static let haste: Float = 20
     }
 
-    /// Has a window begin anew whenever a UI test does.
+    /// Has the main window begin anew whenever a UI test does, and closes the others.
     struct Rehearsed: ViewModifier {
         @Environment(AppModel.self) private var first
+        @Environment(\.dismiss) private var dismiss
         var isMain = false
 
         func body(content: Content) -> some View {
@@ -191,6 +205,9 @@
                 .environment(model)
                 .transaction { if Rehearsal.shared.isHurried { $0.disablesAnimations = true } }
                 .id(ObjectIdentifier(model))
+                .onAppear { if !isMain { Rehearsal.shared.others += 1 } }
+                .onDisappear { if !isMain { Rehearsal.shared.others -= 1 } }
+                .onChange(of: ObjectIdentifier(model)) { if !isMain { dismiss() } }
         }
     }
 #endif

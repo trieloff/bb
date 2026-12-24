@@ -252,12 +252,23 @@ iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch and an Apple Vision Pro, one a
 the other, and prints for each what passed, what failed and how long it took. It
 makes simulators of its own the first time and only ever has one of them running.
 
+All checkouts on a Mac share these simulators and take turns: one build at a time,
+and one simulator at a time. Whoever waits is told for which checkout, and since when.
+A run lets others in between its simulators, so `--only` on one of them needn't wait
+for a full run to end. The locks are in `~/Library/Caches/bb-vision-tests` and are
+free again as soon as the run that has them ends, however it does. Anything else that
+boots a simulator or builds can join in with
+`lockf -k ~/Library/Caches/bb-vision-tests/simulator.lock <command>`, or `build.lock`.
+`Scripts/test.mjs` needs no `lockf` around it; with one it keeps the simulator for all
+its devices and lets nobody in between.
+
 - Name some of `phone`, `duo`, `pad` and `vision` to run only those.
 - `--only SmokeTests/testStartsANewThread` runs a single test, `--no-build` uses the
   last build again.
 - `--animated` leaves the system's animations at their own speed.
-- `--clean` deletes the simulators and builds. The logs and results are in
-  `build/test` until then.
+- `--clean` deletes this checkout's builds. The logs and results are in `build/test`
+  until then.
+- `--delete-simulators` deletes the simulators, for all checkouts.
 
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
@@ -268,7 +279,9 @@ They share one launch of the app, as launching it takes longer than most of them
 Each starts with `begin`, which has the server forget all changes
 (`stand-in-rehearsal.mjs`) and the app start over with new views and nothing it
 remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
-count on what an earlier one did. After one that failed, the app is launched again.
+count on what an earlier one did. After one that failed, a picture of the screen
+is kept with the results and the app is launched again. Nothing is animated or glides
+on after a drag, unless you pass `--animated`.
 Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
 
