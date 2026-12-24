@@ -31,6 +31,7 @@ struct PageMenuTests {
 
     private let inbox = Inbox()
     private let webView: WKWebView
+    private let staged: Staged
 
     /// The page opens menus with `openMenu(items, trigger)` and records clicks.
     private static let page = """
@@ -168,6 +169,7 @@ struct PageMenuTests {
                 injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(
             frame: CGRect(x: 0, y: 0, width: 800, height: 600), configuration: configuration)
+        staged = try Staged(webView)
         webView.loadHTMLString(Self.page, baseURL: nil)
         try await wait { try await run("return typeof openMenu === 'function'") as? Bool == true }
     }
