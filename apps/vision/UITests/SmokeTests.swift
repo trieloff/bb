@@ -243,6 +243,7 @@ final class SmokeTests: XCTestCase {
         try begin()
         let title = "Make the cart remember coupons"
         choose("Make coordinator", for: title)
+        XCTAssertTrue(thread(title).goes(), "It's still among the threads")
         _ = openSection("More Coordinators", showing: title)
         choose("Not a coordinator", for: title)
         XCTAssertTrue(
@@ -405,18 +406,22 @@ final class SmokeTests: XCTestCase {
         expect(messageBox, "The app has no message box for the page")
         // The one of the page before may still be on its way out.
         _ = until { messageBox.isHittable }
-        // Beside a draft, to go on at its end. XCTest itself would tap its first
-        // character, and visionOS counts from there.
+        tapBesideDraft()
+        expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
+        guard messageBox.value as? String != "" else { return }
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
+        XCTAssertEqual(message, "", "The draft from before stays")
+    }
+
+    /// To go on at the end of a draft. XCTest itself would tap its first
+    /// character, and visionOS counts from there.
+    private func tapBesideDraft() {
         #if os(visionOS)
             messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0)).tap()
         #else
             messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         #endif
         waitForKeyboard()
-        expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
-        guard messageBox.value as? String != "" else { return }
-        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
-        XCTAssertEqual(message, "", "The draft from before stays")
     }
 
     /// Whether what's typed goes to the message box.
@@ -452,8 +457,7 @@ final class SmokeTests: XCTestCase {
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
             XCTAssertTrue(
                 app.keyboards.firstMatch.goes(), "The keyboard stays")
-            messageBox.tap()
-            waitForKeyboard()
+            tapBesideDraft()
         #endif
         app.typeText(" two ")
         XCTAssertEqual(message, "One two ", "Writing didn't go on at the end")
