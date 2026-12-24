@@ -41,16 +41,49 @@ const IOS = { sdk: "iphonesimulator", name: "iOS Simulator" };
 const VISIONOS = { sdk: "xrsimulator", name: "visionOS Simulator" };
 const SIMULATORS = {
   phone: { model: "iPhone 18 Pro", platform: IOS },
-  duo: { model: "iPhone Duo", platform: IOS },
-  pad: { model: "iPad Pro 11-inch (M5)", platform: IOS },
+  duo: {
+    model: "iPhone Duo",
+    platform: IOS,
+    differs: [
+      "SmokeTests/testGoesBackToTheListFromAThread",
+      "SmokeTests/testListsDecisionsWhereANewThreadStarts",
+      "SmokeTests/testOpensAThreadFromTheInbox",
+      "SmokeTests/testOpensTheSettingsOfBB",
+      "SmokeTests/testShowsPageMenusAsSystemMenus",
+      "SmokeTests/testShowsThePagesButtonsInTheBar",
+      "SmokeTests/testSwipesAThread",
+      "SmokeTests/testWritesInTheAppsMessageBox",
+    ],
+  },
+  pad: {
+    model: "iPad Pro 11-inch (M5)",
+    platform: IOS,
+    differs: [
+      "SmokeTests/testChangesWhatTheAgentMayDo",
+      "SmokeTests/testDecidesInAWideWindow",
+      "SmokeTests/testDecidesInTheInbox",
+      "SmokeTests/testGoesBackToTheListFromAThread",
+      "SmokeTests/testGoesOnToTheNextThread",
+      "SmokeTests/testGoesToAThreadStartedFromThisOne",
+      "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
+      "SmokeTests/testListsDecisionsWhereANewThreadStarts",
+      "SmokeTests/testOpensAThreadFromTheInbox",
+      "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
+      "SmokeTests/testOpensTheSettingsOfBB",
+      "SmokeTests/testShowsThePagesButtonsInTheBar",
+      "SmokeTests/testWritesInTheAppsMessageBox",
+    ],
+  },
   vision: { model: "Apple Vision Pro", platform: VISIONOS },
 };
 
 const USAGE = `usage: node Scripts/test.mjs [options] [${Object.keys(SIMULATORS).join("|")} …]
 
 Runs the unit and UI tests, on one simulator after the other. Waits its turn while
-another checkout builds or has a simulator running.
+another checkout builds or has a simulator running. The iPhone Duo and the iPad run
+only the UI tests of what differs on them.
 
+  --all                  every test on every simulator
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread
   --no-build             the products of the last build
   --animated             with the system's animations at their own speed
@@ -60,6 +93,7 @@ another checkout builds or has a simulator running.
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
   options: {
+    all: { type: "boolean", default: false },
     only: { type: "string", multiple: true, default: [] },
     "no-build": { type: "boolean", default: false },
     animated: { type: "boolean", default: false },
@@ -252,13 +286,18 @@ async function ownSimulators() {
   return (await findSimulators()).filter(({ name }) => names.includes(name));
 }
 
-async function shutDownLeftovers() {
+async function putAway(udid) {
+  await run(XCRUN, ["simctl", "shutdown", udid]);
+  await run(XCRUN, ["simctl", "erase", udid]);
+}
+
+async function putAwayLeftovers() {
   for (const { state, udid } of await ownSimulators())
-    if (state !== "Shutdown") await run(XCRUN, ["simctl", "shutdown", udid]);
+    if (state !== "Shutdown") await putAway(udid);
 }
 
 async function deleteSimulators() {
-  await shutDownLeftovers();
+  await putAwayLeftovers();
   for (const { name, udid } of await ownSimulators()) {
     await simctl("delete", udid);
     console.log(`Deleted ${name}`);
@@ -374,6 +413,19 @@ function bundleOf(only) {
   return `${isScreenTest ? "BBVisionUITests" : "BBVisionTests"}/${only}`;
 }
 
+function testsFor({ differs = [] }) {
+  if (options.only.length > 0) return options.only;
+  return options.all ? [] : differs;
+}
+
+function missingFrom(cases, { differs = [] }) {
+  if (options.only.length > 0 || options.all) return [];
+  const names = new Set(cases.map((test) => test.name.replace(/\(.*$/u, "")));
+  return differs
+    .map((test) => test.split("/")[1])
+    .filter((test) => !names.has(test));
+}
+
 function* testCases(nodes, bundle) {
   for (const node of nodes) {
     if (node.nodeType === "Test Case") yield { ...node, bundle };
@@ -431,7 +483,7 @@ function watchTests(state) {
 
 async function test(name, port) {
   const { model, platform } = SIMULATORS[name];
-  await shutDownLeftovers();
+  await putAwayLeftovers();
   const udid = await simulatorFor(SIMULATORS[name]);
   const results = path.join(BUILD, `${name}.xcresult`);
   rmSync(results, { recursive: true, force: true });
@@ -464,7 +516,9 @@ async function test(name, port) {
           String(TEST_LIMIT / SECOND),
           "-maximum-test-execution-time-allowance",
           String(TEST_LIMIT / SECOND),
-          ...options.only.map((only) => `-only-testing:${bundleOf(only)}`),
+          ...testsFor(SIMULATORS[name]).map(
+            (only) => `-only-testing:${bundleOf(only)}`,
+          ),
           "test-without-building",
         ],
         {
@@ -484,16 +538,18 @@ async function test(name, port) {
     );
     if (!state.hasStarted && !isPermitted)
       throw new NoTestStarted(NO_PERMISSION);
+    const cases = await readResults(results);
     return {
       model,
-      cases: await readResults(results),
+      cases,
+      missing: missingFrom(cases, SIMULATORS[name]),
       hasStarted: state.hasStarted,
       hasFinished: tests.result.code === 0,
       boot: boot.time,
       unit: Number(UNIT_TIME.exec(tests.result.output)?.[1] ?? 0) * SECOND,
     };
   } finally {
-    await run(XCRUN, ["simctl", "shutdown", udid]);
+    await putAway(udid);
     booted = null;
   }
 }
@@ -513,20 +569,23 @@ const clock = (time) => {
 };
 
 function summarize(outcome) {
-  const { model, cases, hasStarted, hasFinished, boot, unit, total } = outcome;
+  const { model, cases, missing, hasStarted, hasFinished } = outcome;
+  const { boot, unit, total } = outcome;
   const count = (result) =>
     cases.filter((test) => test.result === result).length;
   const onScreen = cases
     .filter((test) => test.bundle === "BBVisionUITests")
     .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
-  const isSound = hasFinished && cases.length > 0 && failed.length === 0;
+  const isWhole = hasFinished && cases.length > 0;
+  const isSound = isWhole && failed.length === 0 && missing.length === 0;
   const details = [
     ...failed.flatMap((test) => [
       `  ✘ ${test.name}`,
       ...[...messages(test)].map((message) => `      ${message}`),
     ]),
-    ...(isSound || failed.length > 0
+    ...missing.map((test) => `  ✘ ${test} didn't run`),
+    ...(isWhole || failed.length > 0
       ? []
       : [`  ✘ ${hasStarted ? "The run broke off" : "No test started"}`]),
   ];
