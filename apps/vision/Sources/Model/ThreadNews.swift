@@ -7,6 +7,7 @@ import Observation
 @MainActor
 @Observable
 final class ThreadNews {
+    /// Empty for a thread there's nothing to say of yet.
     private(set) var steps: [String: String] = [:]
     private(set) var schedules: [String: Date] = [:]
     /// Empty for a server without the plugin that notifies.
@@ -54,7 +55,7 @@ final class ThreadNews {
         do {
             let engine = try engine ?? TimelineEngine()
             self.engine = engine
-            let step = try await engine.step(String(decoding: data, as: UTF8.self))
+            let step = try await engine.step(String(decoding: data, as: UTF8.self)) ?? ""
             if session === self.session, !Task.isCancelled, step != steps[threadID] {
                 steps[threadID] = step
             }
@@ -159,6 +160,8 @@ enum Excerpt {
         var words: [String] = []
         var length = 0
         var isCode = false
+        // Only of use where nothing follows it.
+        var heading: String?
         for line in markdown.split(whereSeparator: \.isNewline) {
             let line = line.trimmingCharacters(in: .whitespaces)
             if line.hasPrefix("```") || line.hasPrefix("~~~") {
@@ -169,11 +172,16 @@ enum Excerpt {
             guard !isCode, !line.hasPrefix("|"), line.contains(where: \.isLetter) else { continue }
             let text = plain(line)
             guard !text.isEmpty else { continue }
+            if line.hasPrefix("#") {
+                heading = heading ?? text
+                continue
+            }
             words.append(text)
             length += text.count
             if length > longest { break }
         }
-        return String(words.joined(separator: " ").prefix(longest))
+        return words.isEmpty
+            ? heading ?? "" : String(words.joined(separator: " ").prefix(longest))
     }
 
     private static func plain(_ line: String) -> String {

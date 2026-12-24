@@ -54,7 +54,7 @@ struct CoordinatorRow: View {
                 Text(
                     "\(words)\u{00A0}\(Text(Image(systemName: $0.symbol)).foregroundStyle($0.shade))")
             } ?? words)
-            .fontWeight(row.isUnread || sign != nil ? .semibold : .regular)
+            .fontWeight(.semibold)
             .lineLimit(2)
     }
 
@@ -73,7 +73,7 @@ struct CoordinatorRow: View {
     private var side: some View {
         let hasFold = !row.family.members.isEmpty
         if pace.hasLine || hasFold {
-            VStack(alignment: .trailing, spacing: 0) {
+            VStack(alignment: .trailing, spacing: 6) {
                 if pace.hasLine {
                     PaceLine(pace: pace, shade: shade, width: 1.7, mark: 0, saysTime: false)
                         .frame(width: width, height: height)
@@ -83,7 +83,6 @@ struct CoordinatorRow: View {
                     FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) {
                         FoldLabel(count: row.family.count, isOpen: row.isOpen)
                     }
-                    .padding(.bottom, -8)
                 }
             }
         }

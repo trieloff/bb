@@ -143,7 +143,9 @@ struct ThreadRow: View {
     }
 
     private var name: some View {
-        let words = Text(title ?? AttributedString(thread.title))
+        // The sign before its project says that it's a coordinator.
+        let ownName = isCoordinator ? thread.title.withoutCoordinator : thread.title
+        let words = Text(title ?? AttributedString(ownName))
         // The sign stays with the last word.
         return (sign.map { Text("\(words)\u{00A0}\(text(of: $0))") } ?? words)
             .fontWeight(shown == .plain && !row.isUnread ? .regular : .semibold)
@@ -179,7 +181,9 @@ struct ThreadRow: View {
         switch shown {
         case .plain: EmptyView()
         case .working:
-            Text(step).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            if step != "" {
+                Text(step ?? " ").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
         case .unread:
             let answer = model.board.news.answer(of: subject)
             // Room for it, so that nothing jumps when it comes.
@@ -193,9 +197,9 @@ struct ThreadRow: View {
     }
 
     /// Of a family, which of its threads works.
-    private var step: String {
+    private var step: String? {
         if subject.id != thread.id { return subject.title }
-        return model.board.news.steps[subject.id] ?? "Working"
+        return model.board.news.steps[subject.id]
     }
 
     private var pulls: [PullRequest] { model.board.pullRequests(of: thread) }
@@ -250,9 +254,10 @@ struct ThreadRow: View {
 
     private var placeSymbol: String? {
         if wakes != nil { return "clock" }
-        return model.board.decisions?.coordinators[thread.id] == nil
-            ? nil : AppTab.coordinators.symbol
+        return isCoordinator ? AppTab.coordinators.symbol : nil
     }
+
+    private var isCoordinator: Bool { model.board.decisions?.coordinators[thread.id] != nil }
 
     // MARK: - Its family
 
@@ -269,7 +274,7 @@ struct ThreadRow: View {
     private var fold: some View {
         if hasFold {
             FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) { foldLabel }
-                .alignmentGuide(.bottom) { $0[.bottom] - FoldButton<FoldLabel>.reach }
+                .padding(.vertical, 2)
         }
     }
 
@@ -279,7 +284,7 @@ struct ThreadRow: View {
         let answer = shown == .unread ? model.board.news.answer(of: subject) : nil
         return [
             sign?.spoken, row.isUnread ? "Unread" : nil,
-            shown == .working ? "Working, \(step)" : nil, answer?.nonEmpty, placeText, timeText,
+            shown == .working ? "Working" : nil, shown == .working ? step?.nonEmpty : nil, answer?.nonEmpty, placeText, timeText,
         ].compactMap { $0 }.joined(separator: ", ")
             + pulls.map { ", \($0.spoken)" }.joined()
     }
@@ -347,26 +352,26 @@ struct FoldLabel: View {
     }
 }
 
-/// Shows or folds the threads a thread started.
+/// Shows or folds the threads a thread started. It takes the room of its label
+/// and can be touched further around it.
 struct FoldButton<Label: View>: View {
     let count: Int
     let isOpen: Bool
     let action: () -> Void
     @ViewBuilder let label: Label
 
-    /// How far it reaches beyond what it looks like.
-    nonisolated static var reach: Double { 12 }
-
     var body: some View {
-        Button(action: action) {
-            label
-                .padding(.vertical, Self.reach)
-                .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: .trailing)
-                .contentShape(.rect)
+        label.hidden().overlay(alignment: .trailing) {
+            Button(action: action) {
+                label
+                    .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: .trailing)
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .fixedSize()
+            .accessibilityLabel(
+                "\(isOpen ? "Hide" : "Show") \(count) child thread\(count == 1 ? "" : "s")")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(
-            "\(isOpen ? "Hide" : "Show") \(count) child thread\(count == 1 ? "" : "s")")
     }
 }
 

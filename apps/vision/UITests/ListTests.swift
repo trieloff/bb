@@ -48,7 +48,7 @@ extension SmokeTests {
         expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
         XCTAssertTrue(
             says(
-                "Question, Dark theme waits for a color, Web shop, 5 open pull requests",
+                "Question, Working, Dark theme waits for a color, Web shop, 5 open pull requests",
                 "Harbor Coordinator"))
         XCTAssertTrue(says("Closed after", "Harbor Coordinator"))
         XCTAssertLessThan(

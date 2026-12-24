@@ -152,8 +152,9 @@ struct ThreadListsTests {
             """
         #expect(
             Excerpt.lines(of: answer)
-                == "Done Both tests pass, see the run. It was the cookie name. Next")
+                == "Both tests pass, see the run. It was the cookie name. Next")
         #expect(Excerpt.lines(of: "") == "")
+        #expect(Excerpt.lines(of: "# Done") == "Done")
         #expect(Excerpt.lines(of: String(repeating: "word ", count: 500)).count <= 280)
     }
 

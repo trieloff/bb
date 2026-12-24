@@ -30,6 +30,9 @@ private struct ActiveList: View {
         ThreadList(tab: .active, families: lists.working + lists.unread) {
             if !lists.pinned.isEmpty {
                 Section { PinnedCards(families: lists.pinned, places: lists.places) }
+                    // They go on past the edge of the window.
+                    .listSectionMargins(.horizontal, 0)
+                    .listSectionMargins(.top, 0)
             }
             if !lists.working.isEmpty { working(lists.working, lists.places) }
             if !lists.unread.isEmpty { unread(lists.unread, lists.places) }
@@ -123,6 +126,7 @@ private struct PinnedCards: View {
             }
             .fixedSize(horizontal: false, vertical: true)
         }
+        .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollIndicators(.hidden)
         .scrollClipDisabled()
         .listRowInsets(EdgeInsets())

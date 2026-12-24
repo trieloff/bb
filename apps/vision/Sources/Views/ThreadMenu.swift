@@ -94,7 +94,6 @@ struct ThreadMenu: View {
             if !isSettled { ReadButton(family: family, hand: hand) }
             ParkingButtons(family: family, hand: hand, next: next)
         }
-        .controlGroupStyle(.compactMenu)
         if let decisions, parking == nil, family.isAtRest {
             // The plugin lets a thread rest longer each time it's back with nothing
             // new. For less than that there's tomorrow.

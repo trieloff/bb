@@ -195,11 +195,14 @@ struct ThreadRows: View {
                         onFold: { fold(row) })
                 } else {
                     ThreadRow(
-                        row: row, style: style, place: places.names[row.id],
+                        row: row, style: style,
+                        // Under its family that goes without saying.
+                        place: row.depth == 0 ? places.names[row.id] : nil,
                         sign: places.signs[row.id], title: titles[row.id], onFold: { fold(row) })
                 }
             }
             .tag(row.id)
+            .listRowInsets(.vertical, 9)
             .modifier(
                 ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
         }

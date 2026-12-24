@@ -46,6 +46,7 @@ struct MoreRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .listRowInsets(.vertical, 2)
         .selectionDisabled()
     }
 }

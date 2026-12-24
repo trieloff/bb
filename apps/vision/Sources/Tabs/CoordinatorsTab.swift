@@ -32,6 +32,7 @@ private struct CoordinatorList: View {
                 } footer: {
                     Text(Pace.explanation)
                 }
+                .listSectionMargins(.top, 0)
                 Section {
                     // With nothing else to do, the calm ones needn't be folded.
                     let isFolded = !sorted.first.isEmpty && sorted.calm.count > 1

@@ -180,7 +180,6 @@ struct SelectionMenu: View {
                 hasPlugin ? "Settle" : "Archive", systemImage: hasPlugin ? "checkmark" : "archivebox"
             ) { hand.archive(families, next: nil) }
         }
-        .controlGroupStyle(.compactMenu)
         PinAllButton(families: families, hand: hand)
         if model.board.news.canSetLevels { NotificationPicker(families: families) }
         Section {
