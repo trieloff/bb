@@ -3,11 +3,14 @@ import { spawn } from "node:child_process";
 import {
   createWriteStream,
   mkdirSync,
+  readFileSync,
   readdirSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -16,17 +19,20 @@ const APP = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const REPO = path.resolve(APP, "../..");
 const BUILD = path.join(APP, "build/test");
 const LOGS = path.join(BUILD, "logs");
+const QUEUE = path.join(os.homedir(), "Library/Caches/bb-vision-tests");
 const XCODEBUILD = "/usr/bin/xcodebuild";
 const XCRUN = "/usr/bin/xcrun";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const UNIT_TESTS_AT_ONCE = 6;
-const TEST_LIMIT = MINUTE;
-const START_LIMIT = 2 * MINUTE;
+const TEST_LIMIT = 2 * MINUTE;
+const START_LIMIT = 8 * MINUTE;
+const START_LIMIT_WITHOUT_PERMISSION = 3 * MINUTE;
 const SILENCE_LIMIT = 3 * MINUTE;
 const HAS_STARTED = /^(Test Suite .* started|. Test run started)/mu;
-const NO_PERMISSION = `No test started within ${START_LIMIT / MINUTE} minutes. macOS may be waiting for a password
+const UNIT_TIME = /Test run with \d+ tests .* after ([\d.]+) seconds/u;
+const NO_PERMISSION = `No test started within ${START_LIMIT_WITHOUT_PERMISSION / MINUTE} minutes. macOS may be waiting for a password
 before Xcode may take control of a process; an approval lasts 10 hours. Run a test
 from Xcode to be asked for it, or turn developer mode on for good:
   sudo DevToolsSecurity -enable`;
@@ -42,12 +48,14 @@ const SIMULATORS = {
 
 const USAGE = `usage: node Scripts/test.mjs [options] [${Object.keys(SIMULATORS).join("|")} …]
 
-Runs the unit and UI tests, on one simulator after the other.
+Runs the unit and UI tests, on one simulator after the other. Waits its turn while
+another checkout builds or has a simulator running.
 
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread
   --no-build             the products of the last build
   --animated             with the system's animations at their own speed
-  --clean                deletes the simulators and builds of earlier runs`;
+  --clean                deletes this checkout's builds
+  --delete-simulators    deletes the simulators, which all checkouts share`;
 
 const { values: options, positionals } = parseArgs({
   allowPositionals: true,
@@ -56,6 +64,7 @@ const { values: options, positionals } = parseArgs({
     "no-build": { type: "boolean", default: false },
     animated: { type: "boolean", default: false },
     clean: { type: "boolean", default: false },
+    "delete-simulators": { type: "boolean", default: false },
     help: { type: "boolean", default: false },
   },
 });
@@ -69,6 +78,7 @@ if (options.help || unknown.length > 0) {
 
 const running = new Set();
 let booted = null;
+let isPermitted = true;
 
 function start(command, args, { log, ...settings } = {}) {
   const child = spawn(command, args, {
@@ -129,6 +139,91 @@ async function need(command, args, settings) {
   return output;
 }
 
+const pause = (time) => new Promise((resolve) => setTimeout(resolve, time));
+
+let waited = 0;
+let waiting = null;
+
+function holderOf(note) {
+  try {
+    const { checkout, since } = JSON.parse(readFileSync(note, "utf8"));
+    return `${checkout}, since ${since}`;
+  } catch {
+    return "another run";
+  }
+}
+
+async function isHeldAbove(lock) {
+  const processes = new Map(
+    (await need("/bin/ps", ["-Axo", "pid=,ppid=,command="]))
+      .split("\n")
+      .map((row) => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(row) ?? [])
+      .map(([, pid, parent, command]) => [pid, { parent, command }]),
+  );
+  let next = processes.get(String(process.ppid));
+  while (next) {
+    if (/^\S*lockf\s/u.test(next.command) && next.command.includes(lock))
+      return true;
+    next = processes.get(next.parent);
+  }
+  return false;
+}
+
+async function queueFor(name) {
+  mkdirSync(QUEUE, { recursive: true });
+  const note = path.join(QUEUE, `${name}.json`);
+  const began = Date.now();
+  const lock = spawn(
+    "/usr/bin/lockf",
+    [
+      "-k",
+      path.join(QUEUE, `${name}.lock`),
+      "/bin/sh",
+      "-c",
+      "echo held; exec cat",
+    ],
+    { stdio: ["pipe", "pipe", "inherit"], detached: true },
+  );
+  waiting = lock;
+  const closed = new Promise((resolve) => lock.once("close", resolve));
+  let told = "";
+  const timer = setInterval(() => {
+    const holder = holderOf(note);
+    if (holder !== told) console.log(`Waiting for ${holder} (${name})`);
+    told = holder;
+  }, SECOND);
+  try {
+    await new Promise((resolve, reject) => {
+      lock.stdout.once("data", resolve);
+      lock.once("error", reject);
+      lock.once("close", () => reject(new Error(`No lock for the ${name}`)));
+    });
+  } finally {
+    clearInterval(timer);
+    waiting = null;
+  }
+  waited += Date.now() - began;
+  const since = new Date().toTimeString().slice(0, 5);
+  const checkout = REPO.replace(os.homedir(), "~");
+  writeFileSync(note, JSON.stringify({ checkout, since, pid: process.pid }));
+  return async () => {
+    rmSync(note, { force: true });
+    lock.stdin.end();
+    await closed;
+  };
+}
+
+async function inTurn(name, work) {
+  if (await isHeldAbove(`/${name}.lock`)) return work();
+  const release = await queueFor(name);
+  try {
+    return await work();
+  } finally {
+    await release();
+    await pause(SECOND);
+  }
+}
+
 const simctl = (...args) => need(XCRUN, ["simctl", ...args]);
 
 async function timed(work) {
@@ -152,15 +247,22 @@ async function simulatorFor(simulator) {
   return known?.udid ?? (await simctl("create", name, simulator.model)).trim();
 }
 
-async function clean() {
+async function ownSimulators() {
   const names = Object.values(SIMULATORS).map(simulatorName);
-  for (const { name, udid } of await findSimulators()) {
-    if (!names.includes(name)) continue;
-    await run(XCRUN, ["simctl", "shutdown", udid]);
+  return (await findSimulators()).filter(({ name }) => names.includes(name));
+}
+
+async function shutDownLeftovers() {
+  for (const { state, udid } of await ownSimulators())
+    if (state !== "Shutdown") await run(XCRUN, ["simctl", "shutdown", udid]);
+}
+
+async function deleteSimulators() {
+  await shutDownLeftovers();
+  for (const { name, udid } of await ownSimulators()) {
     await simctl("delete", udid);
     console.log(`Deleted ${name}`);
   }
-  rmSync(BUILD, { recursive: true, force: true });
 }
 
 const productsOf = ({ sdk }) => path.join(BUILD, sdk);
@@ -181,27 +283,31 @@ async function build() {
   await need("xcodegen", ["generate", "--quiet"]);
   const platforms = new Set(chosen.map((name) => SIMULATORS[name].platform));
   for (const platform of platforms) {
-    await need(
-      XCODEBUILD,
-      [
-        "-project",
-        "BBVision.xcodeproj",
-        "-scheme",
-        "BBVision",
-        "-configuration",
-        "Debug",
-        "-destination",
-        `generic/platform=${platform.name}`,
-        "-derivedDataPath",
-        productsOf(platform),
-        "ARCHS=arm64",
-        "COMPILER_INDEX_STORE_ENABLE=NO",
-        "CODE_SIGN_IDENTITY=-",
-        "build-for-testing",
-      ],
-      { log: `build-${platform.sdk}.log` },
-    );
+    await inTurn("build", () => buildFor(platform));
   }
+}
+
+function buildFor(platform) {
+  return need(
+    XCODEBUILD,
+    [
+      "-project",
+      "BBVision.xcodeproj",
+      "-scheme",
+      "BBVision",
+      "-configuration",
+      "Debug",
+      "-destination",
+      `generic/platform=${platform.name}`,
+      "-derivedDataPath",
+      productsOf(platform),
+      "ARCHS=arm64",
+      "COMPILER_INDEX_STORE_ENABLE=NO",
+      "CODE_SIGN_IDENTITY=-",
+      "build-for-testing",
+    ],
+    { log: `build-${platform.sdk}.log` },
+  );
 }
 
 async function testRunOf(platform) {
@@ -312,7 +418,10 @@ function watchTests(state) {
       state.hasStarted = HAS_STARTED.test(output);
     });
     const timer = setInterval(() => {
-      const limit = state.hasStarted ? SILENCE_LIMIT : START_LIMIT;
+      const startLimit = isPermitted
+        ? START_LIMIT
+        : START_LIMIT_WITHOUT_PERMISSION;
+      const limit = state.hasStarted ? SILENCE_LIMIT : startLimit;
       const since = state.hasStarted ? latest : began;
       if (Date.now() - since > limit) stop(child);
     }, SECOND);
@@ -322,6 +431,7 @@ function watchTests(state) {
 
 async function test(name, port) {
   const { model, platform } = SIMULATORS[name];
+  await shutDownLeftovers();
   const udid = await simulatorFor(SIMULATORS[name]);
   const results = path.join(BUILD, `${name}.xcresult`);
   rmSync(results, { recursive: true, force: true });
@@ -372,13 +482,15 @@ async function test(name, port) {
         },
       ),
     );
-    if (!state.hasStarted) throw new NoTestStarted(NO_PERMISSION);
+    if (!state.hasStarted && !isPermitted)
+      throw new NoTestStarted(NO_PERMISSION);
     return {
       model,
       cases: await readResults(results),
+      hasStarted: state.hasStarted,
       hasFinished: tests.result.code === 0,
       boot: boot.time,
-      tests: tests.time,
+      unit: Number(UNIT_TIME.exec(tests.result.output)?.[1] ?? 0) * SECOND,
     };
   } finally {
     await run(XCRUN, ["simctl", "shutdown", udid]);
@@ -400,13 +512,13 @@ const clock = (time) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
 
-function summarize({ model, cases, hasFinished, boot, tests, total }) {
+function summarize(outcome) {
+  const { model, cases, hasStarted, hasFinished, boot, unit, total } = outcome;
   const count = (result) =>
     cases.filter((test) => test.result === result).length;
-  const spent = (bundle) =>
-    cases
-      .filter((test) => test.bundle === bundle)
-      .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
+  const onScreen = cases
+    .filter((test) => test.bundle === "BBVisionUITests")
+    .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
   const isSound = hasFinished && cases.length > 0 && failed.length === 0;
   const details = [
@@ -414,7 +526,9 @@ function summarize({ model, cases, hasFinished, boot, tests, total }) {
       `  ✘ ${test.name}`,
       ...[...messages(test)].map((message) => `      ${message}`),
     ]),
-    ...(isSound || failed.length > 0 ? [] : ["  ✘ The run broke off"]),
+    ...(isSound || failed.length > 0
+      ? []
+      : [`  ✘ ${hasStarted ? "The run broke off" : "No test started"}`]),
   ];
   return {
     isSound,
@@ -425,9 +539,9 @@ function summarize({ model, cases, hasFinished, boot, tests, total }) {
       count("Failed"),
       count("Skipped"),
       clock(boot),
-      clock(spent("BBVisionTests")),
-      clock(spent("BBVisionUITests")),
-      clock(total ?? boot + tests),
+      clock(unit),
+      clock(onScreen),
+      clock(total),
     ]),
   };
 }
@@ -439,20 +553,23 @@ function stopAll() {
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
     stopAll();
+    if (waiting) stop(waiting);
     if (booted) await run(XCRUN, ["simctl", "shutdown", booted]);
     process.exit(1);
   });
 }
 
-if (options.clean) {
-  await clean();
+if (options.clean || options["delete-simulators"]) {
+  if (options["delete-simulators"]) await inTurn("simulator", deleteSimulators);
+  if (options.clean) rmSync(BUILD, { recursive: true, force: true });
   process.exit(0);
 }
 
 const { output: security } = await run("/usr/sbin/DevToolsSecurity", [
   "-status",
 ]);
-if (security.includes("disabled"))
+isPermitted = !security.includes("disabled");
+if (!isPermitted)
   console.log(
     "Developer mode is off, so tests only start while an approval by password lasts.",
   );
@@ -460,10 +577,11 @@ if (security.includes("disabled"))
 mkdirSync(LOGS, { recursive: true });
 if (!options["no-build"]) {
   const { time } = await timed(build);
-  console.log(`Built in ${clock(time)}.`);
+  console.log(`Built in ${clock(time - waited)}.`);
 }
 
 const began = Date.now();
+waited = 0;
 const summaries = [];
 try {
   const port = await startServers();
@@ -471,7 +589,9 @@ try {
     line(["", "passed", "failed", "skipped", "start", "unit", "UI", "total"]),
   );
   for (const name of chosen) {
-    const { result, time } = await timed(() => test(name, port));
+    const { result, time } = await inTurn("simulator", () =>
+      timed(() => test(name, port)),
+    );
     const summary = summarize({ ...result, total: time });
     summaries.push(summary);
     console.log([summary.row, ...summary.details].join("\n"));
@@ -487,6 +607,6 @@ if (process.exitCode) process.exit();
 
 const isSound = summaries.every((summary) => summary.isSound);
 console.log(
-  `\n${isSound ? "All passed" : "Some failed"} in ${clock(Date.now() - began)}. Logs: ${path.relative(process.cwd(), LOGS)}`,
+  `\n${isSound ? "All passed" : "Some failed"} in ${clock(Date.now() - began - waited)}, after waiting ${clock(waited)}. Logs: ${path.relative(process.cwd(), LOGS)}`,
 );
 process.exit(isSound ? 0 : 1);

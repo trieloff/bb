@@ -13,7 +13,7 @@ struct PageCookiesTests {
     }
 
     /// On iPhone the list shows while WebKit has paused the page and its cookies.
-    @Test(.timeLimit(.minutes(1)))
+    @Test(.timeLimit(.minutes(3)))
     func answersWhileWebKitIsPaused() async throws {
         let first = try cookie("first")
         var isPaused = false

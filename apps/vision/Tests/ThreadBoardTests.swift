@@ -134,9 +134,10 @@ struct ThreadBoardTests {
         let snooze = Task {
             await board.perform(.quickSnooze(projectID: "p", pullRequest: nil), on: thread)
         }
-        try await Task.sleep(for: .seconds(0.75))
-        #expect(board.decisions?.snoozes["t"]?.until == Date(milliseconds: 2000))
+        // After the answer, but the list can't have been read again by then.
+        while board.undoable == nil, board.actionFailure == nil { await Task.yield() }
         #expect(board.undoable != nil)
+        #expect(board.decisions?.snoozes["t"]?.until == Date(milliseconds: 2000))
         #expect(await snooze.value)
         #expect(board.decisions?.snoozes.isEmpty == true, "The server has the last word")
     }
