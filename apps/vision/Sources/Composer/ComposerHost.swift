@@ -55,8 +55,9 @@ final class ComposerHost: UIView {
         page.translatesAutoresizingMaskIntoConstraints = false
         addSubview(page)
         let pageBottom = page.bottomAnchor.constraint(equalTo: bottomAnchor)
-        // Only a keyboard may move it, not what lies over the page.
-        pageBottom.priority = .init(999)
+        // Only a keyboard may move it, not what lies over the page. The guide
+        // follows the keyboard with a priority of 999, so this stays below.
+        pageBottom.priority = .init(998)
         #if os(iOS)
             // The web view only makes room for a keyboard of its own.
             keyboardLayoutGuide.usesBottomSafeArea = false
