@@ -23,6 +23,7 @@ import {
   isPending,
   restorePending,
   setPending,
+  withBusy,
   workOf,
 } from "./stand-in-pending.mjs";
 import {
@@ -299,7 +300,7 @@ const server = http.createServer(async (request, response) => {
   }
   if (path === "/api/v1/threads") {
     forward(request, response, (threads) =>
-      withArchived(threads).map((child) =>
+      withBusy(withArchived(threads)).map((child) =>
         child.id === CHILD ? { ...child, parentThreadId: PARENT } : child,
       ),
     );
@@ -360,11 +361,12 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
-  if (isApp) forward(request, response, isList ? withThreads : null);
-  else {
-    const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
-    forward(request, response, isAbout ? withArchived : null);
-  }
+  const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
+  const change = (about) => {
+    if (!isApp) return withBusy(withArchived(about));
+    return withBusy(isList ? withThreads(about) : about);
+  };
+  forward(request, response, isAbout ? change : null);
 });
 
 server.on("upgrade", (request, socket, head) => {

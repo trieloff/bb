@@ -24,6 +24,8 @@ struct Pending: Encodable {
     var asks: [String] = []
     var queue: [String] = []
     var work: [String] = []
+    /// Whether its agent works, so that a message steers it or waits.
+    var isBusy = false
 }
 
 /// What a test begins with; see stand-in-rehearsal.mjs and `Rehearsal`.

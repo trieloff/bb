@@ -57,6 +57,7 @@ struct ShellSurface: View {
         .background { ThreadDecisionPlace(shell: shell) }
         .background { WorkPlace(shell: shell) }
         .background { ChoicesPlace(shell: shell) }
+        .background { SendLaterPlace(shell: shell) }
         .background { ThreadContextPlace(shell: shell) }
         .background { ChipPlace(notices: shell.notices) }
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }

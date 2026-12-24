@@ -12,12 +12,25 @@ final class PageComposer {
     /// What the page's box shows; nil while the page has none, or one with
     /// something in it the app doesn't know, which the page then shows itself.
     private(set) var state: State?
-    /// The text the page last set. What's typed since then isn't in it.
+    /// The text the page last set, without the quotes before it. What's typed
+    /// since then isn't in it.
     private(set) var draft = Draft(version: 0, parts: [], from: 0, to: 0)
+    /// What the message begins with quoting, which the box shows above the text.
+    private(set) var quotes: [Quote] = []
     /// How loud the recording has been lately, the latest last.
     private(set) var levels: [Double] = []
     /// The buttons of the open box, to show at once as it opens.
     private(set) var controls: [Control] = []
+    /// What the page has in the line under its box, for as long.
+    private(set) var footer: State.Footer?
+    /// The way to send the person chose while the agent works.
+    private(set) var chosenMode: SendMode?
+    /// The way the page sends then, which it only says once there's a text.
+    @ObservationIgnored private(set) var usualMode: SendMode?
+    /// Whether the person picks a time to send at.
+    var isScheduling = false
+    /// What a button has the box write where the cursor is.
+    private(set) var insertion = Insertion(text: "", count: 0)
     /// Whether the person is writing in the app's box.
     private(set) var isEditing = false
     /// What's written now, for a box that starts out anew.
@@ -38,6 +51,8 @@ final class PageComposer {
     var room = 800.0
     /// How high the list of suggestions would like to be.
     var suggestionsHeight = 0.0
+    /// Whether the device stands like a laptop, with the box on its flat half.
+    var isFoldedAcross = false
     /// Where in the window the line with the thread's card is.
     var cardFrame = CGRect.zero
     /// The same for what tells of the thread's work.
@@ -45,9 +60,11 @@ final class PageComposer {
 
     /// Calls a function of composer.js.
     @ObservationIgnored var page: ((_ function: String, _ arguments: [Any]) -> Void)?
+    /// The same for one that answers.
+    @ObservationIgnored var ask: ((_ function: String, _ arguments: [Any]) async -> Any?)?
     /// The menu the page opens next belongs to a button here. Answers how far
     /// from the left the button is, in the page's pixels.
-    @ObservationIgnored var onOpenMenu: ((CGRect) -> Double)?
+    @ObservationIgnored var onOpenMenu: ((PageMenuPresenter.Opener) -> Double)?
     /// The page opened something of its own for a key, and gets the next ones.
     @ObservationIgnored var onHandOver: (() -> Void)?
     /// When the box got the keyboard it has.
@@ -63,6 +80,14 @@ final class PageComposer {
         var isFocused: Bool
         var count: Int
     }
+
+    struct Insertion: Equatable {
+        var text: String
+        var count: Int
+    }
+
+    /// How a message goes out while the agent works.
+    enum SendMode: String, Decodable, Sendable { case steer, queue, later }
 
     struct Picture: Decodable, Equatable, Sendable {
         /// A data URL.
@@ -80,7 +105,9 @@ final class PageComposer {
 
     struct Control: Decodable, Equatable, Identifiable, Sendable {
         enum Kind: String, Decodable, Sendable {
-            case add, voice, other, send, stop
+            case add, voice, model, other, send, stop
+            /// Offers to shorten what the agent has to read again.
+            case compact
             /// Only says something.
             case label
             /// Tells how full the agent's context is.
@@ -105,6 +132,8 @@ final class PageComposer {
         var isBusy: Bool?
         /// Whether there are other ways to send, such as after the current run.
         var hasOptions: Bool?
+        /// What happens to a message while the agent works.
+        var mode: SendMode?
     }
 
     struct Attachment: Decodable, Equatable, Identifiable, Sendable {
@@ -127,6 +156,8 @@ final class PageComposer {
         }
         /// What the page has in the line under the box.
         struct Footer: Decodable, Equatable, Sendable {
+            /// Whether it's that of a thread yet to start.
+            let isNew: Bool
             let leading, trailing: [Control]
         }
         /// What the page tells above the text, such as that a recording failed.
@@ -152,6 +183,11 @@ final class PageComposer {
             /// The one the keyboard would take.
             var current: Control? { groups.lazy.flatMap(\.items).first(where: \.isOn) }
         }
+        /// The page's address, to tell one thread from another.
+        let path: String
+        /// Whether the page is on its way to another thread, whose box comes in a
+        /// moment. Until then this is still about the last one.
+        let isAway: Bool
         let frame: Frame
         let placeholder: String
         /// Whether the page shows one line, and only the most needed buttons.
@@ -204,7 +240,16 @@ final class PageComposer {
             if isEditing { requestFocus(false) }
             return
         }
-        if !next.isCollapsed { controls = next.controls }
+        if next.isAway {
+            leaveThread()
+            return
+        }
+        if next.path != previous?.path { chosenMode = nil }
+        if !next.isCollapsed {
+            controls = next.controls
+            footer = next.footer
+        }
+        note(next.submit)
         if next.voice == nil { levels = [] }
         if next.isCovered || next.voice != nil {
             guard isEditing else { return }
@@ -221,9 +266,33 @@ final class PageComposer {
     }
 
     func receive(_ draft: Draft) {
-        self.draft = draft
-        written = draft
-        hasText = Self.hasText(draft.parts)
+        let split = Quote.split(draft.parts)
+        quotes = split.quotes
+        self.draft = Draft(
+            version: draft.version, parts: split.rest, from: max(0, draft.from - split.length),
+            to: max(0, draft.to - split.length))
+        written = self.draft
+        hasText = !quotes.isEmpty || Self.hasText(split.rest)
+    }
+
+    /// What was written stays with its thread.
+    private func leaveThread() {
+        if isEditing { requestFocus(false) }
+        guard hasText || !draft.parts.isEmpty else { return }
+        draft = Draft(version: -draft.version - 1, parts: [], from: 0, to: 0)
+        written = nil
+        quotes = []
+        hasText = false
+    }
+
+    private func note(_ submit: Control) {
+        if let mode = submit.mode {
+            usualMode = mode
+        } else if submit.kind == .send, !submit.isDisabled {
+            // Nothing runs any more, so there's nothing left to choose.
+            usualMode = nil
+            chosenMode = nil
+        }
     }
 
     func hear(_ level: Double) {
@@ -234,25 +303,52 @@ final class PageComposer {
     func clear() {
         state = nil
         controls = []
+        footer = nil
         levels = []
+        chosenMode = nil
+        usualMode = nil
+        isScheduling = false
         requestFocus(false)
     }
 
     // MARK: - To the page
 
     func edit(_ parts: [Part], from: Int, to: Int) {
-        hasText = Self.hasText(parts)
+        hasText = !quotes.isEmpty || Self.hasText(parts)
         written = Draft(version: draft.version, parts: parts, from: from, to: to)
-        let values = parts.map { part -> [String: Any] in
+        let quoted = Quote.prefix(quotes, before: parts)
+        let values = Quote.joined(quoted, parts).map { part -> [String: Any] in
             switch part {
             case .text(let text): ["text": text]
             case .mention(let json, _): ["mention": json]
             }
         }
-        page?("edit", [["version": draft.version, "parts": values, "from": from, "to": to]])
+        let start = Quote.length(quoted)
+        page?(
+            "edit",
+            [
+                [
+                    "version": draft.version, "parts": values, "from": from + start,
+                    "to": to + start,
+                ]
+            ])
     }
 
-    func select(from: Int, to: Int) { page?("select", [from, to]) }
+    func select(from: Int, to: Int) {
+        let start = Quote.length(Quote.prefix(quotes, before: written?.parts ?? []))
+        page?("select", [from + start, to + start])
+    }
+
+    func remove(_ quote: Quote) {
+        quotes.removeAll { $0.id == quote.id }
+        let rest = written ?? draft
+        edit(rest.parts, from: rest.from, to: rest.to)
+    }
+
+    /// Writes where the cursor is, as if typed.
+    func insert(_ text: String) {
+        insertion = Insertion(text: text, count: insertion.count + 1)
+    }
 
     func began() {
         guard !isEditing else { return }
@@ -273,33 +369,73 @@ final class PageComposer {
     }
 
     func press(_ control: Control, at frame: CGRect) {
-        press(control.id, at: frame)
+        press(control.id, from: .init(frame: frame))
         if control.opensPanel, isEditing { requestFocus(false) }
     }
 
-    /// `frame` is the button in the window. What the page opens for it points
+    /// `opener` is the button in the window. What the page opens for it points
     /// there as well.
-    func press(_ id: String, at frame: CGRect? = nil) {
-        lastPress = .now
-        let x = frame.flatMap { onOpenMenu?($0) }
+    func press(_ id: String, from opener: PageMenuPresenter.Opener? = nil) {
+        expectFocus()
+        let x = opener.flatMap { onOpenMenu?($0) }
         page?("press", [id, x.map { $0 as Any } ?? NSNull()])
     }
 
+    /// The page may ask for the keyboard now, as something it does needs it.
+    func expectFocus() { lastPress = .now }
+
+    /// Whether there's anything to send, be it only a picture.
+    var hasMessage: Bool { hasText || state?.attachments.isEmpty == false }
+
+    /// How the message goes out, or nil if it just does.
+    var mode: SendMode? { hasMessage ? usualMode.map { chosenMode ?? $0 } : nil }
+
     func submit() {
-        guard let state else { return }
-        if state.submit.kind == .send || hasText {
-            page?("submit", [])
-            // The answer matters more now than the room for another message.
-            if state.isCompact { requestFocus(false) }
-        } else {
+        guard let state, !state.isAway else { return }
+        guard state.submit.kind == .send || hasMessage else {
             press(state.submit.id)
+            return
         }
+        if mode == .later { isScheduling = true } else { send(mode) }
     }
 
-    func openOptions(at frame: CGRect) {
-        lastPress = .now
-        _ = onOpenMenu?(frame)
+    /// Has the agent read it in the middle of its work, whatever the button says.
+    /// Answers whether there's one at work.
+    func steer() -> Bool {
+        guard hasMessage, usualMode != nil else { return false }
+        send(.steer)
+        return true
+    }
+
+    private func send(_ mode: SendMode?) {
+        page?("submit", [mode != nil && mode != usualMode])
+        // The answer matters more now than the room for another message.
+        if state?.isCompact == true { requestFocus(false) }
+    }
+
+    func choose(_ mode: SendMode) {
+        if usualMode != nil { chosenMode = mode }
+        if mode == .later { isScheduling = true }
+    }
+
+    func openOptions(from opener: PageMenuPresenter.Opener) {
+        expectFocus()
+        _ = onOpenMenu?(opener)
         page?("openOptions", [])
+    }
+
+    /// Has the page send the message at that time. Answers what went wrong.
+    func send(at date: Date) async -> String? {
+        let time = Calendar(identifier: .gregorian).dateComponents(
+            [.year, .month, .day, .hour, .minute], from: date)
+        let day = String(format: "%04d-%02d-%02d", time.year ?? 0, time.month ?? 0, time.day ?? 0)
+        let clock = String(format: "%02d:%02d", time.hour ?? 0, time.minute ?? 0)
+        let problem = await ask?("sendLater", [day, clock]) as? String
+        if problem == nil {
+            isScheduling = false
+            chosenMode = nil
+        }
+        return problem
     }
 
     func openAttachment(_ attachment: Attachment) { page?("openAttachment", [attachment.id]) }

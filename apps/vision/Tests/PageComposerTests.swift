@@ -10,7 +10,8 @@ struct PageComposerTests {
 
     private func state(
         isCompact: Bool = true, isCovered: Bool = false, isFocused: Bool = false,
-        isLeft: Bool = false, submit: String = "send"
+        isLeft: Bool = false, isAway: Bool = false, path: String = "/threads/harbor",
+        submit: String = "send", mode: String? = nil
     ) throws -> PageComposer.State {
         func control(_ kind: String) -> [String: Any] {
             [
@@ -19,12 +20,15 @@ struct PageComposerTests {
                 "opensPanel": kind == "other",
             ]
         }
+        var button = control(submit)
+        button["mode"] = mode
         let json: [String: Any] = [
+            "path": path, "isAway": isAway,
             "frame": ["x": 16, "y": 500, "width": 370, "height": 94, "viewport": 610],
             "placeholder": "Ask anything", "isCollapsed": false, "isCompact": isCompact,
             "isCovered": isCovered, "isFocused": isFocused, "isLeft": isLeft,
             "isSuggesting": false, "isLocked": false, "isDisabled": false,
-            "controls": [control("add"), control("other")], "submit": control(submit),
+            "controls": [control("add"), control("other")], "submit": button,
             "notices": [[String: Any]](), "suggestions": NSNull(),
             "attachments": [Any](), "attachmentCount": 0,
         ]
@@ -80,6 +84,108 @@ struct PageComposerTests {
         #expect(calls { composer.submit() } == ["press"], "Blanks are nothing to send")
         composer.edit([.mention(json: "{}", label: "@a")], from: 1, to: 1)
         #expect(calls { composer.submit() } == ["submit"])
+    }
+
+    @Test func saysHowAMessageGoesOutWhileTheAgentWorks() async throws {
+        var sent: [Bool?] = []
+        composer.page = { function, arguments in
+            if function == "submit" { sent.append(arguments.first as? Bool) }
+        }
+        composer.receive(try state(submit: "stop"))
+        #expect(composer.mode == nil)
+        composer.edit([.text("Check the empty cart")], from: 20, to: 20)
+        composer.receive(try state(mode: "queue"))
+        #expect(composer.mode == .queue)
+        composer.submit()
+        composer.choose(.steer)
+        #expect(composer.mode == .steer)
+        composer.submit()
+        // It stays that way for as long as the agent works.
+        composer.receive(try state(submit: "stop"))
+        #expect(composer.mode == .steer)
+        composer.choose(.queue)
+        #expect(composer.steer())
+        #expect(sent == [false, true, true])
+
+        composer.choose(.later)
+        #expect(composer.isScheduling && composer.mode == .later)
+        var asked: [String] = []
+        composer.ask = { function, arguments in
+            asked = [function] + arguments.compactMap { $0 as? String }
+            return "Too late"
+        }
+        let date = try #require(
+            Calendar.current.date(
+                from: DateComponents(year: 2031, month: 3, day: 7, hour: 9, minute: 5)))
+        #expect(await composer.send(at: date) == "Too late")
+        #expect(asked == ["sendLater", "2031-03-07", "09:05"])
+        #expect(composer.isScheduling, "What went wrong has to be said somewhere")
+        composer.ask = { _, _ in nil }
+        #expect(await composer.send(at: date) == nil)
+        #expect(!composer.isScheduling && composer.mode == .queue)
+
+        // Nothing runs, so there's nothing to choose.
+        composer.receive(try state())
+        #expect(composer.mode == nil)
+        #expect(!composer.steer())
+    }
+
+    @Test func leavesWhatWasWrittenWithItsThread() throws {
+        composer.receive(try state())
+        composer.receive(PageComposer.Draft(version: 3, parts: [.text("Hi")], from: 2, to: 2))
+        composer.began()
+        let before = composer.focusRequest.count
+        composer.receive(try state(isAway: true))
+        #expect(composer.state != nil, "The box stays where it is")
+        #expect(!composer.hasText && composer.draft.parts.isEmpty)
+        #expect(composer.focusRequest == .init(isFocused: false, count: before + 1))
+        #expect(calls { composer.submit() } == [])
+        composer.receive(PageComposer.Draft(version: 4, parts: [.text("Yo")], from: 2, to: 2))
+        composer.receive(try state(path: "/threads/cedar"))
+        #expect(composer.draft.parts == [.text("Yo")])
+    }
+
+    @Test func keepsQuotesApartFromTheText() throws {
+        var edits: [[String: Any]] = []
+        composer.page = { function, arguments in
+            if function == "edit", let edit = arguments.first as? [String: Any] {
+                edits.append(edit)
+            }
+        }
+        func text(_ edit: [String: Any]?) -> String? {
+            (edit?["parts"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()
+        }
+        composer.receive(
+            PageComposer.Draft(
+                version: 1, parts: [.text("> Teal stays\n> bright\n\n\n> Pine is weak\n\n")], from: 40,
+                to: 40))
+        #expect(composer.quotes.map(\.text) == ["Teal stays\nbright", "Pine is weak"])
+        #expect(composer.draft.parts.isEmpty && composer.draft.from == 0)
+        #expect(composer.hasText)
+
+        composer.edit([.text("Why?")], from: 4, to: 4)
+        #expect(text(edits.last) == "> Teal stays\n> bright\n\n\n> Pine is weak\n\nWhy?")
+        #expect(edits.last?["from"] as? Int == 44)
+        composer.remove(composer.quotes[0])
+        #expect(text(edits.last) == "> Pine is weak\n\nWhy?")
+        #expect(edits.last?["from"] as? Int == 20)
+        composer.remove(composer.quotes[0])
+        #expect(text(edits.last) == "Why?")
+        #expect(composer.quotes.isEmpty)
+
+        // Below other words it's about those, and stays with them.
+        let below: [PageComposer.Part] = [.text("See\n> this")]
+        composer.receive(PageComposer.Draft(version: 2, parts: below, from: 0, to: 0))
+        #expect(composer.quotes.isEmpty && composer.draft.parts == below)
+
+        // With nothing after it, what's written next needs a line of its own.
+        composer.receive(
+            PageComposer.Draft(
+                version: 3, parts: [.text("> Ask "), .mention(json: "{}", label: "@cedar")],
+                from: 7, to: 7))
+        #expect(composer.quotes.map(\.text) == ["Ask @cedar"])
+        composer.edit([.text("Now")], from: 3, to: 3)
+        #expect(text(edits.last) == "> Ask \n\nNow")
     }
 
     #if os(iOS)

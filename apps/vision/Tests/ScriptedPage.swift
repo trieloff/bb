@@ -93,7 +93,14 @@ final class ScriptedPage {
 
     @discardableResult
     func run(_ script: String) async throws -> String? {
-        try await webView.evaluateJavaScript(script + "\n;String(\(Self.result))") as? String
+        guard script.contains("await ") else {
+            return try await webView.evaluateJavaScript(script + "\n;String(\(Self.result))")
+                as? String
+        }
+        return try await webView.callAsyncJavaScript(
+            script.replacing("result =", with: "\(Self.result) =")
+                + "\n;return String(\(Self.result))",
+            contentWorld: .page) as? String
     }
 
     /// Scripts leave what they have to say here.

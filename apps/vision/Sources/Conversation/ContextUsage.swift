@@ -48,7 +48,8 @@ struct ContextUsage: Decodable, Equatable, Sendable {
         snapshot?.categories.filter { kinds.contains($0.kind) } ?? []
     }
 
-    static func tint(for share: Double) -> Color {
-        share >= 0.9 ? .red : share >= 0.75 ? .orange : Color(uiColor: .secondaryLabel)
+    /// How pressing it is. The ring and the words next to it say the same.
+    static func shade(for share: Double) -> Shade {
+        share > 0.85 ? .alarming : share > 0.65 ? .asking : .link
     }
 }

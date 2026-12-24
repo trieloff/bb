@@ -459,7 +459,7 @@ final class SmokeTests: XCTestCase {
         // The one of the page before may still be on its way out.
         _ = until { messageBox.isHittable }
         tapBesideDraft()
-        expect(app.buttons["Prompt actions"].firstMatch, "The box didn't open", within: 5)
+        expect(app.buttons["composer-add"].firstMatch, "The box didn't open", within: 5)
         guard messageBox.value as? String != "" else { return }
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: message.count))
         XCTAssertEqual(message, "", "The draft from before stays")
@@ -516,7 +516,7 @@ final class SmokeTests: XCTestCase {
 
         settle()
         waitForKeyboard()
-        app.buttons["Prompt actions"].firstMatch.tap()
+        app.buttons["composer-add"].firstMatch.tap()
         expect(menuItem("Skills"), "The page's menu isn't the system's", within: 5)
         // By its place, once it stands still. XCTest may find it hidden, and
         // then puts the keyboard away to look for it.

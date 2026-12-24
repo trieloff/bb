@@ -27,6 +27,7 @@ function installMenus() {
   var LOADING = "[" + PLACEHOLDER + "], [role=status][aria-label^=Loading]";
   var LOGO = "[data-provider-logo]";
   var FURTHER = "[aria-haspopup=menu]";
+  var SLIDER = "input[type=range]";
   var BACK = '[aria-label="Back to models"], [aria-label="Exit handoff"]';
   var LOGO_SIZE = 96;
   var SEARCHED_FROM = 6;
@@ -41,6 +42,7 @@ function installMenus() {
   var pressed = null;
   var pending = null;
   var logos = new Set();
+  var staysUnseen = false;
 
   var post = function (message) {
     window.webkit.messageHandlers.bbMenus.postMessage(JSON.stringify(message));
@@ -218,6 +220,27 @@ function installMenus() {
     return item;
   };
 
+  var readSlider = function (control) {
+    var beside = control.parentElement.parentElement;
+    return {
+      title: control.getAttribute("aria-label") || "",
+      style: "slider",
+      items: all(beside, "button[aria-pressed]").map(function (button) {
+        var item = readItem(button);
+        item.title = button.title || button.textContent.trim();
+        item.checked = button.getAttribute("aria-pressed") === "true";
+        return item;
+      }),
+      slider: {
+        id: idOf(control),
+        value: control.valueAsNumber,
+        maximum: Number(control.max),
+        text: control.getAttribute("aria-valuetext") || "",
+        isDisabled: control.disabled,
+      },
+    };
+  };
+
   var furtherOf = function (menu) {
     if (!menu.querySelector(FURTHER + "[aria-expanded=true]")) return null;
     return (
@@ -283,11 +306,20 @@ function installMenus() {
         SETTINGS +
         " [role=switch], " +
         SETTINGS +
-        " [role=radiogroup]",
+        " [role=radiogroup], " +
+        SETTINGS +
+        " " +
+        SLIDER,
     ).forEach(function (control) {
       var last = settings[settings.length - 1];
       var label = control.getAttribute("aria-label");
-      if (control.matches("[role=radiogroup]"))
+      if (control.matches(SLIDER))
+        settings.push(readSlider(control), {
+          title: null,
+          style: "settings",
+          items: [],
+        });
+      else if (control.matches("[role=radiogroup]"))
         settings.push(
           {
             title: label,
@@ -432,6 +464,7 @@ function installMenus() {
         "aria-current",
         "aria-expanded",
         "aria-pressed",
+        "aria-valuetext",
         "class",
         "disabled",
       ],
@@ -444,6 +477,12 @@ function installMenus() {
   var show = function (wrappers, menu) {
     var contents = read(menu);
     if (!contents) return;
+    if (staysUnseen) {
+      wrappers.forEach(function (wrapper) {
+        wrapper.setAttribute(HIDDEN, "");
+      });
+      return;
+    }
     if (active) release(active);
     wrappers.forEach(function (wrapper) {
       wrapper.setAttribute(HIDDEN, "");
@@ -588,7 +627,18 @@ function installMenus() {
     return active && active.token === token ? active : null;
   };
 
+  var type = function (input, text) {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    ).set.call(input, text);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+
   window.__bbVisionMenus = {
+    keepUnseen: function (isKept) {
+      staysUnseen = isKept;
+    },
     choose: function (token, id) {
       var session = held(token);
       if (!session) return Promise.resolve(false);
@@ -637,12 +687,16 @@ function installMenus() {
     search: function (token, text) {
       var session = held(token);
       var input = session && session.menu.querySelector(SEARCH);
-      if (!input) return;
-      Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      ).set.call(input, text);
-      input.dispatchEvent(new Event("input", { bubbles: true }));
+      if (input) type(input, text);
+    },
+    slide: function (token, id, value) {
+      var session = held(token);
+      var slider =
+        session &&
+        all(session.menu, SLIDER).find(function (candidate) {
+          return ids.get(candidate) === id;
+        });
+      if (slider) type(slider, String(value));
     },
     reveal: function (token) {
       var session = held(token);

@@ -167,6 +167,7 @@ struct ComposerScriptTests {
         #expect(!box.isCollapsed)
         #expect(!box.isCovered)
         #expect(box.controls.map(\.kind) == [.add, .other, .voice])
+        #expect(!box.isAway)
         #expect(box.controls.map(\.title) == ["Prompt actions", "Model", "Start voice input"])
         #expect(box.controls[1].label == "Fable")
         #expect(box.controls[1].isMenu && box.controls[1].opensPanel)
@@ -187,7 +188,8 @@ struct ComposerScriptTests {
 
         let pressed = try await page.run(
             """
-            __bbVisionComposer.press("\(box.controls[0].id)", 20); __bbVisionComposer.submit();
+            __bbVisionComposer.press("\(box.controls[0].id)", 20);
+            await __bbVisionComposer.submit();
             result = log.join();
             """)
         #expect(pressed == "add,submit")
@@ -348,6 +350,145 @@ struct ComposerScriptTests {
         try await page.run("line.append(document.createElement('select'));")
         _ = try await page.report(state) { $0 != nil && $0?.footer == nil }
         #expect(try await page.run("result = getComputedStyle(line).opacity") == "1")
+    }
+
+    /// bb folds its box up while nobody writes, along with most of its buttons.
+    @Test func keepsThePagesBoxUnfolded() async throws {
+        let page = try await ScriptedPage(
+            Self.box + """
+                <script>
+                  var row = document.querySelector("[data-promptbox-expanded-only]");
+                  row.hidden = true;
+                  document.querySelector("form").addEventListener("focusin", () => (row.hidden = false));
+                </script>
+                """, scripts: "toolbar", "composer")
+        let box = try await page.report(state) { $0?.isCollapsed == false }
+        #expect(box?.controls.count == 3)
+    }
+
+    @Test func namesTheModelAndTheWayToSend() async throws {
+        let page = try await ScriptedPage(
+            Self.box
+                .replacing(
+                    #"aria-label="Model" aria-haspopup="dialog">Fable<"#,
+                    with: """
+                        aria-label="Provider, model and reasoning (M)" aria-haspopup="dialog">\
+                        <span>Fable</span><span data-promptbox-hide-compact style="display: none">High</span><
+                        """)
+                .replacing("Submit (Enter)", with: "Steer current run (Enter), ⌘Enter to queue"),
+            scripts: "toolbar", "composer")
+        let box = try #require(try await page.report(state) { $0?.submit.mode != nil })
+        #expect(box.controls.first { $0.kind == .model }?.label == "Fable, High")
+        #expect(box.submit.mode == .steer)
+        try await page.run(
+            """
+            document.querySelector("[data-promptbox-submit-action]")
+              .setAttribute("aria-label", "Queue follow-up (Enter), ⌘Enter to steer");
+            """)
+        _ = try await page.report(state) { $0?.submit.mode == .queue }
+
+        // The other way is the page's own shortcut for it.
+        let sent = try await page.run(
+            """
+            log.length = 0;
+            dom.addEventListener("keydown", (event) => log.push(event.key + event.metaKey));
+            __bbVisionComposer.submit(true);
+            __bbVisionComposer.submit(false);
+            await new Promise((done) => setTimeout(done, 200));
+            result = log.join();
+            """)
+        #expect(sent == "Entertrue,submit")
+    }
+
+    /// Between two threads the page has no box for a moment.
+    @Test func keepsTheBoxOnTheWayToAnotherThread() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        _ = try await page.report(state) { $0 != nil }
+        try await page.run(
+            """
+            var shell = document.querySelector("[data-app-composer-role]");
+            history.pushState(null, "", "/threads/cedar");
+            shell.remove();
+            """)
+        _ = try await page.report(state) { $0?.isAway == true }
+        #expect(!page.messages.contains { state($0) == .some(.none) })
+        // The page's own never shows, not even at first.
+        #expect(
+            try await page.run(
+                """
+                document.body.append(shell);
+                var input = document.querySelector("[data-promptbox-input-region]");
+                result = getComputedStyle(input).opacity;
+                """) == "0")
+        let next = try await page.report(state) { $0?.isAway == false }
+        #expect(next?.path == "/threads/cedar")
+
+        // Elsewhere there may be none at all.
+        try await page.run("history.pushState(null, '', '/settings'); shell.remove();")
+        _ = try await page.report(state) { $0 == nil }
+    }
+
+    /// The menu and the dialog are the page's, and neither is seen.
+    @Test func hasThePageSendLater() async throws {
+        let page = try await ScriptedPage(
+            Self.box.replacing(
+                "<button data-promptbox-submit-action",
+                with: #"<button type="button" aria-label="Send options"></button><button data-promptbox-submit-action"#)
+                + """
+                    <script>
+                      var key = "bb:scheduled-send:selection:v1", problem = "", isUnseen = [];
+                      var seen = (element) => element && getComputedStyle(element).opacity !== "0";
+                      document.querySelector("[aria-label='Send options']").onclick = () => {
+                        document.body.insertAdjacentHTML("beforeend",
+                          '<div data-radix-popper-content-wrapper=""><div role="menu" data-state="open">' +
+                          '<div role="menuitem">Steer</div><div role="menuitem">Send later…</div></div></div>');
+                        var menu = document.body.lastElementChild;
+                        menu.lastElementChild.lastElementChild.onclick = () => {
+                          isUnseen.push(!seen(menu));
+                          menu.remove();
+                          document.body.insertAdjacentHTML("beforeend",
+                            '<div role="dialog" id="radix-1" data-state="open" aria-labelledby="later">' +
+                            '<h2 id="later">Send later</h2><form onsubmit="return schedule()"><p role="alert"></p>' +
+                            '<button type="button">Cancel</button><button type="submit">Schedule send</button></form></div>');
+                          var dialog = document.body.lastElementChild;
+                          dialog.querySelector("p").textContent = problem;
+                          if (!problem) dialog.querySelector("p").remove();
+                          dialog.querySelector("[type=submit]").disabled = problem !== "";
+                          dialog.querySelector("[type=button]").onclick = () => dialog.remove();
+                        };
+                      };
+                      function schedule() {
+                        var dialog = document.getElementById("radix-1");
+                        isUnseen.push(!seen(dialog));
+                        log.push(localStorage.getItem(key));
+                        dialog.remove();
+                        return false;
+                      }
+                    </script>
+                    """,
+            scripts: "toolbar", "menus", "dialogs", "composer")
+        _ = try await page.report(state) { $0?.submit.hasOptions == true }
+        let sent = try await page.run(
+            """
+            localStorage.setItem(key, "mine");
+            log.length = 0;
+            var answer = await __bbVisionComposer.sendLater("2031-03-07", "09:05");
+            result = [answer, log.join(), localStorage.getItem(key), isUnseen.join()].join(" | ");
+            """)
+        #expect(
+            sent
+                == #" | {"optionId":"custom","date":"2031-03-07","time":"09:05"} | mine | true,true"#)
+        let failed = try await page.run(
+            """
+            problem = "That time has just passed.";
+            result = await __bbVisionComposer.sendLater("2001-03-07", "09:05")
+              + document.querySelectorAll("[role=dialog]").length;
+            """)
+        #expect(failed == "That time has just passed.0")
+        #expect(
+            !page.messages.contains {
+                if case .dialog(let dialog) = $0 { dialog != nil } else { false }
+            })
     }
 
     @Test func goesOnAtTheEndOfADraft() async throws {

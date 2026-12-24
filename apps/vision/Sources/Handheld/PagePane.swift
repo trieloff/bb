@@ -15,6 +15,7 @@ struct PagePane: View {
         } desk: {
             ThreadSidebar(selection: $selection, isDesk: true)
         }
+        .onFoldChange { shell.composer.isFoldedAcross = $0?.direction == .across }
         .modifier(PageBar(shell: shell))
         .toolbar { controls }
     }

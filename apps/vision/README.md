@@ -24,11 +24,17 @@ iPhone and iPad. Both share the rest.
   files in the page's right panel. Earlier messages load as you scroll up. "Messages as
   a web page" in the thread's or the More menu shows the page's instead.
 - **Message box**: the app's own, in glass, with the system's keyboard,
-  dictation and paste. The page's box is still there underneath and keeps the
-  draft, so mentions, commands, attachments, the model and voice input work as on
-  the web. What `@` and `/` find is in a list beside the box. Hold the send button
-  for other ways to send. With a real keyboard, Return sends, Shift-Return starts
-  a line and bb's shortcuts work.
+  dictation and paste. It's one line until you write. The page's box is still
+  there underneath and keeps the draft, so mentions, commands, attachments, the
+  model and voice input work as on the web. What `@` and `/` find is in a list
+  beside the box, with the letters you typed marked. Quotes and pictures are above
+  the text, each with a button that takes it out. With a real keyboard, Return
+  sends, Shift-Return starts a line, Command-Return steers and bb's shortcuts
+  work.
+- **How a message goes out**: while the agent works, a word on the send button says
+  whether it steers the agent, waits in the queue or goes out later. Touch the word
+  or hold the arrow to change it, for this one message. "Send later…" offers
+  tonight, tomorrow, Monday and any time, where bb's plugin for it is on.
 - **HEIC pictures** are converted to JPEG before they leave the device, as bb and
   most agents can't open them. They keep their size, but not where they were taken.
 - **What agents ask**: a question, a command or edit to approve or a plan to
@@ -47,9 +53,11 @@ iPhone and iPad. Both share the rest.
 - **Thread context**: a thread's changes, pull requests, related threads and what
   plugins add to them are in a card beside the messages, or open from the bar
   where there's no room for one. As in the web app, phones don't have it.
-- **Project, machine, permissions and context**: what the page has in the line
-  under its message box is under the app's. The ring tells how full the agent's
-  context is, and opens to tell what of.
+- **Model, effort and permissions**: one button names the model, and opens a panel
+  for all three.
+- **Memory**: the ring tells how full the agent's context is, and opens to tell what
+  of, what it cost and to compact it.
+- **Project and machine**: for a new thread, they are in a line under the box.
 - **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
   delete it or which folder a new project is in, the app asks with an alert or a
   sheet.
@@ -323,10 +331,19 @@ The work under way comes with the messages, in words from `src/work.ts`, and
 `Sources/Composer/WorkBar.swift` shows it. `composer.js` hides the page's cards
 for it by their labels, but only while the app's message box is there.
 
-The line under the box works like the box itself: `composer.js` lays the page's
-over the lower edge of its box, unseen, and `Sources/Composer/ComposerFooter.swift`
-shows what it has. A line with a field in it, which a plugin may add, stays the
-page's.
+The line under the page's box works like the box itself: `composer.js` lays it over
+the lower edge of the box, unseen. The panel behind the name of the model has what's
+in it (`Companion` in `Sources/Shell/PageMenu.swift`), but the project and machine
+of a new thread are in `Sources/Composer/PlaceRow.swift`. A line with a field in it,
+which a plugin may add, stays the page's.
+
+`composer.js` hides the page's box before it's drawn, and shows it only if it can't
+read it. On the way from one thread to another the app keeps the last box until the
+page has the next one.
+
+"Send later" is bb's own plugin. `composer.js` enters the time in its dialog, which
+`dialogs.js` keeps out of sight meanwhile, and says what the page says if it doesn't
+take it.
 
 ## Page menus
 
