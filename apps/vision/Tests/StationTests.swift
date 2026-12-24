@@ -32,6 +32,37 @@
                     + "\(20.6.formatted()) done a day, 1 thread running")
         }
 
+        /// The question mark on a tower, in words.
+        @Test func namesTheQuestionsItCounts() async throws {
+            let subject = { (id: String) in
+                DecisionInbox.Subject(
+                    id: id, projectID: "p", projectName: nil, title: "T", date: .distantPast)
+            }
+            let card = DecisionInbox.Card(
+                subject: subject("c"), summary: "S",
+                items: [
+                    .init(id: "q1", kind: .question, text: "Which?", state: .open),
+                    .init(id: "q2", kind: .question, text: "When?", state: .answered),
+                    .init(id: "n", kind: .next, text: "Go", state: .open),
+                ])
+            let other = DecisionInbox.Card(subject: subject("a"), summary: "S", items: card.items)
+            let inquiry = DecisionInbox.Inquiry(
+                subject: subject("c"), id: "i", via: "resolve",
+                questions: [
+                    .init(id: "x", prompt: "Who?", multiSelect: false, allowFreeText: true, options: [])
+                ])
+            let inbox = DecisionInbox(inquiries: [inquiry], cards: [other, card])
+            let coordinator = Coordinator(id: "c", headline: nil, openQuestions: 2, openThreads: 1)
+            let station = Station(thread("c"), coordinator, workers: [thread("a")])
+
+            let asked = station.asked(in: inbox, isPersonal: false, card: inbox.card)
+            #expect(asked.map(\.text) == ["Who?", "Which?"])
+            #expect(asked.map(\.isOnCard) == [false, true])
+            // The personal project's threads count as its coordinator's own.
+            let all = station.asked(in: inbox, isPersonal: true, card: inbox.card)
+            #expect(all.map(\.threadID) == ["c", "c", "a"] && Set(all.map(\.id)).count == 3)
+        }
+
         /// A project without a repository has its threads to go by.
         @Test func countsThreadsWithoutARepository() {
             let coordinator = Coordinator(

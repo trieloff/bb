@@ -90,11 +90,12 @@ the server:
   clear its card. A wide window, as on iPad and Apple Vision Pro, has a list of
   what waits on one side and the one you chose on the other, with the agent's
   latest answer below it. That doesn't mark the thread read. Once one is dealt
-  with, the next takes its place. In a wide window the inbox is also under the
-  message box for a new thread.
+  with, the next takes its place. The inbox is also with the message box for a
+  new thread: under it in a wide window, above it on an iPhone.
 - **A thread's card** shows with its page, in a line above the message box, and
   opens from there. The button that clears it is in the bottom right corner. The
-  page then hides its own.
+  page then hides its own. The inbox leaves out the card of a thread you snoozed,
+  but the thread still shows it.
 
 And with any server:
 
@@ -116,8 +117,9 @@ Push notifications aren't supported: bb sends them to its official app only.
   failing checks. Purple beads around it are the issues closed on an average
   day, its base is wider the more issues are open, and the pegs on it are
   threads, blue while they run. An orange question mark waits for your answer.
-  Tap a tower for its figures. The button in the main window's toolbar opens
-  and closes the tray.
+  Tap a tower for its figures and for the question itself, which opens the thread
+  with its card in front. The button in the main window's toolbar opens and
+  closes the tray.
 - **Ornament**: the window's controls sit under it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
   system's, and always dark, as windows are there. The More menu turns it off and
@@ -356,6 +358,7 @@ page when they don't recognise it. When the web app changes, look here first.
   address.
 - `Resources/home.js` hides what plugins add below the message box for a new
   thread, `[data-testid="plugin-homepage-sections"]`, and says where it would be.
+  On a narrow page the box is docked at the bottom, and that's above it.
   It does so only for bb-decisions, whose inbox the app has. Where another plugin
   has something there too, all of it stays the page's.
 - The page for a new thread also lists recent ones. They are in the app's list
@@ -363,7 +366,9 @@ page when they don't recognise it. When the web app changes, look here first.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.
-Without the plugin there are none.
+Without the plugin there are none. Cards come from its `listDecisions`. For a
+thread on show whose card isn't in there, `ThreadBoard` reads the plugin's
+metadata of that thread, where the plugin keeps it.
 
 WebKit pauses a page that isn't in sight, as behind the list on an iPhone, and
 its cookies with it. `Sources/Model/PageCookies.swift` keeps the list working

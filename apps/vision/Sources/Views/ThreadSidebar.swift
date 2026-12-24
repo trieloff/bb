@@ -101,7 +101,7 @@ struct ThreadSidebar: View {
         if let next, model.board.decisions != nil {
             selection = next
         } else {
-            model.requestedPath = "/"
+            model.requestedPage = .init(path: "/")
         }
     }
 

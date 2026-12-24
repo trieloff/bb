@@ -12,11 +12,16 @@ extension SmokeTests {
     private var queue: XCUIElement { app.collectionViews["decision-queue"].firstMatch }
     private var detail: XCUIElement { app.collectionViews["decision-detail"].firstMatch }
 
-    private func startOver() async throws {
-        let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/decisions"))
-        var request = URLRequest(url: url)
+    /// Has the stand-in server begin again, or make another change.
+    private func change(_ name: String = "") throws -> URLRequest {
+        let place = try address("BB_SERVER") + "/stand-in/decisions" + name
+        var request = URLRequest(url: try XCTUnwrap(URL(string: place)))
         request.httpMethod = "POST"
-        _ = try await URLSession.shared.data(for: request)
+        return request
+    }
+
+    private func startOver() async throws {
+        _ = try await URLSession.shared.data(for: change())
     }
 
     /// Scrolls the inbox down to an entry's button.
@@ -68,7 +73,7 @@ extension SmokeTests {
             detail.staticTexts["The toggle works in all browsers. Two choices are left."].firstMatch,
             "It doesn't go on to the cards", within: 5)
         button("Open thread").tap()
-        expect(threadActions, "The thread didn't open")
+        expectThread("Add a dark mode toggle", "The thread didn't open")
         #if os(iOS)
             app.buttons["BackButton"].firstMatch.tap()
             expect(
@@ -151,18 +156,27 @@ extension SmokeTests {
 
     func testListsDecisionsWhereANewThreadStarts() throws {
         #if os(iOS)
-            try XCTSkipIf(
-                UIDevice.current.userInterfaceIdiom != .pad, "A phone's page has none there")
+            let isDocked = UIDevice.current.userInterfaceIdiom == .phone
             // Upright, there's as little room for the page beside the threads.
-            XCUIDevice.shared.orientation = .landscapeLeft
-            defer { XCUIDevice.shared.orientation = .portrait }
+            if !isDocked { XCUIDevice.shared.orientation = .landscapeLeft }
+            defer { if !isDocked { XCUIDevice.shared.orientation = .portrait } }
+        #else
+            let isDocked = false
         #endif
         try launchConnected()
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "There's nowhere to write")
-        expect(inbox, "The decisions aren't below it")
-        XCTAssertGreaterThan(inbox.frame.minY, messageBox.frame.maxY)
+        expect(inbox, "The decisions aren't beside it")
+        if isDocked {
+            XCTAssertLessThan(inbox.frame.maxY, messageBox.frame.minY)
+        } else {
+            XCTAssertGreaterThan(inbox.frame.minY, messageBox.frame.maxY)
+        }
+        let project = app.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Project'")
+        ).firstMatch
+        XCTAssertTrue(project.isHittable, "The project can't be chosen")
         XCTAssertFalse(app.staticTexts["The page's own list"].exists, "The page has its own, too")
         let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
         for _ in 0..<4 where !(title.exists && title.isHittable) {
@@ -188,6 +202,22 @@ extension SmokeTests {
         expect(app.staticTexts["Orange"].firstMatch, "The answer didn't count", within: 5)
     }
 
+    /// Its coordinator counts the question all the same, and the tray shows it.
+    func testShowsTheCardOfASnoozedThread() async throws {
+        try await startOver()
+        let isLeftOut = try change("/thr_demo00000001/leave-out")
+        _ = try await URLSession.shared.data(for: isLeftOut)
+        let restored = try change()
+        addTeardownBlock { _ = try await URLSession.shared.data(for: restored) }
+        try launchConnected()
+        listed("Add a dark mode toggle").tap()
+        expect(button("thread-decision"), "The thread doesn't show its card")
+        button("thread-decision").tap()
+        expect(button("Teal"), "The card doesn't open", within: 5)
+        button("Teal").tap()
+        XCTAssertTrue(button("Pink").waitForNonExistence(timeout: 5), "The answer didn't count")
+    }
+
     func testHandsBackALooseEnd() throws {
         try launchConnected()
         listed("Add a dark mode toggle").tap()
@@ -197,7 +227,11 @@ extension SmokeTests {
         expect(card, "The card doesn't open", within: 5)
         let done = card.switches["Done: Tell the support team"].firstMatch
         for _ in 0..<8 where !(done.exists && done.isHittable) {
-            drag(card, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.3))
+            #if os(visionOS)
+                card.swipeUp(velocity: .slow)
+            #else
+                drag(card, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.3))
+            #endif
         }
         done.tap()
         let isDone = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: done)
@@ -205,7 +239,11 @@ extension SmokeTests {
 
         XCTAssertFalse(button("Hand back").exists, "It takes no swipe to hand something back")
         let row = card.staticTexts["Check the contrast of the chart labels by eye"].firstMatch
-        drag(row, from: CGVector(dx: 0.9, dy: 0.5), to: CGVector(dx: 0.2, dy: 0.5))
+        #if os(visionOS)
+            row.swipeLeft()
+        #else
+            drag(row, from: CGVector(dx: 0.9, dy: 0.5), to: CGVector(dx: 0.2, dy: 0.5))
+        #endif
         expect(button("Hand back"), "A swipe doesn't offer it", within: 5)
         button("Hand back").tap()
         expect(card.staticTexts["Handed back"].firstMatch, "It isn't handed back", within: 5)
@@ -216,9 +254,12 @@ extension SmokeTests {
         XCTAssertTrue(card.exists, "It's cleared all the same")
     }
 
-    /// For a swipe in a popover, where XCTest finds no part of an element in view.
-    private func drag(_ element: XCUIElement, from start: CGVector, to end: CGVector) {
-        element.coordinate(withNormalizedOffset: start).press(
-            forDuration: 0.05, thenDragTo: element.coordinate(withNormalizedOffset: end))
-    }
+    #if !os(visionOS)
+        /// For a swipe in a popover on an iPad, where XCTest finds no part of an
+        /// element in view. On Apple Vision Pro it would go to what's behind.
+        private func drag(_ element: XCUIElement, from start: CGVector, to end: CGVector) {
+            element.coordinate(withNormalizedOffset: start).press(
+                forDuration: 0.05, thenDragTo: element.coordinate(withNormalizedOffset: end))
+        }
+    #endif
 }

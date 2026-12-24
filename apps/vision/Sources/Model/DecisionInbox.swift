@@ -231,6 +231,31 @@ extension DecisionInbox.Card: Decodable {
     }
 }
 
+extension DecisionInbox.Card {
+    /// The plugin's notes about a thread, its card among them.
+    private struct Notes: Decodable {
+        struct Card: Decodable {
+            let postedAt: Double
+            let summary: String
+            let items: Known<Item>
+        }
+        let decisionCard: Card?
+    }
+
+    /// The card as the plugin keeps it with the thread; nil if there is none.
+    init?(notes: Data, of thread: ThreadReference, title: String) throws {
+        guard let card = try JSONDecoder().decode(Notes.self, from: notes).decisionCard else {
+            return nil
+        }
+        subject = .init(
+            id: thread.threadID, projectID: thread.projectID ?? ThreadReference.personalProjectID,
+            projectName: nil, title: title,
+            date: Date(timeIntervalSince1970: card.postedAt / 1000))
+        summary = card.summary
+        items = card.items.elements
+    }
+}
+
 extension DecisionInbox.Turn: Decodable {
     private enum Key: CodingKey { case excerpt }
 

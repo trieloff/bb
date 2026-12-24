@@ -17,7 +17,12 @@ final class WebShell: NSObject {
 
     let profile: ServerProfile
     private(set) var phase: Phase = .connecting
-    private(set) var path: String
+    private(set) var path: String {
+        didSet {
+            // Another thread's card is no longer asked for.
+            if !isShowingCard { threadWithCard = nil }
+        }
+    }
     private(set) var canGoBack = false
 
     /// The theme chosen in bb's settings, or nil while it follows the system.
@@ -39,8 +44,8 @@ final class WebShell: NSObject {
     private(set) var home: CGRect?
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
-    /// Whether the person looks at the thread's card.
-    var isShowingCard = false
+    /// The thread whose card the person looks at, or wants to once it's there.
+    private var threadWithCard: String?
     /// What the person looks into of the work above the message box.
     var shownWork: ActiveWork.Section?
     /// What the page has the person choose from.
@@ -201,7 +206,18 @@ final class WebShell: NSObject {
     /// What the thread's agent put before the person.
     var card: DecisionInbox.Card? {
         guard takesCards, let thread else { return nil }
-        return model.board.inbox?.card(of: thread.threadID)
+        return model.board.card(of: thread.threadID)
+    }
+
+    /// Whether the thread's card has something to decide, on show already or not.
+    var hasOpenCard: Bool {
+        thread.flatMap { model.board.card(of: $0.threadID) }?.isOpen == true
+    }
+
+    /// Whether the person looks at the thread's card.
+    var isShowingCard: Bool {
+        get { threadWithCard != nil && threadWithCard == thread?.threadID }
+        set { threadWithCard = newValue ? thread?.threadID : nil }
     }
 
     /// Whether the app shows what waits for the person in the page's place. The
@@ -286,6 +302,11 @@ final class WebShell: NSObject {
         } else {
             load(path)
         }
+    }
+
+    func open(_ page: AppModel.PageRequest) {
+        open(page.path)
+        if page.showsCard { isShowingCard = true }
     }
 
     func open(threadID id: String) {

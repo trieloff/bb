@@ -12,8 +12,14 @@ final class AppModel {
     private(set) var activeProfileID: String?
     let board = ThreadBoard()
 
-    /// A page the main window should show next, asked for from elsewhere.
-    var requestedPath: String?
+    struct PageRequest: Equatable {
+        let path: String
+        /// Whether to put the thread's card in front, to decide right away.
+        var showsCard = false
+    }
+
+    /// What the main window should show next, asked for from elsewhere.
+    var requestedPage: PageRequest?
     /// A pairing link waiting for the person to confirm it.
     var offeredPairing: ConnectPairing?
     var isShowingServers = false
@@ -61,7 +67,7 @@ final class AppModel {
     func activate(_ id: String) {
         guard id != activeProfileID, let profile = profile(id) else { return }
         activeProfileID = id
-        requestedPath = nil
+        requestedPage = nil
         save()
         board.attach(session(for: profile))
     }
@@ -128,7 +134,7 @@ final class AppModel {
             profiles.append(profile)
         }
         activeProfileID = profile.id
-        requestedPath = nil
+        requestedPage = nil
         save()
         board.attach(session(for: profile))
     }

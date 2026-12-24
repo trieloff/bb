@@ -62,6 +62,10 @@ struct ShellSurface: View {
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }
+        .task(id: shell.takesInbox ? shell.thread : nil) {
+            guard shell.takesInbox, let thread = shell.thread else { return }
+            await model.board.watchCard(of: thread)
+        }
         .modifier(AskPresenter(shell: shell))
         .modifier(DialogPresenter(dialogs: shell.dialogs))
         .onChange(of: shell.takesCards) { shell.applyBar() }

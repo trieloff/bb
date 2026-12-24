@@ -12,6 +12,9 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var refusals = 0
     /// How long it takes to answer with what was so when it was asked.
     nonisolated(unsafe) static var delay = 0.0
+    /// What waits, and the plugin's notes about the thread; nil without either.
+    nonisolated(unsafe) static var inbox: String?
+    nonisolated(unsafe) static var notes: String?
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -38,6 +41,8 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
                     ? "[\(Self.thread),\"archivedAt\":\(Date.now.milliseconds)}]" : "[]"
             case "listCoordinators":
                 #"{"result":{"coordinators":[\#(Self.isCoordinator ? #"{"threadId":"t"}"# : "")]}}"#
+            case "listDecisions": Self.inbox.map { #"{"result":\#($0)}"# }
+            case "plugin-metadata": url.query() == "pluginId=decisions" ? Self.notes : nil
             case "listLifecycle": #"{"result":{"rows":[]}}"#
             case "setCoordinator": #"{"result":{"ok":true}}"#
             case "snooze": #"{"result":{"ok":false,"reason":"It has work left."}}"#
@@ -78,6 +83,8 @@ struct ThreadBoardTests {
         BoardStub.isSettled = false
         BoardStub.delay = 0
         BoardStub.refusals = 0
+        BoardStub.inbox = nil
+        BoardStub.notes = nil
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -132,6 +139,36 @@ struct ThreadBoardTests {
         BoardStub.refusals = 1
         #expect(await board.perform(.quickSnooze(projectID: "p", pullRequest: nil), on: thread))
         #expect(BoardStub.refusals == 0 && board.actionFailure == nil)
+    }
+
+    /// The person snoozed it, and its coordinator still counts the question.
+    @Test func hasTheCardOfAThreadTheInboxLeavesOut() async throws {
+        BoardStub.inbox = #"{"cards":[]}"#
+        BoardStub.notes = """
+            {"coordinatorStatus":{},"decisionCard":{"version":1,"postedAt":2000,"summary":"S","items":[
+             {"id":"q","kind":"question","text":"Why?","state":"open"},{"kind":"a newer one"}]}}
+            """
+        await board.refreshAll()
+        #expect(board.card(of: "t") == nil, "Nobody looks at it")
+
+        let thread = ThreadReference(profileID: "board", threadID: "t", projectID: "p")
+        let view = Task { await board.watchCard(of: thread) }
+        try await until { board.card(of: "t") != nil }
+        let card = try #require(board.card(of: "t"))
+        #expect(card.summary == "S" && card.isOpen && card.items.map(\.text) == ["Why?"])
+        #expect(card.subject.projectID == "p" && card.subject.date == Date(milliseconds: 2000))
+        #expect(board.inbox?.count == 0, "It waits no more than before")
+
+        // The agent took it back.
+        BoardStub.notes = "{}"
+        await board.refreshInbox()
+        #expect(board.card(of: "t") == nil)
+        view.cancel()
+    }
+
+    private func until(_ isSo: () -> Bool) async throws {
+        for _ in 0..<50 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
+        #expect(isSo())
     }
 
     @Test func passesOnWhyThePluginRefused() async throws {

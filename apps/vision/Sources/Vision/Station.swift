@@ -12,6 +12,17 @@ struct Station: Identifiable, Hashable, Sendable {
         fileprivate var rank: Int { (isDraft ? 2 : 0) + (isFailing ? 0 : 1) }
     }
 
+    /// Something an agent wants to know, and the thread to answer it in.
+    struct Question: Hashable, Identifiable {
+        let threadID, projectID: String
+        let itemID: String
+        let text: String
+        /// Whether it's on the thread's card. The others are in its message box.
+        let isOnCard: Bool
+
+        var id: [String] { [threadID, itemID] }
+    }
+
     /// The coordinator's thread, or the project.
     let id: String
     let title: String
@@ -34,6 +45,33 @@ struct Station: Identifiable, Hashable, Sendable {
         let threads = [thread].compactMap { $0 } + workers
         return questions > 0 || !pulls.isEmpty || throughput >= 0.5
             || threads.contains { $0.state != .idle && $0.state != .unread }
+    }
+
+    /// What `questions` counts, as far as it's known.
+    @MainActor
+    func asked(on board: ThreadBoard) -> [Question] {
+        asked(
+            in: board.inbox ?? DecisionInbox(),
+            isPersonal: board.projects.contains { $0.id == thread?.projectID && $0.isPersonal },
+            card: board.card)
+    }
+
+    func asked(
+        in inbox: DecisionInbox, isPersonal: Bool, card: (String) -> DecisionInbox.Card?
+    ) -> [Question] {
+        guard let thread else { return [] }
+        let others = isPersonal ? workers.filter { $0.projectID == thread.projectID } : []
+        return ([thread] + others).flatMap { asker in
+            let inquiries = inbox.inquiries.filter { $0.subject.id == asker.id }
+            let items = card(asker.id)?.items(.question) ?? []
+            func question(_ id: String, _ text: String, isOnCard: Bool) -> Question {
+                Question(
+                    threadID: asker.id, projectID: asker.projectID, itemID: id, text: text,
+                    isOnCard: isOnCard)
+            }
+            return inquiries.flatMap(\.questions).map { question($0.id, $0.prompt, isOnCard: false) }
+                + items.filter { $0.state == .open }.map { question($0.id, $0.text, isOnCard: true) }
+        }
     }
 
     /// The pull requests fail in some number, but which ones isn't known. They're

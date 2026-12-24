@@ -39,10 +39,10 @@ struct MainWindow: View {
             }
         #endif
         .onChange(of: model.activeProfile, initial: true) { _, profile in show(profile) }
-        .onChange(of: model.requestedPath) { _, path in
-            guard let path, let shell else { return }
-            shell.open(path)
-            model.requestedPath = nil
+        .onChange(of: model.requestedPage) { _, page in
+            guard let page, let shell else { return }
+            shell.open(page)
+            model.requestedPage = nil
         }
         .onChange(of: shell?.path) { _, path in
             guard let path, let shell else { return }
@@ -69,10 +69,10 @@ struct MainWindow: View {
             if supportsMultipleWindows {
                 openWindow(id: WindowID.thread, value: thread)
             } else {
-                model.requestedPath = path
+                model.requestedPage = .init(path: path)
             }
         case .page(let path):
-            model.requestedPath = path
+            model.requestedPage = .init(path: path)
         case nil:
             break
         }
@@ -85,14 +85,16 @@ struct MainWindow: View {
         }
         guard shell?.profile != profile else { return }
         // Another window may have asked for a thread before this one was open.
-        let path = model.requestedPath ?? (storedServer == profile.id ? storedPath : "/")
-        model.requestedPath = nil
+        let page = model.requestedPage
+        let path = page?.path ?? (storedServer == profile.id ? storedPath : "/")
+        model.requestedPage = nil
         let next = WebShell(
             profile: profile, path: path, model: model,
             style: PageStyle(usesGlass: usesGlass), textScale: textScale)
         if supportsMultipleWindows {
             next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
         }
+        next.isShowingCard = page?.showsCard == true
         shell = next
     }
 }

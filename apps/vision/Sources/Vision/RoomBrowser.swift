@@ -36,8 +36,8 @@ struct Browser: View {
                 .toolbar { controls(shell) }
             }
         }
-        .onChange(of: model.requestedPath) { _, path in
-            if path != nil { showsInbox = false }
+        .onChange(of: model.requestedPage) { _, page in
+            if page != nil { showsInbox = false }
         }
         .onChange(of: model.activeProfileID) { showsInbox = false }
     }

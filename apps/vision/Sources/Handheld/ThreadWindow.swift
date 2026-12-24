@@ -65,7 +65,7 @@ struct ThreadWindow: View {
 
     private func showInMainWindow(_ shell: WebShell) {
         model.activate(shell.profile.id)
-        model.requestedPath = shell.path
+        model.requestedPage = .init(path: shell.path)
         openWindow(id: WindowID.main, value: MainWindowKey.only)
         if let reference { dismissWindow(id: WindowID.thread, value: reference) }
         hasLeft = true

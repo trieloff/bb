@@ -9,21 +9,31 @@ struct ThreadDecisionPanel: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Group {
-                    Text(card.summary)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .listRowSeparator(.hidden)
-                        .listRowInsets(.top, 0)
-                    DecisionCardItems(board: board, card: card, hasHeadings: true) { request = $0 }
+            ScrollViewReader { list in
+                List {
+                    Group {
+                        Text(card.summary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(.top, 0)
+                        DecisionCardItems(board: board, card: card, hasHeadings: true) { request = $0 }
+                    }
+                    .listRowBackground(Color.clear)
                 }
-                .listRowBackground(Color.clear)
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .contentMargins(.top, 0, for: .scrollContent)
+                .accessibilityIdentifier("decision-card")
+                // Its pictures go once it's answered, and it would move out of view.
+                .onChange(of: card.items) { before, items in
+                    let answered = items.first { item in
+                        item.kind == .question && item.state != .open
+                            && before.contains { $0.id == item.id && $0.state == .open }
+                    }
+                    if let answered { withAnimation { list.scrollTo(answered.id) } }
+                }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .contentMargins(.top, 0, for: .scrollContent)
-            .accessibilityIdentifier("decision-card")
             .navigationTitle("Decision")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -73,21 +83,23 @@ struct ThreadDecisionPopover: ViewModifier {
                 if let shown { ThreadDecisionPanel(board: model.board, card: shown) }
             }
             .onChange(of: shell.card, initial: true) { _, card in
-                if let card, card.isOpen {
-                    shown = card
-                    return
-                }
-                if card != nil { shown = card }
-                guard shell.isShowingCard else { return }
+                if let card { shown = card }
+                guard shell.isShowingCard, card?.isOpen != true else { return }
                 // Long enough to see the tick.
                 Task {
                     try? await Task.sleep(for: .seconds(card == nil ? 0 : 0.8))
-                    if shell.card?.isOpen != true { shell.isShowingCard = false }
+                    // It can also be asked for before the thread is there.
+                    if !shell.hasOpenCard { shell.isShowingCard = false }
                 }
             }
     }
 
     private var isPresented: Binding<Bool> {
-        Binding { shell.isShowingCard && shown != nil } set: { shell.isShowingCard = $0 }
+        Binding {
+            shell.isShowingCard && shown?.subject.id == shell.thread?.threadID
+                && !shell.composer.cardFrame.isEmpty
+        } set: {
+            shell.isShowingCard = $0
+        }
     }
 }

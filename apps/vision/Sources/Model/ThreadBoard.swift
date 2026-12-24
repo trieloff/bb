@@ -20,6 +20,9 @@ final class ThreadBoard {
     private(set) var time = Date.now
     /// What waits for the person; nil for a server without the plugin.
     private(set) var inbox: DecisionInbox?
+    /// The cards on show that the inbox leaves out, as it does those of a thread
+    /// the person snoozed.
+    private(set) var otherCards: [String: DecisionInbox.Card] = [:]
     /// The part of each thread's entry the server is working on.
     private(set) var deciding: [String: String] = [:]
     /// Why the server didn't do the last thing asked about a thread's entry.
@@ -30,6 +33,8 @@ final class ThreadBoard {
     /// How many views show the list, and how many only what waits.
     @ObservationIgnored private var viewers = 0
     @ObservationIgnored private var inboxViewers = 0
+    /// The threads whose card is on show, once for each view.
+    @ObservationIgnored private var cardsOnShow: [ThreadReference] = []
     @ObservationIgnored private var loading: Task<Void, Never>?
     /// Families being opened or folded on the server, and how many were. An
     /// answer from before the latest is out of date.
@@ -78,6 +83,7 @@ final class ThreadBoard {
         nextDecisions = .now
         nextPullRequests = .now
         inbox = nil
+        otherCards = [:]
         nextInbox = .now
         deciding = [:]
         decisionFailures = [:]
@@ -127,7 +133,12 @@ final class ThreadBoard {
     }
 
     private func poll() async {
-        if viewers > 0 { await refresh() } else { await refreshInbox() }
+        guard viewers > 0 else {
+            await refreshInbox()
+            return
+        }
+        await refresh()
+        await refreshCards()
     }
 
     /// Reads everything again, the plugin included.
@@ -207,6 +218,43 @@ final class ThreadBoard {
         let answer = await Self.inbox(session)
         guard session === self.session, !Task.isCancelled else { return }
         receive(answer)
+        await refreshCards()
+    }
+
+    /// What the thread's agent put before the person.
+    func card(of threadID: String) -> DecisionInbox.Card? {
+        inbox?.card(of: threadID) ?? otherCards[threadID]
+    }
+
+    /// Keeps a thread's card while a view shows it, even one the inbox leaves out.
+    func watchCard(of thread: ThreadReference) async {
+        cardsOnShow.append(thread)
+        await refreshCards()
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+        cardsOnShow.firstIndex(of: thread).map { _ = cardsOnShow.remove(at: $0) }
+    }
+
+    private func refreshCards() async {
+        guard let session, inbox != nil else { return }
+        for thread in Set(cardsOnShow) where isLeftOut(thread) {
+            let call = Request(
+                method: "GET", path: "threads/\(thread.threadID)/plugin-metadata",
+                query: [URLQueryItem(name: "pluginId", value: "decisions")])
+            // A server out of reach for a moment still has the card.
+            guard let notes = try? await Self.send(call, session) else { continue }
+            guard session === self.session else { return }
+            let title = self.thread(thread.threadID)?.title ?? ""
+            let card = try? DecisionInbox.Card(notes: notes, of: thread, title: title)
+            if card != otherCards[thread.threadID] { otherCards[thread.threadID] = card }
+        }
+        let known = Set(cardsOnShow.filter(isLeftOut).map(\.threadID))
+        if !known.isSuperset(of: otherCards.keys) {
+            otherCards = otherCards.filter { known.contains($0.key) }
+        }
+    }
+
+    private func isLeftOut(_ thread: ThreadReference) -> Bool {
+        thread.profileID == session?.profile.id && inbox?.card(of: thread.threadID) == nil
     }
 
     private func receive(_ answer: Result<DecisionInbox, any Error>) {
@@ -251,6 +299,7 @@ final class ThreadBoard {
         // Its coordinator counts the questions left, and a snoozed one moves.
         if viewers > 0 {
             await reload(plugin: true)
+            await refreshCards()
         } else {
             nextDecisions = .now
             await refreshInbox()

@@ -145,8 +145,10 @@ const waiting = () => ({
 });
 
 let inbox = waiting();
+let leftOut = [];
 export const restoreDecisions = () => {
   inbox = waiting();
+  leftOut = [];
 };
 
 const outputs = {
@@ -186,6 +188,19 @@ export const drop = (threadId, lists = LISTS) => {
   return { ok: true };
 };
 
+export const leaveCardOut = (threadId) => {
+  leftOut.push(...inbox.cards.filter((entry) => entry.threadId === threadId));
+  return drop(threadId, ["cards"]);
+};
+const cardOf = (threadId) =>
+  [...inbox.cards, ...leftOut].find((entry) => entry.threadId === threadId);
+export const notesOf = (threadId) => {
+  const card = cardOf(threadId);
+  if (!card) return {};
+  const { at: postedAt, summary, items } = card;
+  return { decisionCard: { version: 1, postedAt, summary, items } };
+};
+
 const OUTCOMES = {
   answer: "answered",
   run: "sent",
@@ -201,8 +216,7 @@ export const decisionAnswers = {
     generatedAt: Date.now(),
   }),
   actOnCard({ threadId, itemId, action, answer }) {
-    const card = inbox.cards.find((entry) => entry.threadId === threadId);
-    const item = card?.items.find((entry) => entry.id === itemId);
+    const item = cardOf(threadId)?.items.find((entry) => entry.id === itemId);
     if (!item) return { ok: false, reason: "This card is gone." };
     item.state = OUTCOMES[action];
     if (answer) item.answer = answer;

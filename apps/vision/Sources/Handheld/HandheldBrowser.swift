@@ -51,10 +51,10 @@ struct Browser: View {
         }
         // The page loads before anyone gets to it.
         .task(id: shell.map(ObjectIdentifier.init)) { await shell?.startOnce() }
-        .onChange(of: model.requestedPath) { _, path in
-            guard let path else { return }
+        .onChange(of: model.requestedPage) { _, page in
+            guard let page else { return }
             showsInbox = false
-            if path != "/" { compactColumn = .detail }
+            if page.path != "/" { compactColumn = .detail }
         }
         .onChange(of: model.activeProfileID) { showsInbox = false }
     }

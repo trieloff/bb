@@ -46,7 +46,7 @@ struct ThreadWindow: View {
                 .disabled(!shell.canGoBack)
             Button("Show in the main window", systemImage: "sidebar.leading") {
                 model.activate(shell.profile.id)
-                model.requestedPath = shell.path
+                model.requestedPage = .init(path: shell.path)
                 openWindow(id: WindowID.main)
             }
             Menu("More", systemImage: "ellipsis") {

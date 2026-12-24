@@ -4,6 +4,8 @@ import { ARCHIVED, setArchived, withArchived } from "./stand-in-archive.mjs";
 import {
   decisionAnswers,
   decisionImage,
+  leaveCardOut,
+  notesOf,
   outputOf,
   restoreDecisions,
 } from "./stand-in-decisions.mjs";
@@ -195,6 +197,10 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  const leftOut = /^\/stand-in\/decisions\/(\w+)\/leave-out$/.exec(request.url);
+  if (leftOut && request.method === "POST") {
+    return async () => answer(response, leaveCardOut(leftOut[1]));
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -275,6 +281,10 @@ const server = http.createServer(async (request, response) => {
   }
   if (isApp && thread?.[2] === "output") {
     answer(response, outputOf(thread[1]));
+    return;
+  }
+  if (isApp && thread?.[2] === "plugin-metadata") {
+    answer(response, notesOf(thread[1]));
     return;
   }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];
