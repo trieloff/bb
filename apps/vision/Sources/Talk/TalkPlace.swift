@@ -57,7 +57,10 @@ struct TalkPlace: ViewModifier {
         }
 
         private var covering: Binding<Bool> {
-            Binding { isFull && coversAll } set: { if !$0 { shell?.talk.isFull = false } }
+            Binding { isFull && coversAll } set: {
+                // It also goes when an iPhone Duo opens, and is beside the app then.
+                if !$0, coversAll { shell?.talk.isFull = false }
+            }
         }
 
         @ViewBuilder

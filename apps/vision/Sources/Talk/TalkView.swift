@@ -485,7 +485,11 @@ private struct TalkField: View {
         .buttonStyle(.plain)
         .padding(4)
         .background(Shade.hollow, in: .rect(cornerRadius: Self.side / 2 + 4, style: .continuous))
-        .onAppear { isFocused = true }
+        #if os(visionOS)
+            .background { TalkKeyWindow { isFocused = true } }
+        #else
+            .onAppear { isFocused = true }
+        #endif
         .onChange(of: isFocused) { if !isFocused { close() } }
     }
 
@@ -495,3 +499,35 @@ private struct TalkField: View {
         isFocused = true
     }
 }
+
+#if os(visionOS)
+    /// An ornament has a window of its own, which gets what's typed only once
+    /// it's the key window. Focus alone doesn't make it that.
+    private struct TalkKeyWindow: UIViewRepresentable {
+        let onReady: () -> Void
+
+        func makeUIView(context: Context) -> Probe { Probe(onReady: onReady) }
+        func updateUIView(_ view: Probe, context: Context) {}
+
+        final class Probe: UIView {
+            private let onReady: () -> Void
+
+            init(onReady: @escaping () -> Void) {
+                self.onReady = onReady
+                super.init(frame: .zero)
+                isUserInteractionEnabled = false
+            }
+
+            required init?(coder: NSCoder) { nil }
+
+            override func didMoveToWindow() {
+                super.didMoveToWindow()
+                guard let window else { return }
+                Task {
+                    window.makeKey()
+                    onReady()
+                }
+            }
+        }
+    }
+#endif
