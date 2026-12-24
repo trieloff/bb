@@ -176,7 +176,9 @@ final class PageMenuPresenter {
         /// Where it is in the window.
         let frame: CGRect
         /// What the app adds below what the page has.
-        let additions: [UIMenuElement]
+        var additions: [UIMenuElement] = []
+        /// What the menu opens from, if that isn't the page.
+        weak var view: UIView?
         fileprivate let time = ContinuousClock.now
     }
 
@@ -234,10 +236,12 @@ final class PageMenuPresenter {
         }
         let opener = opener.flatMap { $0.time.duration(to: .now) < Self.patience ? $0 : nil }
         self.opener = nil
+        let surface = opener?.view ?? webView
         let frame =
-            opener.map { webView.convert($0.frame, from: nil) }
+            opener.map { surface.convert($0.frame, from: nil) }
             ?? Self.frame(rect, scale: scale, within: webView.bounds)
-        if menu.isList {
+        // The list lies behind what's over the page.
+        if menu.isList, surface === webView {
             choices = PageChoices(
                 token: token, frame: webView.convert(frame, to: nil), menu: menu, logos: logos,
                 page: page)
@@ -251,7 +255,7 @@ final class PageMenuPresenter {
         anchor.showsMenuAsPrimaryAction = true
         anchor.menu = self.menu(menu, token: token, additions: opener?.additions ?? [])
         anchor.onEnd = { [weak self] in self?.ended(token) }
-        webView.addSubview(anchor)
+        surface.addSubview(anchor)
         current = Presentation(
             token: token, anchor: anchor, additions: opener?.additions ?? [])
         anchor.performPrimaryAction()

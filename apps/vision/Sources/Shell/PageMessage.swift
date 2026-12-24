@@ -14,6 +14,7 @@ enum PageMessage: Equatable {
     case draft(PageComposer.Draft)
     case conversation(PageConversation.State?)
     case context(PageContext.State?)
+    case dialog(PageDialog?)
     /// The theme chosen in bb's settings; nil follows the system.
     case theme(ColorScheme?)
     /// What the Decisions plugin shows of the thread's card changed.
@@ -60,6 +61,8 @@ enum PageMessage: Equatable {
                 Self.decode(PageConversation.State.self, message["conversation"]))
         case "context":
             self = .context(Self.decode(PageContext.State.self, message["context"]))
+        case "dialog":
+            self = .dialog(Self.decode(PageDialog.self, message["dialog"]))
         case "theme":
             switch message["theme"] as? String {
             case "dark": self = .theme(.dark)

@@ -235,6 +235,7 @@ export const isPending = (threadId, path) =>
   /^(interactions|queued-messages|background-tasks)/.test(path);
 
 export const heardAnswers = () => heard;
+export const hear = (entry) => heard.push(entry);
 
 function changeQueue(thread, id, action, method, body) {
   const at = thread.queue.findIndex((entry) => entry.id === id);

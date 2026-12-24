@@ -8,6 +8,8 @@ import Testing
 struct ToolbarScriptTests {
     private static let header = """
         <button data-sidebar="trigger" aria-label="Toggle sidebar"></button>
+        <ul><li>Another thread
+          <button aria-label="Thread actions" onclick="log.push('another')"></button></li></ul>
         <header><div data-testid="app-page-header-content-row">
           <div>
             <span>Add a <b>dark mode</b> toggle</span>
@@ -20,6 +22,10 @@ struct ToolbarScriptTests {
           </div>
         </div></header>
         <script>var log = [];</script>
+        """
+
+    private static let thread = """
+        <script>history.replaceState(null, "", "/threads/thr_one");</script>
         """
 
     private func items(_ message: PageMessage) -> [PageToolbar.Item]? {
@@ -78,7 +84,7 @@ struct ToolbarScriptTests {
     }
 
     @Test func readsAndTakesTheHeader() async throws {
-        let page = try await ScriptedPage(Self.header, scripts: "toolbar")
+        let page = try await ScriptedPage(Self.thread + Self.header, scripts: "toolbar")
         let first = try await page.report(header)
         #expect(first.title == "Add a dark mode toggle")
         #expect(first.isSimple)
@@ -91,7 +97,7 @@ struct ToolbarScriptTests {
         #expect(
             try await page.run(
                 """
-                __bbVisionToolbar.openMenu();
+                __bbVisionToolbar.openMenu("thr_one");
                 __bbVisionToolbar.pressHeader("\(first.items[0].id)");
                 result = log.join();
                 """) == "menu,commit")
@@ -112,6 +118,21 @@ struct ToolbarScriptTests {
             try await page.run(
                 #"document.querySelector("span").innerHTML = "<input>";"# + seen)
                 == "visible,visible,visible")
+    }
+
+    /// The page takes a moment to get to a thread chosen in the app's list.
+    @Test func waitsForTheThreadBeforeItOpensTheMenu() async throws {
+        let page = try await ScriptedPage(Self.thread + Self.header, scripts: "toolbar")
+        _ = try await page.report(header)
+        try await page.run(#"__bbVisionToolbar.openMenu("thr_two");"#)
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(try await page.run("result = log.join();") == "")
+        try await page.run(#"history.replaceState(null, "", "/threads/thr_two");"#)
+        // WebKit is in no hurry with a page nobody sees.
+        for _ in 0..<30 where try await page.run("result = log.join();") != "menu" {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(try await page.run("result = log.join();") == "menu")
     }
 
     /// The app lists the sections itself, so the way up isn't needed.

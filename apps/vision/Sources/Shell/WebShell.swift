@@ -32,6 +32,8 @@ final class WebShell: NSObject {
     let composer = PageComposer()
     /// What the page knows about a thread beside its messages.
     let context = PageContext()
+    /// What the page asks in a dialog.
+    let dialogs = PageDialogs()
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
     /// Whether the person looks at the thread's card.
@@ -147,7 +149,14 @@ final class WebShell: NSObject {
             self?.tell("__bbVisionContext", function, arguments)
         }
         context.onOpenMenu = { [weak self] frame in
-            self?.menus.expect(from: .init(frame: frame, additions: []))
+            self?.menus.expect(from: .init(frame: frame))
+        }
+        dialogs.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionDialogs", function, arguments)
+        }
+        dialogs.onOpenMenu = { [weak self] view in
+            self?.menus.expect(
+                from: .init(frame: view.convert(view.bounds, to: nil), view: view))
         }
         composer.onHandOver = { [weak self] in
             // Only once the web view has the keyboard does WebKit take note of
@@ -157,7 +166,7 @@ final class WebShell: NSObject {
         }
         composer.onOpenMenu = { [weak self] frame in
             guard let self else { return 0 }
-            menus.expect(from: .init(frame: frame, additions: []))
+            menus.expect(from: .init(frame: frame))
             return webView.convert(frame, from: nil).midX / webView.scrollView.zoomScale
         }
         menus.onChoices = { [weak self] in self?.choices = $0 }
@@ -246,6 +255,7 @@ final class WebShell: NSObject {
         composer.clear()
         conversation.clear()
         context.clear()
+        dialogs.clear()
         webView.load(URLRequest(url: url))
     }
 
@@ -326,6 +336,7 @@ final class WebShell: NSObject {
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let places = Self.source("places"), let conversation = Self.source("conversation"),
             let composer = Self.source("composer"), let context = Self.source("context"),
+            let dialogs = Self.source("dialogs"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -337,6 +348,7 @@ final class WebShell: NSObject {
             conversation
                 + "\ninstallConversation(\(self.conversation.isWanted));",
             composer + "\ninstallComposer();", context + "\ninstallContext();",
+            dialogs + "\ninstallDialogs();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")
@@ -425,7 +437,7 @@ final class WebShell: NSObject {
 
     /// `frame` is where the button is in the window, for a menu to open from.
     func pressHeader(_ item: PageToolbar.Item, at frame: CGRect) {
-        menus.expect(from: .init(frame: frame, additions: []))
+        menus.expect(from: .init(frame: frame))
         context.button = frame
         tellToolbar("pressHeader", [item.id])
     }
@@ -442,10 +454,12 @@ final class WebShell: NSObject {
 
     func scrollToTop() { tellToolbar("scrollToTop") }
 
-    /// Opens the page's menu for its thread, with the app's own items below.
+    /// Opens the page's menu for its thread, with the app's own items below. It
+    /// waits for a page that's still on the thread before.
     func openThreadMenu(at frame: CGRect, adding additions: [UIMenuElement]) {
+        guard let thread else { return }
         menus.expect(from: .init(frame: frame, additions: additions))
-        tellToolbar("openMenu")
+        tellToolbar("openMenu", [thread.threadID])
     }
 
     private func respond(_ id: String, _ result: Any = NSNull()) {
@@ -480,6 +494,7 @@ final class WebShell: NSObject {
             case .conversation(let state):
                 conversation.receive(state, scale: webView.scrollView.zoomScale)
             case .context(let state): context.receive(state)
+            case .dialog(let dialog): dialogs.receive(dialog)
             case .card:
                 guard profile.id == model.activeProfileID else { break }
                 Task { await model.board.refreshInbox() }

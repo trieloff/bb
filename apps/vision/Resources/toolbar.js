@@ -12,6 +12,7 @@ function installToolbar() {
   var PLUGIN = '[data-bb-plugin="decisions"]';
   var CRUMBS = 'nav[aria-label="Breadcrumb"]';
   var TAKEN = "data-bb-vision-bar";
+  var PATIENCE = 3000;
   var LEVEL_INTERVAL = 80;
   var HEADER_PATIENCE = 400;
 
@@ -273,8 +274,14 @@ function installToolbar() {
       var control = find(id);
       return control ? press(control) : false;
     },
-    openMenu: function () {
-      return at(MENU);
+    openMenu: function (threadID) {
+      var since = performance.now();
+      var open = function () {
+        var isThere = location.pathname.split("/").indexOf(threadID) >= 0;
+        if (isThere && at(ROW + " " + MENU)) return;
+        if (performance.now() - since < PATIENCE) setTimeout(open, 30);
+      };
+      open();
     },
     togglePanel: function () {
       var isOpen = (readPanel() || {}).isOpen;

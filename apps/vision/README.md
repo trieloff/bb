@@ -44,6 +44,9 @@ iPhone and iPad. Both share the rest.
 - **Project, machine, permissions and context**: what the page has in the line
   under its message box is under the app's. The ring tells how full the agent's
   context is, and opens to tell what of.
+- **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
+  delete it or which folder a new project is in, the app asks with an alert or a
+  sheet.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, the right panel and the thread's menu. A header with more in it than
   a bar can show, as in a diff, stays the page's.
@@ -256,7 +259,7 @@ read. `TimelineRow.swift` has the same types as the package's `src/display.ts`.
 Change both together.
 
 The page stays, as everything else in it is still used: its message box, what
-waits above that, its right panel and its dialogs. `Resources/conversation.js`
+waits above that and its right panel. `Resources/conversation.js`
 hides its messages and says where they would be, by `data-thread-window`,
 `data-page-scroll-viewport` and `data-scroll-footer`, and what lies over them.
 `Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
@@ -323,6 +326,10 @@ page when they don't recognise it. When the web app changes, look here first.
   free. `Sources/Shell/PageContext.swift` and `Sources/Views/ThreadContext.swift`
   are the app's half. A section with something in it that isn't a row, such as a
   plugin's own drawing, leaves the whole card to the page.
+- `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,
+  switches, choices, lists and buttons. `Sources/Shell/PageDialog.swift` and
+  `Sources/Views/DialogViews.swift` are the app's half. A dialog with anything
+  else in it, such as a tab or a picture, stays the page's.
 - The page for a new thread also lists recent ones. They are in the app's list
   already, so `composer.js` hides them there.
 

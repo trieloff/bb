@@ -15,7 +15,7 @@ extension SmokeTests {
     }
 
     /// The bodies of the requests the server got about them, as text.
-    private func heard() async throws -> String {
+    func heard() async throws -> String {
         let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/heard"))
         return String(decoding: try await URLSession.shared.data(from: url).0, as: UTF8.self)
     }

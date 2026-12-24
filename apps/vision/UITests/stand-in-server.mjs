@@ -1,8 +1,10 @@
 import http from "node:http";
 import net from "node:net";
 import { decisionAnswers, decisionImage } from "./stand-in-decisions.mjs";
+import { folder } from "./stand-in-folders.mjs";
 import {
   answerPending,
+  hear,
   heardAnswers,
   isPending,
   setPending,
@@ -201,6 +203,22 @@ const server = http.createServer(async (request, response) => {
     answer(response, { commands });
     return;
   }
+  if (/^\/api\/v1\/hosts\/[^/]+\/directory$/.test(path)) {
+    const { searchParams } = new URL(request.url, "http://localhost");
+    answer(response, folder(searchParams.get("path") ?? undefined));
+    return;
+  }
+  if (path === "/api/v1/threads/cascade") {
+    const { threadIds } = JSON.parse(await read(request));
+    const cascade = (id) => (id === PARENT ? [CHILD] : []);
+    answer(response, {
+      threads: threadIds.map((threadId) => ({
+        threadId,
+        cascadeThreadIds: cascade(threadId),
+      })),
+    });
+    return;
+  }
   if (isApp && path === "/api/v1/threads") {
     answer(response, archivedThreads());
     return;
@@ -238,6 +256,11 @@ const server = http.createServer(async (request, response) => {
     const body = await read(request);
     if (route) answer(response, ...route(id, body ? JSON.parse(body) : {}));
     else answer(response, { code: "not_found", message: "Not found" }, 404);
+    return;
+  }
+  if (thread && request.method === "PATCH") {
+    hear({ thread: thread[1], ...JSON.parse(await read(request)) });
+    answer(response, { ok: true });
     return;
   }
   const work = thread?.[2] === "timeline" ? workOf(thread[1]) : null;
