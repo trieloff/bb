@@ -27,7 +27,7 @@ final class PageWebView: WKWebView {
     /// keyboard where it thinks there's a real one, as on Apple Vision Pro. Only
     /// a touch in the page since then may have it.
     var keyboardTaken: (() -> ContinuousClock.Instant?)?
-    private var lastTouch = ContinuousClock.now - .seconds(60)
+    private(set) var lastTouch = ContinuousClock.now - .seconds(60)
 
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         let view = super.hitTest(point, with: event)

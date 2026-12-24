@@ -67,6 +67,8 @@ final class PageComposer {
     @ObservationIgnored var onOpenMenu: ((PageMenuPresenter.Opener) -> Double)?
     /// The page opened something of its own for a key, and gets the next ones.
     @ObservationIgnored var onHandOver: (() -> Void)?
+    /// When the page was last touched.
+    @ObservationIgnored var lastTouch: (() -> ContinuousClock.Instant?)?
     /// When the box got the keyboard it has.
     @ObservationIgnored private(set) var editingSince: ContinuousClock.Instant?
     @ObservationIgnored private var lastPress = ContinuousClock.now - .seconds(60)
@@ -258,11 +260,18 @@ final class PageComposer {
             return
         }
         if isEditing {
-            if next.isLeft, previous?.isLeft == false { requestFocus(false) }
+            if next.isLeft, previous?.isLeft == false, isTouchedSince { requestFocus(false) }
         } else if next.isFocused, previous?.isFocused == false, .now - lastPress < Self.patience {
             // Otherwise it's only the page that likes to start out focused.
             requestFocus(true)
         }
+    }
+
+    /// Whether the page was touched since the box has the keyboard. The page tells
+    /// a moment later that its box was left, by when this one may be in use again.
+    private var isTouchedSince: Bool {
+        guard let editingSince, let touch = lastTouch?() else { return true }
+        return touch > editingSince
     }
 
     func receive(_ draft: Draft) {

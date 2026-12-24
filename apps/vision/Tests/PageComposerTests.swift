@@ -59,6 +59,25 @@ struct PageComposerTests {
         #expect(composer.focusRequest.count == before + 3)
     }
 
+    @Test func keepsTheKeyboardWhenThePageTellsLateThatItWasLeft() throws {
+        var touch = ContinuousClock.now
+        composer.lastTouch = { touch }
+        composer.receive(try state())
+        composer.began()
+        touch = .now
+        composer.ended()
+        composer.began()
+        let before = composer.focusRequest.count
+
+        composer.receive(try state(isLeft: true))
+        #expect(composer.focusRequest.count == before, "The person is back already")
+
+        composer.receive(try state())
+        touch = .now
+        composer.receive(try state(isLeft: true))
+        #expect(composer.focusRequest == .init(isFocused: false, count: before + 1))
+    }
+
     @Test func takesTheKeyboardOnlyAfterAButton() throws {
         composer.receive(try state())
         composer.receive(try state(isFocused: true))
