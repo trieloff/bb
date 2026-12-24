@@ -151,6 +151,7 @@ struct ModelButton: View {
         return HStack(spacing: 0) {
             Text(label[..<(effort?.lowerBound ?? label.endIndex)])
                 .lineLimit(1).truncationMode(.tail)
+                .allowsTightening(true).minimumScaleFactor(0.8)
             if let effort {
                 Text(label[effort.lowerBound...]).lineLimit(1).fixedSize()
             }
