@@ -247,13 +247,29 @@ boots a simulator or builds can join in with
 `Scripts/test.mjs` needs no `lockf` around it; with one it keeps the simulator for all
 its devices and lets nobody in between.
 
+The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly. So where
+`ai-aligned-xcode` is installed, its rules don't apply here: one simulator per worktree,
+leases and a time budget. All checkouts share one set of simulators instead, which would
+be another worktree's to it, and the script's own queue sees to it that only one is in
+use. It only ever shuts down, erases or deletes simulators with exactly the names it
+gives them, such as `iPhone 18 Pro [bb Vision tests]`.
+
+The iPhone 18 Pro and the Apple Vision Pro run every test. The iPhone Duo and the iPad
+run the UI tests of what's laid out differently there, or only exists there: the list
+beside the page or behind it, the bars down the side, the inbox, the panel, the
+keyboard, windows and the fold. They're listed as `differs` in `Scripts/test.mjs`. Add a
+test there if what it checks looks or works differently on one of them, and run `--all`
+before a release or after a change to the layout.
+
 - Name some of `phone`, `duo`, `pad` and `vision` to run only those.
-- `--only SmokeTests/testStartsANewThread` runs a single test, `--no-build` uses the
-  last build again.
+- `--all` runs every test on every simulator.
+- `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
+  named. `--no-build` uses the last build again.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's builds. The logs and results are in `build/test`
   until then.
-- `--delete-simulators` deletes the simulators, for all checkouts.
+- `--delete-simulators` deletes the simulators, for all checkouts. A run erases each
+  one after use, as iOS fills it with gigabytes of previews of wallpapers.
 
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
