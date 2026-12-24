@@ -62,8 +62,7 @@ final class SmokeTests: XCTestCase {
         if !row.exists { showTopOfList() }
         var last = CGFloat.infinity
         for _ in 0..<10 {
-            if row.exists {
-                let bottom = row.frame.maxY
+            if let bottom = row.place?.maxY {
                 // It stops moving where the list ends, clear of the field.
                 if bottom < app.frame.maxY - 90 || bottom == last { return row }
                 last = bottom
@@ -169,13 +168,14 @@ final class SmokeTests: XCTestCase {
 
     private func choose(_ item: String, for title: String, movingIt isMoving: Bool = false) {
         let row = listed(title)
-        let place = row.frame
+        if row.place == nil { row.rest() }
+        let place = row.place
         row.press(forDuration: 0.8)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
         chooseMenuItem(item)
         // Or else the next tap would go where it was.
         if isMoving {
-            XCTAssertTrue(until { !row.exists || row.frame != place }, "“\(title)” stays")
+            XCTAssertTrue(until { row.place != place }, "“\(title)” stays")
             // It comes back out of view, or in a moment.
             _ = row.comes(within: 1)
         }
@@ -509,6 +509,8 @@ final class SmokeTests: XCTestCase {
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
             XCTAssertTrue(
                 app.keyboards.firstMatch.goes(), "The keyboard stays")
+            // It comes down after the keyboard.
+            messageBox.rest()
             tapBesideDraft()
         #endif
         app.typeText(" two ")
