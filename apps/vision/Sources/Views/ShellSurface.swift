@@ -82,17 +82,23 @@ struct ShellSurface: View {
         private static let backdropEdges: Edge.Set = .all
     #endif
 
-    /// What the page would paint itself, if the messages didn't show through.
     private var backdrop: Color {
         #if os(visionOS)
             // Text on plain glass is hard to read in a bright room.
             if usesGlass { return Color(red: 0.06, green: 0.06, blue: 0.08).opacity(0.55) }
             return shell.conversation.color ?? Color(white: 0.08)
         #else
-            return (shell.conversation.current == nil ? nil : shell.conversation.color)
-                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
+            return Self.backdrop(of: shell)
         #endif
     }
+
+    #if os(iOS)
+        /// What the page would paint itself, if the messages didn't show through.
+        static func backdrop(of shell: WebShell) -> Color {
+            (shell.conversation.current == nil ? nil : shell.conversation.color)
+                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
+        }
+    #endif
 
     /// The messages make way for something of the page's over them, where they
     /// aren't behind the page anyway.

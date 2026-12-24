@@ -142,13 +142,15 @@ Settings → Mobile, or `bb connect machine-code`.
   camera, whichever way it's held.
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
-  flat one. The keyboard opens over the threads, so the page and the message box
-  stay in view.
+  flat one, with no list beside the page. The keyboard opens in place of the
+  threads, so the page and the message box stay in view.
 
 `Sources/Layout/Fold.swift` finds the fold. The simulator for it needs the iOS
 27.1 runtime Apple made for iPhone Duo; the ordinary one refuses the device.
 Device Hub folds it. Without a screen, `xcrun devicectl device appResize start
---preferred-size 951x669` shows the app at the size of the open display.
+--preferred-size 951x669` shows the app at the size of the open display, and the
+launch argument `-pretendFold 475` has a debug build act as if the display were
+folded across at that height.
 
 ## Links
 

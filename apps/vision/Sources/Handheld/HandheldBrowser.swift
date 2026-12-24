@@ -10,7 +10,7 @@ struct Browser: View {
     @State private var columns = NavigationSplitViewVisibility.all
     @State private var compactColumn = NavigationSplitViewColumn.sidebar
     @State private var fold: Fold?
-    /// The columns to bring back once the device is flat again.
+    /// The columns to bring back once the device is flat.
     @State private var flatColumns: NavigationSplitViewVisibility?
     /// Whether the inbox has the page's place, and the page opens from there.
     @State private var showsInbox = false
@@ -23,8 +23,7 @@ struct Browser: View {
             ThreadSidebar(selection: selection)
                 .navigationTitle(model.activeProfile?.label ?? "bb")
                 .modifier(ListControls(shell: shell, onOpen: open, onCompose: composeFromList))
-                // The threads are in view already, on the flat half.
-                .toolbar(removing: fold?.direction == .across ? .sidebarToggle : nil)
+                .toolbar(removing: isDesk ? .sidebarToggle : nil)
         } detail: {
             if let shell {
                 if showsInbox {
@@ -39,8 +38,13 @@ struct Browser: View {
         }
         .navigationSplitViewStyle(.balanced)
         .preferredColorScheme(shell?.theme)
-        .onFoldChange { fold = $0 }
-        .onChange(of: fold?.direction) { _, direction in arrange(for: direction) }
+        .onFoldChange { next in withAnimation { fold = next } }
+        .onChange(of: pose) { before, pose in arrange(for: pose, after: before) }
+        // The system shows the column whenever an iPhone Duo opens, so it takes
+        // more than hiding it once.
+        .onChange(of: isDesk && columns != .detailOnly) { _, isInTheWay in
+            if isInTheWay { Task { withAnimation { columns = .detailOnly } } }
+        }
         .onChange(of: shell.map(ObjectIdentifier.init), initial: true) {
             if shell?.thread != nil { compactColumn = .detail }
             shell?.onToggleList = toggleList
@@ -56,6 +60,13 @@ struct Browser: View {
     }
 
     private var isCompact: Bool { sizeClass == .compact }
+
+    /// How an iPhone Duo is held while it's partly folded.
+    private var pose: Fold.Direction? { isCompact ? nil : fold?.direction }
+
+    /// Standing like a laptop, the threads have the flat half and need no
+    /// column; see PagePane.
+    private var isDesk: Bool { pose == .across }
 
     /// With one column, the system takes going back from the page to the inbox
     /// for going back to the threads as well.
@@ -81,7 +92,7 @@ struct Browser: View {
     }
 
     private func inbox(_ shell: WebShell) -> some View {
-        DeskLayout {
+        DeskLayout(backdrop: Color(uiColor: .systemGroupedBackground)) {
             DecisionInboxView { subject in
                 let thread = ThreadReference(
                     profileID: shell.profile.id, threadID: subject.id, projectID: subject.projectID)
@@ -126,22 +137,21 @@ struct Browser: View {
         withAnimation {
             if isCompact {
                 compactColumn = .sidebar
-            } else {
+            } else if !isDesk {
                 columns = columns == .detailOnly ? .all : .detailOnly
             }
         }
     }
 
     /// A fold down the middle suits a list on one side and the page on the
-    /// other. One across puts the threads on the flat half; see PagePane.
-    private func arrange(for direction: Fold.Direction?) {
+    /// other.
+    private func arrange(for pose: Fold.Direction?, after before: Fold.Direction?) {
         withAnimation {
-            if direction == nil {
-                if let flatColumns { columns = flatColumns }
-                flatColumns = nil
-            } else {
-                if flatColumns == nil { flatColumns = columns }
-                columns = direction == .upright ? .all : .detailOnly
+            if before == nil { flatColumns = columns }
+            switch pose {
+            case .upright: columns = .all
+            case .across: columns = .detailOnly
+            case nil: columns = flatColumns ?? columns
             }
         }
     }

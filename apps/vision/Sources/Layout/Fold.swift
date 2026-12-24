@@ -30,6 +30,9 @@ struct Fold: Equatable, Sendable {
     /// The fold through the view `proxy` measures.
     static func dividing(_ proxy: GeometryProxy) -> Fold? {
         #if os(iOS)
+            #if DEBUG
+                if let fold = pretended(proxy) { return fold }
+            #endif
             if #available(iOS 27.1, *) {
                 return proxy.reservedRegions(kind: .division, layoutDirectionBehavior: .fixed)
                     .lazy.compactMap {
@@ -39,6 +42,18 @@ struct Fold: Equatable, Sendable {
         #endif
         return nil
     }
+
+    #if os(iOS) && DEBUG
+        /// A fold across the window at the height `-pretendFold` names. No
+        /// script or test can close a simulated iPhone Duo halfway.
+        private static func pretended(_ proxy: GeometryProxy) -> Fold? {
+            let middle = UserDefaults.standard.double(forKey: "pretendFold")
+            guard middle > 0 else { return nil }
+            let origin = proxy.frame(in: .global).origin
+            let region = CGRect(x: 0, y: middle - 20 - origin.y, width: proxy.size.width, height: 40)
+            return Fold(region: region, isActive: true, within: proxy.size)
+        }
+    #endif
 }
 
 extension View {

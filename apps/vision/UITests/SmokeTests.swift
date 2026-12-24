@@ -28,12 +28,12 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Starts with the server already added.
-    func launchConnected() throws {
+    func launchConnected(with arguments: [String] = []) throws {
         let profile = """
             [{"id":"test","label":"Test","serverURL":"\(try address("BB_SERVER"))","mode":"direct"}]
             """
         let hex = Data(profile.utf8).map { String(format: "%02x", $0) }.joined()
-        app.launchArguments = ["-servers", "<\(hex)>", "-activeServer", "test"]
+        app.launchArguments = ["-servers", "<\(hex)>", "-activeServer", "test"] + arguments
         app.launch()
     }
 
