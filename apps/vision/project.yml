@@ -75,6 +75,7 @@ schemes:
       config: Debug
     test:
       config: Debug
+      captureScreenshotsAutomatically: false
       preferredScreenCaptureFormat: screenshots
       targets:
         - BBVisionTests

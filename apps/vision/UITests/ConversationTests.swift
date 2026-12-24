@@ -9,6 +9,8 @@ extension SmokeTests {
 
     /// Brings something further up out from under the bar.
     private func reveal(_ element: XCUIElement) {
+        // It has no place yet while the conversation is laid out.
+        _ = until { !element.frame.isEmpty }
         for _ in 0..<4 where element.frame.minY < app.frame.minY + 130 {
             scroll(conversation, down: false)
         }

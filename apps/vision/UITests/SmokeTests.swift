@@ -19,8 +19,13 @@ final class SmokeTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        guard testRun?.totalFailureCount != 0 else { return }
+        // XCTest would take several a second of every test, which takes time.
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.lifetime = .keepAlways
+        add(picture)
         // Whatever went wrong, the next one is spared it.
-        if testRun?.totalFailureCount != 0 { quit() }
+        quit()
     }
 
     func address(_ name: String) throws -> String {
@@ -231,11 +236,12 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Opens a section that starts out folded, or finds it open from before.
-    private func openSection(_ name: String, showing title: String) -> XCUIElement {
+    private func openSection(
+        _ name: String, showing title: String, isBelow: Bool = false
+    ) -> XCUIElement {
         let header = app.staticTexts[name].firstMatch
         let row = thread(title)
-        // It may be above what's in view, too.
-        if !row.exists { showTopOfList() }
+        if !row.exists, !isBelow { showTopOfList() }
         var last = CGFloat.infinity
         for _ in 0..<10 where !row.exists {
             // It stops moving where the list ends, clear of the field.
@@ -259,7 +265,7 @@ final class SmokeTests: XCTestCase {
         expect(app.buttons["Undo"], "Snoozing offers no undo", within: 5)
         // The end of the list moves down when the offer goes.
         XCTAssertTrue(app.buttons["Undo"].goes(within: 15), "The undo stays")
-        _ = openSection("Snoozed", showing: title)
+        _ = openSection("Snoozed", showing: title, isBelow: true)
         choose("Wake now", for: title)
         listed(title).press(forDuration: 0.8)
         // Nothing happened to it, so the plugin would let it rest for longer.
@@ -490,6 +496,7 @@ final class SmokeTests: XCTestCase {
                 .coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.25)).tap()
             XCTAssertTrue(
                 app.keyboards.firstMatch.goes(), "The keyboard stays")
+            messageBox.rest()
             tapBesideDraft()
         #endif
         app.typeText(" two ")
