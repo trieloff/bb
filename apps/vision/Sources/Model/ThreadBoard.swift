@@ -28,7 +28,12 @@ final class ThreadBoard {
     /// Why the server didn't do the last thing asked about a thread's entry.
     private(set) var decisionFailures: [String: String] = [:]
 
+    /// All that waits, in one order, and the answers to it.
+    let desk = AttentionDesk()
+
     @ObservationIgnored private(set) var session: ServerSession?
+    /// Whether the server keeps all that waits in one queue.
+    @ObservationIgnored private var hasQueue = false
     @ObservationIgnored private var polling: Task<Void, Never>?
     /// How many views show the list, and how many only what waits.
     @ObservationIgnored private var viewers = 0
@@ -44,6 +49,7 @@ final class ThreadBoard {
     /// When to ask the plugin again.
     @ObservationIgnored private var nextDecisions = ContinuousClock.now
     @ObservationIgnored private var nextInbox = ContinuousClock.now
+    @ObservationIgnored private var nextQueue = ContinuousClock.now
     @ObservationIgnored private var nextPullRequests = ContinuousClock.now
 
     private static let interval: Duration = .seconds(10)
@@ -85,6 +91,12 @@ final class ThreadBoard {
         inbox = nil
         otherCards = [:]
         nextInbox = .now
+        nextQueue = .now
+        if let session {
+            desk.attach { try await Self.send($0, session) }
+        } else {
+            desk.attach(nil)
+        }
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -145,6 +157,7 @@ final class ThreadBoard {
     func refreshAll() async {
         nextDecisions = .now
         nextInbox = .now
+        nextQueue = .now
         nextPullRequests = .now
         await refresh()
     }
@@ -170,10 +183,12 @@ final class ThreadBoard {
             let folds = foldsMade
             async let plugin = isDue ? Self.decisions(session) : nil
             async let inbox = isInboxDue ? Self.inbox(session) : nil
+            let asked = ContinuousClock.now
+            async let queue = asked >= nextQueue ? Self.queue(session) : nil
             let bootstrap = try await Self.fetch(session)
             let time = Date.now
             let projects = bootstrap.summaries(at: time)
-            let (state, waiting) = await (plugin, inbox)
+            let (state, waiting, queued) = await (plugin, inbox, queue)
             let answer = state.map { $0.map { complete($0, projects) } }
             let latest = (try? answer?.get()) ?? decisions
             let threads = projects.flatMap(\.threads) + (latest?.settled ?? [])
@@ -198,6 +213,7 @@ final class ThreadBoard {
             }
             hasLoaded = true
             failure = nil
+            receive(queued, asOf: asked)
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }
@@ -215,9 +231,12 @@ final class ThreadBoard {
         guard let session, isInboxDue else { return }
         await session.prepare()
         guard session.state == .ready else { return }
-        let answer = await Self.inbox(session)
+        let asked = ContinuousClock.now
+        async let queue = asked >= nextQueue ? Self.queue(session) : nil
+        let (answer, queued) = await (Self.inbox(session), queue)
         guard session === self.session, !Task.isCancelled else { return }
         receive(answer)
+        receive(queued, asOf: asked)
         await refreshCards()
     }
 
@@ -267,6 +286,55 @@ final class ThreadBoard {
             inbox = nil
             nextInbox = .now + Self.decisionsPause
         }
+    }
+
+    /// A server without the queue has the same in several lists.
+    private func receive(
+        _ answer: Result<Attention, any Error>?, asOf time: ContinuousClock.Instant
+    ) {
+        switch answer {
+        case .success(let attention):
+            hasQueue = true
+            desk.receive(attention, asOf: time)
+            return
+        case .failure(let error):
+            // One out of reach for a moment still has what waited.
+            guard (error as? RequestFailure)?.status == 404 || error is DecodingError else { return }
+            hasQueue = false
+            nextQueue = .now + Self.decisionsPause
+        case nil: break
+        }
+        desk.receive(
+            Attention(inbox: inbox, decisions: decisions, threads: threads), asOf: time)
+    }
+
+    private static func queue(_ session: ServerSession) async -> Result<Attention, any Error> {
+        do {
+            return .success(
+                try PluginAnswer.result(Attention.self, try await send(rpc("listQueue"), session)))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// Gives an answer that can be taken back for a few seconds.
+    @discardableResult
+    func answer(
+        _ answer: AttentionAnswer, to entry: Attention.Entry, saying text: String
+    ) async -> Bool {
+        if hasQueue { return await desk.answer(answer, saying: text) }
+        guard let request = Self.request(for: answer, to: entry, in: inbox) else { return false }
+        return await desk.answer(answer, saying: text, without: request)
+    }
+
+    /// Every coordinator's 14 days, the ones that want something first.
+    var paces: [Pace] {
+        guard let decisions else { return [] }
+        let lines = decisions.coordinators.values
+            .sorted { ($0.difficulty ?? -1, $0.id) > ($1.difficulty ?? -1, $1.id) }
+            .map { (id: $0.id, hours: $0.resolutionHours) }
+        return (desk.attention ?? Attention()).paces(
+            lines, working: Attention.working(threads, among: Set(decisions.coordinators.keys)))
     }
 
     private static func inbox(_ session: ServerSession) async -> Result<DecisionInbox, any Error> {

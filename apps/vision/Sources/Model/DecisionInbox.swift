@@ -133,26 +133,6 @@ struct DecisionInbox: Equatable, Sendable {
 
 // MARK: - The plugin's answer
 
-/// Reads what it knows of a list, so that one entry of a newer version's kind
-/// doesn't hide the others.
-private struct Known<Element: Decodable>: Decodable {
-    private struct Anything: Decodable {}
-    let elements: [Element]
-
-    init(from decoder: any Decoder) throws {
-        var list = try decoder.unkeyedContainer()
-        var elements: [Element] = []
-        while !list.isAtEnd {
-            if let element = try? list.decode(Element.self) {
-                elements.append(element)
-            } else {
-                _ = try list.decode(Anything.self)
-            }
-        }
-        self.elements = elements
-    }
-}
-
 extension DecisionInbox: Decodable {
     private enum Key: CodingKey {
         case failed, questions, approvals, cards, stalled, unread, fyi
@@ -161,7 +141,7 @@ extension DecisionInbox: Decodable {
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         func list<Element: Decodable>(_ key: Key) throws -> [Element] {
-            try values.decodeIfPresent(Known<Element>.self, forKey: key)?.elements ?? []
+            try values.decodeIfPresent(KnownElements<Element>.self, forKey: key)?.elements ?? []
         }
         failures = try list(.failed)
         inquiries = try list(.questions)
@@ -227,7 +207,7 @@ extension DecisionInbox.Card: Decodable {
         let values = try decoder.container(keyedBy: Key.self)
         subject = try .init(from: decoder)
         summary = try values.decode(String.self, forKey: .summary)
-        items = try values.decode(Known<Item>.self, forKey: .items).elements
+        items = try values.decode(KnownElements<Item>.self, forKey: .items).elements
     }
 }
 
@@ -237,7 +217,7 @@ extension DecisionInbox.Card {
         struct Card: Decodable {
             let postedAt: Double
             let summary: String
-            let items: Known<Item>
+            let items: KnownElements<Item>
         }
         let decisionCard: Card?
     }

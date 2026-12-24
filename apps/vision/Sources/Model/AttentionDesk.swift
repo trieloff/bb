@@ -1,0 +1,216 @@
+import Foundation
+import Observation
+import UIKit
+
+/// What waits for the person, and their answers on the way to the server.
+///
+/// An answer is held for a few seconds, in which it can be taken back. A server
+/// with the queue holds it itself, so that it goes out even if the app is gone.
+/// For an older one the app does.
+@MainActor
+@Observable
+final class AttentionDesk {
+    typealias Send = @MainActor (ThreadBoard.Request) async throws -> Data
+
+    /// An answer that can still be taken back.
+    struct Undoable: Equatable, Sendable {
+        let entryID: Attention.Entry.ID
+        /// What was done, in a few words: "Teal sent".
+        let text: String
+        fileprivate let number: Int
+    }
+
+    struct Failure: Equatable, Sendable {
+        let entryID: Attention.Entry.ID
+        let reason: String
+    }
+
+    /// Without what was just answered. Nil until it was read.
+    private(set) var attention: Attention?
+    private(set) var undoable: Undoable?
+    /// Why the last answer didn't go out, or couldn't be taken back.
+    var failure: Failure?
+
+    /// Sends a request to the server the desk is at.
+    @ObservationIgnored private var send: Send?
+    /// As it was read, with what was answered since.
+    @ObservationIgnored private var latest: Attention?
+    /// Entries that were answered, until a read shows what became of them.
+    @ObservationIgnored private var answered: [Attention.Entry.ID: Progress] = [:]
+    @ObservationIgnored private var holds: [Int: Hold] = [:]
+    @ObservationIgnored private var expiry: Task<Void, Never>?
+    @ObservationIgnored private var count = 0
+
+    private enum Progress {
+        case underWay
+        case arrived(ContinuousClock.Instant)
+    }
+
+    /// One answer on its way.
+    private struct Hold {
+        let entryID: Attention.Entry.ID
+        /// For a server with the queue: under which name it has the answer.
+        var answerID: String?
+        /// For one without: what to send when the time is over.
+        var request: ThreadBoard.Request?
+        var isTakenBack = false
+    }
+
+    init() {
+        // What the app itself holds can't wait for it to come back.
+        Task { [weak self] in
+            let leaving = NotificationCenter.default.notifications(
+                named: UIApplication.didEnterBackgroundNotification
+            ).map { _ in () }
+            for await _ in leaving {
+                guard let self else { return }
+                if self.isHolding { await self.release() }
+            }
+        }
+    }
+
+    private var isHolding: Bool {
+        undoable.map { holds[$0.number]?.request != nil } ?? false
+    }
+
+    func attach(_ send: Send?) {
+        self.send = send
+        expiry?.cancel()
+        attention = nil
+        latest = nil
+        undoable = nil
+        failure = nil
+        answered = [:]
+        holds = [:]
+    }
+
+    // MARK: - Reading
+
+    /// Takes in what the server had waiting at `time`, when it was asked.
+    func receive(_ attention: Attention?, asOf time: ContinuousClock.Instant) {
+        // A read that began before an answer arrived still has the question.
+        answered = answered.filter {
+            if case .arrived(let arrival) = $0.value { arrival > time } else { true }
+        }
+        latest = attention
+        show()
+    }
+
+    private func show() {
+        let shown = latest?.settling(Set(answered.keys))
+        if shown != attention { attention = shown }
+    }
+
+    // MARK: - Answering
+
+    /// Gives an answer that can be taken back for a few seconds. `request` is
+    /// what does the same on a server without the queue.
+    @discardableResult
+    func answer(
+        _ answer: AttentionAnswer, saying text: String, without request: ThreadBoard.Request? = nil
+    ) async -> Bool {
+        guard let send, answered[answer.entryID] == nil else { return false }
+        // Only the last answer can be taken back.
+        await release()
+        count += 1
+        let number = count
+        failure = nil
+        answered[answer.entryID] = .underWay
+        holds[number] = Hold(entryID: answer.entryID, request: request)
+        undoable = Undoable(entryID: answer.entryID, text: text, number: number)
+        show()
+        expire(number)
+        guard request == nil else { return true }
+        do {
+            let data = try await send(ThreadBoard.rpc("answerQueue", answer))
+            let receipt = try PluginAnswer.result(AttentionReceipt.self, data)
+            guard receipt.ok else {
+                giveUp(number, because: receipt.reason ?? "The server didn’t accept that.")
+                return false
+            }
+            holds[number]?.answerID = receipt.answerId
+            answered[answer.entryID] = .arrived(.now)
+            if holds[number]?.isTakenBack == true { return await !takeBack(number) }
+            return true
+        } catch {
+            giveUp(number, because: error.localizedDescription)
+            return false
+        }
+    }
+
+    private func expire(_ number: Int) {
+        expiry?.cancel()
+        expiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(AttentionAnswer.holdTime))
+            if !Task.isCancelled { await self?.release() }
+        }
+    }
+
+    /// Lets go of the last answer: it's out, or goes out now.
+    func release() async {
+        guard let undoable, let hold = holds[undoable.number] else { return }
+        expiry?.cancel()
+        self.undoable = nil
+        guard let request = hold.request, let send else {
+            // The server sends it on its own.
+            if hold.answerID != nil { holds[undoable.number] = nil }
+            return
+        }
+        holds[undoable.number]?.request = nil
+        // It goes out even if the person has just left the app.
+        let time = UIApplication.shared.beginBackgroundTask()
+        defer { UIApplication.shared.endBackgroundTask(time) }
+        do {
+            let data = try await send(request)
+            if let reason = DecisionsAnswer.refusal(data) {
+                giveUp(undoable.number, because: reason)
+            } else {
+                holds[undoable.number] = nil
+                answered[hold.entryID] = .arrived(.now)
+            }
+        } catch {
+            giveUp(undoable.number, because: error.localizedDescription)
+        }
+    }
+
+    private func giveUp(_ number: Int, because reason: String) {
+        guard let hold = holds.removeValue(forKey: number) else { return }
+        if undoable?.number == number { undoable = nil }
+        answered[hold.entryID] = nil
+        // One taken back that didn't get through is what the person wanted.
+        if !hold.isTakenBack { failure = Failure(entryID: hold.entryID, reason: reason) }
+        show()
+    }
+
+    func undo() async {
+        guard let undoable, let hold = holds[undoable.number] else { return }
+        expiry?.cancel()
+        self.undoable = nil
+        holds[undoable.number]?.isTakenBack = true
+        if hold.request != nil {
+            giveUp(undoable.number, because: "")
+        } else if hold.answerID != nil {
+            await takeBack(undoable.number)
+        }
+        // Otherwise the server hasn't said yet that it has the answer.
+    }
+
+    @discardableResult
+    private func takeBack(_ number: Int) async -> Bool {
+        guard let hold = holds[number], let id = hold.answerID, let send else { return false }
+        holds[number] = nil
+        do {
+            let data = try await send(ThreadBoard.rpc("undoAnswer", ["answerId": id]))
+            if let reason = DecisionsAnswer.refusal(data) {
+                failure = Failure(entryID: hold.entryID, reason: reason)
+                return false
+            }
+            answered[hold.entryID] = nil
+            show()
+            return true
+        } catch {
+            failure = Failure(entryID: hold.entryID, reason: error.localizedDescription)
+            return false
+        }
+    }
+}

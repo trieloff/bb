@@ -1,0 +1,182 @@
+import SwiftUI
+
+/// What waits, as one card in its own colour: sign and name, what, what's at
+/// stake, and the line. The answers stand below it.
+struct AttentionCard: View {
+    enum Size {
+        /// For the inbox on a phone.
+        case regular
+        /// For wide windows and Apple Vision Pro.
+        case large
+        /// For a strip or a menu: no line.
+        case compact
+    }
+
+    let stop: Attention.Stop
+    /// "1 of 7", if there are more.
+    var place: String?
+    var pace: Pace?
+    var size = Size.regular
+    /// Opens the thread; the name shows that it can.
+    var open: (() -> Void)?
+
+    @ScaledMetric(relativeTo: .title) private var titleSize = 26
+    @ScaledMetric(relativeTo: .title) private var largeTitleSize = 32
+    @ScaledMetric(relativeTo: .headline) private var compactTitleSize = 20
+
+    private var tone: Tone { stop.kind.tone }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                header
+                Text(stop.title)
+                    .font(.system(size: fontSize, weight: .bold))
+                    .fixedSize(horizontal: false, vertical: true)
+                if case .one(let entry) = stop {
+                    if entry.kind == .approval, let command = entry.detail {
+                        Text(command)
+                            .font(.callout.monospaced())
+                            .lineLimit(6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(tone.words.opacity(0.12), in: .rect(cornerRadius: 9))
+                            .padding(.top, 5)
+                    }
+                    TimelineView(.everyMinute) { time in
+                        Text(entry.standing(at: time.date)).foregroundStyle(tone.softWords)
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 13)
+            .accessibilityElement(children: .combine)
+            if size != .compact, let pace, pace.hasLine {
+                PaceLine(pace: pace, tone: tone, width: 2.6, mark: 22, fill: 0.5, margin: 14)
+                    .frame(height: size == .large ? 76 : 52)
+                    .padding(.top, 6)
+            } else {
+                Color.clear.frame(height: 14)
+            }
+        }
+        .foregroundStyle(tone.words)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(tone.ground)
+        .clipShape(.rect(cornerRadius: 22, style: .continuous))
+    }
+
+    private var fontSize: Double {
+        switch size {
+        case .regular: titleSize
+        case .large: largeTitleSize
+        case .compact: compactTitleSize
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 7) {
+            Image(systemName: stop.kind.symbol).accessibilityLabel(stop.kind.spoken)
+            if let open {
+                Button(action: open) {
+                    HStack(spacing: 5) {
+                        Text(stop.headline).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    // A finger needs more than a line of text.
+                    .padding(.vertical, 11)
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, -11)
+                .accessibilityLabel("\(stop.headline). Open the thread")
+            } else {
+                Text(stop.headline).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            if let place {
+                Text(place).fontWeight(.medium).monospacedDigit().foregroundStyle(tone.softWords)
+                    .fixedSize()
+            }
+        }
+        .font(.headline)
+    }
+}
+
+/// One of the things that wait, small, to go to it.
+struct AttentionChip: View {
+    let stop: Attention.Stop
+    var pace: Pace?
+    var isSelected = false
+
+    static let height = 74.0
+
+    private var tone: Tone { isSelected ? stop.kind.tone : .plain }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 5) {
+                Image(systemName: stop.kind.symbol)
+                    .foregroundStyle(isSelected ? tone.words : stop.kind.shade)
+                    .accessibilityLabel(stop.kind.spoken)
+                Text(stop.name).fontWeight(.semibold).frame(maxWidth: 150, alignment: .leading)
+            }
+            TimelineView(.everyMinute) { time in
+                Text(stop.brief(at: time.date))
+                    .foregroundStyle(tone.softWords)
+                    .frame(maxWidth: 170, alignment: .leading)
+            }
+            Spacer(minLength: 0)
+        }
+        .font(.body)
+        // Two lines and the drawing are all there's room for.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .lineLimit(1)
+        .foregroundStyle(tone.words)
+        .padding(.horizontal, 11)
+        .padding(.top, 8)
+        .frame(minWidth: 96, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
+        .fixedSize(horizontal: true, vertical: false)
+        .background(alignment: .bottom) {
+            if let pace, pace.hasLine {
+                PaceLine(
+                    pace: pace, tone: tone, shade: isSelected ? nil : stop.kind.shade, width: 1.9,
+                    mark: 0, fill: isSelected ? 0.4 : 0.16, margin: 6, saysTime: false
+                )
+                .frame(height: 22)
+            }
+        }
+        .background(tone.ground)
+        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+        .contentShape(.rect(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+/// The coordinators that want nothing, all in one chip at the end.
+struct FlockChip: View {
+    let paces: [Pace]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(paces.count == 1 ? "1 other" : "\(paces.count) others").fontWeight(.semibold)
+            Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+            Spacer(minLength: 0)
+        }
+        .font(.body)
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .lineLimit(1)
+        .foregroundStyle(Shade.words)
+        .padding(.horizontal, 11)
+        .padding(.top, 8)
+        .frame(width: 140, height: AttentionChip.height, alignment: .leading)
+        .background(alignment: .bottom) {
+            Flock(paces: paces, strength: 0.4, width: 0.8, margin: 4).frame(height: 24)
+        }
+        .background(Shade.paper)
+        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+        .contentShape(.rect(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}

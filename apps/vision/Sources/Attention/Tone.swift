@@ -1,0 +1,200 @@
+import SwiftUI
+
+/// A colour that differs between light, dark, and the glass of Apple Vision Pro.
+struct Shade: ShapeStyle {
+    let light: Color
+    let dark: Color
+    let glass: Color
+
+    init(_ light: Color, dark: Color, glass: Color? = nil) {
+        self.light = light
+        self.dark = dark
+        self.glass = glass ?? dark
+    }
+
+    init(_ always: Color) { self.init(always, dark: always) }
+
+    func resolve(in environment: EnvironmentValues) -> Color {
+        #if os(visionOS)
+            glass
+        #else
+            environment.colorScheme == .dark ? dark : light
+        #endif
+    }
+
+    func opacity(_ opacity: Double) -> Self {
+        .init(light.opacity(opacity), dark: dark.opacity(opacity), glass: glass.opacity(opacity))
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(
+            .sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255,
+            blue: Double(hex & 255) / 255)
+    }
+
+    /// From #RRGGBB.
+    init?(code: String) {
+        guard code.hasPrefix("#"), code.count == 7, let hex = UInt32(code.dropFirst(), radix: 16)
+        else { return nil }
+        self.init(hex: hex)
+    }
+}
+
+/// The colours of what waits and of who works, each legible on its ground.
+extension Shade {
+    static let words = Shade(.black, dark: .white)
+    static let softWords = Shade(
+        .black.opacity(0.66), dark: .white.opacity(0.72), glass: .white.opacity(0.86))
+    static let hairline = Shade(
+        .black.opacity(0.12), dark: .white.opacity(0.16), glass: .white.opacity(0.2))
+    static let hollow = Shade(
+        .black.opacity(0.07), dark: .white.opacity(0.14), glass: .white.opacity(0.16))
+    /// Behind cards, and cards themselves.
+    static let ground = Shade(Color(hex: 0xF2F2F7), dark: .black, glass: .clear)
+    static let paper = Shade(.white, dark: Color(hex: 0x1C1C1E), glass: .white.opacity(0.085))
+
+    static let asking = Shade(
+        Color(hex: 0xB85500), dark: Color(hex: 0xFFB340), glass: Color(hex: 0xFFC970))
+    static let alarming = Shade(
+        Color(hex: 0xC4201A), dark: Color(hex: 0xFF7B73), glass: Color(hex: 0xFFB3AE))
+    static let going = Shade(
+        Color(hex: 0x007A5E), dark: Color(hex: 0x5AD8B4), glass: Color(hex: 0x7DEBCD))
+
+    /// Behind the suggestion, with white on it.
+    static let suggestion = Shade(Color(hex: 0x4B4EDB), dark: Color(hex: 0x5E61F2))
+    /// Words one can tap.
+    static let link = Shade(Color(hex: 0x4B4EDB), dark: Color(hex: 0xB9B8FF), glass: .white)
+    static let linkGround = Shade(
+        Color(hex: 0x4B4EDB).opacity(0.12), dark: Color(hex: 0x8285FF).opacity(0.24),
+        glass: Color(hex: 0x8284FF).opacity(0.3))
+    /// The lines of coordinators that want nothing.
+    static let quietLine = Shade(
+        Color(hex: 0x4B4EDB), dark: Color(hex: 0xB9B8FF), glass: Color(hex: 0xC9CAFF))
+
+    /// Pull requests, as GitHub colours them.
+    static let pullOpen = Shade(
+        Color(hex: 0x17702F), dark: Color(hex: 0x3FB950), glass: Color(hex: 0x86EB95))
+    static let pullMerged = Shade(
+        Color(hex: 0x8250DF), dark: Color(hex: 0xB08CFF), glass: Color(hex: 0xD9C6FF))
+    static let pullDraft = Shade(
+        Color(hex: 0x59636E), dark: Color(hex: 0x9AA4AF), glass: Color(hex: 0xD5DAE0))
+}
+
+/// How loud a card is. A sign and words always say the same, so that it also
+/// works where there is no colour.
+enum Tone: Sendable {
+    /// Nothing that waits for an answer.
+    case plain
+    /// Ready, and nobody waits.
+    case pale
+    /// Asks something.
+    case orange
+    /// Stands still.
+    case red
+    /// On a tinted Home Screen, where only light and dark are left.
+    case tinted
+
+    private static let ink = Color(hex: 0x1D1200)
+
+    var ground: Shade {
+        switch self {
+        case .plain: .paper
+        case .orange: Shade(Color(hex: 0xFFB02E))
+        case .pale:
+            Shade(Color(hex: 0xFFE6B8), dark: Color(hex: 0x3B2A0C), glass: Color(hex: 0x4A3817))
+        case .red: Shade(Color(hex: 0xB3142A))
+        case .tinted: Shade(.white.opacity(0.16))
+        }
+    }
+
+    var words: Shade {
+        switch self {
+        case .plain: .words
+        case .orange: Shade(Self.ink)
+        case .pale: Shade(Self.ink, dark: Color(hex: 0xFFE0A6), glass: Color(hex: 0xFFE3AF))
+        case .red, .tinted: Shade(.white)
+        }
+    }
+
+    var softWords: Shade { self == .plain ? .softWords : words.opacity(0.8) }
+
+    var line: Shade { self == .plain ? .quietLine : words.opacity(0.74) }
+
+    /// Behind the suggested button on the card, and what it says.
+    var mainGround: Shade {
+        switch self {
+        case .plain: .suggestion
+        case .orange: Shade(Self.ink)
+        case .pale: Shade(Self.ink, dark: Color(hex: 0xFFB02E))
+        case .red, .tinted: Shade(.white)
+        }
+    }
+
+    var mainWords: Shade {
+        switch self {
+        case .plain, .orange: Shade(.white)
+        case .pale: Shade(.white, dark: Self.ink)
+        case .red: Shade(Color(hex: 0xA01024))
+        case .tinted: Shade(Color(hex: 0x23202E))
+        }
+    }
+
+    /// Behind the other buttons, which say what they say in `words`.
+    var otherGround: Shade {
+        switch self {
+        case .plain: .hollow
+        case .orange: Shade(.white.opacity(0.5))
+        case .pale:
+            Shade(.white.opacity(0.55), dark: .white.opacity(0.14), glass: .white.opacity(0.16))
+        case .red, .tinted: Shade(.white.opacity(0.2))
+        }
+    }
+}
+
+extension Attention.Entry.Kind {
+    var symbol: String {
+        switch self {
+        case .stuck, .failed: "exclamationmark.triangle.fill"
+        case .question: "questionmark.circle.fill"
+        case .secret: "key.fill"
+        case .approval: "hand.raised.fill"
+        case .plan: "list.clipboard.fill"
+        case .ready: "play.circle.fill"
+        case .loose: "circle"
+        }
+    }
+
+    var tone: Tone {
+        switch self {
+        case .stuck, .failed: .red
+        case .question, .secret, .approval, .plan: .orange
+        case .ready: .pale
+        case .loose: .plain
+        }
+    }
+
+    /// Its colour where it isn't on a card of its own.
+    var shade: Shade { tone == .red ? .alarming : .asking }
+
+    /// What the sign says, for who can't see it.
+    var spoken: String {
+        switch self {
+        case .stuck: "Stuck"
+        case .failed: "Failed"
+        case .question: "Question"
+        case .secret: "Needs a key"
+        case .approval: "Asks first"
+        case .plan: "Plan"
+        case .ready: "Ready"
+        case .loose: "For you"
+        }
+    }
+}
+
+enum AttentionSymbol {
+    /// The number of all that waits, whatever it is.
+    static let queue = "tray.full.fill"
+    static let calm = "checkmark.circle.fill"
+}

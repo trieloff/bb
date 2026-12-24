@@ -1,0 +1,263 @@
+import Foundation
+
+/// What the person does about an entry.
+struct AttentionAnswer: Equatable, Sendable {
+    /// The server's own words for them.
+    enum Action: String, Sendable, Encodable {
+        case answer, run, done, handBack, retry, ask, allow, allowAlways, deny, decline
+        case resume = "continue"
+    }
+
+    struct Reply: Equatable, Sendable, Encodable {
+        var selected: [String] = []
+        var freeText: String?
+        var isEmpty: Bool { selected.isEmpty && (freeText ?? "").isEmpty }
+    }
+
+    let entryID: Attention.Entry.ID
+    let action: Action
+    var values: [String] = []
+    var text: String?
+    /// One for each of several questions, by the question's id.
+    var replies: [String: Reply] = [:]
+
+    /// How long it can be taken back, everywhere.
+    static let holdTime: TimeInterval = 5
+}
+
+extension AttentionAnswer: Encodable {
+    private enum Key: String, CodingKey {
+        case entryId, action, values, text, answers, holdSeconds
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: Key.self)
+        try values.encode(entryID, forKey: .entryId)
+        try values.encode(action, forKey: .action)
+        if !self.values.isEmpty { try values.encode(self.values, forKey: .values) }
+        try values.encodeIfPresent(text, forKey: .text)
+        if !replies.isEmpty { try values.encode(replies, forKey: .answers) }
+        try values.encode(Int(Self.holdTime), forKey: .holdSeconds)
+    }
+}
+
+/// What the server says to an answer.
+struct AttentionReceipt: Equatable, Sendable, Decodable {
+    let ok: Bool
+    var reason: String?
+    var answerId: String?
+    /// In milliseconds since 1970.
+    var sendsAt: Double?
+}
+
+/// One of the things the person can do about an entry, as a row under its card
+/// or a button on it.
+struct AttentionChoice: Equatable, Sendable, Identifiable {
+    enum Effect: Equatable, Sendable {
+        case answer(AttentionAnswer)
+        /// Opens the native form for keys and passwords.
+        case enterSecret
+        case readPlan
+        /// Opens the form for several questions, or for several answers to one.
+        case answerQuestions
+        /// Lets the person write what should be different.
+        case write(AttentionAnswer.Action)
+        case openThread
+    }
+
+    let id: String
+    let title: String
+    /// For buttons in small places.
+    var short: String?
+    var subtitle: String?
+    let symbol: String
+    /// An address, or a file on the thread's machine.
+    var picture: String?
+    /// A colour named in the option, to show beside it.
+    var swatch: String?
+    /// The suggested one, filled. There's one at most.
+    var isMain = false
+    let effect: Effect
+    /// Says that it was done, while it can be taken back.
+    var receipt = ""
+}
+
+extension Attention.Entry {
+    /// What the person can do, the suggested one among them.
+    var choices: [AttentionChoice] {
+        guard isAnswerable else {
+            var choice = openThread
+            choice.isMain = true
+            return [choice]
+        }
+        return switch kind {
+        case .question: questionChoices
+        case .secret: secretChoices
+        case .approval: approvalChoices
+        case .plan: planChoices
+        case .ready:
+            [
+                .init(
+                    id: "run", title: "Run it", short: "Run", symbol: "play.fill", isMain: true,
+                    effect: .answer(act(.run)), receipt: "\(name) starts"),
+                .init(
+                    id: "handBack", title: "Not now", subtitle: "\(name) leaves it open",
+                    symbol: "arrowshape.turn.up.left.fill", effect: .answer(act(.handBack)),
+                    receipt: "Handed back"),
+                openThread,
+            ]
+        case .loose:
+            [
+                .init(
+                    id: "done", title: "Done", symbol: "checkmark", isMain: true,
+                    effect: .answer(act(.done)), receipt: "Done"),
+                .init(
+                    id: "handBack", title: "Hand back", subtitle: "\(name) looks after it",
+                    symbol: "arrowshape.turn.up.left.fill", effect: .answer(act(.handBack)),
+                    receipt: "Back to \(name)"),
+            ]
+        case .stuck: stuckChoices
+        case .failed:
+            [
+                .init(
+                    id: "retry", title: "Try again", symbol: "arrow.clockwise", isMain: true,
+                    effect: .answer(act(.retry)), receipt: "Tries again"),
+                .init(
+                    id: "done", title: "Leave it", subtitle: "Takes it off the list",
+                    symbol: "checkmark", effect: .answer(act(.done)), receipt: "Left as it is"),
+                openThread,
+            ]
+        }
+    }
+
+    var mainChoice: AttentionChoice? { choices.first(where: \.isMain) }
+
+    /// What to offer in the row for writing; nil where words aren't an answer.
+    var writtenAction: AttentionAnswer.Action? {
+        guard isAnswerable else { return nil }
+        return switch kind {
+        case .question: allowsText && questions == nil ? .answer : nil
+        case .plan: options.contains { $0.value == "deny" } ? .deny : nil
+        case .stuck, .ready, .failed: .ask
+        case .secret, .approval, .loose: nil
+        }
+    }
+
+    func act(_ action: AttentionAnswer.Action, text: String? = nil) -> AttentionAnswer {
+        .init(entryID: id, action: action, text: text)
+    }
+
+    func pick(_ values: [String], text: String? = nil) -> AttentionAnswer {
+        .init(entryID: id, action: .answer, values: values, text: text)
+    }
+
+    private var openThread: AttentionChoice {
+        .init(
+            id: "thread", title: "Open the thread", short: "Open", symbol: "arrow.up.right",
+            effect: .openThread)
+    }
+
+    private var questionChoices: [AttentionChoice] {
+        if let questions, questions.count > 1 {
+            return [
+                .init(
+                    id: "questions", title: "Answer \(questions.count) questions", short: "Answer",
+                    symbol: "list.bullet", isMain: true, effect: .answerQuestions)
+            ]
+        }
+        if multiSelect {
+            return [
+                .init(
+                    id: "questions", title: "Choose…", symbol: "checklist", isMain: true,
+                    effect: .answerQuestions)
+            ]
+        }
+        guard !options.isEmpty else {
+            return allowsText ? [] : [openThread]
+        }
+        return options.map { option in
+            let isMain = option.value == recommended
+            return AttentionChoice(
+                id: option.value, title: option.label,
+                subtitle: option.description ?? (isMain ? "\(name) suggests this" : nil),
+                symbol: "checkmark", picture: option.image, swatch: option.label.colorCode,
+                isMain: isMain, effect: .answer(pick([option.value])),
+                receipt: option.label.count > 18 ? "Answer sent" : "\(option.label) sent")
+        }
+    }
+
+    private var secretChoices: [AttentionChoice] {
+        [
+            .init(
+                id: "secret", title: "Enter it", subtitle: "\(name) never sees it",
+                symbol: "key.fill", isMain: true, effect: .enterSecret),
+            .init(
+                id: "decline", title: "Go on without it", symbol: "arrow.forward.to.line",
+                effect: .answer(act(.decline)), receipt: "Goes on without it"),
+        ]
+    }
+
+    /// None is suggested: an agent that asks first isn't sure itself.
+    private var approvalChoices: [AttentionChoice] {
+        let known = options.compactMap { option -> AttentionChoice? in
+            switch option.value {
+            case "allow":
+                .init(
+                    id: option.value, title: "Allow once", short: "Allow", symbol: "checkmark",
+                    effect: .answer(act(.allow)), receipt: "Allowed once")
+            case "allowAlways":
+                .init(
+                    id: option.value, title: "Always allow in this thread", short: "Always",
+                    symbol: "checkmark.circle.fill", effect: .answer(act(.allowAlways)),
+                    receipt: "Allowed here")
+            case "deny":
+                .init(
+                    id: option.value, title: "Don’t allow",
+                    subtitle: "\(name) looks for another way", symbol: "xmark",
+                    effect: .answer(act(.deny)), receipt: "Not allowed")
+            default: nil
+            }
+        }
+        return known.isEmpty ? [openThread] : known
+    }
+
+    private var planChoices: [AttentionChoice] {
+        let accepts = Set(options.map(\.value))
+        guard accepts.contains("allow") else { return [openThread] }
+        return [
+            .init(
+                id: "allow", title: "Start", symbol: "play.fill", isMain: true,
+                effect: .answer(act(.allow)), receipt: "Plan started"),
+            .init(
+                id: "plan", title: "Read the plan", short: "Read", symbol: "text.alignleft",
+                effect: .readPlan),
+        ]
+            + (accepts.contains("deny")
+                ? [
+                    .init(
+                        id: "change", title: "Change something…", short: "Change",
+                        symbol: "pencil", effect: .write(.deny))
+                ] : [])
+    }
+
+    private var stuckChoices: [AttentionChoice] {
+        let question = "What’s holding you up? Say what you need, or go on."
+        return [
+            .init(
+                id: "ask", title: "Ask \(name)", subtitle: "“\(question)”",
+                symbol: "paperplane.fill", isMain: true,
+                effect: .answer(act(.ask, text: question)), receipt: "Asked \(name)"),
+            .init(
+                id: "continue", title: "Tell it to go on", short: "Go on",
+                symbol: "arrow.forward", effect: .answer(act(.resume)), receipt: "Goes on"),
+            openThread,
+        ]
+    }
+}
+
+extension String {
+    /// A colour written as #RRGGBB, which agents put into options about colours.
+    var colorCode: String? {
+        firstMatch(of: /#[0-9A-Fa-f]{6}\b/).map { String($0.output) }
+    }
+}

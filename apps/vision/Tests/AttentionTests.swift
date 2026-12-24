@@ -1,0 +1,311 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+private func entry(
+    _ id: String, _ kind: Attention.Entry.Kind, waiting: Int = 0, since: Double = 0,
+    of coordinator: String? = nil
+) -> Attention.Entry {
+    var entry = Attention.Entry(
+        id: id, kind: kind, threadID: "thread-\(id)", projectID: "p", title: "Thread \(id)",
+        since: Date(timeIntervalSince1970: since), text: "Text of \(id)")
+    entry.waiting = waiting
+    entry.coordinator = coordinator.map { .init(threadID: $0, title: "Harbor Coordinator") }
+    return entry
+}
+
+struct AttentionTests {
+    @Test func readsTheQueueAndSkipsWhatItDoesNotKnow() throws {
+        let answer = """
+            {"entries":[
+              {"id":"a","kind":"question","threadId":"t","projectId":"p","projectName":null,
+               "title":"Harbor Coordinator","coordinator":{"threadId":"t","title":"Harbor Coordinator"},
+               "since":1000,"text":"Which teal?","short":null,"detail":null,
+               "options":[{"value":"teal","label":"Teal #12A594","description":null,"image":null}],
+               "recommended":"teal","multiSelect":false,"allowsText":true,"waiting":3,
+               "questions":null,"source":{"type":"card","itemId":"i"}},
+              {"id":"b","kind":"telepathy"}],
+             "held":[{"answerId":"h","entryId":"x","threadId":"t","label":"Pine","sendsAt":6000}],
+             "coordinators":{"total":45,"working":9},"pulls":null,"issues":140,
+             "mergedLastHour":3,"generatedAt":2000}
+            """
+        let attention = try JSONDecoder().decode(Attention.self, from: Data(answer.utf8))
+        let first = try #require(attention.entries.first)
+        #expect(attention.entries.count == 1)
+        #expect(first.name == "Harbor" && first.source == .card(itemID: "i"))
+        #expect(first.since == Date(timeIntervalSince1970: 1))
+        #expect(attention.held.first?.sendsAt == Date(timeIntervalSince1970: 6))
+        #expect(attention.calm == "9 at work, 3 merged in the last hour")
+    }
+
+    @Test func putsWhatStandsStillFirstAndSmallThingsTogether() {
+        let attention = Attention(entries: [
+            entry("loose-1", .loose, since: 1), entry("ready", .ready), entry("late", .question, since: 9),
+            entry("early", .approval, since: 2), entry("many", .question, waiting: 3, since: 9),
+            entry("loose-2", .loose, since: 0), entry("stuck", .stuck, since: 99),
+        ])
+        #expect(attention.stops.map(\.id) == ["stuck", "many", "early", "late", "ready", "loose"])
+        #expect(attention.stops.last?.entries.map(\.id) == ["loose-2", "loose-1"])
+    }
+
+    @Test func bringsOneCoordinatorsThingsToTheFrontAndKeepsTheOthers() {
+        let attention = Attention(entries: [
+            entry("stuck", .stuck), entry("mine", .question, of: "harbor"),
+            entry("loose-1", .loose), entry("loose-2", .loose, since: 5, of: "harbor"),
+        ])
+        let stops = attention.stops(first: "harbor")
+        #expect(stops.map(\.id) == ["mine", "loose", "stuck"])
+        #expect(stops[1].entries.map(\.id) == ["loose-2", "loose-1"])
+        #expect(attention.stops(first: "nobody") == attention.stops)
+    }
+
+    @Test func goesOnToTheNextOfThoseThatWaited() {
+        let stops = Attention.stops([entry("c", .question, since: 3), entry("d", .question, since: 4)])
+        #expect(Attention.successor(of: "b", in: stops, before: ["a", "b", "c", "d"]) == "c")
+        #expect(Attention.successor(of: "d", in: stops, before: ["a", "b", "c", "d"]) == "d")
+        #expect(Attention.successor(of: "e", in: stops, before: ["c", "d", "e"]) == "c")
+        #expect(Attention.successor(of: "c", in: [], before: ["c"]) == nil)
+    }
+
+    @Test func fillsOnlyWhatIsSuggested() throws {
+        var question = entry("q", .question, of: "harbor")
+        question.options = [
+            .init(value: "lagoon", label: "Lagoon #1FA2C9"), .init(value: "teal", label: "Teal"),
+        ]
+        #expect(question.mainChoice == nil)
+        question.recommended = "teal"
+        #expect(question.mainChoice?.id == "teal")
+        #expect(question.mainChoice?.subtitle == "Harbor suggests this")
+        #expect(question.choices.first?.swatch == "#1FA2C9")
+
+        var approval = entry("a", .approval)
+        approval.options = [.init(value: "allow", label: "Allow"), .init(value: "deny", label: "Deny")]
+        #expect(approval.choices.map(\.id) == ["allow", "deny"], "Only what the agent accepts")
+        #expect(approval.mainChoice == nil, "An agent that asks first suggests nothing")
+        approval.isAnswerable = false
+        #expect(approval.choices.map(\.effect) == [.openThread])
+    }
+
+    @Test func writesAnswersAsTheServerReadsThem() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        let answer = entry("q", .question).pick(["teal"], text: "A bit darker")
+        #expect(
+            String(decoding: try encoder.encode(answer), as: UTF8.self)
+                == #"{"action":"answer","entryId":"q","holdSeconds":5,"text":"A bit darker","values":["teal"]}"#)
+        let resume = entry("s", .stuck).act(.resume)
+        #expect(
+            String(decoding: try encoder.encode(resume), as: UTF8.self)
+                == #"{"action":"continue","entryId":"s","holdSeconds":5}"#)
+    }
+
+    @Test func saysWhoWaitsAndSinceWhen() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let now = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 5, day: 20, hour: 15)))
+        var question = entry("q", .question, waiting: 3, of: "harbor")
+        #expect(question.headline == "Harbor asks")
+        #expect(question.standing(at: now).hasPrefix("3 workers wait since "))
+        question.waiting = 0
+        #expect(question.standing(at: now).hasPrefix("Thread q, since "))
+        #expect((now - 3600).moment(from: now, in: calendar) == (now - 3600).formatted(date: .omitted, time: .shortened))
+        #expect((now - 24 * 3600).moment(from: now, in: calendar) == "yesterday")
+        #expect((now - 48 * 60).span(until: now) == "48 min")
+        #expect((now - 3 * 3600).span(until: now) == "3 h")
+        #expect((now - 50 * 3600).span(until: now) == "2 days")
+    }
+}
+
+struct PaceTests {
+    @Test func leavesAGapForADayWithoutAValue() {
+        let pace = Pace(id: "p", hours: [1, 2, nil, nil, 10])
+        let runs = pace.runs(in: CGSize(width: 40, height: 100))
+        #expect(runs.map(\.count) == [2, 1])
+        #expect(runs.last?.first?.x == 40)
+        #expect(runs[0][0].y > runs[1][0].y, "Higher means things take longer")
+        #expect(!Pace(id: "p", hours: [nil, 3, nil]).hasLine)
+    }
+
+    @Test func saysHowLongThingsTook() {
+        #expect(Pace(id: "p", hours: [5, 28.8 * 2, nil]).caption == "Closed after \((2.4).formatted()) days")
+        #expect(Pace(id: "p", hours: [0.5]).caption == "Closed after 30 min")
+        #expect(Pace(id: "p", hours: [nil, nil]).caption == nil)
+    }
+
+    @Test func givesEachCoordinatorItsMostUrgentSign() {
+        let attention = Attention(entries: [
+            entry("loose", .loose, of: "harbor"), entry("ask", .question, of: "harbor"),
+            entry("stuck", .stuck, of: "orchard"),
+        ])
+        let lines = ["quiet", "harbor", "busy", "orchard"].map { (id: $0, hours: [Double?]([1, 2])) }
+        let paces = attention.paces(lines, working: ["busy", "harbor"])
+        #expect(paces.map(\.id) == ["orchard", "harbor", "quiet", "busy"])
+        #expect(paces.map(\.state) == [.waiting(.stuck), .waiting(.question), .resting, .working])
+        #expect(paces[0].stillFor != nil && paces[1].stillFor == nil)
+    }
+}
+
+@MainActor
+struct AttentionDeskTests {
+    @MainActor
+    private final class Server {
+        var asked: [String] = []
+        var refusal: String?
+        /// Lets the answer wait on its way.
+        var delay: Duration = .zero
+
+        func send(_ request: ThreadBoard.Request) async throws -> Data {
+            let method = request.path.split(separator: "/").last.map(String.init) ?? ""
+            asked.append(method)
+            try await Task.sleep(for: delay)
+            if let refusal { return Data(#"{"result":{"ok":false,"reason":"\#(refusal)"}}"#.utf8) }
+            return Data(#"{"result":{"ok":true,"answerId":"h1","sendsAt":1}}"#.utf8)
+        }
+    }
+
+    private let server = Server()
+    private let desk = AttentionDesk()
+    private let question = entry("q", .question)
+
+    init() {
+        let server = server
+        desk.attach { try await server.send($0) }
+        desk.receive(Attention(entries: [question, entry("r", .ready)]), asOf: .now)
+    }
+
+    @Test func takesAnAnswerBack() async {
+        #expect(await desk.answer(question.pick(["teal"]), saying: "Teal sent"))
+        #expect(desk.attention?.entries.map(\.id) == ["r"])
+        #expect(desk.undoable?.text == "Teal sent")
+        await desk.undo()
+        #expect(server.asked == ["answerQueue", "undoAnswer"])
+        #expect(desk.attention?.entries.map(\.id) == ["q", "r"])
+        #expect(desk.undoable == nil && desk.failure == nil)
+    }
+
+    @Test func takesAnAnswerBackThatIsStillOnItsWay() async throws {
+        server.delay = .milliseconds(100)
+        let answer = Task { await desk.answer(question.pick(["teal"]), saying: "Teal sent") }
+        while desk.undoable == nil { await Task.yield() }
+        await desk.undo()
+        #expect(await !answer.value)
+        #expect(server.asked == ["answerQueue", "undoAnswer"])
+        #expect(desk.attention?.entries.map(\.id) == ["q", "r"])
+    }
+
+    @Test func showsTheQuestionAgainWhenTheServerRefuses() async {
+        server.refusal = "Someone else answered."
+        #expect(await !desk.answer(question.pick(["teal"]), saying: "Teal sent"))
+        #expect(desk.attention?.entries.map(\.id) == ["q", "r"])
+        #expect(desk.failure?.reason == "Someone else answered." && desk.undoable == nil)
+    }
+
+    /// What was read before the answer arrived still has the question.
+    @Test func keepsAnAnsweredQuestionAwayFromAnOlderRead() async {
+        let before = ContinuousClock.now
+        await desk.answer(question.pick(["teal"]), saying: "Teal sent")
+        desk.receive(Attention(entries: [question]), asOf: before)
+        #expect(desk.attention?.entries.isEmpty == true)
+        desk.receive(Attention(entries: [question]), asOf: .now)
+        #expect(desk.attention?.entries.map(\.id) == ["q"], "It still waits, so it's shown")
+    }
+
+    @Test func holdsAnAnswerItselfForAnOlderServer() async {
+        let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
+        await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
+        #expect(server.asked.isEmpty)
+        await desk.undo()
+        #expect(server.asked.isEmpty && desk.attention?.entries.count == 2)
+
+        await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
+        await desk.answer(entry("r", .ready).act(.run), saying: "Starts", without: request)
+        #expect(server.asked == ["actOnCard"], "The one before can't be taken back anymore")
+        #expect(desk.undoable?.entryID == "r")
+        await desk.release()
+        #expect(server.asked.count == 2 && desk.undoable == nil)
+        #expect(desk.attention?.entries.isEmpty == true)
+    }
+}
+
+struct AttentionFallbackTests {
+    private let threads = [
+        ThreadSummary(
+            id: "harbor", projectID: "p", projectName: "P", title: "Harbor", state: .idle,
+            isUnread: false, isPinned: false, updatedAt: .now),
+        ThreadSummary(
+            id: "worker", projectID: "p", projectName: "P", title: "Cart", state: .running,
+            isUnread: false, isPinned: false, updatedAt: .now, parentID: "harbor"),
+        ThreadSummary(
+            id: "alone", projectID: "p", projectName: "P", title: "Alone", state: .needsYou,
+            isUnread: false, isPinned: false, updatedAt: .now),
+    ]
+
+    @Test func readsTheOlderListsAsOneQueue() throws {
+        let inbox = try JSONDecoder().decode(
+            DecisionInbox.self,
+            from: Data(
+                """
+                {"cards":[{"threadId":"worker","projectId":"p","title":"Cart","at":1,"summary":"S","items":[
+                  {"id":"a","kind":"question","text":"Which?","options":["Teal","Pine"],"recommended":"Pine","state":"open"},
+                  {"id":"b","kind":"next","text":"Merge it","state":"open"},
+                  {"id":"c","kind":"loose","text":"Try it","state":"done"}]}],
+                 "questions":[{"threadId":"alone","projectId":"p","title":"Alone","at":2,"interactionId":"i",
+                  "via":"resolve","questions":[{"id":"x","prompt":"When?","multiSelect":false,"allowFreeText":true,
+                   "options":[{"value":"0","label":"Now (Recommended)","description":null}]}]}],
+                 "stalled":[{"threadId":"worker","projectId":"p","title":"Cart","at":3,"excerpt":""}]}
+                """.utf8))
+        var decisions = Decisions()
+        decisions.coordinators["harbor"] = Coordinator(
+            id: "harbor", headline: nil, openQuestions: 1, openThreads: 1)
+        let attention = Attention(inbox: inbox, decisions: decisions, threads: threads)
+        #expect(attention.stops.map(\.kind) == [.stuck, .question, .question, .ready])
+        #expect(attention.stops.map(\.name) == ["Harbor", "Harbor", "Alone", "Harbor"])
+        #expect(attention.coordinators == .init(total: 1, working: 1))
+        let asked = attention.stops[2].entries[0]
+        #expect(asked.options.first?.label == "Now" && asked.recommended == "0")
+
+        let card = attention.stops[1].entries[0]
+        let answer = try #require(
+            ThreadBoard.request(for: card.pick(["Pine"]), to: card, in: inbox)?.body)
+        #expect(
+            String(decoding: answer, as: UTF8.self)
+                == #"{"action":"answer","answer":"Pine","itemId":"a","threadId":"worker"}"#)
+        let reply = try #require(
+            ThreadBoard.request(for: asked.pick(["0"]), to: asked, in: inbox)?.body)
+        #expect(String(decoding: reply, as: UTF8.self).contains(#""x":{"selected":["0"]}"#))
+    }
+
+    @Test func leadsToTheThreadWithoutThePlugin() {
+        let attention = Attention(inbox: nil, decisions: nil, threads: threads)
+        #expect(attention.entries.map(\.threadID) == ["alone"])
+        #expect(attention.entries.first?.choices.map(\.effect) == [.openThread])
+    }
+}
+
+@MainActor
+struct AppPlacesTests {
+    private let thread = ThreadReference(profileID: "s", threadID: "harbor", projectID: "p")
+
+    @Test func goesFromAThreadToItsDecisionsAndBack() {
+        let places = AppPlaces()
+        places.choose(.active)
+        places.open(thread)
+        places.showInbox(first: thread, entry: "teal")
+        #expect(places.tab == .inbox && places.inboxFirst == thread && places.thread == nil)
+        places.goBack()
+        #expect(places.tab == .active && places.thread == thread && places.inboxFirst == nil)
+    }
+
+    @Test func goesBackToTheListWhenItsTabIsChosenAgain() {
+        let places = AppPlaces()
+        places.choose(.active)
+        places.open(thread)
+        places.choose(.coordinators)
+        places.choose(.active)
+        #expect(places.thread == thread)
+        places.choose(.active)
+        #expect(places.thread == nil)
+    }
+}
