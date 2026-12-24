@@ -22,12 +22,9 @@ struct PagePane: View {
     @ToolbarContentBuilder
     private var controls: some ToolbarContent {
         PluginToolbarItems(shell: shell, placement: .topBarTrailing)
-        // Beside the camera there's room for it. In a bar on a phone it would
-        // only crowd the title, and the list has the button too.
-        if !isCompact || barsRunDownSide {
-            ToolbarItem(placement: .topBarTrailing) { ComposeButton(action: onCompose) }
-        }
-        PageControls(shell: shell)
+        // Beside the camera there's room for a new thread. In a bar on a phone it
+        // would only crowd the title, and the list has the button too.
+        PageControls(shell: shell, onCompose: !isCompact || barsRunDownSide ? onCompose : nil)
     }
 }
 

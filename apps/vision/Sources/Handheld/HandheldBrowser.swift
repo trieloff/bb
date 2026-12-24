@@ -199,12 +199,3 @@ private struct ListControls: ViewModifier {
         Binding { model.activeProfileID } set: { if let id = $0 { model.activate(id) } }
     }
 }
-
-struct ComposeButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button("New thread", systemImage: "square.and.pencil", action: action)
-            .keyboardShortcut("n", modifiers: .command)
-    }
-}

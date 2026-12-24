@@ -54,6 +54,8 @@ struct PageBar: ViewModifier {
 struct PageControls: ToolbarContent {
     @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
+    /// Nil where the button for a new thread is elsewhere.
+    var onCompose: (() -> Void)?
 
     var body: some ToolbarContent {
         ForEach(controls) { control in
@@ -69,27 +71,39 @@ struct PageControls: ToolbarContent {
 
     private enum Control: Identifiable {
         case item(PageToolbar.Item)
-        case sections, panel
+        case sections, compose, panel
 
         var id: String {
             switch self {
             case .item(let item): item.id
             case .sections: "sections"
+            case .compose: "compose"
             case .panel: "panel"
             }
         }
     }
 
+    /// What comes and goes with the page is on the left, or the others would
+    /// move as someone reaches for them.
     private var controls: [Control] {
-        // Its place is taken from the start, or the others would move as someone
-        // reaches for them.
-        if shell.phase == .connecting || shell.phase == .loading { return [.panel] }
-        guard let header = shell.toolbar.header, shell.phase == .ready else { return [] }
+        let header = shell.phase == .ready ? shell.toolbar.header : nil
         var controls: [Control] = []
-        if header.isSimple, !barsRunDownSide { controls += header.items.map(Control.item) }
-        if shell.places.hasSections { controls.append(.sections) }
-        if header.panel != nil { controls.append(.panel) }
+        if let header, header.isSimple, !barsRunDownSide {
+            controls += header.items.map(Control.item)
+        }
+        if header != nil, shell.places.hasSections { controls.append(.sections) }
+        if onCompose != nil { controls.append(.compose) }
+        if header?.panel != nil || expectsPanel { controls.append(.panel) }
         return controls
+    }
+
+    /// Whether the page will have a panel once it is all there.
+    private var expectsPanel: Bool {
+        switch shell.phase {
+        case .connecting, .loading: true
+        case .ready: shell.thread != nil || shell.path == "/"
+        default: false
+        }
     }
 
     @ViewBuilder
@@ -104,6 +118,8 @@ struct PageControls: ToolbarContent {
             .disabled(item.isDisabled)
         case .sections:
             SectionsButton(shell: shell)
+        case .compose:
+            if let onCompose { ComposeButton(action: onCompose) }
         case .panel:
             PanelButton(shell: shell)
         }
@@ -125,6 +141,15 @@ struct PageControls: ToolbarContent {
             }
         }
     #endif
+}
+
+struct ComposeButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button("New thread", systemImage: "square.and.pencil", action: action)
+            .keyboardShortcut("n", modifiers: .command)
+    }
 }
 
 /// Asks for itself what the page has to say: a bar isn't told when only what's

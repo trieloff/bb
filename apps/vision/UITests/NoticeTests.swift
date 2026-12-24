@@ -26,7 +26,8 @@ extension SmokeTests {
         let chip = app.buttons["Parent Fix the flaky checkout test"].firstMatch
         expect(chip, "The line above the box doesn't tell of it")
         chip.tap()
-        expect(app.navigationBars["Fix the flaky checkout test"].firstMatch, "It doesn't open")
+        let message = "The checkout test fails about one run in five. Find out why."
+        expect(conversation.staticTexts[message].firstMatch, "It doesn't open")
     }
 
     func testBringsBackAnArchivedThread() async throws {
