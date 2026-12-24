@@ -123,15 +123,17 @@ extension SmokeTests {
         button("thread-decision").tap()
         let card = app.collectionViews["decision-card"].firstMatch
         expect(card, "The card doesn't open", within: 5)
-        for _ in 0..<20 where !card.isHittable { usleep(200_000) }
         let done = card.switches["Done: Tell the support team"].firstMatch
-        for _ in 0..<6 where !(done.exists && done.isHittable) { card.swipeUp(velocity: .slow) }
+        for _ in 0..<8 where !(done.exists && done.isHittable) {
+            drag(card, from: CGVector(dx: 0.5, dy: 0.7), to: CGVector(dx: 0.5, dy: 0.3))
+        }
         done.tap()
         let isDone = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: done)
         wait(for: [isDone], timeout: 5)
 
         XCTAssertFalse(button("Hand back").exists, "It takes no swipe to hand something back")
-        card.staticTexts["Check the contrast of the chart labels by eye"].firstMatch.swipeLeft()
+        let row = card.staticTexts["Check the contrast of the chart labels by eye"].firstMatch
+        drag(row, from: CGVector(dx: 0.9, dy: 0.5), to: CGVector(dx: 0.2, dy: 0.5))
         expect(button("Hand back"), "A swipe doesn't offer it", within: 5)
         button("Hand back").tap()
         expect(card.staticTexts["Handed back"].firstMatch, "It isn't handed back", within: 5)
@@ -140,5 +142,11 @@ extension SmokeTests {
         expect(app.alerts["Clear this card?"].firstMatch, "It clears without asking", within: 5)
         app.alerts.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(card.exists, "It's cleared all the same")
+    }
+
+    /// For a swipe in a popover, where XCTest finds no part of an element in view.
+    private func drag(_ element: XCUIElement, from start: CGVector, to end: CGVector) {
+        element.coordinate(withNormalizedOffset: start).press(
+            forDuration: 0.05, thenDragTo: element.coordinate(withNormalizedOffset: end))
     }
 }
