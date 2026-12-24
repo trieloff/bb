@@ -1,0 +1,88 @@
+import SwiftUI
+
+/// The title over a tab's list, or in its place what was done, for as long as it
+/// can be taken back.
+struct ListBar: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
+    let shell: WebShell
+    let tab: AppTab
+
+    func body(content: Content) -> some View {
+        let said = barsRunDownSide ? nil : Said(model.board)
+        content
+            .navigationTitle(said == nil ? tab.title : "")
+            #if os(iOS)
+                .toolbarTitleDisplayMode(.inlineLarge)
+            #endif
+            .toolbar {
+                if let said {
+                    ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }
+                }
+            }
+    }
+}
+
+/// What a window offers wherever one is in it: the person's own things, talking
+/// to bb and a new thread. On Apple Vision Pro they're in an ornament.
+struct ListControls: ViewModifier {
+    let shell: WebShell
+    let tab: AppTab
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            #if os(visionOS)
+                RoomControls(shell: shell)
+            #else
+                ToolbarItem(placement: .topBarTrailing) { PersonMenu(shell: shell) }
+                    .runningDownSide()
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                PluginToolbarItems(shell: shell, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) { NewThreadButton() }
+                    .runningDownSide()
+            #endif
+        }
+    }
+}
+
+struct NewThreadButton: View {
+    @Environment(AppPlaces.self) private var places
+
+    var body: some View {
+        Button("New thread", systemImage: "square.and.pencil") { places.page = "/" }
+            .keyboardShortcut("n", modifiers: .command)
+    }
+}
+
+/// The person's own things: bb's other pages, its servers and how it looks.
+struct PersonMenu: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    let shell: WebShell
+
+    var body: some View {
+        Menu("Servers and settings", systemImage: "person.crop.circle") {
+            PlaceMenuItems(places: shell.places) { places.page = $0 }
+            Section {
+                if model.profiles.count > 1 {
+                    Picker("Server", systemImage: "server.rack", selection: server) {
+                        ForEach(model.profiles) { Text($0.label).tag(Optional($0.id)) }
+                    }
+                    .pickerStyle(.menu)
+                }
+                Button("Manage servers…", systemImage: "slider.horizontal.3") {
+                    model.isShowingServers = true
+                }
+            }
+            Section {
+                AppearanceMenuItems()
+                ReloadButton(shell: shell)
+            }
+        }
+        .accessibilityIdentifier("person")
+    }
+
+    private var server: Binding<String?> {
+        Binding { model.activeProfileID } set: { if let id = $0 { model.activate(id) } }
+    }
+}

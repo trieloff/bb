@@ -269,6 +269,10 @@ const server = http.createServer(async (request, response) => {
     answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
     return;
   }
+  if (isApp && rpc) {
+    answer(response, { code: "not_found", message: "No such method" }, 404);
+    return;
+  }
   if (isApp && path === "/api/v1/plugins/decisions/settings") {
     answer(response, shelfSettings);
     return;

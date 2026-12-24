@@ -23,7 +23,6 @@ final class WebShell: NSObject {
             if !isShowingCard { threadWithCard = nil }
         }
     }
-    private(set) var canGoBack = false
 
     /// The theme chosen in bb's settings, or nil while it follows the system.
     private(set) var theme: ColorScheme?
@@ -69,6 +68,9 @@ final class WebShell: NSObject {
     /// Whether the server's web app has bb's larger touch targets. Without
     /// them the whole page is enlarged instead.
     @ObservationIgnored private var hasLargeTargets = true
+    /// The path the page was just sent away from, and until when it may still
+    /// report it.
+    @ObservationIgnored private var left: (path: String, until: ContinuousClock.Instant)?
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
@@ -127,13 +129,6 @@ final class WebShell: NSObject {
         }
         webView.configuration.userContentController.addScriptMessageHandler(
             PictureRelay(), contentWorld: .page, name: PictureRelay.name)
-        observations.append(
-            webView.observe(\.canGoBack) { [weak self] _, _ in
-                Task { @MainActor in
-                    guard let self else { return }
-                    self.canGoBack = self.webView.canGoBack
-                }
-            })
         #if !os(visionOS)
             observations.append(
                 webView.observe(\.underPageBackgroundColor) { [weak self] _, _ in
@@ -303,6 +298,7 @@ final class WebShell: NSObject {
         guard ServerAddress.isAppPath(path) else { return }
         guard path != self.path || phase != .ready else { return }
         if phase == .ready, pageNavigates {
+            left = (self.path, .now + .seconds(3))
             self.path = path
             send(["type": "navigate", "path": path])
         } else if phase == .connecting {
@@ -325,8 +321,6 @@ final class WebShell: NSObject {
 
     /// The page's address, to share.
     var link: URL? { ServerAddress.pageURL(server: profile.serverURL, path: path) }
-
-    func goBack() { webView.goBack() }
 
     /// The window came back to the front.
     func resume() async {
@@ -561,6 +555,8 @@ final class WebShell: NSObject {
             conversation.introduce()
             Task { await readLargeTargets() }
         case .title(_, let path):
+            if let left, left.path == path, left.until > .now { break }
+            left = nil
             self.path = path
         case .capabilities(let capabilities):
             pageNavigates = capabilities.contains("navigate")

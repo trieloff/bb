@@ -84,8 +84,11 @@ final class SmokeTests: XCTestCase {
 
     private func showTopOfList() {
         guard !isListAtTop else { return }
-        let first = threads.cells.staticTexts["decisions"].firstMatch
-        for _ in 0..<8 where !(first.exists && first.isHittable) {
+        var last = CGFloat.nan
+        for _ in 0..<8 {
+            let top = threads.cells.firstMatch.frame.minY
+            if top == last { break }
+            last = top
             scroll(threads.firstMatch, down: false)
         }
         isListAtTop = true
@@ -131,7 +134,7 @@ final class SmokeTests: XCTestCase {
     /// goes, only to come back a moment later and move everything twice.
     private func settle() { sleep(2) }
 
-    var threadActions: XCUIElement { app.buttons["Thread actions"].firstMatch }
+    var threadActions: XCUIElement { app.buttons["thread-actions"].firstMatch }
 
     /// Whether a thread is open, by what only the bar of one has.
     func expectThread(_ title: String, _ message: String) {
@@ -142,23 +145,26 @@ final class SmokeTests: XCTestCase {
         #endif
     }
 
-    /// The buttons at the end of the bar. On visionOS XCTest doesn't find the
-    /// last ones of any bar, so there it takes them by their place.
-    enum BarButton: String {
-        case actions = "Thread actions"
-        case panel = "right panel"
-    }
+    /// What there is about a thread besides its messages.
+    enum BarButton { case actions, panel }
 
     func tap(_ button: BarButton) {
-        #if os(visionOS)
-            let bar = app.navigationBars.element(boundBy: 1)
-            let place = bar.frame.width / 2 - (button == .actions ? 46 : 106)
-            center(bar).withOffset(CGVector(dx: place, dy: 0)).tap()
-        #else
-            app.buttons.matching(
-                NSPredicate(format: "label ENDSWITH %@", button.rawValue)
-            ).firstMatch.tap()
-        #endif
+        switch button {
+        case .actions: threadActions.tap()
+        case .panel:
+            let panel = app.buttons.matching(
+                NSPredicate(format: "label ENDSWITH 'right panel'")
+            ).firstMatch
+            if !panel.exists { openDetails() }
+            expect(panel, "The details don't lead to the page's panel", within: 5)
+            panel.tap()
+        }
+    }
+
+    func openDetails() {
+        let button = app.buttons["details"].firstMatch
+        expect(button, "The thread has no button for its details", within: 5)
+        button.tap()
     }
 
     /// A row of the system's own menu, never one drawn by the page.
@@ -166,7 +172,7 @@ final class SmokeTests: XCTestCase {
         app.collectionViews.buttons[title].firstMatch
     }
 
-    private func choose(_ item: String, for title: String, movingIt isMoving: Bool = false) {
+    func choose(_ item: String, for title: String, movingIt isMoving: Bool = false) {
         let row = listed(title)
         if row.place == nil { row.rest() }
         let place = row.place
@@ -408,9 +414,9 @@ final class SmokeTests: XCTestCase {
     func testOpensTheSettingsOfBB() throws {
         try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
-        let more = app.buttons["More"].firstMatch
-        expect(more, "The list has no menu")
-        more.tap()
+        let person = app.buttons["person"].firstMatch
+        expect(person, "The list has no menu")
+        person.tap()
         expect(menuItem("Plugins"), "The page's places are missing", within: 5)
         chooseMenuItem("Settings")
         let setting = app.webViews.staticTexts["Navigate to threads on creation"].firstMatch
