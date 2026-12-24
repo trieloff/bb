@@ -166,7 +166,7 @@ extension SmokeTests {
         XCTAssertTrue(until { mode.value as? String == other }, "It stays \(mode.value ?? "")")
         app.buttons["send-message"].firstMatch.tap()
         XCTAssertTrue(until(within: 10) { messageBox.value as? String == "" }, "It stays")
-        let sent = (other == "Steer" ? #""sent""# : #""queued""#) + #":"Use the smaller index""#
+        let sent = #""sent":"Use the smaller index","mode":"\#(other.lowercased())-if-active""#
         XCTAssertTrue(try until { try heard().contains(sent) }, "It went out another way")
 
         // Only for the one message.
@@ -190,7 +190,13 @@ extension SmokeTests {
 
     /// With a tap beside it.
     private func leavePanel() {
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        #if os(visionOS)
+            // What's in the room has places in its window only, told from the middle.
+            app.windows.firstMatch
+                .coordinate(withNormalizedOffset: CGVector(dx: 0, dy: -0.38)).tap()
+        #else
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        #endif
         XCTAssertTrue(row("Permission mode").goes(), "The panel stays open")
     }
 
