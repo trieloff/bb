@@ -38,6 +38,9 @@ iPhone and iPad. Both share the rest.
 - **Work under way**: the agent's to-do list, its workflows, what it runs in the
   background and the threads it started are in a line above the message box. Touch
   one for the details, to stop a command or to go to a thread.
+- **Thread context**: a thread's changes, pull requests, related threads and what
+  plugins add to them are in a card beside the messages, or open from the bar
+  where there's no room for one. As in the web app, phones don't have it.
 - **Project, machine, permissions and context**: what the page has in the line
   under its message box is under the app's. The ring tells how full the agent's
   context is, and opens to tell what of.
@@ -259,8 +262,8 @@ hides its messages and says where they would be, by `data-thread-window`,
 `Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
 app's messages are behind the page, which lets touches on them through. On Apple
 Vision Pro they are in front, and go behind the page while something of its own
-covers them, such as a dialog. They keep clear of the strip the page's "Thread
-context" card takes. A thread the app can't load, and one beside another in the
+covers them, such as a dialog. They keep clear of the strip the "Thread context"
+card takes. A thread the app can't load, and one beside another in the
 page, stay the page's.
 
 `Sources/Conversation/Pending.swift` has what a thread waits with: what its
@@ -315,6 +318,13 @@ page when they don't recognise it. When the web app changes, look here first.
   height: it only makes the rows it has room for.
   `Sources/Composer/SuggestionList.swift` shows them, above the box or below it
   as the page would. One with fields or a dialog in it stays the page's.
+- `Resources/context.js` reads the "Thread context" card by
+  `data-thread-context-card`, row by row, and keeps its place beside the messages
+  free. `Sources/Shell/PageContext.swift` and `Sources/Views/ThreadContext.swift`
+  are the app's half. A section with something in it that isn't a row, such as a
+  plugin's own drawing, leaves the whole card to the page.
+- The page for a new thread also lists recent ones. They are in the app's list
+  already, so `composer.js` hides them there.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.

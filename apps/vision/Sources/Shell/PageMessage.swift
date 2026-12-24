@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What page.js, places.js, toolbar.js, composer.js and conversation.js report
-/// from a page.
+/// What page.js, places.js, toolbar.js, composer.js, conversation.js and
+/// context.js report from a page.
 enum PageMessage: Equatable {
     case sidebar
     case items([PageToolbar.Item])
@@ -13,6 +13,7 @@ enum PageMessage: Equatable {
     case composer(PageComposer.State?)
     case draft(PageComposer.Draft)
     case conversation(PageConversation.State?)
+    case context(PageContext.State?)
     /// The theme chosen in bb's settings; nil follows the system.
     case theme(ColorScheme?)
     /// What the Decisions plugin shows of the thread's card changed.
@@ -57,6 +58,8 @@ enum PageMessage: Equatable {
         case "conversation":
             self = .conversation(
                 Self.decode(PageConversation.State.self, message["conversation"]))
+        case "context":
+            self = .context(Self.decode(PageContext.State.self, message["context"]))
         case "theme":
             switch message["theme"] as? String {
             case "dark": self = .theme(.dark)

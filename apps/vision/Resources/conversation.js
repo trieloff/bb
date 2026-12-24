@@ -249,6 +249,7 @@ function installConversation(isWanted) {
     attributeFilter: [
       "class",
       "data-bb-vision-asks",
+      "data-bb-vision-empty",
       "data-state",
       "hidden",
       "open",

@@ -247,6 +247,10 @@ final class SmokeTests: XCTestCase {
 
         tap(.actions)
         expect(menuItem("Copy link"), "The page's menu didn't become a system menu", within: 5)
+        #if os(iOS)
+            XCTAssertGreaterThan(
+                menuItem("Copy link").frame.maxX, app.frame.midX, "It isn't at its button")
+        #endif
         menuItem("Copy link").tap()
         XCTAssertTrue(menuItem("Copy link").waitForNonExistence(timeout: 5))
 

@@ -46,11 +46,13 @@ struct ShellSurface: View {
             page
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
+            if shell.phase == .ready { ThreadContextLayer(shell: shell).zIndex(2) }
             status
         }
         .background { ThreadDecisionPlace(shell: shell) }
         .background { WorkPlace(shell: shell) }
         .background { ChoicesPlace(shell: shell) }
+        .background { ThreadContextPlace(shell: shell) }
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
         .task { await model.board.watchInbox() }

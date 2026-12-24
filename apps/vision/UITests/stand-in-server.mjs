@@ -40,6 +40,8 @@ const commands = [
   submitOnSelect: false,
   ...command,
 }));
+const PARENT = "thr_demo00000002";
+const CHILD = "thr_demo00000003";
 const PAIRING_CODE = "ABCD-1234";
 const CREDENTIAL = "device-secret";
 const SESSION = "bbs=signed-in";
@@ -201,6 +203,14 @@ const server = http.createServer(async (request, response) => {
   }
   if (isApp && path === "/api/v1/threads") {
     answer(response, archivedThreads());
+    return;
+  }
+  if (path === "/api/v1/threads") {
+    forward(request, response, (threads) =>
+      threads.map((child) =>
+        child.id === CHILD ? { ...child, parentThreadId: PARENT } : child,
+      ),
+    );
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {

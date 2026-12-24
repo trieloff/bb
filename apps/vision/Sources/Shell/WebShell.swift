@@ -30,6 +30,8 @@ final class WebShell: NSObject {
     let places = PagePlaces()
     /// The box the page has for writing.
     let composer = PageComposer()
+    /// What the page knows about a thread beside its messages.
+    let context = PageContext()
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
     /// Whether the person looks at the thread's card.
@@ -141,6 +143,12 @@ final class WebShell: NSObject {
             guard let self else { return nil }
             return Conversation(threadID: id, projectID: thread?.projectID, session: self.session)
         }
+        context.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionContext", function, arguments)
+        }
+        context.onOpenMenu = { [weak self] frame in
+            self?.menus.expect(from: .init(frame: frame, additions: []))
+        }
         composer.onHandOver = { [weak self] in
             // Only once the web view has the keyboard does WebKit take note of
             // where in the page it goes.
@@ -237,6 +245,7 @@ final class WebShell: NSObject {
         places.leave()
         composer.clear()
         conversation.clear()
+        context.clear()
         webView.load(URLRequest(url: url))
     }
 
@@ -316,7 +325,7 @@ final class WebShell: NSObject {
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let places = Self.source("places"), let conversation = Self.source("conversation"),
-            let composer = Self.source("composer"),
+            let composer = Self.source("composer"), let context = Self.source("context"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -327,7 +336,7 @@ final class WebShell: NSObject {
             places + "\ninstallPlaces();",
             conversation
                 + "\ninstallConversation(\(self.conversation.isWanted));",
-            composer + "\ninstallComposer();",
+            composer + "\ninstallComposer();", context + "\ninstallContext();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")
@@ -417,6 +426,7 @@ final class WebShell: NSObject {
     /// `frame` is where the button is in the window, for a menu to open from.
     func pressHeader(_ item: PageToolbar.Item, at frame: CGRect) {
         menus.expect(from: .init(frame: frame, additions: []))
+        context.button = frame
         tellToolbar("pressHeader", [item.id])
     }
 
@@ -469,6 +479,7 @@ final class WebShell: NSObject {
             case .draft(let draft): composer.receive(draft)
             case .conversation(let state):
                 conversation.receive(state, scale: webView.scrollView.zoomScale)
+            case .context(let state): context.receive(state)
             case .card:
                 guard profile.id == model.activeProfileID else { break }
                 Task { await model.board.refreshInbox() }

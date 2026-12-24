@@ -69,13 +69,13 @@ struct PageControls: ToolbarContent {
 
     private enum Control: Identifiable {
         case item(PageToolbar.Item)
-        case sections, panel(isOpen: Bool), comingPanel
+        case sections, panel
 
         var id: String {
             switch self {
             case .item(let item): item.id
             case .sections: "sections"
-            case .panel, .comingPanel: "panel"
+            case .panel: "panel"
             }
         }
     }
@@ -83,12 +83,12 @@ struct PageControls: ToolbarContent {
     private var controls: [Control] {
         // Its place is taken from the start, or the others would move as someone
         // reaches for them.
-        if shell.phase == .connecting || shell.phase == .loading { return [.comingPanel] }
+        if shell.phase == .connecting || shell.phase == .loading { return [.panel] }
         guard let header = shell.toolbar.header, shell.phase == .ready else { return [] }
         var controls: [Control] = []
         if header.isSimple, !barsRunDownSide { controls += header.items.map(Control.item) }
         if shell.places.hasSections { controls.append(.sections) }
-        if let panel = header.panel { controls.append(.panel(isOpen: panel.isOpen)) }
+        if header.panel != nil { controls.append(.panel) }
         return controls
     }
 
@@ -96,18 +96,16 @@ struct PageControls: ToolbarContent {
     private func view(_ control: Control) -> some View {
         switch control {
         case .item(let item):
-            AnchoredButton(title: item.title, symbol: item.image, isTitled: item.hasLabel) {
+            AnchoredButton(
+                shell: shell, title: item.title, symbol: item.image, isTitled: item.hasLabel
+            ) {
                 shell.pressHeader(item, at: $0)
             }
             .disabled(item.isDisabled)
         case .sections:
             SectionsButton(shell: shell)
-        case .panel(let isOpen):
-            Button(
-                isOpen ? "Hide right panel" : "Show right panel",
-                systemImage: "sidebar.trailing", action: shell.togglePanel)
-        case .comingPanel:
-            Button("Right panel", systemImage: "sidebar.trailing") {}.disabled(true)
+        case .panel:
+            PanelButton(shell: shell)
         }
     }
 
@@ -129,9 +127,28 @@ struct PageControls: ToolbarContent {
     #endif
 }
 
+/// Asks for itself what the page has to say: a bar isn't told when only what's
+/// in an item changes.
+private struct PanelButton: View {
+    let shell: WebShell
+
+    private var isOpen: Bool? {
+        shell.phase == .ready ? shell.toolbar.header?.panel?.isOpen : nil
+    }
+
+    var body: some View {
+        Button(
+            isOpen.map { $0 ? "Hide right panel" : "Show right panel" } ?? "Right panel",
+            systemImage: "sidebar.trailing", action: shell.togglePanel
+        )
+        .disabled(isOpen == nil)
+    }
+}
+
 /// A button that tells where in the window it is, for the page's menu to open
 /// from it.
 private struct AnchoredButton: View {
+    let shell: WebShell
     let title: String
     let symbol: String
     var isTitled = false
@@ -140,7 +157,7 @@ private struct AnchoredButton: View {
 
     var body: some View {
         Button {
-            action(frame)
+            action(shell.webView.window?.frameOfBarButton(titled: title) ?? frame)
         } label: {
             Group {
                 if isTitled {
@@ -154,6 +171,23 @@ private struct AnchoredButton: View {
     }
 }
 
+extension UIWindow {
+    /// Where the button of that title in a navigation bar is. SwiftUI only knows
+    /// where in the bar's item it is.
+    fileprivate func frameOfBarButton(titled title: String) -> CGRect? {
+        var views: [UIView] = [self]
+        while let view = views.popLast() {
+            views += view.subviews
+            guard let bar = view as? UINavigationBar, let shown = bar.topItem else { continue }
+            let buttons = shown.trailingItemGroups.flatMap(\.barButtonItems)
+            if let frame = buttons.first(where: { $0.title == title })?.frame(in: self) {
+                return frame
+            }
+        }
+        return nil
+    }
+}
+
 /// bb's menu for the thread, with the app's own items below, so that a bar
 /// doesn't have one of each.
 private struct ThreadMenuButton: View {
@@ -162,7 +196,7 @@ private struct ThreadMenuButton: View {
     let shell: WebShell
 
     var body: some View {
-        AnchoredButton(title: "Thread actions", symbol: "ellipsis") { frame in
+        AnchoredButton(shell: shell, title: "Thread actions", symbol: "ellipsis") { frame in
             shell.openThreadMenu(at: frame, adding: additions(frame))
         }
     }

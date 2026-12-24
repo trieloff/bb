@@ -44,7 +44,7 @@ struct ConversationLayer: View {
 
     /// On iPhone and iPad the page runs under the bars, and says how far below
     /// them it starts.
-    private static func inset(_ proxy: GeometryProxy) -> Double {
+    static func inset(_ proxy: GeometryProxy) -> Double {
         isOnTop ? 0 : proxy.safeAreaInsets.top
     }
 

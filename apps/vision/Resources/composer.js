@@ -40,6 +40,8 @@ function installComposer() {
   var FOOTER = "[data-follow-up-composer-footer], [data-new-thread-footer]";
   var UNDER = "data-bb-vision-footer";
   var SUGGESTIONS = "data-bb-vision-suggestions";
+  var HOME = '[data-testid="root-compose-compact-home"]';
+  var RECENT = "[data-root-compose-mobile-recents]";
   var CLOSE = "Close suggestions";
   var STRANGE =
     "input, textarea, select, iframe, [contenteditable=true]," +
@@ -1168,6 +1170,12 @@ function installComposer() {
     NATIVE +
     "])) " +
     WORK_CARDS +
+    " { display: none !important; } " +
+    HOME +
+    ":has([" +
+    NATIVE +
+    "]) " +
+    RECENT +
     " { display: none !important; } [" +
     SUGGESTIONS +
     "] { position: fixed !important; inset: 0 auto auto 0 !important;" +
