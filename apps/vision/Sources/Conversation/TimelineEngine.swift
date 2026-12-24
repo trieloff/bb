@@ -115,6 +115,12 @@ actor TimelineEngine {
         return try JSONDecoder().decode([ThreadAsk].self, from: Data(asks.utf8))
     }
 
+    /// What a thread does right now, from the end of its timeline.
+    func step(_ json: String) throws -> String? {
+        let step = try call("describeStep", json, on: code)
+        return step.isString ? step.toString() : nil
+    }
+
     /// The messages still to be sent, from the server's list.
     func queue(_ json: String, status: String) throws -> [QueuedMessage] {
         let queue = try call("describeQueue", json, status, on: code).toString() ?? ""

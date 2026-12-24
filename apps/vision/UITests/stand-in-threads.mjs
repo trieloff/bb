@@ -88,6 +88,10 @@ const change = (id, fields) => {
   return [{ ok: true }];
 };
 
+export const changesOf = (id) => changes.get(id);
+
+const levels = new Map();
+const sent = [];
 const snoozes = new Map();
 const steps = new Map();
 const expanded = new Set();
@@ -96,8 +100,9 @@ const coordinating = new Map();
 let model;
 
 export function restoreThreads() {
-  for (const kept of [changes, snoozes, steps, expanded, coordinating])
+  for (const kept of [changes, levels, snoozes, steps, expanded, coordinating])
     kept.clear();
+  sent.length = 0;
   for (const { id, snoozedFor } of others) {
     if (snoozedFor)
       snoozes.set(id, {
@@ -249,6 +254,22 @@ export const shelfAnswers = {
   },
 };
 
+export const sentMessages = () => sent;
+
+export const notificationAnswers = {
+  "threadNotifications.keyed": ({ keys }) =>
+    Object.fromEntries(
+      keys.map((key) => [
+        key,
+        { own: levels.get(key) ?? "inherit", ancestorCap: null },
+      ]),
+    ),
+  "threadNotifications.set"({ threadId, level }) {
+    levels.set(threadId, level);
+    return { own: level, ancestorCap: null };
+  },
+};
+
 const familyOf = (id) => [
   id,
   ...children.filter(({ parent }) => parent === id).map((child) => child.id),
@@ -274,7 +295,11 @@ export const threadRoutes = {
     return [{ ok: true, archivedThreadIds }];
   },
   "POST unarchive": (id) => change(id, { archivedAt: null }),
-  "PATCH ": (id, body) => change(id, { title: body.title }),
+  "PATCH ": (id, body) => change(id, body),
+  "POST send": (id, { input, mode }) => {
+    sent.push({ thread: id, text: input[0].text, mode });
+    return [{ ok: true }];
+  },
   "DELETE ": (id, body) =>
     body.childThreadsConfirmed === true
       ? change(id, { isDeleted: true })

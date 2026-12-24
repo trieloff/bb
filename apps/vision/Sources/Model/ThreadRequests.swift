@@ -6,6 +6,9 @@ extension ThreadBoard {
     enum Action: Equatable, Sendable {
         case markRead, markUnread, pin, unpin, regenerateTitle, archive, unarchive
         case rename(String)
+        /// Under another thread, or under none.
+        case move(under: String?)
+        case send(String)
         case delete
         // The rest needs the Decisions plugin.
         case snooze(until: Date)
@@ -17,8 +20,8 @@ extension ThreadBoard {
         /// Whether the plugin has to be asked where the thread belongs now.
         var movesThread: Bool {
             switch self {
-            case .markRead, .markUnread, .pin, .unpin, .regenerateTitle, .rename: false
-            case .archive, .unarchive, .delete, .snooze, .quickSnooze, .wake, .setCoordinator: true
+            case .markRead, .markUnread, .pin, .unpin, .regenerateTitle, .rename, .send: false
+            case .move, .archive, .unarchive, .delete, .snooze, .quickSnooze, .wake, .setCoordinator: true
             }
         }
     }
@@ -33,6 +36,16 @@ extension ThreadBoard {
         let path: String
         var query: [URLQueryItem] = []
         var body: Data?
+    }
+
+    private struct Message: Encodable {
+        struct Part: Encodable {
+            var type = "text"
+            let text: String
+            var mentions: [String] = []
+        }
+        let input: [Part]
+        let mode: String
     }
 
     private struct SnoozeInput: Encodable {
@@ -68,6 +81,16 @@ extension ThreadBoard {
         case .unarchive: Request(method: "POST", path: "\(thread)/unarchive")
         case .rename(let title):
             Request(method: "PATCH", path: thread, body: try? JSONEncoder().encode(["title": title]))
+        case .move(let parentID):
+            Request(
+                method: "PATCH", path: thread,
+                body: try? JSONEncoder().encode(["parentThreadId": parentID]))
+        case .send(let text):
+            // One at work gets it once it's done.
+            Request(
+                method: "POST", path: "\(thread)/send",
+                body: try? JSONEncoder().encode(
+                    Message(input: [.init(text: text)], mode: "queue-if-active")))
         case .delete:
             // The person confirmed the children too: the dialog counted them.
             Request(

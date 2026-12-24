@@ -41,77 +41,122 @@ struct ListFolds: RawRepresentable, Equatable {
     var rawValue: String { changed.sorted().joined(separator: "\n") }
 }
 
-/// A thread as Mail lists a message: what it's called and when it last had
-/// news, and below, quieter, what else there is to know.
+/// A thread as Mail lists a message: what it's called and when it last had news,
+/// and below, quieter, what else there is to know. Everything a row says comes
+/// from bb; what waits for the person is said by the sign of the Inbox.
 struct ThreadRow: View {
+    enum Style: Equatable {
+        /// Whom it works for.
+        case plain
+        /// What it does right now, and for how long.
+        case working
+        /// How its answer begins.
+        case unread
+    }
+
     @Environment(AppModel.self) private var model
     let row: ThreadListRow
-    let showsProject: Bool
+    var style = Style.plain
+    /// Whom it works for: a coordinator, or else a project.
+    var place: String?
+    /// What it waits for.
+    var sign: Attention.Entry.Kind?
+    /// Instead of the thread's own, for one with the words searched for.
+    var title: AttributedString?
     let onFold: () -> Void
 
-    @ScaledMetric(relativeTo: .body) private var indent = 20.0
+    @ScaledMetric(relativeTo: .body) private var indent = 12.0
 
     private var thread: ThreadSummary { row.family.thread }
 
+    /// In an open family each thread speaks for itself.
+    private var shown: Style {
+        switch style {
+        case .working where row.isOpen ? thread.state == .running : row.family.isWorking: .working
+        case .unread where row.isUnread: .unread
+        default: .plain
+        }
+    }
+
+    /// The one of the family the row tells of.
+    private var subject: ThreadSummary {
+        guard !row.isOpen else { return thread }
+        return switch shown {
+        case .plain: thread
+        case .working: row.family.worker
+        case .unread: row.family.speaker
+        }
+    }
+
     var body: some View {
-        let coordinator = model.board.decisions?.coordinators[thread.id]
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    title
-                    if let coordinator {
-                        Text(coordinator.headline ?? "No status yet")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    } else {
-                        caption
-                    }
-                }
-                if !row.family.members.isEmpty {
-                    FoldButton(count: row.family.members.count, isOpen: row.isOpen, action: onFold)
-                }
-            }
-            if let coordinator { CoordinatorFigures(coordinator: coordinator) }
-        }
-        .padding(.leading, Double(min(row.depth, 3)) * indent)
+        content
+            .padding(.vertical, 2)
+            .frame(minHeight: RowSize.least, alignment: .center)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(thread.title)
+            .accessibilityValue(spoken)
+            .overlay(alignment: shown == .plain ? .trailing : .bottomTrailing) { fold }
+            // More would leave no room for the words.
+            .padding(.leading, Double(min(row.depth, 2)) * indent)
+            .task(id: task) { await follow() }
     }
 
-    private var title: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            // Only what's up to the person has a sign.
-            if row.state == .needsYou || row.state == .failed { StateBadge(state: row.state) }
-            Text(thread.title)
-                .fontWeight(row.isUnread ? .semibold : .regular)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            date
-        }
-    }
-
-    // MARK: - When
-
-    /// Nothing for a thread that runs: its last news is from before.
     @ViewBuilder
-    private var date: some View {
-        let now = model.board.time
-        if row.family.shelf == .snoozed, let wakesAt {
-            HStack(spacing: 3) {
-                Image(systemName: "alarm").imageScale(.small)
-                Text(wakesAt.countdown(from: now))
+    private var content: some View {
+        if shown == .plain {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    heading
+                    line
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if hasFold { foldRoom }
             }
-            .modifier(DateStyle())
-            .accessibilityElement()
-            .accessibilityLabel("Wakes \(wakesAt.wakeTime(from: now))")
-        } else if row.state != .running {
-            Text((thread.archivedAt ?? thread.attentionAt).age(at: now))
-                .modifier(DateStyle())
+        } else {
+            VStack(alignment: .leading, spacing: 2) {
+                heading
+                words
+                HStack(spacing: 10) {
+                    line.frame(maxWidth: .infinity, alignment: .leading)
+                    if hasFold { foldRoom }
+                }
+            }
         }
     }
 
-    private struct DateStyle: ViewModifier {
-        func body(content: Content) -> some View {
-            content
+    // MARK: - What it's called and when
+
+    private var heading: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                name.lineLimit(1)
+                Spacer(minLength: 0)
+                time
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                name.lineLimit(2)
+                Spacer(minLength: 0)
+                time
+            }
+        }
+    }
+
+    private var name: some View {
+        let words = Text(title ?? AttributedString(thread.title))
+        // The sign stays with the last word.
+        return (sign.map { Text("\(words)\u{00A0}\(text(of: $0))") } ?? words)
+            .fontWeight(shown == .plain && !row.isUnread ? .regular : .semibold)
+    }
+
+    private func text(of sign: Attention.Entry.Kind) -> Text {
+        Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)
+    }
+
+    @ViewBuilder
+    private var time: some View {
+        if let timeText {
+            Text(timeText)
                 .font(.subheadline)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
@@ -119,59 +164,205 @@ struct ThreadRow: View {
         }
     }
 
-    private var wakesAt: Date? { model.board.decisions?.snoozes[thread.id]?.until }
+    private var timeText: String? {
+        let now = model.board.time
+        if shown == .working { return subject.since.span(until: max(now, .now)) }
+        // Its last news is from before it began to work.
+        if row.state == .running { return nil }
+        return (subject.archivedAt ?? subject.attentionAt).moment(from: now).capitalizedFirst
+    }
 
     // MARK: - What else
 
     @ViewBuilder
-    private var caption: some View {
-        let pulls = model.board.pullRequests(of: thread)
-        let text = captionText
-        if !text.isEmpty || !pulls.isEmpty {
-            HStack(spacing: 8) {
-                if !text.isEmpty {
-                    Text(text)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-                ForEach(pulls) { pull in
-                    PullRequestBadge(pull: pull, showsStatus: pulls.count == 1).layoutPriority(1)
-                }
+    private var words: some View {
+        switch shown {
+        case .plain: EmptyView()
+        case .working:
+            Text(step).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+        case .unread:
+            let answer = model.board.news.answer(of: subject)
+            // Room for it, so that nothing jumps when it comes.
+            if answer != "" {
+                Text(answer ?? " ")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: answer == nil)
             }
         }
     }
 
-    /// The shelves of the plugin say how a thread stands already.
-    private var captionText: String {
-        let state =
-            model.board.decisions == nil && thread.state != .idle ? thread.state.label : nil
-        return [state, showsProject ? thread.projectName : nil]
-            .compactMap { $0 }.joined(separator: " · ")
+    /// Of a family, which of its threads works.
+    private var step: String {
+        if subject.id != thread.id { return subject.title }
+        return model.board.news.steps[subject.id] ?? "Working"
+    }
+
+    private var pulls: [PullRequest] { model.board.pullRequests(of: thread) }
+
+    @ViewBuilder
+    private var line: some View {
+        let pulls = pulls
+        if placeText != nil || !pulls.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { lineParts(pulls, showsStatus: pulls.count == 1) }
+                HStack(spacing: 8) { lineParts(pulls, showsStatus: false) }
+                VStack(alignment: .leading, spacing: 2) { lineParts(pulls, showsStatus: false) }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func lineParts(_ pulls: [PullRequest], showsStatus: Bool) -> some View {
+        if let placeText {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                if let symbol = placeSymbol {
+                    Image(systemName: symbol).imageScale(.small)
+                }
+                Text(placeText).lineLimit(1)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        ForEach(pulls) { PullRequestBadge(pull: $0, showsStatus: showsStatus) }
+    }
+
+    private var placeText: String? {
+        [state, place, wakes].compactMap { $0 }.joined(separator: ", ").nonEmpty
+    }
+
+    /// What neither the time nor a sign says.
+    private var state: String? {
+        guard sign == nil, shown != .working else { return nil }
+        return switch row.state {
+        case .needsYou, .failed: row.state.label
+        case .running: "Working"
+        case .unread, .idle: nil
+        }
+    }
+
+    private var wakes: String? {
+        guard row.family.shelf == .snoozed,
+            let until = model.board.decisions?.snoozes[thread.id]?.until
+        else { return nil }
+        return "until \(until.wakeTime(from: model.board.time))"
+    }
+
+    private var placeSymbol: String? {
+        if wakes != nil { return "clock" }
+        return model.board.decisions?.coordinators[thread.id] == nil
+            ? nil : AppTab.coordinators.symbol
+    }
+
+    // MARK: - Its family
+
+    private var hasFold: Bool { !row.family.members.isEmpty }
+
+    private var foldLabel: FoldLabel {
+        FoldLabel(count: row.family.count, isOpen: row.isOpen, saysMore: shown != .plain)
+    }
+
+    /// Keeps the button's place in the line; it's above it, larger than it looks.
+    private var foldRoom: some View { foldLabel.hidden() }
+
+    @ViewBuilder
+    private var fold: some View {
+        if hasFold {
+            FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) { foldLabel }
+                .alignmentGuide(.bottom) { $0[.bottom] - FoldButton<FoldLabel>.reach }
+        }
+    }
+
+    // MARK: - For who can't see it
+
+    private var spoken: String {
+        let answer = shown == .unread ? model.board.news.answer(of: subject) : nil
+        return [
+            sign?.spoken, row.isUnread ? "Unread" : nil,
+            shown == .working ? "Working, \(step)" : nil, answer?.nonEmpty, placeText, timeText,
+        ].compactMap { $0 }.joined(separator: ", ")
+            + pulls.map { ", \($0.spoken)" }.joined()
+    }
+
+    // MARK: - What the list doesn't have
+
+    private struct Following: Equatable {
+        let style: Style
+        let id: String
+        let date: Date
+    }
+
+    private var task: Following {
+        Following(
+            style: shown, id: subject.id, date: shown == .unread ? subject.attentionAt : .distantPast)
+    }
+
+    private func follow() async {
+        switch shown {
+        case .plain: break
+        case .working:
+            if subject.id == thread.id { await model.board.news.followStep(of: subject.id) }
+        case .unread: await model.board.news.readAnswer(of: subject)
+        }
     }
 }
 
-/// Shows or folds the threads a thread started, as the arrow of a mailbox does
-/// for the ones inside.
-private struct FoldButton: View {
+enum RowSize {
+    /// As large as a finger or a look needs it.
+    #if os(visionOS)
+        static let least = 60.0
+    #else
+        static let least = 44.0
+    #endif
+}
+
+extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+
+    /// "yesterday" where it begins a line.
+    var capitalizedFirst: String { prefix(1).localizedUppercase + dropFirst() }
+}
+
+extension ThreadFamily {
+    /// How many threads it has below the first.
+    var count: Int { members.reduce(members.count) { $0 + $1.count } }
+}
+
+struct FoldLabel: View {
+    let count: Int
+    let isOpen: Bool
+    /// Whether it's "5 more", or only the number beside a time.
+    var saysMore = false
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(saysMore && !isOpen ? "\(count) more" : "\(count)").monospacedDigit()
+            Image(systemName: "chevron.down")
+                .imageScale(.small)
+                .rotationEffect(.degrees(isOpen ? 180 : 0))
+        }
+        .font(.subheadline.weight(.medium))
+        .foregroundStyle(Shade.link)
+        .fixedSize()
+    }
+}
+
+/// Shows or folds the threads a thread started.
+struct FoldButton<Label: View>: View {
     let count: Int
     let isOpen: Bool
     let action: () -> Void
+    @ViewBuilder let label: Label
+
+    /// How far it reaches beyond what it looks like.
+    nonisolated static var reach: Double { 12 }
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                Text(count, format: .number).monospacedDigit().foregroundStyle(.secondary)
-                Image(systemName: "chevron.right")
-                    .imageScale(.small)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.tint)
-                    .rotationEffect(.degrees(isOpen ? 90 : 0))
-            }
-            .font(.body)
-            // As large as a finger or a look needs it.
-            .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
-            .contentShape(.rect)
+            label
+                .padding(.vertical, Self.reach)
+                .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: .trailing)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(

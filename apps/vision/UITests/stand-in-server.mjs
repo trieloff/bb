@@ -7,6 +7,12 @@ import {
   withArchived,
 } from "./stand-in-archive.mjs";
 import {
+  crowdAnswers,
+  saidInCrowd,
+  stepInCrowd,
+  withCrowd,
+} from "./stand-in-crowd.mjs";
+import {
   decisionAnswers,
   decisionImage,
   leaveCardOut,
@@ -34,8 +40,10 @@ import {
 } from "./stand-in-rehearsal.mjs";
 import {
   archivedThreads,
+  notificationAnswers,
   pullRequests,
   restoreThreads,
+  sentMessages,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
@@ -91,7 +99,12 @@ const PAIRED_HOST = "bee.localhost";
 const pluginAnswers = {
   "bb--github-pr-status": { pullRequests },
   decisions: { ...decisionAnswers, ...shelfAnswers },
+  "push-notifications": notificationAnswers,
 };
+let isCrowded = false;
+const callOf = (plugin, method) =>
+  (isCrowded && crowdAnswers[plugin]?.[method]) ||
+  pluginAnswers[plugin]?.[method];
 
 const voicePlugin = `<script>
   addEventListener("DOMContentLoaded", function () {
@@ -217,8 +230,11 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, ...order } = JSON.parse(await read(request));
+      const { pending, leftOut, crowded, ...order } = JSON.parse(
+        await read(request),
+      );
       restoreAll();
+      isCrowded = crowded;
       for (const [id, names] of Object.entries(pending)) setPending(id, names);
       for (const id of leftOut) leaveCardOut(id);
       answer(response, { hasBegun: await startOver(order) });
@@ -246,6 +262,9 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  if (request.url === "/stand-in/sent") {
+    return async () => answer(response, sentMessages());
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -262,8 +281,8 @@ const server = http.createServer(async (request, response) => {
   }
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
-  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/(\w+)$/.exec(path);
-  const call = rpc && pluginAnswers[rpc[1]]?.[rpc[2]];
+  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
+  const call = rpc && callOf(rpc[1], rpc[2]);
   if (isApp && call) {
     const body = await read(request);
     answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
@@ -329,7 +348,8 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   if (isApp && thread?.[2] === "output") {
-    answer(response, outputOf(thread[1]));
+    const said = isCrowded && saidInCrowd(thread[1]);
+    answer(response, said ? { output: said } : outputOf(thread[1]));
     return;
   }
   if (isApp && thread?.[2] === "plugin-metadata") {
@@ -355,6 +375,12 @@ const server = http.createServer(async (request, response) => {
     answer(response, { ok: true });
     return;
   }
+  const step =
+    isCrowded && thread?.[2] === "timeline" ? stepInCrowd(thread[1]) : null;
+  if (step) {
+    answer(response, step);
+    return;
+  }
   const work = thread?.[2] === "timeline" ? workOf(thread[1]) : null;
   if (work) {
     const { searchParams } = new URL(request.url, "http://localhost");
@@ -364,7 +390,8 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
-  if (isApp) forward(request, response, isList ? withThreads : null);
+  const list = isCrowded ? withCrowd : withThreads;
+  if (isApp) forward(request, response, isList ? list : null);
   else {
     const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
     forward(request, response, isAbout ? withArchived : null);

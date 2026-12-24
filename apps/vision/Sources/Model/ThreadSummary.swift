@@ -28,9 +28,9 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
     let projectID: String
     let projectName: String
     let title: String
-    let state: State
-    let isUnread: Bool
-    let isPinned: Bool
+    var state: State
+    var isUnread: Bool
+    var isPinned: Bool
     let updatedAt: Date
     /// The thread that started this one.
     var parentID: String?
@@ -42,6 +42,8 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
     var createdAt = Date.distantPast
     /// When it last finished or asked something.
     var attentionAt = Date.distantPast
+    /// When it began to work or came to rest; nil from a server that doesn't say.
+    var statusChangedAt: Date?
     var archivedAt: Date?
     /// Its place among the pinned threads.
     var pinOrder: String?
@@ -145,6 +147,7 @@ struct SidebarBootstrap: Decodable, Sendable {
                 environmentIDs: environmentId.map { [$0] } ?? workEnvironmentIds ?? [],
                 originPlugin: originPluginId, createdAt: Date(milliseconds: createdAt ?? 0),
                 attentionAt: Date(milliseconds: latestAttentionAt),
+                statusChangedAt: statusChangedAt.map(Date.init(milliseconds:)),
                 archivedAt: archivedAt.map(Date.init(milliseconds:)),
                 pinOrder: pinnedAt == nil ? nil : pinSortKey)
         }

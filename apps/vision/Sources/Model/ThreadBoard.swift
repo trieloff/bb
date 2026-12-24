@@ -30,6 +30,8 @@ final class ThreadBoard {
 
     /// All that waits, in one order, and the answers to it.
     let desk = AttentionDesk()
+    /// What rows say besides.
+    let news = ThreadNews()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -97,6 +99,7 @@ final class ThreadBoard {
         } else {
             desk.attach(nil)
         }
+        news.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -532,6 +535,8 @@ final class ThreadBoard {
     struct Undoable: Equatable, Sendable {
         let message: String
         let requests: [Request]
+        /// Whether each has to wait for the one before.
+        var isInOrder = true
     }
 
     private(set) var undoable: Undoable?
@@ -547,21 +552,103 @@ final class ThreadBoard {
     /// Whether the server did it. The list shows the result either way.
     @discardableResult
     func perform(_ action: Action, on thread: ThreadSummary) async -> Bool {
-        guard let session else { return false }
-        do {
-            let data = try await Self.send(Self.request(action, threadID: thread.id), session)
-            if let reason = DecisionsAnswer.refusal(data) { throw Refusal(reason: reason) }
-            apply(action, answer: data)
-            if let undoable = undoable(action, on: thread, answer: data) { offerUndo(undoable) }
-        } catch is CancellationError {
-            return false
-        } catch {
-            actionFailure = error.localizedDescription
-            await reload()
-            return false
+        await perform(on: [thread]) { _ in action }
+    }
+
+    /// The same for several, each with what suits it. The list shows at once
+    /// what's sure to come of it.
+    @discardableResult
+    func perform(
+        on threads: [ThreadSummary], _ action: (ThreadSummary) -> Action
+    ) async -> Bool {
+        guard let session, !threads.isEmpty else { return false }
+        let changes = threads.map { Change(thread: $0, action: action($0)) }
+        changes.forEach(foresee)
+        let answers = await Self.send(
+            changes.map { Self.request($0.action, threadID: $0.thread.id) }, session)
+        guard session === self.session else { return false }
+        var done: [(change: Change, answer: Data)] = []
+        var failures: [String] = []
+        for (change, answer) in zip(changes, answers) {
+            switch answer {
+            case .success(let data):
+                if let reason = DecisionsAnswer.refusal(data) {
+                    failures.append(reason)
+                } else {
+                    apply(change.action, answer: data)
+                    done.append((change, data))
+                }
+            case .failure(let error):
+                if !(error is CancellationError) { failures.append(error.localizedDescription) }
+            }
         }
-        await reload(plugin: decisions != nil && action.movesThread)
-        return true
+        if let undoable = undoable(done) { offerUndo(undoable) }
+        if let reason = failures.first {
+            actionFailure =
+                threads.count == 1
+                ? reason : "\(failures.count) of \(threads.count) didn't change. \(reason)"
+        }
+        await reload(plugin: decisions != nil && done.contains { $0.change.action.movesThread })
+        return done.count == threads.count
+    }
+
+    /// Their answers in the same order.
+    private static func send(
+        _ requests: [Request], _ session: ServerSession
+    ) async -> [Result<Data, any Error>] {
+        await withTaskGroup(of: (Int, Result<Data, any Error>).self) { group in
+            var answers = [Result<Data, any Error>](
+                repeating: .failure(CancellationError()), count: requests.count)
+            var next = 0
+            func add() {
+                guard next < requests.count else { return }
+                let (index, request) = (next, requests[next])
+                next += 1
+                group.addTask {
+                    do { return (index, .success(try await send(request, session))) } catch {
+                        return (index, .failure(error))
+                    }
+                }
+            }
+            // As many as a browser would send at once.
+            for _ in 0..<6 { add() }
+            for await (index, answer) in group {
+                answers[index] = answer
+                add()
+            }
+            return answers
+        }
+    }
+
+    /// Shows a change before the server has made it. If it doesn't, the list is
+    /// read again anyway.
+    private func foresee(_ change: Change) {
+        let edit: (inout ThreadSummary) -> Void
+        switch change.action {
+        case .markRead:
+            edit = {
+                $0.isUnread = false
+                if $0.state == .unread || $0.state == .failed { $0.state = .idle }
+            }
+        case .markUnread:
+            edit = {
+                $0.isUnread = true
+                if $0.state == .idle { $0.state = .unread }
+            }
+        case .pin: edit = { $0.isPinned = true }
+        case .unpin:
+            edit = {
+                $0.isPinned = false
+                $0.pinOrder = nil
+            }
+        default: return
+        }
+        for project in projects.indices {
+            for index in projects[project].threads.indices
+            where projects[project].threads[index].id == change.thread.id {
+                edit(&projects[project].threads[index])
+            }
+        }
     }
 
     /// Moves threads as soon as the server did, without waiting to read it all.
@@ -583,33 +670,6 @@ final class ThreadBoard {
             }
         default: break
         }
-    }
-
-    private struct Refusal: LocalizedError {
-        let reason: String
-        var errorDescription: String? { reason }
-    }
-
-    private func undoable(_ action: Action, on thread: ThreadSummary, answer: Data) -> Undoable? {
-        switch action {
-        case .archive:
-            let ids = Self.archivedIDs(answer) ?? [thread.id]
-            let verb = decisions == nil ? "Archived" : "Settled"
-            return Undoable(
-                message: ids.count > 1
-                    ? "\(verb) \(ids.count) threads" : "\(verb) “\(thread.title)”",
-                // Children first, as the web app does.
-                requests: ids.reversed().map { Self.request(.unarchive, threadID: $0) })
-        case .snooze(let until): return snoozed(thread, until: until)
-        case .quickSnooze: return snoozed(thread, until: DecisionsAnswer.wakeTime(answer))
-        default: return nil
-        }
-    }
-
-    private func snoozed(_ thread: ThreadSummary, until: Date?) -> Undoable {
-        Undoable(
-            message: until.map { "Snoozed until \($0.wakeTime(from: .now))" } ?? "Snoozed",
-            requests: [Self.request(.wake, threadID: thread.id)])
     }
 
     /// How many more threads archiving or deleting this one takes along.
@@ -635,7 +695,11 @@ final class ThreadBoard {
         guard let session, let undoable else { return }
         clearUndo()
         do {
-            for request in undoable.requests { _ = try await Self.send(request, session) }
+            if undoable.isInOrder {
+                for request in undoable.requests { _ = try await Self.send(request, session) }
+            } else {
+                for answer in await Self.send(undoable.requests, session) { _ = try answer.get() }
+            }
         } catch {
             actionFailure = error.localizedDescription
         }

@@ -35,6 +35,8 @@ private struct Beginning: Encodable {
     var undoTime: Double
     var pending: [String: Pending] = [:]
     var leftOut: [String] = []
+    /// Whether the server has as many threads as someone who has used bb for long.
+    var crowded = false
 }
 
 /// Looks again and again until it's so. XCTest's own waits look once a second
@@ -79,7 +81,8 @@ extension SmokeTests {
     func begin(
         in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
-        fold: Double = 0, undoTime: Double = 10
+        fold: Double = 0, undoTime: Double = 10,
+        inACrowd isCrowded: Bool = false
     ) throws {
         let server = try address("BB_SERVER")
         if Self.isLaunched {
@@ -91,7 +94,7 @@ extension SmokeTests {
         let beginning = Beginning(
             server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
             undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
-            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [])
+            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))

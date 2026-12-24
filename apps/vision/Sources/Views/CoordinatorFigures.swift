@@ -1,82 +1,59 @@
 import SwiftUI
 
-/// What a coordinator's project has open, and how fast work there is resolved.
-struct CoordinatorFigures: View {
+/// What a coordinator's project has open, as numbers with GitHub's signs.
+struct CoordinatorFigures {
     let coordinator: Coordinator
-
-    var body: some View {
-        if !counts.isEmpty || !coordinator.resolutionHours.isEmpty {
-            HStack(alignment: .top, spacing: 12) {
-                WrappingRow(spacing: 12, lineSpacing: 2) {
-                    ForEach(counts) { CountLabel(count: $0) }
-                }
-                Spacer(minLength: 0)
-                if !coordinator.resolutionHours.isEmpty {
-                    ResolutionSparkline(hours: coordinator.resolutionHours)
-                }
-            }
-        }
-    }
 
     struct Count: Identifiable, Equatable {
         let label: String
         let symbol: String
-        /// Only for one that asks for something to be done.
-        let color: Color?
         let value: Int
         var id: String { label }
+
+        var shade: Shade {
+            switch label {
+            case "open questions": .asking
+            case "open pull requests", "linked pull requests open": .pullOpen
+            case "draft pull requests", "linked pull requests in draft": .pullDraft
+            case "failing pull requests", "linked pull requests closed": .alarming
+            case "linked pull requests merged": .pullMerged
+            default: .softWords
+            }
+        }
     }
 
     /// Only what there is any of, in the order of the plugin's own sidebar.
     var counts: [Count] {
+        func count(_ label: String, _ symbol: String, _ value: Int) -> Count {
+            Count(label: label, symbol: symbol, value: value)
+        }
         var counts = [
-            Count(
-                label: "open questions", symbol: "questionmark.circle.fill", color: .orange,
-                value: coordinator.openQuestions)
+            count("open questions", "questionmark.circle.fill", coordinator.openQuestions)
         ]
         if let metrics = coordinator.metrics {
             counts += [
-                Count(
-                    label: "open pull requests", symbol: "arrow.triangle.pull", color: nil,
-                    value: metrics.open),
-                Count(
-                    label: "draft pull requests", symbol: "circle.dashed", color: nil,
-                    value: metrics.draft),
-                Count(
-                    label: "failing pull requests", symbol: "xmark", color: .red,
-                    value: metrics.failing),
-                Count(
-                    label: "open issues", symbol: "smallcircle.filled.circle", color: nil,
-                    value: metrics.issues),
+                count("open pull requests", "arrow.triangle.pull", metrics.open),
+                count("draft pull requests", "circle.dashed", metrics.draft),
+                count("failing pull requests", "xmark", metrics.failing),
+                count("open issues", "smallcircle.filled.circle", metrics.issues),
             ]
         }
         if let pulls = coordinator.archivedPulls {
             counts += [
-                Count(
-                    label: "linked pull requests open", symbol: "arrow.triangle.pull",
-                    color: nil, value: pulls.open),
-                Count(
-                    label: "linked pull requests in draft", symbol: "circle.dashed",
-                    color: nil, value: pulls.draft),
-                Count(
-                    label: "linked pull requests merged", symbol: "arrow.triangle.merge",
-                    color: nil, value: pulls.merged),
-                Count(
-                    label: "linked pull requests closed", symbol: "xmark.circle", color: nil,
-                    value: pulls.closed),
+                count("linked pull requests open", "arrow.triangle.pull", pulls.open),
+                count("linked pull requests in draft", "circle.dashed", pulls.draft),
+                count("linked pull requests merged", "arrow.triangle.merge", pulls.merged),
+                count("linked pull requests closed", "xmark.circle", pulls.closed),
             ]
         }
         if let workers = coordinator.archivedWorkers {
-            counts.append(
-                Count(
-                    label: "workers archived", symbol: "archivebox", color: nil,
-                    value: workers))
+            counts.append(count("workers archived", "archivebox", workers))
         }
         return counts.filter { $0.value > 0 }
     }
 }
 
-private struct CountLabel: View {
+struct CountLabel: View {
     let count: CoordinatorFigures.Count
 
     var body: some View {
@@ -86,8 +63,8 @@ private struct CountLabel: View {
                 .imageScale(count.symbol.hasPrefix("arrow") ? .medium : .small)
             Text(count.value, format: .number).monospacedDigit()
         }
-        .font(.footnote)
-        .readableForeground(count.color)
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(count.shade)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()
