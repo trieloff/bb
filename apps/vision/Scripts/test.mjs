@@ -287,17 +287,15 @@ function* messages(node) {
 }
 
 async function readResults(bundle) {
-  const report = JSON.parse(
-    await need(XCRUN, [
-      "xcresulttool",
-      "get",
-      "test-results",
-      "tests",
-      "--path",
-      bundle,
-    ]),
-  );
-  return [...testCases(report.testNodes)];
+  const { code, output } = await run(XCRUN, [
+    "xcresulttool",
+    "get",
+    "test-results",
+    "tests",
+    "--path",
+    bundle,
+  ]);
+  return code === 0 ? [...testCases(JSON.parse(output).testNodes)] : [];
 }
 
 class NoTestStarted extends Error {}
@@ -410,7 +408,7 @@ function summarize({ model, cases, hasFinished, boot, tests, total }) {
       .filter((test) => test.bundle === bundle)
       .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
-  const isSound = hasFinished && failed.length === 0;
+  const isSound = hasFinished && cases.length > 0 && failed.length === 0;
   const details = [
     ...failed.flatMap((test) => [
       `  ✘ ${test.name}`,
