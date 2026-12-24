@@ -80,7 +80,7 @@ struct ComposerScriptTests {
     @Test func givesItsPlaceToAnAgentsQuestion() async throws {
         let page = try await ScriptedPage(Self.asked("approval-banner"), scripts: "composer")
         try await Task.sleep(for: .milliseconds(200))
-        #expect(!page.messages.contains { state($0) != nil })
+        #expect(!page.messages.contains { (state($0) ?? nil) != nil })
         func banner() async throws -> String? {
             try await page.run(
                 "result = getComputedStyle(document.querySelector('section')).display")
@@ -138,7 +138,7 @@ struct ComposerScriptTests {
         let page = try await ScriptedPage(Self.asked("plugin-request-banner"), scripts: "composer")
         try await page.run("__bbVisionComposer.takeAsks(true)")
         try await Task.sleep(for: .milliseconds(200))
-        #expect(!page.messages.contains { state($0) != nil })
+        #expect(!page.messages.contains { (state($0) ?? nil) != nil })
         let display = "result = getComputedStyle(document.querySelector('section')).display"
         #expect(try await page.run(display) == "block")
 

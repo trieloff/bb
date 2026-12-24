@@ -71,6 +71,7 @@ final class PageComposer {
     @ObservationIgnored var lastTouch: (() -> ContinuousClock.Instant?)?
     /// When the box got the keyboard it has.
     @ObservationIgnored private(set) var editingSince: ContinuousClock.Instant?
+    @ObservationIgnored private var leftSince = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastPress = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastKey = ContinuousClock.now - .seconds(60)
 
@@ -275,7 +276,7 @@ final class PageComposer {
     }
 
     func receive(_ draft: Draft) {
-        let split = Quote.split(draft.parts)
+        let split = Quote.split(draft.parts, isWriting: isEditing)
         quotes = split.quotes
         self.draft = Draft(
             version: draft.version, parts: split.rest, from: max(0, draft.from - split.length),
@@ -374,6 +375,7 @@ final class PageComposer {
     }
 
     func requestFocus(_ isFocused: Bool) {
+        if !isFocused { leftSince = .now }
         focusRequest = FocusRequest(isFocused: isFocused, count: focusRequest.count + 1)
     }
 
@@ -390,6 +392,10 @@ final class PageComposer {
         page?("press", [id, x.map { $0 as Any } ?? NSNull()])
     }
 
+    /// Whether the keyboard is still to go. Someone may be back in the box before
+    /// the request to leave it gets there.
+    var isLeaving: Bool { editingSince.map { $0 <= leftSince } ?? true }
+
     /// The page may ask for the keyboard now, as something it does needs it.
     func expectFocus() { lastPress = .now }
 
@@ -405,7 +411,13 @@ final class PageComposer {
             press(state.submit.id)
             return
         }
-        if mode == .later { isScheduling = true } else { send(mode) }
+        if mode == .later { schedule() } else { send(mode) }
+    }
+
+    /// Asks when, which needs the keyboard's room.
+    private func schedule() {
+        if isEditing { requestFocus(false) }
+        isScheduling = true
     }
 
     /// Has the agent read it in the middle of its work, whatever the button says.
@@ -424,7 +436,7 @@ final class PageComposer {
 
     func choose(_ mode: SendMode) {
         if usualMode != nil { chosenMode = mode }
-        if mode == .later { isScheduling = true }
+        if mode == .later { schedule() }
     }
 
     func openOptions(from opener: PageMenuPresenter.Opener) {

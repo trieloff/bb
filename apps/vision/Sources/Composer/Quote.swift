@@ -15,21 +15,25 @@ extension Quote {
     private static let mention: Character = "\u{FFFC}"
 
     /// Takes the quotes off the start of a draft. One further down stays where it
-    /// is: the words around it are about it.
-    static func split(_ parts: [PageComposer.Part])
+    /// is: the words around it are about it. So does one that's still being written,
+    /// which ends where the draft does.
+    static func split(_ parts: [PageComposer.Part], isWriting: Bool = false)
         -> (quotes: [Quote], rest: [PageComposer.Part], length: Int)
     {
         let text = flat(parts, naming: false) as NSString
         var quotes: [Quote] = []
         var start = 0
         while let end = endOfQuote(in: text, from: start) {
+            if isWriting, end == text.length, text.character(at: end - 1) != 10 { break }
             let range = NSRange(location: start, length: end - start)
             let raw = slice(parts, range)
             let lines = flat(raw, naming: true).split(separator: "\n").map {
                 $0.dropFirst($0.hasPrefix("> ") ? 2 : 1)
             }
-            quotes.append(
-                Quote(id: quotes.count, parts: raw, text: lines.joined(separator: "\n")))
+            let words = lines.joined(separator: "\n")
+            // Only the sign for one so far.
+            guard words.contains(where: { !$0.isWhitespace }) else { break }
+            quotes.append(Quote(id: quotes.count, parts: raw, text: words))
             start = end
         }
         let rest = slice(parts, NSRange(location: start, length: text.length - start))

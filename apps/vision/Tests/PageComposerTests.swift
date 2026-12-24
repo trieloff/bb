@@ -78,6 +78,18 @@ struct PageComposerTests {
         #expect(composer.focusRequest == .init(isFocused: false, count: before + 1))
     }
 
+    @Test func staysWithWhoeverIsBackInTheBox() throws {
+        composer.receive(try state())
+        composer.began()
+        composer.requestFocus(false)
+        #expect(composer.isLeaving)
+        composer.ended()
+        composer.began()
+        #expect(!composer.isLeaving, "The request was for the time before")
+        composer.requestFocus(false)
+        #expect(composer.isLeaving)
+    }
+
     @Test func takesTheKeyboardOnlyAfterAButton() throws {
         composer.receive(try state())
         composer.receive(try state(isFocused: true))
@@ -162,6 +174,23 @@ struct PageComposerTests {
         composer.receive(PageComposer.Draft(version: 4, parts: [.text("Yo")], from: 2, to: 2))
         composer.receive(try state(path: "/threads/cedar"))
         #expect(composer.draft.parts == [.text("Yo")])
+    }
+
+    @Test func leavesAQuoteToWhoeverWritesIt() throws {
+        func receive(_ text: String) {
+            composer.receive(
+                PageComposer.Draft(
+                    version: 1, parts: [.text(text)], from: text.count, to: text.count))
+        }
+        composer.receive(try state())
+        composer.began()
+        receive("> ")
+        #expect(composer.quotes.isEmpty && composer.draft.parts == [.text("> ")])
+        receive("> Teal")
+        #expect(composer.quotes.isEmpty && composer.draft.parts == [.text("> Teal")])
+        composer.ended()
+        receive("> Teal")
+        #expect(composer.quotes.map(\.text) == ["Teal"] && composer.draft.parts.isEmpty)
     }
 
     @Test func keepsQuotesApartFromTheText() throws {

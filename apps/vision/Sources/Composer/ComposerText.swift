@@ -78,7 +78,7 @@ struct ComposerText: UIViewRepresentable {
             Task {
                 if request.isFocused {
                     view.becomeFirstResponder()
-                } else {
+                } else if composer.isLeaving {
                     view.resignFirstResponder()
                 }
             }
