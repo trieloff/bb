@@ -148,14 +148,17 @@ struct DecisionInboxList: View {
                 }
             }
         }
-        section("Decision cards", inbox.cards, \.subject) { card in
-            row(card.subject) {
-                note(card.summary)
-                DecisionCardItems(board: board, card: card) { request = $0 }
-            } actions: {
-                Button("Clear card", systemImage: "xmark", role: .destructive) {
-                    decide(.clearCard(of: card.subject.id))
+        ForEach(inbox.cards, id: \.subject.id) { card in
+            Section {
+                row(card.subject) {
+                    note(card.summary)
+                } actions: {
+                    clear(card)
                 }
+                .swipeActions(edge: .trailing) { clear(card).tint(.red) }
+                DecisionCardItems(board: board, card: card) { request = $0 }
+            } header: {
+                if card.subject == inbox.cards.first?.subject { Text("Decision cards") }
             }
         }
         section("Stalled mid-turn", inbox.stalled, \.subject) { turn in
@@ -282,6 +285,10 @@ struct DecisionInboxList: View {
             HStack(spacing: 8, content: content)
             DecisionFailure(board: board, threadID: threadID)
         }
+    }
+
+    private func clear(_ card: DecisionInbox.Card) -> some View {
+        Button("Clear card", systemImage: "trash") { decide(.clearCard(of: card.subject.id)) }
     }
 
     private func markRead(_ subject: DecisionInbox.Subject) -> some View {

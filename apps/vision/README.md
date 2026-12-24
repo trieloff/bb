@@ -82,11 +82,13 @@ the server:
   A thread's menu makes it a coordinator, or no longer one.
 - **Decisions**: the plugin's inbox opens from the top of the list, with
   what failed, agents' questions, decision cards, stalled turns and unread
-  answers. Answer with a tap or in your own words, run next steps, tick off or
-  hand back loose ends, and look at pictures up close. Swipe or long-press an
-  entry to snooze it or mark it read. In a wide window the inbox is also under the
-  message box for a new thread.
-- **A thread's card** shows with its page, in a line above the message box. The
+  answers. Answer with a tap or in your own words, run next steps, and look at
+  pictures up close. Loose ends are ticked off as in Reminders; swipe one to hand
+  it back to the agent. Swipe or long-press an entry to snooze it, mark it read or
+  clear its card. In a wide window the inbox is also under the message box for a
+  new thread.
+- **A thread's card** shows with its page, in a line above the message box, and
+  opens from there. The button that clears it is in the bottom right corner. The
   page then hides its own.
 
 And with any server:

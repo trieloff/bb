@@ -96,6 +96,18 @@ const inbox = {
           text: "Check the contrast of the chart labels by eye",
           state: "open",
         },
+        {
+          id: "l2",
+          kind: "loose",
+          text: "Try the toggle on a phone that is set to change at sunset, and see whether the page follows",
+          state: "open",
+        },
+        {
+          id: "l3",
+          kind: "loose",
+          text: "Tell the support team",
+          state: "open",
+        },
       ],
     }),
     about("thr_coordinator_0", "Webshop Coordinator", 48, {

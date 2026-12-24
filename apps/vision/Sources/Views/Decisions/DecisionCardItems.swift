@@ -1,58 +1,39 @@
 import QuickLook
 import SwiftUI
 
-/// A card's questions, next steps and loose ends, each with what the person
-/// can do about it.
+/// A card's questions, next steps and loose ends, each a row of a list with what
+/// the person can do about it.
 struct DecisionCardItems: View {
     let board: ThreadBoard
     let card: DecisionInbox.Card
+    /// Whether the steps and the ends have a heading each, on a list of their own.
+    var hasHeadings = false
     let present: (DecisionRequest) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(card.items(.question)) { question($0) }
-            group("Next step", card.items(.next)) { item in
-                ItemRow(item: item) {
-                    Image(systemName: "arrow.turn.down.right").foregroundStyle(.secondary)
-                } action: {
-                    if item.state == .open {
-                        SmallButton("Run", "play.fill", isBusy: isBusy(item)) { act(.run, item) }
-                    } else {
-                        SettledLabel("Sent")
-                    }
-                }
+        Group {
+            ForEach(card.items(.question)) { question($0).padding(.vertical, 4) }
+            let steps = card.items(.next)
+            if hasHeadings, !steps.isEmpty {
+                heading(steps.count == 1 ? "Next step" : "Next steps")
             }
-            group("Loose end", card.items(.loose)) { item in
-                ItemRow(item: item) {
-                    Checkbox(item: item, isBusy: isBusy(item)) {
-                        act(item.state == .done ? .reopen : .done, item)
-                    }
-                } action: {
-                    switch item.state {
-                    case .open:
-                        SmallButton("Hand back", "arrow.uturn.backward") { act(.handBack, item) }
-                    case .handedBack:
-                        SettledLabel("Handed back")
-                    default:
-                        EmptyView()
-                    }
-                }
+            ForEach(steps) { item in
+                NextStep(item: item, isBusy: isBusy(item)) { act(.run, item) }
             }
-            DecisionFailure(board: board, threadID: card.subject.id)
-            Button("Clear card", systemImage: "xmark", role: .destructive) {
-                Task { await board.decide(.clearCard(of: card.subject.id)) }
+            let ends = card.items(.loose)
+            if hasHeadings, !ends.isEmpty { heading(ends.count == 1 ? "Loose end" : "Loose ends") }
+            ForEach(ends) { item in
+                LooseEnd(item: item, isBusy: isBusy(item)) { act($0, item) }
             }
-            .font(.subheadline)
-            .buttonStyle(.borderless)
-            .tint(.red)
+            if board.decisionFailures[card.subject.id] != nil {
+                DecisionFailure(board: board, threadID: card.subject.id)
+            }
         }
         // In a list a label otherwise puts its icon where the list has them.
         .labelStyle(.titleAndIcon)
+        .sizesDecisions()
         .disabled(board.deciding[card.subject.id] != nil)
-        .sensoryFeedback(.success, trigger: settledCount) { $1 > $0 }
     }
-
-    private var settledCount: Int { card.items.count { $0.state != .open } }
 
     private func isBusy(_ item: DecisionInbox.Card.Item) -> Bool {
         board.deciding[card.subject.id] == item.id
@@ -62,17 +43,12 @@ struct DecisionCardItems: View {
         Task { await board.decide(.act(action, on: item, of: card.subject.id)) }
     }
 
-    @ViewBuilder
-    private func group(
-        _ title: LocalizedStringKey, _ items: [DecisionInbox.Card.Item],
-        @ViewBuilder row: @escaping (DecisionInbox.Card.Item) -> some View
-    ) -> some View {
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text(title).font(.footnote).foregroundStyle(.secondary)
-                ForEach(items) { row($0) }
-            }
-        }
+    private func heading(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(.headline)
+            .padding(.top, 12)
+            .listRowSeparator(.hidden, edges: .top)
+            .accessibilityAddTraits(.isHeader)
     }
 
     // MARK: - Questions
@@ -82,7 +58,7 @@ struct DecisionCardItems: View {
         if item.state == .open {
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.text)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.body.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 if item.images != nil, let options = item.options {
                     OptionGallery(
@@ -251,59 +227,112 @@ private struct PictureTile: View {
 
 // MARK: - Rows
 
-/// A step or an end: what it is, and its button beside it, or below where the
-/// text is large.
-private struct ItemRow<Mark: View, Action: View>: View {
+/// Something the agent will start on once it's told to.
+private struct NextStep: View {
     @Environment(\.dynamicTypeSize) private var size
     let item: DecisionInbox.Card.Item
-    @ViewBuilder let mark: Mark
-    @ViewBuilder let action: Action
+    let isBusy: Bool
+    let run: () -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            mark.font(.subheadline).frame(width: 22)
-            let layout =
-                size.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        // Below what it is where the text is large.
+        let layout =
+            size.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+        ItemRow(item: item) {
+            Image(systemName: "arrow.turn.down.right").foregroundStyle(.secondary)
+        } content: {
             layout {
-                Text(item.text)
-                    .font(.subheadline)
-                    .strikethrough(item.state == .done)
-                    .foregroundStyle(item.state == .open ? .primary : .secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                action.fixedSize()
+                ItemText(item: item)
+                if item.state == .open {
+                    Button(action: run) {
+                        Label {
+                            Text("Run")
+                        } icon: {
+                            if isBusy {
+                                ProgressView().controlSize(.mini)
+                            } else {
+                                Image(systemName: "play.fill").imageScale(.small)
+                            }
+                        }
+                        .font(.subheadline.weight(.medium))
+                        .labelIconToTitleSpacing(5)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .fixedSize()
+                } else {
+                    SettledLabel("Sent").fixedSize()
+                }
             }
         }
     }
 }
 
-private struct SmallButton: View {
-    let title: LocalizedStringKey
-    let symbol: String
+/// Something only the person can do, to tick off as in Reminders, or to give
+/// back to the agent with a swipe.
+private struct LooseEnd: View {
+    let item: DecisionInbox.Card.Item
     let isBusy: Bool
-    let action: () -> Void
-
-    init(
-        _ title: LocalizedStringKey, _ symbol: String, isBusy: Bool = false,
-        action: @escaping () -> Void
-    ) {
-        (self.title, self.symbol, self.isBusy, self.action) = (title, symbol, isBusy, action)
-    }
+    let act: (DecisionCall.CardAction) -> Void
 
     var body: some View {
-        Button(action: action) {
-            Label {
-                Text(title)
-            } icon: {
-                if isBusy { ProgressView().controlSize(.mini) } else { Image(systemName: symbol) }
+        ItemRow(item: item) {
+            Checkbox(item: item, isBusy: isBusy, action: toggle)
+        } content: {
+            VStack(alignment: .leading, spacing: 2) {
+                ItemText(item: item)
+                if item.state == .handedBack {
+                    Text("Handed back").font(.footnote).foregroundStyle(.secondary)
+                }
             }
-            .font(.footnote.weight(.medium))
-            .labelIconToTitleSpacing(5)
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .contentShape(.rect)
+        .swipeActions(edge: .trailing) { if item.state == .open { handBack.tint(.orange) } }
+        .contextMenu {
+            if item.state != .handedBack {
+                Button(
+                    item.state == .done ? "Mark as not done" : "Mark as done",
+                    systemImage: item.state == .done ? "circle" : "checkmark.circle", action: toggle)
+            }
+            if item.state == .open { handBack }
+        }
+    }
+
+    private var handBack: some View {
+        Button("Hand back", systemImage: "arrow.uturn.backward") { act(.handBack) }
+    }
+
+    private func toggle() { act(item.state == .done ? .reopen : .done) }
+}
+
+/// A mark, and what it is about, lined up with those above and below.
+private struct ItemRow<Mark: View, Content: View>: View {
+    let item: DecisionInbox.Card.Item
+    @ViewBuilder let mark: Mark
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            mark.frame(width: 24)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        }
+        .padding(.vertical, 2)
+        .sensoryFeedback(.success, trigger: item.state) { $0 == .open && $1 != .open }
+    }
+}
+
+private struct ItemText: View {
+    let item: DecisionInbox.Card.Item
+
+    var body: some View {
+        Text(item.text)
+            .foregroundStyle(item.state == .open ? .primary : .secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -316,21 +345,52 @@ private struct Checkbox: View {
         Button(action: action) {
             Group {
                 if isBusy {
-                    ProgressView().controlSize(.mini)
+                    ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: item.state == .done ? "checkmark.circle.fill" : "circle")
-                        .contentTransition(.symbolEffect(.replace))
+                    Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
                 }
             }
-            .font(.title3)
-            .foregroundStyle(item.state == .done ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
-            .padding(11)
+            .font(.title2.weight(.light))
+            .foregroundStyle(
+                item.state == .done ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
+            )
+            .padding(10)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .padding(-11)
+        .padding(-10)
         .disabled(item.state == .handedBack)
         .accessibilityLabel("Done: \(item.text)")
         .accessibilityAddTraits(item.state == .done ? [.isToggle, .isSelected] : .isToggle)
     }
+
+    private var symbol: String {
+        switch item.state {
+        case .done: "inset.filled.circle"
+        case .handedBack: "arrow.uturn.backward.circle"
+        default: "circle"
+        }
+    }
+}
+
+/// Takes the whole card away.
+struct ClearCardButton: View {
+    let board: ThreadBoard
+    let card: DecisionInbox.Card
+    @State private var isAsking = false
+
+    var body: some View {
+        Button("Clear card", systemImage: "trash") {
+            if card.isOpen { isAsking = true } else { clear() }
+        }
+        .disabled(board.deciding[card.subject.id] != nil)
+        .alert("Clear this card?", isPresented: $isAsking) {
+            Button("Clear", role: .destructive, action: clear)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("What's still open goes unanswered, and the agent isn't told.")
+        }
+    }
+
+    private func clear() { Task { await board.decide(.clearCard(of: card.subject.id)) } }
 }

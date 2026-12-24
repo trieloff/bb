@@ -9,24 +9,42 @@ struct ThreadDecisionPanel: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+            List {
+                Group {
                     Text(card.summary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    DecisionCardItems(board: board, card: card) { request = $0 }.sizesDecisions()
+                        .listRowSeparator(.hidden)
+                        .listRowInsets(.top, 0)
+                    DecisionCardItems(board: board, card: card, hasHeadings: true) { request = $0 }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(20)
+                .listRowBackground(Color.clear)
             }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .contentMargins(.top, 0, for: .scrollContent)
+            .accessibilityIdentifier("decision-card")
             .navigationTitle("Decision")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark") { dismiss() }
                 }
+                #if !os(visionOS)
+                    ToolbarSpacer(.flexible, placement: .bottomBar)
+                    ToolbarItem(placement: .bottomBar) { ClearCardButton(board: board, card: card) }
+                #endif
             }
+            #if os(visionOS)
+                // A bar at the bottom would leave it no margin.
+                .contentMargins(.bottom, 80, for: .scrollContent)
+                .overlay(alignment: .bottomTrailing) {
+                    ClearCardButton(board: board, card: card)
+                        .labelStyle(.iconOnly)
+                        .buttonBorderShape(.circle)
+                        .padding(24)
+                }
+            #endif
         }
         .presentsDecisions($request)
         #if os(visionOS)

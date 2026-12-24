@@ -53,6 +53,14 @@ extension SmokeTests {
         waiting("Ask once more first").tap()
         XCTAssertTrue(
             button("Leave them").waitForNonExistence(timeout: 5), "The answer didn't count")
+
+        let summary = "The triage plan for the open issues needs two answers."
+        let card = inbox.staticTexts[summary].firstMatch
+        for _ in 0..<2 where !card.isHittable { inbox.swipeDown(velocity: .slow) }
+        card.swipeLeft()
+        expect(button("Clear card"), "A swipe doesn't offer to clear the card", within: 5)
+        button("Clear card").tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 5), "The card is still there")
     }
 
     func testOpensAThreadFromTheInbox() throws {
@@ -106,5 +114,31 @@ extension SmokeTests {
         answer.typeText("Orange")
         button("Send").tap()
         expect(app.staticTexts["Orange"].firstMatch, "The answer didn't count", within: 5)
+    }
+
+    func testHandsBackALooseEnd() throws {
+        try launchConnected()
+        listed("Add a dark mode toggle").tap()
+        expect(button("thread-decision"), "The thread doesn't show its card")
+        button("thread-decision").tap()
+        let card = app.collectionViews["decision-card"].firstMatch
+        expect(card, "The card doesn't open", within: 5)
+        for _ in 0..<20 where !card.isHittable { usleep(200_000) }
+        let done = card.switches["Done: Tell the support team"].firstMatch
+        for _ in 0..<6 where !(done.exists && done.isHittable) { card.swipeUp(velocity: .slow) }
+        done.tap()
+        let isDone = expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: done)
+        wait(for: [isDone], timeout: 5)
+
+        XCTAssertFalse(button("Hand back").exists, "It takes no swipe to hand something back")
+        card.staticTexts["Check the contrast of the chart labels by eye"].firstMatch.swipeLeft()
+        expect(button("Hand back"), "A swipe doesn't offer it", within: 5)
+        button("Hand back").tap()
+        expect(card.staticTexts["Handed back"].firstMatch, "It isn't handed back", within: 5)
+
+        button("Clear card").tap()
+        expect(app.alerts["Clear this card?"].firstMatch, "It clears without asking", within: 5)
+        app.alerts.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(card.exists, "It's cleared all the same")
     }
 }
