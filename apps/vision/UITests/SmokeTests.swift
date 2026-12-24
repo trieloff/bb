@@ -20,7 +20,7 @@ final class SmokeTests: XCTestCase {
 
     override func tearDown() async throws {
         // Whatever went wrong, the next one is spared it.
-        if testRun?.hasSucceeded == false { quit() }
+        if testRun?.totalFailureCount != 0 { quit() }
     }
 
     func address(_ name: String) throws -> String {

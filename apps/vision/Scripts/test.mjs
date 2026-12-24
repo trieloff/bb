@@ -104,22 +104,26 @@ function run(
   return new Promise((resolve, reject) => {
     const child = start(command, args, settings);
     const output = [];
+    const errors = [];
     child.stdout.on("data", (chunk) => output.push(chunk));
-    child.stderr.on("data", (chunk) => output.push(chunk));
+    child.stderr.on("data", (chunk) => errors.push(chunk));
     watch(child);
     const timer = setTimeout(() => stop(child), patience);
     child.on("error", reject);
     child.on("close", (code) => {
       clearTimeout(timer);
-      resolve({ code, output: Buffer.concat(output).toString("utf8") });
+      const [text, complaints] = [output, errors].map((chunks) =>
+        Buffer.concat(chunks).toString("utf8"),
+      );
+      resolve({ code, output: text, complaints });
     });
   });
 }
 
 async function need(command, args, settings) {
-  const { code, output } = await run(command, args, settings);
+  const { code, output, complaints } = await run(command, args, settings);
   if (code !== 0) {
-    const tail = output.split("\n").slice(-40).join("\n");
+    const tail = `${output}\n${complaints}`.split("\n").slice(-40).join("\n");
     throw new Error(`${path.basename(command)} ${args[0]} failed\n${tail}`);
   }
   return output;

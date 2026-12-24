@@ -78,11 +78,14 @@
 
             let model = AppModel()
             model.board.undoTime = .seconds(order.undoTime)
-            if order.server != nil { model.requestedPage = .init(path: order.path) }
+            // Not the page this window had last.
+            if order.server != nil { model.requestedPage = .init(path: "/") }
             await withCheckedContinuation { opening in
                 self.opening = opening
                 self.model = model
             }
+            // As a link does, which goes from the list to the page on a phone.
+            if order.path != "/" { model.requestedPage = .init(path: order.path) }
         }
 
         private static var windows: [UIWindow] {
