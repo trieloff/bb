@@ -153,6 +153,22 @@ function holderOf(note) {
   }
 }
 
+async function isHeldAbove(lock) {
+  const processes = new Map(
+    (await need("/bin/ps", ["-Axo", "pid=,ppid=,command="]))
+      .split("\n")
+      .map((row) => /^\s*(\d+)\s+(\d+)\s+(.*)$/u.exec(row) ?? [])
+      .map(([, pid, parent, command]) => [pid, { parent, command }]),
+  );
+  let next = processes.get(String(process.ppid));
+  while (next) {
+    if (/^\S*lockf\s/u.test(next.command) && next.command.includes(lock))
+      return true;
+    next = processes.get(next.parent);
+  }
+  return false;
+}
+
 async function queueFor(name) {
   mkdirSync(QUEUE, { recursive: true });
   const note = path.join(QUEUE, `${name}.json`);
@@ -198,6 +214,7 @@ async function queueFor(name) {
 }
 
 async function inTurn(name, work) {
+  if (await isHeldAbove(`/${name}.lock`)) return work();
   const release = await queueFor(name);
   try {
     return await work();
