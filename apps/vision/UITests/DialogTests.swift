@@ -68,6 +68,13 @@ extension SmokeTests {
         XCTAssertTrue(app.staticTexts["Project name: demo-app"].firstMatch.exists)
         folder("Go to parent folder").tap()
         expect(folder("notes"), "There's no way back up", within: 5)
+        let drive = app.buttons["Drive"].firstMatch
+        expect(drive, "There's no way to another drive", within: 5)
+        drive.tap()
+        let backup = menuItem("/media/backup")
+        expect(backup, "The drives don't show up", within: 5)
+        chooseMenuItem("/media/backup")
+        expect(folder("photos"), "The other drive doesn't open", within: 5)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(sheet.goes(), "It stays open")
         expect(messageBox, "The page still waits", within: 5)

@@ -332,32 +332,63 @@ private struct DialogField: View {
 private struct FolderBar: View {
     let dialogs: PageDialogs
     let item: PageDialog.Item
+    @State private var anchor = MenuAnchor()
+
+    /// The first one, where the machine has several drives to choose from.
+    private var drive: PageDialog.Item? { item.crumbs?.first { $0.opensMenu == true } }
+    private var folders: [PageDialog.Item] {
+        (item.crumbs ?? []).filter { $0.opensMenu != true }
+    }
 
     var body: some View {
         HStack(spacing: 4) {
             if let up = item.up?.first { icon(up) }
-            Menu {
-                ForEach((item.crumbs ?? []).dropLast().reversed()) { crumb in
-                    Button(crumb.title) { dialogs.press(crumb) }
-                        .disabled(crumb.isDisabled == true || crumb.opensMenu == true)
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Text(item.crumbs?.last?.title ?? "").fontWeight(.semibold).lineLimit(1)
-                    Image(systemName: "chevron.down.circle.fill")
-                        .symbolRenderingMode(.hierarchical)
-                        .imageScale(.small)
-                }
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-            }
-            .tint(.primary)
-            .disabled((item.crumbs?.count ?? 0) < 2)
+            if let drive { button(for: drive) }
+            if let last = folders.last { path(to: last) }
             Spacer(minLength: 0)
             ForEach(item.actions ?? []) { icon($0) }
         }
         .buttonStyle(.borderless)
         .listRowInsets(EdgeInsets(top: 0, leading: 6, bottom: 0, trailing: 6))
+    }
+
+    private func path(to last: PageDialog.Item) -> some View {
+        Menu {
+            ForEach(folders.dropLast().reversed()) { crumb in
+                Button(crumb.title) { dialogs.press(crumb) }.disabled(crumb.isDisabled == true)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(last.title).fontWeight(.semibold).lineLimit(1)
+                Image(systemName: "chevron.down.circle.fill")
+                    .symbolRenderingMode(.hierarchical)
+                    .imageScale(.small)
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .tint(.primary)
+        .disabled(folders.count < 2)
+    }
+
+    private func button(for drive: PageDialog.Item) -> some View {
+        Button {
+            dialogs.openMenu(drive, from: anchor.view)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "internaldrive")
+                Text(drive.title).fontWeight(.semibold).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+            }
+            .padding(.horizontal, 6)
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+            .background { anchor }
+        }
+        .tint(.primary)
+        .disabled(drive.isDisabled == true)
+        .accessibilityLabel("Drive")
+        .accessibilityValue(drive.title)
     }
 
     private func icon(_ item: PageDialog.Item) -> some View {
@@ -396,11 +427,12 @@ private struct MenuRow: View {
         }
         .disabled(item.isDisabled == true)
     }
+}
 
-    private struct MenuAnchor: UIViewRepresentable {
-        let view = UIView()
+/// What one of the page's menus opens from.
+private struct MenuAnchor: UIViewRepresentable {
+    let view = UIView()
 
-        func makeUIView(context: Context) -> UIView { view }
-        func updateUIView(_ view: UIView, context: Context) {}
-    }
+    func makeUIView(context: Context) -> UIView { view }
+    func updateUIView(_ view: UIView, context: Context) {}
 }
