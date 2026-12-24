@@ -8,7 +8,7 @@ extension SmokeTests {
         expect(messageBox, "The thread didn't open")
         tap(.actions)
         expect(menuItem("Copy link"), "The menu has no way to copy it", within: 5)
-        menuItem("Copy link").tap()
+        chooseMenuItem("Copy link")
         let notice = app.staticTexts["Thread link copied"].firstMatch
         expect(notice, "The page's notice doesn't show up", within: 5)
         XCTAssertTrue(notice.waitForNonExistence(timeout: 10), "It stays")

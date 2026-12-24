@@ -7,7 +7,7 @@ extension SmokeTests {
         expect(messageBox, "The thread didn't open")
         tap(.actions)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
-        menuItem(item).tap()
+        chooseMenuItem(item)
     }
 
     func testRenamesAThread() async throws {

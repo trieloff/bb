@@ -9,18 +9,7 @@ import WebKit
 struct PageParkingTests {
     /// WebKit takes a page out of a window for hidden, and silences it.
     @Test func keepsAPageVisibleWhenItsViewGoes() async throws {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
-        let model = AppModel(
-            defaults: UserDefaults(suiteName: "PageParkingTests")!,
-            credentials: CredentialStore(service: "PageParkingTests"))
-        let shell = WebShell(
-            profile: ServerProfile(
-                id: "p", label: "P", serverURL: URL(string: "http://parking.example.test")!,
-                mode: .direct),
-            path: "/", model: model, style: PageStyle(usesGlass: false), textScale: 1)
+        let (window, shell) = try pageInAWindow()
         func isHidden() async throws -> Bool? {
             try await shell.webView.evaluateJavaScript("document.hidden") as? Bool
         }
@@ -42,6 +31,60 @@ struct PageParkingTests {
         try await Task.sleep(for: .seconds(1))
         #expect(shell.webView.superview is ComposerHost)
         window.isHidden = true
+    }
+
+    /// The page tells where its message box is while its own size is still on the
+    /// way, such as when it goes from a thread to the settings.
+    @Test func keepsItsHeightWhateverThePageSaysOfTheBox() async throws {
+        let (window, shell) = try pageInAWindow()
+        let host = ComposerHost()
+        host.frame = window.bounds
+        window.addSubview(host)
+        window.isHidden = false
+        host.hold(shell)
+        let ready = #"webkit.messageHandlers.bbShell.postMessage('{"type":"ready","path":"/"}')"#
+        shell.webView.loadHTMLString(
+            "<p>Hello</p><script>\(ready)</script>", baseURL: shell.profile.serverURL)
+        try await Task.sleep(for: .seconds(1))
+        #expect(shell.phase == .ready)
+
+        let control: [String: Any] = [
+            "id": "send", "kind": "send", "title": "Send", "isOn": false, "isMenu": false,
+            "isDisabled": false, "opensPanel": false,
+        ]
+        for viewport in [40.0, 120, 400, 2000] {
+            let state: [String: Any] = [
+                "frame": ["x": 16, "y": 500, "width": 300, "height": 94, "viewport": viewport],
+                "placeholder": "Ask anything", "isCollapsed": false, "isCompact": true,
+                "isCovered": false, "isFocused": false, "isLeft": false, "isSuggesting": false,
+                "isLocked": false, "isDisabled": false, "controls": [Any](), "submit": control,
+                "notices": [Any](), "suggestions": NSNull(), "attachments": [Any](),
+                "attachmentCount": 0,
+            ]
+            shell.composer.receive(
+                try JSONDecoder().decode(
+                    PageComposer.State.self, from: JSONSerialization.data(withJSONObject: state)))
+            host.setNeedsUpdateProperties()
+            host.layoutIfNeeded()
+            #expect(shell.webView.frame == host.bounds, "A viewport of \(viewport)")
+        }
+        window.isHidden = true
+    }
+
+    private func pageInAWindow() throws -> (UIWindow, WebShell) {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 400, height: 400)
+        let model = AppModel(
+            defaults: UserDefaults(suiteName: "PageParkingTests")!,
+            credentials: CredentialStore(service: "PageParkingTests"))
+        let shell = WebShell(
+            profile: ServerProfile(
+                id: "p", label: "P", serverURL: URL(string: "http://parking.example.test")!,
+                mode: .direct),
+            path: "/", model: model, style: PageStyle(usesGlass: false), textScale: 1)
+        return (window, shell)
     }
 
     @Observable

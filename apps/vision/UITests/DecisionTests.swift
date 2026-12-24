@@ -183,7 +183,7 @@ extension SmokeTests {
             inbox.swipeUp(velocity: .slow)
         }
         title.tap()
-        expect(app.navigationBars["Add a dark mode toggle"].firstMatch, "It doesn't open")
+        expectThread("Add a dark mode toggle", "It doesn't open")
         XCTAssertTrue(inbox.waitForNonExistence(timeout: 5), "The decisions stay")
     }
 

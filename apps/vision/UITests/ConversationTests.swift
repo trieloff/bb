@@ -43,7 +43,7 @@ extension SmokeTests {
         reveal(message.firstMatch)
         message.firstMatch.press(forDuration: 1.2)
         expect(menuItem("Copy"), "The message has no menu", within: 5)
-        menuItem("Select text…").tap()
+        chooseMenuItem("Select text…")
         let text = app.textViews.matching(
             NSPredicate(format: "value == %@", "Add a dark mode toggle to the settings screen.")
         ).firstMatch

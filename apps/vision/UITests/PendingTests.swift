@@ -73,7 +73,7 @@ extension SmokeTests {
 
         queued.firstMatch.tap()
         expect(menuItem("Edit…"), "The queued message has no menu", within: 5)
-        menuItem("Edit…").tap()
+        chooseMenuItem("Edit…")
         let editor = app.textViews["queued-text"].firstMatch
         expect(editor, "The message can't be edited", within: 5)
         editor.tap()
@@ -86,7 +86,7 @@ extension SmokeTests {
 
         queued.firstMatch.tap()
         expect(menuItem("Delete"), "The queued message has no menu", within: 5)
-        menuItem("Delete").tap()
+        chooseMenuItem("Delete")
         XCTAssertTrue(edited.waitForNonExistence(timeout: 5), "It wasn't deleted")
         XCTAssertEqual(queued.count, 1)
         try await wait(id)

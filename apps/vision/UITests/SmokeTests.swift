@@ -123,7 +123,16 @@ final class SmokeTests: XCTestCase {
     private func choose(_ item: String, for title: String) {
         listed(title).press(forDuration: 1.2)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
-        menuItem(item).tap()
+        chooseMenuItem(item)
+    }
+
+    /// Apple Vision Pro's menus come forward for a moment, and what's meant for
+    /// them then may go past them.
+    func chooseMenuItem(_ title: String) {
+        menuItem(title).tap()
+        #if os(visionOS)
+            if !menuItem(title).waitForNonExistence(timeout: 2) { menuItem(title).tap() }
+        #endif
     }
 
     /// For elements in a page, which XCTest may find but call not hittable.
@@ -262,12 +271,12 @@ final class SmokeTests: XCTestCase {
             XCTAssertGreaterThan(
                 menuItem("Copy link").frame.maxX, app.frame.midX, "It isn't at its button")
         #endif
-        menuItem("Copy link").tap()
+        chooseMenuItem("Copy link")
         XCTAssertTrue(menuItem("Copy link").waitForNonExistence(timeout: 5))
 
         tap(.actions)
         expect(menuItem("Rename"), "The menu doesn't open a second time", within: 5)
-        menuItem("Rename").tap()
+        chooseMenuItem("Rename")
         expect(
             app.webViews.textFields["Thread name"].firstMatch,
             "Choosing an item didn't reach the page", within: 5)
@@ -331,7 +340,7 @@ final class SmokeTests: XCTestCase {
         expect(tab, "The page is still covered", within: 5)
         center(tab).press(forDuration: 1.2)
         expect(menuItem("Close tab"), "The menu doesn't open again", within: 5)
-        menuItem("Close tab").tap()
+        chooseMenuItem("Close tab")
         XCTAssertTrue(tab.waitForNonExistence(timeout: 5), "Choosing an item didn't reach the page")
     }
     #endif
@@ -349,7 +358,7 @@ final class SmokeTests: XCTestCase {
         expect(more, "The list has no menu")
         more.tap()
         expect(menuItem("Plugins"), "The page's places are missing", within: 5)
-        menuItem("Settings").tap()
+        chooseMenuItem("Settings")
         let setting = app.webViews.staticTexts["Navigate to threads on creation"].firstMatch
         expect(setting, "The settings didn't open")
         XCTAssertFalse(inPage("Home").exists, "The page still has its rail")
@@ -478,7 +487,7 @@ final class SmokeTests: XCTestCase {
         expect(mute, "The plugin wasn't told", within: 5)
         mute.press(forDuration: 1)
         expect(menuItem("Hang up"), "Holding the button offers no choices", within: 5)
-        menuItem("Hang up").tap()
+        chooseMenuItem("Hang up")
         expect(talk, "The plugin's choice wasn't told", within: 5)
 
         // The page remembers whether its panel was open.

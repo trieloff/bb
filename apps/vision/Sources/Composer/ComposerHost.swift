@@ -55,7 +55,8 @@ final class ComposerHost: UIView {
         page.translatesAutoresizingMaskIntoConstraints = false
         addSubview(page)
         let pageBottom = page.bottomAnchor.constraint(equalTo: bottomAnchor)
-        pageBottom.priority = .defaultHigh
+        // Only a keyboard may move it, not what lies over the page.
+        pageBottom.priority = .init(999)
         #if os(iOS)
             // The web view only makes room for a keyboard of its own.
             keyboardLayoutGuide.usesBottomSafeArea = false
@@ -106,18 +107,24 @@ final class ComposerHost: UIView {
         addSubview(list)
         let height = list.heightAnchor.constraint(equalToConstant: 0)
         height.priority = .defaultHigh
+        let limits = [
+            list.topAnchor.constraint(
+                greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
+            list.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -8),
+        ]
+        // The page says where the box is before it knows its own size, and with
+        // the box beyond the edge, the page would have to give way.
+        for limit in limits { limit.priority = .init(900) }
         let place = SuggestionsPlace(
             above: list.bottomAnchor.constraint(equalTo: box.topAnchor),
             below: list.topAnchor.constraint(equalTo: box.bottomAnchor, constant: 8),
             height: height)
-        NSLayoutConstraint.activate([
-            list.leadingAnchor.constraint(equalTo: box.leadingAnchor),
-            list.trailingAnchor.constraint(equalTo: box.trailingAnchor),
-            list.topAnchor.constraint(
-                greaterThanOrEqualTo: safeAreaLayoutGuide.topAnchor, constant: 8),
-            list.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -8),
-            place.above, height,
-        ])
+        NSLayoutConstraint.activate(
+            limits + [
+                list.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+                list.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+                place.above, height,
+            ])
         suggestions = list
         suggestionsPlace = place
     }
