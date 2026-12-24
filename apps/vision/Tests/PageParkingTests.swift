@@ -42,33 +42,65 @@ struct PageParkingTests {
         window.addSubview(host)
         window.isHidden = false
         host.hold(shell)
-        let ready = #"webkit.messageHandlers.bbShell.postMessage('{"type":"ready","path":"/"}')"#
-        shell.webView.loadHTMLString(
-            "<p>Hello</p><script>\(ready)</script>", baseURL: shell.profile.serverURL)
-        try await Task.sleep(for: .seconds(1))
-        #expect(shell.phase == .ready)
+        try await show(in: shell)
 
-        let control: [String: Any] = [
-            "id": "send", "kind": "send", "title": "Send", "isOn": false, "isMenu": false,
-            "isDisabled": false, "opensPanel": false,
-        ]
         for viewport in [40.0, 120, 400, 2000] {
-            let state: [String: Any] = [
-                "frame": ["x": 16, "y": 500, "width": 300, "height": 94, "viewport": viewport],
-                "placeholder": "Ask anything", "isCollapsed": false, "isCompact": true,
-                "isCovered": false, "isFocused": false, "isLeft": false, "isSuggesting": false,
-                "isLocked": false, "isDisabled": false, "controls": [Any](), "submit": control,
-                "notices": [Any](), "suggestions": NSNull(), "attachments": [Any](),
-                "attachmentCount": 0,
-            ]
-            shell.composer.receive(
-                try JSONDecoder().decode(
-                    PageComposer.State.self, from: JSONSerialization.data(withJSONObject: state)))
+            shell.composer.receive(try Self.box(viewport: viewport))
             host.setNeedsUpdateProperties()
             host.layoutIfNeeded()
             #expect(shell.webView.frame == host.bounds, "A viewport of \(viewport)")
         }
         window.isHidden = true
+    }
+
+    @Test func leavesThePageAloneOnceAnotherViewHasIt() async throws {
+        let (window, shell) = try pageInAWindow()
+        let hosts = [ComposerHost(), ComposerHost()]
+        for host in hosts {
+            host.frame = window.bounds
+            window.addSubview(host)
+        }
+        window.isHidden = false
+        hosts[0].hold(shell)
+        try await show(in: shell)
+        hosts[1].hold(shell)
+        hosts[0].removeFromSuperview()
+
+        shell.composer.receive(try Self.box(viewport: 400))
+        for host in hosts {
+            host.setNeedsUpdateProperties()
+            host.updatePropertiesIfNeeded()
+        }
+        #expect(shell.webView.superview === hosts[1])
+        window.isHidden = true
+    }
+
+    private func show(in shell: WebShell) async throws {
+        let ready = #"webkit.messageHandlers.bbShell.postMessage('{"type":"ready","path":"/"}')"#
+        shell.webView.loadHTMLString(
+            "<p>Hello</p><script>\(ready)</script>", baseURL: shell.profile.serverURL)
+        for _ in 0..<250 where shell.phase != .ready {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(shell.phase == .ready)
+    }
+
+    /// What a page with this height says of its message box.
+    private static func box(viewport: Double) throws -> PageComposer.State {
+        let control: [String: Any] = [
+            "id": "send", "kind": "send", "title": "Send", "isOn": false, "isMenu": false,
+            "isDisabled": false, "opensPanel": false,
+        ]
+        let state: [String: Any] = [
+            "frame": ["x": 16, "y": 500, "width": 300, "height": 94, "viewport": viewport],
+            "placeholder": "Ask anything", "isCollapsed": false, "isCompact": true,
+            "isCovered": false, "isFocused": false, "isLeft": false, "isSuggesting": false,
+            "isLocked": false, "isDisabled": false, "controls": [Any](), "submit": control,
+            "notices": [Any](), "suggestions": NSNull(), "attachments": [Any](),
+            "attachmentCount": 0,
+        ]
+        return try JSONDecoder().decode(
+            PageComposer.State.self, from: JSONSerialization.data(withJSONObject: state))
     }
 
     private func pageInAWindow() throws -> (UIWindow, WebShell) {
