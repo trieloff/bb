@@ -372,7 +372,7 @@ private struct DecisionDetail: View {
     }
 
     private func follow(_ url: URL) -> OpenURLAction.Result {
-        if case .thread(let id) = MessageLink(url) { return open(id) }
+        if case .thread(let id, _) = MessageLink(url) { return open(id) }
         if let server = board.session?.profile,
             let path = ServerAddress.pagePath(url, of: server.serverURL),
             let thread = ThreadReference(profileID: server.id, path: path)

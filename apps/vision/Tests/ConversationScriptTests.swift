@@ -152,6 +152,16 @@ struct ConversationScriptTests {
         #expect(try await style(page, "#messages", "visibility") == "visible")
     }
 
+    @Test func readsTheColoursOfTheTheme() async throws {
+        let page = try await ScriptedPage(
+            Self.page + "<style>:root { --background: #123456 }</style>",
+            scripts: "conversation(true)")
+        let json = try await page.run(
+            "window.result = __bbVisionConversation.look('[\"--background\"]')")
+        let look = try JSONDecoder().decode(PageLook.Look.self, from: Data(#require(json).utf8))
+        #expect(!look.isDark && look.tokens == ["--background": "#123456"])
+    }
+
     @Test func opensThePagesOwnLink() async throws {
         let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
         _ = try await page.report(state) { $0 != nil }

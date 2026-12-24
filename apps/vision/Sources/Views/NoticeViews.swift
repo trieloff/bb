@@ -52,10 +52,40 @@ struct NoticeCard: View {
     let notice: PageNotices.Notice
 
     var body: some View {
-        NoticeContent(notices: notices, notice: notice)
-            .floats(in: .rect(cornerRadius: NoticeContent.radius))
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("notice")
+        Group {
+            if isLine {
+                line
+            } else {
+                NoticeContent(notices: notices, notice: notice)
+                    .floats(in: .rect(cornerRadius: NoticeContent.radius))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("notice")
+    }
+
+    /// One that says little, with one button at most, looks as what the app
+    /// says itself in that place.
+    private var isLine: Bool {
+        notice.toggle == nil && notice.dismiss == nil && notice.actions.count < 2
+            && notice.title.count < 40 && (notice.message ?? "").count < 60
+            && notice.items?.isEmpty != false
+    }
+
+    private var line: some View {
+        StripLine(
+            tone: .plain, symbol: PageMenuIcon.symbol(for: notice.icon) ?? "info.circle", spoken: ""
+        ) {
+            Text(notice.title).fontWeight(.semibold)
+            if let message = notice.message {
+                Text(message).font(.subheadline).foregroundStyle(Shade.softWords)
+            }
+        } button: {
+            if let action = notice.actions.first {
+                NoticeButton(notices: notices, item: action)
+                    .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
+            }
+        }
     }
 }
 
@@ -71,7 +101,7 @@ struct NoticeLayer: View {
         {
             GeometryReader { proxy in
                 VStack(spacing: 8) {
-                    WorkBar(shell: shell, conversation: shell.conversation.current)
+                    WorkBar(shell: shell)
                     ForEach(shell.notices.state.cards) {
                         NoticeCard(notices: shell.notices, notice: $0)
                     }

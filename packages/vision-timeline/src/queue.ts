@@ -9,7 +9,8 @@ import {
   type ThreadQueuedMessage,
   type ThreadStatus,
 } from "@bb/domain";
-import type { DisplayQueued } from "./display.js";
+import type { DisplayQueued, DisplayReason } from "./display.js";
+import { keptMentions } from "./edits.js";
 import { systemTitle } from "./messages.js";
 
 const TIME = "{time}";
@@ -70,6 +71,38 @@ function waitOf(
   }
 }
 
+const REASONS: Record<
+  NonNullable<ThreadQueuedMessage["waitingOn"]>["kind"],
+  DisplayReason
+> = {
+  "app-update": "machine",
+  "host-offline": "machine",
+  interaction: "person",
+  plugin: "held",
+  provisioning: "starting",
+  stopping: "starting",
+  superseded: "problem",
+  "thread-busy": "busy",
+  time: "time",
+  "turn-starting": "starting",
+};
+
+function reasonOf(message: ThreadQueuedMessage): DisplayReason {
+  if (message.failureReason !== null) return "problem";
+  return message.waitingOn === null ? "busy" : REASONS[message.waitingOn.kind];
+}
+
+function turnOf(
+  message: ThreadQueuedMessage,
+  previous: ThreadQueuedMessage | undefined,
+): string {
+  if (previous?.groupWithNext === true) return "Together with the one above";
+  if (message.waitingOn === null) return "Queued";
+  return previous !== undefined && reasonOf(previous) === "busy"
+    ? "After the one above"
+    : "Next, after this answer";
+}
+
 function canSend({ failureReason, waitingOn }: ThreadQueuedMessage): boolean {
   if (failureReason !== null || waitingOn === null) return true;
   return ["time", "plugin", "thread-busy", "superseded"].includes(
@@ -103,15 +136,17 @@ function titleOf(message: ThreadQueuedMessage): string {
 
 export function describeQueue(json: string, status: ThreadStatus): string {
   const messages = JSON.parse(json) as ThreadQueuedMessage[];
-  const queue = messages.map((message): DisplayQueued => {
+  const queue = messages.map((message, index): DisplayQueued => {
     const isMessage =
       message.systemNotice === null && message.payload.kind === "inline";
     return {
       id: message.id,
+      reason: reasonOf(message),
+      isWithNext: message.groupWithNext,
       updatedAt: message.updatedAt,
       title: titleOf(message),
       text: message.editable ? textOf(message.content) : null,
-      wait: waitOf(message, status),
+      wait: waitOf(message, status) ?? turnOf(message, messages[index - 1]),
       sendAt: message.sendAt,
       isBad:
         message.failureReason !== null ||
@@ -124,21 +159,6 @@ export function describeQueue(json: string, status: ThreadStatus): string {
     };
   });
   return JSON.stringify(queue);
-}
-
-function keptMentions(
-  part: TextInput,
-  start: number,
-  text: string,
-): PromptTextMention[] {
-  let from = start;
-  return part.mentions.flatMap((mention) => {
-    const name = part.text.slice(mention.start, mention.end);
-    const at = name === "" ? -1 : text.indexOf(name, from);
-    if (at < 0) return [];
-    from = at + name.length;
-    return [{ ...mention, start: at, end: from }];
-  });
 }
 
 export function editQueued(

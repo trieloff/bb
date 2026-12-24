@@ -31,6 +31,8 @@ struct PageParking: UIViewRepresentable {
 /// A window's page, or what keeps it from showing.
 struct ShellSurface: View {
     @Environment(AppModel.self) private var model
+    /// Nil in a window that has no Inbox of its own.
+    @Environment(AppPlaces.self) private var places: AppPlaces?
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Preference.glass) private var usesGlass = true
     @AppStorage(Preference.textScale) private var textScale = 1.0
@@ -60,7 +62,12 @@ struct ShellSurface: View {
         .background { ThreadContextPlace(shell: shell) }
         .background { ChipPlace(notices: shell.notices) }
         .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
-        .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
+        .task(id: ObjectIdentifier(shell)) {
+            shell.onShowInbox = places.map { places in
+                { places.showInbox(first: $0, entry: $1) }
+            }
+            await shell.startOnce()
+        }
         .task { await model.board.watchInbox() }
         .task(id: shell.takesInbox ? shell.thread : nil) {
             guard shell.takesInbox, let thread = shell.thread else { return }
@@ -177,7 +184,7 @@ private struct AskPresenter: ViewModifier {
             .onChange(of: shell.conversation.current?.phase == .ready, initial: true) { _, isTaken in
                 shell.composer.takeWork(isTaken)
             }
-            .onChange(of: shell.conversation.current?.threadID) { shell.shownWork = nil }
+            .onChange(of: shell.conversation.current?.threadID) { shell.showsContext = false }
     }
 
     private var takesAsks: Bool { shell.conversation.current?.pending.asks != nil }

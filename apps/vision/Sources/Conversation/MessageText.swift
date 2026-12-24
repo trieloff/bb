@@ -10,6 +10,10 @@ struct MessageText: Equatable, Sendable {
         case list([Item])
         case table(Table)
         case picture(String, alt: String)
+        /// One to show live.
+        case page(AgentPage)
+        /// The start of one that isn't all there.
+        case unfinishedPage(String)
         case rule
     }
 
@@ -52,7 +56,8 @@ extension MessageText: Decodable {
 
 /// Where a link in a message leads, if not to an address.
 enum MessageLink: Equatable {
-    case thread(String)
+    /// With the number of a message in it, if it's about one.
+    case thread(String, message: Int? = nil)
     case project(String)
 
     static let scheme = "bb-mention"
@@ -60,14 +65,67 @@ enum MessageLink: Equatable {
     init?(_ url: URL) {
         guard url.scheme == Self.scheme else { return nil }
         let id = url.lastPathComponent
-        self = url.host() == "project" ? .project(id) : .thread(id)
+        self = url.host() == "project" ? .project(id) : .thread(id, message: Self.message(url.fragment()))
+    }
+
+    /// Reads the end of an address, "msg=42".
+    static func message(_ fragment: String?) -> Int? {
+        fragment.flatMap { $0.hasPrefix("msg=") ? Int($0.dropFirst(4)) : nil }
     }
 
     var url: URL? {
         switch self {
-        case .thread(let id): URL(string: "\(Self.scheme)://thread/\(id)")
+        case .thread(let id, let message):
+            URL(string: "\(Self.scheme)://thread/\(id)" + (message.map { "#msg=\($0)" } ?? ""))
         case .project(let id): URL(string: "\(Self.scheme)://project/\(id)")
         }
+    }
+}
+
+/// The ways an agent puts a page in a message, those of bb's plugin inline-vis:
+/// a code block of that language, or a line that names a file.
+enum AgentPageMarks {
+    static let page: String? = "inline-vis"
+    /// Such a line is made a code block as well, for the Markdown to keep it.
+    static let file: String? = "inline-vis-file"
+    private static let line = "::inline-vis{"
+
+    /// Also answers whether the last page has no end.
+    static func prepare(_ source: String) -> (source: String, isUnfinished: Bool) {
+        guard source.contains("inline-vis") else { return (source, false) }
+        var fence: (mark: Character, count: Int, isPage: Bool)?
+        var lines: [Substring] = []
+        for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
+            let text = line.drop { $0 == " " || $0 == "\t" }
+            let mark = text.first.flatMap { "`~".contains($0) ? $0 : nil }
+            let count = mark.map { mark in text.prefix { $0 == mark }.count } ?? 0
+            if let open = fence {
+                let isEnd = mark == open.mark && count >= open.count
+                    && text.dropFirst(count).allSatisfy(\.isWhitespace)
+                if isEnd { fence = nil }
+            } else if let mark, count >= 3 {
+                let language = text.dropFirst(count).trimmingCharacters(in: .whitespaces)
+                fence = (mark, count, language == page)
+            } else if text.hasPrefix(Self.line) {
+                let indent = line.prefix(line.count - text.count)
+                // One without an end isn't written out yet.
+                guard text.contains("}") else { continue }
+                lines += ["", "\(indent)```inline-vis-file", line, "\(indent)```", ""]
+                continue
+            }
+            lines.append(line)
+        }
+        return (lines.joined(separator: "\n"), fence?.isPage == true)
+    }
+
+    static func file(_ line: String) -> AgentPage? {
+        var values: [String: String] = [:]
+        for match in line.matches(of: /(\w+)=(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/) {
+            values[String(match.1)] = String(match.2 ?? match.3 ?? match.4 ?? "")
+        }
+        guard let file = values["file"], !file.isEmpty else { return nil }
+        let height = values["height"].flatMap(Double.init).flatMap { (80...2000).contains($0) ? $0 : nil }
+        return .file(file, source: values["source"], height: height)
     }
 }
 
@@ -86,6 +144,15 @@ private struct MessageTextParser {
     }
 
     func parse(_ source: String) -> [Block] {
+        let (source, isUnfinished) = AgentPageMarks.prepare(source)
+        var blocks = blocks(of: source)
+        if isUnfinished, case .page(.source(let start)) = blocks.last {
+            blocks[blocks.count - 1] = .unfinishedPage(start)
+        }
+        return blocks
+    }
+
+    private func blocks(of source: String) -> [Block] {
         let options = AttributedString.MarkdownParsingOptions(
             allowsExtendedAttributes: false, interpretedSyntax: .full,
             failurePolicy: .returnPartiallyParsedIfPossible)
@@ -125,6 +192,9 @@ private struct MessageTextParser {
         groups(runs, depth: depth).flatMap { group -> [Block] in
             switch kind(group, depth) {
             case .header(let level): [.heading(level, inline(group))]
+            case .codeBlock(AgentPageMarks.page): [.page(.source(code(group)))]
+            case .codeBlock(AgentPageMarks.file):
+                [AgentPageMarks.file(code(group)).map(Block.page) ?? .paragraph(.init(code(group)))]
             case .codeBlock(let language): [.code(language: language, code(group))]
             case .thematicBreak: [.rule]
             case .blockQuote: [.quote(blocks(group, depth: depth + 1))]
@@ -243,7 +313,7 @@ private struct MessageTextParser {
 enum MessageLinks {
     private nonisolated(unsafe) static let address = /https?:\/\/[^\s<>"'`]+/
     private nonisolated(unsafe) static let mention =
-        /@?(?:thread:)?(thr_[a-z0-9]{10})(?:#msg=\d+)?|@?(?:project:)?(proj_[a-z0-9]{10})/
+        /@?(?:thread:)?(thr_[a-z0-9]{10})(?:#msg=(\d+))?|@?(?:project:)?(proj_[a-z0-9]{10})/
 
     static func find(in text: inout AttributedString) {
         let plain = String(text.characters)
@@ -257,7 +327,8 @@ enum MessageLinks {
         }
         for match in plain.matches(of: mention) {
             let link: MessageLink? =
-                match.1.map { .thread(String($0)) } ?? match.2.map { .project(String($0)) }
+                match.1.map { .thread(String($0), message: match.2.flatMap { Int($0) }) }
+                ?? match.3.map { .project(String($0)) }
             guard let url = link?.url, isWord(match.range, of: plain) else { continue }
             mark(match.range, of: plain, as: url, in: &text)
         }

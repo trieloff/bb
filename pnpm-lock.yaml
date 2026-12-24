@@ -3686,6 +3686,9 @@ importers:
       '@bb/thread-view':
         specifier: workspace:*
         version: link:../thread-view
+      bb-plugin-inline-vis:
+        specifier: workspace:*
+        version: link:../../plugins/inline-vis
     devDependencies:
       '@bb/tsconfig':
         specifier: workspace:*

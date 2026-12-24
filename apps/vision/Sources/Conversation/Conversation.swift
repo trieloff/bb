@@ -37,12 +37,49 @@ final class Conversation {
     private(set) var stopping: Set<String> = []
     private(set) var stopFailure: String?
     private(set) var hasOlder = false
+    /// Whether the server can't be reached for longer than a moment.
+    private(set) var isCutOff = false
     private(set) var isLoadingOlder = false
     /// Counts the messages the person sent since the conversation opened, for
     /// the view to go to the end with each.
     private(set) var sentCount = 0
+    /// What to look at first: where the person left off, or what a link leads to.
+    private(set) var aim: Aim?
+    /// What there is to say about the last thing the person wanted, for a moment.
+    private(set) var remark: String?
+    /// Whether the thread can go on from an earlier message, once or again.
+    private(set) var canFork = false
+    private(set) var canEdit = false
+    /// The plugins the server runs, by id.
+    private(set) var plugins: Set<String> = []
+    /// The message the person just sent, until the server has it.
+    private(set) var echo: Echo?
+
+    struct Aim: Equatable {
+        let id: Entry.ID
+        let isMessage: Bool
+        /// Tells one from the next that leads to the same.
+        let turn: Int
+    }
+
+    struct Echo: Equatable, Identifiable {
+        let id = UUID()
+        let text: String
+    }
 
     @ObservationIgnored let session: ServerSession
+    /// Up to when the person has read the thread, as the list of threads has it.
+    /// The page marks a thread read as soon as it opens, so that's asked first.
+    @ObservationIgnored var readBefore: () -> Date? = { nil }
+    /// The same as the server last said, in an earlier visit.
+    @ObservationIgnored private var lastReadAt: Double?
+    /// The time to go by for the first answer of a visit; nil after that.
+    @ObservationIgnored private var leftAt: Double?
+    /// Whether the person just came, and is to be led to what's new.
+    @ObservationIgnored private var isArriving = false
+    @ObservationIgnored private var wanted: Int?
+    @ObservationIgnored private let pause = LiveFeed.Pause()
+    @ObservationIgnored private var isSeeking = false
     @ObservationIgnored private var engine: TimelineEngine?
     @ObservationIgnored private var isRendering = false
     @ObservationIgnored private var isStale = false
@@ -51,7 +88,7 @@ final class Conversation {
     @ObservationIgnored private var awaited: Set<String> = []
     @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
     @ObservationIgnored private var lastSent: String?
-    @ObservationIgnored private var turnDisplays: [String: String] = [:]
+    @ObservationIgnored private var providers: [String: Provider] = [:]
 
     init(threadID: String, projectID: String?, session: ServerSession) {
         self.threadID = threadID
@@ -69,9 +106,17 @@ final class Conversation {
         do {
             let engine = try engine ?? TimelineEngine()
             self.engine = engine
+            let left = max(readBefore().map { Double($0.milliseconds) } ?? 0, lastReadAt ?? 0)
+            leftAt = left > 0 ? left : nil
+            isArriving = true
+            // Where an earlier visit led to is over.
+            if wanted == nil { aim = nil }
+            try await engine.visit()
             // The page shows up sooner than the live connection stands.
             try await read(engine)
-            for await event in LiveFeed.events(session, threadID: threadID) {
+            await arrive()
+            Task { await readPlugins() }
+            for await event in LiveFeed.events(session, threadID: threadID, pause: pause) {
                 try Task.checkCancellation()
                 await take(event, engine)
             }
@@ -85,7 +130,9 @@ final class Conversation {
     private func take(_ event: LiveFeed.Event, _ engine: TimelineEngine) async {
         // What fails here comes again with the next change.
         switch event {
+        case .lost: isCutOff = true
         case .connected:
+            isCutOff = false
             try? await read(engine)
         case .message(let json):
             switch try? await engine.hear(json) {
@@ -131,7 +178,10 @@ final class Conversation {
         let id, providerId, status: String
         let runtime: Runtime
         let updatedAt, latestAttentionAt: Double
-        let lastReadAt: Double?
+        let lastReadAt, statusChangedAt, archivedAt: Double?
+        let environmentId: String?
+        /// A server from before this leaves it out.
+        let canEditMessages: Bool?
     }
 
     private func readThread(_ engine: TimelineEngine) async throws {
@@ -141,28 +191,51 @@ final class Conversation {
         let hasNew = await pending.show(
             lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
         // What the person just wrote waits at the end.
-        if hasNew, phase == .ready { sentCount += 1 }
+        if hasNew, phase == .ready { noticeOwn() }
+        let readAt = [leftAt, thread.lastReadAt].compactMap(\.self).min()
+        leftAt = nil
+        lastReadAt = thread.lastReadAt
+        let provider = await provider(thread.providerId)
+        canFork =
+            provider?.capabilities?.supportsFork == true && thread.environmentId != nil
+            && thread.archivedAt == nil
+        canEdit = thread.canEditMessages == true && thread.archivedAt == nil
         try await engine.setThread(
             .init(
                 id: thread.id, status: thread.status, displayStatus: thread.runtime.displayStatus,
                 hasPendingInteraction: pending.asks?.isEmpty == false, updatedAt: thread.updatedAt,
-                lastReadAt: thread.lastReadAt, latestAttentionAt: thread.latestAttentionAt,
-                activeTurnDisplay: await turnDisplay(thread.providerId)))
+                statusChangedAt: thread.statusChangedAt, lastReadAt: readAt, latestAttentionAt: thread.latestAttentionAt,
+                activeTurnDisplay: provider.map { $0.activeTurnDisplay ?? "rows" }))
     }
 
-    /// Whether the provider's running turns show as single steps or as one.
-    private func turnDisplay(_ providerID: String) async -> String? {
-        struct Provider: Decodable {
-            let id: String
-            let activeTurnDisplay: String?
-        }
-        if turnDisplays.isEmpty, let data = try? await get("system/providers"),
-            let providers = try? JSONDecoder().decode([Provider].self, from: data)
+    private struct Provider: Decodable {
+        struct Capabilities: Decodable { let supportsFork: Bool? }
+        let id: String
+        /// Whether its running turns show as single steps or as one.
+        let activeTurnDisplay: String?
+        let capabilities: Capabilities?
+    }
+
+    private func provider(_ id: String) async -> Provider? {
+        if providers.isEmpty, let data = try? await get("system/providers"),
+            let known = try? JSONDecoder().decode([Provider].self, from: data)
         {
-            turnDisplays = Dictionary(
-                providers.map { ($0.id, $0.activeTurnDisplay ?? "rows") }, uniquingKeysWith: { $1 })
+            providers = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
         }
-        return turnDisplays[providerID]
+        return providers[id]
+    }
+
+    private func readPlugins() async {
+        struct Summary: Decodable {
+            struct Plugin: Decodable {
+                let id, status: String
+            }
+            let plugins: [Plugin]
+        }
+        guard plugins.isEmpty, let data = try? await get("plugins/shell-summary"),
+            let summary = try? JSONDecoder().decode(Summary.self, from: data)
+        else { return }
+        plugins = Set(summary.plugins.filter { $0.status == "running" }.map(\.id))
     }
 
     // MARK: - Showing
@@ -203,6 +276,11 @@ final class Conversation {
         }
         if let context = update.context { self.context = context.usage }
         noticeSent()
+        if isArriving, wanted == nil, let new = entries.first(where: \.isDivider) {
+            isArriving = false
+            look(at: new.id, isMessage: false)
+        }
+        isNewAbove = update.isNewAbove ?? false
         if phase != .ready { phase = .ready }
     }
 
@@ -215,8 +293,14 @@ final class Conversation {
 
     private func noticeSent() {
         let last = entries.last { if case .message = $0.row { true } else { false } }?.id
-        if phase == .ready, let last, last != lastSent, entries.last?.id == last { sentCount += 1 }
+        if phase == .ready, let last, last != lastSent, entries.last?.id == last { noticeOwn() }
         lastSent = last
+    }
+
+    /// Something the person wrote is here.
+    private func noticeOwn() {
+        echo = nil
+        sentCount += 1
     }
 
     private func load(_ request: TimelineEngine.Request, _ engine: TimelineEngine) {
@@ -250,6 +334,9 @@ final class Conversation {
         act { try await $0.loadDetail(rowID) }
     }
 
+    /// Doesn't wait for the next attempt to reach the server.
+    func reconnect() { pause.end() }
+
     /// Lets go of older entries, once the person is back at the end.
     func release() {
         act { try await $0.release() }
@@ -259,6 +346,14 @@ final class Conversation {
         guard let engine else { return }
         await pending.edit(message, text, with: engine)
     }
+
+    func pageTokens() async -> String { (try? await engine?.pageTokens()) ?? "[]" }
+
+    func pageDocument(_ html: String, base: String, _ look: String) async -> String? {
+        try? await engine?.pageDocument(html, base: base, look: look)
+    }
+
+    func pageTheme(_ look: String) async -> String? { try? await engine?.pageTheme(look) }
 
     /// Ends something that runs in the background.
     func stopBackground(_ id: String) async {
@@ -274,6 +369,17 @@ final class Conversation {
         }
     }
 
+    /// Sends a message again that says something else. The agent forgets what
+    /// came after it.
+    func edit(_ message: UserMessage, _ text: String) async throws {
+        guard let engine, let body = try await engine.editSent(message.id, to: text) else { return }
+        _ = try await ThreadBoard.send(
+            .init(
+                method: "POST", path: "threads/\(threadID)/edit-message", body: Data(body.utf8)),
+            session)
+        try? await read(engine)
+    }
+
     private func act(_ change: @escaping @Sendable (TimelineEngine) async throws -> Void) {
         guard let engine else { return }
         Task {
@@ -282,10 +388,97 @@ final class Conversation {
         }
     }
 
-    func loadOlder() async {
+    // MARK: - Getting to a place
+
+    /// How often to ask for more at most, to get to one.
+    private static let mostSteps = 20
+    /// How long a message just sent shows without the server.
+    private static let echoTime = Duration.seconds(20)
+    @ObservationIgnored private var isNewAbove = false
+
+    /// Shows what the person sends before the server has it. `isKept` tells
+    /// whether it's still in the message box, as when sending failed.
+    func send(_ text: String, isKept: @escaping () -> Bool) {
+        let echo = Echo(text: text)
+        self.echo = echo
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if isKept(), self.echo == echo { self.echo = nil }
+            try? await Task.sleep(for: Self.echoTime)
+            if self.echo == echo { self.echo = nil }
+        }
+    }
+
+    /// Goes to a message by its number, once the thread is here.
+    func find(_ message: Int) {
+        remark = nil
+        wanted = message
+        if phase == .ready { Task { await seek() } }
+    }
+
+    func say(_ remark: String?) { self.remark = remark }
+
+    /// Starts another thread from an answer. Answers what it's called on the
+    /// server, or nil if that wasn't possible.
+    func fork(from answer: Answer) async -> (id: String, projectID: String)? {
+        struct Origin: Encodable {
+            let sourceThreadId: String
+            let sourceSeqEnd: Int
+            let origin = "app"
+        }
+        struct Fork: Decodable { let id, projectId: String }
+        do {
+            let origin = Origin(sourceThreadId: threadID, sourceSeqEnd: answer.seqEnd)
+            let data = try await ThreadBoard.send(
+                .init(method: "POST", path: "threads/fork", body: try JSONEncoder().encode(origin)),
+                session)
+            let fork = try JSONDecoder().decode(Fork.self, from: data)
+            return (fork.id, fork.projectId)
+        } catch {
+            remark = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// Has the view go to an entry that's here.
+    func look(at id: Entry.ID, isMessage: Bool) {
+        aim = Aim(id: id, isMessage: isMessage, turn: (aim?.turn ?? 0) + 1)
+    }
+
+    /// Leads to what the person came for: a message, or what's new.
+    private func arrive() async {
+        if wanted != nil { return await seek() }
+        for _ in 0..<Self.mostSteps where isArriving && isNewAbove {
+            guard await loadOlder() else { break }
+        }
+        isArriving = false
+    }
+
+    private func seek() async {
+        guard let engine, !isSeeking else { return }
+        isSeeking = true
+        defer { isSeeking = false }
+        isArriving = false
+        for _ in 0..<Self.mostSteps {
+            guard let message = wanted, let place = try? await engine.reveal(message) else { break }
+            if let id = place.rowId {
+                wanted = nil
+                await render()
+                look(at: id, isMessage: true)
+                return
+            }
+            guard place.isOlder, await loadOlder() else { break }
+        }
+        wanted = nil
+        remark = "That message isn’t in this thread any more."
+    }
+
+    /// Answers whether there was more.
+    @discardableResult
+    func loadOlder() async -> Bool {
         guard hasOlder, !isLoadingOlder, let engine, let query = try? await engine.olderQuery(),
             let values = try? JSONDecoder().decode([String: String].self, from: Data(query.utf8))
-        else { return }
+        else { return false }
         isLoadingOlder = true
         defer { isLoadingOlder = false }
         do {
@@ -294,8 +487,13 @@ final class Conversation {
             // The place it asked from is gone, as after the thread was compacted.
             try? await engine.recover()
         } catch {
-            return
+            return false
         }
         await render()
+        return true
     }
+}
+
+extension Conversation.Entry {
+    var isDivider: Bool { if case .divider = row { true } else { false } }
 }

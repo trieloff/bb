@@ -24,6 +24,8 @@ struct Pending: Encodable {
     var asks: [String] = []
     var queue: [String] = []
     var work: [String] = []
+    /// What came since the person was there, by the names in stand-in-rows.mjs.
+    var rows: [String] = []
 }
 
 /// What a test begins with; see stand-in-rehearsal.mjs and `Rehearsal`.

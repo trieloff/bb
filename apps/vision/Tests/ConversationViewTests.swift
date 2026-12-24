@@ -39,7 +39,7 @@ struct ConversationViewTests {
         let text = Array(repeating: "A line of \(id).", count: lines).joined(separator: "\\n\\n")
         return """
             {"kind":"answer","id":"\(id)","startedAt":1,"text":"\(text)",
-             "attachments":{"images":[],"files":[]},"isLive":false}
+             "attachments":{"images":[],"files":[]},"isLive":false,"messageSeq":1,"seqEnd":1}
             """
     }
 

@@ -55,7 +55,7 @@ struct TimelineEngineTests {
         try await engine.setThread(
             .init(
                 id: "thr_a", status: "idle", displayStatus: "idle", hasPendingInteraction: false,
-                updatedAt: 1, lastReadAt: nil, latestAttentionAt: 0, activeTurnDisplay: "rows"))
+                updatedAt: 1, statusChangedAt: nil, lastReadAt: nil, latestAttentionAt: 0, activeTurnDisplay: "rows"))
         #expect(try await engine.receive(Self.timeline(Self.rows, maxSeq: 3)) == .applied)
         return engine
     }
@@ -75,6 +75,40 @@ struct TimelineEngineTests {
         #expect(step.title.plain.contains("ls"))
         #expect(answer.text.source == "It's **there**.")
         #expect(try await engine.tag() == "tag-3")
+    }
+
+    @Test func gathersWhatWorkersWriteBelowWhereThePersonLeftOff() async throws {
+        func letter(_ seq: Int) -> String {
+            Self.row(
+                seq,
+                """
+                "kind":"conversation","role":"user","messageSeq":\(seq),"text":"Done with \(seq)",
+                "mentions":[],"attachments":null,"initiator":"agent","senderThreadId":"thr_w\(seq)",
+                "systemMessageKind":"unlabeled","systemMessageSubject":null,
+                "turnRequest":{"isGrouped":false,"kind":"message","status":"accepted"}
+                """)
+        }
+        let engine = try TimelineEngine()
+        try await engine.setThread(
+            .init(
+                id: "thr_a", status: "idle", displayStatus: "idle", hasPendingInteraction: false,
+                updatedAt: 1, statusChangedAt: nil, lastReadAt: 3000, latestAttentionAt: 5000,
+                activeTurnDisplay: "rows"))
+        _ = try await engine.receive(Self.timeline(Self.rows + [letter(4), letter(5)], maxSeq: 5))
+        let update = try await engine.render()
+        guard case .divider(_, let since) = update.rows[3], case .mail(let mail) = update.rows[4] else {
+            Issue.record("\(update.rows)")
+            return
+        }
+        #expect(since == Date(timeIntervalSince1970: 3))
+        #expect(mail.count == 2 && mail.senders == ["thr_w4", "thr_w5"] && !mail.isOpen)
+        try await engine.setOpen(mail.id, true)
+        guard case .mail(let opened) = try await engine.render().rows.first else {
+            Issue.record("It doesn't open")
+            return
+        }
+        #expect(opened.messages.map(\.from?.threadId) == ["thr_w4", "thr_w5"])
+        #expect(try await engine.reveal(5).rowId == mail.id)
     }
 
     @Test func tellsOfWorkOnlyWhenItChanges() async throws {
@@ -187,7 +221,7 @@ struct TimelineEngineTests {
         let queue = try await engine.queue(json, status: "active")
         let message = try #require(queue.first)
         #expect(message.text == "Then test" && message.isOwn && message.canSend)
-        let caption = try #require(message.caption())
+        let caption = message.caption()
         #expect(caption.hasPrefix("Scheduled for ") && !caption.contains("{"))
         let edit = try #require(try await engine.editing("q1", in: json, to: "Then lint"))
         #expect(edit.contains("Then lint") && edit.contains("\"expectedUpdatedAt\":7"))

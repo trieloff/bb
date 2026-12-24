@@ -43,6 +43,8 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
     /// When it last finished or asked something.
     var attentionAt = Date.distantPast
     var archivedAt: Date?
+    /// Up to when the person has read it.
+    var readAt: Date?
     /// Its place among the pinned threads.
     var pinOrder: String?
 
@@ -146,6 +148,7 @@ struct SidebarBootstrap: Decodable, Sendable {
                 originPlugin: originPluginId, createdAt: Date(milliseconds: createdAt ?? 0),
                 attentionAt: Date(milliseconds: latestAttentionAt),
                 archivedAt: archivedAt.map(Date.init(milliseconds:)),
+                readAt: lastReadAt.flatMap { $0 > 0 ? Date(milliseconds: $0) : nil },
                 pinOrder: pinnedAt == nil ? nil : pinSortKey)
         }
     }
