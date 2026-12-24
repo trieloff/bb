@@ -258,6 +258,18 @@ final class ThreadBoard {
         return decisionFailures[call.threadID] == nil
     }
 
+    /// What an agent said last, in full. The thread stays unread. Nil if that
+    /// can't be had, or it said nothing.
+    func latestAnswer(in threadID: String) async -> MessageText? {
+        struct Answer: Decodable { let output: String? }
+        let call = Request(method: "GET", path: "threads/\(threadID)/output")
+        guard let session, let data = try? await Self.send(call, session) else { return nil }
+        return await Task.detached {
+            let output = try? JSONDecoder().decode(Answer.self, from: data).output
+            return output.flatMap { $0.isEmpty ? nil : MessageText($0) }
+        }.value
+    }
+
     /// Names the projects of the settled threads. Those of before stay where
     /// they couldn't be read.
     private func complete(_ state: PluginState, _ projects: [ProjectSummary]) -> Decisions {

@@ -92,7 +92,7 @@ struct Browser: View {
     }
 
     private func inbox(_ shell: WebShell) -> some View {
-        DeskLayout(backdrop: Color(uiColor: .systemGroupedBackground)) {
+        DeskLayout(backdrop: Color(uiColor: .systemGroupedBackground), yieldsToKeyboard: true) {
             DecisionInboxView { subject in
                 let thread = ThreadReference(
                     profileID: shell.profile.id, threadID: subject.id, projectID: subject.projectID)

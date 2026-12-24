@@ -9,7 +9,7 @@ const about = (threadId, title, minutes, fields) => ({
   ...fields,
 });
 
-const inbox = {
+const waiting = () => ({
   failed: [
     about("thr_live_2", "Upgrade the iOS build", 12, {
       detail: "The provider ended the turn: usage limit reached.",
@@ -142,7 +142,42 @@ const inbox = {
     }),
   ],
   fyi: [{ threadId: "thr_demo00000003", title: "Speed up the search index" }],
+});
+
+let inbox = waiting();
+export const restoreDecisions = () => {
+  inbox = waiting();
 };
+
+const outputs = {
+  thr_demo00000001: `The toggle is in, and it works in every browser I tried. It sits in the header next to the search field and remembers what you chose.
+
+**What I changed**
+
+- \`ThemeToggle.tsx\` has the button and its three icons.
+- \`theme.css\` has a second set of colours, which the charts use as well.
+- The page no longer flashes white while it loads. It used to wait for the script that reads your choice, and now that comes with the page itself, before anything is drawn.
+- **Charts:** the labels were too faint on black, so they are a shade lighter there. Have a look at them by eye, as no test can tell whether they are pleasant to read.
+
+**Checks**
+
+| Browser | Light | Dark |
+| --- | --- | --- |
+| Safari | passes | passes |
+| Firefox | passes | passes |
+| Chrome | passes | passes |
+
+I'd follow the system until someone changes it. Most visitors never touch the setting, and their devices already know what they like.`,
+  thr_live_3: `The guide covers signing up, inviting a team and the first project.
+
+The screenshots show the old sidebar, so they need another round. I can take them again once the new one is released.
+
+1. Signing up takes three steps now instead of five.
+2. Inviting a team has a page of its own.
+3. The first project starts from a template.`,
+  thr_live_0: `Billing can move plan by plan. The free plan has no invoices, so nothing can go wrong there. The weekend has the least traffic.`,
+};
+export const outputOf = (threadId) => ({ output: outputs[threadId] ?? null });
 
 const LISTS = Object.keys(inbox);
 export const drop = (threadId, lists = LISTS) => {

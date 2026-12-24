@@ -1,7 +1,12 @@
 import http from "node:http";
 import net from "node:net";
 import { ARCHIVED, setArchived, withArchived } from "./stand-in-archive.mjs";
-import { decisionAnswers, decisionImage } from "./stand-in-decisions.mjs";
+import {
+  decisionAnswers,
+  decisionImage,
+  outputOf,
+  restoreDecisions,
+} from "./stand-in-decisions.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
 import {
@@ -184,6 +189,12 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  if (request.url === "/stand-in/decisions" && request.method === "POST") {
+    return async () => {
+      restoreDecisions();
+      answer(response, { ok: true });
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -260,6 +271,10 @@ const server = http.createServer(async (request, response) => {
     if (reply) answer(response, reply.body, reply.status);
     else answer(response, { code: "not_found", message: "Not found" }, 404);
     if (reply?.changes) announce(id, reply.changes);
+    return;
+  }
+  if (isApp && thread?.[2] === "output") {
+    answer(response, outputOf(thread[1]));
     return;
   }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];

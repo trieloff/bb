@@ -7,7 +7,15 @@ import XCTest
 final class SmokeTests: XCTestCase {
     let app = XCUIApplication()
 
-    override func setUp() async throws { continueAfterFailure = false }
+    override func setUp() async throws {
+        continueAfterFailure = false
+        #if os(iOS)
+            // One that failed may have left it on its side.
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                XCUIDevice.shared.orientation = .portrait
+            }
+        #endif
+    }
 
     private func launch(links: String = "") {
         // An empty server list, whatever an earlier run saved: "[]" as data.

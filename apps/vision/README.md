@@ -87,8 +87,11 @@ the server:
   answers. Answer with a tap or in your own words, run next steps, and look at
   pictures up close. Loose ends are ticked off as in Reminders; swipe one to hand
   it back to the agent. Swipe or long-press an entry to snooze it, mark it read or
-  clear its card. In a wide window the inbox is also under the message box for a
-  new thread.
+  clear its card. A wide window, as on iPad and Apple Vision Pro, has a list of
+  what waits on one side and the one you chose on the other, with the agent's
+  latest answer below it. That doesn't mark the thread read. Once one is dealt
+  with, the next takes its place. In a wide window the inbox is also under the
+  message box for a new thread.
 - **A thread's card** shows with its page, in a line above the message box, and
   opens from there. The button that clears it is in the bottom right corner. The
   page then hides its own.

@@ -1,11 +1,23 @@
 import XCTest
 
 /// Decides things as the stand-in server's Decisions plugin lists them. The
-/// server remembers, so no test counts on what another one decides.
+/// server remembers, so no test counts on what another one decides, and those
+/// that count on all of it have it start over.
 extension SmokeTests {
     private func button(_ title: String) -> XCUIElement { app.buttons[title].firstMatch }
 
     private var inbox: XCUIElement { app.collectionViews["decision-inbox"].firstMatch }
+
+    /// The same in a wide window, with what's selected in it beside it.
+    private var queue: XCUIElement { app.collectionViews["decision-queue"].firstMatch }
+    private var detail: XCUIElement { app.collectionViews["decision-detail"].firstMatch }
+
+    private func startOver() async throws {
+        let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/decisions"))
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        _ = try await URLSession.shared.data(for: request)
+    }
 
     /// Scrolls the inbox down to an entry's button.
     private func waiting(_ title: String) -> XCUIElement {
@@ -17,16 +29,75 @@ extension SmokeTests {
         return button
     }
 
-    private func openInbox() throws {
+    private func openInbox(as list: XCUIElement) throws {
         try launchConnected()
         let row = app.staticTexts["Decisions"].firstMatch
         expect(row, "The list has no inbox")
         row.tap()
-        expect(inbox, "The inbox doesn't open")
+        expect(list, "The inbox doesn't open")
     }
 
-    func testDecidesInTheInbox() throws {
-        try openInbox()
+    func testDecidesInAWideWindow() async throws {
+        #if os(iOS)
+            try XCTSkipIf(
+                UIDevice.current.userInterfaceIdiom != .pad, "There's no room for both")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+        #endif
+        try await startOver()
+        try openInbox(as: queue)
+        expect(detail.staticTexts["Upgrade the iOS build"].firstMatch, "It doesn't begin with one")
+
+        // Each makes way for the next.
+        button("Dismiss").tap()
+        expect(button("Yes, by handle"), "It doesn't go on to the next one", within: 5)
+        button("Yes, by handle").tap()
+        expect(button("Send answers"), "It doesn't go on to the questions", within: 5)
+
+        // An answer is written with the question still in view.
+        button("Free").tap()
+        button("Reply…").tap()
+        let answer = app.descendants(matching: .any)["decision-reply"].firstMatch
+        expect(answer, "There's no way to write an answer", within: 5)
+        answer.typeText("On Tuesday")
+        XCTAssertTrue(button("Free").isHittable, "Writing covers what it's about")
+        button("Send").tap()
+        expect(detail.staticTexts["On Tuesday"].firstMatch, "The answer didn't count", within: 5)
+        button("Send answers").tap()
+        expect(
+            detail.staticTexts["The toggle works in all browsers. Two choices are left."].firstMatch,
+            "It doesn't go on to the cards", within: 5)
+        button("Open thread").tap()
+        expect(threadActions, "The thread didn't open")
+        #if os(iOS)
+            app.buttons["BackButton"].firstMatch.tap()
+            expect(
+                detail.staticTexts["Add a dark mode toggle"].firstMatch, "It lost its place",
+                within: 5)
+        #else
+            app.staticTexts["Decisions"].firstMatch.tap()
+        #endif
+        expect(queue, "The inbox doesn't come back", within: 5)
+
+        // What the agent wrote is there in full, and the thread stays unread.
+        let docs = queue.cells.containing(
+            NSPredicate(format: "label CONTAINS 'Write onboarding docs'")
+        ).firstMatch
+        for _ in 0..<4 where !(docs.exists && docs.isHittable) { queue.swipeUp(velocity: .slow) }
+        docs.tap()
+        let word = "Inviting a team has a page of its own."
+        expect(
+            detail.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", word)).firstMatch,
+            "The answer isn't there in full", within: 5)
+        XCTAssertTrue(docs.exists, "Looking at it was enough to read it off")
+    }
+
+    func testDecidesInTheInbox() async throws {
+        #if os(visionOS)
+            throw XCTSkip("Its window is wide")
+        #endif
+        try await startOver()
+        try openInbox(as: inbox)
         expect(button("Retry"), "The inbox doesn't list what failed")
         button("Retry").tap()
         expect(
@@ -64,17 +135,18 @@ extension SmokeTests {
     }
 
     func testOpensAThreadFromTheInbox() throws {
-        try openInbox()
+        #if os(visionOS)
+            throw XCTSkip("Its window is wide")
+        #endif
+        try openInbox(as: inbox)
         let title = inbox.staticTexts["Add a dark mode toggle"].firstMatch
         for _ in 0..<4 where !(title.exists && title.isHittable) {
             inbox.swipeUp(velocity: .slow)
         }
         title.tap()
-        #if !os(visionOS)
-            expect(threadActions, "The thread didn't open")
-            app.buttons["BackButton"].firstMatch.tap()
-            expect(inbox, "Going back doesn't lead to the inbox", within: 5)
-        #endif
+        expect(threadActions, "The thread didn't open")
+        app.buttons["BackButton"].firstMatch.tap()
+        expect(inbox, "Going back doesn't lead to the inbox", within: 5)
     }
 
     func testListsDecisionsWhereANewThreadStarts() throws {

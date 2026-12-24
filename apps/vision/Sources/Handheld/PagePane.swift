@@ -34,6 +34,9 @@ struct PagePane: View {
 struct DeskLayout<Page: View, Desk: View>: View {
     /// What the flat half has while the keyboard is on it.
     let backdrop: Color
+    /// Whether the keyboard takes room from the page, which bb's own page sees to
+    /// itself.
+    var yieldsToKeyboard = false
     @ViewBuilder let page: Page
     @ViewBuilder let desk: Desk
     /// In the window.
@@ -59,7 +62,7 @@ struct DeskLayout<Page: View, Desk: View>: View {
             }
             .animation(.default, value: fold)
         }
-        .ignoresSafeArea(.keyboard)
+        .ignoresSafeArea(yieldsToKeyboard ? [] : .keyboard)
         .onReceive(
             NotificationCenter.default.publisher(
                 for: UIResponder.keyboardWillChangeFrameNotification)
