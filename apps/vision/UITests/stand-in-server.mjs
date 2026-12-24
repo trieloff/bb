@@ -32,6 +32,7 @@ import {
   startOver,
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
+import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
 import {
   archivedThreads,
   pullRequests,
@@ -65,6 +66,7 @@ function restoreAll() {
   restoreDecisions();
   restorePending();
   restoreThreads();
+  setTalk(false);
 }
 
 const commands = [
@@ -185,7 +187,7 @@ function forward(request, response, change) {
         const isOld = takeOldPage();
         response.end(
           (isOld ? page.replace("<head>", `<head>${forgetfulPage}`) : page) +
-            voicePlugin +
+            (talkPlugin() ?? voicePlugin) +
             homeSection,
         );
       } else result.pipe(response);
@@ -217,8 +219,11 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, ...order } = JSON.parse(await read(request));
+      const { pending, leftOut, talks, ...order } = JSON.parse(
+        await read(request),
+      );
       restoreAll();
+      setTalk(talks);
       for (const [id, names] of Object.entries(pending)) setPending(id, names);
       for (const id of leftOut) leaveCardOut(id);
       answer(response, { hasBegun: await startOver(order) });
@@ -246,6 +251,13 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  const queue = /^\/stand-in\/queue\/(\w+)$/.exec(request.url);
+  if (queue && request.method === "POST") {
+    return async () => {
+      const decide = queueAnswer(queue[1]);
+      answer(response, decide(JSON.parse(await read(request))));
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -263,7 +275,10 @@ const server = http.createServer(async (request, response) => {
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/(\w+)$/.exec(path);
-  const call = rpc && pluginAnswers[rpc[1]]?.[rpc[2]];
+  const call =
+    rpc &&
+    ((rpc[1] === "decisions" && queueAnswer(rpc[2])) ||
+      pluginAnswers[rpc[1]]?.[rpc[2]]);
   if (isApp && call) {
     const body = await read(request);
     answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });

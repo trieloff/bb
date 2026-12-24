@@ -1,0 +1,119 @@
+import XCTest
+
+/// Talks with bb in a pretend call; see stand-in-talk.mjs.
+extension SmokeTests {
+    private var talkButton: XCUIElement { app.buttons["Talk to bb"].firstMatch }
+    private var openTalk: XCUIElement { app.buttons["open-talk"].firstMatch }
+    private var microphone: XCUIElement { app.buttons["talk-mute"].firstMatch }
+    private var smaller: XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "identifier == 'talk-small' OR label == 'Make small'")
+        ).firstMatch
+    }
+
+    private func said(_ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text))
+            .firstMatch
+    }
+
+    private func beginTalk() throws {
+        try begin(in: .toggle, talks: true)
+        expect(talkButton, "The page's button to talk isn't in the bar")
+        talkButton.tap()
+        XCTAssertTrue(talkButton.goes(), "The button stays during the talk")
+        #if !os(visionOS)
+            expect(openTalk, "There's no bar for the talk")
+        #endif
+    }
+
+    private func openAll() {
+        if openTalk.exists { openTalk.tap() }
+        expect(smaller, "The full view doesn't open")
+    }
+
+    private func write(_ text: String) {
+        app.buttons.matching(
+            NSPredicate(format: "identifier == 'talk-type' OR label == 'Type'")
+        ).firstMatch.tap()
+        let field = app.descendants(matching: .any)["talk-field"].firstMatch
+        expect(field, "There's nothing to write in")
+        #if os(visionOS)
+            XCTAssertTrue(until { field.value(forKey: "hasKeyboardFocus") as? Bool == true }, "There's no keyboard")
+        #endif
+        app.typeText(text)
+        app.buttons["talk-send"].firstMatch.tap()
+    }
+
+    func testAnswersByVoiceAndTakesItBack() throws {
+        try beginTalk()
+        openAll()
+        expect(said("Which colour should the new icon have?"), "The card isn't there")
+        expect(app.buttons["answer-Teal"].firstMatch, "The answers aren't there")
+        expect(said("this week"), "The price isn't there")
+
+        write("Take Teal")
+        expect(said("Teal, to Harbor"), "The answer isn't confirmed")
+        app.buttons["Stop typing"].firstMatch.tap()
+        expect(said("Key for the payment tests"), "The next card isn't there")
+        XCTAssertTrue(try heard().contains("talk-teal"))
+        app.buttons["undo-answer"].firstMatch.tap()
+        expect(said("Which colour should the new icon have?"), "The question doesn't return")
+        XCTAssertTrue(try heard().contains("undo"))
+    }
+
+    func testAnswersOnTheCardDuringATalk() throws {
+        try beginTalk()
+        openAll()
+        let teal = app.buttons["answer-Teal"].firstMatch
+        expect(teal, "The answers aren't there")
+        teal.tap()
+        expect(said("Teal is on its way"), "The voice wasn't told")
+        XCTAssertTrue(try heard().contains("\"talk-teal\""))
+        app.buttons["undo-answer"].firstMatch.tap()
+        expect(said("You took back"), "The voice wasn't told that it's undone")
+    }
+
+    func testEntersAKeyDuringATalk() throws {
+        try beginTalk()
+        try change(.checkout, to: Pending(asks: ["secrets"]))
+        openAll()
+        write("Take Teal")
+        expect(said("Next, Cedar needs a key"), "The voice doesn't go on")
+        app.buttons["Stop typing"].firstMatch.tap()
+        let enter = app.buttons["answer-secret"].firstMatch
+        expect(enter, "The card doesn't offer to enter the key")
+        enter.tap()
+        expect(app.secureTextFields.firstMatch, "The form doesn't open")
+    }
+
+    /// The bar stays while the person moves around.
+    func testKeepsTheTalkInABar() throws {
+        try beginTalk()
+        openAll()
+        smaller.tap()
+        expect(openTalk, "The bar doesn't return")
+        XCTAssertTrue(openTalk.label.contains("Harbor asks"), openTalk.label)
+        microphone.tap()
+        XCTAssertTrue(until { microphone.label == "Unmute" }, "It isn't muted")
+        #if os(iOS)
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                listed(DemoThread.checkout.title).tap()
+                expect(app.navigationBars[DemoThread.checkout.title], "The thread didn't open")
+                expect(openTalk, "The bar didn't come along")
+            }
+        #endif
+        microphone.press(forDuration: 1.2)
+        expect(talkButton, "Holding the microphone doesn't hang up")
+        XCTAssertTrue(openTalk.goes(), "The bar stays")
+    }
+
+    func testSaysWhyATalkBrokeOff() throws {
+        try beginTalk()
+        openAll()
+        write("Break off")
+        expect(said("The key for the voice isn’t valid any more."), "It doesn't say why")
+        XCTAssertTrue(app.buttons["Settings"].firstMatch.exists)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(said("The key for the voice").goes(), "The reason stays")
+    }
+}
