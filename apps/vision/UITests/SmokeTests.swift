@@ -115,8 +115,13 @@ final class SmokeTests: XCTestCase {
         #if os(visionOS)
             if isDown { view.swipeUp(velocity: .slow) } else { view.swipeDown(velocity: .slow) }
         #else
-            let low = view.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
-            let high = view.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            // From the app's corner, or XCTest looks for the view five more times.
+            let frame = view.frame
+            let corner = app.coordinate(withNormalizedOffset: .zero)
+            let low = corner.withOffset(
+                CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.75))
+            let high = corner.withOffset(
+                CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.25))
             (isDown ? low : high).press(
                 forDuration: 0, thenDragTo: isDown ? high : low, withVelocity: .fast,
                 thenHoldForDuration: 0)
@@ -568,7 +573,7 @@ final class SmokeTests: XCTestCase {
             let row = listed(title)
             row.tap()
             expect(messageBox, "The thread didn't open")
-            if !row.isHittable {
+            if !row.exists || !row.isHittable {
                 let back = app.buttons["BackButton"].firstMatch
                 expect(back, "There's no way back to the list", within: 5)
                 back.tap()
@@ -577,7 +582,7 @@ final class SmokeTests: XCTestCase {
                 // The same thread opens again, and a swipe goes back as well.
                 row.tap()
                 expect(messageBox, "The thread doesn't open a second time")
-                XCTAssertFalse(row.isHittable)
+                XCTAssertFalse(row.exists && row.isHittable)
                 let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
                 edge.press(
                     forDuration: 0.05,
