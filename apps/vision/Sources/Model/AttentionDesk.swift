@@ -31,6 +31,8 @@ final class AttentionDesk {
     /// Why the last answer didn't go out, or couldn't be taken back.
     var failure: Failure?
 
+    /// How long an answer can be taken back. The server counts for itself.
+    @ObservationIgnored var holdTime: Duration = .seconds(AttentionAnswer.holdTime)
     /// Sends a request to the server the desk is at.
     @ObservationIgnored private var send: Send?
     /// As it was read, with what was answered since.
@@ -140,8 +142,8 @@ final class AttentionDesk {
 
     private func expire(_ number: Int) {
         expiry?.cancel()
-        expiry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(AttentionAnswer.holdTime))
+        expiry = Task { [weak self, holdTime] in
+            try? await Task.sleep(for: holdTime)
             if !Task.isCancelled { await self?.release() }
         }
     }

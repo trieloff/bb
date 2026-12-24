@@ -96,6 +96,7 @@
 
             let model = AppModel()
             model.board.undoTime = .seconds(order.undoTime)
+            model.board.desk.holdTime = .seconds(min(order.undoTime, AttentionAnswer.holdTime))
             // Not the page this window had last.
             if order.server != nil { model.requestedPage = .init(path: "/") }
             await withCheckedContinuation { opening in
