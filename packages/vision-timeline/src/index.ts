@@ -747,4 +747,5 @@ export function createTimeline(): Timeline {
 }
 export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
+export { describeStep } from "./step.js";
 export type { Timeline };
