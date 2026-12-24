@@ -5,6 +5,8 @@ function installHome() {
   var PLUGIN = "[data-bb-plugin]";
   var DECISIONS = "decisions";
   var TAKEN = "data-bb-vision-home";
+  var NARROW = '[data-testid="root-compose-compact-scroll-viewport"]';
+  var DOCKED = '[data-testid="root-compose-compact-composer"]';
 
   var isWanted = false;
   var isDue = false;
@@ -34,15 +36,37 @@ function installHome() {
     return isOurs ? place : null;
   };
 
-  var follow = function (place) {
+  var dockOf = function (place) {
+    var view = place && place.closest(NARROW);
+    var box = view && document.querySelector(DOCKED);
+    return box ? { view: view, box: box } : null;
+  };
+
+  var follow = function (place, dock) {
     var parent = place && place.parentElement;
     if (parent === watched) return;
     if (watched) resizes.disconnect();
     if (parent)
-      Array.from(parent.children).forEach(function (part) {
-        resizes.observe(part);
-      });
+      Array.from(parent.children)
+        .concat(dock ? [dock.view, dock.box] : [])
+        .forEach(function (part) {
+          resizes.observe(part);
+        });
     watched = parent;
+  };
+
+  var frameOf = function (place, dock) {
+    var rect = place.getBoundingClientRect();
+    var top = dock ? dock.view.getBoundingClientRect().top : rect.top;
+    var bottom = dock
+      ? dock.box.getBoundingClientRect().top
+      : window.innerHeight;
+    return {
+      x: rect.left,
+      y: top,
+      width: rect.width,
+      height: Math.max(0, bottom - top),
+    };
   };
 
   var look = function () {
@@ -52,14 +76,9 @@ function installHome() {
       if (other !== place) other.removeAttribute(TAKEN);
     });
     if (place && !place.hasAttribute(TAKEN)) place.setAttribute(TAKEN, "");
-    follow(place);
-    var rect = place && place.getBoundingClientRect();
-    var frame = rect && {
-      x: rect.left,
-      y: rect.top,
-      width: rect.width,
-      height: Math.max(0, window.innerHeight - rect.top),
-    };
+    var dock = dockOf(place);
+    follow(place, dock);
+    var frame = place && frameOf(place, dock);
     var json = JSON.stringify(frame);
     if (json === last) return;
     last = json;

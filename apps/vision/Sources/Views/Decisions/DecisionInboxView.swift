@@ -51,18 +51,24 @@ struct NothingWaits: View {
 struct HomeLayer: View {
     let shell: WebShell
     private static let fade = 16.0
+    private static let gap = 8.0
 
     var body: some View {
         if let place = shell.home {
             GeometryReader { proxy in
+                let inset = ConversationLayer.inset(proxy)
+                // On a phone the message box is at the bottom, and the list above it.
+                let isAbove = place.maxY < inset + proxy.size.height + proxy.safeAreaInsets.bottom - 1
                 DecisionInboxList(open: open, rowBackground: Self.rowBackground)
                     .scrollContentBackground(.hidden)
                     .contentMargins(.horizontal, 0, for: .scrollContent)
-                    .contentMargins(.top, Self.fade, for: .scrollContent)
-                    .mask { mask }
-                    .frame(width: place.width)
+                    .contentMargins(isAbove ? .vertical : .top, Self.fade, for: .scrollContent)
+                    .mask { mask(endsAbove: isAbove) }
+                    .frame(
+                        width: place.width,
+                        height: isAbove ? max(0, place.maxY - Self.gap - max(inset, place.minY)) : nil)
                     .padding(.leading, place.minX)
-                    .padding(.top, max(0, place.minY - ConversationLayer.inset(proxy)))
+                    .padding(.top, max(0, place.minY - inset))
             }
             // The page may have something over it, and suggestions may go there.
             .opacity(isCovered ? 0 : 1)
@@ -75,13 +81,17 @@ struct HomeLayer: View {
         shell.composer.state?.isCovered == true || shell.composer.suggestions != nil
     }
 
-    private var mask: some View {
+    private func mask(endsAbove: Bool) -> some View {
         VStack(spacing: 0) {
             LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
                 .frame(height: Self.fade)
             Color.black
+            if endsAbove {
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                    .frame(height: Self.fade)
+            }
         }
-        .ignoresSafeArea()
+        .ignoresSafeArea(edges: endsAbove ? [] : .all)
     }
 
     private func open(_ subject: DecisionInbox.Subject) {

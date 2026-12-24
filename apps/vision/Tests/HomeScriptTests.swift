@@ -47,6 +47,26 @@ struct HomeScriptTests {
         #expect(try await page.run(Self.look) == "visible")
     }
 
+    /// On a phone the message box is docked, and the list scrolls behind it.
+    @Test func endsAboveADockedMessageBox() async throws {
+        let page = try await ScriptedPage(
+            """
+            <body style="margin: 0">
+            <div data-testid="root-compose-compact-scroll-viewport"
+              style="position: absolute; inset: 56px 0 0; overflow: auto"><div style="height: 300px"></div>
+            <div style="padding: 0 16px"><div data-testid="plugin-homepage-sections">
+            \(Self.section("decisions"))</div></div></div>
+            <div data-testid="root-compose-compact-composer" id="box"
+              style="position: absolute; inset: auto 0 0; height: 200px"></div>
+            """, scripts: "home")
+        try await page.run("__bbVisionHome.take(true)")
+        let place = try #require(try await page.report(frame) { $0 != nil })
+        #expect(place.x == 16 && place.width == 368)
+        #expect(place.y == 56 && place.height == 344)
+        try await page.run("document.getElementById('box').style.height = '260px'")
+        _ = try await page.report(frame) { $0?.height == 284 }
+    }
+
     @Test func leavesOtherPluginsAlone() async throws {
         let page = try await ScriptedPage(
             Self.page(Self.section("decisions") + Self.section("weather")), scripts: "home")
