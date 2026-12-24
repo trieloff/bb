@@ -40,6 +40,8 @@ final class WebShell: NSObject {
     /// What the page asks in a dialog.
     let dialogs = PageDialogs()
     let notices = PageNotices()
+    /// Talking with bb, which goes on wherever the page is.
+    let talk = PageTalk()
     /// Where the decisions go in the page for a new thread.
     private(set) var home: CGRect?
     /// The place the page has for a thread's messages.
@@ -172,6 +174,11 @@ final class WebShell: NSObject {
         notices.onOpenMenu = { [weak self] frame in
             self?.menus.expect(from: .init(frame: frame))
         }
+        talk.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionTalk", function, arguments)
+        }
+        talk.ask = { [weak self] function in await self?.call("__bbVisionTalk", function) }
+        talk.onAnswer = { [weak self] in self?.refreshInbox() }
         composer.onHandOver = { [weak self] in
             // Only once the web view has the keyboard does WebKit take note of
             // where in the page it goes.
@@ -295,6 +302,7 @@ final class WebShell: NSObject {
         context.clear()
         dialogs.clear()
         notices.clear()
+        talk.clear()
         home = nil
         webView.load(URLRequest(url: url))
     }
@@ -383,6 +391,7 @@ final class WebShell: NSObject {
             let composer = Self.source("composer"), let context = Self.source("context"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
             let home = Self.source("home"), let pictures = Self.source("pictures"),
+            let talk = Self.source("talk"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -396,6 +405,7 @@ final class WebShell: NSObject {
             composer + "\ninstallComposer();", context + "\ninstallContext();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
+            talk + "\ninstallTalk();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")
@@ -545,9 +555,9 @@ final class WebShell: NSObject {
             case .dialog(let dialog): dialogs.receive(dialog)
             case .notices(let state): notices.receive(state)
             case .home(let frame): home = frame?.scaled(by: webView.scrollView.zoomScale)
-            case .card:
-                guard profile.id == model.activeProfileID else { break }
-                Task { await model.board.refreshInbox() }
+            case .card: refreshInbox()
+            case .talk(let report): talk.receive(report)
+            case .talkLevels(let levels): talk.hear(levels)
             }
             return
         }
@@ -575,6 +585,12 @@ final class WebShell: NSObject {
         case .request(let id, let request):
             Task { await answer(id, request) }
         }
+    }
+
+    /// Something changed about what waits.
+    private func refreshInbox() {
+        guard profile.id == model.activeProfileID else { return }
+        Task { await model.board.refreshInbox() }
     }
 
     private func answer(_ id: String, _ request: BridgeMessage.Request) async {

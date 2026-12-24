@@ -33,6 +33,7 @@ struct ThreadWindow: View {
                     description: Text("Close this window, or add the server again."))
             }
         }
+        .modifier(TalkPlace(shell: shell))
         .readsBarDirection()
         .preferredColorScheme(shell?.theme)
         .onChange(of: model.profile(reference?.profileID), initial: true) { load() }

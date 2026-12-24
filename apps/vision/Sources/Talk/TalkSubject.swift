@@ -1,0 +1,243 @@
+import SwiftUI
+
+/// What the talk is about right now: the card that waits with its answers, a
+/// thread, or how things are. The same card as in the inbox, and an answer
+/// here counts as one there.
+struct TalkSubject: View {
+    @Environment(AppModel.self) private var model
+    let shell: WebShell
+    /// The compact one goes without the answers.
+    var size = AttentionCard.Size.regular
+    @State private var request: DecisionRequest?
+
+    private var talk: PageTalk { shell.talk }
+    private var board: ThreadBoard { model.board }
+    /// The board only knows what waits at the active server.
+    private var attention: Attention? {
+        shell.profile.id == model.activeProfileID ? board.desk.attention : nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let entry = talk.call?.entry(in: attention) {
+                AttentionCard(
+                    stop: .one(entry), pace: pace(of: entry), size: size,
+                    open: { open(entry.threadID) })
+                if size != .compact {
+                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }
+                }
+            } else if let id = talk.call?.subject?.threadId, let thread = board.thread(id) {
+                Button {
+                    open(id)
+                } label: {
+                    TalkCalmCard(
+                        title: thread.title, detail: thread.state.label, paces: [], isLink: true)
+                }
+                .buttonStyle(.plain)
+            } else if let attention {
+                TalkCalmCard(
+                    title: attention.calm,
+                    detail: attention.stops.isEmpty
+                        ? "Nothing needs you"
+                        : attention.stops.count == 1 ? "1 thing waits" : "\(attention.stops.count) things wait",
+                    paces: board.paces)
+            }
+        }
+        .background { Color.clear.presentsDecisions($request) }
+    }
+
+    private func pace(of entry: Attention.Entry) -> Pace? {
+        let id = entry.coordinator?.threadID ?? entry.threadID
+        return board.paces.first { $0.id == id }
+    }
+
+    private func open(_ threadID: String) {
+        if !TalkPlace.staysOpen { talk.isFull = false }
+        shell.open(threadID: threadID)
+    }
+
+    private func act(_ choice: AttentionChoice, on entry: Attention.Entry) {
+        switch choice.effect {
+        case .answer(let answer):
+            Task {
+                if await board.answer(answer, to: entry, saying: choice.receipt) {
+                    talk.note(choice.nameOfColor, for: entry.id)
+                }
+            }
+        case .enterSecret:
+            Task {
+                if let (ask, pending) = await board.secrets(askedIn: entry.threadID) {
+                    request = .secrets(ask, pending)
+                } else {
+                    open(entry.threadID)
+                }
+            }
+        case .readPlan, .answerQuestions, .write, .openThread:
+            // The thread has the room for it.
+            open(entry.threadID)
+            shell.isShowingCard = shell.hasOpenCard
+        }
+    }
+}
+
+/// What to show when nothing on the card waits for an answer.
+private struct TalkCalmCard: View {
+    let title: String
+    let detail: String
+    let paces: [Pace]
+    var isLink = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                if isLink {
+                    Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
+                }
+            }
+            Text(detail).foregroundStyle(Shade.softWords)
+        }
+        .foregroundStyle(Shade.words)
+        .padding(16)
+        .padding(.bottom, paces.isEmpty ? 0 : 56)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .bottom) {
+            if !paces.isEmpty { Flock(paces: paces, strength: 0.4, margin: 6).frame(height: 60) }
+        }
+        .background(Shade.hollow)
+        .clipShape(.rect(cornerRadius: 22, style: .continuous))
+        .contentShape(.rect(cornerRadius: 22, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The answers to what the talk is about, smaller than in the inbox: saying
+/// one is the way here.
+private struct TalkChoices: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let entry: Attention.Entry
+    let board: ThreadBoard
+    let act: (AttentionChoice) -> Void
+    @State private var pictures: [Attention.Entry.Option.ID: UIImage] = [:]
+
+    /// The name on the card opens the thread already.
+    private var choices: [AttentionChoice] {
+        let all = entry.choices
+        let others = all.filter { $0.effect != .openThread }
+        return others.isEmpty ? all : others
+    }
+
+    private var hasPictures: Bool { choices.contains { $0.picture != nil } }
+
+    private var columns: Int {
+        if textSize.isAccessibilitySize { return 1 }
+        if hasPictures { return min(3, choices.count) }
+        return choices.contains { $0.title.count > 20 } ? 1 : min(2, choices.count)
+    }
+
+    var body: some View {
+        LazyVGrid(
+            columns: Array(repeating: GridItem(spacing: 8, alignment: .top), count: max(1, columns)),
+            spacing: 8
+        ) {
+            ForEach(choices) { choice in
+                Button {
+                    act(choice)
+                } label: {
+                    label(choice)
+                }
+                .buttonStyle(TalkChoiceStyle(isMain: choice.isMain, radius: hasPictures ? 20 : 25))
+                .accessibilityIdentifier("answer-\(choice.id)")
+                .accessibilityHint(choice.isMain ? "Suggested" : "")
+            }
+        }
+        .task(id: entry.id) {
+            guard hasPictures, case .card(let itemID) = entry.source,
+                let card = board.card(of: entry.threadID),
+                let item = card.items.first(where: { $0.id == itemID })
+            else { return }
+            for (index, option) in entry.options.enumerated() where option.image != nil {
+                guard let file = await board.picture(index, of: item, on: card) else { continue }
+                pictures[option.id] = await UIImage(contentsOfFile: file.path)?
+                    .byPreparingThumbnail(ofSize: CGSize(width: 480, height: 320))
+            }
+        }
+    }
+
+    private func label(_ choice: AttentionChoice) -> some View {
+        VStack(spacing: 8) {
+            if hasPictures {
+                Color.clear.frame(height: 66)
+                    .overlay {
+                        if let picture = pictures[choice.id] {
+                            Image(uiImage: picture).resizable().scaledToFill()
+                        }
+                    }
+                    .background(Shade.hollow)
+                    .clipShape(.rect(cornerRadius: 13, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+            HStack(spacing: 7) {
+                Swatch(code: choice.swatch)
+                Text(choice.nameOfColor)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .font(.body.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .padding(hasPictures ? 7 : 8)
+        .padding(.bottom, hasPictures ? 3 : 0)
+        .frame(maxWidth: .infinity, minHeight: Self.height)
+    }
+
+    #if os(visionOS)
+        private static let height = 60.0
+    #else
+        private static let height = 50.0
+    #endif
+}
+
+extension AttentionChoice {
+    /// "Teal" for "Teal #12A594", with the colour beside it.
+    fileprivate var nameOfColor: String {
+        guard swatch != nil else { return title }
+        let name = title.replacing(/\s*\(?#[0-9A-Fa-f]{6}\b\)?/, with: "")
+        return name.isEmpty ? title : name
+    }
+}
+
+private struct TalkChoiceStyle: ButtonStyle {
+    let isMain: Bool
+    let radius: Double
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        configuration.label
+            .foregroundStyle(.white)
+            .background(isMain ? .suggestion : Shade.hollow, in: shape)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(shape)
+            .lightsUp(in: shape)
+    }
+}
+
+extension ThreadBoard {
+    /// What a thread needs entered, for a place that doesn't show the thread.
+    func secrets(askedIn threadID: String) async -> (ThreadAsk.Secrets, Pending)? {
+        guard let session, let engine = try? TimelineEngine() else { return nil }
+        let pending = Pending(threadID: threadID, session: session)
+        pending.reload = { [weak pending, weak self] in
+            guard let pending else { return }
+            await pending.show(
+                await pending.fetch(), status: "", displayStatus: "", with: engine)
+            await self?.refreshInbox()
+        }
+        await pending.reload?()
+        for case .secrets(let ask) in pending.asks ?? [] where !ask.isAnswered {
+            return (ask, pending)
+        }
+        return nil
+    }
+}

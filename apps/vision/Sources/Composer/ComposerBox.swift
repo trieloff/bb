@@ -29,6 +29,7 @@ struct ComposerArea: View {
                     if !isCrowded(state) {
                         WorkBar(shell: shell, conversation: shell.conversation.current)
                     }
+                    TalkBar(talk: shell.talk) { composer.requestFocus(false) }
                     box(state)
                         .onGeometryChange(for: Double.self) {
                             $0.frame(in: .named(Self.space)).minY

@@ -25,6 +25,7 @@ struct ThreadWindow: View {
             }
         }
         .frame(minWidth: 520, minHeight: 480)
+        .modifier(TalkPlace(shell: shell))
         .onChange(of: model.profile(reference?.profileID), initial: true) { _, profile in
             guard let profile, let reference else {
                 shell = nil

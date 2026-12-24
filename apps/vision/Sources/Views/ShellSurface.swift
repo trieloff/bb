@@ -52,6 +52,7 @@ struct ShellSurface: View {
                 HomeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
+            TalkBarLayer(shell: shell).zIndex(3)
             status
         }
         .background { ThreadDecisionPlace(shell: shell) }

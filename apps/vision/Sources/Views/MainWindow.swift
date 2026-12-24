@@ -20,6 +20,7 @@ struct MainWindow: View {
                 Browser(shell: shell)
             }
         }
+        .modifier(TalkPlace(shell: shell))
         .background { if let shell { PageParking(shell: shell) } }
         #if os(visionOS)
             .frame(minWidth: 900, minHeight: 600)
