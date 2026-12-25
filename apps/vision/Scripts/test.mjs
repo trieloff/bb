@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import {
   createWriteStream,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -273,7 +274,10 @@ async function queueFor(name) {
   };
 }
 
-async function inTurn(name, work) {
+async function inTurn(what, work) {
+  const name = existsSync(path.join(QUEUE, "one-at-a-time"))
+    ? "simulator"
+    : what;
   if (await isHeldAbove(`/${name}.lock`)) return work();
   const release = await queueFor(name);
   try {

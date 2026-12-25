@@ -347,6 +347,10 @@ boots a simulator or builds can join in with
 `Scripts/test.mjs` needs no `lockf` around it; with one it keeps the simulator for all
 its devices and lets nobody in between.
 
+Another checkout may build while one has a simulator. With a file named `one-at-a-time` in
+`~/Library/Caches/bb-vision-tests/` they take turns for that as well, for when the Mac has
+other things to do.
+
 The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly. So where
 `ai-aligned-xcode` is installed, its rules don't apply here: one simulator per worktree,
 leases and a time budget. All checkouts share one set of simulators instead, which would
