@@ -36,7 +36,7 @@ struct TalkStage: ViewModifier {
         @Environment(AppPlaces.self) private var places
         @Environment(\.horizontalSizeClass) private var sizeClass
         @State private var fold: Fold?
-        @State private var width = 0.0
+        @State private var frame = CGRect.zero
 
         /// Whether the app stays in view beside it.
         @MainActor static var staysOpen: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -55,9 +55,9 @@ struct TalkStage: ViewModifier {
             content
                 // The other half is as wide as a closed one, and works like it.
                 .environment(\.horizontalSizeClass, isHalf ? .compact : sizeClass)
-                .padding(.leading, isHalf ? fold?.frame.maxX ?? width / 2 : 0)
+                .padding(.leading, isHalf ? fold?.frame.maxX ?? frame.width / 2 : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
                 .onFoldChange { fold = $0 }
                 .overlay { if let shell, isFull, !coversAll { beside(shell) } }
                 .animation(.snappy, value: isFull)
@@ -87,13 +87,13 @@ struct TalkStage: ViewModifier {
                     .overlay { TalkRing(talk: shell.talk, shape: shape) }
                     .shadow(color: .black.opacity(0.4), radius: 35, y: 12)
                     // Below the bar, whose buttons stay in use.
-                    .padding(.top, 60)
+                    .padding(.top, max(60, places.barEnd - frame.minY + 8))
                     .padding([.trailing, .bottom], 16)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
             } else {
                 TalkView(shell: shell, layout: .screen)
-                    .frame(width: fold?.frame.minX ?? width / 2)
+                    .frame(width: fold?.frame.minX ?? frame.width / 2)
                     .background {
                         Rectangle().fill(Shade.talkGround).ignoresSafeArea()
                             .overlay { TalkRing(talk: shell.talk, shape: Rectangle()).ignoresSafeArea() }

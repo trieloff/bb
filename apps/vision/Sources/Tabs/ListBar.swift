@@ -33,7 +33,15 @@ struct ListControls: ViewModifier {
     let tab: AppTab
 
     func body(content: Content) -> some View {
-        content.toolbar {
+        content
+        #if os(iOS)
+            .background {
+                Color.clear.onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: {
+                    if tab == places.tab { places.barEnd = $0 }
+                }
+            }
+        #endif
+        .toolbar {
             #if os(visionOS)
                 RoomControls(shell: shell)
             #else
