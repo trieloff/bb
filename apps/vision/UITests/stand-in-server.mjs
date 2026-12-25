@@ -271,7 +271,7 @@ function controlOf(request, response) {
   return null;
 }
 
-const server = http.createServer(async (request, response) => {
+async function respond(request, response) {
   const host = (request.headers.host ?? "").split(":")[0];
   if (await answerConnect(host, request, response)) return;
   const control = controlOf(request, response);
@@ -395,6 +395,14 @@ const server = http.createServer(async (request, response) => {
   else {
     const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
     forward(request, response, isAbout ? withArchived : null);
+  }
+}
+
+const server = http.createServer(async (request, response) => {
+  try {
+    await respond(request, response);
+  } catch (error) {
+    if (error.code !== "ECONNRESET") throw error;
   }
 });
 
