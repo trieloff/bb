@@ -54,7 +54,10 @@ struct ThreadRow: View {
     var sign: Attention.Entry.Kind?
     /// Instead of the thread's own, for one with the words searched for.
     var title: AttributedString?
-    let onFold: () -> Void
+    /// When something is due in it.
+    var due: Date?
+    /// Nil where its family isn't listed below it.
+    let onFold: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var indent = 12.0
@@ -244,7 +247,7 @@ struct ThreadRow: View {
     }
 
     private var placeText: String? {
-        [state, place, wakes].compactMap { $0 }.joined(separator: ", ").nonEmpty
+        [state, place, wakes ?? appointment].compactMap { $0 }.joined(separator: ", ").nonEmpty
     }
 
     /// What neither the time nor a sign says.
@@ -264,8 +267,10 @@ struct ThreadRow: View {
         return "until \(until.wakeTime(from: model.board.time))"
     }
 
+    private var appointment: String? { due.map { $0.appointment(from: model.board.time) } }
+
     private var placeSymbol: String? {
-        if wakes != nil { return "clock" }
+        if wakes != nil || appointment != nil { return "clock" }
         return isCoordinator ? AppTab.coordinators.symbol : nil
     }
 
@@ -273,7 +278,7 @@ struct ThreadRow: View {
 
     // MARK: - Its family
 
-    private var hasFold: Bool { !row.family.members.isEmpty }
+    private var hasFold: Bool { onFold != nil && !row.family.members.isEmpty }
 
     private var foldLabel: FoldLabel {
         FoldLabel(count: row.family.count, isOpen: row.isOpen, saysMore: shown != .plain)
@@ -284,7 +289,7 @@ struct ThreadRow: View {
 
     @ViewBuilder
     private var fold: some View {
-        if hasFold {
+        if hasFold, let onFold {
             FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) { foldLabel }
                 .padding(.vertical, 2)
         }

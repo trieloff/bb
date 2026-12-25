@@ -1,6 +1,7 @@
 import Foundation
 
-/// What the tabs Active and Coordinators list, worked out once for all rows.
+/// What the tabs Active and Coordinators list, worked out once for all rows. In
+/// Active, each thread is only in the first of its sections that it fits.
 struct ThreadLists: Equatable, Sendable {
     /// What a row has to know about the other threads.
     struct Places: Equatable, Sendable {
@@ -12,10 +13,10 @@ struct ThreadLists: Equatable, Sendable {
 
     /// The person's order.
     var pinned: [ThreadFamily] = []
-    /// Began last first.
-    var working: [ThreadFamily] = []
     /// The latest answer first. Coordinators have a tab that counts theirs.
     var unread: [ThreadFamily] = []
+    /// Began last first.
+    var working: [ThreadFamily] = []
     var coordinators: [ThreadFamily] = []
     var places = Places()
 
@@ -40,20 +41,23 @@ struct ThreadLists: Equatable, Sendable {
             coordinators.append(family)
             return [ThreadFamily(family.thread, on: .coordinators)] + family.members
         }
-        let waiting = Set(entries.map(\.threadID))
         for family in pieces {
             let isAway =
                 family.shelf.parking != nil || known.isSnoozed(family.thread, at: time)
             if !isAway { pinned += family.pinned }
-            if family.isWorking {
-                working.append(family)
-            } else if !isAway, known.coordinators[family.id] == nil,
-                family.isUnread || family.contains(opened),
-                !waiting.contains(family.id) || family.state > .failed
+            if !isAway, known.coordinators[family.id] == nil,
+                family.isUnread || family.contains(opened)
             {
                 unread.append(family)
+            } else if family.isWorking {
+                working.append(family)
             }
         }
+        let listed = Set(pinned.map(\.id))
+        unread.removeAll { listed.contains($0.id) }
+        working.removeAll { listed.contains($0.id) }
+        // Pinned, a coordinator has its threads with it.
+        pinned = pinned.map { family in coordinators.first { $0.id == family.id } ?? family }
         pinned.sort { ($0.thread.pinOrder ?? "~", $0.id) < ($1.thread.pinOrder ?? "~", $1.id) }
         working.sort { ($0.worker.since, $1.id) > ($1.worker.since, $0.id) }
         unread.sort { ($0.speaker.attentionAt, $1.id) > ($1.speaker.attentionAt, $0.id) }
@@ -157,28 +161,25 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// `calm` holds those that can stay folded away: nothing waits or works
-    /// there, and there's little to do or to read. `opened` was unread until now.
-    /// Any other order has all in one list.
+    /// The hardest first has those at the end where nothing waits or works, and
+    /// there's little to do or to read. `opened` was unread until now.
     func sort(
         _ families: [ThreadFamily], _ decisions: Decisions, _ attention: Attention?,
         opened: String? = nil, at time: Date
-    ) -> (first: [ThreadFamily], calm: [ThreadFamily]) {
+    ) -> [ThreadFamily] {
         func sorted<Key: Comparable>(_ key: (ThreadFamily) -> Key) -> [ThreadFamily] {
             families.map { (key($0), $0) }
                 .sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1.id < $1.1.id }.map(\.1)
         }
         switch self {
         case .name:
-            let all = families.sorted {
+            return families.sorted {
                 $0.thread.title.withoutCoordinator
                     .localizedStandardCompare($1.thread.title.withoutCoordinator)
                     == .orderedAscending
             }
-            return (all, [])
-        case .activity: return (sorted { -$0.lastActive.timeIntervalSince1970 }, [])
-        case .pulls:
-            return (sorted { -(decisions.coordinators[$0.id]?.metrics?.open ?? 0) }, [])
+        case .activity: return sorted { -$0.lastActive.timeIntervalSince1970 }
+        case .pulls: return sorted { -(decisions.coordinators[$0.id]?.metrics?.open ?? 0) }
         case .hardest:
             var places: [String: Double] = [:]
             let entries = (attention?.entries ?? []).sorted(by: Attention.Entry.comesBefore)
@@ -201,7 +202,7 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
                     || coordinator.openQuestions == 0
                         && decisions.isSnoozed(family.thread, at: time)
             }
-            return (all.filter { !isCalm($0) }, all.filter(isCalm))
+            return all.filter { !isCalm($0) } + all.filter(isCalm)
         }
     }
 }

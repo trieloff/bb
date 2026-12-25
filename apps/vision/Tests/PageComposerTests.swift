@@ -30,7 +30,7 @@ struct PageComposerTests {
             "isSuggesting": false, "isLocked": false, "isDisabled": false,
             "controls": [control("add"), control("other")], "submit": button,
             "notices": [[String: Any]](), "suggestions": NSNull(),
-            "attachments": [Any](), "attachmentCount": 0,
+            "attachments": [Any](),
         ]
         return try JSONDecoder().decode(
             PageComposer.State.self, from: JSONSerialization.data(withJSONObject: json))
@@ -339,6 +339,11 @@ struct PageComposerTests {
             sent = []
             #expect(view.passOn(.keyboardReturnOrEnter, modifiers: [], character: "\r"))
             #expect(view.passOn(.keyboardReturnOrEnter, modifiers: .command, character: "\r"))
+            composer.edit([], from: 0, to: 0)
+            sent.removeLast()
+            composer.receive(try state(submit: "stop"))
+            #expect(view.passOn(.keyboardReturnOrEnter, modifiers: [], character: "\r"))
+            #expect(sent.count == 2, "Return stopped the agent")
             #expect(view.passOn(.keyboardK, modifiers: .command, character: "k"))
             #expect(view.passOn(.keyboardO, modifiers: [.command, .shift], character: "O"))
             #expect(
@@ -357,11 +362,9 @@ struct PageComposerTests {
     @Test func forgetsAPageThatIsGone() throws {
         composer.receive(try state())
         composer.receive(PageComposer.Draft(version: 3, parts: [.text("Hi")], from: 2, to: 2))
-        composer.hear(0.4)
         #expect(composer.hasText)
         composer.clear()
         #expect(composer.state == nil)
         #expect(composer.controls.isEmpty)
-        #expect(composer.levels.isEmpty)
     }
 }

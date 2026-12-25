@@ -152,6 +152,32 @@ struct AppPlacesFrameTests {
         #expect(settings.bool(forKey: "showsDetails"))
     }
 
+    /// Without room beside the thread, a sidebar is there for as long as it's needed.
+    @Test func uncoversTheThreadOnceSomethingWasChosen() {
+        let places = AppPlaces(tab: .active)
+        places.isStacked = false
+        places.floatSidebars(beside: false)
+        #expect(places.coversThread && places.showsList, "There's nothing else to see")
+        places.open(thread("a"))
+        #expect(!places.showsList)
+        places.showsDetails = true
+        places.showsList = true
+        #expect(!places.showsDetails, "There's room for one")
+        places.showsDetails = true
+        #expect(!places.showsList)
+        places.uncoverThread()
+        #expect(!places.showsList && !places.showsDetails)
+        places.leave()
+        #expect(places.showsList)
+
+        // Turned on its side, both are as they were left there.
+        places.open(thread("a"))
+        places.floatSidebars(beside: true)
+        #expect(places.showsList && places.showsDetails)
+        places.open(thread("b"))
+        #expect(places.showsList)
+    }
+
     @Test(arguments: [
         // A big iPad that lies, beside the list and without it.
         (CGSize(width: 1010, height: 1000), true), (CGSize(width: 1366, height: 920), true),

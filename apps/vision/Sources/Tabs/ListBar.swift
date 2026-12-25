@@ -1,38 +1,25 @@
 import SwiftUI
 
 /// The title over a tab's list, or in its place what was done, for as long as it
-/// can be taken back. Where the list has the tabs, they're instead of the title.
+/// can be taken back.
 struct ListBar: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
-    @State private var width = 320.0
     let shell: WebShell
     let tab: AppTab
 
     func body(content: Content) -> some View {
         let said = barsRunDownSide ? nil : Said(model.board)
-        let hasTabs = places.hasTabsInList
         content
-            .navigationTitle(said == nil || hasTabs ? tab.title : "")
+            .navigationTitle(said == nil ? tab.title : "")
             #if os(iOS)
-                .toolbarTitleDisplayMode(hasTabs ? .inline : .inlineLarge)
+                .toolbarTitleDisplayMode(.inlineLarge)
             #endif
             .toolbar {
-                if hasTabs {
-                    ToolbarItem(placement: .principal) { ListTabs(width: width) }
-                } else if let said {
+                if let said {
                     ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }
                 }
             }
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-            .overlay(alignment: .bottom) {
-                if hasTabs, let said {
-                    SaidLabel(said: said, lines: 2).floatingGlass(in: .capsule).padding(12)
-                        .transition(.opacity)
-                }
-            }
-            .animation(.default, value: said)
     }
 }
 
@@ -58,14 +45,7 @@ struct ListControls: ViewModifier {
             #if os(visionOS)
                 RoomControls(shell: shell)
             #else
-                if places.hasTabsInList {
-                    ToolbarItem(placement: .topBarLeading) { ListToggle() }
-                    // The tabs leave no room for it over the list.
-                    if tab == .inbox, let origin = places.origin {
-                        ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
-                    }
-                }
-                ToolbarItem(placement: .topBarTrailing) { PersonMenu(shell: shell) }
+                ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
                     .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
@@ -92,13 +72,13 @@ struct NewThreadButton: View {
 }
 
 /// The person's own things: bb's other pages, its servers and how it looks.
-struct PersonMenu: View {
+struct SettingsMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
 
     var body: some View {
-        Menu("Servers and settings", systemImage: "person.crop.circle") {
+        Menu("Servers and settings", systemImage: "gearshape") {
             PlaceMenuItems(places: shell.places) { places.page = $0 }
             Section {
                 if model.profiles.count > 1 {
@@ -116,7 +96,7 @@ struct PersonMenu: View {
                 ReloadButton(shell: shell)
             }
         }
-        .accessibilityIdentifier("person")
+        .accessibilityIdentifier("settings")
     }
 
     private var server: Binding<String?> {

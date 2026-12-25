@@ -5,13 +5,10 @@ import XCTest
 extension SmokeTests {
     private func pick(_ title: String) { listed(title).tap() }
 
-    private func more(_ count: Int) -> XCUIElement {
-        threads.buttons["\(count) more"].firstMatch
-    }
-
-    func testListsWhatWorksAndWhatIsUnread() throws {
+    func testListsWhatIsPinnedUnreadAndBusy() throws {
         try begin(at: "Active", inACrowd: true)
-        expect(app.buttons["Weekly numbers"].firstMatch, "The pinned threads aren't on top")
+        expect(thread("Weekly numbers"), "The pinned threads aren't on top")
+        XCTAssertTrue(says("08:00", "Weekly numbers"), "It doesn't say when it's due")
         let news = listed("Fix the login redirect")
         XCTAssertTrue(
             says("Done. It was the old cookie name", "Fix the login redirect"),
@@ -20,19 +17,44 @@ extension SmokeTests {
         let working = thread("Search index, second pass")
         XCTAssertTrue(
             !working.exists || working.frame.minY > news.frame.maxY, "What works is above the news")
-        let family = app.buttons["Show 5 child threads"].firstMatch
-        reach(family, in: threads.firstMatch)
-        family.tap()
-        _ = listed("Empty cart")
-
         _ = listed("Search index, second pass")
         XCTAssertTrue(
             says("Working, Reading the old index, Orchard", "Search index, second pass"),
             "The row doesn't say what the thread does, and for whom")
-        XCTAssertFalse(thread("Load test for the sale").exists)
-        reach(more(5), in: threads.firstMatch)
-        more(5).tap()
         _ = listed("Load test for the sale")
+    }
+
+    /// What goes on around a thread is dealt with in its row.
+    func testDealsWithWhatGoesOnAroundAThread() throws {
+        try begin(at: "Active", undoTime: 1, inACrowd: true)
+        let row = threads.cells.containing(.staticText, identifier: "Release 3.2").firstMatch
+        expect(row, "The thread isn't pinned")
+        let parts = row.segmentedControls["parts"].firstMatch
+        expect(parts, "The row has no parts")
+        XCTAssertFalse(app.staticTexts["Try the installer"].exists, "One is open before anyone asks")
+
+        parts.buttons["1 decision"].tap()
+        expect(row.buttons["Done"].firstMatch, "The decision doesn't show", within: 5)
+        parts.buttons["1 decision"].tap()
+        XCTAssertTrue(row.buttons["Done"].firstMatch.goes(), "A second tap doesn't close it")
+
+        parts.buttons["1 job"].tap()
+        let stop = row.buttons["Stop Serve the preview"].firstMatch
+        expect(stop, "The job can't be stopped", within: 5)
+        stop.tap()
+        XCTAssertTrue(parts.buttons["1 job"].goes(within: 15), "The job goes on")
+
+        parts.buttons["1 queued message"].tap()
+        let send = row.buttons["Send now"].firstMatch
+        expect(send, "The message can't be sent now", within: 5)
+        send.tap()
+        XCTAssertTrue(parts.buttons["1 queued message"].goes(within: 15), "The message still waits")
+
+        parts.buttons["2 subthreads"].tap()
+        let member = row.buttons["Sign the packages"].firstMatch
+        expect(member, "Its threads don't show", within: 5)
+        member.tap()
+        expectThread("Sign the packages", "It doesn't open")
     }
 
     func testReadsAllAndTakesItBack() throws {
@@ -77,7 +99,7 @@ extension SmokeTests {
         expect(thread("Alder Coordinator"), "They aren't sorted by name", within: 5)
         app.buttons["order"].firstMatch.tap()
         chooseMenuItem("Hardest first")
-        XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't folded away")
+        XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't at the end")
 
         _ = listed("Moss Coordinator")
         XCTAssertTrue(says("Unread", "Moss Coordinator"), "One with news doesn't say so")

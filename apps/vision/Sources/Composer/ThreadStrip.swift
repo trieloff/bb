@@ -159,7 +159,7 @@ struct ThreadStrip: View {
         let count = threads.count + others.count
         guard count > 0 else { return nil }
         return PillWords(
-            symbol: "person.2",
+            symbol: "arrow.triangle.branch",
             shade: threads.contains { $0.state == .needsYou }
                 ? Attention.Entry.Kind.question.shade : .softWords,
             title: threads.first?.title ?? others.first?.title ?? "Sub-agent",

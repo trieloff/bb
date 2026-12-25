@@ -79,8 +79,9 @@ final class ScrollKeeper {
         scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: Room(scroll).end), animated: true)
     }
 
-    /// The scroll view got another size, which UIKit doesn't tell observers.
-    fileprivate func roomChanged() {
+    /// The scroll view got another size or less room in it, which UIKit doesn't tell
+    /// observers.
+    func roomChanged() {
         if let scroll { keepEnd(of: scroll) }
     }
 

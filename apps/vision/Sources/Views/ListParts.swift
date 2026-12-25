@@ -26,31 +26,6 @@ extension ListHeading where Trailing == EmptyView {
     init(title: String, count: Int) { self.init(title: title, count: count) {} }
 }
 
-/// The last row of a section that begins with a few: the others fold out of it.
-struct MoreRow: View {
-    let count: Int
-    @Binding var isOpen: Bool
-
-    var body: some View {
-        Button { withAnimation { isOpen.toggle() } } label: {
-            HStack {
-                Text(isOpen ? "Show less" : "\(count) more")
-                Spacer()
-                Image(systemName: "chevron.down")
-                    .imageScale(.small)
-                    .rotationEffect(.degrees(isOpen ? 180 : 0))
-            }
-            .font(.body.weight(.medium))
-            .foregroundStyle(Shade.link)
-            .frame(minHeight: RowSize.least)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .listRowInsets(.vertical, 2)
-        .selectionDisabled()
-    }
-}
-
 /// Instead of an empty list: that it's loading, why it couldn't, or that there's
 /// nothing in it.
 struct ListStatus<Placeholder: View>: View {

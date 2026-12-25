@@ -157,6 +157,12 @@ actor TimelineEngine {
         return step.isString ? step.toString() : nil
     }
 
+    /// What goes on for a thread besides its answers, from the same.
+    func work(_ json: String) throws -> [ActiveWork] {
+        let work = try call("describeThreadWork", json, on: code).toString() ?? ""
+        return try JSONDecoder().decode([ActiveWork].self, from: Data(work.utf8))
+    }
+
     /// The messages still to be sent, from the server's list.
     func queue(_ json: String, status: String) throws -> [QueuedMessage] {
         let queue = try call("describeQueue", json, status, on: code).toString() ?? ""

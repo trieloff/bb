@@ -39,19 +39,14 @@ private struct ChoicesPanel: View {
     private var settings: [PageMenu.Section] {
         menu.sections.filter { [.settings, .menu, .slider].contains($0.style) }
     }
-    /// What else is chosen here, from buttons of their own in the page.
-    private var others: [PageComposer.Control] {
-        choices.isFurther ? [] : choices.companion?.controls() ?? []
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             level
                 // The page has one level at a time, and so does this.
-                .id(choices.isFurther ? choices.title : nil)
-                .transition(.push(from: choices.isFurther ? .trailing : .leading))
+                .id(menu.isFurther ? menu.title : nil)
+                .transition(.push(from: menu.isFurther ? .trailing : .leading))
         }
-        .animation(.snappy, value: choices.isFurther)
+        .animation(.snappy, value: menu.isFurther)
         .frame(idealWidth: Self.width, maxWidth: .infinity, alignment: .top)
         .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         .presentationDetents(height > 0 ? [.height(height)] : [.medium])
@@ -69,13 +64,12 @@ private struct ChoicesPanel: View {
             } else {
                 list.frame(maxHeight: 520).fixedSize(horizontal: false, vertical: true)
             }
-            if !settings.isEmpty || !others.isEmpty {
-                if !menu.sections.isEmpty { Divider().padding(.horizontal, 16) }
+            if !settings.isEmpty {
+                Divider().padding(.horizontal, 16)
                 VStack(spacing: 0) {
                     ForEach(Array(settings.enumerated()), id: \.offset) { _, section in
                         setting(section)
                     }
-                    ForEach(others) { other($0) }
                 }
                 .padding(.vertical, 6)
             }
@@ -84,7 +78,7 @@ private struct ChoicesPanel: View {
 
     @ViewBuilder
     private var header: some View {
-        if let title = choices.title {
+        if let title = menu.title {
             Text(title)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
@@ -92,7 +86,7 @@ private struct ChoicesPanel: View {
                 .frame(maxWidth: .infinity, minHeight: BoxSize.target)
                 .overlay(alignment: .leading) {
                     Group {
-                        if choices.isFurther {
+                        if menu.isFurther {
                             corner("Back", "chevron.backward", action: choices.goBack)
                                 .accessibilityIdentifier("previous-choices")
                         } else {
@@ -178,7 +172,7 @@ private struct ChoicesPanel: View {
                     if index > 0, !section.items.isEmpty, section.title == nil {
                         Divider().padding(.horizontal, 16).padding(.vertical, 6)
                     }
-                    if let title = section.title, title != choices.title {
+                    if let title = section.title, title != menu.title {
                         Text(title)
                             .font(.footnote.weight(section.items.isEmpty ? .regular : .semibold))
                             .foregroundStyle(.secondary)
@@ -250,38 +244,6 @@ private struct ChoicesPanel: View {
                 }
             }
         }
-    }
-
-    /// Its choices replace these here. Some only say something.
-    private func other(_ control: PageComposer.Control) -> some View {
-        Button {
-            choices.open(control)
-        } label: {
-            HStack(spacing: 12) {
-                if let symbol = control.symbol {
-                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
-                }
-                Text(control.title)
-                Spacer(minLength: 0)
-                if control.kind != .label {
-                    if let value = control.label, value != control.title {
-                        Text(value).foregroundStyle(.secondary)
-                    }
-                    Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .frame(minHeight: Self.rowHeight)
-            .contentShape(.rect)
-            .lightsUp(in: .rect(cornerRadius: 14))
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 8)
-        .disabled(control.kind == .label || control.isDisabled)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(control.kind == .label ? [] : .isButton)
     }
 
     private func words(_ item: PageMenu.Item) -> some View {

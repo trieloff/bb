@@ -42,12 +42,11 @@ struct SaidLabel: View {
     @Environment(AppModel.self) private var model
     @State private var isExplaining = false
     let said: Said
-    var lines = 1
 
     var body: some View {
         switch said {
         case .done(let text, let isAnswer):
-            UndoLabel(text: text, lines: lines) {
+            UndoLabel(text: text) {
                 Task {
                     if isAnswer { await model.board.desk.undo() } else { await model.board.undo() }
                 }
@@ -59,7 +58,7 @@ struct SaidLabel: View {
                 Button { isExplaining = true } label: {
                     Label(reason, systemImage: "exclamationmark.triangle.fill")
                         .labelStyle(.titleAndIcon)
-                        .lineLimit(lines)
+                        .lineLimit(1)
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                 }

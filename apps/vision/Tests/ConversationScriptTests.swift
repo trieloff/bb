@@ -41,17 +41,16 @@ struct ConversationScriptTests {
     }
 
     @Test func saysWhereTheMessagesGo() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         let state = try await page.report(self.state) { $0 != nil }
         #expect(state?.threadID == "thr_abcdefghjk")
         #expect(state?.frame == .init(x: 0, y: 50, width: 400, height: 400))
-        #expect(state?.footer == 100)
         #expect(state?.covers == [])
         #expect(state?.color == [10, 20, 30])
     }
 
     @Test func hidesThePagesMessagesOnlyWhileTheAppShowsThem() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }
         #expect(try await style(page, "#messages", "visibility") == "hidden")
         #expect(try await style(page, "#box", "visibility") == "visible")
@@ -62,20 +61,20 @@ struct ConversationScriptTests {
     }
 
     @Test func noticesThatThePageMovedWithNothingElseTellingOfIt() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
-        _ = try await page.report(state) { $0?.footer == 100 }
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
+        _ = try await page.report(state) { $0?.frame.y == 50 }
         try await Task.sleep(for: .seconds(1))
         try await page.run(
-            "document.styleSheets[0].insertRule('#box { height: 60px !important }', 0);"
-                + "document.styleSheets[0].insertRule('[data-scroll-footer] { height: 60px !important }', 0)")
-        _ = try await page.report(state) { $0?.footer == 60 }
+            "document.styleSheets[0].insertRule("
+                + "'[data-page-scroll-viewport] { margin-top: 80px !important }', 0)")
+        _ = try await page.report(state) { $0?.frame.y == 80 }
     }
 
     /// What a script changes brings all of them to look again. If one of them
     /// did so each time, they'd never stop.
     @Test func leavesTheSettledPageInPeace() async throws {
         let page = try await ScriptedPage(
-            Self.page, scripts: "menus", "toolbar", "places", "conversation(true)", "composer",
+            Self.page, scripts: "menus", "toolbar", "places", "conversation", "composer",
             "dialogs", "notices", "home")
         _ = try await page.report(state) { $0 != nil }
         try await Task.sleep(for: .seconds(1))
@@ -94,7 +93,7 @@ struct ConversationScriptTests {
     }
 
     @Test func reportsWhatLiesOverTheMessages() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }
         try await page.run("document.getElementById('sheet').show()")
         let state = try await page.report(self.state) { $0?.covers.isEmpty == false }
@@ -104,7 +103,7 @@ struct ConversationScriptTests {
     }
 
     @Test func staysClearOfWhatThePageHasBesideTheMessages() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0?.frame.width == 400 }
         // Its wrapper takes no touches, so only the card itself is in the way.
         try await page.run(
@@ -122,7 +121,7 @@ struct ConversationScriptTests {
     }
 
     @Test func onlyCountsWhatTakesTouchesAsACover() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }
         try await page.run(
             """
@@ -136,7 +135,7 @@ struct ConversationScriptTests {
     }
 
     @Test func leavesTheQueueToWhoeverShowsIt() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }
         try await page.run(
             """
@@ -151,7 +150,7 @@ struct ConversationScriptTests {
     }
 
     @Test func leavesOtherPagesAndSplitViewsAlone() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }
         try await page.run(
             """
@@ -165,7 +164,7 @@ struct ConversationScriptTests {
     @Test func readsTheColoursOfTheTheme() async throws {
         let page = try await ScriptedPage(
             Self.page + "<style>:root { --background: #123456 }</style>",
-            scripts: "conversation(true)")
+            scripts: "conversation")
         let json = try await page.run(
             "window.result = __bbVisionConversation.look('[\"--background\"]')")
         let look = try JSONDecoder().decode(PageLook.Look.self, from: Data(#require(json).utf8))
@@ -173,7 +172,7 @@ struct ConversationScriptTests {
     }
 
     @Test func opensThePagesOwnLink() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }
         let known = "__bbVisionConversation.openLink('/tmp/a b.md')"
         #expect(try await page.run("window.result = \(known) + ' ' + window.opened") == "true file")

@@ -12,12 +12,18 @@ struct ThreadColumn: Equatable, Sendable {
     var lead = margin
     var trail = margin
 
-    /// In the middle of `room`, and as wide as it can be.
-    init(in room: Double, keepingFree side: Double = margin) {
+    /// In the middle of `room`, as wide as it can be beside the sidebars.
+    init(in room: Double, beside floating: FloatingRoom? = nil) {
+        let isBeside = floating?.isBeside == true
+        let side = isBeside ? (floating?.side ?? 0) + 14 : Self.margin
         width = max(0, min(Self.measure, room - 2 * side))
         lead = max(0, (room - width) / 2)
         trail = lead
     }
+
+    /// Where the message box begins: with the words, or on a phone closer to the
+    /// edge, as in Messages.
+    var inset: Double { lead > Self.margin ? lead : 12 }
 
     init() {}
 }

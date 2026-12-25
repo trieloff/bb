@@ -184,9 +184,10 @@ struct ComposerScriptTests {
         #expect(box.isCompact)
         #expect(!box.isCollapsed)
         #expect(!box.isCovered)
-        #expect(box.controls.map(\.kind) == [.add, .other, .voice])
+        // Dictation is the keyboard's.
+        #expect(box.controls.map(\.kind) == [.add, .other])
         #expect(!box.isAway)
-        #expect(box.controls.map(\.title) == ["Prompt actions", "Model", "Start voice input"])
+        #expect(box.controls.map(\.title) == ["Prompt actions", "Model"])
         #expect(box.controls[1].label == "Fable")
         #expect(box.controls[1].isMenu && box.controls[1].opensPanel)
         #expect(box.submit.kind == .send)
@@ -394,7 +395,7 @@ struct ComposerScriptTests {
                 </script>
                 """, scripts: "toolbar", "composer")
         let box = try await page.report(state) { $0?.isCollapsed == false }
-        #expect(box?.controls.count == 3)
+        #expect(box?.controls.count == 2)
     }
 
     @Test func namesTheModelAndTheWayToSend() async throws {
@@ -429,6 +430,28 @@ struct ComposerScriptTests {
             result = log.join();
             """)
         #expect(sent == "Entertrue,submit")
+    }
+
+    @Test func leavesDictationToThePage() async throws {
+        // With nothing written, the page has it in the place of its arrow.
+        let page = try await ScriptedPage(
+            Self.box.replacing(
+                #"<button data-promptbox-submit-action aria-label="Submit (Enter)">↑</button>"#,
+                with: """
+                    <button type="button" data-promptbox-submit-action aria-label="Start voice input">\
+                    <i data-icon="Mic"></i></button>
+                    """),
+            scripts: "toolbar", "composer")
+        let box = try #require(try await page.report(state))
+        #expect(box.submit.kind == .send && box.submit.isDisabled)
+
+        try await page.run(
+            "document.querySelector('form').setAttribute('data-promptbox-voice-active', '')")
+        _ = try await page.report(state) { $0 == nil }
+        #expect(
+            try await page.run(
+                "result = getComputedStyle(document.querySelector('[data-promptbox-input-region]')).opacity"
+            ) == "1")
     }
 
     /// Between two threads the page has no box for a moment.

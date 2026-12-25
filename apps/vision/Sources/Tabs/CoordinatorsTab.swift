@@ -13,9 +13,8 @@ private struct CoordinatorList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
-    /// An unread one doesn't fold away while the person reads it.
+    /// An unread one keeps its place while the person reads it.
     @State private var opened: String?
-    @State private var showsCalm = false
 
     var body: some View {
         let board = model.board
@@ -23,25 +22,22 @@ private struct CoordinatorList: View {
         let attention = board.desk.attention
         let lists = ThreadLists(
             threads: board.threads, decisions: board.decisions, attention: attention, at: board.time)
-        let sorted = order.sort(
+        let coordinators = order.sort(
             lists.coordinators, decisions, attention, opened: opened, at: board.time)
         let paces = board.paces
         let byID = Dictionary(paces.map { ($0.id, $0) }) { first, _ in first }
-        ThreadList(tab: .coordinators, families: sorted.first + sorted.calm) {
+        ThreadList(tab: .coordinators, families: coordinators) {
             if !lists.coordinators.isEmpty {
                 Section {
                     FlockRow(
                         paces: paces, working: lists.coordinators.count(where: \.isWorking),
                         questions: questions(attention, of: decisions))
                 }
-                .listSectionMargins(.top, 0)
+                // The lines go from one edge to the other.
+                .listSectionMargins([.top, .horizontal], 0)
                 Section {
-                    // With nothing else to do, the calm ones needn't be folded.
-                    let isFolded = !sorted.first.isEmpty && sorted.calm.count > 1
                     ThreadRows(
-                        families: sorted.first + (isFolded && !showsCalm ? [] : sorted.calm),
-                        style: .working, places: lists.places, paces: byID)
-                    if isFolded { MoreRow(count: sorted.calm.count, isOpen: $showsCalm) }
+                        families: coordinators, style: .working, places: lists.places, paces: byID)
                 } header: {
                     OrderMenu(order: $order)
                 }
@@ -80,7 +76,7 @@ private struct FlockRow: View {
     /// Also those that wait for the person while others go on.
     let working: Int
     let questions: Int
-    @ScaledMetric(relativeTo: .body) private var height = 62.0
+    @ScaledMetric(relativeTo: .body) private var height = 92.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -91,14 +87,15 @@ private struct FlockRow: View {
                 Spacer(minLength: 0)
                 if questions > 0 { questionButton }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 20)
             .frame(minHeight: RowSize.least)
             if paces.contains(where: \.hasLine) {
-                Flock(paces: paces, margin: 14).frame(height: height).accessibilityHidden(true)
+                Flock(paces: paces).frame(height: height).accessibilityHidden(true)
             }
         }
-        .padding(.top, 4)
         .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
         .selectionDisabled()
     }
 

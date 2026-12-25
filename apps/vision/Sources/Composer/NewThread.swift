@@ -51,7 +51,7 @@ struct NewThreadLayer: View {
     private func height(
         _ proxy: GeometryProxy, _ box: PageComposer.State.Frame, _ scale: Double
     ) -> Double {
-        let room = composer.room - ConversationLayer.inset(proxy)
+        let room = composer.room - ShellSurface.inset(proxy)
         let end =
             composer.isBroughtDown
             ? min(proxy.size.height, room) - PageComposer.margin

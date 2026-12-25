@@ -70,124 +70,38 @@ final class PageLogos {
 @MainActor
 @Observable
 final class PageChoices: Identifiable {
-    /// More buttons of the page's whose choices show in the same place, one at a
-    /// time as the page has them.
-    struct Companion {
-        let controls: @MainActor () -> [PageComposer.Control]
-        let open: @MainActor (PageComposer.Control) -> Void
-        /// Opens the first choice again, if there is one.
-        let reopen: (@MainActor () -> Void)?
-    }
-
-    /// Which menu of the page's this is, or nil while it has none open.
-    fileprivate(set) var token: Int?
+    /// Which menu of the page's this is.
+    let token: Int
     /// Where in the window the button is that opened it.
     let frame: CGRect
     fileprivate(set) var menu: PageMenu
     let logos: PageLogos
-    /// The button of the companion's whose choices these are.
-    private(set) var further: PageComposer.Control?
-    /// Whether the page is about to open the next of them.
-    fileprivate private(set) var isMoving = false
-    fileprivate private(set) var isLeft = false
-    @ObservationIgnored let companion: Companion?
-    @ObservationIgnored private var first: PageMenu
-    @ObservationIgnored private var moves = 0
     @ObservationIgnored private let page: PageMenuPresenter.Page
-    /// The page didn't open anything the app can show.
-    @ObservationIgnored fileprivate var onLost: (() -> Void)?
 
     nonisolated let id = UUID()
-    /// How long the page may take to open one.
-    private static let patience = Duration.seconds(2)
 
     init(
-        token: Int?, frame: CGRect, menu: PageMenu, logos: PageLogos,
-        companion: Companion? = nil, page: @escaping PageMenuPresenter.Page
+        token: Int, frame: CGRect, menu: PageMenu, logos: PageLogos,
+        page: @escaping PageMenuPresenter.Page
     ) {
         self.token = token
         self.frame = frame
         self.menu = menu
         self.logos = logos
-        self.companion = companion
         self.page = page
-        first = menu
     }
 
-    var isFurther: Bool { menu.isFurther || further != nil }
-    var title: String? { further?.title ?? menu.title }
-
-    /// The page says itself whether that was all, except for a mere menu.
-    func choose(_ item: PageMenu.Item) {
-        guard let token, !isMoving else { return }
-        Task {
-            _ = await page("choose", [token, item.id])
-            if further != nil, !menu.isList, self.token == token { returnToFirst() }
-        }
-    }
-
-    func open(_ control: PageComposer.Control) {
-        guard let companion, !isMoving else { return }
-        further = control
-        move { companion.open(control) }
-    }
-
-    func goBack() {
-        if menu.isFurther || further == nil { tell("back") } else { returnToFirst() }
-    }
-
+    func choose(_ item: PageMenu.Item) { tell("choose", item.id) }
+    func goBack() { tell("back") }
     func search(_ text: String) { tell("search", text) }
-
     func slide(_ slider: PageMenu.Section.Slider, to value: Double) {
         tell("slide", slider.id, value)
     }
+    func dismiss() { tell("dismiss") }
 
-    func dismiss() {
-        isLeft = true
-        tell("dismiss")
-    }
-
-    fileprivate func returnToFirst() {
-        further = nil
-        menu = first
-        guard let reopen = companion?.reopen else {
-            tell("dismiss")
-            token = nil
-            return
-        }
-        move(reopen)
-    }
-
-    /// Shows what the page opened next.
-    fileprivate func take(_ menu: PageMenu, token: Int) {
-        self.menu = menu
-        self.token = token
-        isMoving = false
-        if further == nil { first = menu }
-    }
-
-    /// The page has one open at a time.
-    private func move(_ next: @escaping @MainActor () -> Void) {
-        isMoving = true
-        moves += 1
-        let move = moves
-        let last = token
-        token = nil
-        Task {
-            if let last { _ = await page("dismiss", [last]) }
-            next()
-            try? await Task.sleep(for: Self.patience)
-            if isMoving, move == moves { onLost?() }
-        }
-    }
-
+    /// The page says itself what became of it.
     private func tell(_ function: String, _ arguments: Any...) {
-        guard let token else { return }
-        tell(function, [token as Any] + arguments)
-    }
-
-    private func tell(_ function: String, _ arguments: [Any]) {
-        Task { _ = await page(function, arguments) }
+        Task { _ = await page(function, [token as Any] + arguments) }
     }
 }
 
@@ -280,8 +194,6 @@ final class PageMenuPresenter {
         /// Makes a menu of the app's own of what the page has, given a way to
         /// show one of its items.
         var arrange: ((PageMenu, (PageMenu.Item) -> UIMenuElement) -> [UIMenuElement])?
-        /// What else is chosen in the same place.
-        var companion: PageChoices.Companion?
         fileprivate let time = ContinuousClock.now
     }
 
@@ -330,11 +242,7 @@ final class PageMenuPresenter {
             }
         case .close(let token):
             if let choices, choices.token == token {
-                if choices.further == nil {
-                    self.choices = nil
-                } else {
-                    choices.returnToFirst()
-                }
+                self.choices = nil
             }
             guard let current, current.token == token else { return }
             end()
@@ -343,28 +251,7 @@ final class PageMenuPresenter {
         }
     }
 
-    /// Shows only what `opener` has beside a menu of the page's, which has none.
-    func show(titled title: String, for opener: Opener) {
-        end()
-        guard let companion = opener.companion else { return }
-        choices = PageChoices(
-            token: nil, frame: opener.frame,
-            menu: PageMenu(title: title, search: nil, isList: true, isFurther: false, sections: []),
-            logos: logos, companion: companion, page: page)
-        choices?.onLost = { [weak self] in self?.choices = nil }
-    }
-
     private func show(_ menu: PageMenu, token: Int, at rect: CGRect, scale: Double) {
-        if let choices, choices.isMoving {
-            opener = nil
-            if choices.isLeft {
-                self.choices = nil
-                Task { _ = await page("dismiss", [token]) }
-            } else {
-                choices.take(menu, token: token)
-            }
-            return
-        }
         end()
         guard let webView, webView.window != nil else {
             Task { _ = await page("reveal", [token]) }
@@ -377,11 +264,10 @@ final class PageMenuPresenter {
             opener.map { surface.convert($0.frame, from: nil) }
             ?? Self.frame(rect, scale: scale, within: webView.bounds)
         // The list lies behind what's over the page.
-        if menu.isList || opener?.companion != nil, surface === webView {
+        if menu.isList, surface === webView {
             choices = PageChoices(
                 token: token, frame: webView.convert(frame, to: nil), menu: menu, logos: logos,
-                companion: opener?.companion, page: page)
-            choices?.onLost = { [weak self] in self?.choices = nil }
+                page: page)
             return
         }
         let anchor = Anchor(type: .custom)

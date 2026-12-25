@@ -175,7 +175,7 @@ struct FlockChip: View {
         .padding(.top, 8)
         .frame(width: 140, height: AttentionChip.height, alignment: .leading)
         .background(alignment: .bottom) {
-            Flock(paces: paces, strength: 0.4, width: 0.8, margin: 4).frame(height: 24)
+            Flock(paces: paces, strength: 0.4, width: 0.8).frame(height: 24)
         }
         .background(Shade.paper)
         .clipShape(.rect(cornerRadius: 16, style: .continuous))

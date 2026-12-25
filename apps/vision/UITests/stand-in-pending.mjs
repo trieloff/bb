@@ -339,6 +339,23 @@ export const endRun = (threadId) => {
 
 export const hasRows = (threadId) => waiting.has(threadId);
 
+export const workOf = (threadId) => waiting.get(threadId)?.work ?? {};
+
+export function countsOf(threadId) {
+  const { queue = [], work = {} } = waiting.get(threadId) ?? {};
+  const tasks = work.activeBackgroundCommands ?? [];
+  const agents = tasks.filter(({ taskType }) => taskType === "local_agent");
+  return {
+    queuedWork: queue.length > 0 ? "waiting" : "none",
+    activity: {
+      activeWorkflowCount: work.activeWorkflows?.length ?? 0,
+      activeBackgroundAgentCount: agents.length,
+      activeBackgroundCommandCount: tasks.length - agents.length,
+      activePlanModeCount: 0,
+    },
+  };
+}
+
 export const isPending = (threadId, path) =>
   waiting.has(threadId) &&
   (/^(interactions|queued-messages|background-tasks)/.test(path) ||

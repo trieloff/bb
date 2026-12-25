@@ -113,7 +113,7 @@ final class WebShell: NSObject {
         self.style = style
         self.textScale = textScale
         session = model.session(for: profile)
-        conversation = PageConversation(isWanted: Preference.showsOwnMessages)
+        conversation = PageConversation()
 
         #if DEBUG
             webView = Rehearsal.shared.takeWebView() ?? Self.makeWebView()
@@ -164,12 +164,12 @@ final class WebShell: NSObject {
         conversation.page = { [weak self] function, arguments in
             self?.tell("__bbVisionConversation", function, arguments)
         }
-        conversation.make = { [weak self] id in
+        conversation.make = { [weak self] thread in
             guard let self else { return nil }
             let conversation = Conversation(
-                threadID: id, projectID: thread?.projectID, session: self.session)
+                threadID: thread.threadID, projectID: thread.projectID, session: self.session)
             let board = self.model.board
-            conversation.readBefore = { [weak board] in board?.thread(id)?.readAt }
+            conversation.readBefore = { [weak board] in board?.thread(thread.threadID)?.readAt }
             return conversation
         }
         look.read = { [weak self] names in
@@ -262,12 +262,6 @@ final class WebShell: NSObject {
     var takesCards: Bool {
         // It shows with the message box, so the page keeps both or neither.
         takesInbox && composer.state != nil
-    }
-
-    /// Has the person choose what the page has beside its models, of which there
-    /// are none to choose from.
-    func showSettings(from opener: PageMenuPresenter.Opener) {
-        menus.show(titled: "Model and permissions", for: opener)
     }
 
     /// The person closed the page's choices.
@@ -443,7 +437,7 @@ final class WebShell: NSObject {
             style.script, script, menus + "\ninstallMenus();", toolbar + "\ninstallToolbar();",
             places + "\ninstallPlaces();",
             conversation
-                + "\ninstallConversation(\(self.conversation.isWanted));",
+                + "\ninstallConversation();",
             composer + "\ninstallComposer();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
@@ -656,7 +650,6 @@ final class WebShell: NSObject {
                 case .start:
                     try await voice.start { [weak self] level in
                         self?.send(["type": "voice-level", "level": level])
-                        self?.composer.hear(level)
                     }
                     respond(id)
                 case .stop:

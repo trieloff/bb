@@ -245,7 +245,7 @@ private struct OthersRow: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Shade.softWords)
             }
-            Flock(paces: paces, strength: 0.34, width: 1).frame(height: 64)
+            Flock(paces: paces, width: 1).frame(height: 64)
         }
         .foregroundStyle(Shade.words)
         .padding(.vertical, 6)

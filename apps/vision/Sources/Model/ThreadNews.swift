@@ -9,11 +9,26 @@ import Observation
 final class ThreadNews {
     /// Empty for a thread there's nothing to say of yet.
     private(set) var steps: [String: String] = [:]
-    private(set) var schedules: [String: Date] = [:]
+    /// What runs for a thread in the background.
+    private(set) var work: [String: [ActiveWork]] = [:]
+    /// What somebody just stopped, until it's over.
+    private(set) var stopping: Set<String> = []
+    /// Why that didn't work, by thread.
+    private(set) var stopFailures: [String: String] = [:]
+    /// The messages that wait in a thread.
+    private(set) var queues: [String: Pending] = [:]
+    /// What automations have ahead for a thread, the next one first.
+    private(set) var appointments: [String: [Appointment]] = [:]
     /// Empty for a server without the plugin that notifies.
     private(set) var levels: [String: Loudness] = [:]
     private(set) var canSetLevels = false
     private var answers: [String: Answer] = [:]
+
+    /// The next time an automation writes to a thread.
+    struct Appointment: Equatable, Identifiable, Sendable {
+        let id, name: String
+        let date: Date
+    }
 
     private struct Answer {
         let date: Date
@@ -26,7 +41,11 @@ final class ThreadNews {
     func attach(_ session: ServerSession?) {
         self.session = session
         steps = [:]
-        schedules = [:]
+        work = [:]
+        stopping = []
+        stopFailures = [:]
+        queues = [:]
+        appointments = [:]
         levels = [:]
         canSetLevels = false
         answers = [:]
@@ -51,18 +70,67 @@ final class ThreadNews {
                 URLQueryItem(name: "segmentLimit", value: "1"),
                 URLQueryItem(name: "deferContent", value: "true"),
             ])
-        guard let data = try? await ThreadBoard.send(call, session) else { return 0 }
+        guard let data = try? await ThreadBoard.send(call, session) else {
+            // The room kept for it goes.
+            if !Task.isCancelled, steps[threadID] == nil { steps[threadID] = "" }
+            return 0
+        }
         do {
-            let engine = try engine ?? TimelineEngine()
-            self.engine = engine
-            let step = try await engine.step(String(decoding: data, as: UTF8.self)) ?? ""
-            if session === self.session, !Task.isCancelled, step != steps[threadID] {
-                steps[threadID] = step
+            let engine = try engineOrNew()
+            let json = String(decoding: data, as: UTF8.self)
+            let step = try await engine.step(json) ?? ""
+            let work = try await engine.work(json)
+            guard session === self.session, !Task.isCancelled else { return data.count }
+            if step != steps[threadID] { steps[threadID] = step }
+            if work != self.work[threadID] {
+                self.work[threadID] = work
+                let running = Set(self.work.values.joined().flatMap(\.items).compactMap(\.stopId))
+                stopping.formIntersection(running)
             }
         } catch {
             // The row says the rest without it.
         }
         return data.count
+    }
+
+    private func engineOrNew() throws -> TimelineEngine {
+        let engine = try engine ?? TimelineEngine()
+        self.engine = engine
+        return engine
+    }
+
+    func stop(_ job: String, of threadID: String) async {
+        guard let session else { return }
+        stopping.insert(job)
+        stopFailures[threadID] = nil
+        do {
+            _ = try await ThreadBoard.send(
+                .init(method: "POST", path: "threads/\(threadID)/background-tasks/\(job)/stop"),
+                session)
+            _ = await readStep(of: threadID)
+        } catch {
+            stopping.remove(job)
+            stopFailures[threadID] = error.localizedDescription
+        }
+    }
+
+    // MARK: - What waits to be sent
+
+    /// Keeps up with a thread's queue for as long as the row's task lasts.
+    func followQueue(of thread: ThreadSummary) async {
+        guard let session else { return }
+        let pending = queues[thread.id] ?? Pending(threadID: thread.id, session: session)
+        queues[thread.id] = pending
+        let status = thread.state == .running ? "active" : "idle"
+        pending.reload = { [weak self, weak pending] in
+            guard let self, let pending, let engine = try? engineOrNew() else { return }
+            await pending.show(
+                pending.fetch(), status: status, displayStatus: status, with: engine)
+        }
+        while !Task.isCancelled {
+            await pending.reload?()
+            try? await Task.sleep(for: .seconds(15))
+        }
     }
 
     // MARK: - What it answered
@@ -89,8 +157,7 @@ final class ThreadNews {
 
     // MARK: - When it's due
 
-    /// The next time an automation writes to the thread.
-    func readSchedule(of threadID: String) async {
+    func readAppointments(of threadID: String) async {
         guard let session else { return }
         let call = ThreadBoard.Request(
             method: "POST", path: "plugins/automations/rpc/automations_list",
@@ -98,20 +165,27 @@ final class ThreadNews {
         guard let data = try? await ThreadBoard.send(call, session),
             session === self.session
         else { return }
-        let next = try? Self.nextRun(data, after: .now)
-        if schedules[threadID] != next { schedules[threadID] = next }
+        let next = (try? Self.appointments(data, after: .now)) ?? []
+        if appointments[threadID] != next { appointments[threadID] = next }
     }
 
-    nonisolated static func nextRun(_ data: Data, after now: Date) throws -> Date? {
-        // One that couldn't be read has neither.
+    nonisolated static func appointments(_ data: Data, after now: Date) throws -> [Appointment] {
+        // One that couldn't be read has less.
         struct Row: Decodable {
+            let id: String
+            let name: String?
             let enabled: Bool?
             let nextRunAt: Double?
         }
         return try PluginAnswer.result([Row].self, data)
             .filter { $0.enabled == true }
-            .compactMap { $0.nextRunAt.map(Date.init(milliseconds:)) }
-            .filter { $0 > now }.min()
+            .compactMap { row in
+                row.nextRunAt.map {
+                    Appointment(id: row.id, name: row.name ?? "", date: Date(milliseconds: $0))
+                }
+            }
+            .filter { $0.date > now }
+            .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
     }
 
     // MARK: - When it may notify

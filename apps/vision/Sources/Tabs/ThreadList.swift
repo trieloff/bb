@@ -38,17 +38,6 @@ struct ThreadList<Content: View>: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            // An iPad makes the list anew with every tab, and it begins at its top.
-            list.onAppear {
-                if places.hasTabsInList, let id = places.path(in: tab).first?.threadID {
-                    proxy.scrollTo(id)
-                }
-            }
-        }
-    }
-
-    private var list: some View {
         List(selection: selection) { content }
             .contextMenu(forSelectionType: String.self) { menu(for: $0) } primaryAction: { ids in
                 // Selecting several, a tap selects.
@@ -57,6 +46,7 @@ struct ThreadList<Content: View>: View {
             .environment(\.threadHand, hand)
             .environment(\.threadOrder, order)
             .environment(\.threadLinks, links)
+            .environment(\.threadBeside, places.hasFloatingSidebars ? opened : nil)
             #if os(visionOS)
                 .scrollInputBehavior(.enabled, for: .look)
             #endif
@@ -103,14 +93,19 @@ struct ThreadList<Content: View>: View {
         picked.isEmpty ? [] : families.flatMap { $0.chosen(from: picked) }
     }
 
+    /// The one of its threads that's open.
+    private var opened: String? { places.path(in: tab).first?.threadID }
+
     /// With the thread after the list, nothing is selected in it, so tapping the
-    /// one left a moment ago goes back to it. Beside the list, the one chosen there
+    /// one left a moment ago goes back to it. Below floating sidebars, the row says
+    /// it itself, more quietly than the system. Beside the list, the one chosen there
     /// stays selected along the links that lead on from it: the system takes
     /// another selection for a reason to begin anew.
     private var selection: Binding<Set<String>> {
         Binding {
             if isPicking { return picked }
-            return places.isStacked ? [] : Set([places.path(in: tab).first?.threadID].compactMap(\.self))
+            let saysItself = places.isStacked || places.hasFloatingSidebars
+            return saysItself ? [] : Set([opened].compactMap(\.self))
         } set: { ids in
             if isPicking {
                 // As the list begins, it lets go of the thread that's open, and
@@ -234,7 +229,7 @@ struct ThreadRows: View {
                 }
             }
             .tag(row.id)
-            .listRowInsets(.vertical, 9)
+            .modifier(RowPlace(id: row.id))
             .modifier(
                 ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
         }
@@ -279,5 +274,25 @@ extension ThreadFamily {
     /// The ones selected, each with its members: those go along anyway.
     func chosen(from ids: Set<String>) -> [ThreadFamily] {
         ids.contains(id) ? [self] : members.flatMap { $0.chosen(from: ids) }
+    }
+}
+
+extension EnvironmentValues {
+    /// The thread that's open beside a list which doesn't leave it to the system to
+    /// mark its row.
+    @Entry var threadBeside: String?
+}
+
+/// A thread's place in a list, marked while it's the one that's open.
+struct RowPlace: ViewModifier {
+    @Environment(\.threadBeside) private var threadBeside
+    let id: String
+
+    func body(content: Content) -> some View {
+        let isOpen = threadBeside == id
+        content
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+            .listRowInsets(.vertical, 9)
+            .listRowBackground(isOpen ? Rectangle().fill(Shade.hollow).background(Shade.paper) : nil)
     }
 }
