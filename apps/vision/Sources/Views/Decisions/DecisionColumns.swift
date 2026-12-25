@@ -1,113 +1,137 @@
 import QuickLook
 import SwiftUI
 
-/// The inbox in a wide window: what waits on one side, and the one to decide on
-/// now on the other, with the reasons for it. Once that's done, the next one
-/// takes its place.
-struct DecisionColumns: View {
-    @Environment(AppModel.self) private var model
-    let width: Double
-    @Binding var selection: DecisionInbox.Entry.ID?
-    let open: (DecisionInbox.Subject) -> Void
+/// Which entry a wide window has in view, and what was begun about it. Once it's
+/// done, the next one takes its place.
+@MainActor
+@Observable
+final class DecisionFocus {
+    var selection: DecisionInbox.Entry.ID?
     /// The entry in view, which stays for a moment once it's dealt with.
-    @State private var shown: DecisionInbox.Entry?
+    private(set) var shown: DecisionInbox.Entry?
     /// Answers begun, by what they answer.
-    @State private var drafts: [String: String] = [:]
+    var drafts: [String: String] = [:]
 
-    private var board: ThreadBoard { model.board }
-    private var entries: [DecisionInbox.Entry] { board.inbox?.entries ?? [] }
-
-    var body: some View {
-        HStack(spacing: 0) {
-            queue.frame(width: width < 800 ? 290 : 330)
-            Divider().ignoresSafeArea(edges: .vertical)
-            detail.frame(maxWidth: .infinity, maxHeight: .infinity)
+    func follow(_ before: [DecisionInbox.Entry], _ now: [DecisionInbox.Entry]) {
+        let next = DecisionInbox.successor(
+            of: selection, in: now.map(\.id), before: before.map(\.id))
+        guard shown != nil, let selection, next != selection else {
+            selection = next
+            return show(now)
         }
-        .onChange(of: entries, initial: true) { before, now in follow(before, now) }
-        .onChange(of: selection) { show() }
-        .toolbar { toolbar }
-        #if !os(visionOS)
-            .toolbar(removing: .title)
-        #endif
+        // Another one's buttons shouldn't be where a finger still is.
+        Task {
+            try? await Task.sleep(for: .seconds(0.6))
+            if self.selection == selection { self.selection = next }
+        }
     }
 
-    private var queue: some View {
-        List(selection: $selection) {
+    func show(_ entries: [DecisionInbox.Entry]) {
+        let next = entries.first { $0.id == selection }
+        withAnimation(shown == nil || next?.id == shown?.id ? nil : .default) { shown = next }
+    }
+
+    /// Goes to what a thread waits for.
+    func show(first threadID: String?, in entries: [DecisionInbox.Entry]) {
+        if let entry = entries.first(where: { $0.subject.id == threadID }) { selection = entry.id }
+    }
+}
+
+/// What waits, in the list of a wide window.
+struct DecisionQueue: View {
+    @Environment(AppModel.self) private var model
+    @Bindable var focus: DecisionFocus
+    let open: (DecisionInbox.Subject) -> Void
+
+    private var board: ThreadBoard { model.board }
+
+    var body: some View {
+        List(selection: $focus.selection) {
             ForEach(board.inbox?.groups ?? []) { group in
                 Section {
                     ForEach(group.entries) { entry in
                         QueueRow(entry: entry)
-                            .offersDecisionActions(actions(entry), open: open)
-                            .modifier(QueueRowStyle(isSelected: entry.id == selection))
+                            .offersDecisionActions(
+                                DecisionActions(board: board, entry: entry), open: open)
                     }
                 } header: {
-                    DecisionGroupTitle(board: board, group: group).modifier(QueueInsets())
+                    DecisionGroupTitle(board: board, group: group)
                 }
             }
             if let quiet = board.inbox?.quiet, !quiet.isEmpty {
                 QuietTurns(board: board, turns: quiet)
-                    .modifier(QueueInsets())
                     .listRowSeparator(.hidden)
                     .selectionDisabled()
             }
         }
-        #if os(visionOS)
-            .listStyle(.sidebar)
-        #else
-            .listStyle(.plain)
-        #endif
-        .scrollContentBackground(.hidden)
+        .listStyle(.sidebar)
         .accessibilityIdentifier("decision-queue")
         .animation(.default, value: board.inbox)
+        .refreshable { await board.refreshAll() }
     }
+}
 
-    @ViewBuilder
-    private var detail: some View {
-        if let shown {
-            DecisionDetail(board: board, entry: shown, drafts: $drafts, open: open)
-                .id(shown.id)
-                .disabled(isDone(shown))
-                .opacity(isDone(shown) ? 0.4 : 1)
-                .transition(.opacity)
-        } else if let inbox = board.inbox, inbox.count == 0, !inbox.quiet.isEmpty {
-            NothingWaits()
-        }
-    }
+/// The entry in view, with the reasons for it, and above what can be done about
+/// it as a whole.
+struct DecisionFront: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
+    @Bindable var focus: DecisionFocus
+    let open: (DecisionInbox.Subject) -> Void
 
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        #if !os(visionOS)
-            // Above the list it's the title of, rather than between the two.
-            ToolbarItem(placement: .topBarLeading) {
-                Text("Decisions").font(.headline).fixedSize().accessibilityAddTraits(.isHeader)
-            }
-            .sharedBackgroundVisibility(.hidden)
-        #endif
-        if let shown {
-            #if os(visionOS)
-                // One item: once their number changes, those of a bar are there to
-                // see but not for VoiceOver.
-                ToolbarItem(placement: .topBarTrailing) {
+    private var board: ThreadBoard { model.board }
+
+    var body: some View {
+        if let shown = focus.shown {
+            VStack(spacing: 0) {
+                if !hasBar {
                     HStack(spacing: 12) {
+                        Spacer()
                         changes(shown)
                         openButton(shown)
                     }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.bordered)
                     .buttonBorderShape(.circle)
+                    .controlSize(.large)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
                 }
-            #else
-                ToolbarItemGroup(placement: .topBarTrailing) { changes(shown) }
-                ToolbarItem(placement: .topBarTrailing) { openButton(shown) }
-            #endif
+                DecisionDetail(board: board, entry: shown, drafts: $focus.drafts, open: open)
+                    .id(shown.id)
+                    .disabled(isDone(shown))
+                    .opacity(isDone(shown) ? 0.4 : 1)
+                    .transition(.opacity)
+            }
+            .toolbar {
+                if hasBar {
+                    ToolbarItemGroup(placement: .topBarLeading) {
+                        changes(shown)
+                        openButton(shown)
+                    }
+                }
+            }
+        } else if board.inbox?.count == 0 {
+            NothingWaits().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// Whether a bar above it has room for the buttons.
+    private var hasBar: Bool {
+        #if os(visionOS)
+            false
+        #else
+            !barsRunDownSide
+        #endif
     }
 
     private func changes(_ entry: DecisionInbox.Entry) -> some View {
         Group {
-            actions(entry).snooze
+            DecisionActions(board: board, entry: entry).snooze
             if case .card(let card) = entry {
                 ClearCardButton(board: board, card: card)
             } else {
-                actions(entry).finish
+                DecisionActions(board: board, entry: entry).finish
             }
         }
         .disabled(isDone(entry))
@@ -118,66 +142,8 @@ struct DecisionColumns: View {
             .keyboardShortcut("o", modifiers: .command)
     }
 
-    private func actions(_ entry: DecisionInbox.Entry) -> DecisionActions {
-        DecisionActions(board: board, entry: entry)
-    }
-
     private func isDone(_ entry: DecisionInbox.Entry) -> Bool {
-        !entries.contains { $0.id == entry.id }
-    }
-
-    // MARK: - Which one is in view
-
-    private func follow(_ before: [DecisionInbox.Entry], _ now: [DecisionInbox.Entry]) {
-        let next = DecisionInbox.successor(
-            of: selection, in: now.map(\.id), before: before.map(\.id))
-        guard shown != nil, let selection, next != selection else {
-            selection = next
-            return show()
-        }
-        // Another one's buttons shouldn't be where a finger still is.
-        Task {
-            try? await Task.sleep(for: .seconds(0.6))
-            if self.selection == selection { self.selection = next }
-        }
-    }
-
-    private func show() {
-        let next = entries.first { $0.id == selection }
-        withAnimation(shown == nil || next?.id == shown?.id ? nil : .default) { shown = next }
-    }
-}
-
-/// The space beside a row; on Apple Vision Pro the system's is right.
-private struct QueueInsets: ViewModifier {
-    func body(content: Content) -> some View {
-        #if os(visionOS)
-            content
-        #else
-            content.listRowInsets(.horizontal, 20)
-        #endif
-    }
-}
-
-private struct QueueRowStyle: ViewModifier {
-    let isSelected: Bool
-
-    func body(content: Content) -> some View {
-        #if os(visionOS)
-            content
-        #else
-            // The system's highlight would have the accent behind words in the
-            // accent, and go from one edge to the other.
-            content
-                .environment(\.backgroundProminence, .standard)
-                .modifier(QueueInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(.fill.secondary)
-                        .opacity(isSelected ? 1 : 0)
-                        .padding(.horizontal, 8))
-        #endif
+        board.inbox?.entries.contains { $0.id == entry.id } != true
     }
 }
 
@@ -201,20 +167,11 @@ private struct QueueRow: View {
                 Text(entry.gist).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             }
             if let outline = entry.outline {
-                Text(outline).font(.footnote).foregroundStyle(outlineStyle).lineLimit(1)
+                Text(outline).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             }
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
-    }
-
-    private var outlineStyle: AnyShapeStyle {
-        #if os(visionOS)
-            // The accent is as light as the glass.
-            AnyShapeStyle(.secondary)
-        #else
-            AnyShapeStyle(.tint)
-        #endif
     }
 }
 

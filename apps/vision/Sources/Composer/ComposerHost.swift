@@ -46,9 +46,11 @@ final class ComposerHost: UIView {
         return !shell.conversation.takes(point)
     }
 
+    /// Takes the page once it's in a window itself: out of one, WebKit would cut
+    /// off a voice call.
     func hold(_ shell: WebShell) {
-        guard shell.webView.superview !== self else { return }
         self.shell = shell
+        guard window != nil, shell.webView.superview !== self else { return }
         subviews.forEach { $0.removeFromSuperview() }
         let page = shell.webView
         page.frame = bounds

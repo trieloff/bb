@@ -19,10 +19,7 @@ extension SmokeTests {
     }
 
     private func openInbox(as list: XCUIElement) throws {
-        try begin()
-        let row = app.staticTexts["Decisions"].firstMatch
-        expect(row, "The list has no inbox")
-        row.tap()
+        try begin(at: "Inbox")
         expect(list, "The inbox doesn't open")
     }
 
@@ -57,14 +54,9 @@ extension SmokeTests {
             "It doesn't go on to the cards", within: 5)
         button("Open thread").tap()
         expectThread("Add a dark mode toggle", "The thread didn't open")
-        #if os(iOS)
-            app.buttons["BackButton"].firstMatch.tap()
-            expect(
-                detail.staticTexts["Add a dark mode toggle"].firstMatch, "It lost its place",
-                within: 5)
-        #else
-            app.staticTexts["Decisions"].firstMatch.tap()
-        #endif
+        app.buttons["BackButton"].firstMatch.tap()
+        expect(
+            detail.staticTexts["Add a dark mode toggle"].firstMatch, "It lost its place", within: 5)
         expect(queue, "The inbox doesn't come back", within: 5)
 
         // What the agent wrote is there in full, and the thread stays unread.

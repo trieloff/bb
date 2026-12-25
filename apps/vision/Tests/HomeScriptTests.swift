@@ -67,12 +67,34 @@ struct HomeScriptTests {
         _ = try await page.report(frame) { $0?.height == 284 }
     }
 
+    /// Going to the page from a thread, the message box comes last.
+    @Test func followsAMessageBoxThatComesLater() async throws {
+        let page = try await ScriptedPage(
+            """
+            <body style="margin: 0">
+            <div data-testid="root-compose-compact-scroll-viewport"
+              style="position: absolute; inset: 0; overflow: auto">
+            <div data-testid="plugin-homepage-sections">\(Self.section("decisions"))</div></div>
+            """, scripts: "home")
+        try await page.run("__bbVisionHome.take(true)")
+        _ = try await page.report(frame) { $0?.height == 600 }
+        try await page.run(
+            """
+            document.body.insertAdjacentHTML("beforeend", '<div id="box" ' +
+              'data-testid="root-compose-compact-composer" ' +
+              'style="position: absolute; inset: auto 0 0; height: 1px"></div>');
+            """)
+        _ = try await page.report(frame) { $0?.height == 599 }
+        try await page.run("document.getElementById('box').style.height = '200px'")
+        _ = try await page.report(frame) { $0?.height == 400 }
+    }
+
     @Test func leavesOtherPluginsAlone() async throws {
         let page = try await ScriptedPage(
             Self.page(Self.section("decisions") + Self.section("weather")), scripts: "home")
+        // What the app has may be from the page before.
         try await page.run("__bbVisionHome.take(true)")
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(page.messages.isEmpty)
+        _ = try await page.report(frame) { $0 == nil }
         #expect(try await page.run(Self.look) == "visible")
     }
 }

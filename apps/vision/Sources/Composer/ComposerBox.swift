@@ -12,6 +12,7 @@ struct ComposerArea: View {
         if let state = composer.state {
             FloatingGroup {
                 VStack(spacing: 8) {
+                    if TalkBar.isOn(shell) { TalkBar(shell: shell) }
                     if let card = shell.card, card.isOpen, !isCrowded(state) {
                         DecisionBar(card: card) {
                             composer.requestFocus(false)

@@ -1,43 +1,5 @@
 import SwiftUI
 
-/// All that waits for the person, to deal with one after the other: in one list,
-/// or in a wide window as in Mail.
-struct DecisionInboxView: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-    /// Opens the thread an entry is about.
-    let open: (DecisionInbox.Subject) -> Void
-    /// The entry in view where there's room for one beside the others.
-    @State private var selection: DecisionInbox.Entry.ID?
-
-    private var board: ThreadBoard { model.board }
-
-    var body: some View {
-        GeometryReader { proxy in
-            if proxy.size.width >= (typeSize.isAccessibilitySize ? 1000 : 700) {
-                DecisionColumns(width: proxy.size.width, selection: $selection, open: open)
-            } else {
-                DecisionInboxList(open: open)
-            }
-        }
-        .overlay { placeholder }
-        .navigationTitle("Decisions")
-        .refreshable { await board.refreshAll() }
-        .task { await board.watchInbox() }
-    }
-
-    @ViewBuilder
-    private var placeholder: some View {
-        if let inbox = board.inbox {
-            if inbox.count == 0, inbox.quiet.isEmpty {
-                NothingWaits()
-            }
-        } else {
-            ProgressView()
-        }
-    }
-}
-
 struct NothingWaits: View {
     var body: some View {
         ContentUnavailableView(
