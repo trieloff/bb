@@ -41,7 +41,21 @@ extension SmokeTests {
             XCTAssertTrue(until { field.value(forKey: "hasKeyboardFocus") as? Bool == true }, "There's no keyboard")
         #endif
         app.typeText(text)
-        app.buttons["talk-send"].firstMatch.tap()
+        #if os(iOS)
+            // A new device explains its keyboard, over all that's near it.
+            let tip = app.buttons["Continue"].firstMatch
+            if tip.exists { tip.tap() }
+        #endif
+        let send = app.buttons["talk-send"].firstMatch
+        send.rest()
+        send.tap()
+    }
+
+    /// The next card comes in at the same moment, and moves it.
+    private func undoAnswer() {
+        let undo = app.buttons["undo-answer"].firstMatch
+        undo.rest()
+        undo.tap()
     }
 
     func testAnswersByVoiceAndTakesItBack() throws {
@@ -56,7 +70,7 @@ extension SmokeTests {
         app.buttons["Stop typing"].firstMatch.tap()
         expect(said("Key for the payment tests"), "The next card isn't there")
         XCTAssertTrue(try heard().contains("talk-teal"))
-        app.buttons["undo-answer"].firstMatch.tap()
+        undoAnswer()
         expect(said("Which colour should the new icon have?"), "The question doesn't return")
         XCTAssertTrue(try heard().contains("undo"))
     }
@@ -69,7 +83,7 @@ extension SmokeTests {
         teal.tap()
         expect(said("Teal is on its way"), "The voice wasn't told")
         XCTAssertTrue(try heard().contains("\"talk-teal\""))
-        app.buttons["undo-answer"].firstMatch.tap()
+        undoAnswer()
         expect(said("You took back"), "The voice wasn't told that it's undone")
     }
 
@@ -114,7 +128,7 @@ extension SmokeTests {
         talkButton.tap()
         openAll()
         smaller.tap()
-        expect(openTalk, "There's no bar over the tabs")
+        expect(openTalk, "The talk broke off, or has no bar over the tabs")
         choose(tab: "Inbox")
         expect(openTalk, "The bar didn't come along")
         openAll()

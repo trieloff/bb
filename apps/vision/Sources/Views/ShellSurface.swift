@@ -30,35 +30,30 @@ struct PageParking: UIViewRepresentable {
     }
 }
 
-/// Has the page from the beginning, so that it loads at about its size. What
-/// covers all of a window takes the window's own out of it, and has another: the
-/// last one to get into a window is the one to use.
+/// Has the page from the beginning, so that it loads at about its size.
 final class ParkingView: UIView {
-    weak var shell: WebShell? { didSet { takeIn() } }
+    weak var shell: WebShell? {
+        didSet {
+            guard shell !== oldValue else { return }
+            oldValue?.parkings.remove(self)
+            shell?.parkings.add(self)
+            takeIn()
+        }
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        guard let shell else { return }
         if window != nil {
-            shell.parking = self
             takeIn()
-        } else if shell.webView.superview === self, shell.parking !== self {
+        } else if let shell, shell.webView.superview === self {
             shell.park()
         }
     }
 
     private func takeIn() {
-        guard let window, let shell else { return }
-        if shell.parking?.window == nil { shell.parking = self }
-        switch shell.webView.superview {
-        case nil:
-            shell.webView.frame.size = window.bounds.size
-            shell.park()
-        case let other as ParkingView where other !== shell.parking:
-            shell.park()
-        default:
-            break
-        }
+        guard let window, let shell, shell.webView.window == nil else { return }
+        if shell.webView.superview == nil { shell.webView.frame.size = window.bounds.size }
+        shell.park()
     }
 }
 

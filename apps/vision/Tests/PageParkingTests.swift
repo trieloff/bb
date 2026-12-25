@@ -33,8 +33,9 @@ struct PageParkingTests {
         window.isHidden = true
     }
 
-    /// What covers a window takes the first place out of it.
-    @Test func goesOnToThePlaceThatIsInAWindow() throws {
+    /// What covers a window has a place, too, and may take the first one out of it.
+    @Test(arguments: [true, false])
+    func goesOnToAPlaceThatIsInAWindow(leavesTheFirst: Bool) throws {
         let (window, shell) = try pageInAWindow()
         let (own, covering) = (ParkingView(), ParkingView())
         own.shell = shell
@@ -44,11 +45,14 @@ struct PageParkingTests {
         #expect(shell.webView.superview === own)
 
         window.addSubview(covering)
-        own.removeFromSuperview()
-        #expect(shell.webView.superview === covering)
-
-        window.addSubview(own)
-        covering.shell = shell
+        if leavesTheFirst {
+            own.removeFromSuperview()
+            #expect(shell.webView.superview === covering)
+            window.addSubview(own)
+        } else {
+            shell.webView.removeFromSuperview()
+            covering.addSubview(shell.webView)
+        }
         covering.removeFromSuperview()
         #expect(shell.webView.superview === own)
         window.isHidden = true

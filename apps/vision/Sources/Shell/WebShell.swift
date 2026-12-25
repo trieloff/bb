@@ -58,8 +58,9 @@ final class WebShell: NSObject {
     @ObservationIgnored var onToggleList: (() -> Void)?
 
     @ObservationIgnored let webView: PageWebView
-    /// Where the page waits while no view shows it.
-    @ObservationIgnored weak var parking: UIView?
+    /// Where the page can wait while no view shows it. What covers a window has
+    /// a place of its own, and may take the window's out of it.
+    @ObservationIgnored let parkings = NSHashTable<UIView>.weakObjects()
     @ObservationIgnored let model: AppModel
     @ObservationIgnored private let session: ServerSession
     @ObservationIgnored private let voice = VoiceRecorder()
@@ -247,7 +248,7 @@ final class WebShell: NSObject {
     /// Keeps the page in the window, unseen, once no view shows it. Outside of
     /// one WebKit would cut off its microphone and sound, as in a voice call.
     func park() {
-        guard let parking, parking.window != nil else { return }
+        guard let parking = parkings.allObjects.first(where: { $0.window != nil }) else { return }
         let size = webView.bounds.size
         webView.translatesAutoresizingMaskIntoConstraints = true
         webView.autoresizingMask = []

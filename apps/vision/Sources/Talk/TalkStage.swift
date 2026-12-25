@@ -36,6 +36,7 @@ struct TalkStage: ViewModifier {
         @Environment(AppPlaces.self) private var places
         @Environment(\.horizontalSizeClass) private var sizeClass
         @State private var fold: Fold?
+        @State private var width = 0.0
 
         /// Whether the app stays in view beside it.
         @MainActor static var staysOpen: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -47,8 +48,16 @@ struct TalkStage: ViewModifier {
         /// Whether it takes the whole window.
         private var coversAll: Bool { isInSheet || sizeClass == .compact || isLaptop }
 
+        /// Whether it has a half of an open iPhone Duo.
+        private var isHalf: Bool { isFull && !coversAll && !isPad }
+
         func body(content: Content) -> some View {
             content
+                // The other half is as wide as a closed one, and works like it.
+                .environment(\.horizontalSizeClass, isHalf ? .compact : sizeClass)
+                .padding(.leading, isHalf ? fold?.frame.maxX ?? width / 2 : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
                 .onFoldChange { fold = $0 }
                 .overlay { if let shell, isFull, !coversAll { beside(shell) } }
                 .animation(.snappy, value: isFull)
@@ -83,15 +92,14 @@ struct TalkStage: ViewModifier {
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
             } else {
-                GeometryReader { proxy in
-                    TalkView(shell: shell, layout: .screen)
-                        .frame(width: fold.map(\.frame.minX) ?? proxy.size.width / 2)
-                        .background {
-                            Rectangle().fill(Shade.talkGround).ignoresSafeArea()
-                                .overlay { TalkRing(talk: shell.talk, shape: Rectangle()).ignoresSafeArea() }
-                        }
-                }
-                .transition(.move(edge: .leading))
+                TalkView(shell: shell, layout: .screen)
+                    .frame(width: fold?.frame.minX ?? width / 2)
+                    .background {
+                        Rectangle().fill(Shade.talkGround).ignoresSafeArea()
+                            .overlay { TalkRing(talk: shell.talk, shape: Rectangle()).ignoresSafeArea() }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .transition(.move(edge: .leading))
             }
         }
     #endif
