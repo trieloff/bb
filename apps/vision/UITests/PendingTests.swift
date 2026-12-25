@@ -144,24 +144,38 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
     }
 
-    /// In the menu that adds things.
+    /// In the menu that adds things, which says what's chosen.
     func testChangesWhatTheAgentMayDo() throws {
         try begin(in: .search)
         startWriting()
-        openSetting("Permission mode", saying: "Edits")
-        choose("Full Access")
-        XCTAssertTrue(row("Full Access").goes(), "The choices stay")
-        openSetting("Permission mode", saying: "Full")
-        leaveChoices()
+        choose("Permission mode", saying: "Edits", "Full Access")
+        choose("Reasoning", saying: "", "Low")
+        choose("Model", saying: "GPT-5.6-Sol", "GPT-5.6-Luna")
+        openMenu()
+        XCTAssertTrue(setting("Permission mode").label.contains("Full"), setting("Permission mode").label)
+        XCTAssertTrue(setting("Model").label.contains("GPT-5.6-Luna"), setting("Model").label)
 
-        openSetting("Memory", saying: "5")
+        let memory = setting("Memory")
+        XCTAssertTrue(memory.label.contains("5"), memory.label)
+        memory.tap()
         let full = app.staticTexts.matching(
             NSPredicate(format: "label MATCHES %@", "5\\s?% full")
         ).firstMatch
         expect(full, "The memory doesn't open", within: 5)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(full.goes(), "It stays open")
+
+        // It goes out with the next message.
+        startWriting()
+        app.typeText("Use the smaller index")
+        app.buttons["send-message"].firstMatch.tap()
+        XCTAssertTrue(until(within: 10) { message.isEmpty }, "It stays")
+        let sent = try sentToServer()
+        XCTAssertTrue(sent.contains(#""model":"gpt-5.6-luna""#), sent)
+        XCTAssertTrue(sent.contains(#""permissionMode":"full""#), sent)
     }
+
+    private func sentToServer() throws -> String { String(decoding: try ask("sent"), as: UTF8.self) }
 
     /// Held, the arrow has the other ways to send while the agent works.
     func testSendsAnotherWay() throws {
@@ -194,16 +208,13 @@ extension SmokeTests {
             let keyboard = app.keyboards.firstMatch
             expect(keyboard, "There's no keyboard", within: 5)
 
-            openSetting("Model")
-            leaveChoices()
-            expect(keyboard, "It's gone after the settings", within: 5)
-
-            openSetting("Memory")
+            openMenu()
+            setting("Memory").tap()
             expect(app.buttons["Close"].firstMatch, "The memory doesn't open", within: 5)
             app.buttons["Close"].firstMatch.tap()
             expect(keyboard, "It's gone after the memory", within: 5)
 
-            app.buttons["composer-add"].firstMatch.tap()
+            openMenu()
             let mention = app.buttons["Mention"].firstMatch
             expect(mention, "The menu doesn't open", within: 5)
             // Beside the menu.
@@ -235,38 +246,31 @@ extension SmokeTests {
         expect(app.buttons["Close"].firstMatch, "It doesn't open", within: 5)
     }
 
-    private func row(_ start: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch
-    }
-
-    /// In the panel for the agent's settings.
-    private func choose(_ start: String) {
-        expect(row(start), "There is no \(start)", within: 5)
-        // Sliding in, it doesn't take a tap yet.
-        row(start).rest()
-        row(start).tap()
-    }
-
-    private func leaveChoices() {
-        let close = app.buttons["leave-choices"].firstMatch
-        expect(close, "The choices don't show up", within: 5)
-        close.rest()
-        close.tap()
-        XCTAssertTrue(close.goes(), "The choices stay")
-    }
-
-    /// In the menu of the plus button, which says what is chosen.
-    private func openSetting(_ name: String, saying choice: String = "") {
+    private func openMenu() {
         let add = app.buttons["composer-add"].firstMatch
         XCTAssertTrue(until { add.isHittable }, "Something lies over the box")
         add.tap()
-        let item = app.collectionViews.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@", name)
-        ).firstMatch
+        expect(menuItem("Mention"), "The menu doesn't open", within: 5)
+        menuItem("Mention").rest()
+    }
+
+    /// In the menu of the plus button.
+    private func setting(_ name: String) -> XCUIElement {
+        app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name))
+            .firstMatch
+    }
+
+    /// Chooses something else for one of them.
+    private func choose(_ name: String, saying choice: String, _ next: String) {
+        openMenu()
+        let item = setting(name)
         expect(item, "The menu has no “\(name)”", within: 5)
         XCTAssertTrue(choice.isEmpty || item.label.contains(choice), item.label)
-        item.rest()
         item.tap()
+        expect(setting(next), "There is no \(next)", within: 5)
+        setting(next).rest()
+        setting(next).tap()
+        XCTAssertTrue(setting(next).goes(), "The menu stays")
     }
 
     func testPicksAProject() throws {
@@ -274,46 +278,52 @@ extension SmokeTests {
         app.buttons["New thread"].firstMatch.tap()
         let projects = app.buttons.matching(identifier: "project")
         expect(projects.firstMatch, "The projects don't show up")
-        let none = projects["No project"].firstMatch
-        XCTAssertTrue(until { none.isSelected }, "It begins with a project")
         XCTAssertGreaterThan(projects.count, 4)
+        let none = projects["No project"].firstMatch
+        none.tap()
+        XCTAssertTrue(until { none.isSelected }, "It isn't chosen")
         let demo = projects["demo-app"].firstMatch
         demo.tap()
-        expect(app.buttons["Environment"].firstMatch, "The page doesn't know of it", within: 5)
-        XCTAssertTrue(demo.isSelected && !none.isSelected)
+        XCTAssertTrue(until { demo.isSelected && !none.isSelected })
 
-        // Left without a choice, the page's own list goes as well.
-        app.buttons["All projects"].firstMatch.tap()
-        let add = app.buttons["New project"].firstMatch
-        expect(add, "The list doesn't open", within: 5)
-        app.buttons["leave-choices"].firstMatch.tap()
-        XCTAssertTrue(add.goes(), "The list stays open")
-        let theirs = app.webViews.descendants(matching: .any)["New project"].firstMatch
-        XCTAssertTrue(theirs.goes(), "The page still shows its list")
-        XCTAssertTrue(demo.isSelected)
+        app.buttons["Place"].firstMatch.tap()
+        expect(menuItem("New worktree"), "The places don't show up", within: 5)
+        chooseMenuItem("New worktree")
+        let branch = startingWith("Branch")
+        expect(branch, "It can't begin from a branch", within: 5)
+        branch.tap()
+        let release = app.buttons["release/7.2"].firstMatch
+        expect(release, "The branches don't show up", within: 5)
+        release.rest()
+        release.tap()
+        XCTAssertTrue(until { branch.exists && branch.label.contains("release/7.2") }, "It isn't chosen")
 
         startWriting()
         XCTAssertGreaterThan(
             messageBox.frame.minY, demo.frame.maxY, "The box isn't below the projects")
+        app.typeText("Dark receipts")
+        app.buttons["send-message"].firstMatch.tap()
+        expect(conversation, "The new thread doesn't open")
+        let heard = try heard()
+        XCTAssertTrue(heard.contains(#""began":"Dark receipts""#), heard)
+        XCTAssertTrue(heard.contains(#""branch":{"kind":"named","name":"release\/7.2"}"#)
+            || heard.contains(#""branch":{"kind":"named","name":"release/7.2"}"#), heard)
     }
 
-    func testPicksAModel() throws {
+    private func startingWith(_ words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+    }
+
+    /// The message is back in the box, for another try.
+    func testTakesBackWhatCannotBeSent() throws {
         try begin(in: .search)
         startWriting()
-        openSetting("Model")
-        choose("Reasoning")
-        expect(app.staticTexts["Reasoning"].firstMatch, "The levels don't show up", within: 5)
-        choose("Low")
-        choose("Reasoning, Low")
-        app.buttons["previous-choices"].firstMatch.rest()
-        app.buttons["previous-choices"].firstMatch.tap()
-        choose("GPT-5.6-Luna")
-        // The box says so too, but not to a test while this is open.
-        XCTAssertTrue(
-            until { app.buttons["GPT-5.6-Luna"].firstMatch.isSelected }, "It isn't chosen")
-
-        choose("Hand off to new thread")
-        expect(app.staticTexts["Handoff to new thread"].firstMatch, "It doesn't start", within: 5)
+        app.typeText("Deploy a preview")
+        app.buttons["send-message"].firstMatch.tap()
+        expect(app.staticTexts["The host is offline"].firstMatch, "Nothing says why", within: 5)
+        XCTAssertEqual(message, "Deploy a preview")
+        XCTAssertFalse(
+            conversation.staticTexts["Deploy a preview"].firstMatch.exists, "It looks sent")
     }
 
     #if os(iOS)
@@ -372,8 +382,7 @@ extension SmokeTests {
         ).firstMatch
         expect(thread, "No thread is suggested")
         thread.tap()
-        XCTAssertTrue(
-            until { (messageBox.value as? String)?.contains("@dark") == false }, "It isn't taken")
+        XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken")
 
         messageBox.typeText("/recipe-3")
         let command = suggested.matching(
@@ -382,5 +391,10 @@ extension SmokeTests {
         expect(command, "No command is suggested", within: 5)
         command.tap()
         XCTAssertTrue(command.goes(), "The list stays")
+
+        app.buttons["send-message"].firstMatch.tap()
+        XCTAssertTrue(until(within: 10) { message.isEmpty }, "It stays")
+        let sent = try sentToServer()
+        XCTAssertTrue(sent.contains(DemoThread.toggle.id) && sent.contains("/recipe-30"), sent)
     }
 }

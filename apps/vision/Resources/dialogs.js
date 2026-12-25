@@ -30,7 +30,6 @@ function installDialogs() {
   var last = "null";
   var isDue = false;
   var current = null;
-  var reservedTitle = null;
 
   var post = function (dialog) {
     var json = JSON.stringify(dialog);
@@ -329,12 +328,6 @@ function installDialogs() {
     );
   };
 
-  var isReserved = function (dialog) {
-    if (reservedTitle === null) return false;
-    var title = namesOf(dialog, "aria-labelledby")[0];
-    return !!title && tidy(title.textContent) === reservedTitle;
-  };
-
   var opened = function () {
     return Array.from(document.body.children).filter(function (element) {
       return (
@@ -346,13 +339,7 @@ function installDialogs() {
   };
 
   var find = function () {
-    return (
-      opened()
-        .filter(function (dialog) {
-          return !isReserved(dialog);
-        })
-        .pop() || null
-    );
+    return opened().pop() || null;
   };
 
   var behind = function (dialog) {
@@ -373,11 +360,6 @@ function installDialogs() {
 
   var look = function () {
     isDue = false;
-    opened()
-      .filter(isReserved)
-      .forEach(function (dialog) {
-        mark(dialog, true);
-      });
     var dialog = find();
     if (dialog !== current) {
       watch.disconnect();
@@ -446,13 +428,6 @@ function installDialogs() {
       itemsOf: itemsOf,
       readControl: readControl,
       wordsOf: wordsOf,
-    },
-    reserve: function (title) {
-      reservedTitle = title;
-      look();
-    },
-    reserved: function () {
-      return opened().filter(isReserved).pop() || null;
     },
     type: function (id, value) {
       var control = held(id);

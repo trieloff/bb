@@ -2,44 +2,26 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What the plus button opens: the device's own pictures and files, what the page
-/// has in the same menu, such as planning first, and who answers and how.
+/// What the plus button opens: the device's own pictures and files, ways to begin a
+/// message, such as planning first, and who answers and how.
 @MainActor
 struct PlusMenu {
     let shell: WebShell
+    let composer: Composer
     let frame: CGRect
 
-    private var composer: PageComposer { shell.composer }
-
-    func elements(
-        of menu: PageMenu, _ element: (PageMenu.Item) -> UIMenuElement
-    ) -> [UIMenuElement] {
-        let items = menu.sections.flatMap(\.items)
-        var groups: [UIMenu] = []
-        if items.contains(where: Self.attaches) {
-            groups.append(
-                UIMenu(
-                    options: .displayInline, preferredElementSize: Self.size,
-                    children: sources.map(action)))
-        }
-        let own = items.filter { !Self.attaches($0) }
-        // The page's own things come first, then those of its plugins.
-        let actions = own.filter { Self.known.contains($0.title) }
-        // Side by side, so that the whole menu fits above a keyboard.
-        groups.append(
+    var elements: [UIMenuElement] {
+        [
+            // Side by side, so that the whole menu fits above a keyboard.
             UIMenu(
                 options: .displayInline, preferredElementSize: Self.size,
-                children: [mention] + actions.map { item in
-                    item.title == "Plan" ? renamed(item, "Plan first", element) : element(item)
-                }))
-        groups.append(UIMenu(options: .displayInline, children: settings))
-        // What plugins add to the page's box, too.
-        let others = composer.controls.filter { $0.kind == .other }
-        let added = own.filter { !Self.known.contains($0.title) }.map(element) + others.map(press)
-        if !added.isEmpty {
-            groups.append(UIMenu(title: "From plugins", options: .displayInline, children: added))
-        }
-        return groups
+                children: AttachmentPicker.Source.allCases.filter(\.isAvailable).map(action)),
+            UIMenu(
+                options: .displayInline, preferredElementSize: Self.size,
+                children: [mention] + (composer.options?.actions ?? []).map(action)),
+            UIMenu(options: .displayInline, children: settings),
+            UIMenu(title: "From plugins", options: .displayInline, children: added),
+        ]
     }
 
     #if os(visionOS)
@@ -48,56 +30,78 @@ struct PlusMenu {
     #else
         private static let size = UIMenu.ElementSize.medium
     #endif
-    private static let known = ["Skills", "Plan", "Goal"]
-
-    private static func attaches(_ item: PageMenu.Item) -> Bool { item.icon == "Paperclip" }
-
-    private var sources: [AttachmentPicker.Source] {
-        AttachmentPicker.Source.allCases.filter(\.isAvailable)
-    }
 
     private func action(_ source: AttachmentPicker.Source) -> UIAction {
         UIAction(title: source.title, image: UIImage(systemName: source.symbol)) { _ in
-            AttachmentPicker.present(source, for: shell, from: frame)
+            AttachmentPicker.present(source, for: composer, in: shell, from: frame)
         }
     }
 
-    /// Each says what's chosen now.
-    private var settings: [UIAction] {
-        let trailing = composer.footer?.trailing ?? []
-        let model = composer.controls.first { $0.kind == .model }
-        return [model.map { setting($0, title: "Model", symbol: "brain") }].compactMap(\.self)
-            + trailing.filter { $0.kind == .other }.map { setting($0) }
-            + trailing.filter { $0.kind == .context }.map(memory)
+    private var mention: UIAction {
+        UIAction(title: "Mention", image: UIImage(systemName: "at")) { _ in composer.insert("@") }
     }
 
-    private func setting(
-        _ control: PageComposer.Control, title: String? = nil, symbol: String? = nil
-    ) -> UIAction {
-        let title = title ?? control.title
-        return UIAction(
-            title: title, subtitle: control.label == title ? nil : control.label,
-            image: UIImage(systemName: symbol ?? control.symbol ?? "slider.horizontal.3"),
-            attributes: control.isDisabled ? .disabled : []
-        ) { _ in
-            afterwards {
-                // It needs the keyboard's room.
-                composer.interrupt()
-                composer.press(control.id, from: .init(frame: frame))
+    private func action(_ action: PromptOptions.Action) -> UIAction {
+        let (title, symbol) =
+            switch action.kind {
+            case .skills: ("Skills", "wrench.and.screwdriver")
+            case .plan: ("Plan first", "checklist")
+            case .goal: ("Goal", "scope")
             }
+        return UIAction(title: title, image: UIImage(systemName: symbol)) { _ in
+            composer.begin(with: action)
         }
     }
 
-    private func memory(_ control: PageComposer.Control) -> UIAction {
+    // MARK: - Who answers, and how
+
+    private var settings: [UIMenuElement] {
+        guard let options = composer.options else { return [memory].compactMap(\.self) }
+        return [
+            submenu("Model", "brain", options.models, options.model, .model, more: options.moreModels),
+            submenu("Reasoning", "lightbulb", options.efforts, options.effort, .effort),
+            submenu("Permission mode", "hand.raised", options.modes, options.mode, .mode),
+            submenu("Speed", "gauge.with.dots.needle.67percent", options.tiers, options.tier, .tier),
+            memory,
+        ].compactMap(\.self)
+    }
+
+    /// Nil if there's no choice.
+    private func submenu(
+        _ title: String, _ symbol: String, _ choices: [PromptOption], _ chosen: String?,
+        _ choice: Composer.Choice, more: [PromptOption] = []
+    ) -> UIMenu? {
+        guard choices.count + more.count > 1 else { return nil }
+        var children: [UIMenuElement] = choices.map { action($0, chosen, choice) }
+        if !more.isEmpty {
+            children.append(
+                UIMenu(title: "More models", children: more.map { action($0, chosen, choice) }))
+        }
+        let menu = UIMenu(
+            title: title, image: UIImage(systemName: symbol), options: .singleSelection,
+            children: children)
+        menu.subtitle = (choices + more).first { $0.id == chosen }?.title
+        return menu
+    }
+
+    private func action(
+        _ option: PromptOption, _ chosen: String?, _ choice: Composer.Choice
+    ) -> UIAction {
         UIAction(
-            title: "Memory", subtitle: "\(control.percent ?? 0)% full",
-            image: UIImage(systemName: "memorychip")
+            title: option.title, subtitle: option.detail,
+            attributes: option.isDisabled ? .disabled : [], state: option.id == chosen ? .on : .off
+        ) { _ in composer.choose(option.id, as: choice) }
+    }
+
+    private var memory: UIAction? {
+        guard let usage = composer.conversation()?.context else { return nil }
+        let share = usage.share.formatted(.percent.precision(.fractionLength(0)))
+        return UIAction(
+            title: "Memory", subtitle: "\(share) full", image: UIImage(systemName: "memorychip")
         ) { _ in
-            afterwards {
-                guard shell.conversation.current?.context != nil else {
-                    composer.press(control, at: frame)
-                    return
-                }
+            // The menu closes first.
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
                 // A popover points at the button, which the keyboard holds up.
                 if UIDevice.current.userInterfaceIdiom == .phone { composer.interrupt() }
                 composer.contextFrame = frame
@@ -106,37 +110,26 @@ struct PlusMenu {
         }
     }
 
-    /// The menu closes the page's first.
-    private func afterwards(_ act: @escaping @MainActor () -> Void) {
-        Task {
-            try? await Task.sleep(for: .milliseconds(300))
-            act()
-        }
+    // MARK: - From plugins
+
+    /// What they have in the page's menu, and beside its box.
+    private var added: [UIMenuElement] {
+        let buttons = shell.composer === composer ? shell.box.state?.buttons ?? [] : []
+        return PluginItems(shell, composer, .plus, frame).elements + buttons.map(press)
     }
 
-    private var mention: UIAction {
-        UIAction(title: "Mention", image: UIImage(systemName: "at")) { _ in
-            composer.insert("@")
-        }
-    }
-
-    private func renamed(
-        _ item: PageMenu.Item, _ title: String, _ element: (PageMenu.Item) -> UIMenuElement
-    ) -> UIMenuElement {
-        let made = element(item)
-        (made as? UIAction)?.title = title
-        return made
-    }
-
-    /// The page has it beside its box, where the app has no room for it.
-    private func press(_ control: PageComposer.Control) -> UIAction {
-        let symbol = PageMenuIcon.symbol(for: control.icon) ?? "puzzlepiece.extension"
+    private func press(_ button: PageBox.Button) -> UIAction {
+        let symbol = PageMenuIcon.symbol(for: button.icon) ?? "puzzlepiece.extension"
         return UIAction(
-            title: control.title,
-            image: control.picture?.image?.fittingMenu ?? UIImage(systemName: symbol),
-            attributes: control.isDisabled ? .disabled : [], state: control.isOn ? .on : .off
+            title: button.title,
+            image: button.picture?.image?.fittingMenu ?? UIImage(systemName: symbol),
+            attributes: button.isDisabled ? .disabled : [], state: button.isOn ? .on : .off
         ) { _ in
-            afterwards { composer.press(control, at: frame) }
+            Task {
+                await composer.shareNow()
+                try? await Task.sleep(for: .milliseconds(300))
+                shell.box.press(button, at: frame)
+            }
         }
     }
 }
@@ -184,20 +177,22 @@ final class AttachmentPicker: NSObject {
         }
     }
 
-    private let composer: PageComposer
+    private let composer: Composer
     /// The system's views only keep a weak reference to whom they tell.
     private static var current: AttachmentPicker?
 
-    private init(composer: PageComposer) { self.composer = composer }
+    private init(composer: Composer) { self.composer = composer }
 
-    static func present(_ source: Source, for shell: WebShell, from frame: CGRect) {
+    static func present(
+        _ source: Source, for composer: Composer, in shell: WebShell, from frame: CGRect
+    ) {
         guard var presenter = shell.webView.window?.rootViewController else { return }
         while let next = presenter.presentedViewController { presenter = next }
-        let picker = AttachmentPicker(composer: shell.composer)
+        let picker = AttachmentPicker(composer: composer)
         guard let controller = picker.controller(for: source) else { return }
         current = picker
-        shell.composer.interrupt()
-        shell.composer.follow(.files, isOpen: true)
+        composer.interrupt()
+        composer.follow(.files, isOpen: true)
         controller.presentationController?.delegate = picker
         controller.popoverPresentationController?.sourceView = shell.webView
         controller.popoverPresentationController?.sourceRect =

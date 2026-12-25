@@ -12,7 +12,7 @@ struct ThreadPane<Page: View>: View {
 
     var body: some View {
         layout(ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow))
-            .onFoldChange { shell.composer.isFoldedAcross = $0?.direction == .across }
+            .onFoldChange { shell.isFoldedAcross = $0?.direction == .across }
             .modifier(ThreadBar(shell: shell, tab: tab, thread: thread, isOnShow: isOnShow))
     }
 

@@ -9,8 +9,9 @@ enum PageMessage: Equatable {
     case places([PagePlaces.Place])
     /// Whether the page has sections of its own to go to, as settings do.
     case sections(Bool)
-    case composer(PageComposer.State?)
-    case draft(PageComposer.Draft)
+    case box(PageBox.State)
+    /// The page or one of its plugins changed what's written; nil if that's gone.
+    case draft(key: String, draft: String?)
     case conversation(PageConversation.State?)
     case dialog(PageDialog?)
     case notices(PageNotices.State)
@@ -60,13 +61,12 @@ enum PageMessage: Equatable {
             self = .places(places)
         case "sections":
             self = .sections(message["isOffered"] as? Bool == true)
-        case "composer":
-            self = .composer(Self.decode(PageComposer.State.self, message["composer"]))
+        case "box":
+            guard let state = Self.decode(PageBox.State.self, message["box"]) else { return nil }
+            self = .box(state)
         case "draft":
-            guard let draft = Self.decode(PageComposer.Draft.self, message["draft"]) else {
-                return nil
-            }
-            self = .draft(draft)
+            guard let key = message["key"] as? String else { return nil }
+            self = .draft(key: key, draft: message["draft"] as? String)
         case "conversation":
             self = .conversation(
                 Self.decode(PageConversation.State.self, message["conversation"]))

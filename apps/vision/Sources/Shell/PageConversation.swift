@@ -44,8 +44,6 @@ final class PageConversation {
     @ObservationIgnored var make: ((ThreadReference) -> Conversation?)?
     /// The latest first. Going back to one shows it at once.
     @ObservationIgnored private var recent: [Conversation] = []
-    /// Whether the app shows what is still to be sent as well.
-    @ObservationIgnored private var takesQueue = false
     /// A message a link leads to, in a thread that isn't here yet.
     @ObservationIgnored private var wanted: (threadID: String, message: Int)?
     @ObservationIgnored private var lastStir = ContinuousClock.now - .seconds(60)
@@ -113,17 +111,11 @@ final class PageConversation {
         current.find(wanted.message)
     }
 
-    func takeQueue(_ isTaken: Bool) {
-        guard isTaken != takesQueue else { return }
-        takesQueue = isTaken
-        page?("takeQueue", [takesQueue])
-    }
-
     /// Tells a page that has just loaded what it can't know yet.
-    func introduce() {
-        page?("takeQueue", [takesQueue])
-        page?("take", [current != nil])
-    }
+    func introduce() { page?("take", [current != nil]) }
+
+    /// The same conversation, if it's here already.
+    func known(_ threadID: String) -> Conversation? { recent.first { $0.threadID == threadID } }
 
     /// The page went away.
     func clear() { place = nil }

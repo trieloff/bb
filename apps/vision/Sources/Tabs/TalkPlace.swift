@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Puts the small bar for talking to bb above the tab bar. Above the message box,
-/// `ComposerArea` has it.
+/// `MessageBox` has it.
 struct TalkPlace: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell

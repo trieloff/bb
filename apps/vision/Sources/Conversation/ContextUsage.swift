@@ -38,6 +38,14 @@ struct ContextUsage: Decodable, Equatable, Sendable {
     let estimated: Bool
     let cost: Cost?
     let snapshot: Snapshot?
+    /// From when on it's better summed up than read again, if that's known.
+    var compactionOfferAt: String?
+
+    var offersCompacting: Date? {
+        compactionOfferAt.flatMap {
+            try? Date($0, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: $0.contains(".")))
+        }
+    }
 
     var share: Double {
         guard modelContextWindow > 0 else { return 0 }

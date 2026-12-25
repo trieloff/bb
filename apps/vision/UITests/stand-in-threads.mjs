@@ -410,6 +410,8 @@ export const shelfAnswers = {
 };
 
 export const sentMessages = () => sent;
+export const noteSent = (thread, input, mode) =>
+  sent.push({ thread, text: input[0].text, mode, input });
 
 const familyOf = (id) => [
   id,
@@ -447,10 +449,6 @@ export const threadRoutes = {
   },
   "POST unarchive": (id) => change(id, { archivedAt: null }),
   "PATCH ": (id, body) => change(id, body),
-  "POST send": (id, { input, mode }) => {
-    sent.push({ thread: id, text: input[0].text, mode });
-    return [{ ok: true }];
-  },
   "DELETE ": (id, body) =>
     body.childThreadsConfirmed === true
       ? change(id, { isDeleted: true })

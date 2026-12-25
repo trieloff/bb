@@ -1,83 +1,146 @@
 import SwiftUI
 
-/// What a thread yet to start is given, where its messages will be: one of the
-/// projects used last, and what else the page has in the line under its box.
-struct NewThreadLayer: View {
+/// A thread yet to start: where it runs and who answers, and below that the box for
+/// its first message.
+struct NewThreadScreen: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let shell: WebShell
+    @State private var isChoosingBranch = false
 
-    private var composer: PageComposer { shell.composer }
+    private var composer: Composer { shell.composer(at: .newThread) }
 
     var body: some View {
-        if let footer = composer.beginning, let state = composer.state {
-            let scale = shell.webView.scrollView.zoomScale
-            let width = state.frame.width * scale
-            GeometryReader { proxy in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        ForEach(footer.leading.filter { $0.kind == .project }) {
-                            ProjectTiles(shell: shell, control: $0, isWide: width >= 560)
-                        }
-                        let others = (footer.leading + footer.trailing).filter { $0.kind != .project }
-                        if !others.isEmpty {
-                            DetailsGroup(ground: .hollow) {
-                                ForEach(others) { SettingRow(composer: composer, control: $0) }
-                            }
+        GeometryReader { proxy in
+            let width = min(ThreadColumn.measure, proxy.size.width - 2 * Self.margin)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    if let start = composer.start {
+                        if start.hasFailed {
+                            failure(start)
+                        } else {
+                            ProjectTiles(
+                                start: start, recent: recent, columns: columns(width),
+                                add: addProject)
+                            rows(start)
                         }
                     }
-                    .frame(width: width)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: .infinity)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                // The page may have something beside this.
-                .frame(
-                    width: 2 * (state.frame.x + state.frame.width / 2) * scale,
-                    height: height(proxy, state.frame, scale))
+                .frame(width: max(0, width))
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
-            // The page's own height tells of a keyboard.
-            .ignoresSafeArea(.keyboard)
-            .opacity(isInTheWay(state) ? 0 : 1)
-            .allowsHitTesting(!isInTheWay(state))
-            .accessibilityHidden(isInTheWay(state))
+            .scrollBounceBehavior(.basedOnSize)
+            #if os(iOS)
+                .scrollDismissesKeyboard(.interactively)
+            #endif
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                MessageBox(shell: shell, place: .newThread)
+                    .frame(width: max(0, width))
+                    .padding(.vertical, 8)
+            }
+            .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
+        }
+        .background { ShellBackdrop(shell: shell) }
+        .task(id: shell.projectToBegin) { await composer.start?.open(shell.projectToBegin) }
+        .onChange(of: shell.dialogs.isOpen) { _, isOpen in
+            if !isOpen { Task { await composer.start?.meetNew() } }
+        }
+        .sheet(isPresented: $isChoosingBranch) {
+            if let start = composer.start { BranchPicker(start: start) }
         }
     }
 
-    /// What the page suggests, or shows itself, needs the room.
-    private func isInTheWay(_ state: PageComposer.State) -> Bool {
-        state.isCovered || composer.suggestions != nil
+    /// The page has to be there for it.
+    private var addProject: (() -> Void)? {
+        guard shell.phase == .ready else { return nil }
+        return { shell.box.addProject() }
     }
 
-    /// As far down as the box, which is where the host puts it.
-    private func height(
-        _ proxy: GeometryProxy, _ box: PageComposer.State.Frame, _ scale: Double
-    ) -> Double {
-        let room = composer.room - ShellSurface.inset(proxy)
-        let end =
-            composer.isBroughtDown
-            ? min(proxy.size.height, room) - PageComposer.margin
-            : room - (box.viewport - box.y - box.height) * scale
-        return max(0, end - composer.height - 8)
+    private static let margin = 16.0
+
+    private func columns(_ width: Double) -> Int {
+        typeSize.isAccessibilitySize ? 1 : width >= 560 ? 3 : 2
+    }
+
+    /// The app only knows those of one server.
+    private var recent: [String] {
+        guard shell.profile.id == shell.model.activeProfileID else { return [] }
+        return shell.model.board.projects.recent.map(\.id)
+    }
+
+    private func failure(_ start: ThreadStart) -> some View {
+        ContentUnavailableView {
+            Label("Couldn’t reach bb", systemImage: "wifi.exclamationmark")
+        } actions: {
+            Button("Try again") { Task { await start.open(shell.projectToBegin) } }
+        }
+    }
+
+    // MARK: - What there is to choose
+
+    private func rows(_ start: ThreadStart) -> some View {
+        DetailsGroup(ground: .hollow) {
+            if let places = start.places {
+                SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
+                    start.choose(place: $0)
+                }
+                SettingMenu("Worktree", "square.on.square", places.worktrees, places.worktree) {
+                    start.choose(worktree: $0)
+                }
+                SettingMenu("Machine", "desktopcomputer", places.machines, places.machine) {
+                    start.choose(machine: $0)
+                }
+                if places.hasBranch {
+                    Button {
+                        composer.requestFocus(false)
+                        isChoosingBranch = true
+                    } label: {
+                        SettingLabel(
+                            title: "Branch", symbol: "arrow.triangle.branch",
+                            value: start.branch ?? "Default")
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            if let options = composer.options {
+                SettingMenu("Agent", "cpu", options.providers, options.providerId) {
+                    composer.choose($0, as: .provider)
+                }
+                SettingMenu(
+                    "Model", "brain", options.models, options.model, more: options.moreModels
+                ) { composer.choose($0, as: .model) }
+                SettingMenu("Reasoning", "lightbulb", options.efforts, options.effort) {
+                    composer.choose($0, as: .effort)
+                }
+                SettingMenu("Permission mode", "hand.raised", options.modes, options.mode) {
+                    composer.choose($0, as: .mode)
+                }
+                if let problem = options.problem {
+                    SettingLabel(title: problem, symbol: "exclamationmark.triangle", value: nil)
+                }
+            }
+            if shell.phase == .ready {
+                Button { shell.usesPageToBegin = true } label: {
+                    SettingLabel(title: "More in bb", symbol: "macwindow", value: nil)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("more-in-bb")
+            }
+        }
     }
 }
 
 /// The projects used last, each a tap away, and the way to all of them.
 private struct ProjectTiles: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let shell: WebShell
-    let control: PageComposer.Control
-    let isWide: Bool
-    /// The one just tapped, until the page has it too.
-    @State private var asked: Tile?
+    let start: ThreadStart
+    /// Those used last, by id.
+    let recent: [String]
+    let columns: Int
+    /// Asks for the folder of a new one; nil while that can't be done.
+    let add: (() -> Void)?
 
-    private struct Tile: Equatable, Identifiable {
-        /// As the page's own list has it.
-        let id: String
-        let name: String
-        let symbol: String
-
-        static let without = Tile(
-            id: "no-project", name: "No project", symbol: "folder.badge.minus")
-    }
+    private static let none = ThreadStart.Project(
+        id: ThreadReference.personalProjectID, name: "No project")
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -90,64 +153,59 @@ private struct ProjectTiles: View {
                 columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
                 spacing: 10
             ) {
-                ForEach(tiles) { tile in
-                    AnchoredView { frame in
-                        Button {
-                            choose(tile, at: frame())
-                        } label: {
-                            label(tile.name, tile.symbol, isChosen: tile.name == chosen)
-                        }
-                        .accessibilityAddTraits(tile.name == chosen ? .isSelected : [])
-                        .accessibilityIdentifier("project")
+                ForEach(tiles) { project in
+                    let isChosen = project.id == start.projectID
+                    Button { start.choose(project: project.id) } label: {
+                        label(
+                            project.name, project == Self.none ? "folder.badge.minus" : "folder",
+                            isChosen: isChosen)
                     }
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                    .accessibilityIdentifier("project")
                 }
-                AnchoredView { frame in
-                    Button {
-                        shell.composer.press(control, at: frame())
+                if all.count > tiles.count {
+                    Menu {
+                        ForEach(all) { project in
+                            Toggle(
+                                project.name,
+                                isOn: Binding { project.id == start.projectID } set: { _ in
+                                    start.choose(project: project.id)
+                                })
+                        }
+                        if let add {
+                            Divider()
+                            Button("New project", systemImage: "folder.badge.plus", action: add)
+                        }
                     } label: {
                         label("All projects", "ellipsis", isChosen: false)
+                    }
+                } else if let add {
+                    Button(action: add) {
+                        label("New project", "folder.badge.plus", isChosen: false)
                     }
                 }
             }
             .buttonStyle(.plain)
-            .disabled(control.isDisabled)
-        }
-        .onChange(of: control) { asked = nil }
-        .task(id: asked) {
-            // The page may have shown its list instead.
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { asked = nil }
         }
     }
 
-    private var columns: Int { typeSize.isAccessibilitySize ? 1 : isWide ? 3 : 2 }
-
-    private var chosen: String? { (asked ?? current)?.name }
-
-    private var current: Tile? {
-        if control.icon == "FolderMinus" { return .without }
-        return control.label.map { Tile(id: $0, name: $0, symbol: "folder") }
+    private var all: [ThreadStart.Project] {
+        start.projects.filter { $0.id != Self.none.id } + [Self.none]
     }
 
     /// The one chosen is among them, however long ago it was used.
-    private var tiles: [Tile] {
-        let count = isWide ? 7 : 4
-        // The app only knows those of one server.
-        let board = shell.profile.id == shell.model.activeProfileID ? shell.model.board : nil
-        var recent = (board?.projects.recent ?? []).prefix(count)
-            .map { Tile(id: $0.id, name: $0.name, symbol: "folder") }
-        if !control.isDisabled, let current, current != .without,
-            !recent.contains(where: { $0.name == current.name })
-        {
-            recent = [current] + recent.prefix(count - 1)
+    private var tiles: [ThreadStart.Project] {
+        let count = columns > 2 ? 7 : 4
+        let projects = all.dropLast()
+        let order = recent.enumerated().reduce(into: [String: Int]()) { $0[$1.element] = $1.offset }
+        var shown = Array(
+            projects.enumerated()
+                .sorted { (order[$0.element.id] ?? .max, $0.offset) < (order[$1.element.id] ?? .max, $1.offset) }
+                .prefix(count).map(\.element))
+        if let chosen = projects.first(where: { $0.id == start.projectID }), !shown.contains(chosen) {
+            shown = [chosen] + shown.dropLast()
         }
-        return recent + [.without]
-    }
-
-    private func choose(_ tile: Tile, at frame: CGRect) {
-        guard tile.name != chosen else { return }
-        asked = tile
-        shell.composer.choose(tile.id, of: control, at: frame)
+        return shown + [Self.none]
     }
 
     private func label(_ name: String, _ symbol: String, isChosen: Bool) -> some View {
@@ -156,7 +214,8 @@ private struct ProjectTiles: View {
             Image(systemName: symbol)
                 .foregroundStyle(isChosen ? Shade.link : Shade.softWords)
                 .frame(width: 24)
-            Text(name).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.85)
+            Text(name).fontWeight(.medium).foregroundStyle(Shade.words)
+                .lineLimit(1).minimumScaleFactor(0.85)
             Spacer(minLength: 0)
             if isChosen {
                 Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Shade.link)
@@ -170,49 +229,68 @@ private struct ProjectTiles: View {
     }
 }
 
-/// What one of the page's buttons is about, and what is chosen there.
-private struct SettingRow: View {
-    let composer: PageComposer
-    let control: PageComposer.Control
+/// One thing to choose, with what's chosen. Without a choice it isn't there.
+private struct SettingMenu: View {
+    let title: String
+    let symbol: String
+    let options: [PromptOption]
+    let more: [PromptOption]
+    let chosen: String?
+    let choose: (String) -> Void
+
+    init(
+        _ title: String, _ symbol: String, _ options: [PromptOption], _ chosen: String?,
+        more: [PromptOption] = [], choose: @escaping (String) -> Void
+    ) {
+        self.title = title
+        self.symbol = symbol
+        self.options = options
+        self.more = more
+        self.chosen = chosen
+        self.choose = choose
+    }
 
     var body: some View {
-        if control.kind == .label {
-            words(control.title, value: nil)
-        } else {
-            AnchoredView { frame in
-                Button {
-                    composer.press(control, at: end(of: frame()))
-                } label: {
-                    words(name, value: value)
-                }
-                .buttonStyle(.plain)
-                .disabled(control.isDisabled)
-                .accessibilityLabel(name)
-                .accessibilityValue(value ?? "")
+        if options.count + more.count > 1 {
+            Menu {
+                items(options)
+                if !more.isEmpty { Menu("More models") { items(more) } }
+            } label: {
+                SettingLabel(
+                    title: title, symbol: symbol,
+                    value: (options + more).first { $0.id == chosen }?.title ?? "Choose")
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+            .accessibilityValue((options + more).first { $0.id == chosen }?.title ?? "")
         }
     }
 
-    private var name: String { value == nil ? control.label ?? control.title : control.title }
-
-    /// Some of the page's buttons only say what is chosen.
-    private var value: String? { control.label == control.title ? nil : control.label }
-
-    /// What opens points at the choice.
-    private func end(of frame: CGRect) -> CGRect {
-        let width = min(140, frame.width)
-        return CGRect(x: frame.maxX - width, y: frame.minY, width: width, height: frame.height)
+    private func items(_ options: [PromptOption]) -> some View {
+        ForEach(options) { option in
+            Toggle(isOn: Binding { option.id == chosen } set: { _ in choose(option.id) }) {
+                Text(option.title)
+                if let detail = option.detail { Text(detail) }
+            }
+            .disabled(option.isDisabled)
+        }
     }
+}
 
-    private func words(_ name: String, value: String?) -> some View {
+private struct SettingLabel: View {
+    let title: String
+    let symbol: String
+    let value: String?
+
+    var body: some View {
         HStack(spacing: 12) {
-            ControlIcon(control: control, side: 17).foregroundStyle(Shade.softWords).frame(width: 22)
-            Text(name).fontWeight(.medium).lineLimit(1).layoutPriority(1)
+            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Shade.softWords)
+                .frame(width: 22)
+            Text(title).fontWeight(.medium).foregroundStyle(Shade.words).lineLimit(1)
+                .layoutPriority(1)
             Spacer(minLength: 6)
             if let value {
                 Text(value).foregroundStyle(Shade.softWords).lineLimit(1)
-            }
-            if control.kind != .label {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
@@ -223,5 +301,67 @@ private struct SettingRow: View {
         .contentShape(.rect)
         .lightsUp(in: .rect(cornerRadius: 16))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// The branches of a project, to begin from one of them.
+private struct BranchPicker: View {
+    @Environment(\.dismiss) private var dismiss
+    let start: ThreadStart
+    @State private var query = ""
+    @State private var branches: [String]?
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if query.isEmpty { row("Default", isChosen: start.branch == nil) { start.choose(branch: nil) } }
+                ForEach(branches ?? [], id: \.self) { branch in
+                    row(branch, isChosen: start.branch == branch) { start.choose(branch: branch) }
+                }
+            }
+            .overlay {
+                if branches == nil {
+                    ProgressView()
+                } else if branches?.isEmpty == true, !query.isEmpty {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
+            .navigationTitle("Branch")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $query)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
+        }
+        #if os(visionOS)
+            .frame(width: 520, height: 640)
+        #endif
+        .task(id: query) {
+            if branches != nil { try? await Task.sleep(for: .milliseconds(200)) }
+            guard !Task.isCancelled else { return }
+            let found = await start.branches(query)
+            if !Task.isCancelled { branches = found }
+        }
+    }
+
+    private func row(_ name: String, isChosen: Bool, choose: @escaping () -> Void) -> some View {
+        Button {
+            choose()
+            dismiss()
+        } label: {
+            HStack {
+                Text(name).foregroundStyle(Shade.words)
+                Spacer(minLength: 0)
+                if isChosen {
+                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Shade.link)
+                }
+            }
+            .frame(minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

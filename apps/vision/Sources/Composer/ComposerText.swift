@@ -5,12 +5,11 @@ import UniformTypeIdentifiers
 /// Where the message is written: a text view of the system's, so the keyboard,
 /// dictation, Scribble and the editing menu work as anywhere else.
 struct ComposerText: UIViewRepresentable {
-    let composer: PageComposer
-    let draft: PageComposer.Draft
-    let focusRequest: PageComposer.FocusRequest
-    let insertion: PageComposer.Insertion
+    let composer: Composer
+    let shown: Composer.Shown
+    let focusRequest: Composer.FocusRequest
+    let insertion: Composer.Insertion
     let placeholder: String
-    let isEditable: Bool
     /// It scrolls beyond that, or once it has more than a few lines.
     let maximumHeight: Double
     private static let maximumLines = 6.0
@@ -21,16 +20,14 @@ struct ComposerText: UIViewRepresentable {
         let view = ComposerTextView()
         view.delegate = context.coordinator
         view.composer = composer
-        // The page only tells of a draft again once it's another one.
-        if let written = composer.written { context.coordinator.show(written, in: view) }
+        // Another box may have been written in since this was last told to show something.
+        context.coordinator.show(composer.written, in: view)
         return view
     }
 
     func updateUIView(_ view: ComposerTextView, context: Context) {
         view.placeholder = placeholder
-        // Setting it, even to the same, interrupts the tap that starts editing.
-        if view.isEditable != isEditable { view.isEditable = isEditable }
-        context.coordinator.show(draft, in: view)
+        context.coordinator.show(shown, in: view)
         context.coordinator.follow(focusRequest, in: view)
         context.coordinator.follow(insertion, in: view)
     }
@@ -49,21 +46,20 @@ struct ComposerText: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, UITextViewDelegate {
-        private let composer: PageComposer
+        private let composer: Composer
         private var version = -1
         private var focusCount = 0
         private var insertionCount = 0
         private var isShowing = false
 
-        init(composer: PageComposer) {
+        init(composer: Composer) {
             self.composer = composer
             focusCount = composer.focusRequest.count
             insertionCount = composer.insertion.count
         }
 
-        /// Shows what the page set, which it only tells about when that isn't
-        /// what was typed here.
-        func show(_ draft: PageComposer.Draft, in view: ComposerTextView) {
+        /// Shows what the box was told to, which isn't what was typed here.
+        func show(_ draft: Composer.Shown, in view: ComposerTextView) {
             guard draft.version != version else { return }
             version = draft.version
             isShowing = true
@@ -71,7 +67,7 @@ struct ComposerText: UIViewRepresentable {
             view.show(draft.parts, from: draft.from, to: draft.to)
         }
 
-        func follow(_ request: PageComposer.FocusRequest, in view: ComposerTextView) {
+        func follow(_ request: Composer.FocusRequest, in view: ComposerTextView) {
             guard request.count != focusCount else { return }
             focusCount = request.count
             // Not in the middle of an update, which it leads to another of.
@@ -84,8 +80,8 @@ struct ComposerText: UIViewRepresentable {
             }
         }
 
-        /// Writes as the person would, so that the page suggests what goes there.
-        func follow(_ insertion: PageComposer.Insertion, in view: ComposerTextView) {
+        /// Writes as the person would, so that what goes there is suggested.
+        func follow(_ insertion: Composer.Insertion, in view: ComposerTextView) {
             guard insertion.count != insertionCount else { return }
             insertionCount = insertion.count
             Task {
@@ -108,7 +104,7 @@ struct ComposerText: UIViewRepresentable {
         func textViewDidChange(_ view: UITextView) {
             guard !isShowing, let view = view as? ComposerTextView else { return }
             view.updatePlaceholder()
-            // Half-written characters aren't the page's business yet.
+            // Half-written characters are none yet.
             guard view.markedTextRange == nil else { return }
             let range = view.selectedRange
             composer.edit(view.parts, from: range.location, to: range.upperBound)
@@ -127,7 +123,7 @@ struct ComposerText: UIViewRepresentable {
 }
 
 final class ComposerTextView: UITextView {
-    var composer: PageComposer?
+    var composer: Composer?
     var placeholder = "" { didSet { if placeholder != oldValue { updatePlaceholder() } } }
     private let hint = UILabel()
 
@@ -179,14 +175,15 @@ final class ComposerTextView: UITextView {
         [.font: UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.label]
     }
 
-    var parts: [PageComposer.Part] {
-        var parts: [PageComposer.Part] = []
+    var parts: [MessageDraft.Part] {
+        var parts: [MessageDraft.Part] = []
         let text = textStorage.string as NSString
         textStorage.enumerateAttribute(
             .attachment, in: NSRange(location: 0, length: textStorage.length)
         ) { value, range, _ in
             if let mention = value as? MentionAttachment {
-                parts.append(.mention(json: mention.json, label: mention.label))
+                parts.append(
+                    .mention(text: mention.text, resource: mention.resource, label: mention.label))
             } else {
                 parts.append(.text(text.substring(with: range)))
             }
@@ -194,16 +191,16 @@ final class ComposerTextView: UITextView {
         return parts
     }
 
-    func show(_ parts: [PageComposer.Part], from: Int, to: Int) {
+    func show(_ parts: [MessageDraft.Part], from: Int, to: Int) {
         let text = NSMutableAttributedString()
         for part in parts {
             switch part {
             case .text(let string):
                 text.append(NSAttributedString(string: string, attributes: plain))
-            case .mention(let json, let label):
+            case .mention(let words, let resource, let label):
                 text.append(
                     NSAttributedString(
-                        attachment: MentionAttachment(json: json, label: label),
+                        attachment: MentionAttachment(text: words, resource: resource, label: label),
                         attributes: plain))
             }
         }
@@ -268,13 +265,12 @@ final class ComposerTextView: UITextView {
 
     // MARK: - Keys
 
-    /// A keyboard with real keys does what it does in the page: Return sends,
-    /// the arrows go through suggestions and earlier messages, and shortcuts
-    /// that aren't about text are bb's.
+    /// With real keys Return sends, the arrows go through suggestions and earlier
+    /// messages, and shortcuts that aren't about text are bb's.
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
         let kept = presses.filter { press in
             guard let key = press.key else { return true }
-            return !passOn(
+            return !take(
                 key.keyCode, modifiers: key.modifierFlags,
                 character: key.charactersIgnoringModifiers)
         }
@@ -283,38 +279,33 @@ final class ComposerTextView: UITextView {
 
     private static let editing = Set("abcefiuvxz")
 
-    /// Whether the key was the page's.
-    func passOn(
+    /// Whether the key wasn't for writing.
+    func take(
         _ code: UIKeyboardHIDUsage, modifiers: UIKeyModifierFlags, character: String
     ) -> Bool {
-        guard let composer, let state = composer.state, markedTextRange == nil else { return false }
+        guard let composer, markedTextRange == nil else { return false }
         let modifiers = modifiers.intersection([.command, .control, .alternate, .shift])
+        let hasList = composer.suggestions?.items.isEmpty == false
         switch code {
         case .keyboardReturnOrEnter where modifiers.isEmpty:
             // With nothing written the button stops the agent, which no key should
             // do by accident.
-            if state.isSuggesting {
-                composer.key("Enter")
-            } else if composer.hasMessage {
-                composer.submit()
-            }
-        case .keyboardReturnOrEnter where modifiers == .command:
-            // Whatever the button says, this goes into the running answer.
-            if !composer.steer() { composer.key("Enter", modifiers: ["metaKey": true]) }
-        case .keyboardTab where state.isSuggesting: composer.key("Tab")
-        case .keyboardEscape: composer.key("Escape")
-        case .keyboardUpArrow where modifiers.isEmpty && (state.isSuggesting || isAtStart):
-            composer.key("ArrowUp")
-        case .keyboardDownArrow where modifiers.isEmpty && (state.isSuggesting || isAtEnd):
-            composer.key("ArrowDown")
+            if !composer.press(.enter), composer.hasMessage { composer.submit() }
+        case .keyboardReturnOrEnter where modifiers == .command: composer.steer()
+        case .keyboardTab where modifiers.isEmpty && hasList: return composer.press(.tab)
+        case .keyboardEscape: return composer.press(.escape)
+        case .keyboardUpArrow where modifiers.isEmpty && (hasList || isAtStart || composer.past != nil):
+            return composer.press(.up)
+        case .keyboardDownArrow where modifiers.isEmpty && (hasList || composer.past != nil):
+            return composer.press(.down)
         default:
             guard modifiers.contains(.command),
                 let character = character.lowercased().first,
                 character.isLetter, !Self.editing.contains(character)
             else { return false }
-            composer.key(
+            composer.shortcut(
                 String(character),
-                modifiers: [
+                [
                     "metaKey": true, "shiftKey": modifiers.contains(.shift),
                     "altKey": modifiers.contains(.alternate),
                     "ctrlKey": modifiers.contains(.control),
@@ -333,19 +324,18 @@ final class ComposerTextView: UITextView {
     }
 
     private var isAtStart: Bool { selectedRange == NSRange(location: 0, length: 0) }
-    private var isAtEnd: Bool {
-        selectedRange == NSRange(location: textStorage.length, length: 0)
-    }
 }
 
 /// Something in the text that isn't text, such as the mention of a file.
 final class MentionAttachment: NSTextAttachment {
-    let json: String
+    /// What stands for it in the message, and what it is as bb's JSON.
+    let text, resource: String
     let label: String
 
     @MainActor
-    init(json: String, label: String) {
-        self.json = json
+    init(text: String, resource: String, label: String) {
+        self.text = text
+        self.resource = resource
         self.label = label
         super.init(data: nil, ofType: nil)
         accessibilityLabel = label

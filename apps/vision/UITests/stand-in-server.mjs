@@ -36,6 +36,13 @@ import {
   withBusy,
 } from "./stand-in-pending.mjs";
 import {
+  isPrompt,
+  keptFile,
+  promptAnswer,
+  restorePrompts,
+  withCheckouts,
+} from "./stand-in-prompts.mjs";
+import {
   awaitOrder,
   forgetfulPage,
   reportBegun,
@@ -53,6 +60,7 @@ import {
   gitStatus,
   leaveUnread,
   makeLatest,
+  noteSent,
   notificationAnswers,
   pullRequestAnswers,
   restoreThreads,
@@ -88,6 +96,7 @@ function restoreAll() {
   restoreArchive();
   restoreDecisions();
   restorePending();
+  restorePrompts();
   restoreThreads();
   setWaiting();
   restoreSearch();
@@ -109,6 +118,7 @@ const commands = [
 }));
 const PARENT = "thr_demo00000002";
 const CHILD = "thr_demo00000003";
+const CANNOT_BE_SENT = "Deploy a preview";
 const PAIRING_CODE = "ABCD-1234";
 const CREDENTIAL = "device-secret";
 const SESSION = "bbs=signed-in";
@@ -160,11 +170,13 @@ function answer(response, body, status = 200) {
   response.end(JSON.stringify(body));
 }
 
-async function read(stream) {
+async function readBytes(stream) {
   const chunks = [];
   for await (const chunk of stream) chunks.push(chunk);
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks);
 }
+
+const read = async (stream) => (await readBytes(stream)).toString("utf8");
 
 async function answerConnect(host, request, response) {
   if (host === CONNECT_HOST && request.url === "/api/connect/redeem-machine") {
@@ -200,7 +212,7 @@ async function answerConnect(host, request, response) {
   return true;
 }
 
-function forward(request, response, change) {
+function forward(request, response, change, body) {
   const headers = {
     ...request.headers,
     ...DEMO,
@@ -232,7 +244,8 @@ function forward(request, response, change) {
     },
   );
   upstream.on("error", () => answer(response, { error: "upstream" }, 502));
-  request.pipe(upstream);
+  if (body === undefined) request.pipe(upstream);
+  else upstream.end(body);
 }
 
 const sockets = new Set();
@@ -371,6 +384,11 @@ async function respond(request, response) {
     });
     return;
   }
+  if (isApp && isPrompt(request.method, path)) {
+    const body = await readBytes(request);
+    answer(response, ...promptAnswer(request.method, path, searchParams, body));
+    return;
+  }
   if (isApp && threadLists[path]) {
     answer(response, threadLists[path](searchParams));
     return;
@@ -378,6 +396,13 @@ async function respond(request, response) {
   const paths = /^\/api\/v1\/projects\/([^/]+)\/paths$/.exec(path);
   if (isApp && paths) {
     answer(response, searchPaths(paths[1], searchParams));
+    return;
+  }
+  const kept =
+    path.endsWith("/attachments/content") && keptFile(searchParams.get("path"));
+  if (kept) {
+    response.writeHead(200, { "content-type": kept.mimeType });
+    response.end(kept.content);
     return;
   }
   if (path === "/api/v1/threads") {
@@ -420,6 +445,23 @@ async function respond(request, response) {
     answer(response, about);
     return;
   }
+  if (isApp && thread?.[2] === "send") {
+    const body = await read(request);
+    const { input, mode } = JSON.parse(body);
+    if (input[0].text === CANNOT_BE_SENT) {
+      answer(
+        response,
+        { code: "offline", message: "The host is offline" },
+        503,
+      );
+      return;
+    }
+    noteSent(thread[1], input, mode);
+    if (thread[1].startsWith("thr_demo"))
+      forward(request, response, null, body);
+    else answer(response, { ok: true, delivery: "sent" });
+    return;
+  }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];
   if (isApp && thread && (route || request.method !== "GET")) {
     const id = thread[1];
@@ -457,7 +499,7 @@ async function respond(request, response) {
   const list = isCrowded ? withCrowd : withThreads;
   const change = (about) => {
     if (!isApp) return withBusy(withArchived(about));
-    return withBusy(isList ? list(about) : withChanges(about));
+    return withBusy(isList ? withCheckouts(list(about)) : withChanges(about));
   };
   forward(request, response, isAbout ? change : null);
 }

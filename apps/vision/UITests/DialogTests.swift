@@ -50,11 +50,8 @@ extension SmokeTests {
         try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
-        let all = app.buttons["All projects"].firstMatch
-        expect(all, "The projects don't show up")
-        all.tap()
         let add = app.buttons["New project"].firstMatch
-        expect(add, "The list has no way to add one", within: 5)
+        expect(add, "There's no way to add one")
         add.tap()
 
         let sheet = app.navigationBars["Add project"].firstMatch

@@ -103,3 +103,15 @@ struct PanelFrame<Content: View>: View {
         #endif
     }
 }
+
+/// Hands its content a way to tell where in the window it is, for a menu or
+/// popover of the page's to open from it.
+struct AnchoredView<Content: View>: View {
+    @State private var frame = CGRect.zero
+    @ViewBuilder let content: (@escaping () -> CGRect) -> Content
+
+    var body: some View {
+        content { frame }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+    }
+}

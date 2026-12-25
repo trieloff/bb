@@ -54,6 +54,15 @@ final class Conversation {
     private(set) var plugins: Set<String> = []
     /// The message the person just sent, until the server has it.
     private(set) var echo: Echo?
+    /// What a message box has to know of the thread; nil until it's read.
+    private(set) var about: About?
+
+    struct About: Equatable, Sendable {
+        let projectID, providerID: String
+        let environmentID: String?
+        /// Whether nothing more can be said in it.
+        let isArchived: Bool
+    }
 
     struct Aim: Equatable {
         let id: Entry.ID
@@ -175,7 +184,7 @@ final class Conversation {
 
     private struct Thread: Decodable {
         struct Runtime: Decodable { let displayStatus: String }
-        let id, providerId, status: String
+        let id, projectId, providerId, status: String
         let runtime: Runtime
         let updatedAt, latestAttentionAt: Double
         let lastReadAt, statusChangedAt, archivedAt: Double?
@@ -192,6 +201,10 @@ final class Conversation {
             lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
         // What the person just wrote waits above the message box.
         if hasNew { echo = nil }
+        let about = About(
+            projectID: thread.projectId, providerID: thread.providerId,
+            environmentID: thread.environmentId, isArchived: thread.archivedAt != nil)
+        if about != self.about { self.about = about }
         let readAt = [leftAt, thread.lastReadAt].compactMap(\.self).min()
         leftAt = nil
         lastReadAt = thread.lastReadAt
@@ -396,18 +409,19 @@ final class Conversation {
     private static let echoTime = Duration.seconds(20)
     @ObservationIgnored private var isNewAbove = false
 
-    /// Shows what the person sends before the server has it. `isKept` tells
-    /// whether it's still in the message box, as when sending failed.
-    func send(_ text: String, isKept: @escaping () -> Bool) {
+    /// Shows what the person sends before the server has it.
+    func echo(_ text: String) -> Echo {
         let echo = Echo(text: text)
         self.echo = echo
         Task {
-            try? await Task.sleep(for: .seconds(3))
-            if isKept(), self.echo == echo { self.echo = nil }
             try? await Task.sleep(for: Self.echoTime)
-            if self.echo == echo { self.echo = nil }
+            takeBack(echo)
         }
+        return echo
     }
+
+    /// It couldn't be sent, or waits for its turn.
+    func takeBack(_ echo: Echo?) { if self.echo == echo { self.echo = nil } }
 
     /// Goes to a message by its number, once the thread is here.
     func find(_ message: Int) {

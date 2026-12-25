@@ -3,14 +3,10 @@ import WebKit
 
 struct ShellWebView: UIViewRepresentable {
     let shell: WebShell
-    /// Whether the app draws all there is to see, and the page only has what lies
-    /// over that.
-    var isBehind = false
 
-    func makeUIView(context: Context) -> ComposerHost { ComposerHost() }
+    func makeUIView(context: Context) -> PageHost { PageHost() }
 
-    func updateUIView(_ view: ComposerHost, context: Context) {
-        view.isBehind = isBehind
+    func updateUIView(_ view: PageHost, context: Context) {
         view.hold(shell)
         let environment = context.environment
         shell.webView.titleHeight = environment.barsRunDownSide ? environment.titleHeight : nil
@@ -69,19 +65,28 @@ struct ShellSurface: View {
     var body: some View {
         ZStack {
             page
-                .opacity(shell.phase == .ready ? 1 : 0)
-                .accessibilityHidden(shell.phase != .ready)
+                .opacity(showsPage ? 1 : 0)
+                .accessibilityHidden(!showsPage)
+                .zIndex(shell.beginsThread && showsPage ? 2 : 0)
+            if begins { NewThreadScreen(shell: shell).zIndex(1) }
             if shell.phase == .ready {
-                NewThreadLayer(shell: shell).zIndex(1)
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
             PanelLayer(shell: shell).zIndex(2)
             TalkBarLayer(shell: shell).zIndex(3)
-            ShellStatus(shell: shell)
+            if !begins { ShellStatus(shell: shell) }
         }
         .modifier(PageServices(shell: shell))
         .background { ShellBackdrop(shell: shell) }
+    }
+
+    /// The app needs no page for a new thread, which may still load meanwhile.
+    private var begins: Bool { shell.beginsThread && !shell.phase.isStuck }
+
+    /// Of the page behind a new thread there's only what opens over it.
+    private var showsPage: Bool {
+        shell.phase == .ready && (!shell.beginsThread || !shell.covers.isEmpty)
     }
 
     /// On iPhone and iPad the page runs under the bars, and says how far below
@@ -223,7 +228,8 @@ struct ShellStatus: View {
     }
 }
 
-/// Shows what the place of the message box has no room for.
+/// Shows what the place of the message box has no room for, and has the page leave
+/// that place to the app.
 private struct AskPresenter: ViewModifier {
     @Bindable var shell: WebShell
 
@@ -233,20 +239,9 @@ private struct AskPresenter: ViewModifier {
                 Color.clear.presentsDecisions($shell.request)
                     .environment(shell.conversation.current)
             }
-            .onChange(of: takesAsks, initial: true) { takeAsks() }
-            .onChange(of: takesForms) { takeAsks() }
-            .onChange(of: shell.conversation.current?.pending.queue != nil, initial: true) { _, isTaken in
-                shell.conversation.takeQueue(isTaken)
-            }
-            .onChange(of: shell.conversation.current?.phase == .ready, initial: true) { _, isTaken in
-                shell.composer.takeWork(isTaken)
-            }
+            .onChange(of: shell.boxRole, initial: true) { _, role in shell.box.take(role) }
             .onChange(of: shell.conversation.current?.threadID) { shell.showsContext = false }
     }
-
-    private var takesAsks: Bool { shell.conversation.current?.pending.asks != nil }
-    private var takesForms: Bool { shell.conversation.current?.pending.takesForms == true }
-    private func takeAsks() { shell.composer.takeAsks(takesAsks, hasForms: takesForms) }
 }
 
 /// Settings kept in UserDefaults, by key.

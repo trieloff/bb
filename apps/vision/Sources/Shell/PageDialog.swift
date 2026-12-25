@@ -104,6 +104,9 @@ final class PageDialogs {
     /// One that takes a sheet.
     var sheet: PageDialog? { isAlert || isAnswered ? nil : current }
 
+    /// Whether the page asks anything.
+    var isOpen: Bool { current != nil }
+
     func receive(_ next: PageDialog?) {
         if next?.id != current?.id {
             isAnswered = false

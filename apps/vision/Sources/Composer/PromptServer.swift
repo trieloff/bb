@@ -1,0 +1,140 @@
+import Foundation
+
+/// What the message boxes of a window ask its server. Some of that stays true for
+/// a while, so that one thread's box has it from another's.
+@MainActor
+final class PromptServer {
+    /// What bb's settings say about sending.
+    struct Settings: Decodable, Sendable {
+        struct General: Decodable, Sendable {
+            let steerActiveThreadOnEnter, allowFastServiceTier: Bool?
+        }
+        let generalSettings: General?
+        let primaryHostId: String?
+
+        /// Whether a message goes into what the agent does, unless asked otherwise.
+        var steers: Bool { generalSettings?.steerActiveThreadOnEnter ?? true }
+        var allowsTiers: Bool { generalSettings?.allowFastServiceTier ?? true }
+    }
+
+    let session: ServerSession
+    private var known: [String: (text: String, time: ContinuousClock.Instant)] = [:]
+
+    init(session: ServerSession) { self.session = session }
+
+    var id: String { session.profile.id }
+
+    /// `age` is how old the answer may be.
+    func text(
+        _ path: String, _ query: [String: String?] = [:], age: Duration = .zero
+    ) async throws -> String {
+        let items = query.compactMapValues(\.self).sorted { $0.key < $1.key }
+            .map { URLQueryItem(name: $0.key, value: $0.value) }
+        let key = path + items.map { "&\($0.name)=\($0.value ?? "")" }.joined()
+        if let known = known[key], known.time + age > .now { return known.text }
+        let data = try await ThreadBoard.send(.init(method: "GET", path: path, query: items), session)
+        let text = String(decoding: data, as: UTF8.self)
+        if age > .zero { known[key] = (text, .now) }
+        return text
+    }
+
+    /// Nil if it can't be had, for what a box can do without.
+    func perhaps(
+        _ path: String, _ query: [String: String?] = [:], age: Duration = .zero
+    ) async -> String? {
+        try? await text(path, query, age: age)
+    }
+
+    func settings() async -> Settings? {
+        guard let text = await perhaps("system/config", age: .seconds(60)) else { return nil }
+        return try? JSONDecoder().decode(Settings.self, from: Data(text.utf8))
+    }
+
+    /// Has bb's code know the threads and projects there are to mention.
+    func learnThreads(with engine: TimelineEngine) async {
+        let path = "sidebar-bootstrap"
+        if let known = known[path], known.time + .seconds(30) > .now { return }
+        guard let text = await perhaps(path, age: .seconds(30)) else { return }
+        try? await engine.learnThreads(of: id, text)
+    }
+
+    @discardableResult
+    func post(_ path: String, _ body: String) async throws -> Data {
+        try await ThreadBoard.send(
+            .init(method: "POST", path: path, body: Data(body.utf8)), session)
+    }
+
+    // MARK: - Files
+
+    func content(of attachment: MessageDraft.Attachment, in project: String?) async -> Data? {
+        guard let project = attachment.projectID ?? project else { return nil }
+        return try? await ThreadBoard.send(
+            .init(
+                method: "GET", path: "projects/\(project)/attachments/content",
+                query: [.init(name: "path", value: attachment.path)]), session)
+    }
+
+    /// Has the server keep a file. `progress` hears how much of it is there.
+    func upload(
+        _ file: MessageFile, to project: String,
+        progress: @escaping @MainActor @Sendable (Double) -> Void
+    ) async throws -> MessageDraft.Attachment {
+        await session.prepare()
+        let boundary = "bb-\(UUID().uuidString)"
+        var request = URLRequest(
+            url: session.profile.serverURL.appending(path: "api/v1/projects/\(project)/attachments"))
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.timeoutInterval = 120
+        request.setValue(
+            "multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "content-type")
+        if let cookies = await session.cookieHeader() {
+            request.setValue(cookies, forHTTPHeaderField: "cookie")
+        }
+        let (data, response) = try await URLSession.shared.upload(
+            for: request, from: file.form(boundary), delegate: UploadWatcher(progress: progress))
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status),
+            let attachment = MessageDraft.Attachment(data, project: project)
+        else {
+            struct Answer: Decodable { let message: String? }
+            throw ThreadBoard.RequestFailure(
+                status: status,
+                detail: (try? JSONDecoder().decode(Answer.self, from: data))?.message)
+        }
+        return attachment
+    }
+}
+
+private final class UploadWatcher: NSObject, URLSessionTaskDelegate {
+    private let progress: @MainActor @Sendable (Double) -> Void
+
+    init(progress: @escaping @MainActor @Sendable (Double) -> Void) { self.progress = progress }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+        totalBytesSent: Int64, totalBytesExpectedToSend: Int64
+    ) {
+        guard totalBytesExpectedToSend > 0 else { return }
+        let share = Double(totalBytesSent) / Double(totalBytesExpectedToSend)
+        let progress = progress
+        Task { @MainActor in progress(share) }
+    }
+}
+
+extension MessageFile {
+    /// The body of a form with it as the only field.
+    func form(_ boundary: String) -> Data {
+        // What would end the name, or its line.
+        let name = name.replacing("\"", with: "%22").replacing("\r", with: " ")
+            .replacing("\n", with: " ")
+        var body = Data()
+        body.append(
+            Data(
+                ("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n"
+                    + "Content-Type: \(type)\r\n\r\n").utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        return body
+    }
+}

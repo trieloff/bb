@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// How large things are in the message box.
 enum BoxSize {
@@ -18,128 +19,81 @@ enum BoxSize {
 }
 
 /// Everything that can go into a message, and who answers it how.
-struct PlusButton: View {
+struct PlusButton: UIViewRepresentable {
     @ScaledMetric(relativeTo: .body) private var icon = BoxSize.icon
     let shell: WebShell
+    let composer: Composer
 
-    private var composer: PageComposer { shell.composer }
-
-    var body: some View {
-        // It has its place before the page has told of its own.
-        let plus = composer.controls.first { $0.kind == .add }
-        AnchoredView { frame in
-            Button {
-                guard let plus else { return }
-                composer.press(
-                    plus.id,
-                    from: .init(frame: frame()) { menu, element in
-                        PlusMenu(shell: shell, frame: frame()).elements(of: menu, element)
-                    })
-            } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: min(icon, BoxSize.disc * 0.7), weight: .medium))
-                    .foregroundStyle(Shade.words)
-                    .frame(width: BoxSize.target, height: BoxSize.target)
-                    .contentShape(.rect)
-                    .lightsUp(in: .circle)
-            }
-            .buttonStyle(.plain)
-            .disabled(plus?.isDisabled != false)
-            .accessibilityLabel("Add")
-            .accessibilityIdentifier("composer-add")
+    func makeUIView(context: Context) -> BoxButton {
+        let button = BoxButton { [weak shell, weak composer] frame in
+            guard let shell, let composer else { return [] }
+            return PlusMenu(shell: shell, composer: composer, frame: frame).elements
+        } follow: { [weak composer] in
+            composer?.follow(.menu, isOpen: $0)
         }
+        button.showsMenuAsPrimaryAction = true
+        button.accessibilityLabel = "Add"
+        button.accessibilityIdentifier = "composer-add"
+        return button
     }
+
+    func updateUIView(_ button: BoxButton, context: Context) {
+        let side = min(icon, BoxSize.disc * 0.7)
+        button.show("plus", size: side, weight: .medium, colour: .label)
+        button.isEnabled = context.environment.isEnabled
+    }
+
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, uiView: BoxButton, context: Context
+    ) -> CGSize? { CGSize(width: BoxSize.target, height: BoxSize.target) }
 }
 
 /// The arrow. Held, it offers the other ways to send. With nothing written it
 /// stops the agent.
-struct SendButton: View {
+struct SendButton: UIViewRepresentable {
     @ScaledMetric(relativeTo: .body) private var scaled = BoxSize.disc
     let shell: WebShell
-    let state: PageComposer.State
-    /// Whether this touch opened the menu, so that letting go doesn't send as well.
-    @State private var isHeld = false
+    let composer: Composer
 
-    private var composer: PageComposer { shell.composer }
-    private var submit: PageComposer.Control { state.submit }
     /// The row leaves it no more than that.
     private var disc: Double { min(scaled, BoxSize.target) }
-    private var stops: Bool { submit.kind == .stop && !composer.hasMessage }
+    private var stops: Bool { composer.isWorking && !composer.hasMessage && !composer.isStarting }
 
-    var body: some View {
-        AnchoredView { frame in
-            Button {
-                if !isHeld { composer.submit() }
-            } label: {
-                Group {
-                    if submit.isBusy == true {
-                        ProgressView().tint(.white)
-                    } else {
-                        Image(systemName: stops ? "stop.fill" : "arrow.up")
-                            .font(.system(size: disc * (stops ? 0.38 : 0.47), weight: .bold))
-                            .contentTransition(.symbolEffect(.replace))
-                    }
-                }
-                .foregroundStyle(sign)
-                .frame(width: disc, height: disc)
-                .background(isEnabled && !stops ? Shade.suggestion : Shade.hollow, in: .circle)
-                .lightsUp(in: .circle)
-                .frame(width: BoxSize.target, height: BoxSize.target)
-                .contentShape(.rect)
-            }
-            .buttonStyle(TouchStyle { isHeld = false })
-            .simultaneousGesture(
-                LongPressGesture().onEnded { _ in
-                    guard hasOptions else { return }
-                    isHeld = true
-                    openOptions(at: frame())
-                }
-            )
-            .disabled(!isEnabled)
-            .accessibilityLabel(stops ? submit.title : composer.mode?.spoken ?? "Send")
-            .accessibilityHint(hasOptions ? "Hold for other ways to send" : "")
-            .accessibilityIdentifier("send-message")
-            .accessibilityActions {
-                if hasOptions {
-                    Button("Other ways to send") { openOptions(at: frame()) }
-                }
-            }
+    func makeUIView(context: Context) -> BoxButton {
+        let button = BoxButton { [weak shell, weak composer] frame in
+            guard let shell, let composer else { return [] }
+            return SendMenu(shell: shell, composer: composer, frame: frame).elements
+        } follow: { [weak composer] in
+            composer?.follow(.menu, isOpen: $0)
         }
+        button.addAction(
+            UIAction { [weak composer] _ in composer?.submit() }, for: .primaryActionTriggered)
+        button.accessibilityIdentifier = "send-message"
+        return button
     }
 
-    private var sign: AnyShapeStyle {
-        if stops { return AnyShapeStyle(Shade.words) }
-        return isEnabled ? AnyShapeStyle(.white) : AnyShapeStyle(.tertiary)
+    func updateUIView(_ button: BoxButton, context: Context) {
+        let isReady = stops || composer.isReady
+        button.show(
+            stops ? "stop.fill" : "arrow.up", size: disc * (stops ? 0.38 : 0.47), weight: .bold,
+            colour: stops ? .label : isReady ? .white : .tertiaryLabel,
+            disc: (
+                UIColor((isReady && !stops ? Shade.suggestion : .hollow).resolve(in: context.environment)),
+                disc
+            ),
+            isBusy: composer.isStarting)
+        button.isEnabled = isReady && context.environment.isEnabled
+        button.isContextMenuInteractionEnabled = isReady && !stops
+        button.accessibilityLabel = stops ? "Stop" : composer.usualWay?.spoken ?? "Send"
+        button.accessibilityHint = button.isContextMenuInteractionEnabled ? "Hold for other ways to send" : nil
     }
 
-    private var isEnabled: Bool {
-        if stops { return !submit.isDisabled }
-        return submit.isBusy != true && composer.incoming.isEmpty && composer.hasMessage
-            && (submit.kind != .send || !submit.isDisabled || composer.hasText)
-    }
-
-    private var hasOptions: Bool { submit.hasOptions == true && composer.hasMessage }
-
-    private func openOptions(at frame: CGRect) {
-        composer.openOptions(
-            from: .init(frame: frame) { menu, element in
-                SendMenu(shell: shell).elements(of: menu, element)
-            })
-    }
+    func sizeThatFits(
+        _ proposal: ProposedViewSize, uiView: BoxButton, context: Context
+    ) -> CGSize? { CGSize(width: BoxSize.target, height: BoxSize.target) }
 }
 
-/// Looks like nothing, but tells when a touch begins.
-private struct TouchStyle: ButtonStyle {
-    let began: () -> Void
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1)
-            .onChange(of: configuration.isPressed) { _, isPressed in if isPressed { began() } }
-    }
-}
-
-extension PageComposer.SendMode {
+extension Composer.Way {
     fileprivate var spoken: String {
         switch self {
         case .steer: "Steer now"
@@ -149,56 +103,150 @@ extension PageComposer.SendMode {
     }
 }
 
+/// One with a menu of the system's, made anew each time it opens. The keyboard
+/// stays for it.
+final class BoxButton: UIButton {
+    private let follow: (Bool) -> Void
+
+    /// `elements` is given where in the window the button is.
+    init(elements: @escaping (CGRect) -> [UIMenuElement], follow: @escaping (Bool) -> Void) {
+        self.follow = follow
+        super.init(frame: .zero)
+        configuration = .plain()
+        preferredMenuElementOrder = .fixed
+        #if os(visionOS)
+            hoverStyle = .init(effect: .automatic, shape: .circle)
+        #endif
+        menu = UIMenu(children: [
+            UIDeferredMenuElement.uncached { [weak self] provide in
+                guard let self else { return provide([]) }
+                provide(elements(convert(bounds, to: nil)))
+            }
+        ])
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    func show(
+        _ symbol: String, size: Double, weight: UIImage.SymbolWeight, colour: UIColor,
+        disc: (colour: UIColor, side: Double)? = nil, isBusy: Bool = false
+    ) {
+        var look = UIButton.Configuration.plain()
+        look.image = UIImage(
+            systemName: symbol,
+            withConfiguration: UIImage.SymbolConfiguration(pointSize: size, weight: weight))
+        look.baseForegroundColor = colour
+        look.contentInsets = .zero
+        look.showsActivityIndicator = isBusy
+        look.cornerStyle = .capsule
+        if let disc {
+            let inset = (BoxSize.target - disc.side) / 2
+            look.background.backgroundColor = disc.colour
+            look.background.backgroundInsets = .init(
+                top: inset, leading: inset, bottom: inset, trailing: inset)
+        }
+        configuration = look
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction,
+        willDisplayMenuFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(
+            interaction, willDisplayMenuFor: configuration, animator: animator)
+        follow(true)
+    }
+
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        let follow = follow
+        // The touch that closes it comes a moment before.
+        if let animator { animator.addCompletion { follow(false) } } else { follow(false) }
+    }
+}
+
 /// The ways a message can go out, with what bb's plugins add.
 @MainActor
 struct SendMenu {
     let shell: WebShell
+    let composer: Composer
+    let frame: CGRect
 
-    private var composer: PageComposer { shell.composer }
-
-    func elements(
-        of menu: PageMenu, _ element: (PageMenu.Item) -> UIMenuElement
-    ) -> [UIMenuElement] {
-        var modes: [UIMenuElement] = []
-        var others: [UIMenuElement] = []
-        let items = menu.sections.flatMap(\.items)
-        // The page only offers the way it wouldn't take by itself.
-        let usual = composer.usualMode
-        let isOffered = { (word: String) in items.contains { $0.title == word } }
-        if usual == .steer || isOffered("Steer") {
-            modes.append(action(.steer, "Steer now", "arrow.turn.down.right"))
-        }
-        if usual == .queue || isOffered("Queue") {
-            modes.append(action(.queue, "Queue", "text.append"))
-        }
-        for item in items where !["Steer", "Queue"].contains(item.title) {
-            if item.title.hasPrefix("Send later"), !item.disabled {
-                modes.append(action(.later, "Send later…", "clock"))
-            } else {
-                others.append(element(item))
+    var elements: [UIMenuElement] {
+        var ways: [UIMenuElement] = []
+        if composer.usualWay != nil {
+            if composer.isWorking {
+                ways.append(action(.steer, "Steer now", "arrow.turn.down.right"))
             }
+            ways.append(action(.queue, "Queue", "text.append"))
         }
+        ways.append(action(.later, "Send later…", "clock"))
         return [
-            UIMenu(options: .displayInline, children: modes),
-            UIMenu(options: .displayInline, children: others),
-            UIMenu(options: .displayInline, children: usual == nil ? [] : [stop].compactMap(\.self)),
+            UIMenu(options: .displayInline, children: ways),
+            UIMenu(options: .displayInline, children: PluginItems(shell, composer, .send, frame).elements),
+            UIMenu(options: .displayInline, children: composer.isWorking ? [stop] : []),
         ]
     }
 
     /// With something written, the button only sends.
-    private var stop: UIAction? {
-        shell.conversation.current.map { conversation in
-            UIAction(
-                title: "Stop", image: UIImage(systemName: "stop.fill"), attributes: .destructive
-            ) { _ in
-                Task { await conversation.pending.stop() }
-            }
-        }
+    private var stop: UIAction {
+        UIAction(
+            title: "Stop", image: UIImage(systemName: "stop.fill"), attributes: .destructive
+        ) { _ in composer.stop() }
     }
 
-    private func action(
-        _ mode: PageComposer.SendMode, _ title: String, _ symbol: String
-    ) -> UIAction {
-        UIAction(title: title, image: UIImage(systemName: symbol)) { _ in composer.send(as: mode) }
+    private func action(_ way: Composer.Way, _ title: String, _ symbol: String) -> UIAction {
+        UIAction(title: title, image: UIImage(systemName: symbol)) { _ in composer.send(way) }
+    }
+}
+
+/// What plugins add to one of the page's menus. The page has to be asked for that
+/// the first time.
+@MainActor
+struct PluginItems {
+    private let shell: WebShell
+    private let composer: Composer
+    private let menu: PageBox.Menu
+    private let frame: CGRect
+
+    init(_ shell: WebShell, _ composer: Composer, _ menu: PageBox.Menu, _ frame: CGRect) {
+        self.shell = shell
+        self.composer = composer
+        self.menu = menu
+        self.frame = frame
+    }
+
+    var elements: [UIMenuElement] {
+        // Where the page is elsewhere, its menus aren't about this message.
+        guard shell.composer === composer, shell.phase == .ready, shell.box.state?.hasMenu == true
+        else { return [] }
+        if let known = shell.box.additions[menu] { return known.map(action) }
+        return [
+            UIDeferredMenuElement.uncached { provide in
+                Task {
+                    await composer.shareNow()
+                    provide(await shell.box.items(in: menu).map(action))
+                }
+            }
+        ]
+    }
+
+    private func action(_ item: PageMenu.Item) -> UIAction {
+        UIAction(
+            title: item.title, subtitle: item.subtitle,
+            image: UIImage(systemName: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension"),
+            attributes: item.disabled ? .disabled : [], state: item.checked == true ? .on : .off
+        ) { _ in
+            Task {
+                // It's about what's written. The menu closes first, too.
+                await composer.shareNow()
+                try? await Task.sleep(for: .milliseconds(300))
+                shell.box.choose(item, in: menu, at: frame)
+            }
+        }
     }
 }

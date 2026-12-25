@@ -10,7 +10,7 @@ struct AskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
-            FittingScroll(limit: max(120, shell.composer.room * 0.4)) { content }
+            FittingScroll(limit: max(120, shell.room * 0.4)) { content }
             if case .secrets(let secrets) = ask {
                 FlowLayout {
                     ChoiceButton(title: "Enter…", isProminent: true) {

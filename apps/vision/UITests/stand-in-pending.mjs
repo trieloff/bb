@@ -397,7 +397,16 @@ export function answerPending(method, threadId, path, body) {
     const text = body.input.map((piece) => piece.text ?? "").join("");
     if (part === "send") {
       heard.push({ sent: text, mode: body.mode, sendAt: body.sendAt });
-      return { body: { ok: true } };
+      if (!body.sendAt && body.mode !== "queue-if-active")
+        return { body: { ok: true, delivery: "sent" } };
+      thread.queue.push({
+        ...message(threadId, body.sendAt ? "later" : "next"),
+        content: body.input,
+      });
+      return {
+        body: { ok: true, delivery: "queued" },
+        changes: ["queue-changed"],
+      };
     }
     heard.push({ queued: text, sendAt: body.sendAt ?? null });
     const added = { ...message(threadId, "next"), content: body.input };

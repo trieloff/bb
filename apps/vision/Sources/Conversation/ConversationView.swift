@@ -30,7 +30,7 @@ struct ThreadMessages: View {
     /// Only what the page, its server and the agent can do.
     private var actions: MessageActions {
         var actions = MessageActions()
-        if let box = shell.composer.state, !box.isLocked {
+        if conversation.about?.isArchived == false {
             actions.quote = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {

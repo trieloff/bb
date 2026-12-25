@@ -16,7 +16,7 @@ struct SendLaterPlace: View {
 /// When a message goes out. bb sends it then, whether this device is on or not.
 private struct SendLaterSheet: View {
     @Environment(\.dismiss) private var dismiss
-    let composer: PageComposer
+    let composer: Composer
     @State private var now = Date.now
     @State private var chosen: SendTime.Kind? = .minutes(60)
     @State private var own = Date.now
@@ -78,12 +78,7 @@ private struct SendLaterSheet: View {
     // MARK: - Parts
 
     private var message: some View {
-        let words = (composer.written ?? composer.draft).parts.map { part in
-            switch part {
-            case .text(let text): text
-            case .mention(_, let label): label
-            }
-        }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = composer.message.words
         return Text(words.isEmpty ? "What you added" : words)
             .lineLimit(4)
             .foregroundStyle(.white)
@@ -192,9 +187,8 @@ private struct SendLaterSheet: View {
     private func send(at date: Date) async {
         isSending = true
         problem = nil
-        // The page only takes whole minutes, and none that has begun.
-        let next = max(date, Date.now.addingTimeInterval(60))
-        problem = await composer.send(at: next)
+        // The server only takes what's still to come.
+        problem = await composer.send(at: max(date, Date.now.addingTimeInterval(60)))
         isSending = false
     }
 

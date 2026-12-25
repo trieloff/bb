@@ -1,9 +1,11 @@
 import SwiftUI
 
-/// What could go where the cursor is: the threads, files or commands the page
-/// finds for what's being written.
+/// What could go where the cursor is: the threads, files or commands there are for
+/// what's being written.
 struct SuggestionList: View {
-    let composer: PageComposer
+    let composer: Composer
+    /// Whether there's only room for one line.
+    let isLow: Bool
 
     #if os(visionOS)
         private static let rowHeight = 60.0
@@ -17,7 +19,7 @@ struct SuggestionList: View {
 
     var body: some View {
         if let suggestions = composer.suggestions {
-            if composer.isFoldedAcross {
+            if isLow {
                 line(suggestions)
             } else {
                 list(suggestions)
@@ -25,15 +27,13 @@ struct SuggestionList: View {
         }
     }
 
-    private var query: String {
-        composer.written.map { SuggestionMatch.query(in: $0.parts, at: $0.from) } ?? ""
-    }
+    private var query: String { composer.found?.query ?? "" }
 
-    private func list(_ suggestions: PageComposer.State.Suggestions) -> some View {
+    private func list(_ suggestions: PromptSuggestions) -> some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let note = suggestions.note { words(note, isError: suggestions.isError) }
+                    if let note = suggestions.note { words(note) }
                     ForEach(suggestions.groups, id: \.title) { group in
                         Text(group.title)
                             .font(.footnote.weight(.semibold))
@@ -54,7 +54,7 @@ struct SuggestionList: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .accessibilityIdentifier("suggestions")
-            .onChange(of: suggestions.current?.id) { _, id in
+            .onChange(of: suggestions.current) { _, id in
                 // The first one comes with the line above it.
                 let first = suggestions.groups.first
                 if let first, first.items.first?.id == id {
@@ -70,12 +70,12 @@ struct SuggestionList: View {
 
     /// Standing like a laptop there's only room for one line above the keyboard,
     /// and with that what's written stays where it is.
-    private func line(_ suggestions: PageComposer.State.Suggestions) -> some View {
+    private func line(_ suggestions: PromptSuggestions) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     if let note = suggestions.note {
-                        words(note, isError: suggestions.isError)
+                        words(note)
                             .floatsSolidly(in: .rect(cornerRadius: Self.lineRadius))
                     }
                     ForEach(suggestions.groups.flatMap(\.items)) { chip($0) }
@@ -87,21 +87,21 @@ struct SuggestionList: View {
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
             .accessibilityIdentifier("suggestions")
-            .onChange(of: suggestions.current?.id) { _, id in
+            .onChange(of: suggestions.current) { _, id in
                 if let id { reader.scrollTo(id) }
             }
         }
     }
 
-    private func words(_ note: String, isError: Bool) -> some View {
+    private func words(_ note: String) -> some View {
         Text(note)
             .font(.subheadline)
-            .foregroundStyle(isError ? Shade.alarming : Shade.softWords)
+            .foregroundStyle(Shade.softWords)
             .padding(.horizontal, 12)
             .frame(minHeight: Self.rowHeight)
     }
 
-    private func row(_ item: PageComposer.Control) -> some View {
+    private func row(_ item: PromptSuggestions.Item) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius - 7)
         return button(item) {
             label(item)
@@ -109,13 +109,13 @@ struct SuggestionList: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .frame(minHeight: Self.rowHeight)
-                .background(item.isOn ? Shade.linkGround : Shade(.clear), in: shape)
+                .background(isCurrent(item) ? Shade.linkGround : Shade(.clear), in: shape)
                 .contentShape(.rect)
                 .lightsUp(in: shape)
         }
     }
 
-    private func chip(_ item: PageComposer.Control) -> some View {
+    private func chip(_ item: PromptSuggestions.Item) -> some View {
         let shape = RoundedRectangle(cornerRadius: Self.lineRadius)
         return button(item) {
             label(item)
@@ -124,7 +124,7 @@ struct SuggestionList: View {
                 .frame(minHeight: 56)
                 .frame(maxWidth: 290)
                 .fixedSize()
-                .background(item.isOn ? Shade.linkGround : Shade(.clear), in: shape)
+                .background(isCurrent(item) ? Shade.linkGround : Shade(.clear), in: shape)
                 .floatsSolidly(in: shape)
                 .contentShape(.rect)
                 .lightsUp(in: shape)
@@ -132,7 +132,7 @@ struct SuggestionList: View {
     }
 
     private func button(
-        _ item: PageComposer.Control, @ViewBuilder label: () -> some View
+        _ item: PromptSuggestions.Item, @ViewBuilder label: () -> some View
     ) -> some View {
         Button {
             composer.take(item)
@@ -142,29 +142,24 @@ struct SuggestionList: View {
         .buttonStyle(.plain)
         .id(item.id)
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(item.isOn ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(isCurrent(item) ? [.isButton, .isSelected] : .isButton)
     }
 
-    /// The page has a person for a thread, which here stands for people only.
-    @ViewBuilder
-    private func icon(_ item: PageComposer.Control) -> some View {
-        if item.icon == "UserRound" {
-            Image(systemName: "bubble.left.and.bubble.right").font(.system(size: 18))
-        } else {
-            ControlIcon(control: item, side: 18)
-        }
+    private func isCurrent(_ item: PromptSuggestions.Item) -> Bool {
+        composer.suggestions?.current == item.id
     }
 
-    private func label(_ item: PageComposer.Control) -> some View {
+    private func label(_ item: PromptSuggestions.Item) -> some View {
         HStack(spacing: 12) {
-            icon(item)
+            Image(systemName: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
+                .font(.system(size: 18))
                 .foregroundStyle(Shade.softWords)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {
                 MarkedTitle(title: item.title, query: query)
                     .font(.body)
                     .lineLimit(1)
-                if let detail = item.label {
+                if let detail = item.detail {
                     Text(detail)
                         .font(.footnote)
                         .foregroundStyle(Shade.softWords)

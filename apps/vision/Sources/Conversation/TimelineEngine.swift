@@ -74,7 +74,7 @@ actor TimelineEngine {
     }
 
     private let context: JSContext
-    private let code: JSValue
+    let code: JSValue
     private let timeline: JSValue
 
     init() throws {
@@ -191,7 +191,7 @@ actor TimelineEngine {
     }
 
     @discardableResult
-    private func call(
+    func call(
         _ function: String, _ arguments: Any..., on object: JSValue? = nil
     ) throws -> JSValue {
         context.exception = nil

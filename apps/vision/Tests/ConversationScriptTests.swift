@@ -74,7 +74,7 @@ struct ConversationScriptTests {
     /// did so each time, they'd never stop.
     @Test func leavesTheSettledPageInPeace() async throws {
         let page = try await ScriptedPage(
-            Self.page, scripts: "menus", "toolbar", "places", "conversation", "composer",
+            Self.page, scripts: "menus", "toolbar", "places", "conversation", "box",
             "dialogs", "notices", "home")
         _ = try await page.report(state) { $0 != nil }
         try await Task.sleep(for: .seconds(1))
@@ -132,21 +132,6 @@ struct ConversationScriptTests {
             """)
         let state = try await page.report(self.state) { $0?.covers.isEmpty == false }
         #expect(state?.covers == [.init(x: 0, y: 60, width: 200, height: 120)])
-    }
-
-    @Test func leavesTheQueueToWhoeverShowsIt() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation")
-        _ = try await page.report(state) { $0 != nil }
-        try await page.run(
-            """
-            document.getElementById("box").innerHTML = `<div data-app-composer-role="primary">
-              <section id="queue" aria-label="Queued messages">Next</section></div>`
-            """)
-        #expect(try await style(page, "#queue", "display") == "block")
-        try await page.run("__bbVisionConversation.takeQueue(true)")
-        #expect(try await style(page, "#queue", "display") == "none")
-        try await page.run("__bbVisionConversation.take(false)")
-        #expect(try await style(page, "#queue", "display") == "block")
     }
 
     @Test func leavesOtherPagesAndSplitViewsAlone() async throws {

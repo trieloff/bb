@@ -83,17 +83,21 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. It's one row, also while you write, and grows by a few lines
-  before it scrolls. The page's box is still there underneath and keeps the draft,
-  so mentions, commands and attachments work as on the web. What `@` and `/` find
-  is in a list beside the box, with the letters you typed marked. Quotes and
-  pictures are above the text, each with a button that takes it out. With a real
-  keyboard, Return sends, Shift-Return starts a line, Command-Return steers and
-  bb's shortcuts work.
+  before it scrolls. You can write at once, before bb's page is there. What you
+  don't send stays with its thread, across launches too. What `@`, `/` and `#` find
+  is in a list above the box. Quotes and files are above the text, each with a
+  button that takes it out. With a real keyboard, Return sends, Shift-Return starts
+  a line, Command-Return steers, the up arrow in an empty box brings back what you
+  sent before, and bb's shortcuts work.
+- **A new thread** has its project, place, branch, agent and model above the box.
+  "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
 - **How a message goes out**: the arrow sends it the usual way. Hold it for the
   others: while the agent works, a message can steer it or wait in the queue.
-  "Send later…" offers tonight, tomorrow, Monday and any time, where bb's plugin
-  for it is on. With nothing written, the button stops the agent, and with a
-  message Stop is in the menu.
+  "Send later…" offers tonight, tomorrow, Monday and any time. With nothing written,
+  the button stops the agent, and with a message Stop is in the menu. A message is in
+  the thread at once. If it can't be sent, it's back in the box, with the reason.
+- **What plugins add** to the menus of the web app's box is in the same menus here,
+  and their buttons beside it are in the plus button's.
 - **The keyboard** stays after sending, and comes back once a menu or panel opened
   from the box is gone.
 - **Videos** and screen recordings larger than the 35 MB bb takes are made smaller
@@ -316,8 +320,8 @@ the talk goes on whatever the app shows.
   the app about the call, sending only those lines that changed, and passes
   commands on.
 - `Sources/Talk/PageTalk.swift` is the app's half, `shell.talk`.
-- `TalkBar` is the small bar. `TalkPlace` has it above the tabs, and `ComposerArea`
-  above the message box. It's empty while there's nothing to show.
+- `TalkBar` is the small bar. `TalkPlace` has it above the tabs, and `MessageBox`
+  above the box. It's empty while there's nothing to show.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
@@ -453,7 +457,7 @@ server's answers and live changes, and says which entries changed and how they
 read. `TimelineRow.swift` has the same types as the package's `src/display.ts`.
 Change both together.
 
-The page stays, as it does the work behind the app's message box, and its right
+The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
 where they would be, by `data-thread-window`, `data-page-scroll-viewport` and
 `data-scroll-footer`, and what lies over them.
@@ -471,23 +475,29 @@ agents ask and the messages queued. The package puts both into words too, in
 for a plugin's request, which only the page can show.
 
 The work under way comes with the messages, in words from `src/work.ts`, and
-the pills in `Sources/Composer/ThreadStrip.swift` show it. `composer.js` hides the page's cards
-for it by their labels, but only while the app's message box is there.
+the pills in `Sources/Composer/ThreadStrip.swift` show it. `box.js` hides the page's cards
+for it with the page's box.
 
-The line under the page's box works like the box itself: `composer.js` lays it over
-the lower edge of the box, unseen. The panel behind the name of the model has what's
-in it (`Companion` in `Sources/Shell/PageMenu.swift`), but the project and machine
-of a new thread are above the box, in `Sources/Composer/NewThread.swift`. A line with a
-field in it, which a plugin may add, stays the page's, and then the box of a new
-thread is where the page has it.
+## The message box
 
-`composer.js` hides the page's box before it's drawn, and shows it only if it can't
-read it. On the way from one thread to another the app keeps the last box until the
-page has the next one.
+`Sources/Composer/MessageBox.swift` lays itself out in the width it's given, and
+`Composer.swift` is its model, one for each thread and one for a new one. It asks
+the server itself, through `PromptServer.swift`. What bb's own code decides, the
+app has it decide: which model, effort and permission mode a message goes out with,
+what the request looks like, what `@`, `/` and `#` find, and which places a project
+can run at. That's in `prompt.ts`, `suggestions.ts` and `places.ts` of
+`packages/vision-timeline`. `PromptRules.swift` has the same types, so change both
+together.
 
-"Send later" is bb's own plugin. `composer.js` enters the time in its dialog, which
-`dialogs.js` keeps out of sight meanwhile, and says what the page says if it doesn't
-take it.
+`DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The
+page's own box has the same draft: `box.js` writes it to the page's storage, under
+`bb.promptbox.contents-…`, and tells the app when something in the page changes it,
+such as a plugin that improves a prompt. What was last written in the app counts.
+
+The page still has its box, unseen, for its plugins only. `box.js` lists what they
+add to its menus and beside it, and chooses or presses that. What only the page
+can show stays visible at its place, between the app's pills and its edge: the form
+with which a plugin asks something, or a plugin's card or popup.
 
 ## Page menus
 
@@ -496,12 +506,12 @@ take it.
 `Sources/Shell/PageMenu.swift`, which shows a `UIMenu` in their place and clicks
 the page's item for the one chosen. A menu with long descriptions, and a popover
 or sheet with a `cmdk` list, goes to `Sources/Views/ChoicesPanel.swift` instead,
-where the page still does the searching. The choice of a model goes there too,
-level by level. The script relies on ARIA roles,
+where the page still does the searching. The page's choice of a model goes there
+too, level by level. The script relies on ARIA roles,
 `cmdk-…` attributes and `data-icon` names only; what it can't read stays as the
 page drew it.
 
-## The page's header and message box
+## The rest of the page
 
 These scripts rely on what the web app has in its page, and leave a part to the
 page when they don't recognise it. When the web app changes, look here first.
@@ -513,19 +523,9 @@ page when they don't recognise it. When the web app changes, look here first.
   `[data-testid="app-page-header-content-row"]` and the labels "Thread actions"
   and "Show/Hide right panel". `Sources/Shell/PageToolbar.swift` is the app's
   half.
-- `Resources/composer.js` finds the message box by the `data-promptbox-…`
-  attributes and hides what's in it. It reads and writes the text through its
-  TipTap editor, and presses its buttons for the app.
-  `Sources/Shell/PageComposer.swift` and `Sources/Composer` are the
-  app's half. The page's draft is the one that counts: each has a version, and a
-  change to an old one is dropped in favour of what the page has. To have the
-  page's menus open in the right place, it moves the button behind each one. The
-  page closes a menu whose button goes out of sight, so the button has to stay
-  within the box.
-- The page's list for `@` and `/` stays in the page, unseen and laid out at full
-  height: it only makes the rows it has room for.
-  `Sources/Composer/SuggestionList.swift` shows them, above the box or below it
-  as the page would. One with fields or a dialog in it stays the page's.
+- `Resources/box.js` finds the page's message box by the `data-promptbox-…`
+  attributes, its cards by their labels, and what opens over the page by Radix's
+  attributes. `Sources/Shell/PageBox.swift` is the app's half.
 - The page's "Thread context" card, `data-thread-context-card`, and its button don't
   show: the app has the details of a thread in its own place. What plugins add to
   the card is in the page's right panel, under Info.
@@ -546,8 +546,6 @@ page when they don't recognise it. When the web app changes, look here first.
 - `Resources/home.js` hides what bb-decisions adds below the message box for a new
   thread, `[data-testid="plugin-homepage-sections"]`, as the app has an Inbox for
   it. Where another plugin has something there too, all of it stays.
-- With the app's box in place, `composer.js` hides all of that, and the recent
-  threads a narrow page lists: the app has the projects and settings there.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.

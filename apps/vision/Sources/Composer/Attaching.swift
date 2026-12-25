@@ -1,66 +1,11 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Something chosen that isn't with the page yet, as a long recording takes a
-/// while to get small enough.
-struct IncomingFile: Identifiable, Equatable {
-    let id = UUID()
+/// A file for the server to keep.
+struct MessageFile: Sendable {
     let name: String
-}
-
-extension PageComposer {
-    /// Attaches what was chosen, pasted or dropped, as far as it's a file. What
-    /// isn't ready by the time someone leaves the thread is dropped, as the page
-    /// would put it into the next one's message.
-    @discardableResult
-    func attach(_ providers: [NSItemProvider]) -> Task<Void, Never>? {
-        let chosen = providers.compactMap { provider in
-            provider.registeredContentTypes.first {
-                !$0.isDynamic && ($0.conforms(to: .image) || $0.conforms(to: .data))
-            }.map { type in
-                (provider, type, IncomingFile(name: SharedPicture.name(provider.suggestedName, for: type)))
-            }
-        }
-        guard !chosen.isEmpty else { return nil }
-        incoming += chosen.map(\.2)
-        problem = nil
-        // One after the other, to keep their order.
-        return Task {
-            for (provider, type, file) in chosen where incoming.contains(file) {
-                let result: Result<File, any Error>
-                do {
-                    result = .success(try await provider.file(of: type))
-                } catch {
-                    result = .failure(error)
-                }
-                guard incoming.contains(file) else { return }
-                switch result {
-                case .success(let ready): attach(ready)
-                case .failure(let error): problem = "\(file.name): \(error.localizedDescription)"
-                }
-                incoming.removeAll { $0 == file }
-            }
-        }
-    }
-
-    /// In pieces, as all of a recording at once is more than the page may have
-    /// the memory for.
-    func attach(_ file: File) {
-        let id = UUID().uuidString
-        // Three bytes make four letters, and only the last ones may be fewer.
-        let size = 3 << 19
-        for start in stride(from: 0, to: file.data.count, by: size) {
-            let piece = file.data[start..<min(start + size, file.data.count)]
-            page?("addPiece", [id, piece.base64EncodedString()])
-        }
-        page?("attach", [id, file.name, file.type])
-    }
-
-    struct File: Sendable {
-        let name: String
-        let type: String
-        let data: Data
-    }
+    let type: String
+    let data: Data
 
     enum Unfit: LocalizedError {
         case unreadable
@@ -77,35 +22,148 @@ extension PageComposer {
     }
 }
 
+/// Something chosen that isn't with the server yet, as a long recording takes a
+/// while to get small enough.
+@MainActor
+@Observable
+final class FileUpload: Identifiable {
+    nonisolated let id = UUID()
+    let name: String
+    /// How much of it the server has; nil until it's ready to go there.
+    fileprivate(set) var share: Double?
+    fileprivate(set) var picture: UIImage?
+
+    fileprivate init(name: String) { self.name = name }
+}
+
+extension Composer {
+    /// Attaches what was chosen, pasted or dropped, as far as it's a file.
+    @discardableResult
+    func attach(_ providers: [NSItemProvider]) -> Task<Void, Never>? {
+        let chosen = providers.compactMap { provider in
+            provider.registeredContentTypes.first {
+                !$0.isDynamic && ($0.conforms(to: .image) || $0.conforms(to: .data))
+            }.map { type in
+                (type, FileUpload(name: SharedPicture.name(provider.suggestedName, for: type)), provider)
+            }
+        }
+        return attach(chosen.map { type, upload, provider in (upload, .item(provider, type)) })
+    }
+
+    @discardableResult
+    func attach(_ file: MessageFile) -> Task<Void, Never>? {
+        attach([(FileUpload(name: file.name), .file(file))])
+    }
+
+    private enum Source {
+        case file(MessageFile)
+        case item(NSItemProvider, UTType)
+    }
+
+    /// One after the other, to keep their order.
+    private func attach(
+        _ chosen: [(upload: FileUpload, source: Source)]
+    ) -> Task<Void, Never>? {
+        guard !chosen.isEmpty else { return nil }
+        guard let projectID else {
+            problem = "Choose a project first."
+            return nil
+        }
+        uploads += chosen.map(\.upload)
+        problem = nil
+        return Task {
+            for (upload, source) in chosen {
+                guard isWanted(upload) else { continue }
+                do {
+                    let file: MessageFile
+                    switch source {
+                    case .file(let ready): file = ready
+                    case .item(let provider, let type): file = try await provider.file(of: type)
+                    }
+                    let picture =
+                        file.type.hasPrefix("image/") ? await Self.small(file.data) : nil
+                    guard isWanted(upload) else { continue }
+                    upload.picture = picture
+                    upload.share = 0
+                    let attachment = try await server.upload(file, to: projectID) { upload.share = $0 }
+                    // The person may have taken it out meanwhile.
+                    guard isWanted(upload) else { continue }
+                    if let picture { pictures[attachment.path] = picture }
+                    attachments.append(attachment)
+                } catch {
+                    if isWanted(upload) { problem = "\(upload.name): \(error.localizedDescription)" }
+                }
+                uploads.removeAll { $0.id == upload.id }
+                save()
+            }
+        }
+    }
+
+    private func isWanted(_ upload: FileUpload) -> Bool { uploads.contains { $0.id == upload.id } }
+
+    func remove(_ upload: FileUpload) { uploads.removeAll { $0.id == upload.id } }
+
+    func remove(_ attachment: MessageDraft.Attachment) {
+        attachments.removeAll { $0.id == attachment.id }
+        save()
+    }
+
+    /// A small picture of one the server has already, as after a launch.
+    func loadPicture(of attachment: MessageDraft.Attachment) async {
+        guard attachment.isPicture, pictures[attachment.path] == nil,
+            let data = await server.content(of: attachment, in: projectID)
+        else { return }
+        pictures[attachment.path] = await Self.small(data)
+    }
+
+    /// Where it can be looked at.
+    func file(of attachment: MessageDraft.Attachment) async -> URL? {
+        guard let data = await server.content(of: attachment, in: projectID) else { return nil }
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        let file = folder.appending(path: (attachment.name as NSString).lastPathComponent)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try data.write(to: file)
+            return file
+        } catch {
+            return nil
+        }
+    }
+
+    private static func small(_ data: Data) async -> UIImage? {
+        await UIImage(data: data)?.byPreparingThumbnail(ofSize: CGSize(width: 252, height: 174))
+    }
+}
+
 extension NSItemProvider {
     @MainActor
-    fileprivate func file(of type: UTType) async throws -> PageComposer.File {
+    fileprivate func file(of type: UTType) async throws -> MessageFile {
         if type.conforms(to: .image) { return try await picture(of: type) }
         let url = try await copy(of: type)
         defer { try? FileManager.default.removeItem(at: url) }
         if try url.byteCount <= SharedMovie.limit { return try file(at: url, type) }
-        guard type.conforms(to: .movie) else { throw PageComposer.Unfit.tooLarge }
-        guard let small = try await SharedMovie.fitting(url) else { throw PageComposer.Unfit.tooLong }
+        guard type.conforms(to: .movie) else { throw MessageFile.Unfit.tooLarge }
+        guard let small = try await SharedMovie.fitting(url) else { throw MessageFile.Unfit.tooLong }
         defer { try? FileManager.default.removeItem(at: small) }
         return try file(at: small, .mpeg4Movie)
     }
 
     @MainActor
-    private func file(at url: URL, _ type: UTType) throws -> PageComposer.File {
-        PageComposer.File(
+    private func file(at url: URL, _ type: UTType) throws -> MessageFile {
+        MessageFile(
             name: SharedPicture.name(suggestedName, for: type),
             type: type.preferredMIMEType ?? "application/octet-stream",
             data: try Data(contentsOf: url, options: .mappedIfSafe))
     }
 
     @MainActor
-    private func picture(of type: UTType) async throws -> PageComposer.File {
-        guard var data = await data(for: type) else { throw PageComposer.Unfit.unreadable }
+    private func picture(of type: UTType) async throws -> MessageFile {
+        guard var data = await data(for: type) else { throw MessageFile.Unfit.unreadable }
         var type = type
         if SharedPicture.isNeeded(for: type), let picture = await SharedPicture.converting(data) {
             (data, type) = (picture.data, picture.type)
         }
-        return PageComposer.File(
+        return MessageFile(
             name: SharedPicture.name(suggestedName, for: type),
             type: type.preferredMIMEType ?? "application/octet-stream", data: data)
     }
@@ -126,7 +184,7 @@ extension NSItemProvider {
             _ = loadFileRepresentation(for: type) { url, _, error in
                 continuation.resume(
                     with: Result {
-                        guard let url else { throw error ?? PageComposer.Unfit.unreadable }
+                        guard let url else { throw error ?? MessageFile.Unfit.unreadable }
                         let copy = URL.temporaryDirectory
                             .appending(path: "\(UUID().uuidString).\(url.pathExtension)")
                         try FileManager.default.copyItem(at: url, to: copy)

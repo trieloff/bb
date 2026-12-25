@@ -21,7 +21,7 @@ final class Pending {
     @ObservationIgnored private let session: ServerSession
     /// The queue as the server has it.
     @ObservationIgnored private var list = "[]"
-    private var status = ""
+    private(set) var status = ""
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private var lastRead = 0
 
@@ -33,14 +33,11 @@ final class Pending {
     /// The request to show. One with a view of its own in the page keeps all of
     /// them there.
     var ask: ThreadAsk? {
-        asks?.contains { $0.isForPage } == false ? asks?.first : nil
+        isForPage ? nil : asks?.first
     }
 
-    /// Whether the app asks for what a plugin's form in the page would.
-    var takesForms: Bool {
-        guard ask != nil, let asks else { return false }
-        return asks.contains { if case .secrets = $0 { true } else { false } }
-    }
+    /// Whether the page has to ask.
+    var isForPage: Bool { asks?.contains { $0.isForPage } ?? true }
 
     /// Whether the agent is at work, and could take a message in between.
     var isRunning: Bool { status == "active" }

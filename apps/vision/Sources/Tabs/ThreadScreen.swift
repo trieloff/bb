@@ -32,7 +32,7 @@ struct ThreadScreen: View {
 
     @ViewBuilder
     private var page: some View {
-        let view = ShellWebView(shell: shell, isBehind: true)
+        let view = ShellWebView(shell: shell)
             .opacity(needsPage ? 1 : 0)
             .accessibilityHidden(!needsPage)
             .modifier(PageServices(shell: shell))
@@ -51,7 +51,7 @@ struct ThreadScreen: View {
             let column = ThreadColumn(in: proxy.size.width, beside: floatingRoom)
             ThreadMessages(shell: shell, conversation: conversation)
                 .safeAreaBar(edge: .bottom, spacing: 0) {
-                    ThreadBox(shell: shell, thread: thread, isOnShow: isOnShow)
+                    MessageBox(shell: shell, place: .thread(thread))
                         .padding(.leading, column.inset)
                         .padding(.trailing, column.inset)
                         .padding(.vertical, 8)
@@ -63,68 +63,19 @@ struct ThreadScreen: View {
                     }
                 }
                 .onChange(of: proxy.size.height, initial: true) { _, height in
-                    if isOnShow { shell.composer.room = height }
+                    if isOnShow { shell.room = height }
                 }
         }
         .modifier(KeepsPlace(isWide: true))
     }
 }
 
-/// The box to write in, with all that stands on it. Until the page is at the
-/// thread, there's one of the same size that can't be written in.
-private struct ThreadBox: View {
-    let shell: WebShell
-    let thread: ThreadReference
-    let isOnShow: Bool
-    /// Whether the page has had its time to come.
-    @State private var isLate = false
-
-    var body: some View {
-        if isOnShow, isThere {
-            ComposerArea(shell: shell)
-        } else {
-            VStack(spacing: 8) {
-                if isLate {
-                    if TalkBar.isOn(shell) { TalkBar(shell: shell) }
-                    ThreadStrip(shell: shell)
-                }
-                resting
-            }
-            .task(id: isOnShow) {
-                isLate = false
-                guard isOnShow else { return }
-                try? await Task.sleep(for: .seconds(2))
-                isLate = !Task.isCancelled
-            }
-        }
-    }
-
-    private var isThere: Bool {
-        guard shell.phase == .ready, let state = shell.composer.state else { return false }
-        let place = ThreadReference(profileID: shell.profile.id, path: state.path)
-        return place?.threadID == thread.threadID
-    }
-
-    private var resting: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: BoxSize.target + 6)
-            .floats(in: .rect(cornerRadius: BoxSize.radius))
-            .accessibilityHidden(true)
-    }
-}
-
 extension WebShell.Phase {
     /// Whether it won't come by itself.
-    fileprivate var isStuck: Bool {
+    var isStuck: Bool {
         switch self {
         case .needsPairing, .failed: true
         case .connecting, .loading, .ready: false
         }
     }
-}
-
-extension WebShell {
-    /// What of the page lies over the app's messages, in the page's coordinates.
-    var covers: [CGRect] { conversation.covers(hasPanel: isPanelOpen == true) }
 }

@@ -311,7 +311,7 @@ struct ThreadDetails: View {
     @ViewBuilder
     private var about: some View {
         let context = shell.conversation.current?.context
-        let modelName = shell.composer.modelName
+        let modelName = shell.composer.options?.modelTitle
         if facts.machine != nil || context != nil || modelName != nil || facts.loudness != nil {
             DetailsGroup(title: "About") {
                 if let machine = facts.machine {
@@ -388,14 +388,5 @@ extension ThreadSummary.State {
         case .unread: .link
         case .idle: .softWords
         }
-    }
-}
-
-extension PageComposer {
-    /// The model the message box names, which is changed there.
-    var modelName: String? {
-        guard let state else { return nil }
-        let controls = state.controls + (state.footer.map { $0.leading + $0.trailing } ?? [])
-        return controls.first { $0.title == "Provider, model and reasoning" }?.label
     }
 }

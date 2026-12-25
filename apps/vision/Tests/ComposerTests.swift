@@ -1,0 +1,210 @@
+import Foundation
+import Testing
+import UIKit
+
+@testable import BBVision
+
+/// What the message box does without a server.
+@MainActor
+struct ComposerTests {
+    private let settings: UserDefaults
+    private let server: PromptServer
+    private let thread = MessageBox.Place.thread(
+        ThreadReference(profileID: "p", threadID: "thr_1", projectID: "proj_1"))
+
+    init() {
+        let name = "ComposerTests-\(UUID().uuidString)"
+        settings = UserDefaults(suiteName: name)!
+        settings.removePersistentDomain(forName: name)
+        let model = AppModel(defaults: settings, credentials: CredentialStore(service: "ComposerTests"))
+        server = PromptServer(
+            session: model.session(
+                for: ServerProfile(
+                    id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct)))
+    }
+
+    private func composer(_ page: @escaping DraftStore.Page = { _, _ in nil }) -> Composer {
+        Composer(
+            place: thread, server: server, drafts: DraftStore(server: "p", settings: settings), page: page)
+    }
+
+    private func write(_ text: String, in composer: Composer) {
+        composer.edit([.text(text)], from: text.utf16.count, to: text.utf16.count)
+    }
+
+    // MARK: - Drafts
+
+    @Test func goesOnWithWhatWasWritten() {
+        let first = composer()
+        write("One", in: first)
+        first.saveNow()
+        let next = composer()
+        #expect(next.shown.parts == [.text("One")] && next.shown.from == 3 && next.hasMessage)
+    }
+
+    @Test func sharesItsDraftWithThePage() async throws {
+        var given: [String] = []
+        let composer = composer { function, arguments in
+            given.append(([function] + arguments.map { "\($0)" }).joined(separator: " "))
+            return true
+        }
+        write("One", in: composer)
+        await composer.meetPage()
+        for _ in 0..<50 where given.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(
+            given == [
+                #"setDraft bb.promptbox.contents-proj_1-thr_1-3 {"attachments":[],"text":"One"}"#
+            ])
+    }
+
+    @Test func takesThePagesDraftWithNoneOfItsOwn() async {
+        let composer = composer { function, _ in
+            function == "draft" ? #"{"text":"From the page"}"# : true
+        }
+        await composer.meetPage()
+        #expect(composer.message.words == "From the page")
+    }
+
+    @Test func hearsWhatAPluginChanges() {
+        let composer = composer()
+        let key = DraftStore.key(project: "proj_1", thread: "thr_1")
+        composer.hear(#"{"text":"Better"}"#, under: "bb.promptbox.contents-proj_1-thr_2-3")
+        #expect(!composer.hasMessage)
+        composer.hear(#"{"text":"Better"}"#, under: key)
+        #expect(composer.message.words == "Better")
+        // What the person writes counts more.
+        write("Mine", in: composer)
+        composer.hear(nil, under: key)
+        #expect(composer.message.words == "Mine")
+    }
+
+    // MARK: - Quotes
+
+    @Test func keepsQuotesApartFromTheText() {
+        let composer = composer()
+        composer.quote("One\nTwo")
+        #expect(composer.quotes.map(\.text) == ["One\nTwo"] && composer.shown.parts.isEmpty)
+        write("Why?", in: composer)
+        #expect(composer.message.words == "> One\n> Two\n\nWhy?")
+        composer.remove(composer.quotes[0])
+        #expect(composer.message.words == "Why?")
+        composer.suggest("And how?")
+        #expect(composer.message.words == "Why?\nAnd how?")
+    }
+
+    // MARK: - The keyboard
+
+    @Test func givesTheKeyboardBackToWhoeverWasWriting() {
+        let composer = composer()
+        composer.began()
+        composer.interrupt()
+        #expect(!composer.focusRequest.isFocused && composer.isLeaving)
+        composer.follow(.files, isOpen: true)
+        composer.ended()
+        composer.follow(.files, isOpen: false)
+        #expect(composer.focusRequest.isFocused)
+
+        // Nobody was writing.
+        let other = self.composer()
+        other.follow(.memory, isOpen: true)
+        other.follow(.memory, isOpen: false)
+        #expect(other.focusRequest.count == 0)
+    }
+
+    @Test func leavesTheKeyboardToWhatAShortcutOpens() {
+        let composer = composer()
+        var (keys, isHandedOver) = ([String](), false)
+        composer.onShortcut = { key, _ in keys.append(key) }
+        composer.onHandOver = { isHandedOver = true }
+        composer.began()
+        composer.shortcut("k", ["metaKey": true])
+        composer.follow(.page, isOpen: true)
+        #expect(keys == ["k"] && isHandedOver && !composer.focusRequest.isFocused)
+    }
+
+    // MARK: - Suggestions
+
+    private func suggest(_ titles: String..., to composer: Composer) {
+        let items = titles.map {
+            PromptSuggestions.Item(
+                id: $0, title: $0, detail: nil, icon: "File", text: "@\($0)",
+                resource: #"{"kind":"path","label":"\#($0)"}"#, submits: false)
+        }
+        composer.suggestions = PromptSuggestions(
+            groups: [.init(title: "Files", items: items)], current: items.first?.id)
+    }
+
+    @Test func takesASuggestion() {
+        let composer = composer()
+        composer.began()
+        write("See @re", in: composer)
+        suggest("read.md", "real.md", to: composer)
+        #expect(composer.press(.down) && composer.suggestions?.current == "real.md")
+        #expect(composer.press(.down) && composer.press(.up))
+        #expect(composer.press(.enter))
+        #expect(
+            composer.shown.parts == [
+                .text("See "),
+                .mention(text: "@real.md", resource: #"{"kind":"path","label":"real.md"}"#, label: "real.md"),
+                .text(" "),
+            ])
+        #expect(composer.shown.from == 6 && composer.suggestions == nil)
+    }
+
+    @Test func leavesAWordWithoutSuggestions() {
+        let composer = composer()
+        composer.began()
+        write("@re", in: composer)
+        suggest("read.md", to: composer)
+        #expect(composer.press(.escape) && composer.suggestions == nil && !composer.isLeaving)
+        #expect(!composer.press(.enter))
+        #expect(composer.press(.escape) && composer.isLeaving)
+    }
+
+    #if os(iOS)
+        @Test func leavesKeysForWritingAlone() {
+            let composer = composer()
+            var keys: [String] = []
+            composer.onShortcut = { key, modifiers in
+                keys.append(([key] + modifiers.filter(\.value).keys.sorted()).joined(separator: " "))
+            }
+            let view = ComposerTextView()
+            view.composer = composer
+            #expect(view.take(.keyboardK, modifiers: .command, character: "k"))
+            #expect(view.take(.keyboardO, modifiers: [.command, .shift], character: "O"))
+            #expect(keys == ["k metaKey", "o metaKey shiftKey"])
+            #expect(!view.take(.keyboardReturnOrEnter, modifiers: .shift, character: "\r"))
+            #expect(!view.take(.keyboardC, modifiers: .command, character: "c"))
+            #expect(!view.take(.keyboardK, modifiers: [], character: "k"))
+            #expect(!view.take(.keyboardTab, modifiers: [], character: "\t"))
+        }
+
+        @Test func keepsWhatStandsForAMention() {
+            let view = ComposerTextView()
+            let parts: [MessageDraft.Part] = [
+                .text("See "), .mention(text: "@read.md", resource: "{}", label: "read.md"), .text(" now"),
+            ]
+            view.show(parts, from: 5, to: 5)
+            #expect(view.parts == parts && view.selectedRange.location == 5)
+        }
+    #endif
+
+    // MARK: - Files
+
+    @Test func forgetsAFileTheServerCannotHave() async throws {
+        let composer = composer()
+        let attaching = composer.attach(MessageFile(name: "a.txt", type: "text/plain", data: Data()))
+        #expect(composer.uploads.map(\.name) == ["a.txt"] && !composer.isReady)
+        await attaching?.value
+        #expect(composer.uploads.isEmpty && composer.attachments.isEmpty)
+        #expect(composer.problem?.hasPrefix("a.txt: ") == true)
+    }
+
+    @Test func givesBackWhatCouldNotBeSent() async throws {
+        let composer = composer()
+        write("One", in: composer)
+        composer.submit()
+        for _ in 0..<500 where composer.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(composer.problem != nil && composer.message.words == "One")
+    }
+}

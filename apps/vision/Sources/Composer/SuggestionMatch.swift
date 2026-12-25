@@ -1,28 +1,54 @@
 import Foundation
 
-/// Which letters of a suggestion are those the person wrote after `@` or `/`.
+/// What the person writes to have something suggested, such as `@` and a name,
+/// and which letters of a suggestion are those.
 enum SuggestionMatch {
-    /// What's being looked for: the words from the last `@` before the cursor, or
-    /// the one word from a `/`.
-    static func query(in parts: [PageComposer.Part], at cursor: Int) -> String {
+    struct Found: Equatable, Sendable {
+        let trigger: Character
+        let query: String
+        /// Where the trigger is in the text, and where the cursor is after it.
+        let start, end: Int
+
+        var isCommand: Bool { trigger == "/" || trigger == "$" }
+    }
+
+    /// The last trigger before the cursor that what's behind it belongs to: a name
+    /// may have several words, but a command has one. `commands` are what a command
+    /// may begin with, and `mentions` what the server's plugins add to `@` and `#`.
+    static func find(
+        in parts: [MessageDraft.Part], at cursor: Int, commands: Set<Character> = ["/"],
+        mentions: Set<Character> = []
+    ) -> Found? {
+        let mentions = mentions.union(["@", "#"])
         let text = parts.map { part in
             switch part {
             case .text(let text): text
-            // The space keeps it apart from what's written behind it.
-            case .mention: " "
+            // Nothing goes on across one.
+            case .mention: "\n"
             }
-        }.joined()
-        let before = (text as NSString).substring(to: min(cursor, (text as NSString).length))
-        let line = before.split(separator: "\n", omittingEmptySubsequences: false).last ?? ""
-        for index in line.indices.reversed() {
-            let letter = line[index]
-            let isFirst = index == line.startIndex || line[line.index(before: index)].isWhitespace
-            guard isFirst, letter == "@" || letter == "/" else { continue }
-            let query = line[line.index(after: index)...]
-            if letter == "/", query.contains(where: \.isWhitespace) { continue }
-            return query.trimmingCharacters(in: .whitespaces)
+        }.joined() as NSString
+        let end = min(cursor, text.length)
+        var start = end
+        while start > 0 {
+            start -= 1
+            guard let letter = text.substring(with: NSRange(location: start, length: 1)).first else {
+                continue
+            }
+            if letter.isNewline { return nil }
+            let isCommand = commands.contains(letter)
+            guard isCommand || mentions.contains(letter), isStart(start, in: text) else { continue }
+            let query = text.substring(with: NSRange(location: start + 1, length: end - start - 1))
+            if isCommand, query.contains(where: \.isWhitespace) { continue }
+            if query.first?.isWhitespace == true { return nil }
+            return Found(trigger: letter, query: query, start: start, end: end)
         }
-        return ""
+        return nil
+    }
+
+    private static func isStart(_ index: Int, in text: NSString) -> Bool {
+        guard index > 0 else { return true }
+        let before = text.substring(with: NSRange(location: index - 1, length: 1))
+        return before.allSatisfy { $0.isWhitespace || "([{".contains($0) }
     }
 
     /// Where `query` is in `title`: in one piece, at the start of a word if that's

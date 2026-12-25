@@ -468,7 +468,7 @@ final class SmokeTests: XCTestCase {
 
     /// In the message box, without a draft from before.
     func startWriting() {
-        expect(messageBox, "The app has no message box for the page")
+        expect(messageBox, "There's no message box")
         // The one of the page before may still be on its way out.
         _ = until { messageBox.isHittable }
         tapBesideDraft()
@@ -537,7 +537,7 @@ final class SmokeTests: XCTestCase {
         settle()
         waitForKeyboard()
         app.buttons["composer-add"].firstMatch.tap()
-        expect(menuItem("Skills"), "The page's menu isn't the system's", within: 5)
+        expect(menuItem("Skills"), "The menu has no skills", within: 5)
         // By its place, once it stands still. XCTest may find it hidden, and
         // then puts the keyboard away to look for it.
         menuItem("Skills").rest()
@@ -587,7 +587,7 @@ final class SmokeTests: XCTestCase {
             XCTAssertFalse(threadActions.exists)
         #else
             // The thread before it stays, behind the sheet, with its own buttons.
-            expect(app.buttons["All projects"].firstMatch, "It isn't a new thread")
+            expect(app.buttons["project"].firstMatch, "It isn't a new thread")
         #endif
     }
 

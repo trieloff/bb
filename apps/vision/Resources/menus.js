@@ -44,7 +44,7 @@ function installMenus() {
   var pending = null;
   var wish = null;
   var logos = new Set();
-  var staysUnseen = false;
+  var listing = null;
 
   var post = function (message) {
     window.webkit.messageHandlers.bbMenus.postMessage(JSON.stringify(message));
@@ -426,7 +426,7 @@ function installMenus() {
   };
 
   var release = function (session) {
-    session.observer.disconnect();
+    if (session.observer) session.observer.disconnect();
     if (active === session) active = null;
   };
 
@@ -497,13 +497,20 @@ function installMenus() {
   var show = function (wrappers, menu) {
     if (wish && take(wrappers, menu)) return;
     var contents = read(menu);
-    if (!contents) return;
-    if (staysUnseen) {
+    if (listing) {
+      var done = listing;
+      listing = null;
       wrappers.forEach(function (wrapper) {
         wrapper.setAttribute(HIDDEN, "");
       });
+      close({ menu: menu, wrappers: wrappers, observer: null }).then(
+        function () {
+          done(contents);
+        },
+      );
       return;
     }
+    if (!contents) return;
     if (active) release(active);
     wrappers.forEach(function (wrapper) {
       wrapper.setAttribute(HIDDEN, "");
@@ -666,20 +673,32 @@ function installMenus() {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   };
 
+  var open = function (trigger) {
+    if (typeof trigger === "function") trigger();
+    else window.__bbVisionToolbar.press(trigger);
+  };
+
   window.__bbVisionMenus = {
     pick: function (trigger, label) {
       return new Promise(function (done) {
         var wanted = { label: label, done: done };
         wish = wanted;
-        window.__bbVisionToolbar.press(trigger);
+        open(trigger);
         setTimeout(function () {
           if (wish === wanted) wish = null;
           done(false);
         }, 1500);
       });
     },
-    keepUnseen: function (isKept) {
-      staysUnseen = isKept;
+    list: function (trigger) {
+      return new Promise(function (done) {
+        listing = done;
+        open(trigger);
+        setTimeout(function () {
+          if (listing === done) listing = null;
+          done(null);
+        }, 1500);
+      });
     },
     choose: function (token, id) {
       var session = held(token);

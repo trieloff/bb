@@ -85,8 +85,8 @@ struct ThreadReturnTests {
     }
 
     @Test func quotesBelowWhatIsWritten() {
-        #expect(PageComposer.quoting("One\n\nTwo\n", after: []) == [.text("> One\n>\n> Two\n")])
+        #expect(Composer.quoting("One\n\nTwo\n", after: []) == [.text("> One\n>\n> Two\n")])
         #expect(
-            PageComposer.quoting("One", after: [.text("So:")]) == [.text("So:"), .text("\n> One\n")])
+            Composer.quoting("One", after: [.text("So:")]) == [.text("So:\n> One\n")])
     }
 }

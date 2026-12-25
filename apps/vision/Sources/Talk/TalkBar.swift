@@ -141,14 +141,17 @@ extension TalkCall {
     }
 }
 
-/// The bar for a page without a message box, where it would stand otherwise.
+/// The bar for a page without the app's message box.
 struct TalkBarLayer: View {
     let shell: WebShell
 
     var body: some View {
-        if shell.phase != .ready || shell.composer.state == nil {
+        if !shell.beginsThread {
+            // The page may have a box of its own at the bottom.
+            let hasBox = shell.phase == .ready && (shell.thread != nil || shell.usesPageToBegin)
             TalkBar(shell: shell).atBottom
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.top, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hasBox ? .top : .bottom)
         }
     }
 }

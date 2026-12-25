@@ -21,6 +21,7 @@ final class WebShell: NSObject {
         didSet {
             // Another thread's card is no longer asked for.
             if !isShowingCard { threadWithCard = nil }
+            if !isAtNewThread { usesPageToBegin = false }
         }
     }
 
@@ -34,8 +35,14 @@ final class WebShell: NSObject {
     let places = PagePlaces()
     /// What waits for the person, as far as they are with it.
     let inbox = InboxFocus()
-    /// The box the page has for writing.
-    let composer = PageComposer()
+    /// What the page's own message box has that the app's doesn't.
+    let box = PageBox()
+    /// How high the place for the messages and the box is.
+    var room = 800.0
+    /// Whether a fold runs across the window, so that it stands like a laptop.
+    var isFoldedAcross = false
+    /// Whether the person wants bb's own page for a new thread.
+    var usesPageToBegin = false
     /// What the page asks in a dialog.
     let dialogs = PageDialogs()
     let notices = PageNotices()
@@ -77,9 +84,12 @@ final class WebShell: NSObject {
     /// a place of its own, and may take the window's out of it.
     @ObservationIgnored let parkings = NSHashTable<UIView>.weakObjects()
     /// The views that show the page, or did while they were in the window.
-    @ObservationIgnored let hosts = NSHashTable<ComposerHost>.weakObjects()
+    @ObservationIgnored let hosts = NSHashTable<PageHost>.weakObjects()
     @ObservationIgnored let model: AppModel
     @ObservationIgnored private let session: ServerSession
+    /// What's being written, by place.
+    @ObservationIgnored private var composers: [String: Composer] = [:]
+    @ObservationIgnored private let server: PromptServer
     @ObservationIgnored private let voice = VoiceRecorder()
     @ObservationIgnored private var style: PageStyle
     @ObservationIgnored private var textScale: Double
@@ -113,6 +123,7 @@ final class WebShell: NSObject {
         self.style = style
         self.textScale = textScale
         session = model.session(for: profile)
+        server = PromptServer(session: session)
         conversation = PageConversation()
 
         #if DEBUG
@@ -156,11 +167,13 @@ final class WebShell: NSObject {
                     }
                 })
         #endif
-        composer.page = { [weak self] function, arguments in
-            // One that waits for its turn goes to the pill above the box instead.
-            if function == "submit", self?.composer.queues(arguments) == false { self?.echo() }
-            self?.tell("__bbVisionComposer", function, arguments)
+        box.page = { [weak self] function, arguments in
+            self?.tell("__bbVisionBox", function, arguments)
         }
+        box.ask = { [weak self] function, arguments in
+            await self?.call("__bbVisionBox", function, arguments)
+        }
+        box.onOpenMenu = { [weak self] opener in self?.menus.expect(from: opener) }
         conversation.page = { [weak self] function, arguments in
             self?.tell("__bbVisionConversation", function, arguments)
         }
@@ -193,25 +206,10 @@ final class WebShell: NSObject {
         }
         talk.ask = { [weak self] function in await self?.call("__bbVisionTalk", function) }
         talk.onAnswer = { [weak self] in self?.refreshInbox() }
-        composer.onHandOver = { [weak self] in
-            // Only once the web view has the keyboard does WebKit take note of
-            // where in the page it goes.
-            guard let self, webView.takeKeyboard() else { return }
-            tell("__bbVisionComposer", "refocus", [])
-        }
-        composer.ask = { [weak self] function, arguments in
-            await self?.call("__bbVisionComposer", function, arguments)
-        }
-        composer.onOpenMenu = { [weak self] opener in
-            guard let self else { return 0 }
-            menus.expect(from: opener)
-            return webView.convert(opener.frame, from: nil).midX / webView.scrollView.zoomScale
-        }
         menus.onChoices = { [weak self] in self?.choices = $0 }
         menus.onMenu = { [weak self] in self?.composer.follow(.menu, isOpen: $0) }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
-        composer.lastTouch = { [weak self] in self?.webView.lastTouch }
         installScripts()
     }
 
@@ -258,10 +256,64 @@ final class WebShell: NSObject {
     /// board only knows that of the active server.
     var takesInbox: Bool { profile.id == model.activeProfileID && model.board.inbox != nil }
 
-    /// The same for the thread's card.
-    var takesCards: Bool {
-        // It shows with the message box, so the page keeps both or neither.
-        takesInbox && composer.state != nil
+    /// The same for the thread's card. It shows with the message box.
+    var takesCards: Bool { takesInbox && showsThread }
+
+    // MARK: - Writing
+
+    /// Whether the app shows the page's thread itself, its message box included.
+    var showsThread: Bool {
+        guard let thread else { return false }
+        return conversation.current?.threadID == thread.threadID
+    }
+
+    private var isAtNewThread: Bool {
+        let parts = path.prefix { $0 != "?" && $0 != "#" }.split(separator: "/")
+        return parts.isEmpty || parts.count == 2 && parts[0] == "projects"
+    }
+
+    /// Whether the app has a page of its own for a new thread here.
+    var beginsThread: Bool { isAtNewThread && !usesPageToBegin }
+
+    /// The project the page's address names for a new thread.
+    var projectToBegin: String? {
+        isAtNewThread ? path.split(separator: "/").dropFirst().first.map(String.init) : nil
+    }
+
+    /// What's being written where the page is.
+    var composer: Composer { composer(at: thread.map(MessageBox.Place.thread) ?? .newThread) }
+
+    func composer(at place: MessageBox.Place) -> Composer {
+        if let known = composers[place.id] { return known }
+        let composer = Composer(
+            place: place, server: server, drafts: .of(profile.id),
+            page: { [weak self] function, arguments in
+                guard self?.phase == .ready else { return nil }
+                return await self?.call("__bbVisionBox", function, arguments)
+            })
+        if case .thread(let thread) = place {
+            composer.conversation = { [weak self] in self?.conversation.known(thread.threadID) }
+        }
+        composer.onStart = { [weak self] in self?.open($0.path) }
+        composer.onShortcut = { [weak self] key, modifiers in
+            self?.tell("__bbVisionBox", "key", [key, modifiers])
+        }
+        composer.onHandOver = { [weak self] in
+            // Only once the web view has the keyboard does WebKit take note of
+            // where in the page it goes.
+            guard let self, webView.takeKeyboard() else { return }
+            tell("__bbVisionBox", "refocus", [])
+        }
+        composers[place.id] = composer
+        return composer
+    }
+
+    /// What the page leaves to the app of its own message box.
+    var boxRole: PageBox.Role {
+        PageBox.Role(
+            isTaken: showsThread || beginsThread,
+            showsAsks: showsThread && conversation.current?.pending.isForPage == true,
+            begins: beginsThread)
     }
 
     /// The person closed the page's choices.
@@ -316,7 +368,7 @@ final class WebShell: NSObject {
         choices = nil
         toolbar.clear()
         places.leave()
-        composer.clear()
+        box.clear()
         conversation.clear()
         dialogs.clear()
         notices.clear()
@@ -356,16 +408,6 @@ final class WebShell: NSObject {
         open(
             ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path,
             message: message)
-    }
-
-    /// Shows what the person sends right away.
-    private func echo() {
-        let text = composer.words
-        // A command isn't a message.
-        guard let thread = conversation.current, thread.threadID == self.thread?.threadID,
-            !text.isEmpty, !text.hasPrefix("/")
-        else { return }
-        thread.send(text) { [weak self] in self?.composer.words == text }
     }
 
     /// The page's address, to share.
@@ -423,7 +465,7 @@ final class WebShell: NSObject {
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let places = Self.source("places"), let conversation = Self.source("conversation"),
-            let composer = Self.source("composer"),
+            let box = Self.source("box"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
             let home = Self.source("home"), let pictures = Self.source("pictures"),
             let panel = Self.source("panel"), let signals = Self.source("signals"),
@@ -438,7 +480,7 @@ final class WebShell: NSObject {
             places + "\ninstallPlaces();",
             conversation
                 + "\ninstallConversation();",
-            composer + "\ninstallComposer();",
+            box + "\ninstallBox();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
             panel + "\ninstallPanel();",
@@ -590,8 +632,9 @@ final class WebShell: NSObject {
             case .items, .level, .header: toolbar.receive(parsed)
             case .places(let places): self.places.receive(places)
             case .sections(let areOffered): places.hasSections = areOffered
-            case .composer(let state): composer.receive(state)
-            case .draft(let draft): composer.receive(draft)
+            case .box(let state): box.receive(state)
+            case .draft(let key, let draft):
+                for composer in composers.values { composer.hear(draft, under: key) }
             case .conversation(let state):
                 conversation.receive(state, scale: webView.scrollView.zoomScale)
             case .dialog(let dialog): dialogs.receive(dialog)
@@ -610,7 +653,7 @@ final class WebShell: NSObject {
             self.path = path
             phase = .ready
             applyBar()
-            composer.introduce()
+            box.introduce()
             conversation.introduce()
             Task { await readLargeTargets() }
         case .title(_, let path):
@@ -774,7 +817,7 @@ extension WebShell: WKNavigationDelegate {
         if phase == .loading {
             phase = .ready
             applyBar()
-            composer.introduce()
+            box.introduce()
             conversation.introduce()
             Task { await readLargeTargets() }
         }

@@ -42,7 +42,7 @@ struct NoticesScriptTests {
 
     private func open(_ cards: String) async throws -> ScriptedPage {
         try await ScriptedPage(
-            Self.page(cards), scripts: "toolbar", "composer", "dialogs", "notices")
+            Self.page(cards), scripts: "toolbar", "box", "dialogs", "notices")
     }
 
     private static let log = "result = log.join('|')"

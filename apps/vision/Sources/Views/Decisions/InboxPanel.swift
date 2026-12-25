@@ -23,7 +23,7 @@ struct InboxPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
-            FittingScroll(limit: max(115, shell.composer.room * 0.45 - 70)) {
+            FittingScroll(limit: max(115, shell.room * 0.45 - 70)) {
                 VStack(alignment: .leading, spacing: 12) {
                     words
                     answers
@@ -256,7 +256,7 @@ struct PanelLayer: View {
     @State private var covered = 0.0
     @State private var bottom = 0.0
 
-    private var hasBox: Bool { shell.composer.state != nil && shell.phase == .ready }
+    private var hasBox: Bool { shell.phase == .ready || shell.beginsThread }
 
     var body: some View {
         ZStack(alignment: .bottom) {

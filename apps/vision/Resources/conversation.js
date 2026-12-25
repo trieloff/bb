@@ -6,7 +6,6 @@ function installConversation() {
   var FOOTER = "[data-scroll-footer]";
   var BESIDE = "[data-scroll-overlay] [data-thread-rail]";
   var NATIVE = "data-bb-vision-conversation";
-  var QUEUE = "data-bb-vision-queue";
   var ACTIONS = 'button[aria-label="Message actions"]';
   var THREAD = /\/threads\/(thr_[^/?#]+)/;
   var STEPS = [0.04, 0.27, 0.5, 0.73, 0.96];
@@ -160,10 +159,6 @@ function installConversation() {
   };
 
   window.__bbVisionConversation = {
-    takeQueue: function (value) {
-      document.documentElement.toggleAttribute(QUEUE, value);
-      lookSoon();
-    },
     take: function (value) {
       isTaken = value;
       look();
@@ -247,19 +242,13 @@ function installConversation() {
     " { visibility: hidden !important; } " +
     inWindow +
     FOOTER +
-    " [data-overflow-fade] { display: none !important; } html[" +
-    NATIVE +
-    "][" +
-    QUEUE +
-    '] [data-app-composer-role="primary"] section[aria-label="Queued messages"]' +
-    " { display: none !important; }";
+    " [data-overflow-fade] { display: none !important; }";
   document.documentElement.appendChild(style);
 
   new MutationObserver(lookSoon).observe(document, {
     attributes: true,
     attributeFilter: [
       "class",
-      "data-bb-vision-asks",
       "data-bb-vision-empty",
       "data-state",
       "hidden",

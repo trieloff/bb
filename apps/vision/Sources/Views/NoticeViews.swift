@@ -94,9 +94,7 @@ struct NoticeLayer: View {
 
     var body: some View {
         let scale = shell.webView.scrollView.zoomScale
-        if shell.composer.state == nil,
-            let place = shell.notices.state.frame?.scaled(by: scale)
-        {
+        if let place = shell.notices.state.frame?.scaled(by: scale) {
             GeometryReader { proxy in
                 VStack(spacing: 8) {
                     WorkBar(shell: shell)

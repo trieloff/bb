@@ -3,20 +3,31 @@ import Testing
 @testable import BBVision
 
 struct SuggestionMatchTests {
-    @Test(arguments: [
-        ("Use the colors of @dar", "dar"), ("@add a dark", "add a dark"), ("/rev", "rev"),
-        ("mail me@home", ""), ("one/two", ""), ("/review now", ""), ("@one\nand", ""), ("@", ""),
-    ])
-    func findsWhatIsLookedFor(text: String, query: String) {
-        #expect(SuggestionMatch.query(in: [.text(text)], at: text.utf16.count) == query)
+    private func query(_ text: String, commands: Set<Character> = ["/"]) -> String? {
+        SuggestionMatch.find(in: [.text(text)], at: text.utf16.count, commands: commands)?.query
     }
 
-    @Test func looksOnlyBeforeTheCursor() {
-        let parts: [PageComposer.Part] = [
-            .mention(json: "{}", label: "@cedar"), .text("/dark and so on"),
+    @Test(arguments: [
+        ("Use the colors of @dar", "dar"), ("@add a dark", "add a dark"), ("/rev", "rev"),
+        ("mail me@home", nil), ("one/two", nil), ("/review now", nil), ("@one\nand", nil),
+        ("@", ""), ("See #12", "12"), ("(@read", "read"), ("@ alone", nil), ("$fix", nil),
+    ])
+    func findsWhatIsLookedFor(text: String, found: String?) {
+        #expect(query(text) == found)
+    }
+
+    @Test func goesByWhatTheAgentsCommandsBeginWith() {
+        #expect(query("$fix", commands: ["$"]) == "fix")
+        #expect(query("/fix", commands: ["$"]) == nil)
+    }
+
+    @Test func looksOnlyBeforeTheCursor() throws {
+        let parts: [MessageDraft.Part] = [
+            .mention(text: "@cedar", resource: "{}", label: "cedar"), .text(" /dark and so on"),
         ]
-        #expect(SuggestionMatch.query(in: parts, at: 6) == "dark")
-        #expect(SuggestionMatch.query(in: parts, at: 4) == "da")
+        let found = try #require(SuggestionMatch.find(in: parts, at: 5))
+        #expect(found.trigger == "/" && found.query == "da" && found.start == 2 && found.end == 5)
+        #expect(SuggestionMatch.find(in: parts, at: 1) == nil)
     }
 
     @Test(arguments: [

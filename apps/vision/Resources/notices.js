@@ -13,7 +13,7 @@ function installNotices() {
     "[data-thread-window]:not([data-surface-tone]) [data-scroll-footer]" +
     " [data-promptbox-shell]:not([data-app-composer])";
   var OTHERS =
-    window.__bbVisionComposer.work +
+    window.__bbVisionBox.work +
     ', [data-testid$="-banner"], [aria-label="Queued messages"]';
   var STRIP = '[aria-label="Thread context before sending"]';
   var HISTORY = '[aria-label="Thread history"]';
