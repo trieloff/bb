@@ -61,6 +61,11 @@ final class ThreadBoard {
 
     var threads: [ThreadSummary] { projects.flatMap(\.threads) }
 
+    var unreadCoordinators: Int {
+        guard let decisions else { return 0 }
+        return threads.count { decisions.hasNews($0, at: time) }
+    }
+
     func thread(_ id: String) -> ThreadSummary? {
         threads.first { $0.id == id } ?? decisions?.settled.first { $0.id == id }
     }

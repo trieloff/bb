@@ -17,7 +17,8 @@ who of them has the window's one web page.
 
 - **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
   has the threads that work, have news or are pinned, Coordinators the
-  coordinators with their threads, and Search all of them. On a phone each tab
+  coordinators with their threads, and Search all of them. The badge of
+  Coordinators counts those with something to read. On a phone each tab
   remembers the thread open in it, and choosing it again goes back to its list.
   Where the thread is beside the list, it stays when you go to another tab, with
   what you were writing. Only the Inbox shows the thread of what waits instead, and
@@ -38,7 +39,7 @@ who of them has the window's one web page.
   to it next. Below is what's unread, with how the answer begins, and then what
   works, with the step each thread is at, whom it works for and since when. "Read
   all" asks first above ten and can be taken back. A thread is read once you
-  open it.
+  open it. Unread coordinators are in their own tab only, in bold.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
   Threads that belong together are one row with a count, which folds out.
@@ -157,7 +158,8 @@ the server:
   red where that's a day or more. They come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. The
-  calm ones fold away. A thread's menu makes it a coordinator, or no longer one.
+  calm ones fold away once read. A thread's menu makes it a coordinator, or no
+  longer one.
 - **The Inbox** is a pile of all that waits for you, with one card in front: first
   what's stuck or failed, then what's asked, then what could start, and last the
   small things only you can do. Answer with a tap, or in your own words, typed or

@@ -31,7 +31,7 @@ struct ListTabs: View {
                 Button { places.choose(tab) } label: { label(tab, name: name(tab)) }
                     .buttonStyle(.plain)
                     .accessibilityLabel(tab.title)
-                    .accessibilityValue(badge(of: tab).map { "\($0) waiting" } ?? "")
+                    .accessibilityValue(badge(of: tab).map { "\($0.count) \($0.says)" } ?? "")
                     .accessibilityAddTraits(tab == places.tab ? .isSelected : [])
                     .accessibilityIdentifier(tab.symbol)
                     // In the button it would be one of its own to VoiceOver.
@@ -56,13 +56,13 @@ struct ListTabs: View {
 
     @ViewBuilder
     private func badge(on tab: AppTab) -> some View {
-        if let count = badge(of: tab) {
-            Text(count, format: .number)
+        if let badge = badge(of: tab) {
+            Text(badge.count, format: .number)
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 4)
                 .frame(minWidth: 16, minHeight: 16)
-                .background(.red, in: .capsule)
+                .background(badge.shade, in: .capsule)
                 .fixedSize()
                 .offset(x: 2, y: 1)
                 .allowsHitTesting(false)
@@ -70,11 +70,18 @@ struct ListTabs: View {
         }
     }
 
-    private func badge(of tab: AppTab) -> Int? {
-        guard tab == .inbox, let count = model.board.desk.attention?.stops.count, count > 0 else {
-            return nil
-        }
-        return count
+    /// Only what waits for the person is red. What there is to read can wait.
+    private func badge(of tab: AppTab) -> (count: Int, says: String, shade: AnyShapeStyle)? {
+        let count =
+            switch tab {
+            case .inbox: model.board.desk.attention?.stops.count ?? 0
+            case .coordinators: model.board.unreadCoordinators
+            case .active, .search: 0
+            }
+        guard count > 0 else { return nil }
+        return tab == .inbox
+            ? (count, "waiting", AnyShapeStyle(.red))
+            : (count, "unread", AnyShapeStyle(Shade.suggestion))
     }
 }
 

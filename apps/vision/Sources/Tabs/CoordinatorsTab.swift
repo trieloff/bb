@@ -11,7 +11,10 @@ struct CoordinatorsTab: View {
 
 private struct CoordinatorList: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
+    /// An unread one doesn't fold away while the person reads it.
+    @State private var opened: String?
     @State private var showsCalm = false
 
     var body: some View {
@@ -20,7 +23,8 @@ private struct CoordinatorList: View {
         let attention = board.desk.attention
         let lists = ThreadLists(
             threads: board.threads, decisions: board.decisions, attention: attention, at: board.time)
-        let sorted = order.sort(lists.coordinators, decisions, attention, at: board.time)
+        let sorted = order.sort(
+            lists.coordinators, decisions, attention, opened: opened, at: board.time)
         let paces = board.paces
         let byID = Dictionary(paces.map { ($0.id, $0) }) { first, _ in first }
         ThreadList(tab: .coordinators, families: sorted.first + sorted.calm) {
@@ -44,6 +48,10 @@ private struct CoordinatorList: View {
             }
         }
         .listStyle(.insetGrouped)
+        .onChange(of: places.threads[.coordinators]?.threadID, initial: true) { _, id in
+            let thread = board.threads.first { $0.id == id }
+            opened = thread.flatMap { decisions.hasNews($0, at: board.time) ? $0.id : nil }
+        }
         .overlay {
             if lists.coordinators.isEmpty {
                 ListStatus {

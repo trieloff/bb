@@ -14,7 +14,7 @@ struct ThreadLists: Equatable, Sendable {
     var pinned: [ThreadFamily] = []
     /// Began last first.
     var working: [ThreadFamily] = []
-    /// The latest answer first.
+    /// The latest answer first. Coordinators have a tab that counts theirs.
     var unread: [ThreadFamily] = []
     var coordinators: [ThreadFamily] = []
     var places = Places()
@@ -47,7 +47,8 @@ struct ThreadLists: Equatable, Sendable {
             if !isAway { pinned += family.pinned }
             if family.isWorking {
                 working.append(family)
-            } else if !isAway, family.isUnread || family.contains(opened),
+            } else if !isAway, known.coordinators[family.id] == nil,
+                family.isUnread || family.contains(opened),
                 !waiting.contains(family.id) || family.state > .failed
             {
                 unread.append(family)
@@ -157,9 +158,11 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// `calm` holds those that can stay folded away: nothing waits or works
-    /// there, and there's little to do. Any other order has all in one list.
+    /// there, and there's little to do or to read. `opened` was unread until now.
+    /// Any other order has all in one list.
     func sort(
-        _ families: [ThreadFamily], _ decisions: Decisions, _ attention: Attention?, at time: Date
+        _ families: [ThreadFamily], _ decisions: Decisions, _ attention: Attention?,
+        opened: String? = nil, at time: Date
     ) -> (first: [ThreadFamily], calm: [ThreadFamily]) {
         func sorted<Key: Comparable>(_ key: (ThreadFamily) -> Key) -> [ThreadFamily] {
             families.map { (key($0), $0) }
@@ -190,7 +193,8 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
                 places[$0.id].map { $0 - 1e6 } ?? -(decisions.coordinators[$0.id]?.difficulty ?? -1)
             }
             let isCalm = { (family: ThreadFamily) in
-                guard places[family.id] == nil, !family.isWorking,
+                guard places[family.id] == nil, !family.isWorking, family.id != opened,
+                    !decisions.hasNews(family.thread, at: time),
                     let coordinator = decisions.coordinators[family.id]
                 else { return false }
                 return coordinator.isQuiet

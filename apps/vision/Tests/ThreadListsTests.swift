@@ -89,7 +89,8 @@ struct ThreadListsTests {
                 thread("other", .running, in: "b", at: 5),
             ], [coordinator("Harbor Coordinator")])
         #expect(lists.working.map(\.id) == ["other", "worker"])
-        #expect(lists.unread.map(\.id) == ["report", "Harbor Coordinator"])
+        // The coordinator's own news is for the tab that has them.
+        #expect(lists.unread.map(\.id) == ["report"])
         #expect(lists.coordinators.map(\.count) == [3])
         #expect(lists.places.names["helper"] == "Harbor")
         #expect(lists.places.names["other"] == "B")
@@ -159,6 +160,31 @@ struct ThreadListsTests {
         #expect(sort(.name)[0] == ["Alder", "Birch Coordinator", "cedar", "Dune", "Elm"])
         #expect(sort(.activity)[0].first == "Elm")
         #expect(sort(.pulls)[0].prefix(2) == ["Dune", "Birch Coordinator"])
+    }
+
+    @Test func countsTheCoordinatorsWithNews() {
+        let known = ["read", "news", "failed", "works", "asks", "snoozed"].map {
+            coordinator($0, load: 1)
+        }
+        let threads = [
+            thread("read"), thread("news", .unread), thread("failed", .failed),
+            thread("works", .running), thread("asks", .needsYou), thread("snoozed", .unread),
+            thread("other", .unread), thread("helper", .unread, under: "read"),
+        ]
+        var decisions = Decisions(coordinators: Dictionary(uniqueKeysWithValues: known))
+        decisions.snoozes["snoozed"] = .init(until: Self.now + 1000, since: Self.now)
+        #expect(
+            threads.filter { decisions.hasNews($0, at: Self.now) }.map(\.id) == ["news", "failed"])
+
+        // They don't fold away, not even while the person reads one.
+        func calm(opened: String? = nil) -> Set<String> {
+            let families = lists(threads, known).coordinators
+            let sorted = CoordinatorOrder.hardest.sort(
+                families, decisions, nil, opened: opened, at: Self.now)
+            return Set(sorted.calm.map(\.id))
+        }
+        #expect(calm() == ["read", "asks", "snoozed"])
+        #expect(calm(opened: "read") == ["asks", "snoozed"])
     }
 
     @Test func takesTheWordsFromAnAnswer() {

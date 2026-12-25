@@ -71,6 +71,7 @@ struct AppTabs: View {
             } label: {
                 label(.coordinators)
             }
+            .badge(model.board.unreadCoordinators)
             Tab(value: AppTab.search, role: .search) {
                 SearchTab(shell: shell, state: search)
             } label: {

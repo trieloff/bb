@@ -31,6 +31,13 @@ struct Decisions: Equatable, Sendable {
         else { return false }
         return snooze.until > time && thread.attentionAt <= snooze.since
     }
+
+    /// Whether it's a coordinator that said something nobody has read. One at work
+    /// has more to say soon, one that asks is in the Inbox, and a snoozed one can wait.
+    func hasNews(_ thread: ThreadSummary, at time: Date) -> Bool {
+        coordinators[thread.id] != nil && [.unread, .failed].contains(thread.state)
+            && !isSnoozed(thread, at: time)
+    }
 }
 
 /// How long the plugin's quick snooze lasts: until tomorrow morning, and

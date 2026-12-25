@@ -108,7 +108,9 @@ const news = [
     [233, "draft", "none", "pending"],
   ],
   ["Quill", null, 58, "The plan has four steps. The first can start today."],
+  ["Quill", "Compare three editors", 64, "The second one opens fastest."],
   ["Lantern", null, 75, "All pages are written, and the links are checked."],
+  ["Lantern", "Pictures for the manual", 82, "Six are new, two are redrawn."],
   [
     "Meadow",
     "Name the files people upload in a way that says who sent them and when",
@@ -119,6 +121,8 @@ const news = [
   ["Birch", "Add the weekly chart", 140, "The chart is in the report."],
   ["Poppy", "Dark theme for mail", 200, "Logos get a light edge on dark."],
   ["Fern", null, 260, "38 builds are older than a year."],
+  ["Fern", "Measure the free space", 270, "There's room for nine more days."],
+  ["Moss", null, 300, "Nothing is left to do."],
   ["Dune", "Test the backup", 1500, "It takes four minutes to come back."],
   ["Falcon", "Sign the installer", 3100, "The new certificate works."],
 ];

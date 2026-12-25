@@ -18,6 +18,10 @@ struct CoordinatorRow: View {
 
     private var name: String { row.family.thread.title.withoutCoordinator }
 
+    private var hasNews: Bool {
+        model.board.decisions?.hasNews(row.family.thread, at: model.board.time) ?? false
+    }
+
     /// One with nothing to do has a line only.
     private var isBrief: Bool {
         sign == nil && coordinator.isQuiet && !pace.hasLine && row.family.members.isEmpty
@@ -56,7 +60,7 @@ struct CoordinatorRow: View {
                 Text(
                     "\(words)\u{00A0}\(Text(Image(systemName: $0.symbol)).foregroundStyle($0.shade.inRow))")
             } ?? words)
-            .fontWeight(.semibold)
+            .fontWeight(hasNews ? .semibold : .regular)
             .lineLimit(2)
     }
 
@@ -98,7 +102,7 @@ struct CoordinatorRow: View {
 
     private var spoken: String {
         ([
-            sign?.spoken, row.isUnread ? "Unread" : nil,
+            sign?.spoken, hasNews ? "Unread" : nil,
             row.family.isWorking ? "Working" : nil, coordinator.headline,
             row.family.thread.projectName,
         ] + counts.map { "\($0.value) \($0.label)" } + [pace.hasLine ? pace.caption : nil])

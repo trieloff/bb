@@ -59,6 +59,10 @@ extension SmokeTests {
             thread("Harbor Coordinator").frame.minY, thread("Cedar Coordinator").frame.minY,
             "What waits for longest isn't first")
 
+        XCTAssertTrue(
+            until { (tabButton("Coordinators").value as? String)?.hasPrefix("4") == true },
+            "The tab doesn't count the unread ones")
+
         // Its threads fold out below it.
         app.buttons["Show 6 child threads"].firstMatch.tap()
         expect(thread("New cart page"), "The coordinator's threads don't show")
@@ -71,6 +75,10 @@ extension SmokeTests {
         app.buttons["order"].firstMatch.tap()
         chooseMenuItem("Hardest first")
         XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't folded away")
+
+        _ = listed("Moss Coordinator")
+        XCTAssertTrue(says("Unread", "Moss Coordinator"), "One with news doesn't say so")
+        _ = listed("Harbor Coordinator")
 
         app.buttons["1 open question"].firstMatch.tap()
         expect(app.navigationBars["Inbox"].firstMatch, "The questions don't lead to the Inbox")
