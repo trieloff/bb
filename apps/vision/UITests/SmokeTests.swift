@@ -619,9 +619,9 @@ final class SmokeTests: XCTestCase {
                 let hide = app.buttons["Hide Sidebar"].firstMatch
                 try XCTSkipUnless(hide.exists, "The list has half of the display to itself.")
                 hide.tap()
-                XCTAssertTrue(row.goes(), "The list didn't make room")
+                XCTAssertTrue(until { !row.isHittable }, "The list didn't make room")
                 app.buttons["Show Sidebar"].firstMatch.tap()
-                expect(row, "The list didn't come back")
+                XCTAssertTrue(until { row.isHittable }, "The list didn't come back")
             }
         }
 
@@ -642,8 +642,7 @@ final class SmokeTests: XCTestCase {
             ].map(thread).filter { $0.exists && $0.frame.minY > place }
             let next = try XCTUnwrap(below.min { $0.frame.minY < $1.frame.minY }).label
             choose("Settle", for: title)
-            let row = threads.cells.containing(.staticText, identifier: next).firstMatch
-            XCTAssertTrue(until(within: 15) { row.isSelected }, "It doesn't go on to “\(next)”")
+            XCTAssertTrue(until(within: 15) { thread(next).isSelected }, "It doesn't go on to “\(next)”")
             undo(title)
         }
 
@@ -655,6 +654,7 @@ final class SmokeTests: XCTestCase {
                 let button = app.buttons["Show in main window"].firstMatch
                 if button.exists { button.tap() }
             }
+            layDown()
             try begin()
             let title = "Add a dark mode toggle"
             choose("Open in new window", for: title)
@@ -663,7 +663,7 @@ final class SmokeTests: XCTestCase {
             XCTAssertFalse(thread(title).isHittable, "The new window has a list")
             app.buttons["Show in main window"].firstMatch.tap()
             // Not looked up in the page: the closed one's takes 30 seconds to give up.
-            let row = threads.cells.containing(.staticText, identifier: title).firstMatch
+            let row = thread(title)
             XCTAssertTrue(
                 until(within: 60) { row.isHittable }, "The main window doesn't come back")
             XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")

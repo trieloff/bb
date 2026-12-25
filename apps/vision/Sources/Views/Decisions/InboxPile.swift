@@ -129,7 +129,11 @@ struct PileList: View {
     var body: some View {
         let paces = model.board.paces
         let others = paces.others(than: focus.stops)
-        List(selection: Binding { focus.selection } set: { focus.go(to: $0) }) {
+        let chosen = Binding { focus.selection } set: { id in
+            focus.go(to: id)
+            places.uncoverThread()
+        }
+        List(selection: chosen) {
             if places.inboxFirst != nil {
                 FirstToken().selectionDisabled().listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)

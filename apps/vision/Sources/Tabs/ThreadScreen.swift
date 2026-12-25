@@ -54,9 +54,12 @@ struct ThreadScreen: View {
                     ThreadBox(shell: shell, thread: thread, isOnShow: isOnShow)
                         .padding(.leading, column.inset)
                         .padding(.trailing, column.inset)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, ThreadBox.margin)
                 }
                 .environment(\.threadColumn, column)
+                .overlay(alignment: .bottom) {
+                    if isOnShow { suggestions(in: proxy.size.height, column) }
+                }
                 .overlay {
                     if conversation.phase == .loading, isOnShow, shell.phase.isStuck {
                         ShellStatus(shell: shell).background { ShellBackdrop(shell: shell) }
@@ -68,11 +71,25 @@ struct ThreadScreen: View {
         }
         .modifier(KeepsPlace(isWide: true))
     }
+
+    /// Above the box itself, whatever stands on it.
+    @ViewBuilder
+    private func suggestions(in height: Double, _ column: ThreadColumn) -> some View {
+        let composer = shell.composer
+        if composer.suggestions != nil {
+            let below = composer.height - composer.lead + ThreadBox.margin + 8
+            SuggestionList(composer: composer)
+                .frame(height: max(0, min(composer.suggestionsHeight, height - below - 8)))
+                .padding(.horizontal, column.inset)
+                .padding(.bottom, below)
+        }
+    }
 }
 
 /// The box to write in, with all that stands on it. Until the page is at the
 /// thread, there's one of the same size that can't be written in.
 private struct ThreadBox: View {
+    static let margin = 8.0
     let shell: WebShell
     let thread: ThreadReference
     let isOnShow: Bool
@@ -82,6 +99,8 @@ private struct ThreadBox: View {
     var body: some View {
         if isOnShow, isThere {
             ComposerArea(shell: shell)
+        } else if isOnShow, hasOnlyNotices {
+            NoticeStack(shell: shell)
         } else {
             VStack(spacing: 8) {
                 if isLate {
@@ -103,6 +122,12 @@ private struct ThreadBox: View {
         guard shell.phase == .ready, let state = shell.composer.state else { return false }
         let place = ThreadReference(profileID: shell.profile.id, path: state.path)
         return place?.threadID == thread.threadID
+    }
+
+    /// Such as an archived one, which can't be written in.
+    private var hasOnlyNotices: Bool {
+        shell.phase == .ready && shell.composer.state == nil && shell.notices.state.frame != nil
+            && shell.thread?.threadID == thread.threadID
     }
 
     private var resting: some View {
