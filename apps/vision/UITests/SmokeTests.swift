@@ -239,7 +239,8 @@ final class SmokeTests: XCTestCase {
     }
 
     func testRemovesThreadsFromTheirMenu() throws {
-        try begin(at: "Active")
+        try begin()
+        choose(scope: "Open")
         choose("Settle", for: "Review the release notes")
         expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
         XCTAssertTrue(thread("Review the release notes").goes(), "It's still listed")
@@ -261,29 +262,6 @@ final class SmokeTests: XCTestCase {
         expect(
             app.alerts.staticTexts["No title service is available."],
             "The server's reason isn't shown", within: 5)
-    }
-
-    /// Opens a section that starts out folded, or finds it open from before.
-    private func openSection(
-        _ name: String, showing title: String, isBelow: Bool = false
-    ) -> XCUIElement {
-        let header = app.staticTexts[name].firstMatch
-        let row = thread(title)
-        if !row.exists, !isBelow { showTopOfList() }
-        var last = CGFloat.infinity
-        for _ in 0..<10 where !row.exists {
-            // It stops moving where the list ends, clear of the field.
-            let bottom = header.exists ? header.frame.maxY : .infinity
-            defer { last = bottom }
-            if header.exists, header.isHittable, bottom < app.frame.maxY - 90 || bottom == last {
-                header.tap()
-                if row.comes(within: 3) { break }
-                // It was open, with the thread further down.
-                header.tap()
-            }
-            scrollList()
-        }
-        return listed(title)
     }
 
     /// Which threads the search tab lists.
@@ -317,11 +295,12 @@ final class SmokeTests: XCTestCase {
         let title = "Make the cart remember coupons"
         choose("Coordinator", for: title)
         choose(tab: "Coordinators")
-        _ = openSection("More Coordinators", showing: title)
+        // With nothing to do it's among the calm ones, which are folded.
+        let more = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' more'")).firstMatch
+        expect(more, "The calm ones can't be unfolded")
+        more.tap()
         choose("Coordinator", for: title)
-        XCTAssertTrue(
-            app.staticTexts["More Coordinators"].goes() || thread(title).goes(),
-            "It's still a coordinator")
+        XCTAssertTrue(thread(title).goes(), "It's still a coordinator")
     }
 
     func testOpensAFamily() throws {

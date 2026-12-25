@@ -32,15 +32,6 @@ struct ThreadListRow: Identifiable, Equatable {
     }
 }
 
-/// Which sections and projects aren't the way they start out.
-struct ListFolds: RawRepresentable, Equatable {
-    var changed: Set<String> = []
-
-    init() {}
-    init(rawValue: String) { changed = Set(rawValue.split(separator: "\n").map(String.init)) }
-    var rawValue: String { changed.sorted().joined(separator: "\n") }
-}
-
 /// A thread as Mail lists a message: what it's called and when it last had news,
 /// and below, quieter, what else there is to know. Everything a row says comes
 /// from bb; what waits for the person is said by the sign of the Inbox.
@@ -393,93 +384,5 @@ struct FoldButton<Label: View>: View {
             .accessibilityLabel(
                 "\(isOpen ? "Hide" : "Show") \(count) child thread\(count == 1 ? "" : "s")")
         }
-    }
-}
-
-/// A part of the list under a heading: a shelf, or a project on one.
-struct ListSection<Rows: View>: View {
-    enum Level {
-        case shelf
-        /// Only the name of a shelf, close above its projects.
-        case heading
-        case project
-    }
-
-    private let title: String
-    private let level: Level
-    private let folded: [ThreadShelves.Group]
-    /// Nil for one that doesn't fold.
-    private let isOpen: Binding<Bool>?
-    private let rows: Rows
-
-    init(
-        _ title: String, level: Level = .shelf, folded: [ThreadShelves.Group],
-        isOpen: Binding<Bool>?, @ViewBuilder rows: () -> Rows
-    ) {
-        self.title = title
-        self.level = level
-        self.folded = folded
-        self.isOpen = isOpen
-        self.rows = rows()
-    }
-
-    var body: some View {
-        Group {
-            if let isOpen {
-                Section(isExpanded: isOpen) {
-                    rows
-                } header: {
-                    heading(isOpen: isOpen.wrappedValue)
-                }
-            } else {
-                Section { rows } header: { heading(isOpen: true) }
-            }
-        }
-        .listSectionSpacing(level == .heading ? .custom(0) : .compact)
-    }
-
-    private func heading(isOpen: Bool) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title)
-                .font(level == .project ? .subheadline.weight(.medium) : .title3.weight(.semibold))
-                // A heading is secondary by itself, so a style would add to that.
-                .foregroundStyle(level == .project ? Color.secondary : Color.primary)
-                .lineLimit(1)
-            if !isOpen { FoldedCount(folded) }
-        }
-        .textCase(nil)
-    }
-}
-
-/// How many families are folded away, and how many of those need the person.
-struct FoldedCount: View {
-    private let total: Int
-    private let needing: Int
-
-    init(_ groups: [ThreadShelves.Group]) {
-        let families = groups.flatMap(\.families)
-        total = families.count
-        // What was put away isn't waiting for anyone, and an unread report is
-        // the normal state of a coordinator.
-        needing = families.count {
-            $0.shelf.parking == nil && !$0.shelf.isOfCoordinators && $0.needsAttention
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 3) {
-            if needing > 0 {
-                Text(needing, format: .number).readableForeground(.orange)
-                Text(verbatim: "/")
-            }
-            Text(total, format: .number)
-        }
-        .font(.subheadline)
-        .monospacedDigit()
-        .foregroundStyle(.secondary)
-        .accessibilityElement()
-        .accessibilityLabel(
-            "\(total) thread\(total == 1 ? "" : "s")"
-                + (needing > 0 ? ", \(needing) for you" : ""))
     }
 }

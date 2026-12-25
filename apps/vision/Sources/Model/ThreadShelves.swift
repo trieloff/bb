@@ -31,17 +31,6 @@ enum ThreadShelf: String, Hashable, Sendable {
 
     var isOfCoordinators: Bool { self == .coordinators || self == .moreCoordinators }
 
-    /// Whether it can be folded, and is until the person opens it.
-    enum Folding { case never, open, folded }
-
-    var folding: Folding {
-        switch self {
-        case .now, .project, .pinned, .nextAction: .never
-        case .coordinators, .waiting: .open
-        case .moreCoordinators, .slopCop, .automation, .snoozed, .settled: .folded
-        }
-    }
-
     /// Where the person put it away, if they did.
     enum Parking { case snoozed, settled }
 
