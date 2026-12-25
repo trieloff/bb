@@ -35,7 +35,7 @@ struct FindingsList: View {
             .scrollDismissesKeyboard(.immediately)
         #endif
         .refreshable { await onRefresh() }
-        .overlay { if searcher.foundNothing { nothing } }
+        .overlay { if searcher.foundNothing { nothing.modifier(ListGround()) } }
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
         .onChange(of: query) { whole = [] }
     }
@@ -76,6 +76,7 @@ struct FindingsList: View {
                 SearchHeading(title: kind.title, count: items.isEmpty ? nil : found?.count) {
                     if part.isLooking {
                         ProgressView().controlSize(.small)
+                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                             .accessibilityLabel("Searching \(kind.title)")
                     }
                     if items.count > Self.few {
@@ -175,7 +176,13 @@ private struct Remark: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Label(text, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
+            Label {
+                Text(text)
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+            // Of its own accord, a list only dims the picture.
+            .foregroundStyle(Color.secondary)
             Button("Search again", action: onAgain)
                 #if os(iOS)
                     .buttonStyle(.borderless)
@@ -206,6 +213,8 @@ private struct AllButton: View {
                 .frame(minHeight: 60)
             #endif
             .contentShape(.rect)
+            // Taller than the heading, which keeps its distance to the rows.
+            .padding(.vertical, -10)
             .accessibilityLabel(
                 isWhole ? "Fewer \(kind.title)" : "All \(count) \(kind.title)")
     }

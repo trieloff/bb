@@ -32,7 +32,9 @@ struct AllThreadsList: View {
             await model.board.refreshAll()
             await restart()
         }
-        .overlay { if days.days.isEmpty, !hasArchive || !archive.hasMore { nothing } }
+        .overlay {
+            if days.days.isEmpty, !hasArchive || !archive.hasMore { nothing.modifier(ListGround()) }
+        }
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
     }
 
@@ -183,6 +185,20 @@ struct AllThreadsList: View {
         } else {
             places.leave()
         }
+    }
+}
+
+/// The ground a list has, which an empty one on an iPhone goes without.
+struct ListGround: ViewModifier {
+    @Environment(AppPlaces.self) private var places
+
+    func body(content: Content) -> some View {
+        content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            #if os(iOS)
+                .background {
+                    if places.isStacked { Color(.systemGroupedBackground).ignoresSafeArea() }
+                }
+            #endif
     }
 }
 

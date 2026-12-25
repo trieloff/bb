@@ -41,6 +41,8 @@ extension SmokeTests {
         // page the stand-in server's are older than the ones only it knows.
         _ = try ask("latest/\(DemoThread.toggle.id)", Data())
         choose(tab: "Search")
+        let first = threads.cells.firstMatch.staticTexts["Add a dark mode toggle"]
+        XCTAssertTrue(until(within: 25) { first.exists }, "The latest thread isn't the first")
         search(for: "dark")
         for title in ["Add a dark mode toggle", "Add a dark mode toggle to the settings"] {
             expect(finding(title), "“\(title)” isn't found", within: 10)

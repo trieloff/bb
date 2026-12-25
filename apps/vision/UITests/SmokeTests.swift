@@ -273,7 +273,8 @@ final class SmokeTests: XCTestCase {
     /// Which threads the search tab lists.
     func choose(scope: String) {
         let button = app.segmentedControls["scope"].buttons[scope].firstMatch
-        expect(button, "There's no choice of “\(scope)”", within: 5)
+        // If the plugin didn't answer at first, it's asked again after 30 seconds.
+        expect(button, "There's no choice of “\(scope)”", within: 40)
         button.tap()
         isListAtTop = true
     }
