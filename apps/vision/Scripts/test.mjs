@@ -45,6 +45,7 @@ const SIMULATORS = {
     model: "iPhone Duo",
     platform: IOS,
     differs: [
+      "SmokeTests/testFindsAThreadByItsName",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testListsDecisionsWhereANewThreadStarts",
       "SmokeTests/testOpensAThreadFromTheInbox",

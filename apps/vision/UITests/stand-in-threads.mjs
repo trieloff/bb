@@ -290,7 +290,7 @@ const familyOf = (id) => [
 ];
 
 export const makeLatest = (id) =>
-  change(id, { latestAttentionAt: Date.now() + MINUTE });
+  change(id, { latestAttentionAt: Date.now() + HOUR });
 
 export const threadRoutes = {
   "GET child-summary": (id) => {

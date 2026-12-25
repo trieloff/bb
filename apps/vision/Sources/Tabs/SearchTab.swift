@@ -39,23 +39,17 @@ struct SearchTab: View {
                 list.safeAreaBar(edge: .top) { narrowing }
             #endif
         }
+        // Left to itself, the system shows no field in such a tab's list on Apple
+        // Vision Pro, and on an iPhone Duo only once one pulls the list down.
         .searchable(
-            text: $text, tokens: $tokens, placement: Self.placement, prompt: "Threads, PRs, files"
+            text: $text, tokens: $tokens, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Threads, PRs, files"
         ) { Label($0.title, systemImage: $0.symbol) }
         .searchSuggestions {
             if text.isEmpty, tokens.isEmpty { RecentSearchItems(recents: recents) }
         }
         .searchFocused($isFocused)
         .onSubmit(of: .search) { recents.add(text) }
-    }
-
-    /// Left to itself, visionOS shows no field in such a tab's list.
-    private static var placement: SearchFieldPlacement {
-        #if os(visionOS)
-            .navigationBarDrawer(displayMode: .always)
-        #else
-            .automatic
-        #endif
     }
 
     private var query: Searcher.Query {
@@ -146,6 +140,11 @@ private struct ScopePicker: View {
     private static let scopes: [(AppPlaces.Scope, String)] = [
         (.all, "All"), (.open, "Open"), (.snoozed, "Snoozed"), (.settled, "Settled"),
     ]
+
+    #if os(visionOS)
+        /// Four of one width would cut "Snoozed" short.
+        init() { UISegmentedControl.appearance().apportionsSegmentWidthsByContent = true }
+    #endif
 
     var body: some View {
         @Bindable var places = places

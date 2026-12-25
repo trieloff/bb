@@ -176,13 +176,12 @@ private struct Remark: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Label {
+            // The style of a list's labels would only dim the picture.
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                 Text(text)
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
             }
-            // Of its own accord, a list only dims the picture.
-            .foregroundStyle(Color.secondary)
+            .foregroundStyle(.secondary)
             Button("Search again", action: onAgain)
                 #if os(iOS)
                     .buttonStyle(.borderless)

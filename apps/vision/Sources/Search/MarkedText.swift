@@ -75,12 +75,18 @@ struct MarkedText: Equatable, Sendable {
             })
     }
 
-    /// Bold as well as coloured, and VoiceOver says it a little higher.
+    /// Bold as well as set off, and VoiceOver says it a little higher.
     var attributed: AttributedString {
         var result = AttributedString(text)
         for mark in marks {
             guard let range = Range(mark, in: result) else { continue }
-            result[range].foregroundColor = .accentColor
+            #if os(visionOS)
+                // The accent is too faint on glass.
+                result[range].foregroundColor = .primary
+                result[range].backgroundColor = .white.opacity(0.2)
+            #else
+                result[range].foregroundColor = .accentColor
+            #endif
             result[range].inlinePresentationIntent = .stronglyEmphasized
             result[range].accessibilitySpeechAdjustedPitch = 0.3
         }
