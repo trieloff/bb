@@ -1,14 +1,21 @@
 import SwiftUI
 
+/// What the person looks for and what's there, for as long as the window is open.
+@MainActor
+@Observable
+final class SearchState {
+    var text = ""
+    var tokens: [SearchToken] = []
+    let searcher = Searcher()
+    let archive = ThreadArchive()
+}
+
 /// All threads by day, and whatever the person looks for in bb.
 struct SearchTab: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
-    @State private var text = ""
-    @State private var tokens: [SearchToken] = []
-    @State private var searcher = Searcher()
-    @State private var archive = ThreadArchive()
+    @Bindable var state: SearchState
     @FocusState private var isFocused: Bool
     private let recents = RecentSearches.shared
 
@@ -42,18 +49,18 @@ struct SearchTab: View {
         // Left to itself, the system shows no field in such a tab's list on Apple
         // Vision Pro, and on an iPhone Duo only once one pulls the list down.
         .searchable(
-            text: $text, tokens: $tokens, placement: .navigationBarDrawer(displayMode: .always),
+            text: $state.text, tokens: $state.tokens, placement: .navigationBarDrawer(displayMode: .always),
             prompt: "Threads, PRs, files"
         ) { Label($0.title, systemImage: $0.symbol) }
         .searchSuggestions {
-            if text.isEmpty, tokens.isEmpty { RecentSearchItems(recents: recents) }
+            if state.text.isEmpty, state.tokens.isEmpty { RecentSearchItems(recents: recents) }
         }
         .searchFocused($isFocused)
-        .onSubmit(of: .search) { recents.add(text) }
+        .onSubmit(of: .search) { recents.add(state.text) }
     }
 
     private var query: Searcher.Query {
-        .init(text, tokens: tokens, scope: model.board.decisions == nil ? .all : places.scope)
+        .init(state.text, tokens: state.tokens, scope: model.board.decisions == nil ? .all : places.scope)
     }
 
     /// A tab opened just now has no field yet, and forgets that it should focus it.
@@ -69,17 +76,17 @@ struct SearchTab: View {
     @ViewBuilder
     private var list: some View {
         if query.isEmpty {
-            AllThreadsList(archive: archive, tokens: tokens)
+            AllThreadsList(archive: state.archive, tokens: state.tokens)
         } else {
             FindingsList(
-                shell: shell, searcher: searcher, query: query,
-                onOpen: { recents.add(text) },
+                shell: shell, searcher: state.searcher, query: query,
+                onOpen: { recents.add(state.text) },
                 onWiden: {
-                    tokens = []
+                    state.tokens = []
                     places.scope = .all
                 },
                 onRefresh: {
-                    searcher.forget()
+                    state.searcher.forget()
                     await search()
                 })
         }
@@ -95,7 +102,7 @@ struct SearchTab: View {
                 board.pullRequests(of: thread).map { (thread, $0) }
             },
             decisions: board.decisions, time: .now)
-        await searcher.search(for: query, known: known, send: board.sending)
+        await state.searcher.search(for: query, known: known, send: board.sending)
     }
 
     // MARK: - Narrowing it down
@@ -104,15 +111,15 @@ struct SearchTab: View {
         VStack(spacing: 4) {
             // Only the plugin puts threads away.
             if model.board.decisions != nil { ScopePicker() }
-            if !query.isEmpty, !offers.isEmpty { TokenChips(offers: offers) { tokens.append($0) } }
+            if !query.isEmpty, !offers.isEmpty { TokenChips(offers: offers) { state.tokens.append($0) } }
         }
     }
 
     private var offers: [SearchToken] {
         let board = model.board
-        let found = [FindingKind.threads, .messages].flatMap { searcher.parts[$0]?.found?.items ?? [] }
+        let found = [FindingKind.threads, .messages].flatMap { state.searcher.parts[$0]?.found?.items ?? [] }
         return SearchToken.offers(
-            for: query.text, besides: tokens, found: found.compactMap(\.thread),
+            for: query.text, besides: state.tokens, found: found.compactMap(\.thread),
             projects: board.projects,
             coordinators: board.threads.filter { board.decisions?.coordinators[$0.id] != nil },
             at: board.time)
@@ -127,8 +134,8 @@ struct SearchTab: View {
             case .all, .open, .snoozed, .settled: nil
             }
         guard let token else { return }
-        text = ""
-        tokens = [token]
+        state.text = ""
+        state.tokens = [token]
         places.scope = .all
     }
 }

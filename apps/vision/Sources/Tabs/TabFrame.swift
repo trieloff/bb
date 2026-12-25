@@ -9,8 +9,9 @@ struct TabFrame<Items: View, Front: View>: View {
     let tab: AppTab
     /// What's beside the list while no thread is open, if there is something.
     let front: Front?
-    /// What the system shows of the columns. Each tab has some of its own.
-    @State private var visibility = NavigationSplitViewVisibility.all
+    /// Whether it's the one frame around all tabs of an iPad, which then only have
+    /// their lists for it.
+    var holdsTabs = false
     /// The tab's list. It's told whether it's on the flat half of a folded
     /// iPhone Duo, where there's only room for the rows.
     @ViewBuilder let items: (_ isDesk: Bool) -> Items
@@ -21,13 +22,21 @@ struct TabFrame<Items: View, Front: View>: View {
     #endif
 
     var body: some View {
-        if places.isStacked { stack } else { columns }
+        if places.isStacked {
+            stack
+        } else if places.hasTabsInList, !holdsTabs {
+            // The frame around it has the rest.
+            list
+        } else {
+            columns
+        }
     }
+
+    private var list: some View { items(false).modifier(ListBar(shell: shell, tab: tab)) }
 
     private var stack: some View {
         NavigationStack(path: path(after: 0)) {
-            items(false)
-                .modifier(ListBar(shell: shell, tab: tab))
+            list
                 .modifier(ListControls(shell: shell, tab: tab))
                 .navigationDestination(for: ThreadReference.self, destination: pane)
         }
@@ -50,25 +59,25 @@ struct TabFrame<Items: View, Front: View>: View {
     // MARK: - Side by side
 
     private var columns: some View {
-        NavigationSplitView(columnVisibility: $visibility) {
-            items(false)
-                .modifier(ListBar(shell: shell, tab: tab))
-                #if os(visionOS)
-                    .navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
-                #else
-                    .toolbar(removing: isDesk || places.hasTabsInList ? .sidebarToggle : nil)
-                    .background { if places.hasTabsInList { SidebarToggleRemover() } }
-                #endif
+        NavigationSplitView(columnVisibility: visibility) {
+            #if os(visionOS)
+                list.navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
+            #else
+                if holdsTabs {
+                    items(false)
+                        .toolbar(removing: .sidebarToggle)
+                        .background { SidebarToggleRemover() }
+                } else {
+                    list.toolbar(removing: isDesk ? .sidebarToggle : nil)
+                }
+            #endif
         } detail: {
             NavigationStack(path: path(after: front == nil ? 1 : 0)) {
                 detail.navigationDestination(for: ThreadReference.self, destination: page)
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .onChange(of: places.showsList, initial: true) { visibility = wanted }
-        .onChange(of: visibility) { follow(visibility) }
         #if os(iOS)
-            .toolbarVisibility(places.hasTabsInList ? .hidden : .automatic, for: .tabBar)
             // Up behind a tab bar at the top, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)
             .onFoldChange { next in withAnimation { fold = next } }
@@ -84,7 +93,9 @@ struct TabFrame<Items: View, Front: View>: View {
     @ViewBuilder
     private var detail: some View {
         if let front {
-            onDesk(yieldsToKeyboard: true) { front }.modifier(ListControls(shell: shell, tab: tab))
+            onDesk(yieldsToKeyboard: true) { front }
+                .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
+                .modifier(ListControls(shell: shell, tab: tab))
         } else if let thread = places.path(in: tab).first {
             page(thread)
         } else {
@@ -92,6 +103,7 @@ struct TabFrame<Items: View, Front: View>: View {
                 ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
             .modifier(ListControls(shell: shell, tab: tab))
         }
     }
@@ -134,16 +146,23 @@ struct TabFrame<Items: View, Front: View>: View {
         }
     #endif
 
-    private var wanted: NavigationSplitViewVisibility { places.showsList ? .all : .detailOnly }
+    private var visibility: Binding<NavigationSplitViewVisibility> {
+        Binding {
+            places.showsList ? .all : .detailOnly
+        } set: {
+            places.showsList = $0 != .detailOnly
+        }
+    }
+}
 
-    /// Takes note that a swipe showed or hid the list. A tab that comes back only
-    /// tells how it was when it was left.
-    private func follow(_ next: NavigationSplitViewVisibility) {
-        guard (next != .detailOnly) != places.showsList else { return }
-        if places.tab == tab, .now - places.tabSince > .milliseconds(700) {
-            places.showsList = next != .detailOnly
-        } else {
-            visibility = wanted
+/// Has the talk with bb below what's beside a list while that's no thread.
+private struct TalkBelow: ViewModifier {
+    let shell: WebShell
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            if isOn, TalkBar.isOn(shell) { TalkBar(shell: shell).atBottom }
         }
     }
 }

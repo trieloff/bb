@@ -36,6 +36,17 @@ struct ThreadList<Content: View>: View {
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            // An iPad makes the list anew with every tab, and it begins at its top.
+            list.onAppear {
+                if places.hasTabsInList, let id = places.path(in: tab).first?.threadID {
+                    proxy.scrollTo(id)
+                }
+            }
+        }
+    }
+
+    private var list: some View {
         List(selection: selection) { content }
             .contextMenu(forSelectionType: String.self) { menu(for: $0) } primaryAction: { ids in
                 // Selecting several, a tap selects.

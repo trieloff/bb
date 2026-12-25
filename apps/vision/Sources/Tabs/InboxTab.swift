@@ -10,21 +10,15 @@ struct InboxTab: View {
     private var focus: InboxFocus { shell.inbox }
 
     var body: some View {
-        TabFrame(shell: shell, tab: .inbox, front: isThreadBeside ? nil : front) { isDesk in
+        TabFrame(shell: shell, tab: .inbox, front: InboxFront(shell: shell, places: places)) { isDesk in
             items(isDesk)
                 .toolbar {
-                    if let origin = places.origin {
+                    if let origin = places.origin, !places.hasTabsInList {
                         ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
                     }
                 }
         }
         .modifier(InboxKeys(shell: shell))
-    }
-
-    /// The navigation mustn't change its root between two threads, or it takes the
-    /// next one away again.
-    private var isThreadBeside: Bool {
-        places.answersInThreads && places.isInboxInThread && places.threads[.inbox] != nil
     }
 
     @ViewBuilder
@@ -40,17 +34,36 @@ struct InboxTab: View {
         }
     }
 
-    private var front: some View {
+    private func open(_ entry: Attention.Entry) { places.open(entry, in: shell) }
+}
+
+/// What's beside the Inbox's list as long as that's no thread: the card, or that
+/// nothing waits.
+struct InboxFront: View {
+    let shell: WebShell
+    let places: AppPlaces
+
+    private var focus: InboxFocus { shell.inbox }
+
+    /// Nil once there's a thread. The navigation mustn't change its root between two
+    /// of them, or it takes the next one away again.
+    init?(shell: WebShell, places: AppPlaces) {
+        if places.answersInThreads, places.isInboxInThread, places.threads[.inbox] != nil {
+            return nil
+        }
+        self.shell = shell
+        self.places = places
+    }
+
+    var body: some View {
         InboxPage(
-            focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList, open: open
-        )
+            focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList
+        ) { places.open($0, in: shell) }
         #if os(iOS)
             // Also behind the bar, which is white of its own.
             .containerBackground(Shade.ground, for: .navigation)
         #endif
     }
-
-    private func open(_ entry: Attention.Entry) { places.open(entry, in: shell) }
 }
 
 extension AppPlaces {
@@ -103,7 +116,9 @@ struct InboxPlace: ViewModifier {
                 of: Standing(
                     shell: ObjectIdentifier(shell), isInFront: places.tab == .inbox,
                     unfolds: places.answersInThreads, hasList: places.showsList), initial: true
-            ) { _, now in
+            ) { before, now in
+                // What waits is for another thread than what one was writing to.
+                if now.isInFront, !before.isInFront, now.unfolds { stopWriting() }
                 focus.isInFront = now.isInFront
                 focus.unfolds = now.unfolds
                 focus.hasList = now.hasList
@@ -123,6 +138,11 @@ struct InboxPlace: ViewModifier {
             .onChange(of: places.answersInThreads) { _, isBeside in
                 places.putBesideInbox(isBeside ? beside?.thread : nil)
             }
+    }
+
+    private func stopWriting() {
+        UIApplication.shared.sendAction(
+            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private var beside: Beside? {
@@ -219,7 +239,7 @@ private struct InboxKeys: ViewModifier {
 }
 
 /// The way back to the thread that sent the person here.
-private struct BackToOrigin: View {
+struct BackToOrigin: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let thread: ThreadReference

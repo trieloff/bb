@@ -147,11 +147,15 @@ struct TalkBarLayer: View {
 
     var body: some View {
         if shell.phase != .ready || shell.composer.state == nil {
-            TalkBar(shell: shell)
-                .frame(maxWidth: 560)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 12)
+            TalkBar(shell: shell).atBottom
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
+    }
+}
+
+extension TalkBar {
+    /// Below what has no message box.
+    var atBottom: some View {
+        frame(maxWidth: 560).padding(.horizontal, 16).padding(.bottom, 12)
     }
 }

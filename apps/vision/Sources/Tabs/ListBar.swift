@@ -60,6 +60,10 @@ struct ListControls: ViewModifier {
             #else
                 if places.hasTabsInList {
                     ToolbarItem(placement: .topBarLeading) { ListToggle() }
+                    // The tabs leave no room for it over the list.
+                    if tab == .inbox, let origin = places.origin {
+                        ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) { PersonMenu(shell: shell) }
                     .runningDownSide()

@@ -14,7 +14,8 @@ extension SmokeTests {
         expectThread("Fix the flaky checkout test", "It doesn't open")
     }
 
-    func testEachTabKeepsItsThread() throws {
+    /// The tabs choose what's in the list, not what's beside it.
+    func testKeepsTheThreadFromTabToTab() throws {
         #if os(iOS)
             try XCTSkipIf(
                 UIDevice.current.userInterfaceIdiom != .pad, "A phone's thread covers the tabs")
@@ -24,11 +25,13 @@ extension SmokeTests {
         try begin()
         listed("Fix the flaky checkout test").tap()
         expectThread("Fix the flaky checkout test", "It doesn't open")
-        choose(tab: "Coordinators")
-        expect(app.staticTexts["No thread open"].firstMatch, "Another tab has the thread, too")
-        choose(tab: "Search")
-        expectThread("Fix the flaky checkout test", "The tab forgot its thread")
-        expect(messageBox, "The thread comes back without its page")
+        expect(messageBox, "It has no message box")
+        for tab in ["Coordinators", "Active", "Search"] {
+            choose(tab: tab)
+            expectThread("Fix the flaky checkout test", "“\(tab)” puts it away")
+            expect(conversation, "“\(tab)” shows it without its messages")
+            XCTAssertTrue(until { messageBox.isHittable }, "“\(tab)” shows it without its box")
+        }
     }
 
     #if os(iOS)

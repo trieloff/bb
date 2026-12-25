@@ -22,6 +22,35 @@ struct AppPlacesFrameTests {
         #expect(places.wanted == thread("a").path)
     }
 
+    @Test func keepsTheThreadBesideTheListFromTabToTab() {
+        let places = AppPlaces(tab: .active)
+        places.isStacked = false
+        places.answersInThreads = true
+        places.open(thread("a"))
+        places.follow(thread("b"))
+        places.choose(.coordinators)
+        #expect(places.path(in: .coordinators) == [thread("a"), thread("b")])
+        #expect(places.holder == .thread(.coordinators, thread("b")) && places.wanted == thread("b").path)
+        places.open(thread("c"))
+        places.askForSearch()
+        #expect(places.thread == thread("c"))
+
+        // The Inbox shows what waits, and leaves the others as they were.
+        places.putBesideInbox(thread("x"))
+        places.choose(.inbox)
+        #expect(places.thread == thread("x"))
+        places.choose(.active)
+        #expect(places.path(in: .active) == [thread("c")])
+
+        places.leave()
+        places.choose(.coordinators)
+        #expect(places.thread == nil, "One that was closed comes back")
+        // With none open before, what was in the Inbox stays.
+        places.choose(.inbox)
+        places.choose(.active)
+        #expect(places.thread == thread("x"))
+    }
+
     @Test func aSheetLeavesTheThreadWhereItWas() {
         let places = AppPlaces(tab: .active)
         places.open(thread("a"))
@@ -81,7 +110,7 @@ struct AppPlacesFrameTests {
         #expect(places.path(in: .inbox) == [thread("a")], "It goes back to the one beside the list")
         places.choose(.active)
         places.putBesideInbox(thread("c"))
-        #expect(places.thread == nil, "It shows in another tab")
+        #expect(places.thread == thread("a"), "It shows in another tab")
         places.choose(.inbox)
         #expect(places.thread == thread("c"))
     }

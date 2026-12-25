@@ -17,10 +17,13 @@ who of them has the window's one web page.
 
 - **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
   has the threads that work, have news or are pinned, Coordinators the
-  coordinators with their threads, and Search all of them. Each tab remembers the
-  thread open in it. Choose a tab again to go back to its list. On an iPad the tabs
-  are over the list, as they choose what's in it. Hide the list and they go with it;
-  the button that brings it back then counts what waits.
+  coordinators with their threads, and Search all of them. On a phone each tab
+  remembers the thread open in it, and choosing it again goes back to its list.
+  Where the thread is beside the list, it stays when you go to another tab, with
+  what you were writing. Only the Inbox shows the thread of what waits instead, and
+  you find yours again after it. On an iPad the tabs are over the list, as they
+  choose what's in it. Hide the list and they go with it; the button that brings it
+  back then counts what waits.
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and

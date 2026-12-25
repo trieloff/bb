@@ -17,7 +17,7 @@ struct FindingsList: View {
     @State private var prompt: ThreadPrompt?
     /// The sections that show all they have.
     @State private var whole: Set<FindingKind> = []
-    @State private var opened: Finding.ID?
+    @State private var opened: (finding: Finding.ID, thread: String)?
 
     /// How many a section begins with.
     private static let few = 3
@@ -116,7 +116,9 @@ struct FindingsList: View {
 
     private var selection: Binding<Finding.ID?> {
         Binding {
-            places.isStacked || places.threads[.search] == nil ? nil : opened
+            // Another list may have opened another thread since.
+            let isThere = places.path(in: .search).first?.threadID == opened?.thread
+            return places.isStacked || !isThere ? nil : opened?.finding
         } set: { id in
             guard let id,
                 let finding = searcher.parts.values.lazy.compactMap({ part in
@@ -155,7 +157,7 @@ struct FindingsList: View {
     ) -> ThreadReference? {
         guard let profileID = model.activeProfileID else { return nil }
         let thread = ThreadReference(profileID: profileID, threadID: id, projectID: projectID)
-        opened = finding.id
+        opened = (finding.id, id)
         if let message { shell.conversation.find(message, in: id) }
         places.open(thread)
         return thread

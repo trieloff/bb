@@ -47,13 +47,14 @@ final class AppPlaces {
 
     var tab: AppTab {
         didSet {
-            if tab != oldValue { tabSince = .now }
+            if tab != oldValue { keepThread(from: oldValue) }
             settle()
         }
     }
-    /// When the person got to this tab.
-    @ObservationIgnored private(set) var tabSince = ContinuousClock.now
-    /// The thread open in each tab; none while its list shows.
+    /// The last one that's not the Inbox.
+    @ObservationIgnored private var lastList: AppTab?
+    /// The thread open in each tab; none while its list shows. Beside a list there's
+    /// room for one, which stays while the person goes from list to list.
     var threads: [AppTab: ThreadReference] = [:] {
         didSet {
             trails = trails.filter { threads[$0.key] != nil }
@@ -193,6 +194,18 @@ final class AppPlaces {
         guard path(in: .inbox) != (thread.map { [$0] } ?? []) else { return }
         trails[.inbox] = nil
         threads[.inbox] = thread
+    }
+
+    /// Has the thread beside one list stay beside the next. The Inbox has threads of
+    /// its own, and gives way to the one before when the person is done there.
+    private func keepThread(from old: AppTab) {
+        if old != .inbox { lastList = old }
+        guard !isStacked, tab != .inbox else { return }
+        let source = lastList.flatMap { threads[$0] == nil ? nil : $0 } ?? old
+        guard source != tab, threads[source] != nil || source != .inbox else { return }
+        let trail = trails[source]
+        threads[tab] = threads[source]
+        trails[tab] = trail
     }
 
     /// Goes on to what a thread links to, with a way back to it.
