@@ -29,6 +29,7 @@ struct ThreadWindow: View {
                     description: Text("Close this window, or add the server again."))
             }
         }
+        .modifier(TalkStage(shell: shell))
         .environment(places)
         .readsBarDirection()
         .preferredColorScheme(shell?.theme)

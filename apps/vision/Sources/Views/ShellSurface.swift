@@ -26,23 +26,33 @@ struct PageParking: UIViewRepresentable {
     }
 
     func updateUIView(_ view: ParkingView, context: Context) {
-        shell.parking = view
         view.shell = shell
     }
 }
 
 /// Has the page from the beginning, so that it loads at about its size.
 final class ParkingView: UIView {
-    weak var shell: WebShell? { didSet { takeIn() } }
+    weak var shell: WebShell? {
+        didSet {
+            guard shell !== oldValue else { return }
+            oldValue?.parkings.remove(self)
+            shell?.parkings.add(self)
+            takeIn()
+        }
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        takeIn()
+        if window != nil {
+            takeIn()
+        } else if let shell, shell.webView.superview === self {
+            shell.park()
+        }
     }
 
     private func takeIn() {
-        guard let window, let shell, shell.webView.superview == nil else { return }
-        shell.webView.frame.size = window.bounds.size
+        guard let window, let shell, shell.webView.window == nil else { return }
+        if shell.webView.superview == nil { shell.webView.frame.size = window.bounds.size }
         shell.park()
     }
 }
@@ -71,6 +81,7 @@ struct ShellSurface: View {
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
+            TalkBarLayer(shell: shell).zIndex(3)
             status
         }
         .background { ThreadDecisionPlace(shell: shell) }

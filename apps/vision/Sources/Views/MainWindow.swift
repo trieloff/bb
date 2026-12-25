@@ -20,6 +20,7 @@ struct MainWindow: View {
                 AppTabs(shell: shell).id(ObjectIdentifier(shell))
             }
         }
+        .modifier(TalkStage(shell: shell))
         .environment(places)
         #if os(iOS)
             .preferredColorScheme(shell?.theme)

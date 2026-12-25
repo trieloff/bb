@@ -43,6 +43,7 @@ import {
 } from "./stand-in-rehearsal.mjs";
 import { previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
+import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
 import {
   aboutThread,
   archivedThreads,
@@ -89,6 +90,7 @@ function restoreAll() {
   restoreThreads();
   setWaiting();
   restoreSearch();
+  setTalk(false);
 }
 
 const commands = [
@@ -222,7 +224,7 @@ function forward(request, response, change) {
         const isOld = takeOldPage();
         response.end(
           (isOld ? page.replace("<head>", `<head>${forgetfulPage}`) : page) +
-            voicePlugin +
+            (talkPlugin() ?? voicePlugin) +
             homeSection,
         );
       } else result.pipe(response);
@@ -254,10 +256,10 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, crowded, waiting, ...order } = JSON.parse(
-        await read(request),
-      );
+      const { pending, leftOut, crowded, waiting, talks, ...order } =
+        JSON.parse(await read(request));
       restoreAll();
+      setTalk(talks);
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
       for (const [id, names] of Object.entries(pending)) {
@@ -302,6 +304,13 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  const queue = /^\/stand-in\/queue\/(\w+)$/.exec(request.url);
+  if (queue && request.method === "POST") {
+    return async () => {
+      const decide = queueAnswer(queue[1]);
+      answer(response, decide(JSON.parse(await read(request))));
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -320,7 +329,10 @@ async function respond(request, response) {
   const [path] = request.url.split("?");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
   const usual = rpc && callOf(rpc[1], rpc[2]);
-  const call = rpc?.[1] === "decisions" ? answerOf(rpc[2], usual) : usual;
+  const call =
+    rpc?.[1] === "decisions"
+      ? (queueAnswer(rpc[2]) ?? answerOf(rpc[2], usual))
+      : usual;
   if (isApp && call) {
     const body = await read(request);
     answer(response, {

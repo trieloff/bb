@@ -45,11 +45,13 @@ const SIMULATORS = {
     model: "iPhone Duo",
     platform: IOS,
     differs: [
+      "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAnswersInOnesOwnWords",
       "SmokeTests/testFindsAThreadByItsName",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
+      "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testShowsPageMenusAsSystemMenus",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
@@ -62,6 +64,7 @@ const SIMULATORS = {
     model: "iPad Pro 11-inch (M5)",
     platform: IOS,
     differs: [
+      "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testActsOnSeveralThreads",
       "SmokeTests/testAsksBeforeItMerges",
       "SmokeTests/testAnswersCardAfterCard",
@@ -76,6 +79,7 @@ const SIMULATORS = {
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
       "SmokeTests/testKeepsTheBoxFromThreadToThread",
+      "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
@@ -145,7 +149,7 @@ function stop(child) {
   try {
     process.kill(-child.pid, "SIGTERM");
   } catch (error) {
-    if (error.code !== "ESRCH") throw error;
+    if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
   }
 }
 

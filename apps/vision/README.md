@@ -172,6 +172,13 @@ And with any server:
 
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
+- **Talking with bb**, through the Audio plugin: a bar above the tabs or the message box
+  shows who speaks and what was said last. A tap opens all of it, with the card
+  the talk is about, the text of both sides, time and price. The microphone turns
+  off with a tap, and holding it hangs up. What the voice answered can be taken
+  back for a few seconds. It never takes keys and passwords: the card opens the
+  form for them. With a version of the plugin that keeps the call to itself, its
+  button does all of it; see [below](#talking-with-bb).
 - Voice input, sharing, downloads and pairing codes from the clipboard use the
   system's own.
 
@@ -269,6 +276,22 @@ const remove = toolbar?.set("voice", {
   often as you like.
 
 The handshake lists `toolbar` among the app's `capabilities`.
+
+## Talking with bb
+
+The Audio plugin can hand its call over to an app; its `docs/native-app.md`
+describes how. The page keeps the microphone, the sound and the connection, so
+the talk goes on whatever the app shows.
+
+- `Resources/talk.js` is `bb.native.voice`, which the plugin looks for. It tells
+  the app about the call, sending only those lines that changed, and passes
+  commands on.
+- `Sources/Talk/PageTalk.swift` is the app's half, `shell.talk`.
+- `TalkBar` is the small bar. `TalkPlace` has it above the tabs, and `ComposerArea`
+  above the message box. It's empty while there's nothing to show.
+- `TalkStage` puts the full view, `TalkView`, where the device has room for it.
+- What's on the card comes from the Decisions plugin's queue, as in the inbox. An
+  answer given there is sent as from the inbox, and the voice is told.
 
 ## Building
 

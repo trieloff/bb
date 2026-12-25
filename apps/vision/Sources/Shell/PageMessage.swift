@@ -18,6 +18,9 @@ enum PageMessage: Equatable {
     case theme(ColorScheme?)
     /// What the Decisions plugin shows of the thread's card changed.
     case card
+    /// The voice conversation; nil without a plugin that hands it over.
+    case talk(TalkReport?)
+    case talkLevels(PageTalk.Levels)
 
     init?(json: String) {
         guard
@@ -29,6 +32,15 @@ enum PageMessage: Equatable {
             self = .sidebar
         case "card":
             self = .card
+        case "talk":
+            let report = Self.decode(TalkReport.self, message["talk"])
+            // A call the app can't read still runs.
+            guard report != nil || message["talk"] is NSNull else { return nil }
+            self = .talk(report)
+        case "talkLevels":
+            guard let input = message["input"] as? Double, let output = message["output"] as? Double
+            else { return nil }
+            self = .talkLevels(.init(input: input, output: output))
         case "items":
             guard let items = Self.decode([PageToolbar.Item].self, message["items"]) else {
                 return nil

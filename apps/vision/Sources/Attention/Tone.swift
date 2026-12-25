@@ -82,6 +82,16 @@ extension Shade {
         Color(hex: 0x59636E), dark: Color(hex: 0x9AA4AF), glass: Color(hex: 0xD5DAE0))
 }
 
+/// Talking with bb, which is dark everywhere.
+extension Shade {
+    static let talkGround = Shade(Color(hex: 0x0C0B17), dark: Color(hex: 0x0C0B17), glass: .black.opacity(0.5))
+    static let talkBar = Shade(Color(hex: 0x17152B))
+    /// Around it all while bb speaks, and its words.
+    static let talkRing = Shade(Color(hex: 0x8886FF))
+    static let talkWords = Shade(Color(hex: 0xDAD9FF))
+    static let hangUp = Shade(Color(hex: 0xD93025))
+}
+
 /// How loud a card is. A sign and words always say the same, so that it also
 /// works where there is no colour.
 enum Tone: Sendable {

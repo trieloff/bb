@@ -20,6 +20,7 @@ struct PageSheet: ViewModifier {
                     PageControls(shell: shell)
                 }
             }
+            .modifier(TalkStage(shell: shell, isInSheet: true))
             .onAppear { places.sheetDidOpen() }
             .presentationSizing(.page)
             #if os(visionOS)

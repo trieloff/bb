@@ -20,6 +20,7 @@ struct ThreadWindow: View {
                     description: Text("Close this window, or add the server again."))
             }
         }
+        .modifier(TalkStage(shell: shell))
         .environment(places)
         .frame(minWidth: 520, minHeight: 480)
         .onChange(of: model.profile(reference?.profileID), initial: true) { _, profile in

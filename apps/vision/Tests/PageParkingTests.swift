@@ -33,6 +33,31 @@ struct PageParkingTests {
         window.isHidden = true
     }
 
+    /// What covers a window has a place, too, and may take the first one out of it.
+    @Test(arguments: [true, false])
+    func goesOnToAPlaceThatIsInAWindow(leavesTheFirst: Bool) throws {
+        let (window, shell) = try pageInAWindow()
+        let (own, covering) = (ParkingView(), ParkingView())
+        own.shell = shell
+        covering.shell = shell
+        window.isHidden = false
+        window.addSubview(own)
+        #expect(shell.webView.superview === own)
+
+        window.addSubview(covering)
+        if leavesTheFirst {
+            own.removeFromSuperview()
+            #expect(shell.webView.superview === covering)
+            window.addSubview(own)
+        } else {
+            shell.webView.removeFromSuperview()
+            covering.addSubview(shell.webView)
+        }
+        covering.removeFromSuperview()
+        #expect(shell.webView.superview === own)
+        window.isHidden = true
+    }
+
     /// The page tells where its message box is while its own size is still on the
     /// way, such as when it goes from a thread to the settings.
     @Test func keepsItsHeightWhateverThePageSaysOfTheBox() async throws {
