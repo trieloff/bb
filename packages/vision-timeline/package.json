@@ -23,6 +23,7 @@
     "@bb/client-core": "workspace:*",
     "@bb/core-ui": "workspace:*",
     "@bb/domain": "workspace:*",
+    "@bb/fuzzy-match": "workspace:*",
     "@bb/server-contract": "workspace:*",
     "@bb/thread-view": "workspace:*",
     "bb-plugin-inline-vis": "workspace:*"

@@ -832,8 +832,21 @@ export function createTimeline(): Timeline {
   return new Timeline();
 }
 export { pageDocument, pageTheme, pageTokens } from "./pages.js";
+export { describePlaces } from "./places.js";
+export {
+  createBody,
+  describeHistory,
+  describeOptions,
+  mergeUnsent,
+  sendBody,
+} from "./prompt.js";
 export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
 export { describeStep } from "./step.js";
+export {
+  learnThreads,
+  suggestCommands,
+  suggestMentions,
+} from "./suggestions.js";
 export { describeThreadWork } from "./work.js";
 export type { Timeline };
