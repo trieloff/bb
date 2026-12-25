@@ -211,6 +211,10 @@ extension SmokeTests {
         XCTAssertTrue(until { ends.count == 2 }, "It's still there")
 
         let line = app.buttons["put-off"].firstMatch
+        #if os(visionOS)
+            // It's below the pile, where the list leaves it out until it's in view.
+            any("pile").swipeUp()
+        #endif
         XCTAssertTrue(
             until(within: 20) { line.exists && line.label.contains("2 for later") },
             "It doesn't say what's for later")

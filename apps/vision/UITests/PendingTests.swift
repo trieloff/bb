@@ -181,7 +181,10 @@ extension SmokeTests {
         send.press(forDuration: 1)
         let way = app.collectionViews.buttons[other].firstMatch
         expect(way, "The other way isn't offered", within: 5)
-        XCTAssertEqual(message, "Use the smaller index", "Letting go sent it")
+        #if os(iOS)
+            // On Vision Pro nothing but the menu can be read while it's open.
+            XCTAssertEqual(message, "Use the smaller index", "Letting go sent it")
+        #endif
         way.tap()
         XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
         let sent = #""sent":"Use the smaller index","mode":"\#(other == "Queue" ? "queue" : "steer")-if-active""#

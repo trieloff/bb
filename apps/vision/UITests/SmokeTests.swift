@@ -302,10 +302,8 @@ final class SmokeTests: XCTestCase {
         let title = "Make the cart remember coupons"
         choose("Coordinator", for: title)
         choose(tab: "Coordinators")
-        // With nothing to do it's among the calm ones, which are folded.
-        let more = app.buttons.matching(NSPredicate(format: "label ENDSWITH ' more'")).firstMatch
-        expect(more, "The calm ones can't be unfolded")
-        more.tap()
+        // It has news, so it isn't among the calm ones, which are folded.
+        expect(thread(title), "It isn't a coordinator")
         choose("Coordinator", for: title)
         XCTAssertTrue(thread(title).goes(), "It's still a coordinator")
     }
@@ -580,7 +578,12 @@ final class SmokeTests: XCTestCase {
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "The page for a new thread has no message box")
-        XCTAssertFalse(threadActions.exists)
+        #if os(iOS)
+            XCTAssertFalse(threadActions.exists)
+        #else
+            // The thread before it stays, behind the sheet, with its own buttons.
+            expect(app.buttons["All projects"].firstMatch, "It isn't a new thread")
+        #endif
     }
 
     #if os(iOS)
