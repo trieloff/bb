@@ -47,6 +47,9 @@ private struct SendLaterSheet: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .safeAreaInset(edge: .bottom) { send(times) }
+            // Nothing here is typed, and the box's keyboard may still be on its way
+            // out. The stack doesn't pass it on from outside.
+            .ignoresSafeArea(.keyboard)
             .navigationTitle("Send later")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -62,8 +65,6 @@ private struct SendLaterSheet: View {
         #else
             .presentationDetents(height > 0 ? [.height(height + Self.bars)] : [.large])
             .presentationBackground(Shade.ground)
-            // Nothing here is typed, and the box's keyboard may still be on its way out.
-            .ignoresSafeArea(.keyboard)
         #endif
         .task {
             // The times go by while this is open.

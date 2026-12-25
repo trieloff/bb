@@ -52,7 +52,7 @@ struct SendTime: Equatable, Identifiable {
 
     /// When that is, as the button that sends says it.
     static func words(for date: Date, from now: Date, in calendar: Calendar = .current) -> String {
-        let time = date.formatted(date: .omitted, time: .shortened)
+        let time = date.formatted(.dateTime.hour().minute())
         if calendar.isDate(date, inSameDayAs: now) { return "at \(time)" }
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
             calendar.isDate(date, inSameDayAs: tomorrow)

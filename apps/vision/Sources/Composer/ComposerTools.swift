@@ -145,16 +145,13 @@ struct ModelButton: View {
             .filter { $0.kind != .context }
     }
 
-    /// The model gives way where there's little room, and the effort after it stays.
+    /// Where there's little room, the effort goes before the model is cut short.
     private func names(in label: String) -> some View {
-        let effort = label.range(of: ", ", options: .backwards)
-        return HStack(spacing: 0) {
-            Text(label[..<(effort?.lowerBound ?? label.endIndex)])
-                .lineLimit(1).truncationMode(.tail)
-                .allowsTightening(true).minimumScaleFactor(0.8)
-            if let effort {
-                Text(label[effort.lowerBound...]).lineLimit(1).fixedSize()
-            }
+        let model = label.range(of: ", ", options: .backwards).map { label[..<$0.lowerBound] }
+        return ViewThatFits(in: .horizontal) {
+            Text(label).lineLimit(1)
+            Text(model ?? label[...])
+                .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.8)
         }
     }
 
