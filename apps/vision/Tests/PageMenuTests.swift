@@ -136,7 +136,13 @@ struct PageMenuTests {
               w.remove();
             });
           }
-          document.addEventListener("pointerdown", function () { outside++; closeMenus(); });
+          // As bb's popovers do, a list only goes with the click, and a menu at once.
+          document.addEventListener("pointerdown", function () {
+            outside++;
+            if (document.querySelector("[role=dialog] [cmdk-root]"))
+              document.addEventListener("click", closeMenus, { once: true });
+            else closeMenus();
+          });
           // A sheet as bb draws one on a phone: kept once made, filled a moment
           // after it first opens, and closed by its backdrop.
           function openSheet(html) {
@@ -298,6 +304,15 @@ struct PageMenuTests {
         #expect(try await run("return clicks.join()") as? String == "shipping")
         try await wait { inbox.messages.last == .close(token: token) }
         #expect(try await run("return outside") as? Int == 0)
+    }
+
+    @Test func leavesNothingOfThePagesBehindOnceAListIsLeft() async throws {
+        try await run("openPicker(['shop', 'shipping', 'docs'])")
+        try await wait { !inbox.messages.isEmpty }
+        guard case .open(let token, _, _) = inbox.messages[0] else { throw TimedOut() }
+        try await run("return await __bbVisionMenus.dismiss(token)", ["token": token])
+        let lists = "return document.querySelectorAll('[role=dialog]').length"
+        #expect(try await run(lists) as? Int == 0, "The page still shows its own")
     }
 
     @Test func hasTheAppListTheModels() async throws {

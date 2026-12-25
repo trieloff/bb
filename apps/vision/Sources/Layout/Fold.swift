@@ -43,6 +43,15 @@ struct Fold: Equatable, Sendable {
         return nil
     }
 
+    /// Whether an iPad stands in for an iPhone Duo, whose tabs aren't in its list.
+    static var isPretended: Bool {
+        #if DEBUG
+            UserDefaults.standard.double(forKey: "pretendFold") > 0
+        #else
+            false
+        #endif
+    }
+
     #if os(iOS) && DEBUG
         /// A fold across the window at the height `-pretendFold` names. No
         /// script or test can close a simulated iPhone Duo halfway.

@@ -27,6 +27,7 @@ function installMenus() {
   var LOADING = "[" + PLACEHOLDER + "], [role=status][aria-label^=Loading]";
   var LOGO = "[data-provider-logo]";
   var FURTHER = "[aria-haspopup=menu]";
+  var EXPANDED = "[aria-expanded=true]";
   var SLIDER = "input[type=range]";
   var BACK = '[aria-label="Back to models"], [aria-label="Exit handoff"]';
   var LOGO_SIZE = 96;
@@ -243,7 +244,7 @@ function installMenus() {
   };
 
   var furtherOf = function (menu) {
-    if (!menu.querySelector(FURTHER + "[aria-expanded=true]")) return null;
+    if (!menu.querySelector(FURTHER + EXPANDED)) return null;
     return (
       Array.from(document.querySelectorAll(WRAPPER + " > [role=dialog]")).find(
         function (panel) {
@@ -611,23 +612,33 @@ function installMenus() {
     else if (back) back.click();
   };
 
-  var close = function (session) {
-    release(session);
-    if (!isOpen(session.menu)) return Promise.resolve();
-    if (furtherOf(session.menu)) goBack(session.menu);
-    var isSheet = session.menu.matches(SHEET);
-    var outside = isSheet ? session.wrappers[0] : document.body;
-    outside.dispatchEvent(
+  var clickOn = function (element) {
+    element.dispatchEvent(
       new PointerEvent("pointerdown", {
         bubbles: true,
         button: 0,
         pointerType: "mouse",
       }),
     );
-    if (isSheet) outside.click();
-    return wait(150).then(function () {
-      if (isOpen(session.menu)) reveal(session);
-    });
+    element.click();
+  };
+
+  var close = function (session) {
+    release(session);
+    var menu = session.menu;
+    if (!isOpen(menu)) return Promise.resolve();
+    if (furtherOf(menu)) goBack(menu);
+    clickOn(menu.matches(SHEET) ? session.wrappers[0] : document.body);
+    return wait(150)
+      .then(function () {
+        var trigger = triggerOf(menu);
+        if (!isOpen(menu) || !trigger || !trigger.matches(EXPANDED)) return;
+        clickOn(trigger);
+        return wait(150);
+      })
+      .then(function () {
+        if (isOpen(menu)) reveal(session);
+      });
   };
 
   var find = function (session, id) {

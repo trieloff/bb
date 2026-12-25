@@ -34,6 +34,7 @@ struct AppTabs: View {
                 !places.isStacked && UIDevice.current.userInterfaceIdiom != .phone
             places.hasTabsInList =
                 !places.isStacked && UIDevice.current.userInterfaceIdiom == .pad
+                && !Fold.isPretended
         }
         // The badge counts whatever tab shows.
         .task { await model.board.watch() }

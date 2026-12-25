@@ -42,6 +42,8 @@
                 let server = URL(string: address)
             else { return }
             isHurried = !UserDefaults.standard.bool(forKey: "animated")
+            // Of a test that failed.
+            UserDefaults.standard.removeObject(forKey: "pretendFold")
             hurry()
             Task { await follow(server) }
         }
