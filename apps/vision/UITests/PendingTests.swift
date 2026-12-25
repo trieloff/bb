@@ -144,24 +144,17 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
     }
 
-    /// Behind the name of the model.
+    /// In the menu that adds things.
     func testChangesWhatTheAgentMayDo() throws {
         try begin(in: .search)
         startWriting()
-        let model = app.buttons["model"].firstMatch
-        expect(model, "The box doesn't name the model", within: 5)
-        XCTAssertTrue((model.value as? String)?.contains("Edits") == true, "\(model.value ?? "")")
-        model.tap()
-        choose("Permission mode")
+        openSetting("Permission mode", saying: "Edits")
         choose("Full Access")
-        XCTAssertTrue(
-            until { row("Permission mode").label.contains("Full") }, row("Permission mode").label)
-        leavePanel()
-        startWriting()
-        XCTAssertTrue(
-            until { (model.value as? String)?.contains("Full") == true }, "\(model.value ?? "")")
+        XCTAssertTrue(row("Full Access").goes(), "The choices stay")
+        openSetting("Permission mode", saying: "Full")
+        leaveChoices()
 
-        app.buttons["context-window"].firstMatch.tap()
+        openSetting("Memory", saying: "5")
         let full = app.staticTexts.matching(
             NSPredicate(format: "label MATCHES %@", "5\\s?% full")
         ).firstMatch
@@ -179,8 +172,9 @@ extension SmokeTests {
         XCTAssertTrue(until { ["Queue", "Steer now"].contains(send.label) }, "It says \(send.label)")
         let other = send.label == "Queue" ? "Steer now" : "Queue"
         send.press(forDuration: 1)
-        let way = app.collectionViews.buttons[other].firstMatch
+        let way = menuItem(other)
         expect(way, "The other way isn't offered", within: 5)
+        XCTAssertTrue(menuItem("Stop").exists, "With a text there's no way to stop the agent")
         #if os(iOS)
             // On Vision Pro nothing but the menu can be read while it's open.
             XCTAssertEqual(message, "Use the smaller index", "Letting go sent it")
@@ -200,12 +194,11 @@ extension SmokeTests {
             let keyboard = app.keyboards.firstMatch
             expect(keyboard, "There's no keyboard", within: 5)
 
-            app.buttons["model"].firstMatch.tap()
-            expect(row("Permission mode"), "The panel doesn't open", within: 5)
-            leavePanel()
+            openSetting("Model")
+            leaveChoices()
             expect(keyboard, "It's gone after the settings", within: 5)
 
-            app.buttons["context-window"].firstMatch.tap()
+            openSetting("Memory")
             expect(app.buttons["Close"].firstMatch, "The memory doesn't open", within: 5)
             app.buttons["Close"].firstMatch.tap()
             expect(keyboard, "It's gone after the memory", within: 5)
@@ -213,7 +206,8 @@ extension SmokeTests {
             app.buttons["composer-add"].firstMatch.tap()
             let mention = app.buttons["Mention"].firstMatch
             expect(mention, "The menu doesn't open", within: 5)
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            // Beside the menu.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3)).tap()
             XCTAssertTrue(mention.goes(), "The menu stays")
             expect(keyboard, "It's gone after the menu", within: 5)
 
@@ -253,9 +247,26 @@ extension SmokeTests {
         row(start).tap()
     }
 
-    private func leavePanel() {
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(row("Permission mode").goes(), "The panel stays open")
+    private func leaveChoices() {
+        let close = app.buttons["leave-choices"].firstMatch
+        expect(close, "The choices don't show up", within: 5)
+        close.rest()
+        close.tap()
+        XCTAssertTrue(close.goes(), "The choices stay")
+    }
+
+    /// In the menu of the plus button, which says what is chosen.
+    private func openSetting(_ name: String, saying choice: String = "") {
+        let add = app.buttons["composer-add"].firstMatch
+        XCTAssertTrue(until { add.isHittable }, "Something lies over the box")
+        add.tap()
+        let item = app.collectionViews.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH %@", name)
+        ).firstMatch
+        expect(item, "The menu has no “\(name)”", within: 5)
+        XCTAssertTrue(choice.isEmpty || item.label.contains(choice), item.label)
+        item.rest()
+        item.tap()
     }
 
     func testPicksAProject() throws {
@@ -289,9 +300,7 @@ extension SmokeTests {
     func testPicksAModel() throws {
         try begin(in: .search)
         startWriting()
-        let model = app.buttons["model"].firstMatch
-        expect(model, "The box doesn't name the model", within: 5)
-        model.tap()
+        openSetting("Model")
         choose("Reasoning")
         expect(app.staticTexts["Reasoning"].firstMatch, "The levels don't show up", within: 5)
         choose("Low")

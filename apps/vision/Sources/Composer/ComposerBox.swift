@@ -60,10 +60,9 @@ struct ComposerArea: View {
     }
 }
 
-/// The app's own message box. At rest it's a single line. Writing opens it up, as
-/// does what's already written or added, to show all there is to choose.
+/// The app's own message box: one row, whether someone writes or not. It only grows
+/// with the lines, and with what goes along above them.
 struct ComposerBox: View {
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
     let state: PageComposer.State
 
@@ -72,24 +71,12 @@ struct ComposerBox: View {
     var body: some View {
         content
             .fixedSize(horizontal: false, vertical: true)
-            .opacity(state.voice == nil ? 1 : 0)
-            .accessibilityHidden(state.voice != nil)
-            .overlay {
-                if let voice = state.voice { RecordingBar(composer: composer, voice: voice) }
-            }
             .floats(in: .rect(cornerRadius: BoxSize.radius))
-            .animation(reducesMotion ? nil : .snappy(duration: 0.2), value: isOpen)
             .onDrop(of: [.image, .movie, .pdf, .fileURL], isTargeted: nil) { providers in
                 composer.attach(providers)
                 return true
             }
             .disabled(state.isDisabled || state.isAway)
-    }
-
-    private var isOpen: Bool {
-        composer.isEditing || composer.hasMessage || state.attachmentCount > 0
-            || !composer.incoming.isEmpty || composer.problem != nil
-            || composer.footer?.isNew == true
     }
 
     private var content: some View {
@@ -102,42 +89,28 @@ struct ComposerBox: View {
             if !state.attachments.isEmpty || !composer.incoming.isEmpty {
                 AttachmentStrip(composer: composer, attachments: state.attachments)
             }
-            HStack(alignment: .bottom, spacing: 0) {
-                if !isOpen { PlusButton(shell: shell) }
-                ComposerText(
-                    composer: composer, draft: composer.draft,
-                    focusRequest: composer.focusRequest, insertion: composer.insertion,
-                    placeholder: placeholder,
-                    isEditable: !state.isLocked, isCollapsed: !isOpen,
-                    maximumHeight: max(60, min(280, composer.room * 0.36))
-                )
-                .padding(.leading, isOpen ? 16 : hasPlus ? 2 : 16)
-                .padding(.trailing, isOpen ? 16 : 0)
-                .padding(.vertical, isOpen ? 0 : (BoxSize.target - 44) / 2)
-                if !isOpen {
-                    VoiceButton(composer: composer, state: state)
-                    if state.submit.kind == .stop { SendButton(composer: composer, state: state) }
-                }
-            }
-            .padding(.top, isOpen ? 2 : 3)
-            .padding(.bottom, isOpen ? 0 : 3)
-            .padding(.horizontal, isOpen ? 0 : 3)
-            if let error = composer.problem ?? state.error, isOpen {
+            if let error = composer.problem ?? state.error {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Shade.alarming)
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 4)
+                    .padding(.top, 12)
             }
-            if isOpen {
-                ComposerTools(shell: shell, state: state)
-                    .padding(.horizontal, 3)
-                    .padding(.bottom, 3)
+            HStack(alignment: .bottom, spacing: 0) {
+                PlusButton(shell: shell)
+                ComposerText(
+                    composer: composer, draft: composer.draft,
+                    focusRequest: composer.focusRequest, insertion: composer.insertion,
+                    placeholder: placeholder, isEditable: !state.isLocked,
+                    maximumHeight: composer.room * 0.36
+                )
+                .padding(.horizontal, 2)
+                .padding(.vertical, (BoxSize.target - 44) / 2)
+                SendButton(shell: shell, state: state)
             }
+            .padding(3)
         }
     }
-
-    private var hasPlus: Bool { composer.controls.contains { $0.kind == .add } }
 
     /// Whom the message goes to. The page only says more than that where something
     /// is special, as while a thread is being set up.
@@ -298,11 +271,7 @@ struct ControlIcon: View {
     }
 
     private var symbol: String? {
-        switch control.kind {
-        case .add: "plus"
-        case .voice: "microphone"
-        default: control.symbol
-        }
+        control.kind == .add ? "plus" : control.symbol
     }
 }
 

@@ -414,53 +414,6 @@ struct PageMenuTests {
         }
     }
 
-    @Test func choosesWhatIsBesideAMenuInTheSamePlace() async throws {
-        func menu(_ title: String, isList: Bool) throws -> PageMenu {
-            let json = """
-                {"title": "\(title)", "isList": \(isList), "isFurther": false, "sections": [{"items": [
-                  {"id": "i", "title": "One", "disabled": false, "destructive": false,
-                   "submenu": false, "isSwitch": false}]}]}
-                """
-            return try JSONDecoder().decode(PageMenu.self, from: Data(json.utf8))
-        }
-        let mode = try JSONDecoder().decode(
-            PageComposer.Control.self,
-            from: Data(
-                """
-                {"id": "c", "kind": "other", "title": "Permission mode", "label": "Edits",
-                 "isOn": false, "isDisabled": false, "isMenu": true, "opensPanel": false}
-                """.utf8))
-        var calls: [String] = []
-        var shown: PageChoices?
-        let presenter = PageMenuPresenter(webView: webView) { function, _ in
-            calls.append(function)
-            return nil
-        }
-        presenter.onChoices = { shown = $0 }
-        presenter.expect(
-            from: .init(
-                frame: .zero,
-                companion: .init(
-                    controls: { [mode] }, open: { calls.append("open \($0.id)") },
-                    reopen: { calls.append("reopen") })))
-        presenter.receive(.open(token: 1, anchor: .zero, menu: try menu("Model", isList: true)), scale: 1)
-        let choices = try #require(shown)
-        #expect(choices.title == "Model" && !choices.isFurther)
-
-        choices.open(mode)
-        try await wait { calls == ["dismiss", "open c"] }
-        presenter.receive(.open(token: 2, anchor: .zero, menu: try menu("Mode", isList: false)), scale: 1)
-        #expect(shown === choices && choices.isFurther && choices.title == "Permission mode")
-
-        // What the page closes by itself leads back to where it began.
-        choices.choose(choices.menu.sections[0].items[0])
-        try await wait { calls.last == "reopen" }
-        #expect(!choices.isFurther && choices.title == "Model")
-        presenter.receive(.open(token: 3, anchor: .zero, menu: try menu("Model", isList: true)), scale: 1)
-        presenter.receive(.close(token: 3), scale: 1)
-        #expect(shown == nil)
-    }
-
     @Test func opensASubmenuTheParentDoesNotContain() async throws {
         let (token, _, menu) = try await open(
             """

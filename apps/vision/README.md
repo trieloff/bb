@@ -82,17 +82,18 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   thread. Your own you can also edit and send again. Each is only there where the
   server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
-  dictation and paste. It's one line until you write. The page's box is still
-  there underneath and keeps the draft, so mentions, commands, attachments, the
-  model and voice input work as on the web. What `@` and `/` find is in a list
-  beside the box, with the letters you typed marked. Quotes and pictures are above
-  the text, each with a button that takes it out. With a real keyboard, Return
-  sends, Shift-Return starts a line, Command-Return steers and bb's shortcuts
-  work.
+  dictation and paste. It's one row, also while you write, and grows by a few lines
+  before it scrolls. The page's box is still there underneath and keeps the draft,
+  so mentions, commands and attachments work as on the web. What `@` and `/` find
+  is in a list beside the box, with the letters you typed marked. Quotes and
+  pictures are above the text, each with a button that takes it out. With a real
+  keyboard, Return sends, Shift-Return starts a line, Command-Return steers and
+  bb's shortcuts work.
 - **How a message goes out**: the arrow sends it the usual way. Hold it for the
   others: while the agent works, a message can steer it or wait in the queue.
   "Send later…" offers tonight, tomorrow, Monday and any time, where bb's plugin
-  for it is on.
+  for it is on. With nothing written, the button stops the agent, and with a
+  message Stop is in the menu.
 - **The keyboard** stays after sending, and comes back once a menu or panel opened
   from the box is gone.
 - **Videos** and screen recordings larger than the 35 MB bb takes are made smaller
@@ -123,10 +124,9 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   thread open from there in the page's right panel. On an iPhone the details are
   a sheet, on an iPad a sidebar, and on Apple Vision Pro a column beside the thread.
   Beside it they stay open or closed as you left them.
-- **Model, effort and permissions**: one button names the model, and opens a panel
-  for all three.
-- **Memory**: the ring tells how full the agent's context is, and opens to tell what
-  of, what it cost and to compact it.
+- **Model, permissions and memory** are in the menu of the plus button, each with
+  what's chosen now. Memory tells how full the agent's context is, what of, what it
+  cost, and compacts it.
 - **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
   delete it or which folder a new project is in, the app asks with an alert or a
   sheet.
@@ -201,7 +201,7 @@ And with any server:
   back for a few seconds. It never takes keys and passwords: the card opens the
   form for them. With a version of the plugin that keeps the call to itself, its
   button does all of it; see [below](#talking-with-bb).
-- Voice input, sharing, downloads and pairing codes from the clipboard use the
+- Sharing, downloads and pairing codes from the clipboard use the
   system's own.
 
 Push notifications aren't supported: bb sends them to its official app only.

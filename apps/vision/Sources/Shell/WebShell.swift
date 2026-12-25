@@ -264,12 +264,6 @@ final class WebShell: NSObject {
         takesInbox && composer.state != nil
     }
 
-    /// Has the person choose what the page has beside its models, of which there
-    /// are none to choose from.
-    func showSettings(from opener: PageMenuPresenter.Opener) {
-        menus.show(titled: "Model and permissions", for: opener)
-    }
-
     /// The person closed the page's choices.
     func leaveChoices() {
         choices?.dismiss()
@@ -656,7 +650,6 @@ final class WebShell: NSObject {
                 case .start:
                     try await voice.start { [weak self] level in
                         self?.send(["type": "voice-level", "level": level])
-                        self?.composer.hear(level)
                     }
                     respond(id)
                 case .stop:

@@ -2,14 +2,14 @@ import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What the plus button opens: the device's own pictures and files, and what the
-/// page has in the same menu, such as planning first.
+/// What the plus button opens: the device's own pictures and files, what the page
+/// has in the same menu, such as planning first, and who answers and how.
 @MainActor
 struct PlusMenu {
     let shell: WebShell
     let frame: CGRect
-    /// Buttons that plugins add to the page's box.
-    let others: [PageComposer.Control]
+
+    private var composer: PageComposer { shell.composer }
 
     func elements(
         of menu: PageMenu, _ element: (PageMenu.Item) -> UIMenuElement
@@ -19,18 +19,22 @@ struct PlusMenu {
         if items.contains(where: Self.attaches) {
             groups.append(
                 UIMenu(
-                    options: .displayInline, preferredElementSize: .medium,
+                    options: .displayInline, preferredElementSize: Self.size,
                     children: sources.map(action)))
         }
         let own = items.filter { !Self.attaches($0) }
         // The page's own things come first, then those of its plugins.
         let actions = own.filter { Self.known.contains($0.title) }
+        // Side by side, so that the whole menu fits above a keyboard.
         groups.append(
             UIMenu(
-                options: .displayInline,
+                options: .displayInline, preferredElementSize: Self.size,
                 children: [mention] + actions.map { item in
                     item.title == "Plan" ? renamed(item, "Plan first", element) : element(item)
                 }))
+        groups.append(UIMenu(options: .displayInline, children: settings))
+        // What plugins add to the page's box, too.
+        let others = composer.controls.filter { $0.kind == .other }
         let added = own.filter { !Self.known.contains($0.title) }.map(element) + others.map(press)
         if !added.isEmpty {
             groups.append(UIMenu(title: "From plugins", options: .displayInline, children: added))
@@ -38,6 +42,12 @@ struct PlusMenu {
         return groups
     }
 
+    #if os(visionOS)
+        /// Side by side they'd lose their titles there.
+        private static let size = UIMenu.ElementSize.large
+    #else
+        private static let size = UIMenu.ElementSize.medium
+    #endif
     private static let known = ["Skills", "Plan", "Goal"]
 
     private static func attaches(_ item: PageMenu.Item) -> Bool { item.icon == "Paperclip" }
@@ -52,9 +62,61 @@ struct PlusMenu {
         }
     }
 
+    /// Each says what's chosen now.
+    private var settings: [UIAction] {
+        let trailing = composer.footer?.trailing ?? []
+        let model = composer.controls.first { $0.kind == .model }
+        return [model.map { setting($0, title: "Model", symbol: "brain") }].compactMap(\.self)
+            + trailing.filter { $0.kind == .other }.map { setting($0) }
+            + trailing.filter { $0.kind == .context }.map(memory)
+    }
+
+    private func setting(
+        _ control: PageComposer.Control, title: String? = nil, symbol: String? = nil
+    ) -> UIAction {
+        let title = title ?? control.title
+        return UIAction(
+            title: title, subtitle: control.label == title ? nil : control.label,
+            image: UIImage(systemName: symbol ?? control.symbol ?? "slider.horizontal.3"),
+            attributes: control.isDisabled ? .disabled : []
+        ) { _ in
+            afterwards {
+                // It needs the keyboard's room.
+                composer.interrupt()
+                composer.press(control.id, from: .init(frame: frame))
+            }
+        }
+    }
+
+    private func memory(_ control: PageComposer.Control) -> UIAction {
+        UIAction(
+            title: "Memory", subtitle: "\(control.percent ?? 0)% full",
+            image: UIImage(systemName: "memorychip")
+        ) { _ in
+            afterwards {
+                guard shell.conversation.current?.context != nil else {
+                    composer.press(control, at: frame)
+                    return
+                }
+                // A popover points at the button, which the keyboard holds up.
+                if UIDevice.current.userInterfaceIdiom == .phone { composer.interrupt() }
+                composer.contextFrame = frame
+                shell.showsContext = true
+            }
+        }
+    }
+
+    /// The menu closes the page's first.
+    private func afterwards(_ act: @escaping @MainActor () -> Void) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            act()
+        }
+    }
+
     private var mention: UIAction {
         UIAction(title: "Mention", image: UIImage(systemName: "at")) { _ in
-            shell.composer.insert("@")
+            composer.insert("@")
         }
     }
 
@@ -74,11 +136,7 @@ struct PlusMenu {
             image: control.picture?.image?.fittingMenu ?? UIImage(systemName: symbol),
             attributes: control.isDisabled ? .disabled : [], state: control.isOn ? .on : .off
         ) { _ in
-            // The menu closes the page's first.
-            Task {
-                try? await Task.sleep(for: .milliseconds(300))
-                shell.composer.press(control, at: frame)
-            }
+            afterwards { composer.press(control, at: frame) }
         }
     }
 }

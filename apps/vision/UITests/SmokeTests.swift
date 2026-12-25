@@ -513,6 +513,11 @@ final class SmokeTests: XCTestCase {
         startWriting()
         app.typeText("One")
         XCTAssertEqual(message, "One")
+        for name in ["composer-add", "send-message"] {
+            let button = app.buttons[name].firstMatch.frame
+            XCTAssertEqual(
+                button.midY, messageBox.frame.midY, accuracy: 2, "\(name) isn't in the row")
+        }
 
         #if os(iOS)
             // A tap on the messages ends writing, and the draft stays.
