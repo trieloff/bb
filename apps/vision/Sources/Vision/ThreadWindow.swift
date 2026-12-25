@@ -8,12 +8,12 @@ struct ThreadWindow: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let reference: ThreadReference?
     @State private var shell: WebShell?
-    @State private var places = AppPlaces(tab: ThreadFrame.tab)
+    @State private var places = AppPlaces(tab: AppPlaces.tabOfWindow)
 
     var body: some View {
         Group {
             if let shell, let reference {
-                ThreadFrame(shell: shell, reference: reference).toolbar { controls(shell) }
+                ThreadFrame(shell: shell, reference: reference) { controls(shell) }
             } else {
                 ContentUnavailableView(
                     "This server was removed", systemImage: "server.rack",
@@ -32,7 +32,7 @@ struct ThreadWindow: View {
                 profile: profile, path: reference.path, model: model,
                 style: PageStyle(usesGlass: usesGlass), textScale: textScale)
             next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
-            places = AppPlaces(tab: ThreadFrame.tab)
+            places = AppPlaces(tab: AppPlaces.tabOfWindow)
             places.open(reference)
             places.goesElsewhere = {
                 model.activate(reference.profileID)

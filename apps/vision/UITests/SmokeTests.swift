@@ -359,10 +359,7 @@ final class SmokeTests: XCTestCase {
         field.typeText(try address("BB_SERVER"))
         settle()
         app.buttons["Connect"].tap()
-        #if os(visionOS)
-            expect(messageBox, "The page didn't open")
-        #endif
-
+        choose(tab: "Search")
         listed("Add a dark mode toggle").tap()
         expect(
             conversation.staticTexts["Want me to make the change?"].firstMatch,
@@ -455,13 +452,9 @@ final class SmokeTests: XCTestCase {
         expect(pair, "The pairing link didn't open the form")
         XCTAssertTrue(app.staticTexts["This code pairs with \(connect)."].exists)
         pair.tap()
-        let row = listed("Add a dark mode toggle")
-        #if os(visionOS)
-            expect(messageBox, "The page isn't signed in to the paired server")
-        #else
-            row.tap()
-            expect(threadActions, "The page isn't signed in to the paired server")
-        #endif
+        choose(tab: "Search")
+        listed("Add a dark mode toggle").tap()
+        expect(messageBox, "The page isn't signed in to the paired server")
     }
 
     var messageBox: XCUIElement { app.textViews["message-box"].firstMatch }

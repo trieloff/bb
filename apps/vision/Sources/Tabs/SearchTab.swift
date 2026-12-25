@@ -17,14 +17,30 @@ struct SearchTab: View {
             if isDesk {
                 list
             } else {
-                list
-                    .safeAreaBar(edge: .top) {
-                        // Only the plugin puts threads away.
-                        if model.board.decisions != nil || places.scope != .all { ScopePicker() }
-                    }
-                    .searchable(text: $search, prompt: "Search threads")
+                scoped(list)
             }
         }
+    }
+
+    @ViewBuilder
+    private func scoped(_ list: some View) -> some View {
+        // Only the plugin puts threads away.
+        let hasScopes = model.board.decisions != nil || places.scope != .all
+        #if os(visionOS)
+            // Rows would show through a bar there.
+            VStack(spacing: 0) {
+                if hasScopes { ScopePicker() }
+                list
+            }
+            // Left to itself, the system shows no field in such a tab's list.
+            .searchable(
+                text: $search, placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search threads")
+        #else
+            list
+                .safeAreaBar(edge: .top) { if hasScopes { ScopePicker() } }
+                .searchable(text: $search, prompt: "Search threads")
+        #endif
     }
 
     private func belongs(_ family: ThreadFamily) -> Bool {
