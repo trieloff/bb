@@ -44,4 +44,46 @@ struct PanelScriptTests {
         let (isThere, opened) = try await open("side-chat")
         #expect(isThere == false && opened == "undefined")
     }
+
+    @Test func opensAPanelThatStaysClosed() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "toolbar", "panel")
+        #expect(
+            try await page.run(
+                """
+                var shows = await __bbVisionPanel.show();
+                var again = await __bbVisionPanel.show();
+                result = [shows, again, document.getElementById("panel").hidden];
+                """) == "true,true,false")
+    }
+
+    /// A wide page opens it by itself, a moment later.
+    @Test func leavesAPanelOpenThatOpensByItself() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "toolbar", "panel")
+        #expect(
+            try await page.run(
+                """
+                var presses = 0;
+                document.getElementById("toggle").onclick = () => presses++;
+                setTimeout(open_, 150);
+                result = [await __bbVisionPanel.show(), presses];
+                """) == "true,0")
+    }
+
+    /// A narrow page keeps the panel it put away, with its button to hide it.
+    @Test func opensAPanelThatWasPutAway() async throws {
+        let page = try await ScriptedPage(
+            """
+            <button aria-label="Show right panel" aria-expanded="false" onclick="
+              this.setAttribute('aria-expanded', 'true')
+              document.getElementById('panel').inert = false"></button>
+            <div id="panel" inert><button aria-label="Hide right panel"></button></div>
+            """, scripts: "toolbar", "panel")
+        #expect(
+            try await page.run(
+                """
+                var before = __bbVisionToolbar.panel().isOpen;
+                var shows = await __bbVisionPanel.show();
+                result = [before, shows, document.getElementById("panel").inert];
+                """) == "false,true,false")
+    }
 }
