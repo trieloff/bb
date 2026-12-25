@@ -57,10 +57,9 @@ struct TalkPlace: ViewModifier {
         }
 
         private var covering: Binding<Bool> {
-            Binding { isFull && coversAll } set: {
-                // It also goes when an iPhone Duo opens, and is beside the app then.
-                if !$0, coversAll { shell?.talk.isFull = false }
-            }
+            // The system also lets it go when an iPhone Duo opens, and the talk is
+            // beside the app then. What makes it small does so itself.
+            Binding { isFull && coversAll } set: { _ in }
         }
 
         @ViewBuilder
@@ -110,6 +109,7 @@ struct TalkPlace: ViewModifier {
             // The page keeps its microphone only while it's in a window, and this
             // one takes the place of the one it's in.
             .background { PageParking(shell: shell) }
+            .accessibilityAction(.escape) { shell.talk.isFull = false }
             .readsBarDirection()
             .environment(shell.model)
             .preferredColorScheme(.dark)
