@@ -155,7 +155,7 @@ struct ThreadRow: View {
     }
 
     private func text(of sign: Attention.Entry.Kind) -> Text {
-        Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)
+        Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow)
     }
 
     @ViewBuilder
@@ -368,7 +368,7 @@ struct FoldLabel: View {
                 .rotationEffect(.degrees(isOpen ? 180 : 0))
         }
         .font(.subheadline.weight(.medium))
-        .foregroundStyle(Shade.link)
+        .foregroundStyle(Shade.link.inRow)
         .fixedSize()
     }
 }

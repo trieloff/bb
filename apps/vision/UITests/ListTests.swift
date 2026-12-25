@@ -91,6 +91,8 @@ extension SmokeTests {
                 return sent.map(\.text) == ["Thank you", "Thank you"]
             }, "The two threads didn't get the message")
 
+        // The list moves up as the bar above it goes.
+        listed("Fix the login redirect").rest()
         choose("Select", for: "Fix the login redirect")
         expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected again", within: 5)
         pick("New cart page")

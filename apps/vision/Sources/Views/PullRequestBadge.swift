@@ -18,7 +18,7 @@ struct PullRequestBadge: View {
                 Text(verbatim: "#\(pull.number)").monospacedDigit()
             }
             .fontWeight(.medium)
-            .foregroundStyle(pull.shade)
+            .foregroundStyle(pull.shade.inRow)
             if let status, showsStatus || status.tone == .problem {
                 HStack(spacing: 2) {
                     if status.tone == .problem {
@@ -26,7 +26,7 @@ struct PullRequestBadge: View {
                     }
                     if showsStatus { Text(status.label) }
                 }
-                .foregroundStyle(status.tone.shade)
+                .foregroundStyle(status.tone.shade.inRow)
             }
         }
         .font(.subheadline)

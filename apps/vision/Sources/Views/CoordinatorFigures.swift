@@ -64,7 +64,7 @@ struct CountLabel: View {
             Text(count.value, format: .number).monospacedDigit()
         }
         .font(.footnote.weight(.medium))
-        .foregroundStyle(count.shade)
+        .foregroundStyle(count.shade.inRow)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()

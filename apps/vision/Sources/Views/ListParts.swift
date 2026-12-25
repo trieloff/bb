@@ -69,3 +69,17 @@ struct ListStatus<Placeholder: View>: View {
         }
     }
 }
+
+/// A shade in a row that may be selected. On the accent colour the system gives
+/// those beside a thread, only its own words' colour can be read.
+struct RowShade: ShapeStyle {
+    let shade: Shade
+
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        environment.backgroundProminence == .increased ? AnyShapeStyle(.primary) : AnyShapeStyle(shade)
+    }
+}
+
+extension Shade {
+    var inRow: RowShade { RowShade(shade: self) }
+}

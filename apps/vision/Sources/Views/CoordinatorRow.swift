@@ -13,6 +13,8 @@ struct CoordinatorRow: View {
     @ScaledMetric(relativeTo: .body) private var width = 68.0
     @ScaledMetric(relativeTo: .body) private var height = 26.0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.backgroundProminence) private var prominence
 
     private var name: String { row.family.thread.title.withoutCoordinator }
 
@@ -52,7 +54,7 @@ struct CoordinatorRow: View {
         return
             (sign.map {
                 Text(
-                    "\(words)\u{00A0}\(Text(Image(systemName: $0.symbol)).foregroundStyle($0.shade))")
+                    "\(words)\u{00A0}\(Text(Image(systemName: $0.symbol)).foregroundStyle($0.shade.inRow))")
             } ?? words)
             .fontWeight(.semibold)
             .lineLimit(2)
@@ -76,6 +78,7 @@ struct CoordinatorRow: View {
             VStack(alignment: .trailing, spacing: 6) {
                 if pace.hasLine {
                     PaceLine(pace: pace, shade: shade, width: 1.7, mark: 0, saysTime: false)
+                        .environment(\.colorScheme, prominence == .increased ? .dark : scheme)
                         .frame(width: width, height: height)
                         .accessibilityHidden(true)
                 }
