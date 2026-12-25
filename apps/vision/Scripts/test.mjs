@@ -89,6 +89,7 @@ const SIMULATORS = {
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testKeepsTheThreadFromTabToTab",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
+      "SmokeTests/testOpensThePagesInfo",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testPicksAProject",
       "SmokeTests/testShowsThePagesButtonsInTheBar",

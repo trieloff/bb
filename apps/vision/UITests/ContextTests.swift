@@ -100,5 +100,19 @@ extension SmokeTests {
         XCTAssertEqual(button.label, "Hide right panel")
         button.tap()
         expect(details, "The details don't come back", within: 5)
+        #if os(iOS)
+            // Where it's over the thread, the same button closes it.
+            XCUIDevice.shared.orientation = .portrait
+            XCTAssertTrue(details.goes(), "They stay beside the thread")
+            openDetails()
+            reach(info, in: details)
+            info.tap()
+            XCTAssertTrue(until { button.label == "Hide right panel" }, "It can't be closed")
+            button.tap()
+            XCTAssertTrue(until { button.label == "Details" }, "It stays")
+            XCTAssertFalse(details.comes(within: 1), "The details come in its place")
+            startWriting()
+            XCTAssertFalse(details.comes(within: 1.5), "They're beside the thread as one writes")
+        #endif
     }
 }

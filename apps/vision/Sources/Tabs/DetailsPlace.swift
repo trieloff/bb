@@ -37,7 +37,11 @@ struct DetailsPlace: ViewModifier {
                 .animation(.default, value: isBeside)
             }
         }
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .background {
+            // Not of what a keyboard leaves, or an upright iPad would be a wide one.
+            Color.clear.ignoresSafeArea(.keyboard)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        }
         .onChange(of: hasRoom, initial: true) { _, hasRoom in
             if let hasRoom { places.hasRoomForDetails = hasRoom }
         }
@@ -68,11 +72,16 @@ struct DetailsPlace: ViewModifier {
         places.isOnShow(in: tab) && (thread == nil || thread == places.thread)
     }
 
-    /// The messages need some room, too, and on an upright iPad all there is. Nil
-    /// while another tab decides.
+    /// Nil while another tab decides.
     private var hasRoom: Bool? {
         guard isOnShow, size != .zero else { return nil }
-        return !places.isStacked && size.width >= 780 && size.width > size.height
+        return !places.isStacked && Self.hasRoom(in: size)
+    }
+
+    /// The messages need some room, too, and on an upright iPad all there is. Beside
+    /// the list, what a big one has left when it lies is about square.
+    static func hasRoom(in size: CGSize) -> Bool {
+        size.width >= 780 && size.width > size.height * 0.9
     }
 
     private func isPresented(beside isBeside: Bool) -> Binding<Bool> {

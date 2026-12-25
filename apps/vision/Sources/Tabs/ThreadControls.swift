@@ -36,7 +36,7 @@ struct ThreadControls: ToolbarContent {
 }
 
 /// Shows the details, and has them where they're neither a column nor a sheet. While
-/// the page's panel has their column it closes that.
+/// the page's panel is open it closes that, as nothing else in sight does.
 struct DetailsButton: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
@@ -54,7 +54,7 @@ struct DetailsButton: View {
         .popover(isPresented: isOpen) { DetailsPanel(shell: shell) }
     }
 
-    private var hidesPanel: Bool { places.hasRoomForDetails && shell.isPanelOpen == true }
+    private var hidesPanel: Bool { places.isOnShow(in: tab) && shell.isPanelOpen == true }
 
     private var title: String {
         hidesPanel ? "Hide right panel" : places.showsDetails ? "Hide details" : "Details"
