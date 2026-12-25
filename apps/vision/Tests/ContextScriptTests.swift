@@ -137,20 +137,23 @@ struct ContextScriptTests {
         #expect(!page.messages.contains { state($0)??.isPinned == true })
     }
 
-    @Test func takesNoRoomWhileThereIsNothingToShow() async throws {
+    /// The app has things to say about a thread also where the page has none.
+    @Test func keepsItsPlaceWhileThePageHasNothingToShow() async throws {
         let empty =
             "<div data-thread-context-card-rows><div data-thread-context-card-body>"
             + "<div data-bb-plugin-root></div></div></div>"
         let page = try await ScriptedPage(
             """
-            <div data-page-scroll-viewport><div id="messages" style="padding-inline-end: 312px">
-            </div></div>
+            <style>[data-thread-context-card] { width: 288px }</style>
+            <div data-page-scroll-viewport style="width: 1000px"><div id="messages"></div></div>
             """ + Self.page(empty).replacing(/<style>(.|\n)*<\/style>/, with: ""),
             scripts: "toolbar", "context")
+        let state = try #require(try await page.report(self.state) { $0 != nil })
+        #expect(state.isPinned && state.frame.width == 288)
+        #expect(state.sections.isEmpty)
+        // Its own width and margin.
         try await expect(
-            page, "getComputedStyle(document.getElementById('messages')).paddingInlineEnd", "0px")
-        let card = "document.querySelector('[data-thread-context-card]')"
-        try await expect(page, "getComputedStyle(\(card)).display", "none")
+            page, "getComputedStyle(document.getElementById('messages')).paddingInlineEnd", "312px")
     }
 
     @Test func tellsWhatWasOpenedFromTheBar() async throws {

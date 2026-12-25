@@ -8,11 +8,12 @@ struct ThreadDetails: View {
     /// Something in it led elsewhere, and what covers the thread may go.
     var onLeave: () -> Void = {}
     @State private var facts = ThreadFacts()
+    @State private var showsAllWaiting = false
     @State private var showsAllThreads = false
     @State private var showsAllPages = false
     @State private var explainsLine = false
 
-    private static let mostThreads = 4
+    private static let most = 4
 
     private var board: ThreadBoard { model.board }
     /// Nil for a thread of another server than the one the lists are of.
@@ -115,7 +116,7 @@ struct ThreadDetails: View {
         let entries = shell.waiting
         if !entries.isEmpty {
             DetailsGroup(title: "Open decisions", count: entries.count) {
-                ForEach(entries) { entry in
+                ForEach(showsAllWaiting ? entries : Array(entries.prefix(Self.most))) { entry in
                     DetailsRow(
                         symbol: entry.kind.symbol, tint: entry.kind.shade,
                         title: entry.short ?? entry.text,
@@ -124,6 +125,9 @@ struct ThreadDetails: View {
                         onLeave()
                         shell.show(entry)
                     }
+                }
+                if entries.count > Self.most {
+                    DetailsMore(count: entries.count - Self.most, isOpen: $showsAllWaiting)
                 }
             }
         }
@@ -151,7 +155,7 @@ struct ThreadDetails: View {
         let threads = board.descendants(of: thread.id)
         if !threads.isEmpty {
             DetailsGroup(title: "Threads", count: threads.count) {
-                ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.mostThreads))) { member in
+                ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.most))) { member in
                     TimelineView(.everyMinute) { time in
                         DetailsRow(
                             symbol: member.state.detailsSymbol, tint: member.state.detailsShade,
@@ -162,8 +166,8 @@ struct ThreadDetails: View {
                         ) { go(to: member.id) }
                     }
                 }
-                if threads.count > Self.mostThreads {
-                    DetailsMore(count: threads.count - Self.mostThreads, isOpen: $showsAllThreads)
+                if threads.count > Self.most {
+                    DetailsMore(count: threads.count - Self.most, isOpen: $showsAllThreads)
                 }
             }
         }

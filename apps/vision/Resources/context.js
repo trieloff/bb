@@ -7,7 +7,6 @@ function installContext() {
   var VIEWPORT = "[data-page-scroll-viewport]";
   var BLOCK =
     "[data-thread-context-card-rows], [data-thread-context-card-section]";
-  var CONTENTS = "[data-thread-context-card-body] :not([data-bb-plugin-root])";
   var FRAME = "[data-thread-context-card-row-frame]";
   var MAIN = "[data-thread-context-card-row]";
   var TRAILING = "[data-thread-context-card-row-trailing]";
@@ -19,7 +18,6 @@ function installContext() {
     " [contenteditable=true], [role=slider], [role=button]";
   var UNSEEN = ".sr-only, svg, [hidden], [aria-hidden=true]";
   var STRANGE = "data-bb-vision-strange";
-  var EMPTY = "data-bb-vision-empty";
   var ROOM = "--bb-vision-context";
   var MARGIN = 24;
   var WIDEST_TEXT = 760;
@@ -261,7 +259,6 @@ function installContext() {
     all(document, CARD).forEach(function (card) {
       var isLeft = isStrange(card);
       card.toggleAttribute(STRANGE, isLeft);
-      card.toggleAttribute(EMPTY, !card.querySelector(CONTENTS));
       if (isLeft) card.removeAttribute("aria-hidden");
       else card.setAttribute("aria-hidden", "true");
     });
@@ -320,28 +317,12 @@ function installContext() {
     ":has(" +
     taken +
     ") { opacity: 0 !important; pointer-events: none !important; } " +
-    OVERLAY +
-    " " +
-    CARD +
-    "[" +
-    EMPTY +
-    "] { display: none !important; } " +
     VIEWPORT +
     ":has(+ " +
     OVERLAY +
     " " +
     CARD +
-    "[" +
-    EMPTY +
-    "]) > div { padding-inline-end: 0 !important; } " +
-    VIEWPORT +
-    ":has(+ " +
-    OVERLAY +
-    " " +
-    CARD +
-    ":not([" +
-    EMPTY +
-    "], [hidden])) > div { padding-inline-end: max(0px, min(" +
+    ":not([hidden])) > div { padding-inline-end: max(0px, min(" +
     kept +
     ", calc(" +
     kept +

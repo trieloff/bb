@@ -59,6 +59,7 @@ const SIMULATORS = {
     model: "iPad Pro 11-inch (M5)",
     platform: IOS,
     differs: [
+      "SmokeTests/testAsksBeforeItMerges",
       "SmokeTests/testChangesWhatTheAgentMayDo",
       "SmokeTests/testDecidesInAWideWindow",
       "SmokeTests/testDecidesInTheInbox",
