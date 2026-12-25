@@ -38,22 +38,13 @@ struct ComposerTools: View {
                 }
             }
         } else {
-            // Next to a word on the button that sends, a phone has no room for the
-            // microphone, which its keyboard has as well.
-            ViewThatFits(in: .horizontal) {
-                line(hasVoice: true)
-                line(hasVoice: composer.mode == nil)
+            HStack(spacing: 0) {
+                PlusButton(shell: shell)
+                settings
+                Spacer(minLength: 4)
+                VoiceButton(composer: composer, state: state)
+                SendButton(composer: composer, state: state)
             }
-        }
-    }
-
-    private func line(hasVoice: Bool) -> some View {
-        HStack(spacing: 0) {
-            PlusButton(shell: shell)
-            settings
-            Spacer(minLength: 4)
-            if hasVoice { VoiceButton(composer: composer, state: state) }
-            SendButton(composer: composer, state: state)
         }
     }
 
@@ -171,7 +162,7 @@ struct ModelButton: View {
         let composer = composer
         let model = model.flatMap { $0.isDisabled ? nil : $0 }
         // It needs the keyboard's room.
-        if composer.isEditing { composer.requestFocus(false) }
+        composer.interrupt()
         let companion = PageChoices.Companion(
             controls: { settings },
             open: { composer.press($0.id, from: .init(frame: frame)) },
@@ -201,7 +192,7 @@ struct MemoryRing: View {
                     // The box closes along with the keyboard, and a popover needs
                     // something to point at, but a sheet doesn't.
                     if UIDevice.current.userInterfaceIdiom == .phone {
-                        shell.composer.requestFocus(false)
+                        shell.composer.interrupt()
                     }
                     shell.composer.contextFrame = frame()
                     shell.showsContext = true
@@ -259,123 +250,88 @@ struct VoiceButton: View {
     }
 }
 
-/// The arrow, with a word on it that says how the message goes out while the agent
-/// works. With nothing written it stops the agent.
+/// The arrow. Held, it offers the other ways to send. With nothing written it
+/// stops the agent.
 struct SendButton: View {
     @ScaledMetric(relativeTo: .body) private var disc = BoxSize.disc
     let composer: PageComposer
     let state: PageComposer.State
+    /// Whether this touch opened the menu, so that letting go doesn't send as well.
+    @State private var isHeld = false
 
     private var submit: PageComposer.Control { state.submit }
     private var stops: Bool { submit.kind == .stop && !composer.hasMessage }
 
     var body: some View {
         AnchoredView { frame in
-            HStack(spacing: 2) {
-                if let mode = composer.mode { word(mode, frame) }
-                arrow(frame)
+            Button {
+                if !isHeld { composer.submit() }
+            } label: {
+                Group {
+                    if submit.isBusy == true {
+                        ProgressView().tint(.white)
+                    } else {
+                        Image(systemName: stops ? "stop.fill" : "arrow.up")
+                            .font(.system(size: disc * (stops ? 0.38 : 0.47), weight: .bold))
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                }
+                .foregroundStyle(stops ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.white))
+                .frame(width: disc, height: disc)
+                .background(stops ? Shade.hollow : Shade.suggestion, in: .circle)
+                .opacity(isEnabled ? 1 : 0.35)
+                .lightsUp(in: .circle)
+                .frame(width: BoxSize.target, height: BoxSize.target)
+                .contentShape(.rect)
             }
-            .padding(.horizontal, (BoxSize.target - BoxSize.disc) / 2)
-        }
-    }
-
-    private func word(
-        _ mode: PageComposer.SendMode, _ frame: @escaping () -> CGRect
-    ) -> some View {
-        Button {
-            openOptions(at: frame())
-        } label: {
-            HStack(spacing: 4) {
-                Text(mode.word).lineLimit(1).fixedSize()
-                Image(systemName: "chevron.up").font(.caption2.weight(.bold))
-            }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Shade.link)
-            .padding(.leading, 14)
-            .padding(.trailing, 10)
-            .frame(minHeight: disc)
-            .background(Shade.linkGround, in: leading)
-            .lightsUp(in: leading)
-            .frame(minHeight: BoxSize.target)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .disabled(submit.hasOptions != true)
-        .accessibilityLabel("How it goes out")
-        .accessibilityValue(mode.word)
-        .accessibilityIdentifier("send-mode")
-    }
-
-    private func arrow(_ frame: @escaping () -> CGRect) -> some View {
-        Button {
-            composer.submit()
-        } label: {
-            Group {
-                if submit.isBusy == true {
-                    ProgressView().tint(.white)
-                } else {
-                    Image(systemName: stops ? "stop.fill" : "arrow.up")
-                        .font(.system(size: disc * (stops ? 0.38 : 0.47), weight: .bold))
-                        .contentTransition(.symbolEffect(.replace))
+            .buttonStyle(TouchStyle { isHeld = false })
+            .simultaneousGesture(
+                LongPressGesture().onEnded { _ in
+                    guard hasOptions else { return }
+                    isHeld = true
+                    openOptions(at: frame())
+                }
+            )
+            .disabled(!isEnabled)
+            .accessibilityLabel(stops ? submit.title : composer.mode?.spoken ?? "Send")
+            .accessibilityHint(hasOptions ? "Hold for other ways to send" : "")
+            .accessibilityIdentifier("send-message")
+            .accessibilityActions {
+                if hasOptions {
+                    Button("Other ways to send") { openOptions(at: frame()) }
                 }
             }
-            .foregroundStyle(stops ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.white))
-            .frame(width: disc + (composer.mode == nil ? 0 : 4), height: disc)
-            .background(stops ? Shade.hollow : Shade.suggestion, in: trailing)
-            .opacity(isEnabled ? 1 : 0.35)
-            .lightsUp(in: trailing)
-            .frame(minHeight: BoxSize.target)
-            .contentShape(.rect)
         }
-        .buttonStyle(.plain)
-        .simultaneousGesture(
-            LongPressGesture().onEnded { _ in openOptions(at: frame()) }
-        )
-        .disabled(!isEnabled)
-        .accessibilityLabel(stops ? submit.title : composer.mode?.spoken ?? "Send")
-        .accessibilityIdentifier("send-message")
-        .accessibilityAction(named: "Other ways to send") { openOptions(at: frame()) }
     }
 
     private var isEnabled: Bool {
         if stops { return !submit.isDisabled }
-        return submit.isBusy != true && composer.hasMessage
+        return submit.isBusy != true && composer.incoming.isEmpty && composer.hasMessage
             && (submit.kind != .send || !submit.isDisabled || composer.hasText)
     }
 
+    private var hasOptions: Bool { submit.hasOptions == true && composer.hasMessage }
+
     private func openOptions(at frame: CGRect) {
-        guard submit.hasOptions == true, composer.hasMessage else { return }
         composer.openOptions(
             from: .init(frame: frame) { menu, element in
                 SendMenu(composer: composer).elements(of: menu, element)
             })
     }
+}
 
-    private static let joint = 6.0
+/// Looks like nothing, but tells when a touch begins.
+private struct TouchStyle: ButtonStyle {
+    let began: () -> Void
 
-    private var leading: UnevenRoundedRectangle {
-        .rect(
-            topLeadingRadius: disc / 2, bottomLeadingRadius: disc / 2,
-            bottomTrailingRadius: Self.joint, topTrailingRadius: Self.joint)
-    }
-
-    private var trailing: UnevenRoundedRectangle {
-        let joint = composer.mode == nil ? disc / 2 : Self.joint
-        return .rect(
-            topLeadingRadius: joint, bottomLeadingRadius: joint, bottomTrailingRadius: disc / 2,
-            topTrailingRadius: disc / 2)
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .onChange(of: configuration.isPressed) { _, isPressed in if isPressed { began() } }
     }
 }
 
 extension PageComposer.SendMode {
-    var word: String {
-        switch self {
-        case .steer: "Steer"
-        case .queue: "Queue"
-        case .later: "Later"
-        }
-    }
-
     fileprivate var spoken: String {
         switch self {
         case .steer: "Steer now"
@@ -425,8 +381,7 @@ struct SendMenu {
         _ mode: PageComposer.SendMode, _ title: String, _ subtitle: String, _ symbol: String
     ) -> UIAction {
         UIAction(
-            title: title, subtitle: subtitle, image: UIImage(systemName: symbol),
-            state: composer.mode == mode ? .on : .off
-        ) { _ in composer.choose(mode) }
+            title: title, subtitle: subtitle, image: UIImage(systemName: symbol)
+        ) { _ in composer.send(as: mode) }
     }
 }

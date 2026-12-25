@@ -158,35 +158,59 @@ extension SmokeTests {
         XCTAssertTrue(full.goes(), "It stays open")
     }
 
-    /// While the agent works, the button that sends says how.
-    func testSaysHowAMessageGoesOut() throws {
+    /// Held, the arrow has the other ways to send while the agent works.
+    func testSendsAnotherWay() throws {
         try begin(in: .search, waitingWith: Pending(isBusy: true))
         startWriting()
-        let mode = app.buttons["send-mode"].firstMatch
-        XCTAssertFalse(mode.exists, "There's nothing to send yet")
         app.typeText("Use the smaller index")
-        expect(mode, "The button doesn't say how it sends", within: 5)
-        let usual = try XCTUnwrap(mode.value as? String)
-        let other = usual == "Steer" ? "Queue" : "Steer"
-        mode.tap()
+        let send = app.buttons["send-message"].firstMatch
+        XCTAssertTrue(until { ["Queue", "Steer now"].contains(send.label) }, "It says \(send.label)")
+        let other = send.label == "Queue" ? "Steer" : "Queue"
+        send.press(forDuration: 1)
         // Each comes with a line that explains it.
         let way = app.collectionViews.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@", other)
         ).firstMatch
         expect(way, "The other way isn't offered", within: 5)
+        XCTAssertEqual(message, "Use the smaller index", "Letting go sent it")
         way.tap()
-        XCTAssertTrue(until { mode.value as? String == other }, "It stays \(mode.value ?? "")")
-        app.buttons["send-message"].firstMatch.tap()
-        XCTAssertTrue(until(within: 10) { messageBox.value as? String == "" }, "It stays")
+        XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
         let sent = #""sent":"Use the smaller index","mode":"\#(other.lowercased())-if-active""#
         XCTAssertTrue(try until { try heard().contains(sent) }, "It went out another way")
-
-        // Only for the one message.
-        startWriting()
-        app.typeText("And test it")
-        expect(mode, "The button doesn't say how it sends", within: 5)
-        XCTAssertEqual(mode.value as? String, usual)
     }
+
+    #if os(iOS)
+        /// Whatever opens from the box, whoever is writing goes on after it.
+        func testKeepsTheKeyboard() throws {
+            try begin(in: .search, waitingWith: Pending(isBusy: true))
+            startWriting()
+            app.typeText("Use the smaller index")
+            let keyboard = app.keyboards.firstMatch
+            expect(keyboard, "There's no keyboard", within: 5)
+
+            app.buttons["model"].firstMatch.tap()
+            expect(row("Permission mode"), "The panel doesn't open", within: 5)
+            leavePanel()
+            expect(keyboard, "It's gone after the settings", within: 5)
+
+            app.buttons["context-window"].firstMatch.tap()
+            expect(app.buttons["Close"].firstMatch, "The memory doesn't open", within: 5)
+            app.buttons["Close"].firstMatch.tap()
+            expect(keyboard, "It's gone after the memory", within: 5)
+
+            app.buttons["composer-add"].firstMatch.tap()
+            let mention = app.buttons["Mention"].firstMatch
+            expect(mention, "The menu doesn't open", within: 5)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            XCTAssertTrue(mention.goes(), "The menu stays")
+            expect(keyboard, "It's gone after the menu", within: 5)
+
+            app.buttons["send-message"].firstMatch.tap()
+            XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
+            RunLoop.current.run(until: .now.addingTimeInterval(1))
+            XCTAssertTrue(keyboard.exists, "It's gone after sending")
+        }
+    #endif
 
     private func row(_ start: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch

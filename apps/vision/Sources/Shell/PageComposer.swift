@@ -23,12 +23,17 @@ final class PageComposer {
     private(set) var controls: [Control] = []
     /// What the page has in the line under its box, for as long.
     private(set) var footer: State.Footer?
-    /// The way to send the person chose for this message while the agent works.
-    private(set) var chosenMode: SendMode?
-    /// The way the page sends then, which it only says once there's a text.
-    @ObservationIgnored private(set) var usualMode: SendMode?
+    /// The way the page sends while the agent works, which it only says once
+    /// there's a text.
+    private(set) var usualMode: SendMode?
     /// Whether the person picks a time to send at.
-    var isScheduling = false
+    var isScheduling = false {
+        didSet { if isScheduling != oldValue { follow(.times, isOpen: isScheduling) } }
+    }
+    /// What is still on its way to the page.
+    var incoming: [IncomingFile] = []
+    /// Why something couldn't be attached.
+    var problem: String?
     /// What a button has the box write where the cursor is.
     private(set) var insertion = Insertion(text: "", count: 0)
     /// Whether the person is writing in the app's box.
@@ -71,6 +76,12 @@ final class PageComposer {
     @ObservationIgnored var lastTouch: (() -> ContinuousClock.Instant?)?
     /// When the box got the keyboard it has.
     @ObservationIgnored private(set) var editingSince: ContinuousClock.Instant?
+    /// Whether whoever wrote only stopped for something they opened from the box.
+    @ObservationIgnored private var isInterrupted = false
+    /// Whether what they opened is still on its way.
+    @ObservationIgnored private var interruptions = 0
+    @ObservationIgnored private var expectsPanel = false
+    @ObservationIgnored private var panels: Set<Panel> = []
     @ObservationIgnored private var leftSince = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastPress = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastKey = ContinuousClock.now - .seconds(60)
@@ -247,16 +258,16 @@ final class PageComposer {
             leaveThread()
             return
         }
-        if next.path != previous?.path { chosenMode = nil }
         if !next.isCollapsed {
             controls = next.controls
             footer = next.footer
         }
         note(next.submit)
-        forgetMode()
         if next.voice == nil { levels = [] }
         if next.isCovered || next.voice != nil {
             guard isEditing else { return }
+            isInterrupted = true
+            expectsPanel = false
             requestFocus(false)
             if .now - lastKey < Self.patience { onHandOver?() }
             return
@@ -266,6 +277,8 @@ final class PageComposer {
         } else if next.isFocused, previous?.isFocused == false, .now - lastPress < Self.patience {
             // Otherwise it's only the page that likes to start out focused.
             requestFocus(true)
+        } else {
+            goOn()
         }
     }
 
@@ -284,17 +297,13 @@ final class PageComposer {
             to: max(0, draft.to - split.length))
         written = self.draft
         hasText = !quotes.isEmpty || Self.hasText(split.rest)
-        forgetMode()
-    }
-
-    /// The next message goes out the usual way again. One the page couldn't send
-    /// is still there, and so is what was chosen for it.
-    private func forgetMode() {
-        if chosenMode != nil, !hasMessage { chosenMode = nil }
     }
 
     /// What was written stays with its thread.
     private func leaveThread() {
+        isInterrupted = false
+        incoming = []
+        problem = nil
         if isEditing { requestFocus(false) }
         guard hasText || !draft.parts.isEmpty else { return }
         draft = Draft(version: -draft.version - 1, parts: [], from: 0, to: 0)
@@ -309,7 +318,6 @@ final class PageComposer {
         } else if submit.kind == .send, !submit.isDisabled {
             // Nothing runs any more, so there's nothing left to choose.
             usualMode = nil
-            chosenMode = nil
         }
     }
 
@@ -323,8 +331,9 @@ final class PageComposer {
         controls = []
         footer = nil
         levels = []
-        chosenMode = nil
         usualMode = nil
+        incoming = []
+        isInterrupted = false
         isScheduling = false
         requestFocus(false)
     }
@@ -333,7 +342,7 @@ final class PageComposer {
 
     func edit(_ parts: [Part], from: Int, to: Int) {
         hasText = !quotes.isEmpty || Self.hasText(parts)
-        forgetMode()
+        problem = nil
         written = Draft(version: draft.version, parts: parts, from: from, to: to)
         let quoted = Quote.prefix(quotes, before: parts)
         let values = Quote.joined(quoted, parts).map { part -> [String: Any] in
@@ -372,6 +381,7 @@ final class PageComposer {
     func began() {
         guard !isEditing else { return }
         isEditing = true
+        isInterrupted = false
         editingSince = .now
         page?("focus", [])
     }
@@ -388,9 +398,48 @@ final class PageComposer {
         focusRequest = FocusRequest(isFocused: isFocused, count: focusRequest.count + 1)
     }
 
+    /// What opens from the box and needs the keyboard's room.
+    enum Panel { case choices, memory, times, files }
+
+    /// Lets go of the keyboard for something the box opens. Whoever is writing
+    /// gets it back once that's gone.
+    func interrupt() {
+        guard isEditing else { return }
+        isInterrupted = true
+        expectsPanel = true
+        interruptions += 1
+        let interruption = interruptions
+        requestFocus(false)
+        Task {
+            // Something else may have come of it, or nothing.
+            try? await Task.sleep(for: Self.patience * 2)
+            guard interruption == interruptions else { return }
+            expectsPanel = false
+            goOn()
+        }
+    }
+
+    /// Takes note that one of them came or went.
+    func follow(_ panel: Panel, isOpen: Bool) {
+        expectsPanel = false
+        if isOpen {
+            panels.insert(panel)
+        } else if panels.remove(panel) != nil {
+            goOn()
+        }
+    }
+
+    private func goOn() {
+        guard isInterrupted, !expectsPanel, panels.isEmpty, let state, !state.isAway,
+            !state.isCovered, state.voice == nil
+        else { return }
+        isInterrupted = false
+        requestFocus(true)
+    }
+
     func press(_ control: Control, at frame: CGRect) {
         press(control.id, from: .init(frame: frame))
-        if control.opensPanel, isEditing { requestFocus(false) }
+        if control.opensPanel { interrupt() }
     }
 
     /// `opener` is the button in the window. What the page opens for it points
@@ -412,7 +461,7 @@ final class PageComposer {
     var hasMessage: Bool { hasText || state?.attachments.isEmpty == false }
 
     /// How the message goes out, or nil if it just does.
-    var mode: SendMode? { hasMessage ? usualMode.map { chosenMode ?? $0 } : nil }
+    var mode: SendMode? { hasMessage ? usualMode : nil }
 
     func submit() {
         guard let state, !state.isAway else { return }
@@ -420,12 +469,12 @@ final class PageComposer {
             press(state.submit.id)
             return
         }
-        if mode == .later { schedule() } else { send(mode) }
+        send(usualMode)
     }
 
     /// Asks when, which needs the keyboard's room.
     private func schedule() {
-        if isEditing { requestFocus(false) }
+        interrupt()
         isScheduling = true
     }
 
@@ -439,13 +488,11 @@ final class PageComposer {
 
     private func send(_ mode: SendMode?) {
         page?("submit", [mode != nil && mode != usualMode])
-        // The answer matters more now than the room for another message.
-        if state?.isCompact == true { requestFocus(false) }
     }
 
-    func choose(_ mode: SendMode) {
-        if usualMode != nil { chosenMode = mode }
-        if mode == .later { schedule() }
+    /// Sends the message another way than the usual one.
+    func send(as mode: SendMode) {
+        if mode == .later { schedule() } else if hasMessage { send(mode) }
     }
 
     func openOptions(from opener: PageMenuPresenter.Opener) {
@@ -463,28 +510,11 @@ final class PageComposer {
         let problem = await ask?("sendLater", [day, clock]) as? String
         if problem == nil {
             isScheduling = false
-            chosenMode = nil
         }
         return problem
     }
 
     func openAttachment(_ attachment: Attachment) { page?("openAttachment", [attachment.id]) }
-
-    struct File: Sendable {
-        let name: String
-        let type: String
-        let data: Data
-    }
-
-    func attach(_ files: [File]) {
-        page?(
-            "attach",
-            [
-                files.map {
-                    ["name": $0.name, "type": $0.type, "data": $0.data.base64EncodedString()]
-                }
-            ])
-    }
 
     func key(_ key: String, modifiers: [String: Bool] = [:]) {
         lastPress = .now

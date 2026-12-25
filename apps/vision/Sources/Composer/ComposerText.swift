@@ -242,17 +242,19 @@ final class ComposerTextView: UITextView {
 
     // MARK: - Pasting
 
-    private var pastesImages: Bool {
-        UIPasteboard.general.hasImages && !UIPasteboard.general.hasStrings
+    private var pastesFiles: Bool {
+        let board = UIPasteboard.general
+        return !board.hasStrings
+            && (board.hasImages || board.contains(pasteboardTypes: [UTType.movie.identifier]))
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(paste(_:)), pastesImages { return true }
+        if action == #selector(paste(_:)), pastesFiles { return true }
         return super.canPerformAction(action, withSender: sender)
     }
 
     override func paste(_ sender: Any?) {
-        guard pastesImages, let composer else { return super.paste(sender) }
+        guard pastesFiles, let composer else { return super.paste(sender) }
         composer.attach(UIPasteboard.general.itemProviders)
     }
 
@@ -376,42 +378,5 @@ final class MentionAttachment: NSTextAttachment {
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         }
         bounds = CGRect(x: 0, y: font.descender - 1, width: size.width, height: size.height)
-    }
-}
-
-extension PageComposer {
-    /// Attaches what was pasted or dropped, as far as it's a file.
-    func attach(_ providers: [NSItemProvider]) {
-        Task {
-            var files: [File] = []
-            for provider in providers {
-                guard
-                    var type = provider.registeredContentTypes.first(where: {
-                        !$0.isDynamic && ($0.conforms(to: .image) || $0.conforms(to: .data))
-                    }), var data = await provider.data(for: type)
-                else { continue }
-                if SharedPicture.isNeeded(for: type),
-                    let picture = await SharedPicture.converting(data)
-                {
-                    (data, type) = (picture.data, picture.type)
-                }
-                files.append(
-                    File(
-                        name: SharedPicture.name(provider.suggestedName, for: type),
-                        type: type.preferredMIMEType ?? "application/octet-stream", data: data))
-            }
-            if !files.isEmpty { attach(files) }
-        }
-    }
-}
-
-extension NSItemProvider {
-    @MainActor
-    fileprivate func data(for type: UTType) async -> Data? {
-        await withCheckedContinuation { continuation in
-            _ = loadDataRepresentation(for: type) { data, _ in
-                continuation.resume(returning: data)
-            }
-        }
     }
 }

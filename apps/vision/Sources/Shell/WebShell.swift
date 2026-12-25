@@ -48,9 +48,13 @@ final class WebShell: NSObject {
     /// The thread whose card the person looks at, or wants to once it's there.
     private var threadWithCard: String?
     /// Whether the person looks into how full the agent's context is.
-    var showsContext = false
+    var showsContext = false {
+        didSet { if showsContext != oldValue { composer.follow(.memory, isOpen: showsContext) } }
+    }
     /// What the page has the person choose from.
-    private(set) var choices: PageChoices?
+    private(set) var choices: PageChoices? {
+        didSet { composer.follow(.choices, isOpen: choices != nil) }
+    }
 
     /// Shows a thread's things in the Inbox, one of them in front. Nil in a
     /// window without one.

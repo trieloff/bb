@@ -138,6 +138,9 @@ final class AttachmentPicker: NSObject {
         let picker = AttachmentPicker(composer: shell.composer)
         guard let controller = picker.controller(for: source) else { return }
         current = picker
+        shell.composer.interrupt()
+        shell.composer.follow(.files, isOpen: true)
+        controller.presentationController?.delegate = picker
         controller.popoverPresentationController?.sourceView = shell.webView
         controller.popoverPresentationController?.sourceRect =
             shell.webView.convert(frame, from: nil)
@@ -148,6 +151,8 @@ final class AttachmentPicker: NSObject {
         switch source {
         case .photos:
             var configuration = PHPickerConfiguration()
+            // Otherwise a recording is written anew before the app has it.
+            configuration.preferredAssetRepresentationMode = .current
             configuration.selectionLimit = 0
             configuration.selection = .ordered
             let controller = PHPickerViewController(configuration: configuration)
@@ -170,13 +175,25 @@ final class AttachmentPicker: NSObject {
             return controller
         }
     }
+
+    private func end() {
+        composer.follow(.files, isOpen: false)
+        Self.current = nil
+    }
+
+    private func leave(_ controller: UIViewController) {
+        controller.dismiss(animated: true) { self.end() }
+    }
+}
+
+extension AttachmentPicker: UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ controller: UIPresentationController) { end() }
 }
 
 extension AttachmentPicker: PHPickerViewControllerDelegate {
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-        picker.dismiss(animated: true)
         composer.attach(results.map(\.itemProvider))
-        Self.current = nil
+        leave(picker)
     }
 }
 
@@ -185,8 +202,10 @@ extension AttachmentPicker: UIDocumentPickerDelegate {
         _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
     ) {
         composer.attach(urls.compactMap { NSItemProvider(contentsOf: $0) })
-        Self.current = nil
+        end()
     }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { end() }
 }
 
 #if os(iOS)
@@ -195,13 +214,14 @@ extension AttachmentPicker: UIDocumentPickerDelegate {
             _ picker: UIImagePickerController,
             didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
         ) {
-            picker.dismiss(animated: true)
             if let image = info[.originalImage] as? UIImage,
                 let data = image.jpegData(compressionQuality: 0.85)
             {
-                composer.attach([.init(name: "Photo.jpg", type: "image/jpeg", data: data)])
+                composer.attach(.init(name: "Photo.jpg", type: "image/jpeg", data: data))
             }
-            Self.current = nil
+            leave(picker)
         }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { leave(picker) }
     }
 #endif

@@ -95,6 +95,7 @@ function installComposer() {
   var height = 0;
   var lead = 0;
   var openers = new Map();
+  var pieces = new Map();
   var aimed = null;
   var missing = null;
   var silenced = [];
@@ -1326,17 +1327,23 @@ function installComposer() {
       );
       lookSoon();
     },
-    attach: function (files) {
+    addPiece: function (id, data) {
+      var bytes = Uint8Array.fromBase64
+        ? Uint8Array.fromBase64(data)
+        : Uint8Array.from(atob(data), function (character) {
+            return character.charCodeAt(0);
+          });
+      if (!pieces.has(id)) pieces.set(id, []);
+      pieces.get(id).push(bytes);
+    },
+    attach: function (id, name, type) {
+      var parts = pieces.get(id) || [];
+      pieces.delete(id);
       var form = find();
       var input = form && form.querySelector("input[type=file]");
       if (!input) return;
       var transfer = new DataTransfer();
-      files.forEach(function (file) {
-        var bytes = Uint8Array.from(atob(file.data), function (character) {
-          return character.charCodeAt(0);
-        });
-        transfer.items.add(new File([bytes], file.name, { type: file.type }));
-      });
+      transfer.items.add(new File(parts, name, { type: type }));
       input.files = transfer.files;
       input.dispatchEvent(new Event("change", { bubbles: true }));
       lookSoon();

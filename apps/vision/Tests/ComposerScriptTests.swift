@@ -57,6 +57,24 @@ struct ComposerScriptTests {
         </script>
         """
 
+    @Test func putsAFileTogether() async throws {
+        let page = try await ScriptedPage(
+            Self.box.replacing(
+                "<form data-promptbox",
+                with: """
+                    <form data-promptbox onchange="picked = event.target.files[0]"
+                    """
+            ).replacing("</form>", with: "<input type=file hidden></form>"), scripts: "composer")
+        let file = try await page.run(
+            """
+            __bbVisionComposer.addPiece("a", btoa("Mo"));
+            __bbVisionComposer.addPiece("a", btoa("vie"));
+            __bbVisionComposer.attach("a", "Screen.mov", "video/quicktime");
+            result = [picked.name, picked.type, await picked.text()].join();
+            """)
+        #expect(file == "Screen.mov,video/quicktime,Movie")
+    }
+
     private func state(_ message: PageMessage) -> PageComposer.State?? {
         if case .composer(let state) = message { state } else { nil }
     }

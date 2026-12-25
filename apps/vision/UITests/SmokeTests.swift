@@ -466,7 +466,7 @@ final class SmokeTests: XCTestCase {
 
     var messageBox: XCUIElement { app.textViews["message-box"].firstMatch }
 
-    private var message: String { messageBox.value as? String ?? "" }
+    var message: String { messageBox.value as? String ?? "" }
 
     /// In the message box, without a draft from before.
     func startWriting() {

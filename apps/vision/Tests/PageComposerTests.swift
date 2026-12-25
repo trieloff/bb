@@ -53,6 +53,8 @@ struct PageComposerTests {
         #expect(composer.focusRequest.count == before, "A menu leaves the keyboard")
         composer.press(composer.controls[1], at: .zero)
         #expect(composer.focusRequest == .init(isFocused: false, count: before + 1))
+        composer.ended()
+        composer.began()
         composer.receive(try state(isLeft: true))
         #expect(composer.focusRequest.count == before + 2, "The person went elsewhere")
         composer.receive(try state(isCovered: true))
@@ -117,29 +119,27 @@ struct PageComposerTests {
         #expect(calls { composer.submit() } == ["submit"])
     }
 
-    @Test func saysHowAMessageGoesOutWhileTheAgentWorks() async throws {
+    @Test func sendsAnotherWayOnce() async throws {
         var sent: [Bool?] = []
         composer.page = { function, arguments in
             if function == "submit" { sent.append(arguments.first as? Bool) }
         }
         composer.receive(try state(submit: "stop"))
         #expect(composer.mode == nil)
+        composer.send(as: .steer)
+        #expect(sent.isEmpty, "There's nothing to send")
         composer.edit([.text("Check the empty cart")], from: 20, to: 20)
         composer.receive(try state(mode: "queue"))
         #expect(composer.mode == .queue)
         composer.submit()
-        composer.choose(.steer)
-        #expect(composer.mode == .steer)
-        composer.submit()
-        // It stays that way for as long as the agent works.
-        composer.receive(try state(submit: "stop"))
-        #expect(composer.mode == .steer)
-        composer.choose(.queue)
+        composer.send(as: .steer)
+        #expect(composer.mode == .queue, "It was only for that one")
+        composer.send(as: .queue)
         #expect(composer.steer())
-        #expect(sent == [false, true, true])
+        #expect(sent == [false, true, false, true])
 
-        composer.choose(.later)
-        #expect(composer.isScheduling && composer.mode == .later)
+        composer.send(as: .later)
+        #expect(composer.isScheduling && sent.count == 4)
         var asked: [String] = []
         composer.ask = { function, arguments in
             asked = [function] + arguments.compactMap { $0 as? String }
@@ -153,21 +153,89 @@ struct PageComposerTests {
         #expect(composer.isScheduling, "What went wrong has to be said somewhere")
         composer.ask = { _, _ in nil }
         #expect(await composer.send(at: date) == nil)
-        #expect(!composer.isScheduling && composer.mode == .queue)
-
-        // The next message goes out as usual.
-        composer.edit([], from: 0, to: 0)
-        composer.edit([.text("And the full one")], from: 16, to: 16)
-        #expect(composer.mode == .queue)
-        composer.choose(.steer)
-        composer.receive(.init(version: 9, parts: [], from: 0, to: 0))
-        composer.receive(.init(version: 10, parts: [.text("Thanks")], from: 6, to: 6))
-        #expect(composer.mode == .queue)
+        #expect(!composer.isScheduling)
 
         // Nothing runs, so there's nothing to choose.
         composer.receive(try state())
         #expect(composer.mode == nil)
         #expect(!composer.steer())
+    }
+
+    @Test func givesTheKeyboardBackToWhoeverWasWriting() throws {
+        let gone = PageComposer.FocusRequest(isFocused: false, count: 1)
+        let back = PageComposer.FocusRequest(isFocused: true, count: 2)
+        composer.receive(try state())
+        composer.follow(.choices, isOpen: true)
+        composer.follow(.choices, isOpen: false)
+        #expect(composer.focusRequest.count == 0, "Nobody was writing")
+
+        composer.began()
+        composer.interrupt()
+        composer.ended()
+        #expect(composer.focusRequest == gone)
+        composer.receive(try state())
+        #expect(composer.focusRequest == gone, "It's about to open")
+        composer.follow(.choices, isOpen: true)
+        composer.receive(try state())
+        #expect(composer.focusRequest == gone)
+        composer.receive(try state(isCovered: true))
+        composer.follow(.choices, isOpen: false)
+        #expect(composer.focusRequest == gone, "The page still has something there")
+        composer.receive(try state())
+        #expect(composer.focusRequest == back)
+
+        composer.began()
+        composer.interrupt()
+        composer.ended()
+        composer.receive(try state(isAway: true))
+        let left = composer.focusRequest
+        composer.follow(.choices, isOpen: true)
+        composer.follow(.choices, isOpen: false)
+        composer.receive(try state(path: "/threads/cedar"))
+        #expect(composer.focusRequest == left, "Another thread is another matter")
+    }
+
+    @Test func keepsTheKeyboardAfterSending() throws {
+        composer.receive(try state(isCompact: true))
+        composer.began()
+        composer.edit([.text("And test it")], from: 11, to: 11)
+        #expect(calls { composer.submit() } == ["submit"])
+        #expect(composer.focusRequest.count == 0)
+    }
+
+    @Test func handsOverALongFileInPieces() throws {
+        var pieces = Data()
+        var file: [String] = []
+        composer.page = { function, arguments in
+            let words = arguments.compactMap { $0 as? String }
+            if function == "addPiece" { pieces += Data(base64Encoded: words[1]) ?? Data() }
+            if function == "attach" { file = words }
+        }
+        let data = Data((0..<4_000_001).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        composer.attach(.init(name: "Screen.mov", type: "video/quicktime", data: data))
+        #expect(pieces == data)
+        #expect(file.dropFirst() == ["Screen.mov", "video/quicktime"])
+    }
+
+    @Test func attachesOnlyToTheThreadItWasChosenFor() async throws {
+        composer.receive(try state())
+        var attached: [String] = []
+        composer.page = { function, arguments in
+            if function == "attach", let name = arguments[1] as? String { attached.append(name) }
+        }
+        func choose() -> Task<Void, Never>? {
+            let provider = NSItemProvider(
+                item: Data("Hi".utf8) as NSData, typeIdentifier: "public.plain-text")
+            provider.suggestedName = "Notes"
+            return composer.attach([provider])
+        }
+        await choose()?.value
+        #expect(attached == ["Notes.txt"] && composer.incoming.isEmpty)
+        let late = choose()
+        #expect(composer.incoming.map(\.name) == ["Notes.txt"])
+        composer.receive(try state(isAway: true))
+        await late?.value
+        #expect(attached == ["Notes.txt"] && composer.problem == nil)
     }
 
     @Test func leavesWhatWasWrittenWithItsThread() throws {

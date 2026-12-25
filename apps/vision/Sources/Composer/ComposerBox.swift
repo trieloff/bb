@@ -85,7 +85,7 @@ struct ComposerBox: View {
             }
             .floats(in: .rect(cornerRadius: BoxSize.radius))
             .animation(reducesMotion ? nil : .snappy(duration: 0.2), value: isOpen)
-            .onDrop(of: [.image, .pdf, .fileURL], isTargeted: nil) { providers in
+            .onDrop(of: [.image, .movie, .pdf, .fileURL], isTargeted: nil) { providers in
                 composer.attach(providers)
                 return true
             }
@@ -94,6 +94,7 @@ struct ComposerBox: View {
 
     private var isOpen: Bool {
         composer.isEditing || composer.hasMessage || state.attachmentCount > 0
+            || !composer.incoming.isEmpty || composer.problem != nil
             || composer.footer?.isNew == true
     }
 
@@ -104,7 +105,7 @@ struct ComposerBox: View {
                 CompactRow(composer: composer, control: compact)
             }
             ForEach(composer.quotes) { QuoteRow(composer: composer, quote: $0) }
-            if !state.attachments.isEmpty {
+            if !state.attachments.isEmpty || !composer.incoming.isEmpty {
                 AttachmentStrip(composer: composer, attachments: state.attachments)
             }
             HStack(alignment: .bottom, spacing: 0) {
@@ -127,7 +128,7 @@ struct ComposerBox: View {
             .padding(.top, isOpen ? 2 : 3)
             .padding(.bottom, isOpen ? 0 : 3)
             .padding(.horizontal, isOpen ? 0 : 3)
-            if let error = state.error, isOpen {
+            if let error = composer.problem ?? state.error, isOpen {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Shade.alarming)
@@ -342,6 +343,16 @@ private struct AttachmentStrip: View {
                         .padding(.top, 8)
                         .padding(.trailing, 8)
                 }
+                ForEach(composer.incoming) { file in
+                    plate(file.name)
+                        .opacity(0.4)
+                        .overlay { ProgressView() }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Getting \(file.name) ready")
+                        .accessibilityIdentifier("incoming")
+                        .padding(.top, 8)
+                        .padding(.trailing, 8)
+                }
             }
             .padding(.horizontal, 14)
         }
@@ -358,15 +369,7 @@ private struct AttachmentStrip: View {
                 if let image = attachment.picture?.image {
                     Image(uiImage: image).resizable().scaledToFill().frame(width: 84, height: 58)
                 } else {
-                    Label(attachment.name, systemImage: "doc")
-                        .font(.subheadline)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .padding(.leading, 12)
-                        .padding(.trailing, 30)
-                        .frame(maxWidth: 220)
-                        .frame(height: 58)
-                        .background(.quaternary)
+                    plate(attachment.name)
                 }
             }
             .opacity(attachment.isUploading ? 0.4 : 1)
@@ -374,6 +377,24 @@ private struct AttachmentStrip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(attachment.name)
+    }
+
+    private func plate(_ name: String) -> some View {
+        Label(name, systemImage: Self.symbol(for: name))
+            .font(.subheadline)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.leading, 12)
+            .padding(.trailing, 30)
+            .frame(maxWidth: 220)
+            .frame(height: 58)
+            .background(.quaternary)
+            .clipShape(.rect(cornerRadius: 12))
+    }
+
+    private static func symbol(for name: String) -> String {
+        let type = UTType(filenameExtension: URL(filePath: name).pathExtension)
+        return type?.conforms(to: .movie) == true ? "video" : "doc"
     }
 
     private func removal(_ attachment: PageComposer.Attachment) -> some View {
