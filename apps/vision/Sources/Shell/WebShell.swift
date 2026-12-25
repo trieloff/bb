@@ -377,6 +377,7 @@ final class WebShell: NSObject {
             let composer = Self.source("composer"), let context = Self.source("context"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
             let home = Self.source("home"), let pictures = Self.source("pictures"),
+            let signals = Self.source("signals"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -390,6 +391,7 @@ final class WebShell: NSObject {
             composer + "\ninstallComposer();", context + "\ninstallContext();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
+            signals + "\ninstallSignals();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")
@@ -436,7 +438,7 @@ final class WebShell: NSObject {
     }
 
     /// Calls a function of what one of the app's scripts left in the page.
-    private func call(_ script: String, _ function: String, _ arguments: [Any] = []) async -> Any? {
+    func call(_ script: String, _ function: String, _ arguments: [Any] = []) async -> Any? {
         try? await webView.callAsyncJavaScript(
             "return await window[script]?.[name](...values)",
             arguments: ["script": script, "name": function, "values": arguments], in: nil,

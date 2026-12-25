@@ -17,9 +17,18 @@ who of them has the window's one web page.
 
 - **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
   has the threads that work, have news or are pinned, Coordinators the
-  coordinators with their threads, and Search all of them: by name, and with
-  bb-decisions also those open, snoozed or settled. Each tab remembers the thread
-  open in it. Choose a tab again to go back to its list.
+  coordinators with their threads, and Search all of them. Each tab remembers the
+  thread open in it. Choose a tab again to go back to its list.
+- **Search** starts with every thread by day, archived ones too, which load as you
+  scroll. With bb-decisions you choose between all, open, snoozed (by the day they
+  wake) and settled ones. Type, and it finds threads, messages, pull requests and
+  issues, and files, each in a section of its own. Chips narrow it down to a
+  project, a coordinator, this week or unread threads. A message opens its thread
+  at that place, and a file opens in the page's panel. ⌘F and ⌘K lead to the
+  field. Pull requests and issues need bb-decisions with `searchWork`; without it,
+  you find those of your threads. Files come from the projects of your last
+  threads, five at most. The last five searches stay on the device, out of its
+  backups, until you clear them.
 - **Thread lists** are native, each thread with its pull request and what that
   waits for. Only threads that need you or failed have a sign of their own.
 - **A new thread** and bb's other pages open in a sheet, so you're back where you
@@ -260,7 +269,8 @@ its devices and lets nobody in between.
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions, what agents ask, queued messages and work under
-way (`stand-in-pending.mjs`), and a bb connect.
+way (`stand-in-pending.mjs`), things to search for (`stand-in-search.mjs`), and a
+bb connect.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes

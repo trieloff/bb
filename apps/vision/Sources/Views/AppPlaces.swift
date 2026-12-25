@@ -66,6 +66,9 @@ final class AppPlaces {
     /// Whoever shows the cards sets it. bb takes a thread on show for read.
     var beside: ThreadReference? { didSet { settle() } }
     var scope = Scope.all
+    /// Whether the person asked for the search field, which takes it back once
+    /// it has the focus.
+    var wantsSearchField = false
     /// Where going back from the Inbox leads, for who came from a thread.
     private(set) var origin: (tab: AppTab, thread: ThreadReference)?
 
@@ -193,6 +196,14 @@ final class AppPlaces {
         self.scope = scope
         threads[.search] = nil
         tab = .search
+    }
+
+    /// To the search field, whatever tab shows.
+    func askForSearch() {
+        if isStacked { threads[.search] = nil }
+        showsList = true
+        tab = .search
+        wantsSearchField = true
     }
 
     func go(on visit: Visit) {
