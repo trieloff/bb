@@ -167,7 +167,8 @@ extension ThreadBoard {
                 switch answer.action {
                 case .run: .run
                 case .done: .done
-                case .handBack: .handBack
+                // Handing back a step would mean to go ahead with it.
+                case .handBack: entry.kind == .ready ? .notNow : .handBack
                 default: .answer(words)
                 }
             return DecisionCall.act(action, on: item, of: id).request

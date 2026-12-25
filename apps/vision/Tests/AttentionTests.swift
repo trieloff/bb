@@ -286,6 +286,12 @@ struct AttentionFallbackTests {
         let reply = try #require(
             ThreadBoard.request(for: asked.pick(["0"]), to: asked, in: inbox)?.body)
         #expect(String(decoding: reply, as: UTF8.self).contains(#""x":{"selected":["0"]}"#))
+
+        // "Hand back" would have the agent start on what was turned down.
+        let step = attention.stops[3].entries[0]
+        let dismissal = try #require(
+            ThreadBoard.request(for: step.act(.handBack), to: step, in: inbox)?.body)
+        #expect(String(decoding: dismissal, as: UTF8.self).contains(#""action":"notNow""#))
     }
 
     @Test func leadsToTheThreadWithoutThePlugin() {

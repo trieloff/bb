@@ -18,7 +18,7 @@ struct DecisionCardItems: View {
                 heading(steps.count == 1 ? "Next step" : "Next steps")
             }
             ForEach(steps) { item in
-                NextStep(item: item, isBusy: isBusy(item)) { act(.run, item) }
+                NextStep(item: item, isBusy: isBusy(item)) { act($0, item) }
             }
             let ends = card.items(.loose)
             if hasHeadings, !ends.isEmpty { heading(ends.count == 1 ? "Loose end" : "Loose ends") }
@@ -246,46 +246,47 @@ private struct PictureTile: View {
 
 // MARK: - Rows
 
-/// Something the agent will start on once it's told to.
+/// Something the agent will start on once it's told to, or not at all. Both are in
+/// a menu, so that it doesn't start by a tap in passing.
 private struct NextStep: View {
-    @Environment(\.dynamicTypeSize) private var size
     let item: DecisionInbox.Card.Item
     let isBusy: Bool
-    let run: () -> Void
+    let act: (DecisionCall.CardAction) -> Void
 
     var body: some View {
-        // Below what it is where the text is large.
-        let layout =
-            size.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
         ItemRow(item: item) {
             Image(systemName: "arrow.turn.down.right").foregroundStyle(.secondary)
         } content: {
-            layout {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 ItemText(item: item)
-                if item.state == .open {
-                    Button(action: run) {
-                        Label {
-                            Text("Run")
-                        } icon: {
-                            if isBusy {
-                                ProgressView().controlSize(.mini)
-                            } else {
-                                Image(systemName: "play.fill").imageScale(.small)
-                            }
-                        }
-                        .font(.subheadline.weight(.medium))
-                        .labelIconToTitleSpacing(5)
+                switch item.state {
+                case .open:
+                    if isBusy {
+                        ProgressView().controlSize(.mini)
+                    } else {
+                        Menu("Actions", systemImage: "ellipsis") { actions }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.circle)
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .fixedSize()
-                } else {
-                    SettledLabel("Sent").fixedSize()
+                case .handedBack: SettledLabel("Dismissed").fixedSize()
+                default: SettledLabel("Sent").fixedSize()
                 }
             }
         }
+        .contentShape(.rect)
+        .swipeActions(edge: .trailing) { if item.state == .open { dismissal } }
+        .contextMenu { if item.state == .open { actions } }
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        Button("Run it", systemImage: "play.fill") { act(.run) }
+        dismissal
+    }
+
+    private var dismissal: some View {
+        Button("Dismiss", systemImage: "xmark") { act(.notNow) }
     }
 }
 

@@ -32,7 +32,7 @@ struct InboxPage: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             // The keyboard leaves room for the card and what's written about it.
             if hasPile, !focus.stops.isEmpty, !focus.isWriting {
-                PileStrip(focus: focus, paces: paces).background { ground }
+                PileStrip(focus: focus, paces: paces, open: open).background { ground }
             }
         }
     }
@@ -137,10 +137,10 @@ private struct StopView: View {
     @ViewBuilder
     private func answers(_ entry: Attention.Entry) -> some View {
         if let form = entry.form {
-            QuestionForm(focus: focus, entry: entry, questions: form)
+            QuestionForm(focus: focus, entry: entry, questions: form, open: open)
         } else {
-            Answers(focus: focus, entry: entry, open: open)
-            ReplyRow(focus: focus, entry: entry)
+            if !entry.actsFromMenu { Answers(focus: focus, entry: entry, open: open) }
+            ReplyRow(focus: focus, entry: entry, open: open)
         }
     }
 
@@ -150,7 +150,9 @@ private struct StopView: View {
             SnoozedLine()
         } else if case .one(let entry) = stop {
             let others = focus.others(of: stop)
-            if !others.isEmpty { MoreFrom(focus: focus, name: entry.name, others: others) }
+            if !others.isEmpty {
+                MoreFrom(focus: focus, name: entry.name, others: others, open: open)
+            }
         }
     }
 
@@ -184,6 +186,8 @@ struct CardView: View {
             stop: stop, place: place, pace: paces.pace(of: stop),
             size: places.isStacked ? .regular : .large, open: opening
         )
+        .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
+        .holdsActions(of: stop, focus: focus, open: open)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("card")
         .accessibilityActions {
@@ -330,6 +334,7 @@ private struct MoreFrom: View {
     let focus: InboxFocus
     let name: String
     let others: [(entry: Attention.Entry, stop: Attention.Stop)]
+    let open: (Attention.Entry) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -366,6 +371,7 @@ private struct MoreFrom: View {
                         .lightsUp(in: .rect(cornerRadius: 16))
                     }
                     .buttonStyle(.plain)
+                    .contextMenu { EntryActions(focus: focus, entry: entry, open: open) }
                     if entry.id != others.last?.entry.id { Divider().padding(.leading, 50) }
                 }
             }

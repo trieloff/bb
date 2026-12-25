@@ -86,8 +86,11 @@ struct LooseEnds<Card: View>: View {
             if !isTicked { ways(entry) }
         }
         .contextMenu {
-            Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
-            if !isTicked { ways(entry) }
+            if isTicked {
+                Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
+            } else {
+                EntryActions(focus: focus, entry: entry, open: open)
+            }
         }
     }
 
@@ -122,7 +125,7 @@ struct LooseEnds<Card: View>: View {
 
     private var footer: some View {
         HStack {
-            Text("Swipe to hand it back")
+            Text("Hold or swipe for more")
             Spacer()
             if !focus.ticks.isEmpty {
                 Button("Clear") { focus.clearTicks() }

@@ -45,7 +45,7 @@ struct InboxTab: View {
                 .onAppear { focus.isOnDesk = true }
                 .onDisappear { focus.isOnDesk = false }
         } else {
-            PileList(focus: focus)
+            PileList(focus: focus, open: open)
         }
     }
 

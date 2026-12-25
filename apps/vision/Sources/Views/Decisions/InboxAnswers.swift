@@ -7,6 +7,9 @@ extension InboxFocus {
         open: (Attention.Entry) -> Void
     ) {
         switch choice.effect {
+        // What's ticked off stays in view for a moment.
+        case .answer(let answer) where answer.action == .done && entry.kind == .loose:
+            tick(entry, on: board)
         case .answer(let answer):
             // One that's stuck is asked what the field below says.
             let words = entry.suggestedWords.flatMap { _ in draft(of: entry).text?.trimmed }
@@ -75,16 +78,17 @@ struct Answers: View {
     }
 }
 
-/// Later, a closer look at the pictures, and the person's own words.
+/// The menu, a closer look at the pictures, and the person's own words.
 struct ReplyRow: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
+    let open: (Attention.Entry) -> Void
     @FocusState private var isWriting: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: InboxSize.gap) {
-            LaterMenu(focus: focus, entry: entry)
+            EntryMenu(focus: focus, entry: entry, open: open)
             if entry.hasPictures {
                 Button("Look closer", systemImage: "arrow.up.left.and.arrow.down.right") {
                     let index = entry.options.firstIndex { $0.value == entry.recommended }

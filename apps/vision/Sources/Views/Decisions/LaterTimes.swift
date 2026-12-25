@@ -37,17 +37,23 @@ struct LaterTime: Equatable, Identifiable {
     }
 }
 
-/// Puts what an entry is about off, or out of the way for good.
-struct LaterMenu: View {
-    @Environment(AppModel.self) private var model
+/// The menu beside the field for words: when to come back to an entry, or all that
+/// can be done about it.
+struct EntryMenu: View {
     let focus: InboxFocus
     let entry: Attention.Entry
+    let open: (Attention.Entry) -> Void
 
     var body: some View {
+        let hasAll = entry.actsFromMenu
         Menu {
-            items
+            if hasAll {
+                EntryActions(focus: focus, entry: entry, open: open)
+            } else {
+                LaterItems(focus: focus, entry: entry)
+            }
         } label: {
-            Label("Later", systemImage: "clock")
+            Label(hasAll ? "Actions" : "Later", systemImage: hasAll ? "ellipsis" : "clock")
                 .labelStyle(.titleAndIcon)
                 .font(.body.weight(.semibold))
                 .foregroundStyle(Shade.link)
@@ -59,14 +65,62 @@ struct LaterMenu: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .accessibilityIdentifier("later")
+        .accessibilityIdentifier(hasAll ? "actions" : "later")
     }
+}
+
+/// All that can be done about an entry, for a menu: the same wherever it's held.
+struct EntryActions: View {
+    @Environment(AppModel.self) private var model
+    let focus: InboxFocus
+    let entry: Attention.Entry
+    let open: (Attention.Entry) -> Void
+
+    var body: some View {
+        // Several questions are answered on the card.
+        if entry.form == nil {
+            Section {
+                ForEach(entry.choices.filter { $0.effect != .openThread }) { choice in
+                    Button {
+                        focus.take(choice, for: entry, on: model.board, open: open)
+                    } label: {
+                        Label(choice.title, systemImage: choice.symbol)
+                        if let subtitle = choice.subtitle { Text(subtitle) }
+                    }
+                }
+            }
+        }
+        Section {
+            Menu("Later", systemImage: "clock") { LaterItems(focus: focus, entry: entry) }
+            Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
+        }
+    }
+}
+
+extension View {
+    /// What can be done about what waits, where it's held.
+    @ViewBuilder
+    func holdsActions(
+        of stop: Attention.Stop, focus: InboxFocus, open: @escaping (Attention.Entry) -> Void
+    ) -> some View {
+        if case .one(let entry) = stop {
+            contextMenu { EntryActions(focus: focus, entry: entry, open: open) }
+        } else {
+            self
+        }
+    }
+}
+
+/// Puts what an entry is about off, or out of the way for good.
+struct LaterItems: View {
+    @Environment(AppModel.self) private var model
+    let focus: InboxFocus
+    let entry: Attention.Entry
 
     private var board: ThreadBoard { model.board }
     private var thread: ThreadSummary? { board.thread(entry.threadID) }
 
-    @ViewBuilder
-    private var items: some View {
+    var body: some View {
         if let thread, board.decisions != nil {
             if entry.waitsForAnswer {
                 // bb would put the thread off, but not what it asks.

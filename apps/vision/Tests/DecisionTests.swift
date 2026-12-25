@@ -74,6 +74,9 @@ struct DecisionTests {
         #expect(
             body(answer) == #"{"action":"answer","answer":"Teal","itemId":"q1","threadId":"c"}"#)
         #expect(
+            body(.act(.notNow, on: card.items[1], of: "c"))
+                == #"{"action":"notNow","itemId":"n1","threadId":"c"}"#)
+        #expect(
             body(.act(.handBack, on: card.items[2], of: "c"))
                 == #"{"action":"handBack","itemId":"l1","threadId":"c"}"#)
         #expect(

@@ -101,9 +101,8 @@ extension Attention.Entry {
                     id: "run", title: "Run it", short: "Run", symbol: "play.fill", isMain: true,
                     effect: .answer(act(.run)), receipt: "\(name) starts"),
                 .init(
-                    id: "handBack", title: "Not now", subtitle: "\(name) leaves it open",
-                    symbol: "arrowshape.turn.up.left.fill", effect: .answer(act(.handBack)),
-                    receipt: "Handed back"),
+                    id: "handBack", title: "Dismiss", subtitle: "\(name) won’t start it",
+                    symbol: "xmark", effect: .answer(act(.handBack)), receipt: "Dismissed"),
                 openThread,
             ]
         case .loose:
@@ -131,6 +130,10 @@ extension Attention.Entry {
     }
 
     var mainChoice: AttentionChoice? { choices.first(where: \.isMain) }
+
+    /// Whether its answers are in a menu. A step that can be large shouldn't start
+    /// by a tap in passing, and all that's asked is whether to.
+    var actsFromMenu: Bool { isAnswerable && (kind == .ready || kind == .loose) }
 
     /// What to offer in the row for writing; nil where words aren't an answer.
     var writtenAction: AttentionAnswer.Action? {

@@ -4,12 +4,13 @@ import Foundation
 struct DecisionCall: Equatable, Sendable {
     enum CardAction: Equatable, Sendable {
         case answer(String)
-        case run, handBack, done, reopen
+        case run, notNow, handBack, done, reopen
 
         fileprivate var name: String {
             switch self {
             case .answer: "answer"
             case .run: "run"
+            case .notNow: "notNow"
             case .handBack: "handBack"
             case .done: "done"
             case .reopen: "reopen"

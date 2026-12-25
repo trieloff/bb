@@ -171,6 +171,22 @@ extension SmokeTests {
             }, (try? heard()) ?? "")
     }
 
+    /// What a step can lead to is large, so it neither starts nor goes by a tap
+    /// in passing.
+    func testDismissesAStep() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Lantern")
+        expectCard("Publish the new guide", "It isn't in front")
+        XCTAssertFalse(answer("run").exists, "It starts at a tap")
+        press(any("actions"), "There's nothing to do about it")
+        expect(app.buttons["Run it"].firstMatch, "It can't be started", within: 5)
+        let way = NSPredicate(format: "label BEGINSWITH 'Dismiss'")
+        app.buttons.matching(way).firstMatch.tap()
+        XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
+        XCTAssertTrue(try heard().contains(#""action":"handBack""#))
+    }
+
     func testTicksOffSmallThings() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")

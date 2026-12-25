@@ -63,7 +63,12 @@ struct ThreadStrip: View {
             .font(.subheadline)
             .foregroundStyle(Shade.softWords)
         } button: {
-            if let choice = entry.mainChoice {
+            if entry.actsFromMenu {
+                Menu { actions(entry) } label: { Label("Actions", systemImage: "ellipsis") }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
+                    .accessibilityIdentifier("strip-actions")
+            } else if let choice = entry.mainChoice {
                 Button { take(choice, for: entry) } label: {
                     HStack(spacing: 7) {
                         Swatch(code: choice.swatch)
@@ -78,6 +83,17 @@ struct ThreadStrip: View {
             }
         }
         .accessibilityIdentifier("thread-strip")
+    }
+
+    private func actions(_ entry: Attention.Entry) -> some View {
+        ForEach(entry.choices.filter { $0.effect != .openThread }) { choice in
+            Button {
+                take(choice, for: entry)
+            } label: {
+                Label(choice.title, systemImage: choice.symbol)
+                if let subtitle = choice.subtitle { Text(subtitle) }
+            }
+        }
     }
 
     private func take(_ choice: AttentionChoice, for entry: Attention.Entry) {

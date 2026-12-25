@@ -33,6 +33,7 @@ struct PileStrip: View {
     let focus: InboxFocus
     let paces: [Pace]
     var margin = 16.0
+    let open: (Attention.Entry) -> Void
 
     var body: some View {
         let others = paces.others(than: focus.stops)
@@ -49,6 +50,8 @@ struct PileStrip: View {
                             }
                             .buttonStyle(.plain)
                             .lightsUp(in: .rect(cornerRadius: 16))
+                            .contentShape(.contextMenuPreview, .rect(cornerRadius: 16))
+                            .holdsActions(of: stop, focus: focus, open: open)
                             .accessibilityIdentifier("pile-\(stop.name)")
                             if stop.id == lastOfFirst { Divider().frame(height: 44) }
                         }
@@ -121,6 +124,7 @@ struct PileList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
+    let open: (Attention.Entry) -> Void
 
     var body: some View {
         let paces = model.board.paces
@@ -132,6 +136,8 @@ struct PileList: View {
             }
             ForEach(focus.stops) { stop in
                 PileRow(stop: stop, pace: paces.pace(of: stop))
+                    .holdsActions(of: stop, focus: focus, open: open)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
                             .fill(stop.id == focus.selection ? Shade.hollow : Shade(.clear)))
@@ -155,6 +161,17 @@ struct PileList: View {
         .accessibilityIdentifier("pile")
         .animation(.default, value: focus.stops.map(\.id))
         .refreshable { await model.board.refreshAll() }
+    }
+
+    @ViewBuilder
+    private func dismissal(of stop: Attention.Stop) -> some View {
+        if case .one(let entry) = stop, entry.kind == .ready,
+            let choice = entry.choices.first(where: { $0.id == "handBack" })
+        {
+            Button(choice.title, systemImage: choice.symbol) {
+                focus.take(choice, for: entry, on: model.board, open: open)
+            }
+        }
     }
 }
 

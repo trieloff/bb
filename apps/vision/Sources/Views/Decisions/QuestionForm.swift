@@ -10,6 +10,7 @@ struct QuestionForm: View {
     let focus: InboxFocus
     let entry: Attention.Entry
     let questions: [Question]
+    let open: (Attention.Entry) -> Void
     @FocusState private var isWriting: Bool
 
     private var draft: InboxDraft { focus.draft(of: entry) }
@@ -26,7 +27,7 @@ struct QuestionForm: View {
             }
             if front == nil {
                 sendButton
-                LaterMenu(focus: focus, entry: entry)
+                EntryMenu(focus: focus, entry: entry, open: open)
             }
         }
         .onChange(of: isWriting) { focus.isWriting = isWriting }
@@ -71,7 +72,7 @@ struct QuestionForm: View {
         }
         nextButton(question)
         HStack(alignment: .top, spacing: InboxSize.gap) {
-            LaterMenu(focus: focus, entry: entry)
+            EntryMenu(focus: focus, entry: entry, open: open)
             if question.allowFreeText {
                 WordsField(
                     prompt: question.options.isEmpty ? "Your answer…" : "Something else…",
