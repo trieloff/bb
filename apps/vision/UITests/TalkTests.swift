@@ -139,6 +139,7 @@ extension SmokeTests {
         expect(messageBox, "The page for a new thread didn't open")
         #if os(iOS)
             expect(openTalk, "The sheet has no bar")
+            openTalk.rest()
             openTalk.tap()
             expect(app.buttons["answer-Teal"].firstMatch, "The talk doesn't open over the sheet")
             smaller.tap()
