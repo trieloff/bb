@@ -105,6 +105,9 @@ final class AppPlaces {
     private static let detailsKey = "showsDetails"
     /// Whether a list and its thread come one after the other.
     var isStacked = true { didSet { settle() } }
+    /// Where the bar over the thread or the card ends in the window. The tabs of
+    /// an iPad may be in a row above it, or in the same one.
+    var barEnd = 0.0
     /// Whether the list shows where it's beside the thread.
     var showsList = true
     /// Whether the Inbox has room for a thread beside the card.

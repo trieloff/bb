@@ -136,19 +136,26 @@ extension SmokeTests {
         smaller.tap()
 
         app.buttons["New thread"].firstMatch.tap()
-        expect(messageBox, "The page for a new thread didn't open")
+        let close = app.buttons["Close"].firstMatch
+        expect(close, "The page for a new thread didn't open")
         #if os(iOS)
-            // The one over the tabs is behind the sheet.
+            close.rest()
+            // Behind the sheet there's another one, unless a thread had the page.
             let bars = app.buttons.matching(identifier: "open-talk")
-            XCTAssertTrue(until { bars.count == 2 }, "The sheet has no bar")
-            let inSheet = bars.element(boundBy: 1)
-            inSheet.rest()
-            inSheet.tap()
+            var inSheet: XCUIElement?
+            XCTAssertTrue(
+                until {
+                    inSheet = bars.allElementsBoundByIndex.last { $0.isHittable }
+                    return inSheet != nil
+                }, "The sheet has no bar")
+            inSheet?.rest()
+            inSheet?.tap()
             expect(app.buttons["answer-Teal"].firstMatch, "The talk doesn't open over the sheet")
             smaller.tap()
-            expect(messageBox, "The sheet is gone")
+            expect(close, "The sheet is gone")
+            close.rest()
         #endif
-        app.buttons["Close"].firstMatch.tap()
+        close.tap()
         expect(openTalk, "The bar is gone after the sheet")
         XCTAssertTrue(openTalk.label.contains("Harbor asks"), openTalk.label)
         microphone.press(forDuration: 1.2)
