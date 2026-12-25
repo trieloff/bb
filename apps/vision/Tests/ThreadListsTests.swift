@@ -55,6 +55,17 @@ struct ThreadListsTests {
             opened: opened, at: Self.now)
     }
 
+    /// Something on its card doesn't mean that the agent has stopped.
+    @Test func saysThatAThreadWorksWhateverWaits() {
+        let working = ThreadFamily(thread("a", .running))
+        #expect(working.status(with: .ready) == "Working")
+        #expect(working.status(with: .question) == "Working")
+        #expect(working.status(with: nil) == "Working")
+        #expect(ThreadFamily(thread("a", .needsYou)).status(with: .question) == "Question")
+        #expect(ThreadFamily(thread("a")).status(with: .ready) == "Next step")
+        #expect(ThreadFamily(thread("a")).status(with: nil) == nil)
+    }
+
     @Test func listsWhatACoordinatorStartedByItself() {
         let lists = lists(
             [

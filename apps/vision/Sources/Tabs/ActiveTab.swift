@@ -172,7 +172,9 @@ private struct PinnedCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(thread.title)
-        .accessibilityValue(spoken)
+        .accessibilityValue(
+            [sign?.spoken, words == sign?.spoken ? nil : words.nonEmpty].compactMap(\.self)
+                .joined(separator: ", "))
         .contentShape(.hoverEffect, .rect(cornerRadius: 18))
         .hoverEffect()
         .contextMenu {
@@ -188,16 +190,14 @@ private struct PinnedCard: View {
     private var state: Text? {
         if let sign {
             return Text(
-                "\(Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)) \(sign.spoken)")
+                "\(Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)) \(words)")
         }
-        return spoken.nonEmpty.map { Text($0) }
+        return words.nonEmpty.map { Text($0) }
     }
 
-    /// Only what bb says: what it waits for, that it works, or when it's due.
-    private var spoken: String {
-        if let sign { return sign.spoken }
-        if family.isWorking { return "Working" }
-        if thread.state == .failed { return thread.state.label }
+    /// Only what bb says: that it works, what it waits for, or when it's due.
+    private var words: String {
+        if let status = family.status(with: sign) { return status }
         if let date = model.board.news.schedules[thread.id] {
             return date.appointment(from: model.board.time)
         }
