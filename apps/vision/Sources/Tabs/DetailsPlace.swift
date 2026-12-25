@@ -2,12 +2,14 @@ import SwiftUI
 
 /// Where what there is to know about a thread shows: in a column beside it where
 /// there's room for one, and otherwise over it, for as long as it's needed. It
-/// goes around the thread's navigation stack, whose bar the system's column would
-/// otherwise keep to itself.
+/// goes around all of the navigation: the thread's bar would otherwise go to the
+/// system's column, and in a split view the next thread would lie over both.
 struct DetailsPlace: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
+    /// What the list beside the thread takes.
+    var listWidth = 0.0
     @State private var size = CGSize.zero
 
     func body(content: Content) -> some View {
@@ -51,7 +53,8 @@ struct DetailsPlace: ViewModifier {
     /// while another tab decides.
     private var hasRoom: Bool? {
         guard isOnShow, size != .zero else { return nil }
-        return !places.isStacked && size.width >= 780 && size.width > size.height
+        let width = size.width - listWidth
+        return !places.isStacked && width >= 780 && width > size.height
     }
 
     private func isPresented(beside isBeside: Bool) -> Binding<Bool> {

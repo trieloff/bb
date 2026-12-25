@@ -9,8 +9,8 @@ struct PanelScriptTests {
         <button id="toggle" aria-label="Show right panel" onclick="open_()">Panel</button>
         <div id="panel" hidden>
           <div role="toolbar" aria-label="Right panel views">
-            <button onclick="window.opened = 'info'">Info</button>
-            <button onclick="window.opened = 'diff'">Diff</button>
+            <button aria-label="Show thread info panel" onclick="window.opened = 'info'">i</button>
+            <button aria-label="Show diff panel" onclick="window.opened = 'diff'">±</button>
             <button data-panel-new-tab aria-label="Open new tab (⌘T)" onclick="
               document.getElementById('new').hidden = false">+</button>
           </div>
