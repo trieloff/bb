@@ -140,7 +140,8 @@ struct PileList: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(stop.id == focus.selection ? Shade.hollow : Shade(.clear)))
+                            .fill(stop.id == focus.selection ? Shade.hollow : Shade(.clear))
+                            .background { UnframedRow() })
             }
             .listRowSeparator(.hidden)
             Section {
@@ -156,8 +157,6 @@ struct PileList: View {
             .listRowSeparator(.hidden)
         }
         .listStyle(.sidebar)
-        // Its ground already says which one is in front.
-        .focusEffectDisabled()
         .accessibilityIdentifier("pile")
         .animation(.default, value: focus.stops.map(\.id))
         .refreshable { await model.board.refreshAll() }
@@ -171,6 +170,27 @@ struct PileList: View {
             Button(choice.title, systemImage: choice.symbol) {
                 focus.take(choice, for: entry, on: model.board, open: open)
             }
+        }
+    }
+}
+
+/// The system frames the row that has the keyboard, though its ground already says
+/// which one is in front. SwiftUI only has a way to leave that out for its own
+/// views, not for a list's rows.
+private struct UnframedRow: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView { Finder() }
+    func updateUIView(_ view: UIView, context: Context) { (view as? Finder)?.unframe() }
+
+    private final class Finder: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            unframe()
+        }
+
+        func unframe() {
+            var parent = superview
+            while let view = parent, !(view is UICollectionViewCell) { parent = view.superview }
+            parent?.focusEffect = nil
         }
     }
 }

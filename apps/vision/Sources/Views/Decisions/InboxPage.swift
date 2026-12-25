@@ -35,6 +35,10 @@ struct InboxPage: View {
                 PileStrip(focus: focus, paces: paces, open: open).background { ground }
             }
         }
+        #if os(visionOS)
+            // There's no bar above it to keep it off the window's edge.
+            .safeAreaPadding(.top, 20)
+        #endif
     }
 
     @ViewBuilder
