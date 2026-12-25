@@ -320,22 +320,24 @@ struct SignalsScriptTests {
         var socket = new WebSocket("ws://127.0.0.1:9/ws");
         socket.onmessage = function (event) { window.heard = event.data };
         </script>
+        <button aria-label="Show right panel" aria-expanded="false"
+          onclick="this.setAttribute('aria-expanded', 'true')"></button>
         """
-    private static let open = "__bbVisionSignals.openFile('p', 't', 'src/a.ts')"
+    private static let open = "await __bbVisionSignals.openFile('p', 't', 'src/a.ts')"
 
     @Test func tellsOnlyThisPageToShowAFile() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "signals")
-        #expect(try await page.run("window.result = String(\(Self.open))") == "false")
+        let page = try await ScriptedPage(Self.page, scripts: "toolbar", "panel", "signals")
+        #expect(try await page.run("result = \(Self.open)") == "false")
         let heard = try await page.run(
             """
             Object.defineProperty(socket, "readyState", { value: 1 });
-            \(Self.open);
-            window.result = window.heard + (real.OPEN === 1 && socket instanceof WebSocket)
+            var shows = \(Self.open);
+            result = window.heard + shows + (real.OPEN === 1 && socket instanceof WebSocket)
             """)
         #expect(
             heard == """
                 {"type":"thread-open","projectId":"p","threadId":"t","split":"replace",\
-                "file":{"source":"workspace","path":"src/a.ts","lineNumber":null}}true
+                "file":{"source":"workspace","path":"src/a.ts","lineNumber":null}}truetrue
                 """)
     }
 }

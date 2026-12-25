@@ -159,7 +159,8 @@ function installToolbar() {
       isOpen: buttons.some(function (button) {
         return (
           button.getAttribute("aria-expanded") === "true" ||
-          button.getAttribute("aria-label").indexOf("Hide") === 0
+          (button.getAttribute("aria-label").indexOf("Hide") === 0 &&
+            !button.closest("[inert]"))
         );
       }),
     };
@@ -292,6 +293,7 @@ function installToolbar() {
       };
       open();
     },
+    panel: readPanel,
     togglePanel: function () {
       var isOpen = (readPanel() || {}).isOpen;
       var buttons = Array.from(document.querySelectorAll(PANEL));
@@ -359,7 +361,13 @@ function installToolbar() {
 
   new MutationObserver(lookSoon).observe(document, {
     attributes: true,
-    attributeFilter: ["aria-label", "aria-expanded", "disabled", "hidden"],
+    attributeFilter: [
+      "aria-label",
+      "aria-expanded",
+      "disabled",
+      "hidden",
+      "inert",
+    ],
     characterData: true,
     childList: true,
     subtree: true,

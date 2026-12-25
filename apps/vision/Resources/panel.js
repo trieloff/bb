@@ -5,9 +5,9 @@ function installPanel() {
   var VIEW = { info: "Info", changes: "Diff" };
   var NEW = "[data-panel-new-tab]";
   var ITEM = "[data-panel-new-tab-item]";
-  var OPEN = 'button[aria-label^="Hide right panel"], [aria-expanded=true]';
-  var TOGGLE = 'button[aria-label*="right panel"]';
   var PATIENCE = 4000;
+  var LOADING_PATIENCE = 15000;
+  var OWN_ACCORD = 600;
   var STEP = 50;
 
   var isShown = function (element) {
@@ -30,12 +30,12 @@ function installPanel() {
     });
   };
 
-  var until = function (find) {
+  var until = function (find, patience) {
     var since = performance.now();
     return new Promise(function (resolve) {
       var look = function () {
         var found = find();
-        if (found || performance.now() - since > PATIENCE)
+        if (found || performance.now() - since > (patience || PATIENCE))
           resolve(found || null);
         else setTimeout(look, STEP);
       };
@@ -44,11 +44,7 @@ function installPanel() {
   };
 
   var isOpen = function () {
-    return Array.from(document.querySelectorAll(TOGGLE)).some(
-      function (button) {
-        return button.matches(OPEN);
-      },
-    );
+    return (window.__bbVisionToolbar.panel() || {}).isOpen;
   };
 
   var item = {
@@ -80,6 +76,16 @@ function installPanel() {
   };
 
   window.__bbVisionPanel = {
+    show: async function () {
+      var isThere = await until(
+        window.__bbVisionToolbar.panel,
+        LOADING_PATIENCE,
+      );
+      if (!isThere) return false;
+      if (await until(isOpen, OWN_ACCORD)) return true;
+      window.__bbVisionToolbar.togglePanel();
+      return (await until(isOpen)) === true;
+    },
     open: async function (name) {
       if ((await openPanel()) === null) return false;
       if (VIEW[name]) {
