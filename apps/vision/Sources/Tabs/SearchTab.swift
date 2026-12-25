@@ -1,91 +1,205 @@
 import SwiftUI
 
-/// All threads, by what's in their name and by where they are.
+/// All threads by day, and whatever the person looks for in bb.
 struct SearchTab: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
-    @State private var search = ""
+    @State private var text = ""
+    @State private var tokens: [SearchToken] = []
+    @State private var searcher = Searcher()
+    @State private var archive = ThreadArchive()
+    @FocusState private var isFocused: Bool
+    private let recents = RecentSearches.shared
 
     var body: some View {
         TabFrame(shell: shell, tab: .search) { isDesk in
-            let list = ShelfList(tab: .search, search: search, lists: belongs) {
-                ContentUnavailableView(
-                    "No threads", systemImage: "bubble.left.and.text.bubble.right")
-            }
             // On the flat half of an iPhone Duo a field would only take room.
             if isDesk {
                 list
             } else {
-                scoped(list)
+                narrowed(list)
             }
         }
+        .task(id: query) { await search() }
+        .onChange(of: places.scope, initial: true) { _, scope in take(scope) }
+        .task(id: places.wantsSearchField) { await focus() }
     }
 
     @ViewBuilder
-    private func scoped(_ list: some View) -> some View {
-        // Only the plugin puts threads away.
-        let hasScopes = model.board.decisions != nil || places.scope != .all
-        #if os(visionOS)
-            // Rows would show through a bar there.
-            VStack(spacing: 0) {
-                if hasScopes { ScopePicker() }
-                list
-            }
-            // Left to itself, the system shows no field in such a tab's list.
-            .searchable(
-                text: $search, placement: .navigationBarDrawer(displayMode: .always),
-                prompt: "Search threads")
-        #else
-            list
-                .safeAreaBar(edge: .top) { if hasScopes { ScopePicker() } }
-                .searchable(text: $search, prompt: "Search threads")
-        #endif
+    private func narrowed(_ list: some View) -> some View {
+        Group {
+            #if os(visionOS)
+                // Rows would show through a bar there.
+                VStack(spacing: 0) {
+                    narrowing
+                    list
+                }
+            #else
+                list.safeAreaBar(edge: .top) { narrowing }
+            #endif
+        }
+        // Left to itself, the system shows no field in such a tab's list on Apple
+        // Vision Pro, and on an iPhone Duo only once one pulls the list down.
+        .searchable(
+            text: $text, tokens: $tokens, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Threads, PRs, files"
+        ) { Label($0.title, systemImage: $0.symbol) }
+        .searchSuggestions {
+            if text.isEmpty, tokens.isEmpty { RecentSearchItems(recents: recents) }
+        }
+        .searchFocused($isFocused)
+        .onSubmit(of: .search) { recents.add(text) }
     }
 
-    private func belongs(_ family: ThreadFamily) -> Bool {
-        switch places.scope {
-        case .all: true
-        case .open: family.shelf.parking == nil
-        case .snoozed: family.shelf.parking == .snoozed
-        case .settled: family.shelf.parking == .settled
-        case .unread: family.isUnread && family.shelf.parking == nil
-        case .project(let id, _): family.thread.projectID == id
+    private var query: Searcher.Query {
+        .init(text, tokens: tokens, scope: model.board.decisions == nil ? .all : places.scope)
+    }
+
+    /// A tab opened just now has no field yet, and forgets that it should focus it.
+    private func focus() async {
+        guard places.wantsSearchField else { return }
+        for _ in 0..<20 where !isFocused {
+            isFocused = true
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
         }
+        places.wantsSearchField = false
+    }
+
+    @ViewBuilder
+    private var list: some View {
+        if query.isEmpty {
+            AllThreadsList(archive: archive, tokens: tokens)
+        } else {
+            FindingsList(
+                shell: shell, searcher: searcher, query: query,
+                onOpen: { recents.add(text) },
+                onWiden: {
+                    tokens = []
+                    places.scope = .all
+                },
+                onRefresh: {
+                    searcher.forget()
+                    await search()
+                })
+        }
+    }
+
+    private func search() async {
+        let board = model.board
+        let threads = board.threads + (board.decisions?.settled ?? [])
+        let known = Searcher.Known(
+            threads: threads,
+            names: Dictionary(board.projects.map { ($0.id, $0.name) }) { first, _ in first },
+            pulls: threads.flatMap { thread in
+                board.pullRequests(of: thread).map { (thread, $0) }
+            },
+            decisions: board.decisions, time: .now)
+        await searcher.search(for: query, known: known, send: board.sending)
+    }
+
+    // MARK: - Narrowing it down
+
+    private var narrowing: some View {
+        VStack(spacing: 4) {
+            // Only the plugin puts threads away.
+            if model.board.decisions != nil { ScopePicker() }
+            if !query.isEmpty, !offers.isEmpty { TokenChips(offers: offers) { tokens.append($0) } }
+        }
+    }
+
+    private var offers: [SearchToken] {
+        let board = model.board
+        let found = [FindingKind.threads, .messages].flatMap { searcher.parts[$0]?.found?.items ?? [] }
+        return SearchToken.offers(
+            for: query.text, besides: tokens, found: found.compactMap(\.thread),
+            projects: board.projects,
+            coordinators: board.threads.filter { board.decisions?.coordinators[$0.id] != nil },
+            at: board.time)
+    }
+
+    /// A link may ask for a project's threads, or the unread ones.
+    private func take(_ scope: AppPlaces.Scope) {
+        let token: SearchToken? =
+            switch scope {
+            case .project(let id, let name): .project(id: id, name: name)
+            case .unread: .unread
+            case .all, .open, .snoozed, .settled: nil
+            }
+        guard let token else { return }
+        text = ""
+        tokens = [token]
+        places.scope = .all
     }
 }
 
-/// Where to search. What a link asked for has a place in front, until the person
-/// chooses another.
+/// Which threads to list or to search.
 private struct ScopePicker: View {
-    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+
+    private static let scopes: [(AppPlaces.Scope, String)] = [
+        (.all, "All"), (.open, "Open"), (.snoozed, "Snoozed"), (.settled, "Settled"),
+    ]
+
+    #if os(visionOS)
+        /// Four of one width would cut "Snoozed" short.
+        init() { UISegmentedControl.appearance().apportionsSegmentWidthsByContent = true }
+    #endif
 
     var body: some View {
         @Bindable var places = places
         Picker("Show", selection: $places.scope) {
-            ForEach(scopes, id: \.self) { Text(title(of: $0)).tag($0) }
+            ForEach(Self.scopes, id: \.0) { Text($1).tag($0) }
         }
         .pickerStyle(.segmented)
         .padding(.horizontal)
         .padding(.vertical, 6)
         .accessibilityIdentifier("scope")
     }
+}
 
-    private var scopes: [AppPlaces.Scope] {
-        let usual: [AppPlaces.Scope] =
-            model.board.decisions == nil ? [.all] : [.all, .open, .snoozed, .settled]
-        return usual.contains(places.scope) ? usual : [places.scope] + usual
+/// What narrows the search down, to be put into its field.
+private struct TokenChips: View {
+    let offers: [SearchToken]
+    let onChoose: (SearchToken) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(offers) { token in
+                    Button(token.title, systemImage: token.symbol) { onChoose(token) }
+                        .labelStyle(.titleAndIcon)
+                        .buttonStyle(.bordered)
+                        .buttonBorderShape(.capsule)
+                        #if os(iOS)
+                            .tint(.accentColor)
+                            .frame(minHeight: 44)
+                        #else
+                            .frame(minHeight: 60)
+                        #endif
+                        .accessibilityHint("Narrows the search down")
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("narrow")
     }
+}
 
-    private func title(of scope: AppPlaces.Scope) -> String {
-        switch scope {
-        case .all: "All"
-        case .open: "Open"
-        case .snoozed: "Snoozed"
-        case .settled: "Settled"
-        case .unread: "Unread"
-        case .project(_, let name): name
+/// What the person looked for lately, while the field is empty.
+private struct RecentSearchItems: View {
+    let recents: RecentSearches
+
+    var body: some View {
+        if !recents.searches.isEmpty {
+            Section("Last searches") {
+                ForEach(recents.searches, id: \.self) { search in
+                    Label(search, systemImage: "clock.arrow.circlepath").searchCompletion(search)
+                }
+                Button("Clear", systemImage: "xmark", role: .destructive) { recents.clear() }
+            }
         }
     }
 }

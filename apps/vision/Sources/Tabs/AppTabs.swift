@@ -35,6 +35,7 @@ struct AppTabs: View {
         .modifier(PageSheet(shell: shell))
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())
+        .modifier(SearchShortcuts())
         .onChange(of: sizeClass, initial: true) { places.isStacked = sizeClass == .compact }
         // The badge counts whatever tab shows.
         .task { await model.board.watch() }

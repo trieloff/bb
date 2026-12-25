@@ -405,7 +405,7 @@ final class WebShell: NSObject {
             let composer = Self.source("composer"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
             let home = Self.source("home"), let pictures = Self.source("pictures"),
-            let panel = Self.source("panel"),
+            let panel = Self.source("panel"), let signals = Self.source("signals"),
             let script = try? handshake.script(bridge: bridge)
         else {
             assertionFailure("The app is missing its page scripts")
@@ -420,6 +420,7 @@ final class WebShell: NSObject {
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
             panel + "\ninstallPanel();",
+            signals + "\ninstallSignals();",
         ]
         #if !os(visionOS)
             sources.append(page + "\ninstallPage();")

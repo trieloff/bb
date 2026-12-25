@@ -204,7 +204,10 @@ private struct ParkingButtons: View {
     var body: some View {
         switch family.shelf.parking {
         case .settled:
-            Button("Un-settle", systemImage: "arrow.uturn.backward") {
+            Button(
+                model.board.decisions == nil ? "Unarchive" : "Un-settle",
+                systemImage: "arrow.uturn.backward"
+            ) {
                 hand.perform(.unarchive, on: [family])
             }
         case .snoozed:

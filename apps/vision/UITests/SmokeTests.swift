@@ -188,19 +188,12 @@ final class SmokeTests: XCTestCase {
         app.collectionViews.buttons[title].firstMatch
     }
 
-    func choose(_ item: String, for title: String, movingIt isMoving: Bool = false) {
+    func choose(_ item: String, for title: String) {
         let row = listed(title)
         if row.place == nil { row.rest() }
-        let place = row.place
         row.press(forDuration: 0.8)
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
         chooseMenuItem(item)
-        // Or else the next tap would go where it was.
-        if isMoving {
-            XCTAssertTrue(until { row.place != place }, "“\(title)” stays")
-            // It comes back out of view, or in a moment.
-            _ = row.comes(within: 1)
-        }
     }
 
     /// Apple Vision Pro's menus come forward for a moment, and what's meant for
@@ -231,10 +224,10 @@ final class SmokeTests: XCTestCase {
 
     func testChangesThreadsFromTheirMenu() throws {
         try begin()
-        choose("Read", for: "Write onboarding docs")
-        choose("Unread", for: "Write onboarding docs")
-        choose("Pin", for: "Write onboarding docs", movingIt: true)
-        choose("Unpin", for: "Write onboarding docs", movingIt: true)
+        // The days don't move for it, but each menu offers the opposite then.
+        for change in ["Read", "Unread", "Pin", "Unpin"] {
+            choose(change, for: "Write onboarding docs")
+        }
 
         choose("Rename…", for: "Upgrade the iOS build")
         let name = app.alerts.textFields.firstMatch
@@ -246,7 +239,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testRemovesThreadsFromTheirMenu() throws {
-        try begin()
+        try begin(at: "Active")
         choose("Settle", for: "Review the release notes")
         expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
         XCTAssertTrue(thread("Review the release notes").goes(), "It's still listed")
@@ -293,6 +286,15 @@ final class SmokeTests: XCTestCase {
         return listed(title)
     }
 
+    /// Which threads the search tab lists.
+    func choose(scope: String) {
+        let button = app.segmentedControls["scope"].buttons[scope].firstMatch
+        // If the plugin didn't answer at first, it's asked again after 30 seconds.
+        expect(button, "There's no choice of “\(scope)”", within: 40)
+        button.tap()
+        isListAtTop = true
+    }
+
     func testSnoozesAndWakesAThread() throws {
         try begin(undoTime: 2)
         let title = "Load product photos lazily"
@@ -300,8 +302,10 @@ final class SmokeTests: XCTestCase {
         expect(app.buttons["Undo"], "Snoozing offers no undo", within: 5)
         // The end of the list moves down when the offer goes.
         XCTAssertTrue(app.buttons["Undo"].goes(within: 15), "The undo stays")
-        _ = openSection("Snoozed", showing: title, isBelow: true)
+        choose(scope: "Snoozed")
         choose("Wake now", for: title)
+        XCTAssertTrue(thread(title).goes(), "It's still among the snoozed ones")
+        choose(scope: "Open")
         listed(title).press(forDuration: 0.8)
         // Nothing happened to it, so the plugin would let it rest for longer.
         expect(menuItem("Snooze until tomorrow"), "It isn't awake again", within: 5)
@@ -312,7 +316,7 @@ final class SmokeTests: XCTestCase {
         try begin()
         let title = "Make the cart remember coupons"
         choose("Coordinator", for: title)
-        XCTAssertTrue(thread(title).goes(), "It's still among the threads")
+        choose(tab: "Coordinators")
         _ = openSection("More Coordinators", showing: title)
         choose("Coordinator", for: title)
         XCTAssertTrue(
@@ -619,7 +623,7 @@ final class SmokeTests: XCTestCase {
         func testGoesOnToTheNextThread() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the page.")
-            try begin()
+            try begin(at: "Active")
             let title = "Fix the flaky checkout test"
             listed(title).tap()
             expect(app.navigationBars[title], "The thread didn't open")
@@ -666,7 +670,7 @@ final class SmokeTests: XCTestCase {
         }
 
         func testSwipesAThread() throws {
-            try begin()
+            try begin(at: "Active")
             let title = "Write onboarding docs"
             listed(title).swipeLeft()
             expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)

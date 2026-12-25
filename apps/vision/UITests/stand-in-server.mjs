@@ -42,11 +42,15 @@ import {
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
 import { previews } from "./stand-in-rows.mjs";
+import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
 import {
   aboutThread,
   archivedThreads,
+  countThreads,
+  foundThreads,
   gitStatus,
   leaveUnread,
+  makeLatest,
   notificationAnswers,
   pullRequestAnswers,
   restoreThreads,
@@ -84,6 +88,7 @@ function restoreAll() {
   restorePending();
   restoreThreads();
   setWaiting();
+  restoreSearch();
 }
 
 const commands = [
@@ -112,7 +117,13 @@ const pluginAnswers = {
   "bb--github-pr-status": pullRequestAnswers,
   "inline-vis": previews,
   "push-notifications": notificationAnswers,
-  decisions: { ...decisionAnswers, ...shelfAnswers },
+  decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
+};
+
+const threadLists = {
+  "/api/v1/threads": archivedThreads,
+  "/api/v1/threads/count": countThreads,
+  "/api/v1/threads/search": foundThreads,
 };
 let isCrowded = false;
 const callOf = (plugin, method) =>
@@ -284,6 +295,13 @@ function controlOf(request, response) {
   if (request.url === "/stand-in/sent") {
     return async () => answer(response, sentMessages());
   }
+  const latest = /^\/stand-in\/latest\/(\w+)$/.exec(request.url);
+  if (latest && request.method === "POST") {
+    return async () => {
+      makeLatest(latest[1]);
+      answer(response, { ok: true });
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -305,7 +323,10 @@ async function respond(request, response) {
   const call = rpc?.[1] === "decisions" ? answerOf(rpc[2], usual) : usual;
   if (isApp && call) {
     const body = await read(request);
-    answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
+    answer(response, {
+      ok: true,
+      result: await call(body ? JSON.parse(body) : {}),
+    });
     return;
   }
   if (isApp && rpc) {
@@ -321,7 +342,6 @@ async function respond(request, response) {
     return;
   }
   if (/^\/api\/v1\/hosts\/[^/]+\/directory$/.test(path)) {
-    const { searchParams } = new URL(request.url, "http://localhost");
     answer(response, folder(searchParams.get("path") ?? undefined));
     return;
   }
@@ -336,8 +356,14 @@ async function respond(request, response) {
     });
     return;
   }
-  if (isApp && path === "/api/v1/threads") {
-    answer(response, archivedThreads());
+  const { searchParams } = new URL(request.url, "http://localhost");
+  if (isApp && threadLists[path]) {
+    answer(response, threadLists[path](searchParams));
+    return;
+  }
+  const paths = /^\/api\/v1\/projects\/([^/]+)\/paths$/.exec(path);
+  if (isApp && paths) {
+    answer(response, searchPaths(paths[1], searchParams));
     return;
   }
   if (path === "/api/v1/threads") {
@@ -349,7 +375,6 @@ async function respond(request, response) {
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
-    const { searchParams } = new URL(request.url, "http://localhost");
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);

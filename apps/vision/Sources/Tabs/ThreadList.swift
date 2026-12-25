@@ -14,15 +14,24 @@ struct ThreadList<Content: View>: View {
     let tab: AppTab
     /// All it lists, in order, folded away or not.
     let families: [ThreadFamily]
+    /// Reads what it has besides the board's threads.
+    let onRefresh: () async -> Void
+    /// Threads left it by the person's own doing.
+    let onLeave: ([ThreadSummary]) -> Void
     /// Made once: selecting doesn't make all the rows again.
     let content: Content
     @State private var picked: Set<String> = []
     @State private var isPicking = false
     @State private var prompt: ThreadPrompt?
 
-    init(tab: AppTab, families: [ThreadFamily], @ViewBuilder content: () -> Content) {
+    init(
+        tab: AppTab, families: [ThreadFamily], onRefresh: @escaping () async -> Void = {},
+        onLeave: @escaping ([ThreadSummary]) -> Void = { _ in }, @ViewBuilder content: () -> Content
+    ) {
         self.tab = tab
         self.families = families
+        self.onRefresh = onRefresh
+        self.onLeave = onLeave
         self.content = content()
     }
 
@@ -39,7 +48,10 @@ struct ThreadList<Content: View>: View {
                 .scrollInputBehavior(.enabled, for: .look)
             #endif
             .environment(\.editMode, editMode)
-            .refreshable { await model.board.refreshAll() }
+            .refreshable {
+                await model.board.refreshAll()
+                await onRefresh()
+            }
             .modifier(
                 SelectionBars(
                     families: chosen, all: families, isPicking: $isPicking, picked: $picked,
@@ -162,6 +174,7 @@ struct ThreadList<Content: View>: View {
             isPicking = false
             picked = []
         }
+        onLeave(threads)
         guard let current = places.threads[tab]?.threadID, threads.contains(where: { $0.id == current })
         else { return }
         if let next, model.board.decisions != nil { open(next) } else { places.leave() }

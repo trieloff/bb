@@ -1,5 +1,6 @@
 import { drop } from "./stand-in-decisions.mjs";
 import { hear } from "./stand-in-pending.mjs";
+import { oldThreads, searchThreads } from "./stand-in-search.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -110,6 +111,7 @@ export function setFlock(coordinators, workers) {
   flockWorkers = workers;
   for (const { id } of coordinators) coordinating.set(id, true);
 }
+let shown = [];
 
 export function restoreThreads() {
   for (const kept of [
@@ -159,6 +161,7 @@ const isListed = (thread) => !thread.isDeleted && thread.archivedAt === null;
 export function withThreads(bootstrap) {
   const [project] = bootstrap.projects;
   model ??= project.threads[1];
+  shown = project.threads;
   const known = project.threads.map((thread) => ({
     ...thread,
     archivedAt: null,
@@ -182,12 +185,44 @@ export function withThreads(bootstrap) {
   return bootstrap;
 }
 
-export function archivedThreads() {
-  return [...live, ...children, ...others, ...coordinators, ...settled]
-    .map(threadOf)
+const allThreads = () => [
+  ...shown.map((thread) => ({
+    ...thread,
+    archivedAt: null,
+    ...changes.get(thread.id),
+  })),
+  ...[...live, ...children, ...others, ...coordinators, ...settled].map(
+    threadOf,
+  ),
+  ...oldThreads.map(({ id, title, isInShop, archivedAgo }) => {
+    const minutes = archivedAgo / MINUTE;
+    const project = isInShop ? shop : demo;
+    return threadOf({ id, title, project, age: minutes, settledFor: minutes });
+  }),
+];
+
+export function archivedThreads(params) {
+  const parent = params.get("parentThreadId");
+  const project = params.get("projectId");
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = Number(params.get("limit") ?? 100);
+  return allThreads()
     .filter((thread) => !thread.isDeleted && thread.archivedAt !== null)
-    .sort((a, b) => b.archivedAt - a.archivedAt);
+    .filter((thread) => !parent || thread.parentThreadId === parent)
+    .filter((thread) => !project || thread.projectId === project)
+    .sort((a, b) => b.archivedAt - a.archivedAt)
+    .slice(offset, offset + limit);
 }
+
+export const countThreads = () => ({
+  total: allThreads().filter((thread) => !thread.isDeleted).length,
+});
+
+export const foundThreads = (params) =>
+  searchThreads(
+    allThreads().filter((thread) => !thread.isDeleted),
+    params,
+  );
 
 const titles = {
   214: "Move billing plan by plan",
@@ -380,6 +415,9 @@ const familyOf = (id) => [
   id,
   ...children.filter(({ parent }) => parent === id).map((child) => child.id),
 ];
+
+export const makeLatest = (id) =>
+  change(id, { latestAttentionAt: Date.now() + HOUR });
 
 export const threadRoutes = {
   "GET child-summary": (id) => {
