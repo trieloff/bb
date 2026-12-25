@@ -156,12 +156,13 @@ private struct NoticeContent: View {
                 if let dismiss = notice.dismiss {
                     Button("Dismiss", systemImage: "xmark") { notices.press(dismiss) }
                         .labelStyle(.iconOnly)
-                        .buttonStyle(.plain)
+                        .buttonStyle(
+                            RoomyButtonStyle(
+                                width: ButtonSize.side, height: ButtonSize.side,
+                                corner: ButtonSize.side / 2)
+                        )
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: ButtonSize.side, height: ButtonSize.side)
-                        .contentShape(.rect)
-                        .lightsUp(in: .circle)
                 }
             }
             if let items = notice.items, !items.isEmpty {

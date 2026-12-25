@@ -126,11 +126,13 @@ struct LooseEnds<Card: View>: View {
             Spacer()
             if !focus.ticks.isEmpty {
                 Button("Clear") { focus.clearTicks() }
-                    .buttonStyle(.plain)
+                    .buttonStyle(
+                        RoomyButtonStyle(
+                            width: InboxSize.target, height: InboxSize.target,
+                            alignment: .trailing)
+                    )
                     .fontWeight(.semibold)
                     .foregroundStyle(Shade.link)
-                    .frame(minWidth: InboxSize.target, minHeight: InboxSize.target, alignment: .trailing)
-                    .contentShape(.rect)
                     .accessibilityHint("Takes what's ticked off out of view")
             }
         }

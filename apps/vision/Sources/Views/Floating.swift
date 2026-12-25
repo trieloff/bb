@@ -46,6 +46,23 @@ extension View {
     }
 }
 
+/// A button of only words or a sign that also takes a tap beside them. A plain one
+/// takes none there, however large the frame around it.
+struct RoomyButtonStyle: ButtonStyle {
+    var width: CGFloat?
+    let height: Double
+    var corner = 8.0
+    var alignment = Alignment.center
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(minWidth: width, minHeight: height, alignment: alignment)
+            .contentShape(.rect)
+            .lightsUp(in: .rect(cornerRadius: corner))
+            .opacity(configuration.isPressed ? 0.4 : 1)
+    }
+}
+
 /// Lets glass that is close together flow into one, where there is any.
 struct FloatingGroup<Content: View>: View {
     @ViewBuilder let content: Content

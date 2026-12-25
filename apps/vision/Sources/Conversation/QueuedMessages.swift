@@ -22,9 +22,8 @@ struct QueuedMessages: View {
                         showsAll.toggle()
                     }
                     .font(.footnote.weight(.medium))
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle(height: 28))
                     .foregroundStyle(.tint)
-                    .frame(minHeight: 28)
                 }
                 // With a request in the box's place it shows there.
                 if let failure = pending.failure, pending.ask == nil {

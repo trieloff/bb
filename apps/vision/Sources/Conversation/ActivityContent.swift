@@ -78,10 +78,9 @@ struct LongCode: View {
                     isWhole.toggle()
                 }
                     .font(.footnote)
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle(height: 36))
                     .foregroundStyle(.tint)
                     .padding(.horizontal, 12)
-                    .frame(minHeight: 36)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

@@ -107,9 +107,7 @@ private struct ReadUnreadButton: View {
                 hand?.setRead(true, families)
             }
         }
-        .buttonStyle(.plain)
-        .frame(minHeight: RowSize.least)
-        .contentShape(.rect)
+        .buttonStyle(RoomyButtonStyle(height: RowSize.least))
         .padding(.vertical, -10)
     }
 }

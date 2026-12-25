@@ -162,9 +162,8 @@ private struct NoticeRow: View {
                     if let link {
                         Button("Open the thread", systemImage: "arrow.up.forward") { openURL(link) }
                             .font(.subheadline.weight(.medium))
-                            .buttonStyle(.plain)
+                            .buttonStyle(RoomyButtonStyle(height: 44))
                             .foregroundStyle(Shade.link)
-                            .frame(minHeight: 44)
                     }
                 }
                 .padding(.leading, 14)
@@ -261,9 +260,8 @@ struct Folded<Content: View>: View {
                     isOpen.toggle()
                 }
                     .font(.footnote.weight(.medium))
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle(height: 28))
                     .foregroundStyle(.tint)
-                    .frame(minHeight: 28)
             }
         }
     }

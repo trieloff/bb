@@ -120,9 +120,8 @@ struct WordsField: View {
             Spacer(minLength: 0)
             if dictation.state == .recording {
                 Button("Cancel", action: dictation.cancel)
-                    .buttonStyle(.plain)
+                    .buttonStyle(RoomyButtonStyle(height: InboxSize.target))
                     .foregroundStyle(Shade.link)
-                    .frame(minHeight: InboxSize.target)
             }
         }
         .foregroundStyle(Shade.softWords)
