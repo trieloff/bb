@@ -176,14 +176,18 @@ final class WebShell: NSObject {
             guard let self, webView.takeKeyboard() else { return }
             tell("__bbVisionComposer", "refocus", [])
         }
-        composer.onOpenMenu = { [weak self] frame in
+        composer.ask = { [weak self] function, arguments in
+            await self?.call("__bbVisionComposer", function, arguments)
+        }
+        composer.onOpenMenu = { [weak self] opener in
             guard let self else { return 0 }
-            menus.expect(from: .init(frame: frame))
-            return webView.convert(frame, from: nil).midX / webView.scrollView.zoomScale
+            menus.expect(from: opener)
+            return webView.convert(opener.frame, from: nil).midX / webView.scrollView.zoomScale
         }
         menus.onChoices = { [weak self] in self?.choices = $0 }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
+        composer.lastTouch = { [weak self] in self?.webView.lastTouch }
         installScripts()
     }
 
@@ -234,6 +238,12 @@ final class WebShell: NSObject {
     var takesCards: Bool {
         // It shows with the message box, so the page keeps both or neither.
         takesInbox && composer.state != nil
+    }
+
+    /// Has the person choose what the page has beside its models, of which there
+    /// are none to choose from.
+    func showSettings(from opener: PageMenuPresenter.Opener) {
+        menus.show(titled: "Model and permissions", for: opener)
     }
 
     /// The person closed the page's choices.

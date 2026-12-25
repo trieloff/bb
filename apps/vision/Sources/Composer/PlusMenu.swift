@@ -1,0 +1,207 @@
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// What the plus button opens: the device's own pictures and files, and what the
+/// page has in the same menu, such as planning first.
+@MainActor
+struct PlusMenu {
+    let shell: WebShell
+    let frame: CGRect
+    /// Buttons that plugins add to the page's box.
+    let others: [PageComposer.Control]
+
+    func elements(
+        of menu: PageMenu, _ element: (PageMenu.Item) -> UIMenuElement
+    ) -> [UIMenuElement] {
+        let items = menu.sections.flatMap(\.items)
+        var groups: [UIMenu] = []
+        if items.contains(where: Self.attaches) {
+            groups.append(
+                UIMenu(
+                    options: .displayInline, preferredElementSize: .medium,
+                    children: sources.map(action)))
+        }
+        let own = items.filter { !Self.attaches($0) }
+        // The page's own things come first, then those of its plugins.
+        let actions = own.filter { Self.known.contains($0.title) }
+        groups.append(
+            UIMenu(
+                options: .displayInline,
+                children: [mention] + actions.map { item in
+                    item.title == "Plan" ? renamed(item, "Plan first", element) : element(item)
+                }))
+        let added = own.filter { !Self.known.contains($0.title) }.map(element) + others.map(press)
+        if !added.isEmpty {
+            groups.append(UIMenu(title: "From plugins", options: .displayInline, children: added))
+        }
+        return groups
+    }
+
+    private static let known = ["Skills", "Plan", "Goal"]
+
+    private static func attaches(_ item: PageMenu.Item) -> Bool { item.icon == "Paperclip" }
+
+    private var sources: [AttachmentPicker.Source] {
+        AttachmentPicker.Source.allCases.filter(\.isAvailable)
+    }
+
+    private func action(_ source: AttachmentPicker.Source) -> UIAction {
+        UIAction(title: source.title, image: UIImage(systemName: source.symbol)) { _ in
+            AttachmentPicker.present(source, for: shell, from: frame)
+        }
+    }
+
+    private var mention: UIAction {
+        UIAction(title: "Mention", image: UIImage(systemName: "at")) { _ in
+            shell.composer.insert("@")
+        }
+    }
+
+    private func renamed(
+        _ item: PageMenu.Item, _ title: String, _ element: (PageMenu.Item) -> UIMenuElement
+    ) -> UIMenuElement {
+        let made = element(item)
+        (made as? UIAction)?.title = title
+        return made
+    }
+
+    /// The page has it beside its box, where the app has no room for it.
+    private func press(_ control: PageComposer.Control) -> UIAction {
+        let symbol = PageMenuIcon.symbol(for: control.icon) ?? "puzzlepiece.extension"
+        return UIAction(
+            title: control.title,
+            image: control.picture?.image?.fittingMenu ?? UIImage(systemName: symbol),
+            attributes: control.isDisabled ? .disabled : [], state: control.isOn ? .on : .off
+        ) { _ in
+            // The menu closes the page's first.
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                shell.composer.press(control, at: frame)
+            }
+        }
+    }
+}
+
+extension UIImage {
+    fileprivate var fittingMenu: UIImage {
+        let side = 24.0
+        let scale = side / max(size.width, size.height, 1)
+        let size = CGSize(width: size.width * scale, height: size.height * scale)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            draw(in: CGRect(origin: .zero, size: size))
+        }.withRenderingMode(renderingMode)
+    }
+}
+
+/// Lets the person choose pictures and files with the system's own views, and
+/// attaches them.
+@MainActor
+final class AttachmentPicker: NSObject {
+    enum Source: CaseIterable {
+        case photos, camera, files
+
+        var title: String {
+            switch self {
+            case .photos: "Photos"
+            case .camera: "Camera"
+            case .files: "Files"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .photos: "photo.on.rectangle"
+            case .camera: "camera"
+            case .files: "doc"
+            }
+        }
+
+        @MainActor var isAvailable: Bool {
+            #if os(iOS)
+                self != .camera || UIImagePickerController.isSourceTypeAvailable(.camera)
+            #else
+                self != .camera
+            #endif
+        }
+    }
+
+    private let composer: PageComposer
+    /// The system's views only keep a weak reference to whom they tell.
+    private static var current: AttachmentPicker?
+
+    private init(composer: PageComposer) { self.composer = composer }
+
+    static func present(_ source: Source, for shell: WebShell, from frame: CGRect) {
+        guard var presenter = shell.webView.window?.rootViewController else { return }
+        while let next = presenter.presentedViewController { presenter = next }
+        let picker = AttachmentPicker(composer: shell.composer)
+        guard let controller = picker.controller(for: source) else { return }
+        current = picker
+        controller.popoverPresentationController?.sourceView = shell.webView
+        controller.popoverPresentationController?.sourceRect =
+            shell.webView.convert(frame, from: nil)
+        presenter.present(controller, animated: true)
+    }
+
+    private func controller(for source: Source) -> UIViewController? {
+        switch source {
+        case .photos:
+            var configuration = PHPickerConfiguration()
+            configuration.selectionLimit = 0
+            configuration.selection = .ordered
+            let controller = PHPickerViewController(configuration: configuration)
+            controller.delegate = self
+            return controller
+        case .camera:
+            #if os(iOS)
+                let controller = UIImagePickerController()
+                controller.sourceType = .camera
+                controller.delegate = self
+                return controller
+            #else
+                return nil
+            #endif
+        case .files:
+            let controller = UIDocumentPickerViewController(
+                forOpeningContentTypes: [.item], asCopy: true)
+            controller.allowsMultipleSelection = true
+            controller.delegate = self
+            return controller
+        }
+    }
+}
+
+extension AttachmentPicker: PHPickerViewControllerDelegate {
+    func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+        picker.dismiss(animated: true)
+        composer.attach(results.map(\.itemProvider))
+        Self.current = nil
+    }
+}
+
+extension AttachmentPicker: UIDocumentPickerDelegate {
+    func documentPicker(
+        _ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]
+    ) {
+        composer.attach(urls.compactMap { NSItemProvider(contentsOf: $0) })
+        Self.current = nil
+    }
+}
+
+#if os(iOS)
+    extension AttachmentPicker: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        func imagePickerController(
+            _ picker: UIImagePickerController,
+            didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]
+        ) {
+            picker.dismiss(animated: true)
+            if let image = info[.originalImage] as? UIImage,
+                let data = image.jpegData(compressionQuality: 0.85)
+            {
+                composer.attach([.init(name: "Photo.jpg", type: "image/jpeg", data: data)])
+            }
+            Self.current = nil
+        }
+    }
+#endif

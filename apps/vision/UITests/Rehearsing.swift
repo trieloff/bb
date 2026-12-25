@@ -26,6 +26,8 @@ struct Pending: Encodable {
     var work: [String] = []
     /// What came since the person was there, by the names in stand-in-rows.mjs.
     var rows: [String] = []
+    /// Whether its agent works, so that a message steers it or waits.
+    var isBusy = false
 }
 
 /// What a test begins with; see stand-in-rehearsal.mjs and `Rehearsal`.

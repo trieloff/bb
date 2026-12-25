@@ -259,17 +259,39 @@ function message(threadId, name) {
   };
 }
 
-export function setPending(
-  threadId,
-  { asks = [], queue = [], work = [], rows = [] },
-) {
+export function setPending(threadId, names) {
+  const {
+    asks = [],
+    queue = [],
+    work = [],
+    rows = [],
+    isBusy = false,
+  } = names;
   waiting.set(threadId, {
+    isBusy,
     asks: asks.map((name) => interaction(threadId, name)),
     queue: queue.map((name) => message(threadId, name)),
     work: Object.assign({}, ...work.map((name) => works[name])),
     rows: rowsNamed(rows),
   });
-  return ["interactions-changed", "queue-changed", "history-rewritten"];
+  return [
+    "interactions-changed",
+    "queue-changed",
+    "history-rewritten",
+    "status-changed",
+  ];
+}
+
+export function withBusy(value) {
+  if (Array.isArray(value)) return value.map(withBusy);
+  if (value === null || typeof value !== "object") return value;
+  if (waiting.get(value.id)?.isBusy && value.runtime) {
+    const runtime = { ...value.runtime, displayStatus: "active" };
+    return { ...value, status: "active", runtime };
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [key, withBusy(inner)]),
+  );
 }
 
 export function timelineChange(threadId) {
@@ -289,7 +311,8 @@ export const hasRows = (threadId) => waiting.has(threadId);
 
 export const isPending = (threadId, path) =>
   waiting.has(threadId) &&
-  /^(interactions|queued-messages|background-tasks)/.test(path);
+  (/^(interactions|queued-messages|background-tasks)/.test(path) ||
+    (path === "send" && waiting.get(threadId).isBusy));
 
 export const heardAnswers = () => heard;
 export const hear = (entry) => heard.push(entry);
@@ -326,6 +349,17 @@ export function answerPending(method, threadId, path, body) {
   if (method === "GET") {
     if (path === "interactions") return { body: thread.asks };
     return path === "queued-messages" ? { body: thread.queue } : null;
+  }
+  if (part === "send" || (part === "queued-messages" && !id)) {
+    const text = body.input.map((piece) => piece.text ?? "").join("");
+    if (part === "send") {
+      heard.push({ sent: text, mode: body.mode, sendAt: body.sendAt });
+      return { body: { ok: true } };
+    }
+    heard.push({ queued: text, sendAt: body.sendAt ?? null });
+    const added = { ...message(threadId, "next"), content: body.input };
+    thread.queue.push(added);
+    return { body: added, changes: ["queue-changed"] };
   }
   if (part === "interactions" && action) {
     heard.push(action === "resolve" ? body : { [action]: body ?? null });

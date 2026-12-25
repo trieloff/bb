@@ -12,6 +12,7 @@ struct ThreadPane<Page: View>: View {
 
     var body: some View {
         layout(PageSpot(shell: shell, pane: .thread(tab, thread)))
+            .onFoldChange { shell.composer.isFoldedAcross = $0?.direction == .across }
             .modifier(ThreadBar(shell: shell, tab: tab, thread: thread, isOnShow: isOnShow))
     }
 

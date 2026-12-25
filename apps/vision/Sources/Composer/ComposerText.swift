@@ -8,6 +8,7 @@ struct ComposerText: UIViewRepresentable {
     let composer: PageComposer
     let draft: PageComposer.Draft
     let focusRequest: PageComposer.FocusRequest
+    let insertion: PageComposer.Insertion
     let placeholder: String
     let isEditable: Bool
     /// Whether to show one line, however long the text is.
@@ -32,6 +33,7 @@ struct ComposerText: UIViewRepresentable {
         view.isCollapsed = isCollapsed
         context.coordinator.show(draft, in: view)
         context.coordinator.follow(focusRequest, in: view)
+        context.coordinator.follow(insertion, in: view)
     }
 
     func sizeThatFits(
@@ -50,11 +52,13 @@ struct ComposerText: UIViewRepresentable {
         private let composer: PageComposer
         private var version = -1
         private var focusCount = 0
+        private var insertionCount = 0
         private var isShowing = false
 
         init(composer: PageComposer) {
             self.composer = composer
             focusCount = composer.focusRequest.count
+            insertionCount = composer.insertion.count
         }
 
         /// Shows what the page set, which it only tells about when that isn't
@@ -74,9 +78,22 @@ struct ComposerText: UIViewRepresentable {
             Task {
                 if request.isFocused {
                     view.becomeFirstResponder()
-                } else {
+                } else if composer.isLeaving {
                     view.resignFirstResponder()
                 }
+            }
+        }
+
+        /// Writes as the person would, so that the page suggests what goes there.
+        func follow(_ insertion: PageComposer.Insertion, in view: ComposerTextView) {
+            guard insertion.count != insertionCount else { return }
+            insertionCount = insertion.count
+            Task {
+                if !view.isFirstResponder { view.becomeFirstResponder() }
+                // Beginning to write moves the cursor to the end first.
+                await Task.yield()
+                let isApart = view.isAfterSpace
+                view.insertText(isApart ? insertion.text : " " + insertion.text)
             }
         }
 
@@ -287,7 +304,8 @@ final class ComposerTextView: UITextView {
         case .keyboardReturnOrEnter where modifiers.isEmpty:
             state.isSuggesting ? composer.key("Enter") : composer.submit()
         case .keyboardReturnOrEnter where modifiers == .command:
-            composer.key("Enter", modifiers: ["metaKey": true])
+            // Whatever the button says, this goes into the running answer.
+            if !composer.steer() { composer.key("Enter", modifiers: ["metaKey": true]) }
         case .keyboardTab where state.isSuggesting: composer.key("Tab")
         case .keyboardEscape: composer.key("Escape")
         case .keyboardUpArrow where modifiers.isEmpty && (state.isSuggesting || isAtStart):
@@ -308,6 +326,15 @@ final class ComposerTextView: UITextView {
                 ])
         }
         return true
+    }
+
+    /// Whether a new word may begin at the cursor.
+    var isAfterSpace: Bool {
+        let start = selectedRange.location
+        guard start > 0 else { return true }
+        let before = (textStorage.string as NSString).substring(
+            with: NSRange(location: start - 1, length: 1))
+        return before.allSatisfy(\.isWhitespace)
     }
 
     private var isAtStart: Bool { selectedRange == NSRange(location: 0, length: 0) }

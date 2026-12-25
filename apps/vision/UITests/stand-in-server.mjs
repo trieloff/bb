@@ -25,6 +25,7 @@ import {
   restorePending,
   setPending,
   timelineChange,
+  withBusy,
 } from "./stand-in-pending.mjs";
 import {
   awaitOrder,
@@ -320,7 +321,7 @@ const server = http.createServer(async (request, response) => {
   }
   if (path === "/api/v1/threads") {
     forward(request, response, (threads) =>
-      withArchived(threads).map((child) =>
+      withBusy(withArchived(threads)).map((child) =>
         child.id === CHILD ? { ...child, parentThreadId: PARENT } : child,
       ),
     );
@@ -386,12 +387,11 @@ const server = http.createServer(async (request, response) => {
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
   const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
-  if (isApp) {
-    const change = isList ? withThreads : withChanges;
-    forward(request, response, isAbout ? change : null);
-  } else {
-    forward(request, response, isAbout ? withArchived : null);
-  }
+  const change = (about) => {
+    if (!isApp) return withBusy(withArchived(about));
+    return withBusy(isList ? withThreads(about) : withChanges(about));
+  };
+  forward(request, response, isAbout ? change : null);
 });
 
 process.on("unhandledRejection", (error) => console.error(error));

@@ -70,6 +70,7 @@ const SIMULATORS = {
       "SmokeTests/testGoesToAThreadStartedFromThisOne",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
+      "SmokeTests/testKeepsTheBoxFromThreadToThread",
       "SmokeTests/testListsDecisionsWhereANewThreadStarts",
       "SmokeTests/testOpensAThreadFromTheInbox",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
