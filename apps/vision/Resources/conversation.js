@@ -7,7 +7,6 @@ function installConversation(isWanted) {
   var BESIDE = "[data-scroll-overlay] [data-thread-rail]";
   var NATIVE = "data-bb-vision-conversation";
   var QUEUE = "data-bb-vision-queue";
-  var ACTIONS = 'button[aria-label="Message actions"]';
   var THREAD = /\/threads\/(thr_[^/?#]+)/;
   var STEPS = [0.04, 0.27, 0.5, 0.73, 0.96];
   var SETTLED = 300;
@@ -184,14 +183,6 @@ function installConversation(isWanted) {
     setTimeout(look, 60);
   }
 
-  var decoded = function (address) {
-    try {
-      return decodeURI(address);
-    } catch {
-      return address;
-    }
-  };
-
   window.__bbVisionConversation = {
     takeQueue: function (value) {
       document.documentElement.toggleAttribute(QUEUE, value);
@@ -200,19 +191,6 @@ function installConversation(isWanted) {
     take: function (value) {
       isTaken = value;
       look();
-    },
-    openLink: function (address) {
-      var found = find();
-      var wanted = decoded(address);
-      var link =
-        found &&
-        Array.from(found.viewport.querySelectorAll("a[href]")).find(
-          function (candidate) {
-            return decoded(candidate.getAttribute("href")) === wanted;
-          },
-        );
-      if (link) link.click();
-      return Boolean(link);
     },
     look: function (names) {
       var root = document.documentElement;
@@ -225,26 +203,6 @@ function installConversation(isWanted) {
         isDark: root.classList.contains("dark"),
         tokens: tokens,
       });
-    },
-    act: function (rowID, label) {
-      var found = find();
-      var row =
-        found &&
-        found.viewport.querySelector(
-          '[data-timeline-row-id="' + CSS.escape(rowID) + '"]',
-        );
-      if (!row) return false;
-      var button = Array.from(row.querySelectorAll("button")).find(
-        function (candidate) {
-          return candidate.getAttribute("aria-label") === label;
-        },
-      );
-      if (button) {
-        button.click();
-        return true;
-      }
-      var trigger = row.querySelector(ACTIONS);
-      return trigger ? window.__bbVisionMenus.pick(trigger, label) : false;
     },
     stir: function () {
       window.dispatchEvent(

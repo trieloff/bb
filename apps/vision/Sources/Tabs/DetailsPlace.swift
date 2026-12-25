@@ -45,8 +45,9 @@ struct DetailsPlace: ViewModifier {
         .onChange(of: hasRoom, initial: true) { _, hasRoom in
             if let hasRoom { places.hasRoomForDetails = hasRoom }
         }
-        .onChange(of: isOnShow ? shell.isPanelOpen : nil) { _, isOpen in
-            if let isOpen { places.panelDidChange(isOpen: isOpen) }
+        // What the page opens in its own panel shows here instead.
+        .onChange(of: isOnShow && shell.toolbar.header?.panel?.isOpen == true) { _, isOpen in
+            if isOpen { Task { await shell.side.takeOver() } }
         }
     }
 
@@ -59,13 +60,18 @@ struct DetailsPlace: ViewModifier {
     }
 
     private var column: some View {
-        ScrollView { ThreadDetails(shell: shell).padding(16) }
+        sidebar
             #if os(visionOS)
                 .frame(width: 340)
             #else
                 .frame(width: 320)
                 .background { Rectangle().fill(Shade.ground).ignoresSafeArea() }
             #endif
+    }
+
+    @ViewBuilder
+    private var sidebar: some View {
+        if let thread = thread ?? places.thread { RightSidebar(shell: shell, thread: thread) }
     }
 
     private var isOnShow: Bool {
@@ -87,7 +93,6 @@ struct DetailsPlace: ViewModifier {
     private func isPresented(beside isBeside: Bool) -> Binding<Bool> {
         Binding {
             places.showsDetails && isOnShow && places.hasRoomForDetails == isBeside
-                && !(isBeside && places.panelHasColumn)
         } set: { isShown in
             if isOnShow, places.hasRoomForDetails == isBeside { places.showsDetails = isShown }
         }
@@ -100,8 +105,16 @@ struct DetailsPanel: View {
     let shell: WebShell
 
     var body: some View {
-        Panel(title: "Details", height: 640) {
-            ThreadDetails(shell: shell) { places.showsDetails = false }
+        if let thread = places.thread {
+            RightSidebar(shell: shell, thread: thread)
+                #if os(visionOS)
+                    .frame(width: 480, height: 780)
+                #else
+                    // The size of a popover; a sheet has its own.
+                    .frame(idealWidth: 380, idealHeight: 640)
+                    .presentationDetents([.medium, .large])
+                    .presentationBackgroundInteraction(.enabled(upThrough: .medium))
+                #endif
         }
     }
 }

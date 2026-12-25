@@ -1,6 +1,7 @@
 import { drop } from "./stand-in-decisions.mjs";
 import { hear } from "./stand-in-pending.mjs";
 import { oldThreads, searchThreads } from "./stand-in-search.mjs";
+import { place } from "./stand-in-side.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -280,7 +281,10 @@ export function gitStatus({ keys }) {
   return Object.fromEntries(
     keys.map((key) => [
       key,
-      { outcome: "available", workspace: { allChanges } },
+      {
+        outcome: "available",
+        workspace: { allChanges, mergeBase: { mergeBaseBranch: "main" } },
+      },
     ]),
   );
 }
@@ -307,6 +311,7 @@ export function aboutThread(path) {
     hostId: "host_studio",
     branchName: "dark-theme",
     isWorktree: true,
+    ...place,
   };
 }
 
@@ -324,6 +329,7 @@ export const setParent = (id, parentThreadId) => change(id, { parentThreadId });
 
 export const withChanges = (thread) => ({
   ...thread,
+  environmentId: thread.environmentId ?? `env_${thread.id}`,
   ...changes.get(thread.id),
 });
 

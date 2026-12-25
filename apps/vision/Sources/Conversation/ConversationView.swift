@@ -1,4 +1,3 @@
-import QuickLook
 import SwiftUI
 
 /// A thread's conversation, drawn by the app in the place the page has for it.
@@ -6,8 +5,6 @@ struct ConversationLayer: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
-    /// A file a message links to.
-    @State private var file: URL?
 
     var body: some View {
         if let conversation = shell.conversation.current, let place = shell.conversation.place {
@@ -29,7 +26,6 @@ struct ConversationLayer: View {
             .environment(\.messageActions, actions(for: conversation))
             .environment(shell.look)
             .dynamicTypeSize(typeSize.scaled(by: textScale))
-            .quickLookPreview($file)
             .environment(\.openURL, OpenURLAction { open($0, in: conversation) })
             .onChange(of: conversation.phase) { _, phase in
                 if case .failed = phase { shell.conversation.giveUp(on: conversation) }
@@ -65,12 +61,7 @@ struct ConversationLayer: View {
             actions.quote = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {
-            actions.sideChat = { answer in
-                Task {
-                    guard await !shell.act("Reply in side chat", on: answer.id) else { return }
-                    conversation.say("bb can’t open a side chat for this message.")
-                }
-            }
+            actions.sideChat = { shell.side.open(.sideChat(about: $0)) }
         }
         if conversation.canFork {
             actions.fork = { answer in
@@ -101,13 +92,8 @@ struct ConversationLayer: View {
             shell.open(path, message: MessageLink.message(url.fragment()))
             return .handled
         }
-        if let scheme = url.scheme, scheme != "file" { return .systemAction }
-        Task {
-            // The page has a panel for files. It only knows the links it drew.
-            if await shell.openLink(url.relativeString) { return }
-            let path = url.path(percentEncoded: false)
-            file = await conversation.file(String(path.prefix { $0 != ":" }))
-        }
+        guard let link = FileLink(url.relativeString) else { return .systemAction }
+        shell.side.open(.link(link))
         return .handled
     }
 }

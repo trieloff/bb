@@ -1,0 +1,329 @@
+import Foundation
+import Observation
+
+/// What opens beside a thread.
+enum SideItem: Equatable {
+    case details, changes, files, info, terminal
+    /// A chat on the side, about an answer if there is one.
+    case sideChat(about: Answer?)
+    case file(SideFile)
+    /// A file by the address a message has for it.
+    case link(FileLink)
+    /// One in the folder the thread works in.
+    case path(String)
+    case page(URL)
+    case tab(SideTab.ID)
+    /// What else the page has to choose from.
+    case more
+}
+
+/// The right sidebar of a window: what each thread has open there.
+@MainActor
+@Observable
+final class Side {
+    /// Shows the sidebar, wherever the window has it.
+    @ObservationIgnored var onOpen: (() -> Void)?
+    @ObservationIgnored let pages = SidePages()
+    @ObservationIgnored private weak var shell: WebShell?
+    @ObservationIgnored private var rooms: [String: SideRoom] = [:]
+
+    func attach(to shell: WebShell) {
+        self.shell = shell
+        pages.attach(to: shell)
+    }
+
+    func room(for thread: ThreadReference) -> SideRoom {
+        if let room = rooms[thread.threadID] { return room }
+        let session = shell.map { $0.model.session(for: $0.profile) }
+        let room = SideRoom(thread: thread) { request in
+            guard let session else { throw CancellationError() }
+            return try await ThreadBoard.send(request, session)
+        }
+        room.pages = pages
+        rooms[thread.threadID] = room
+        return room
+    }
+
+    /// Opens something of the thread on show, or of one that's about to be.
+    func open(_ item: SideItem, in thread: ThreadReference? = nil) {
+        guard let thread = thread ?? shell?.thread else { return }
+        room(for: thread).open(item)
+        onOpen?()
+    }
+
+    /// The server says that a thread's tabs changed.
+    func tabsDidChange(of threadID: String) {
+        guard let room = rooms[threadID] else { return }
+        Task { await room.tabs.load() }
+    }
+
+    /// The page opened its own panel, as a plugin or an agent may ask it to. The
+    /// app shows what's in there in its place.
+    func takeOver() async {
+        guard let shell, let thread = shell.thread else { return }
+        let tab = await shell.openTab(of: thread.threadID)
+        shell.togglePanel()
+        guard let tab else { return }
+        let room = room(for: thread)
+        if tab.isListed, room.tabs[tab.id] == nil { room.tabs.open(tab) }
+        room.open(tab)
+        onOpen?()
+    }
+}
+
+/// One thread's part of the sidebar.
+@MainActor
+@Observable
+final class SideRoom {
+    enum Stop: Hashable {
+        case tab(SideTab.ID)
+        case changes
+        case change(ChangedFile.ID)
+        /// The thread's files, or a folder of its machine.
+        case files(in: String?)
+        /// The tabs themselves, to put in order.
+        case order
+        case more
+    }
+
+    /// Where the thread works.
+    struct Place: Equatable, Sendable {
+        var environmentIDs: [String] = []
+        /// The first one's folder, and its machine.
+        var root: String?
+        var hostID: String?
+        var projectID: String?
+    }
+
+    let thread: ThreadReference
+    let tabs: SideTabs
+    let changes: SideChanges
+    /// The way from the details to what shows.
+    var stops: [Stop] = []
+    private(set) var place = Place()
+    private(set) var isOpening = false
+    /// The names of the plugins the server has, by id.
+    private(set) var plugins: [String: String] = [:]
+    var failure: String?
+
+    @ObservationIgnored let send: (ThreadBoard.Request) async throws -> Data
+    @ObservationIgnored fileprivate(set) var pages: SidePages?
+
+    init(thread: ThreadReference, send: @escaping (ThreadBoard.Request) async throws -> Data) {
+        self.thread = thread
+        self.send = send
+        tabs = SideTabs(threadID: thread.threadID, send: send)
+        changes = SideChanges(send: send)
+    }
+
+    func load() async {
+        async let tabs: Void = tabs.load()
+        async let plugins: Void = readPlugins()
+        await readPlace()
+        _ = await (tabs, plugins)
+    }
+
+    private func readPlace() async {
+        struct Thread: Decodable {
+            let environmentId: String?
+            let workEnvironmentIds: [String]?
+            let projectId: String?
+        }
+        struct Environment: Decodable { let path, hostId: String? }
+        guard
+            let thread: Thread = await get("threads/\(thread.threadID)")
+        else { return }
+        var place = Place(
+            environmentIDs: thread.environmentId.map { [$0] } ?? thread.workEnvironmentIds ?? [],
+            projectID: thread.projectId ?? self.thread.projectID)
+        if let id = place.environmentIDs.first {
+            let environment: Environment? = await get("environments/\(id)")
+            place.root = environment?.path
+            place.hostID = environment?.hostId
+        }
+        if place != self.place { self.place = place }
+    }
+
+    private func readPlugins() async {
+        struct Summary: Decodable {
+            struct Plugin: Decodable { let id, name, status: String }
+            let plugins: [Plugin]
+        }
+        guard plugins.isEmpty, let summary: Summary = await get("plugins/shell-summary") else {
+            return
+        }
+        plugins = Dictionary(
+            summary.plugins.filter { $0.status == "running" }.map { ($0.id, $0.name) },
+            uniquingKeysWith: { $1 })
+    }
+
+    private func get<Answer: Decodable>(_ path: String) async -> Answer? {
+        guard let data = try? await send(.init(method: "GET", path: path)) else { return nil }
+        return try? JSONDecoder().decode(Answer.self, from: data)
+    }
+
+    // MARK: - Tabs
+
+    func title(of tab: SideTab) -> String {
+        if case .fixed(let plugin) = tab.content { return plugins[plugin] ?? tab.title }
+        return tab.title
+    }
+
+    var current: SideTab? {
+        guard case .tab(let id)? = stops.first else { return nil }
+        return tabs[id] ?? (id == SideTab.info?.id ? SideTab.info : nil)
+    }
+
+    func close(_ ids: Set<SideTab.ID>) {
+        let terminals = ids.compactMap { id in
+            if case .terminal(let terminal)? = tabs[id]?.content { terminal } else { nil }
+        }
+        tabs.close(ids)
+        stops.removeAll { if case .tab(let id) = $0 { ids.contains(id) } else { false } }
+        for id in ids { pages?.close(id) }
+        for terminal in terminals { Task { await end(terminal) } }
+    }
+
+    /// A page's tab went on to be another.
+    func follow(_ id: SideTab.ID) async {
+        await tabs.load()
+        stops = [.tab(id)]
+    }
+
+    // MARK: - Opening
+
+    func open(_ tab: SideTab) {
+        switch tab.content {
+        case .changes: stops = [.changes]
+        case .info: stops = []
+        case .other("new-tab"): stops = [.more]
+        default: stops = [.tab(tab.id)]
+        }
+    }
+
+    func open(_ item: SideItem) {
+        switch item {
+        case .details: stops = []
+        case .changes: stops = [.changes]
+        case .files: stops = [.files(in: nil)]
+        case .more: stops = [.more]
+        case .info: SideTab.info.map { stops = [.tab($0.id)] }
+        case .tab(let id): if let tab = tabs[id] { open(tab) }
+        case .file(let file): add(file.tab)
+        case .page(let url): add(.page(url))
+        case .terminal: make { try await self.newTerminal() }
+        case .sideChat(let answer): make { try await self.newSideChat(about: answer) }
+        case .link, .path:
+            if place == Place() {
+                make {
+                    await self.readPlace()
+                    return self.file(item)?.tab
+                }
+            } else {
+                add(file(item)?.tab)
+            }
+        }
+    }
+
+    func add(_ tab: SideTab?) {
+        guard let tab else { return failure = "bb can’t show this file." }
+        tabs.open(tab)
+        stops = [.tab(tab.id)]
+    }
+
+    /// Opens what the server has to make first.
+    private func make(_ tab: @escaping () async throws -> SideTab?) {
+        guard !isOpening else { return }
+        isOpening = true
+        Task {
+            defer { isOpening = false }
+            do { add(try await tab()) } catch { failure = error.localizedDescription }
+        }
+    }
+
+    /// The file that an address means here.
+    func file(_ item: SideItem) -> SideFile? {
+        switch item {
+        case .path(let path): workspace(path)
+        case .link(let link):
+            if !link.path.hasPrefix("/") {
+                workspace(link.path, link.lines)
+            } else if let root = place.root, link.path.hasPrefix(root + "/") {
+                workspace(String(link.path.dropFirst(root.count + 1)), link.lines)
+            } else {
+                SideFile(
+                    place: .machine(
+                        environmentID: place.environmentIDs.first, hostID: nil,
+                        threadID: thread.threadID),
+                    path: link.path, lines: link.lines)
+            }
+        default: nil
+        }
+    }
+
+    func workspace(_ path: String, _ lines: ClosedRange<Int>? = nil) -> SideFile? {
+        let environmentID = place.environmentIDs.first
+        guard environmentID != nil || place.projectID != nil else { return nil }
+        let steps = path.split(separator: "/").filter { $0 != "." }
+        guard !steps.isEmpty, !steps.contains("..") else { return nil }
+        return SideFile(
+            place: .workspace(
+                environmentID: environmentID, projectID: environmentID == nil ? place.projectID : nil,
+                .current),
+            path: steps.joined(separator: "/"), lines: lines)
+    }
+
+    private func newTerminal() async throws -> SideTab? {
+        struct Input: Encodable {
+            struct Target: Encodable {
+                let kind = "thread"
+                let threadId: String
+                let environmentId: String?
+            }
+            // It gets its size from the page that shows it.
+            let cols = 80
+            let rows = 24
+            let target: Target
+        }
+        struct Answer: Decodable { let id: String }
+        if place == Place() { await readPlace() }
+        let input = Input(
+            target: .init(threadId: thread.threadID, environmentId: place.environmentIDs.first))
+        let data = try await send(
+            .init(method: "POST", path: "terminals", body: try JSONEncoder().encode(input)))
+        return .terminal(try JSONDecoder().decode(Answer.self, from: data).id)
+    }
+
+    private func end(_ terminal: String) async {
+        let body = Data(#"{"mode":"force","reason":"user"}"#.utf8)
+        _ = try? await send(.init(method: "POST", path: "terminals/\(terminal)/close", body: body))
+    }
+
+    private func newSideChat(about answer: Answer?) async throws -> SideTab? {
+        struct Input: Encodable {
+            let sourceThreadId: String
+            let sourceSeqEnd: Int?
+            let anchorText: String
+        }
+        struct Chat: Decodable { let threadId: String }
+        struct Params: Encodable {
+            let threadId, sourceThreadId, sourceMessageText: String
+            let sourceSeqEnd: Int?
+        }
+        let text = answer?.text.source ?? ""
+        let input = Input(
+            sourceThreadId: thread.threadID, sourceSeqEnd: answer?.seqEnd, anchorText: text)
+        let data = try await send(
+            .init(
+                method: "POST", path: "plugins/side-chat/rpc/createSideChat",
+                body: try JSONEncoder().encode(input)))
+        let params = Params(
+            threadId: try PluginAnswer.result(Chat.self, data).threadId,
+            sourceThreadId: thread.threadID, sourceMessageText: text, sourceSeqEnd: answer?.seqEnd)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        return .panel(
+            plugin: "side-chat", action: "side-chat", title: "Side chat",
+            params: String(decoding: try encoder.encode(params), as: UTF8.self))
+    }
+}

@@ -46,8 +46,9 @@ final class ParkingView: UIView {
         super.didMoveToWindow()
         if window != nil {
             takeIn()
-        } else if let shell, shell.webView.superview === self {
-            shell.park()
+        } else if let shell {
+            if shell.webView.superview === self { shell.park() }
+            shell.side.pages.leave(self)
         }
     }
 
@@ -98,6 +99,7 @@ struct ShellSurface: View {
             shell.onShowInbox = places.map { places in
                 { places.showInbox(first: $0, entry: $1) }
             }
+            shell.side.onOpen = places.map { places in { places.showsDetails = true } }
             await shell.startOnce()
         }
         .task { await model.board.watchInbox() }

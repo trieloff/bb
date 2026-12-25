@@ -5,7 +5,7 @@ extension SmokeTests {
     func testShowsThePagesNotices() throws {
         try begin(in: .search)
         expect(messageBox, "The thread didn't open")
-        tap(.actions)
+        threadActions.tap()
         expect(menuItem("Copy link"), "The menu has no way to copy it", within: 5)
         chooseMenuItem("Copy link")
         let notice = app.staticTexts["Thread link copied"].firstMatch
