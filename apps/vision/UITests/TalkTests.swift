@@ -111,8 +111,8 @@ extension SmokeTests {
         XCTAssertTrue(until { microphone.label == "Unmute" }, "It isn't muted")
         #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad {
-                listed(DemoThread.checkout.title).tap()
-                expect(app.navigationBars[DemoThread.checkout.title], "The thread didn't open")
+                listed("Write onboarding docs").tap()
+                XCTAssertTrue(until { threadActions.label == "Write onboarding docs" }, "The thread didn't open")
                 expect(openTalk, "The bar didn't come along")
             }
         #endif
