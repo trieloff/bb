@@ -26,6 +26,9 @@ struct ListBar: ViewModifier {
 /// What a window offers wherever one is in it: the person's own things, talking
 /// to bb and a new thread. On Apple Vision Pro they're in an ornament.
 struct ListControls: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
     let tab: AppTab
 
@@ -37,11 +40,17 @@ struct ListControls: ViewModifier {
                 ToolbarItem(placement: .topBarTrailing) { PersonMenu(shell: shell) }
                     .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
-                PluginToolbarItems(shell: shell, placement: .topBarTrailing)
+                PluginToolbarItems(
+                    shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort)
                 ToolbarItem(placement: .topBarTrailing) { NewThreadButton() }
                     .runningDownSide()
             #endif
         }
+    }
+
+    /// What was done needs the room on a phone, for a few seconds.
+    private var isShort: Bool {
+        places.isStacked && !barsRunDownSide && Said(model.board) != nil
     }
 }
 

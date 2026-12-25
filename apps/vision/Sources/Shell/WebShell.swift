@@ -66,9 +66,7 @@ final class WebShell: NSObject {
     /// Whether the server's web app has bb's larger touch targets. Without
     /// them the whole page is enlarged instead.
     @ObservationIgnored private var hasLargeTargets = true
-    /// The path the page was just sent away from, and until when it may still
-    /// report it.
-    @ObservationIgnored private var left: (path: String, until: ContinuousClock.Instant)?
+    @ObservationIgnored private var departures = Departures()
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
@@ -294,8 +292,8 @@ final class WebShell: NSObject {
     func open(_ path: String) {
         guard ServerAddress.isAppPath(path) else { return }
         guard path != self.path || phase != .ready else { return }
+        if path != self.path { departures.leave(self.path, for: path) }
         if phase == .ready, pageNavigates {
-            left = (self.path, .now + .seconds(3))
             self.path = path
             send(["type": "navigate", "path": path])
         } else if phase == .connecting {
@@ -544,6 +542,8 @@ final class WebShell: NSObject {
         guard let parsed = BridgeMessage(json: json) else { return }
         switch parsed {
         case .ready(let path):
+            // Another page is on its way already.
+            if departures.isLate(path) { break }
             self.path = path
             phase = .ready
             applyBar()
@@ -551,8 +551,8 @@ final class WebShell: NSObject {
             conversation.introduce()
             Task { await readLargeTargets() }
         case .title(_, let path):
-            if let left, left.path == path, left.until > .now { break }
-            left = nil
+            if departures.isLate(path) { break }
+            departures.arrive()
             self.path = path
         case .capabilities(let capabilities):
             pageNavigates = capabilities.contains("navigate")

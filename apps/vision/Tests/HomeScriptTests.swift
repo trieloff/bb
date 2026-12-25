@@ -33,6 +33,7 @@ struct HomeScriptTests {
     @Test func leavesOtherPluginsAlone() async throws {
         let page = try await ScriptedPage(
             Self.page(Self.section("decisions") + Self.section("weather")), scripts: "home")
+        // What the app has may be from the page before.
         try await page.run("__bbVisionHome.take(true)")
         #expect(try await page.run(Self.look) == "1")
     }

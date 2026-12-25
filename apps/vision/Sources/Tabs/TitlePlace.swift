@@ -52,7 +52,7 @@ struct SaidLabel: View {
                 }
             }
             // A bar would sooner cut it short than give it room.
-            .frame(minWidth: 205, maxWidth: 300)
+            .frame(minWidth: 225, maxWidth: 300)
         case .failed(let reason):
             HStack(spacing: 8) {
                 Button { isExplaining = true } label: {
