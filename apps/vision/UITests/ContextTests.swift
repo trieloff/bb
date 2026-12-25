@@ -37,6 +37,13 @@ extension SmokeTests {
         expect(
             app.navigationBars["Fix the flaky checkout test"].firstMatch,
             "Back doesn't lead to the thread before", within: 5)
+        XCTAssertTrue(
+            until { messageBox.isHittable && messageBox.frame.maxY < app.frame.maxY },
+            "Its message box is out of place: \(messageBox.frame)")
+        startWriting()
+        XCTAssertFalse(
+            app.buttons["Go to the latest message"].firstMatch.comes(within: 1.5),
+            "The messages don't go along with the box")
     }
 
     func testHasTheDetailsWhereThereIsRoom() throws {

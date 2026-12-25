@@ -114,6 +114,22 @@ struct PageParkingTests {
         window.isHidden = true
     }
 
+    /// Going back, both threads are in the window for a while.
+    @Test func handsThePageOnToTheOneThatStays() throws {
+        let (window, shell) = try pageInAWindow()
+        let (host, other) = (ComposerHost(), ComposerHost())
+        window.isHidden = false
+        for next in [other, host] {
+            window.addSubview(next)
+            next.hold(shell)
+        }
+        other.hold(shell)
+        #expect(shell.webView.superview === other)
+        other.removeFromSuperview()
+        #expect(shell.webView.superview === host)
+        window.isHidden = true
+    }
+
     private func show(in shell: WebShell) async throws {
         let ready = #"webkit.messageHandlers.bbShell.postMessage('{"type":"ready","path":"/"}')"#
         shell.webView.loadHTMLString(

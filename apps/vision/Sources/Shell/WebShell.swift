@@ -76,6 +76,8 @@ final class WebShell: NSObject {
     /// Where the page can wait while no view shows it. What covers a window has
     /// a place of its own, and may take the window's out of it.
     @ObservationIgnored let parkings = NSHashTable<UIView>.weakObjects()
+    /// The views that show the page, or did while they were in the window.
+    @ObservationIgnored let hosts = NSHashTable<ComposerHost>.weakObjects()
     @ObservationIgnored let model: AppModel
     @ObservationIgnored private let session: ServerSession
     @ObservationIgnored private let voice = VoiceRecorder()

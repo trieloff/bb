@@ -66,6 +66,8 @@ final class ScrollKeeper {
     private var isAtEnd = true
     /// On the way there, which takes a moment.
     private var isGoingToEnd = false
+    /// Where it was until it went along with the end just now.
+    private var before: Double?
 
     /// How close to the end still counts as being there.
     static let slack = 40.0
@@ -130,7 +132,14 @@ final class ScrollKeeper {
         // A finger on it decides where it goes.
         if let held = heldOffset(Room(scroll)) {
             if !scroll.isTracking { move(scroll, to: held) }
-        } else if isAtEnd, !scroll.isTracking { move(scroll, to: Room(scroll).end) }
+        } else if isAtEnd, !scroll.isTracking {
+            let place = scroll.bounds.minY
+            move(scroll, to: Room(scroll).end)
+            if place != scroll.bounds.minY {
+                before = place
+                Task { before = nil }
+            }
+        }
         if isGoingToEnd { goToEnd() }
         settle(scroll)
     }
@@ -150,6 +159,11 @@ final class ScrollKeeper {
     private func note(_ scroll: UIScrollView) {
         let room = Room(scroll)
         guard room == self.room || scroll.isTracking || scroll.isDecelerating else { return }
+        // With another inset, SwiftUI sets the offset it had once more.
+        if let before, scroll.bounds.minY == before, !scroll.isTracking {
+            self.before = nil
+            return move(scroll, to: room.end)
+        }
         if let held = heldOffset(room), abs(scroll.bounds.minY - held) > 1 { letGo() }
         isAtEnd = scroll.bounds.minY >= room.end - Self.slack
         if isAtEnd || scroll.isTracking { isGoingToEnd = false }

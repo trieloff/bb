@@ -13,6 +13,7 @@ final class ComposerHost: UIView {
     private var pageBottom: NSLayoutConstraint?
     private var keyboardTop: NSLayoutConstraint?
     private var place: Place?
+    private var cameToWindow = ContinuousClock.now
 
     /// Where the box is in the page. It keeps to the nearer edge, so that it
     /// stays put there while the page makes room for more lines or a keyboard.
@@ -26,12 +27,21 @@ final class ComposerHost: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        cameToWindow = .now
         guard let shell else { return }
         if window != nil {
             hold(shell)
         } else if shell.webView.superview === self {
-            shell.park()
+            letGo(of: shell)
         }
+    }
+
+    /// On the way back to a thread, the view of the one that goes may take the page
+    /// from the one that comes, which is in the window by then and isn't told again.
+    private func letGo(of shell: WebShell) {
+        let next = shell.hosts.allObjects.filter { $0.window != nil && $0.shell === shell }
+            .max { $0.cameToWindow < $1.cameToWindow }
+        if let next { next.hold(shell) } else { shell.park() }
     }
 
     /// The app's messages lie behind the page, or in front of it, and get what's
@@ -50,6 +60,7 @@ final class ComposerHost: UIView {
     /// off a voice call.
     func hold(_ shell: WebShell) {
         self.shell = shell
+        shell.hosts.add(self)
         guard window != nil, shell.webView.superview !== self else { return }
         subviews.forEach { $0.removeFromSuperview() }
         let page = shell.webView

@@ -297,7 +297,7 @@ export function setPending(threadId, names) {
     isBusy,
     asks: asks.map((name) => interaction(threadId, name)),
     queue: queue.map((name) => message(threadId, name)),
-    work: merged(work.map((name) => works[name])),
+    work: merged(work.map((name) => works[name] ?? {})),
     rows: rowsNamed(rows),
   });
   return [
