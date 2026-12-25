@@ -18,10 +18,12 @@ struct SelectionBars: ViewModifier {
             #if os(visionOS)
                 .safeAreaBar(edge: .bottom) {
                     if isPicking {
-                        HStack(spacing: 12) { actions }
-                            .buttonStyle(.bordered)
+                        // A list beside a thread has room for the signs only.
+                        HStack(spacing: 0) { actions }
+                            .labelStyle(.iconOnly)
                             .buttonBorderShape(.circle)
-                            .padding(12)
+                            .frame(maxWidth: 320)
+                            .padding(8)
                             .glassBackgroundEffect(in: .capsule)
                             .padding(.bottom, 12)
                     }

@@ -128,7 +128,9 @@ private struct PinnedCards: View {
         }
         .contentMargins(.horizontal, 16, for: .scrollContent)
         .scrollIndicators(.hidden)
+        // They go to the edge of a phone, but not below what an iPhone Duo has there.
         .scrollClipDisabled()
+        .mask { Rectangle().padding(-16) }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
