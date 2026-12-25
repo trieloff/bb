@@ -64,11 +64,13 @@ struct TabFrame<Items: View, Front: View>: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .modifier(
-            DetailsPlace(shell: shell, tab: tab, listWidth: places.showsList ? listWidth : 0))
         #if os(iOS)
             // Up behind the tab bar of an iPad, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)
+        #endif
+        .modifier(
+            DetailsPlace(shell: shell, tab: tab, listWidth: places.showsList ? listWidth : 0))
+        #if os(iOS)
             .onFoldChange { next in withAnimation { fold = next } }
             .onChange(of: fold?.direction) { before, pose in arrange(for: pose, after: before) }
             // The system shows the column whenever an iPhone Duo opens, so it
