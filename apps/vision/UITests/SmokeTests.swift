@@ -68,7 +68,7 @@ final class SmokeTests: XCTestCase {
     private func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
         expect(threads.cells.firstMatch, "The native list didn't load")
         // From the top, unless it's in view already.
-        if !row.exists { showTopOfList() }
+        if !row.exists || isUnderTheBar(row) { showTopOfList() }
         var last = CGFloat.infinity
         for _ in 0..<10 {
             if let bottom = row.place?.maxY {
@@ -80,6 +80,13 @@ final class SmokeTests: XCTestCase {
         }
         XCTFail("“\(title)” isn't in the list\n\(app.debugDescription)")
         return row
+    }
+
+    /// Whether what's over the list would take a tap on it.
+    private func isUnderTheBar(_ row: XCUIElement) -> Bool {
+        let scope = app.segmentedControls["scope"].firstMatch
+        guard scope.exists, let place = row.place else { return false }
+        return place.minY < scope.frame.maxY
     }
 
     /// Takes back what put a thread away. The offer slides in over the button for
@@ -602,7 +609,8 @@ final class SmokeTests: XCTestCase {
         func testGoesOnToTheNextThread() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the page.")
-            try begin(at: "Active")
+            try begin()
+            choose(scope: "Open")
             let title = "Fix the flaky checkout test"
             listed(title).tap()
             expect(app.navigationBars[title], "The thread didn't open")
