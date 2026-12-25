@@ -32,8 +32,12 @@ import {
   startOver,
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
+import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
 import {
   archivedThreads,
+  countThreads,
+  foundThreads,
+  makeLatest,
   pullRequests,
   restoreThreads,
   shelfAnswers,
@@ -65,6 +69,7 @@ function restoreAll() {
   restoreDecisions();
   restorePending();
   restoreThreads();
+  restoreSearch();
 }
 
 const commands = [
@@ -90,7 +95,13 @@ const PAIRED_HOST = "bee.localhost";
 
 const pluginAnswers = {
   "bb--github-pr-status": { pullRequests },
-  decisions: { ...decisionAnswers, ...shelfAnswers },
+  decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
+};
+
+const threadLists = {
+  "/api/v1/threads": archivedThreads,
+  "/api/v1/threads/count": countThreads,
+  "/api/v1/threads/search": foundThreads,
 };
 
 const voicePlugin = `<script>
@@ -246,6 +257,13 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  const latest = /^\/stand-in\/latest\/(\w+)$/.exec(request.url);
+  if (latest && request.method === "POST") {
+    return async () => {
+      makeLatest(latest[1]);
+      answer(response, { ok: true });
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -266,7 +284,10 @@ const server = http.createServer(async (request, response) => {
   const call = rpc && pluginAnswers[rpc[1]]?.[rpc[2]];
   if (isApp && call) {
     const body = await read(request);
-    answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
+    answer(response, {
+      ok: true,
+      result: await call(body ? JSON.parse(body) : {}),
+    });
     return;
   }
   if (isApp && rpc) {
@@ -282,7 +303,6 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   if (/^\/api\/v1\/hosts\/[^/]+\/directory$/.test(path)) {
-    const { searchParams } = new URL(request.url, "http://localhost");
     answer(response, folder(searchParams.get("path") ?? undefined));
     return;
   }
@@ -297,8 +317,14 @@ const server = http.createServer(async (request, response) => {
     });
     return;
   }
-  if (isApp && path === "/api/v1/threads") {
-    answer(response, archivedThreads());
+  const { searchParams } = new URL(request.url, "http://localhost");
+  if (isApp && threadLists[path]) {
+    answer(response, threadLists[path](searchParams));
+    return;
+  }
+  const paths = /^\/api\/v1\/projects\/([^/]+)\/paths$/.exec(path);
+  if (isApp && paths) {
+    answer(response, searchPaths(paths[1], searchParams));
     return;
   }
   if (path === "/api/v1/threads") {
@@ -310,7 +336,6 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
-    const { searchParams } = new URL(request.url, "http://localhost");
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
@@ -357,7 +382,6 @@ const server = http.createServer(async (request, response) => {
   }
   const work = thread?.[2] === "timeline" ? workOf(thread[1]) : null;
   if (work) {
-    const { searchParams } = new URL(request.url, "http://localhost");
     searchParams.delete("afterTag");
     request.url = `${path}?${searchParams}`;
     forward(request, response, (timeline) => ({ ...timeline, ...work }));
