@@ -52,6 +52,10 @@ function installComposer() {
   var CONTEXT = /^Context window (\d+)% used$/;
   var MODEL = "Provider, model and reasoning";
   var EFFORT = "[data-promptbox-hide-compact]";
+  var DICTATES =
+    'button[aria-label="Start voice input"],' +
+    ' button[aria-description*="voice preferences"]';
+  var RECORDS = "data-promptbox-voice-active";
   var COMPACTS = '[data-icon="CircleArrowShrink"]';
   var UNSEEN_BOX = "data-bb-vision-box";
   var OWN = "data-bb-vision-own";
@@ -167,6 +171,7 @@ function installComposer() {
   var isUnderstood = function (form) {
     var main = form.querySelector(MAIN);
     if (!main || !form.querySelector(ROW + " " + SUBMIT)) return false;
+    if (form.hasAttribute(RECORDS)) return false;
     var notices = noticesOf(form);
     var isKnown = function (element) {
       return (
@@ -335,17 +340,12 @@ function installComposer() {
     return says;
   };
 
-  var isVoice = function (control) {
-    return control.querySelector('[data-icon="Mic"]') !== null;
-  };
-
   var controlsOf = function (form) {
     return all(form, ROW + " [data-promptbox-standard-actions] button").filter(
       function (control) {
         return (
           isShown(control) &&
-          !control.matches(SUBMIT) &&
-          !control.matches(OPTIONS)
+          !control.matches([SUBMIT, OPTIONS, DICTATES].join())
         );
       },
     );
@@ -354,8 +354,7 @@ function installComposer() {
   var kindOf = function (control) {
     if (labelOf(control) === PLUS) return "add";
     if (labelOf(control).indexOf(MODEL) === 0) return "model";
-    if (control.querySelector(COMPACTS)) return "compact";
-    return isVoice(control) ? "voice" : "other";
+    return control.querySelector(COMPACTS) ? "compact" : "other";
   };
 
   var modeOf = function (submit) {
@@ -475,23 +474,6 @@ function installComposer() {
 
   var buttonsOf = function (form) {
     return all(form, "button").concat(all(footerOf(form), "button"));
-  };
-
-  var submitKind = function (control) {
-    if (control.type === "submit") return "send";
-    return isVoice(control) ? "voice" : "stop";
-  };
-
-  var readVoice = function (form) {
-    if (!form.hasAttribute("data-promptbox-voice-active")) return null;
-    var buttons = all(form, "[data-promptbox-voice-controls] button");
-    if (buttons.length < 3) return null;
-    return {
-      cancel: idOf(buttons[0]),
-      insert: idOf(buttons[1]),
-      send: idOf(buttons[2]),
-      isTranscribing: buttons[2].disabled,
-    };
   };
 
   var readAttachments = function (form) {
@@ -635,14 +617,15 @@ function installComposer() {
 
   var read = function (form, editor) {
     var submit = form.querySelector(SUBMIT);
-    var chip = form.querySelector(CHIP);
     var error = form.querySelector(
       MAIN + " > " + EXPANDED + " .text-destructive",
     );
-    var attachments = readAttachments(form);
     var expanded = form.querySelector(ROW + " " + EXPANDED);
     var row = form.querySelector(ROW);
-    var button = describe(submit, submitKind(submit));
+    var dictates = submit.matches(DICTATES);
+    var stops = submit.type !== "submit" && !dictates;
+    var button = describe(submit, stops ? "stop" : "send");
+    if (dictates) button.isDisabled = true;
     button.isBusy = submit.getAttribute("aria-busy") === "true";
     button.mode = modeOf(submit);
     button.hasOptions =
@@ -671,11 +654,7 @@ function installComposer() {
       submit: button,
       footer: readFooter(footerOf(form)),
       notices: readNotices(form),
-      voice: readVoice(form),
-      attachments: attachments,
-      attachmentCount: chip
-        ? Number((visibleText(chip).match(/\d+/) || [0])[0])
-        : attachments.length,
+      attachments: readAttachments(form),
       error: error ? visibleText(error) : null,
     };
   };
@@ -737,7 +716,6 @@ function installComposer() {
   var unfold = function (form) {
     var expanded = form.querySelector(ROW + " " + EXPANDED);
     if (expanded && isShown(expanded)) return;
-    if (form.hasAttribute("data-promptbox-voice-active")) return;
     if (hasOpenLayer(form)) return;
     var now = performance.now();
     if (unfolded === form && now - unfoldedAt < UNFOLDING) return;
@@ -1452,7 +1430,7 @@ function installComposer() {
       "contenteditable",
       "data-follow-up-composer-footer-visible",
       "data-placeholder",
-      "data-promptbox-voice-active",
+      RECORDS,
       "data-state",
       "disabled",
       "hidden",

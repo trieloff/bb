@@ -174,7 +174,6 @@ struct PageParkingTests {
             "isCovered": false, "isFocused": false, "isLeft": false, "isSuggesting": false,
             "isLocked": false, "isDisabled": false, "controls": [Any](), "submit": control,
             "notices": [Any](), "suggestions": NSNull(), "attachments": [Any](),
-            "attachmentCount": 0,
         ]
         return try JSONDecoder().decode(
             PageComposer.State.self, from: JSONSerialization.data(withJSONObject: state))

@@ -17,8 +17,6 @@ final class PageComposer {
     private(set) var draft = Draft(version: 0, parts: [], from: 0, to: 0)
     /// What the message begins with quoting, which the box shows above the text.
     private(set) var quotes: [Quote] = []
-    /// How loud the recording has been lately, the latest last.
-    private(set) var levels: [Double] = []
     /// The buttons of the open box, to show at once as it opens.
     private(set) var controls: [Control] = []
     /// What the page has in the line under its box, for as long.
@@ -86,7 +84,6 @@ final class PageComposer {
     @ObservationIgnored private var lastPress = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastKey = ContinuousClock.now - .seconds(60)
 
-    static let levelCount = 60
     /// How far above the end of the page the app puts the box of a new thread.
     static let margin = 16.0
     /// How long the page may take to answer a button by asking for the keyboard.
@@ -121,7 +118,7 @@ final class PageComposer {
 
     struct Control: Decodable, Equatable, Identifiable, Sendable {
         enum Kind: String, Decodable, Sendable {
-            case add, voice, model, other, send, stop
+            case add, model, other, send, stop
             /// Offers to shorten what the agent has to read again.
             case compact
             /// Only says something.
@@ -161,12 +158,6 @@ final class PageComposer {
         let name: String
         let picture: Picture?
         let isUploading: Bool
-    }
-
-    /// The buttons of a recording, by id.
-    struct Voice: Decodable, Equatable, Sendable {
-        let cancel, insert, send: String
-        let isTranscribing: Bool
     }
 
     struct State: Decodable, Equatable, Sendable {
@@ -230,10 +221,7 @@ final class PageComposer {
         /// Nil while the page hides it, or shows it itself.
         let footer: Footer?
         let notices: [Notice]
-        let voice: Voice?
         let attachments: [Attachment]
-        /// The page only counts them while the box is collapsed.
-        let attachmentCount: Int
         let error: String?
     }
 
@@ -269,8 +257,7 @@ final class PageComposer {
             footer = next.footer
         }
         note(next.submit)
-        if next.voice == nil { levels = [] }
-        if next.isCovered || next.voice != nil {
+        if next.isCovered {
             guard isEditing else { return }
             isInterrupted = true
             expectsPanel = false
@@ -327,16 +314,11 @@ final class PageComposer {
         }
     }
 
-    func hear(_ level: Double) {
-        levels = Array((levels + [level]).suffix(Self.levelCount))
-    }
-
     /// The page went away.
     func clear() {
         state = nil
         controls = []
         footer = nil
-        levels = []
         usualMode = nil
         incoming = []
         isInterrupted = false
@@ -451,7 +433,7 @@ final class PageComposer {
 
     private func goOn() {
         guard isInterrupted, !expectsPanel, panels.isEmpty, let state, !state.isAway,
-            !state.isCovered, state.voice == nil
+            !state.isCovered
         else { return }
         isInterrupted = false
         requestFocus(true)
@@ -492,11 +474,11 @@ final class PageComposer {
 
     func submit() {
         guard let state, !state.isAway else { return }
-        guard state.submit.kind == .send || hasMessage else {
+        if hasMessage {
+            send(usualMode)
+        } else if state.submit.kind == .stop {
             press(state.submit.id)
-            return
         }
-        send(usualMode)
     }
 
     /// Asks when, which needs the keyboard's room.

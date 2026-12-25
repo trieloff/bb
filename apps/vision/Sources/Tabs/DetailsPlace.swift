@@ -45,10 +45,7 @@ struct DetailsPlace: ViewModifier {
         .onChange(of: hasRoom, initial: true) { _, hasRoom in
             if let hasRoom { places.hasRoomForDetails = hasRoom }
         }
-        // What the page opens in its own panel shows here instead.
-        .onChange(of: isOnShow && shell.toolbar.header?.panel?.isOpen == true) { _, isOpen in
-            if isOpen { Task { await shell.side.takeOver() } }
-        }
+        .modifier(TakesPanel(shell: shell, isOnShow: isOnShow))
     }
 
     private var edgedColumn: some View {
@@ -95,6 +92,18 @@ struct DetailsPlace: ViewModifier {
             places.showsDetails && isOnShow && places.hasRoomForDetails == isBeside
         } set: { isShown in
             if isOnShow, places.hasRoomForDetails == isBeside { places.showsDetails = isShown }
+        }
+    }
+}
+
+/// Has the app show what the page opens in its own panel.
+struct TakesPanel: ViewModifier {
+    let shell: WebShell
+    let isOnShow: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isOnShow && shell.toolbar.header?.panel?.isOpen == true) { _, isOpen in
+            if isOpen { Task { await shell.side.takeOver() } }
         }
     }
 }

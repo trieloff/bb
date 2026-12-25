@@ -263,7 +263,7 @@ struct PanelLayer: View {
             Color.clear.allowsHitTesting(false)
             if isLate, !hasBox, shell.inbox.unfolds {
                 ThreadStrip(shell: shell)
-                    .frame(maxWidth: PageConversation.measure)
+                    .frame(maxWidth: ThreadColumn.measure)
                     .padding(20)
                     .padding(.bottom, covered)
             }

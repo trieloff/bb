@@ -11,7 +11,9 @@ treats both alike.
 
 `Sources/Vision` has the windows on Apple Vision Pro, `Sources/Handheld` those on
 iPhone and iPad. Both share the rest. `Sources/Tabs` is the frame: the tabs, and
-who of them has the window's one web page.
+who of them has the window's one web page. `ThreadScreen` there is a thread: the
+app's own messages and message box, with the page behind them, unseen. It comes to
+the front only for what the app has nothing of its own for, such as a plugin's form.
 
 ## What's native everywhere
 
@@ -22,9 +24,10 @@ who of them has the window's one web page.
   remembers the thread open in it, and choosing it again goes back to its list.
   Where the thread is beside the list, it stays when you go to another tab, with
   what you were writing. Only the Inbox shows the thread of what waits instead, and
-  you find yours again after it. On an iPad the tabs are over the list, as they
-  choose what's in it. Hide the list and they go with it; the button that brings it
-  back then counts what waits.
+  you find yours again after it. On an iPad the tabs are at the bottom of the
+  list's sidebar. Hide it and they go with it; the button that brings it back then
+  counts what waits.
+- **The gear** has bb's other pages, the servers, the text size and Reload.
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
@@ -35,14 +38,18 @@ who of them has the window's one web page.
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
   backups, until you clear them.
-- **Active** has your pinned threads on top, each with when an automation writes
-  to it next. Below is what's unread, with how the answer begins, and then what
-  works, with the step each thread is at, whom it works for and since when. "Read
-  all" asks first above ten and can be taken back. A thread is read once you
-  open it. Unread coordinators are in their own tab only, in bold.
+- **Active** has three sections: Pinned, each with when an automation writes to it
+  next, Unread, with how the answer begins, and Busy, with the step each thread is
+  at, whom it works for and since when. A thread is only in the first of them that
+  fits. "Read all" asks first above ten and can be taken back. A thread is read once
+  you open it. Unread coordinators are in their own tab only, in bold.
+- **What goes on around a thread** is in its row there: its open decisions, queued
+  messages, jobs and subthreads, each a segment with a number. Tap one to see them
+  below, and deal with them right there: give the suggested answer, send a message
+  now, stop a job or open a subthread. Tap it again to close it.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
-  Threads that belong together are one row with a count, which folds out.
+  Elsewhere, threads that belong together are one row with a count, which folds out.
 - **Hold a thread** for its menu: read, snooze and settle on top, then pin, select,
   share, its pull request, rename, notifications, a window of its own and delete.
   Swipe right to read or pin it, left to snooze or settle it. All but renaming,
@@ -61,8 +68,6 @@ who of them has the window's one web page.
   app, in the same words. Pictures and files open in the system's viewer, links to
   files beside the thread. Earlier messages load as you scroll up, and a
   link to a message (`#msg=42`) leads right to it. What you send shows at once.
-  "Web messages" in the thread's menu or the person's shows the
-  page's instead.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time. A coordinator's status line is below it; in other threads
   the model on your device, if there is one, picks the sentence that matters most
@@ -77,17 +82,18 @@ who of them has the window's one web page.
   thread. Your own you can also edit and send again. Each is only there where the
   server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
-  dictation and paste. It's one line until you write. The page's box is still
-  there underneath and keeps the draft, so mentions, commands, attachments, the
-  model and voice input work as on the web. What `@` and `/` find is in a list
-  beside the box, with the letters you typed marked. Quotes and pictures are above
-  the text, each with a button that takes it out. With a real keyboard, Return
-  sends, Shift-Return starts a line, Command-Return steers and bb's shortcuts
-  work.
+  dictation and paste. It's one row, also while you write, and grows by a few lines
+  before it scrolls. The page's box is still there underneath and keeps the draft,
+  so mentions, commands and attachments work as on the web. What `@` and `/` find
+  is in a list beside the box, with the letters you typed marked. Quotes and
+  pictures are above the text, each with a button that takes it out. With a real
+  keyboard, Return sends, Shift-Return starts a line, Command-Return steers and
+  bb's shortcuts work.
 - **How a message goes out**: the arrow sends it the usual way. Hold it for the
   others: while the agent works, a message can steer it or wait in the queue.
   "Send later…" offers tonight, tomorrow, Monday and any time, where bb's plugin
-  for it is on.
+  for it is on. With nothing written, the button stops the agent, and with a
+  message Stop is in the menu.
 - **The keyboard** stays after sending, and comes back once a menu or panel opened
   from the box is gone.
 - **Videos** and screen recordings larger than the 35 MB bb takes are made smaller
@@ -114,19 +120,17 @@ who of them has the window's one web page.
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
   pictures in it, its machine, model, memory and notifications. Merging asks
-  first. On an iPhone they're a sheet; on an iPad lying down and on Apple Vision Pro
-  a column beside the thread, which stays open or closed as you left it; and over
-  the thread on an upright iPad.
+  first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
+  a column beside the thread. Beside it they stay open or closed as you left them.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other
   windows. The app shows changes and files itself: diffs and code with their line
   numbers, Markdown laid out, pages live, and pictures and PDFs in the system's
   viewer. `+` opens a terminal, a side chat, the thread's files and what plugins
   have. The title of a tab leads to the others and closes it; hold one in the
   details to put them in order.
-- **Model, effort and permissions**: one button names the model, and opens a panel
-  for all three.
-- **Memory**: the ring tells how full the agent's context is, and opens to tell what
-  of, what it cost and to compact it.
+- **Model, permissions and memory** are in the menu of the plus button, each with
+  what's chosen now. Memory tells how full the agent's context is, what of, what it
+  cost, and compacts it.
 - **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
   delete it or which folder a new project is in, the app asks with an alert or a
   sheet.
@@ -138,7 +142,7 @@ who of them has the window's one web page.
   the title, which opens the thread's menu, and the rest is in its details. A
   header with more in it than a bar can show, as in a diff, stays the page's.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
-  menu under the person has what's in them: Plugins, the pages of plugins in your order, and
+  gear has what's in them: Plugins, the pages of plugins in your order, and
   Settings. Settings keep their list of sections.
 - **Menus**: the page's own "…", long-press and dropdown menus open as system menus too, submenus
   included. What needs more words than a menu has room for, or a search field,
@@ -156,14 +160,15 @@ the server:
   the most urgent state in it, and folds are the same on every device.
 - **Settle and snooze**: from a thread's menu or with a swipe, both with undo. Snoozing lasts longer each time a thread comes back with
   nothing new. Settling the open thread goes on to the next one.
-- **Coordinators**: all their lines on top, then each with what it waits for, its
+- **Coordinators**: all their lines on top, from one edge to the other: yellow where
+  things took eight hours or more to close, red from a day on, and stronger for
+  those that were slow lately. Then each with what it waits for, its
   status line, its project's pull requests and issues in GitHub's colours, and a
   line of its own: how long issues or threads took to close, over 14 days. It's
   red where that's a day or more. They come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. The
-  heading sorts them by name, last activity or open pull requests instead. The
-  calm ones fold away once read. A thread's menu makes it a coordinator, or no
-  longer one.
+  heading sorts them by name, last activity or open pull requests instead. A
+  thread's menu makes it a coordinator, or no longer one.
 - **The Inbox** is a pile of all that waits for you, with one card in front: first
   what's stuck or failed, then what's asked, then what could start, and last the
   small things only you can do. Answer with a tap, or in your own words, typed or
@@ -200,7 +205,7 @@ And with any server:
   back for a few seconds. It never takes keys and passwords: the card opens the
   form for them. With a version of the plugin that keeps the call to itself, its
   button does all of it; see [below](#talking-with-bb).
-- Voice input, sharing, downloads and pairing codes from the clipboard use the
+- Sharing, downloads and pairing codes from the clipboard use the
   system's own.
 
 Push notifications aren't supported: bb sends them to its official app only.
@@ -222,8 +227,8 @@ Push notifications aren't supported: bb sends them to its official app only.
 - **Ornaments**: the tabs are at the window's leading edge, and its controls under
   it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
-  system's, and always dark, as windows are there. The menu under the person turns it off and
-  changes the text size.
+  system's, and always dark, as windows are there. The gear turns it off and changes the text
+  size.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -233,13 +238,17 @@ Settings → Mobile, or `bb connect machine-code`.
 
 ## On iPhone and iPad
 
-- A list and its thread show one after the other, or side by side where both
-  fit. A swipe from the edge leads back to the list.
+- On a phone, a list and its thread show one after the other. A swipe from the edge
+  leads back to the list.
+- On an iPad, the list and the details float over the window as two sidebars. The
+  thread keeps its place and its width whether they're there or not; only another
+  size of the window moves it. Lying down there's room for both beside the thread.
+  Upright there's one at a time, over the thread, until you choose something or tap
+  beside it.
 - The thread's menu, under its title, has the text size and Reload too.
 - On iPad, a thread opens in a window of its own from its menu in a list. The
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.
-- The person's menu has bb's other pages, the servers, the text size and Reload.
 
 ### iPhone Duo
 

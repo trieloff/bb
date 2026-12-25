@@ -3,10 +3,14 @@ import WebKit
 
 struct ShellWebView: UIViewRepresentable {
     let shell: WebShell
+    /// Whether the app draws all there is to see, and the page only has what lies
+    /// over that.
+    var isBehind = false
 
     func makeUIView(context: Context) -> ComposerHost { ComposerHost() }
 
     func updateUIView(_ view: ComposerHost, context: Context) {
+        view.isBehind = isBehind
         view.hold(shell)
         let environment = context.environment
         shell.webView.titleHeight = environment.barsRunDownSide ? environment.titleHeight : nil
@@ -61,21 +65,10 @@ final class ParkingView: UIView {
 
 /// A window's page, or what keeps it from showing.
 struct ShellSurface: View {
-    @Environment(AppModel.self) private var model
-    /// Nil in a window that has no Inbox of its own.
-    @Environment(AppPlaces.self) private var places: AppPlaces?
-    @Environment(\.scenePhase) private var scenePhase
-    @AppStorage(Preference.glass) private var usesGlass = true
-    @AppStorage(Preference.textScale) private var textScale = 1.0
-    @AppStorage(Preference.webMessages) private var showsWebMessages = false
-
     let shell: WebShell
 
     var body: some View {
         ZStack {
-            if shell.phase == .ready {
-                ConversationLayer(shell: shell).zIndex(isInFront ? 1 : 0)
-            }
             page
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
@@ -86,70 +79,20 @@ struct ShellSurface: View {
             }
             PanelLayer(shell: shell).zIndex(2)
             TalkBarLayer(shell: shell).zIndex(3)
-            status
+            ShellStatus(shell: shell)
         }
-        .background { ThreadDecisionPlace(shell: shell) }
-        .background { WorkPlace(shell: shell) }
-        .background { PillPlace(shell: shell) }
-        .background { ChoicesPlace(shell: shell) }
-        .background { SendLaterPlace(shell: shell) }
-        .background { ChipPlace(notices: shell.notices) }
-        .background { backdrop.ignoresSafeArea(edges: Self.backdropEdges) }
-        .task(id: ObjectIdentifier(shell)) {
-            shell.onShowInbox = places.map { places in
-                { places.showInbox(first: $0, entry: $1) }
-            }
-            shell.side.onOpen = places.map { places in { places.showsDetails = true } }
-            await shell.startOnce()
-        }
-        .task { await model.board.watchInbox() }
-        .task(id: shell.takesInbox ? shell.thread : nil) {
-            guard shell.takesInbox, let thread = shell.thread else { return }
-            await model.board.watchCard(of: thread)
-        }
-        .modifier(AskPresenter(shell: shell))
-        .modifier(DialogPresenter(dialogs: shell.dialogs))
-        .onChange(of: shell.takesCards) { shell.applyBar() }
-        .onChange(of: shell.takesInbox) { shell.applyBar() }
-        .onChange(of: usesGlass) { apply() }
-        .onChange(of: textScale) { apply() }
-        .onChange(of: showsWebMessages) { shell.conversation.want(!showsWebMessages) }
-        .onChange(of: model.profiles) { shell.sendServers() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await shell.resume() } }
-        }
+        .modifier(PageServices(shell: shell))
+        .background { ShellBackdrop(shell: shell) }
     }
 
-    #if os(visionOS)
-        /// The list has lighter glass of its own.
-        private static let backdropEdges: Edge.Set = [.vertical, .trailing]
-    #else
-        private static let backdropEdges: Edge.Set = .all
-    #endif
-
-    private var backdrop: Color {
+    /// On iPhone and iPad the page runs under the bars, and says how far below
+    /// them something is.
+    static func inset(_ proxy: GeometryProxy) -> Double {
         #if os(visionOS)
-            // Text on plain glass is hard to read in a bright room.
-            if usesGlass { return Color(red: 0.06, green: 0.06, blue: 0.08).opacity(0.55) }
-            return shell.conversation.color ?? Color(white: 0.08)
+            0
         #else
-            return Self.backdrop(of: shell)
+            proxy.safeAreaInsets.top
         #endif
-    }
-
-    #if os(iOS)
-        /// What the page would paint itself, if the messages didn't show through.
-        static func backdrop(of shell: WebShell) -> Color {
-            (shell.conversation.current == nil ? nil : shell.conversation.color)
-                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
-        }
-    #endif
-
-    /// The messages make way for something of the page's over them, where they
-    /// aren't behind the page anyway.
-    private var isInFront: Bool {
-        ConversationLayer.isOnTop && shell.conversation.place?.covers.isEmpty == true
-            && shell.composer.suggestions == nil
     }
 
     @ViewBuilder
@@ -165,13 +108,95 @@ struct ShellSurface: View {
                 .ignoresSafeArea(.keyboard)
         #endif
     }
+}
+
+/// What a window's page needs around it, wherever that is: the panels it asks for,
+/// what it's told of the app, and that it's loaded.
+struct PageServices: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// Nil in a window that has no Inbox of its own.
+    @Environment(AppPlaces.self) private var places: AppPlaces?
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(Preference.glass) private var usesGlass = true
+    @AppStorage(Preference.textScale) private var textScale = 1.0
+    let shell: WebShell
+
+    func body(content: Content) -> some View {
+        content
+            .background { ThreadDecisionPlace(shell: shell) }
+            .background { WorkPlace(shell: shell) }
+            .background { PillPlace(shell: shell) }
+            .background { ChoicesPlace(shell: shell) }
+            .background { SendLaterPlace(shell: shell) }
+            .background { ChipPlace(notices: shell.notices) }
+            .task(id: ObjectIdentifier(shell)) {
+                shell.onShowInbox = places.map { places in
+                    { places.showInbox(first: $0, entry: $1) }
+                }
+                shell.side.onOpen = places.map { places in { places.showsDetails = true } }
+                await shell.startOnce()
+            }
+            .task { await model.board.watchInbox() }
+            .task(id: shell.takesInbox ? shell.thread : nil) {
+                guard shell.takesInbox, let thread = shell.thread else { return }
+                await model.board.watchCard(of: thread)
+            }
+            .modifier(AskPresenter(shell: shell))
+            .modifier(DialogPresenter(dialogs: shell.dialogs))
+            .onChange(of: shell.takesCards) { shell.applyBar() }
+            .onChange(of: shell.takesInbox) { shell.applyBar() }
+            .onChange(of: usesGlass) { apply() }
+            .onChange(of: textScale) { apply() }
+            .onChange(of: model.profiles) { shell.sendServers() }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await shell.resume() } }
+            }
+    }
 
     private func apply() {
         shell.apply(style: PageStyle(usesGlass: usesGlass), textScale: textScale)
     }
+}
 
-    @ViewBuilder
-    private var status: some View {
+/// What's behind a page, or behind a thread's messages.
+struct ShellBackdrop: View {
+    @AppStorage(Preference.glass) private var usesGlass = true
+    let shell: WebShell
+
+    var body: some View { color.ignoresSafeArea(edges: Self.edges) }
+
+    #if os(visionOS)
+        /// The list has lighter glass of its own.
+        private static let edges: Edge.Set = [.vertical, .trailing]
+    #else
+        private static let edges: Edge.Set = .all
+    #endif
+
+    private var color: Color {
+        #if os(visionOS)
+            // Text on plain glass is hard to read in a bright room.
+            if usesGlass { return Color(red: 0.06, green: 0.06, blue: 0.08).opacity(0.55) }
+            return shell.conversation.color ?? Color(white: 0.08)
+        #else
+            return Self.color(of: shell)
+        #endif
+    }
+
+    #if os(iOS)
+        /// What the page would paint itself.
+        static func color(of shell: WebShell) -> Color {
+            (shell.conversation.current == nil ? nil : shell.conversation.color)
+                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
+        }
+    #endif
+}
+
+/// Why there's no page yet, and what can be done about it.
+struct ShellStatus: View {
+    @Environment(AppModel.self) private var model
+    let shell: WebShell
+
+    var body: some View {
         switch shell.phase {
         case .ready:
             EmptyView()
@@ -228,9 +253,6 @@ private struct AskPresenter: ViewModifier {
 
 /// Settings kept in UserDefaults, by key.
 enum Preference {
-    /// Whether the page shows a thread's messages instead of the app.
-    static let webMessages = "webMessages"
-    static var showsOwnMessages: Bool { !UserDefaults.standard.bool(forKey: webMessages) }
     static let glass = "glassBackground"
     static let textScale = "textScale"
     static let textScales: [Double] = [0.85, 1, 1.15, 1.3, 1.5]
@@ -240,7 +262,6 @@ enum Preference {
 struct AppearanceMenuItems: View {
     @AppStorage(Preference.glass) private var usesGlass = true
     @AppStorage(Preference.textScale) private var textScale = 1.0
-    @AppStorage(Preference.webMessages) private var showsWebMessages = false
 
     var body: some View {
         #if os(visionOS)
@@ -252,6 +273,5 @@ struct AppearanceMenuItems: View {
             }
         }
         .pickerStyle(.menu)
-        Toggle("Web messages", systemImage: "globe", isOn: $showsWebMessages)
     }
 }

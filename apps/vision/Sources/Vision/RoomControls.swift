@@ -10,7 +10,7 @@ struct RoomControls: ToolbarContent {
             NewThreadButton()
             OwnWindowButton()
             OverviewToggle()
-            PersonMenu(shell: shell)
+            SettingsMenu(shell: shell)
         }
     }
 }

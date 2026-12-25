@@ -49,6 +49,12 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
     var readAt: Date?
     /// Its place among the pinned threads.
     var pinOrder: String?
+    /// Whether messages wait to be sent to it.
+    var hasQueue = false
+    /// The commands and workflows it has running in the background.
+    var jobCount = 0
+    /// The agents that work inside of it.
+    var agentCount = 0
 
     /// The thread it's listed under.
     var familyID: String? { isFork ? nil : parentID }
@@ -108,6 +114,7 @@ struct SidebarBootstrap: Decodable, Sendable {
         let workEnvironmentIds: [String]?
         let runtime: Runtime
         let activity: Activity?
+        let queuedWork: String?
         let hasPendingInteraction: Bool?
         let pinnedAt: Double?
         let pinSortKey: String?
@@ -165,7 +172,11 @@ struct SidebarBootstrap: Decodable, Sendable {
                 statusChangedAt: statusChangedAt.map(Date.init(milliseconds:)),
                 archivedAt: archivedAt.map(Date.init(milliseconds:)),
                 readAt: lastReadAt.flatMap { $0 > 0 ? Date(milliseconds: $0) : nil },
-                pinOrder: pinnedAt == nil ? nil : pinSortKey)
+                pinOrder: pinnedAt == nil ? nil : pinSortKey,
+                hasQueue: (queuedWork ?? "none") != "none",
+                jobCount: (activity?.activeWorkflowCount ?? 0)
+                    + (activity?.activeBackgroundCommandCount ?? 0),
+                agentCount: activity?.activeBackgroundAgentCount ?? 0)
         }
     }
 

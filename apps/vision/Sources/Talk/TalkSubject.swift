@@ -102,7 +102,7 @@ private struct TalkCalmCard: View {
         .padding(.bottom, paces.isEmpty ? 0 : 56)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .bottom) {
-            if !paces.isEmpty { Flock(paces: paces, strength: 0.4, margin: 6).frame(height: 60) }
+            if !paces.isEmpty { Flock(paces: paces, strength: 0.4).frame(height: 60) }
         }
         .background(Shade.hollow)
         .clipShape(.rect(cornerRadius: 22, style: .continuous))

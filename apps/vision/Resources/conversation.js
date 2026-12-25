@@ -1,4 +1,4 @@
-function installConversation(isWanted) {
+function installConversation() {
   if (window.__bbVisionConversation) return;
 
   var WINDOW = "[data-thread-window]:not([data-surface-tone])";
@@ -9,16 +9,11 @@ function installConversation(isWanted) {
   var QUEUE = "data-bb-vision-queue";
   var THREAD = /\/threads\/(thr_[^/?#]+)/;
   var STEPS = [0.04, 0.27, 0.5, 0.73, 0.96];
-  var SETTLED = 300;
-  var LONGEST_WATCH = 1500;
   var CHECK = 500;
 
-  var isTaken = isWanted;
+  var isTaken = true;
   var last = "null";
   var isDue = false;
-  var isWatching = false;
-  var watchedSince = 0;
-  var changedAt = 0;
   var lastFrame = "";
   var colors = new Map();
 
@@ -119,14 +114,8 @@ function installConversation(isWanted) {
     return colors.get(color);
   };
 
-  var footerOf = function (viewport) {
-    var footer = viewport.querySelector(FOOTER);
-    return footer ? footer.getBoundingClientRect().height : 0;
-  };
-
   var placeOf = function (found) {
-    if (!found) return "";
-    return JSON.stringify([frameOf(found.viewport), footerOf(found.viewport)]);
+    return found ? JSON.stringify(frameOf(found.viewport)) : "";
   };
 
   var read = function (found) {
@@ -134,7 +123,6 @@ function installConversation(isWanted) {
     return {
       threadID: found.id,
       frame: frameOf(found.viewport),
-      footer: footerOf(found.viewport),
       covers: coversOf(found.viewport, footer),
       color: colorOf(),
     };
@@ -149,33 +137,12 @@ function installConversation(isWanted) {
     var found = find();
     mark(isTaken && found !== null);
     var state = found && read(found);
-    if (placeOf(found) !== lastFrame) startWatch();
+    lastFrame = placeOf(found);
     var json = JSON.stringify(state);
     if (json === last) return;
     last = json;
     post({ type: "conversation", conversation: state });
   };
-
-  var watch = function () {
-    var found = find();
-    var frame = placeOf(found);
-    var now = performance.now();
-    if (frame !== lastFrame) {
-      lastFrame = frame;
-      changedAt = now;
-      look();
-    }
-    if (now - changedAt < SETTLED && now - watchedSince < LONGEST_WATCH)
-      requestAnimationFrame(watch);
-    else isWatching = false;
-  };
-
-  function startWatch() {
-    if (isWatching) return;
-    isWatching = true;
-    watchedSince = changedAt = performance.now();
-    requestAnimationFrame(watch);
-  }
 
   function lookSoon() {
     if (isDue) return;
@@ -260,11 +227,11 @@ function installConversation(isWanted) {
     childList: true,
     subtree: true,
   });
-  window.addEventListener("resize", startWatch);
+  window.addEventListener("resize", lookSoon);
   window.addEventListener("popstate", lookSoon);
   document.addEventListener("transitionend", lookSoon, true);
   setInterval(function () {
-    if (placeOf(find()) !== lastFrame) startWatch();
+    if (placeOf(find()) !== lastFrame) lookSoon();
   }, CHECK);
   lookSoon();
 }

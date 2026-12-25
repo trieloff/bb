@@ -17,47 +17,7 @@ enum BoxSize {
     #endif
 }
 
-/// The buttons below the text: what goes along, who answers and how the message
-/// goes out.
-struct ComposerTools: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    let shell: WebShell
-    let state: PageComposer.State
-
-    private var composer: PageComposer { shell.composer }
-
-    var body: some View {
-        if typeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 0) { settings }
-                HStack(spacing: 0) {
-                    PlusButton(shell: shell)
-                    Spacer(minLength: 4)
-                    VoiceButton(composer: composer, state: state)
-                    SendButton(composer: composer, state: state)
-                }
-            }
-        } else {
-            HStack(spacing: 0) {
-                PlusButton(shell: shell)
-                settings
-                Spacer(minLength: 4)
-                VoiceButton(composer: composer, state: state)
-                SendButton(composer: composer, state: state)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var settings: some View {
-        ModelButton(shell: shell)
-        if let ring = composer.footer?.trailing.first(where: { $0.kind == .context }) {
-            MemoryRing(shell: shell, control: ring)
-        }
-    }
-}
-
-/// Everything that can go into a message, or change what the agent does with it.
+/// Everything that can go into a message, and who answers it how.
 struct PlusButton: View {
     @ScaledMetric(relativeTo: .body) private var icon = BoxSize.icon
     let shell: WebShell
@@ -65,201 +25,45 @@ struct PlusButton: View {
     private var composer: PageComposer { shell.composer }
 
     var body: some View {
-        if let plus = composer.controls.first(where: { $0.kind == .add }) {
-            AnchoredView { frame in
-                Button {
-                    let others = composer.controls.filter { $0.kind == .other }
-                    composer.press(
-                        plus.id,
-                        from: .init(frame: frame()) { menu, element in
-                            PlusMenu(shell: shell, frame: frame(), others: others)
-                                .elements(of: menu, element)
-                        })
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: icon, weight: .medium))
-                        .foregroundStyle(Shade.words)
-                        .frame(width: BoxSize.target, height: BoxSize.target)
-                        .contentShape(.rect)
-                        .lightsUp(in: .circle)
-                }
-                .buttonStyle(.plain)
-                .disabled(plus.isDisabled)
-                .accessibilityLabel("Add")
-                .accessibilityIdentifier("composer-add")
-            }
-        }
-    }
-}
-
-/// Names the model and how hard it thinks, and opens all there is to choose about
-/// the agent.
-struct ModelButton: View {
-    let shell: WebShell
-
-    private var composer: PageComposer { shell.composer }
-    private var model: PageComposer.Control? { composer.controls.first { $0.kind == .model } }
-
-    var body: some View {
-        if let label = model?.label ?? settings.first(where: { $0.label != nil })?.label {
-            AnchoredView { frame in
-                Button {
-                    open(at: frame())
-                } label: {
-                    HStack(spacing: 4) {
-                        names(in: label)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2.weight(.semibold))
-                            .imageScale(.small)
-                    }
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Shade.softWords)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: BoxSize.target)
-                    .contentShape(.rect)
-                    .lightsUp(in: .capsule)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Model and permissions")
-                .accessibilityValue(spoken(label))
-                .accessibilityIdentifier("model")
-            }
-            // The rest of the line can't do with less.
-            .layoutPriority(-1)
-        }
-    }
-
-    /// What the page has beside the model, some of which only says something.
-    private var settings: [PageComposer.Control] {
-        guard let footer = composer.footer else { return [] }
-        return ((footer.isNew ? [] : footer.leading) + footer.trailing)
-            .filter { $0.kind != .context }
-    }
-
-    /// Where there's little room, the effort goes before the model is cut short.
-    private func names(in label: String) -> some View {
-        let model = label.range(of: ", ", options: .backwards).map { label[..<$0.lowerBound] }
-        return ViewThatFits(in: .horizontal) {
-            Text(label).lineLimit(1)
-            Text(model ?? label[...])
-                .lineLimit(1).allowsTightening(true).minimumScaleFactor(0.8)
-        }
-    }
-
-    private func spoken(_ label: String) -> String {
-        ([label] + settings.filter { $0.kind != .label }.compactMap(\.label))
-            .joined(separator: ", ")
-    }
-
-    private func reopen(at frame: CGRect) -> @MainActor () -> Void {
-        {
-            guard let model else { return }
-            composer.press(model.id, from: .init(frame: frame))
-        }
-    }
-
-    private func open(at frame: CGRect) {
-        let composer = composer
-        let model = model.flatMap { $0.isDisabled ? nil : $0 }
-        // It needs the keyboard's room.
-        composer.interrupt()
-        let companion = PageChoices.Companion(
-            controls: { settings },
-            open: { composer.press($0.id, from: .init(frame: frame)) },
-            reopen: model == nil ? nil : reopen(at: frame))
-        let opener = PageMenuPresenter.Opener(frame: frame, companion: companion)
-        if let model {
-            composer.press(model.id, from: opener)
-        } else {
-            shell.showSettings(from: opener)
-        }
-    }
-}
-
-/// How full the agent's memory is. It opens to tell what of, and to make room.
-struct MemoryRing: View {
-    @ScaledMetric(relativeTo: .body) private var side = 22.0
-    let shell: WebShell
-    let control: PageComposer.Control
-
-    var body: some View {
-        let share = Double(control.percent ?? 0) / 100
+        // It has its place before the page has told of its own.
+        let plus = composer.controls.first { $0.kind == .add }
         AnchoredView { frame in
             Button {
-                if shell.conversation.current?.context == nil {
-                    shell.composer.press(control, at: frame())
-                } else {
-                    // The box closes along with the keyboard, and a popover needs
-                    // something to point at, but a sheet doesn't.
-                    if UIDevice.current.userInterfaceIdiom == .phone {
-                        shell.composer.interrupt()
-                    }
-                    shell.composer.contextFrame = frame()
-                    shell.showsContext = true
-                }
+                guard let plus else { return }
+                composer.press(
+                    plus.id,
+                    from: .init(frame: frame()) { menu, element in
+                        PlusMenu(shell: shell, frame: frame()).elements(of: menu, element)
+                    })
             } label: {
-                ZStack {
-                    Circle().stroke(Shade.hollow, lineWidth: 4)
-                    Circle()
-                        .trim(from: 0, to: share)
-                        .stroke(ContextUsage.shade(for: share), lineWidth: 4)
-                        .rotationEffect(.degrees(-90))
-                }
-                .frame(width: side - 4, height: side - 4)
-                .frame(width: BoxSize.target, height: BoxSize.target)
-                .contentShape(.rect)
-                .lightsUp(in: .circle)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Memory")
-            .accessibilityValue("\(control.percent ?? 0)% full")
-            .accessibilityIdentifier("context-window")
-        }
-    }
-}
-
-/// Starts to record, for the page to write down.
-struct VoiceButton: View {
-    @ScaledMetric(relativeTo: .body) private var icon = BoxSize.icon
-    let composer: PageComposer
-    let state: PageComposer.State
-
-    var body: some View {
-        if let voice {
-            Button {
-                composer.press(voice.id)
-            } label: {
-                Image(systemName: "microphone")
-                    .font(.system(size: icon))
-                    .foregroundStyle(Shade.softWords)
+                Image(systemName: "plus")
+                    .font(.system(size: min(icon, BoxSize.disc * 0.7), weight: .medium))
+                    .foregroundStyle(Shade.words)
                     .frame(width: BoxSize.target, height: BoxSize.target)
                     .contentShape(.rect)
                     .lightsUp(in: .circle)
             }
             .buttonStyle(.plain)
-            .disabled(voice.isDisabled)
-            .accessibilityLabel(voice.title)
-            .accessibilityIdentifier("voice")
+            .disabled(plus?.isDisabled != false)
+            .accessibilityLabel("Add")
+            .accessibilityIdentifier("composer-add")
         }
-    }
-
-    /// Where nothing is written, the page has it in the place of its arrow.
-    private var voice: PageComposer.Control? {
-        state.controls.first { $0.kind == .voice }
-            ?? (state.submit.kind == .voice ? state.submit : nil)
     }
 }
 
 /// The arrow. Held, it offers the other ways to send. With nothing written it
 /// stops the agent.
 struct SendButton: View {
-    @ScaledMetric(relativeTo: .body) private var disc = BoxSize.disc
-    let composer: PageComposer
+    @ScaledMetric(relativeTo: .body) private var scaled = BoxSize.disc
+    let shell: WebShell
     let state: PageComposer.State
     /// Whether this touch opened the menu, so that letting go doesn't send as well.
     @State private var isHeld = false
 
+    private var composer: PageComposer { shell.composer }
     private var submit: PageComposer.Control { state.submit }
+    /// The row leaves it no more than that.
+    private var disc: Double { min(scaled, BoxSize.target) }
     private var stops: Bool { submit.kind == .stop && !composer.hasMessage }
 
     var body: some View {
@@ -276,10 +80,9 @@ struct SendButton: View {
                             .contentTransition(.symbolEffect(.replace))
                     }
                 }
-                .foregroundStyle(stops ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.white))
+                .foregroundStyle(sign)
                 .frame(width: disc, height: disc)
-                .background(stops ? Shade.hollow : Shade.suggestion, in: .circle)
-                .opacity(isEnabled ? 1 : 0.35)
+                .background(isEnabled && !stops ? Shade.suggestion : Shade.hollow, in: .circle)
                 .lightsUp(in: .circle)
                 .frame(width: BoxSize.target, height: BoxSize.target)
                 .contentShape(.rect)
@@ -304,6 +107,11 @@ struct SendButton: View {
         }
     }
 
+    private var sign: AnyShapeStyle {
+        if stops { return AnyShapeStyle(Shade.words) }
+        return isEnabled ? AnyShapeStyle(.white) : AnyShapeStyle(.tertiary)
+    }
+
     private var isEnabled: Bool {
         if stops { return !submit.isDisabled }
         return submit.isBusy != true && composer.incoming.isEmpty && composer.hasMessage
@@ -315,7 +123,7 @@ struct SendButton: View {
     private func openOptions(at frame: CGRect) {
         composer.openOptions(
             from: .init(frame: frame) { menu, element in
-                SendMenu(composer: composer).elements(of: menu, element)
+                SendMenu(shell: shell).elements(of: menu, element)
             })
     }
 }
@@ -344,7 +152,9 @@ extension PageComposer.SendMode {
 /// The ways a message can go out, with what bb's plugins add.
 @MainActor
 struct SendMenu {
-    let composer: PageComposer
+    let shell: WebShell
+
+    private var composer: PageComposer { shell.composer }
 
     func elements(
         of menu: PageMenu, _ element: (PageMenu.Item) -> UIMenuElement
@@ -371,7 +181,19 @@ struct SendMenu {
         return [
             UIMenu(options: .displayInline, children: modes),
             UIMenu(options: .displayInline, children: others),
+            UIMenu(options: .displayInline, children: usual == nil ? [] : [stop].compactMap(\.self)),
         ]
+    }
+
+    /// With something written, the button only sends.
+    private var stop: UIAction? {
+        shell.conversation.current.map { conversation in
+            UIAction(
+                title: "Stop", image: UIImage(systemName: "stop.fill"), attributes: .destructive
+            ) { _ in
+                Task { await conversation.pending.stop() }
+            }
+        }
     }
 
     private func action(

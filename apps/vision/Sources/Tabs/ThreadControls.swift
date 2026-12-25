@@ -46,6 +46,7 @@ struct DetailsButton: View {
     private var isOpen: Binding<Bool> {
         Binding {
             places.showsDetails && !places.isStacked && !places.hasRoomForDetails
+                && !places.hasFloatingSidebars
                 && places.isOnShow(in: tab)
         } set: { isShown in
             if !isShown, !places.isStacked, !places.hasRoomForDetails {

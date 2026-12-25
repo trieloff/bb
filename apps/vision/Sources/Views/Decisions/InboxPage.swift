@@ -413,7 +413,7 @@ struct CalmView: View {
                     }
                     .padding(16)
                     if paces.contains(where: \.hasLine) {
-                        Flock(paces: paces, strength: 0.4, width: 1.3, margin: 10).frame(height: 150)
+                        Flock(paces: paces, strength: 0.4, width: 1.3).frame(height: 150)
                     }
                 }
                 .foregroundStyle(Shade.words)

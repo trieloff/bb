@@ -97,6 +97,7 @@ final class AppPlaces {
                 settings.set(newValue, forKey: Self.detailsKey)
             } else {
                 opensDetails = newValue
+                if newValue { opensList = false }
             }
         }
     }
@@ -110,11 +111,26 @@ final class AppPlaces {
     var isStacked = true { didSet { settle() } }
     /// Where the bar over the thread or the card ends in the window.
     var barEnd = 0.0
-    /// Whether the list shows where it's beside the thread.
-    var showsList = true
-    /// Whether the list beside a thread has the tabs over it, as they only choose
-    /// what's in the list.
-    var hasTabsInList = false
+    /// Whether the list shows where it's beside the thread, or over it for now.
+    var showsList: Bool {
+        get { coversThread ? opensList : keepsList }
+        set {
+            if coversThread {
+                opensList = newValue
+                if newValue { opensDetails = false }
+            } else {
+                keepsList = newValue
+            }
+        }
+    }
+    private var keepsList = true
+    private var opensList = false
+    /// Whether the list with its tabs and the details float over the window, as on
+    /// an iPad.
+    private(set) var hasFloatingSidebars = false
+    /// Whether those cover the thread, as the window has no room beside it. Then
+    /// there's one at a time, for as long as it's needed.
+    var coversThread: Bool { hasFloatingSidebars && !hasRoomForDetails }
     /// Whether the Inbox has threads beside its list rather than cards, each with
     /// what it waits for above its message box.
     var answersInThreads = false
@@ -158,11 +174,31 @@ final class AppPlaces {
         if next != holder { holder = next }
     }
 
+    // MARK: - Sidebars
+
+    /// Has the sidebars float, with room beside the thread or not.
+    func floatSidebars(beside hasRoom: Bool) {
+        hasFloatingSidebars = true
+        hasRoomForDetails = hasRoom
+        opensDetails = false
+        opensList = !hasRoom && thread == nil && tab != .inbox
+    }
+
+    func dockSidebars() { hasFloatingSidebars = false }
+
+    /// Something was chosen, or the person is done with them.
+    func uncoverThread() {
+        guard coversThread else { return }
+        opensList = false
+        opensDetails = false
+    }
+
     // MARK: - Going places
 
     func open(_ thread: ThreadReference) {
         trails[tab] = nil
         threads[tab] = thread
+        uncoverThread()
     }
 
     /// Has a thread beside the Inbox's list, or nothing, whichever tab shows.
@@ -208,6 +244,7 @@ final class AppPlaces {
         trails[tab] = nil
         threads[tab] = nil
         opensDetails = false
+        opensList = coversThread
     }
 
     /// From a thread to what it waits for.
@@ -218,6 +255,7 @@ final class AppPlaces {
         tab = .inbox
         inboxFirst = thread
         inboxEntry = entry
+        uncoverThread()
     }
 
     func goBack() {
@@ -226,6 +264,7 @@ final class AppPlaces {
         inboxFirst = nil
         threads[origin.tab] = origin.thread
         tab = origin.tab
+        uncoverThread()
     }
 
     /// The person chose a tab. The one they're in goes back to its list.
@@ -247,6 +286,7 @@ final class AppPlaces {
         self.scope = scope
         threads[.search] = nil
         tab = .search
+        showsList = true
     }
 
     /// To the search field, whatever tab shows.

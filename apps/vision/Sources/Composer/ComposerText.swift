@@ -11,9 +11,9 @@ struct ComposerText: UIViewRepresentable {
     let insertion: PageComposer.Insertion
     let placeholder: String
     let isEditable: Bool
-    /// Whether to show one line, however long the text is.
-    let isCollapsed: Bool
+    /// It scrolls beyond that, or once it has more than a few lines.
     let maximumHeight: Double
+    private static let maximumLines = 6.0
 
     func makeCoordinator() -> Coordinator { Coordinator(composer: composer) }
 
@@ -30,7 +30,6 @@ struct ComposerText: UIViewRepresentable {
         view.placeholder = placeholder
         // Setting it, even to the same, interrupts the tap that starts editing.
         if view.isEditable != isEditable { view.isEditable = isEditable }
-        view.isCollapsed = isCollapsed
         context.coordinator.show(draft, in: view)
         context.coordinator.follow(focusRequest, in: view)
         context.coordinator.follow(insertion, in: view)
@@ -42,7 +41,8 @@ struct ComposerText: UIViewRepresentable {
         guard let width = proposal.width, width > 0, width.isFinite else { return nil }
         let fitting = view.sizeThatFits(CGSize(width: width, height: .infinity)).height
         let minimum = (view.lineHeight + view.verticalInsets).rounded(.up)
-        let maximum = max(maximumHeight, minimum)
+        let lines = view.lineHeight * Self.maximumLines + view.verticalInsets
+        let maximum = max(min(maximumHeight, lines).rounded(.up), minimum)
         view.isScrollEnabled = fitting > maximum
         return CGSize(width: width, height: min(max(fitting.rounded(.up), minimum), maximum))
     }
@@ -98,11 +98,6 @@ struct ComposerText: UIViewRepresentable {
         }
 
         func textViewDidBeginEditing(_ view: UITextView) {
-            // There's no aiming at a place in one line of a longer text, so
-            // it goes on from the end.
-            if (view as? ComposerTextView)?.isCollapsed == true {
-                Task { view.selectedRange = NSRange(location: view.textStorage.length, length: 0) }
-            }
             composer.began()
             let range = view.selectedRange
             composer.select(from: range.location, to: range.upperBound)
@@ -134,14 +129,6 @@ struct ComposerText: UIViewRepresentable {
 final class ComposerTextView: UITextView {
     var composer: PageComposer?
     var placeholder = "" { didSet { if placeholder != oldValue { updatePlaceholder() } } }
-    var isCollapsed = false {
-        didSet {
-            guard isCollapsed != oldValue else { return }
-            textContainer.maximumNumberOfLines = isCollapsed ? 1 : 0
-            textContainer.lineBreakMode = isCollapsed ? .byTruncatingTail : .byWordWrapping
-            invalidateIntrinsicContentSize()
-        }
-    }
     private let hint = UILabel()
 
     var lineHeight: Double { (font ?? .preferredFont(forTextStyle: .body)).lineHeight }
@@ -304,7 +291,13 @@ final class ComposerTextView: UITextView {
         let modifiers = modifiers.intersection([.command, .control, .alternate, .shift])
         switch code {
         case .keyboardReturnOrEnter where modifiers.isEmpty:
-            state.isSuggesting ? composer.key("Enter") : composer.submit()
+            // With nothing written the button stops the agent, which no key should
+            // do by accident.
+            if state.isSuggesting {
+                composer.key("Enter")
+            } else if composer.hasMessage {
+                composer.submit()
+            }
         case .keyboardReturnOrEnter where modifiers == .command:
             // Whatever the button says, this goes into the running answer.
             if !composer.steer() { composer.key("Enter", modifiers: ["metaKey": true]) }

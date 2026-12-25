@@ -63,16 +63,19 @@ extension SmokeTests {
         let width = messageBox.frame.width
         button.tap()
         XCTAssertTrue(details.goes(), "They stay")
-        XCTAssertTrue(until { messageBox.frame.width >= width }, "The thread gets no room")
+        #if os(visionOS)
+            XCTAssertTrue(until { messageBox.frame.width >= width }, "The thread gets no room")
+        #else
+            XCTAssertEqual(messageBox.frame.width, width, "The thread gets wider")
+        #endif
         listed("Write onboarding docs").tap()
         expect(app.navigationBars["Write onboarding docs"].firstMatch, "It didn't open")
         XCTAssertFalse(details.comes(within: 1), "They come back by themselves")
         #if os(iOS)
             XCUIDevice.shared.orientation = .portrait
             openDetails()
-            let close = app.popovers.buttons["Close"].firstMatch
-            expect(close, "They aren't over the thread", within: 5)
-            close.tap()
+            XCTAssertLessThan(details.frame.minX, messageBox.frame.maxX, "They aren't over the thread")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
             XCTAssertTrue(details.goes(), "They stay over the thread")
         #endif
     }

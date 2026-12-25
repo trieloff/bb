@@ -1,67 +1,42 @@
 import SwiftUI
 
-/// A thread's conversation, drawn by the app in the place the page has for it.
-struct ConversationLayer: View {
+/// A thread's messages, with what can be done with them.
+struct ThreadMessages: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
+    let conversation: Conversation
 
     var body: some View {
-        if let conversation = shell.conversation.current, let place = shell.conversation.place {
-            GeometryReader { proxy in
-                let top = max(0, place.frame.minY - Self.inset(proxy))
-                ConversationView(
-                    conversation: conversation, footer: Self.isOnTop ? 0 : place.footer,
-                    onActivity: shell.conversation.stir,
-                    keepsKeyboard: { shell.composer.hasMenu }
-                )
-                .id(ObjectIdentifier(conversation))
-                .frame(width: place.frame.width)
-                .padding(.top, top)
-                .padding(.bottom, Self.isOnTop ? place.footer : 0)
-                .frame(height: height(proxy), alignment: .top)
-                .padding(.leading, place.frame.minX)
-            }
-            .environment(conversation)
-            .environment(\.messageActions, actions(for: conversation))
-            .environment(shell.look)
-            .dynamicTypeSize(typeSize.scaled(by: textScale))
-            .environment(\.openURL, OpenURLAction { open($0, in: conversation) })
-            .onChange(of: conversation.phase) { _, phase in
-                if case .failed = phase { shell.conversation.giveUp(on: conversation) }
-            }
+        ConversationView(
+            conversation: conversation, onActivity: shell.conversation.stir,
+            keepsKeyboard: { shell.composer.hasMenu }
+        )
+        .id(ObjectIdentifier(conversation))
+        .environment(conversation)
+        .environment(\.messageActions, actions)
+        .environment(shell.look)
+        .dynamicTypeSize(typeSize.scaled(by: textScale))
+        .environment(\.openURL, OpenURLAction(handler: open))
+        .onChange(of: conversation.phase) { _, phase in
+            if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
     }
 
-    #if os(visionOS)
-        /// Whether it lies over the page rather than behind it. What a person
-        /// looks at only lights up if nothing is in front of it.
-        static let isOnTop = true
-    #else
-        static let isOnTop = false
-    #endif
-
-    /// On iPhone and iPad the page runs under the bars, and says how far below
-    /// them it starts.
-    static func inset(_ proxy: GeometryProxy) -> Double {
-        isOnTop ? 0 : proxy.safeAreaInsets.top
-    }
-
-    /// The page leaves room for a keyboard.
-    private func height(_ proxy: GeometryProxy) -> Double {
-        Self.isOnTop
-            ? proxy.size.height
-            : max(0, min(proxy.size.height, shell.composer.room - proxy.safeAreaInsets.top))
+    private var thread: ThreadReference {
+        ThreadReference(
+            profileID: shell.profile.id, threadID: conversation.threadID,
+            projectID: conversation.projectID)
     }
 
     /// Only what the page, its server and the agent can do.
-    private func actions(for conversation: Conversation) -> MessageActions {
+    private var actions: MessageActions {
         var actions = MessageActions()
         if let box = shell.composer.state, !box.isLocked {
             actions.quote = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {
-            actions.sideChat = { shell.side.open(.sideChat(about: $0)) }
+            actions.sideChat = { shell.side.open(.sideChat(about: $0), in: thread) }
         }
         if conversation.canFork {
             actions.fork = { answer in
@@ -80,7 +55,7 @@ struct ConversationLayer: View {
         return actions
     }
 
-    private func open(_ url: URL, in conversation: Conversation) -> OpenURLAction.Result {
+    private func open(_ url: URL) -> OpenURLAction.Result {
         if let link = MessageLink(url) {
             switch link {
             case .thread(let id, let message): shell.open(threadID: id, message: message)
@@ -93,7 +68,7 @@ struct ConversationLayer: View {
             return .handled
         }
         guard let link = FileLink(url.relativeString) else { return .systemAction }
-        shell.side.open(.link(link))
+        shell.side.open(.link(link), in: thread)
         return .handled
     }
 }
@@ -110,9 +85,8 @@ extension DynamicTypeSize {
 
 struct ConversationView: View {
     @Environment(\.messageActions) private var actions
+    @Environment(\.threadColumn) private var column
     let conversation: Conversation
-    /// How much of the bottom something else lies over.
-    let footer: Double
     var onActivity: () -> Void = {}
     /// Whether a touch means something else than being done with writing.
     var keepsKeyboard: () -> Bool = { false }
@@ -142,23 +116,23 @@ struct ConversationView: View {
                 RunningRow()
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
-            .frame(maxWidth: PageConversation.measure)
-            .padding(.horizontal, PageConversation.margin)
+            .frame(width: column.width)
+            .padding(.leading, column.lead)
+            .padding(.trailing, column.trail)
             .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
             .background { ScrollKeeperPlace(keeper: keeper) }
             .coordinateSpace(.named(Self.space))
         }
-        .contentMargins(.bottom, footer, for: .scrollContent)
-        .contentMargins(.bottom, footer, for: .scrollIndicators)
         .modifier(HandheldScrolling(keepsKeyboard: keepsKeyboard))
-        .mask { FadingEnd(footer: footer) }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height + geometry.contentInsets.bottom
                 - ScrollKeeper.slack
         } action: { _, isAtEnd in
             self.isAtEnd = isAtEnd
             if isAtEnd { conversation.release() }
+        }
+        .onScrollGeometryChange(for: EdgeInsets.self, of: \.contentInsets) { _, _ in
+            keeper.roomChanged()
         }
         .background { ScrollKeeperPlace(keeper: keeper, isBehind: true) }
         .onScrollPhaseChange { _, phase in
@@ -172,7 +146,7 @@ struct ConversationView: View {
         .overlay(alignment: .top) { Remark(conversation: conversation) }
         .overlayPreferenceValue(NewSinceLine.self) { line in
             GeometryReader { proxy in
-                let end = proxy.size.height - footer - 12
+                let end = proxy.size.height - 12
                 let lift = line.map { EndButton.lift(from: end, off: proxy[$0]) } ?? 0
                 ZStack {
                     if !isAtEnd {
@@ -181,13 +155,13 @@ struct ConversationView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, footer + 12 + lift)
+                .padding(.bottom, 12 + lift)
                 .animation(.snappy(duration: 0.2), value: lift > 0)
             }
         }
         .animation(.snappy(duration: 0.2), value: isAtEnd)
         .overlay {
-            if conversation.phase == .loading { ProgressView().padding(.bottom, footer) }
+            if conversation.phase == .loading { ProgressView() }
         }
         .environment(\.selectText, SelectTextAction { selected = Selected(text: $0) })
         .environment(\.messageActions, ownActions)
@@ -358,26 +332,6 @@ private struct HandheldScrolling: ViewModifier {
                         if !keepsKeyboard() { UIApplication.stopWriting() }
                     })
         #endif
-    }
-}
-
-/// Has the messages fade out where something lies over them, for that to stay
-/// readable.
-private struct FadingEnd: View {
-    let footer: Double
-    private static let length = 28.0
-
-    var body: some View {
-        VStack(spacing: 0) {
-            Rectangle()
-            if footer > 0 {
-                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-                    .frame(height: Self.length)
-                Color.clear.frame(height: max(0, footer - Self.length / 2))
-            }
-        }
-        // The footer is measured from the view's own end, above any keyboard.
-        .ignoresSafeArea(.container, edges: footer > 0 ? [.top, .horizontal] : .all)
     }
 }
 

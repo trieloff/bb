@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// The place of a thread in a tab. The window's one page is in it while it's the
-/// one on show; see `AppPlaces.holder`.
+/// A thread in a tab, with its bar. The window's one page is behind it while it's
+/// the one on show; see `AppPlaces.holder`.
 struct ThreadPane<Page: View>: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
     let thread: ThreadReference
     /// Lays out what's below the bar.
-    @ViewBuilder let layout: (PageSpot) -> Page
+    @ViewBuilder let layout: (ThreadScreen) -> Page
 
     var body: some View {
-        layout(PageSpot(shell: shell, pane: .thread(tab, thread)))
+        layout(ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow))
             .onFoldChange { shell.composer.isFoldedAcross = $0?.direction == .across }
             .modifier(ThreadBar(shell: shell, tab: tab, thread: thread, isOnShow: isOnShow))
     }
@@ -19,28 +19,9 @@ struct ThreadPane<Page: View>: View {
     private var isOnShow: Bool { places.holder == .thread(tab, thread) }
 }
 
-extension ThreadPane where Page == PageSpot {
+extension ThreadPane where Page == ThreadScreen {
     init(shell: WebShell, tab: AppTab, thread: ThreadReference) {
         self.init(shell: shell, tab: tab, thread: thread) { $0 }
-    }
-}
-
-/// Has the window's page, or nothing yet while another place does.
-struct PageSpot: View {
-    @Environment(AppPlaces.self) private var places
-    let shell: WebShell
-    let pane: AppPlaces.Pane
-
-    var body: some View {
-        if places.holder == pane {
-            ShellSurface(shell: shell)
-        } else {
-            #if os(visionOS)
-                Color.clear
-            #else
-                ShellSurface.backdrop(of: shell).ignoresSafeArea()
-            #endif
-        }
     }
 }
 

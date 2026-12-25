@@ -39,13 +39,12 @@ struct PageControls: ToolbarContent {
 
     private enum Control: Identifiable {
         case item(PageToolbar.Item)
-        case sections, panel
+        case sections
 
         var id: String {
             switch self {
             case .item(let item): item.id
             case .sections: "sections"
-            case .panel: "panel"
             }
         }
     }
@@ -57,7 +56,6 @@ struct PageControls: ToolbarContent {
         var controls: [Control] = []
         if header.isSimple, !barsRunDownSide { controls += header.items.map(Control.item) }
         if shell.places.hasSections { controls.append(.sections) }
-        if header.panel != nil { controls.append(.panel) }
         return controls
     }
 
@@ -66,7 +64,6 @@ struct PageControls: ToolbarContent {
         switch control {
         case .item(let item): HeaderButton(shell: shell, item: item)
         case .sections: SectionsButton(shell: shell)
-        case .panel: PanelButton(shell: shell)
         }
     }
 }
@@ -83,24 +80,6 @@ struct HeaderButton: View {
             if item.hasLabel { Text(item.title) } else { Label(item.title, systemImage: item.image) }
         }
         .disabled(item.isDisabled)
-    }
-}
-
-/// Asks for itself what the page has to say: a bar isn't told when only what's
-/// in an item changes.
-struct PanelButton: View {
-    let shell: WebShell
-
-    private var isOpen: Bool? {
-        shell.phase == .ready ? shell.toolbar.header?.panel?.isOpen : nil
-    }
-
-    var body: some View {
-        Button(
-            isOpen.map { $0 ? "Hide right panel" : "Show right panel" } ?? "Right panel",
-            systemImage: "sidebar.trailing"
-        ) { shell.togglePanel() }
-        .disabled(isOpen == nil)
     }
 }
 
@@ -138,7 +117,6 @@ struct AnchoredButton<Label: View>: View {
 /// Opens bb's menu for the thread, with the app's own items below.
 struct ThreadMenuButton<Label: View>: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
-    @AppStorage(Preference.webMessages) private var showsWebMessages = false
     let shell: WebShell
     @ViewBuilder let label: Label
 
@@ -179,10 +157,6 @@ struct ThreadMenuButton<Label: View>: View {
             UIMenu(
                 title: "Text size", image: UIImage(systemName: "textformat.size"),
                 options: .singleSelection, children: sizes),
-            UIAction(
-                title: "Web messages", image: UIImage(systemName: "globe"),
-                state: showsWebMessages ? .on : .off
-            ) { _ in showsWebMessages.toggle() },
         ]
     }
 }

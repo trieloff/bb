@@ -6,6 +6,11 @@ import UIKit
 /// It holds the web view rather than being it: the shell outlives any one view
 /// of its page, and an old one going away mustn't take the page along.
 final class ComposerHost: UIView {
+    /// Whether the app draws the thread itself, its message box included, and the
+    /// page is only for what lies over that.
+    var isBehind = false {
+        didSet { if isBehind != oldValue { setNeedsUpdateProperties() } }
+    }
     private var shell: WebShell?
     private var box: UIView?
     private var suggestions: UIView?
@@ -44,16 +49,10 @@ final class ComposerHost: UIView {
         if let next { next.hold(shell) } else { shell.park() }
     }
 
-    /// The app's messages lie behind the page, or in front of it, and get what's
-    /// meant for them.
+    /// What's meant for the app's messages goes through to them.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event), let shell else { return false }
-        let isOurs = [box, suggestions].contains {
-            $0.map { !$0.isHidden && $0.isUserInteractionEnabled && $0.frame.contains(point) }
-                ?? false
-        }
-        if isOurs { return true }
-        return !shell.conversation.takes(point)
+        return !isBehind || shell.covers.contains { $0.contains(point) }
     }
 
     /// Takes the page once it's in a window itself: out of one, WebKit would cut
@@ -157,7 +156,7 @@ final class ComposerHost: UIView {
 
     private func placeSuggestions() {
         guard let shell, let suggestions, let suggestionsPlace else { return }
-        let content = shell.phase == .ready ? shell.composer.suggestions : nil
+        let content = shell.phase == .ready && !isBehind ? shell.composer.suggestions : nil
         suggestions.isHidden = content == nil
         guard let content else { return }
         suggestionsPlace.height.constant = shell.composer.suggestionsHeight
@@ -173,10 +172,9 @@ final class ComposerHost: UIView {
         super.updateProperties()
         // Once the page is elsewhere, nothing here can be tied to it.
         guard let shell, shell.webView.superview === self, let box, let place else { return }
-        makeRoomForKeyboard(
-            shell.composer.isEditing || shell.inbox.unfolds && shell.inbox.isWriting)
+        makeRoomForKeyboard(!isBehind && shell.composer.isEditing)
         placeSuggestions()
-        guard let state = shell.composer.state, shell.phase == .ready else {
+        guard !isBehind, let state = shell.composer.state, shell.phase == .ready else {
             box.isHidden = true
             return
         }
@@ -186,13 +184,8 @@ final class ComposerHost: UIView {
         // While the page still has to make room for the keyboard, its box is behind it.
         let isAtEnd = isBroughtDown || shell.composer.isEditing && below < 0
         let isLow = isAtEnd || below < state.frame.y
-        if let column = shell.conversation.column, shell.inbox.unfolds {
-            place.left.constant = column.minX
-            place.width.constant = column.width
-        } else {
-            place.left.constant = state.frame.x * scale
-            place.width.constant = state.frame.width * scale
-        }
+        place.left.constant = state.frame.x * scale
+        place.width.constant = state.frame.width * scale
         if shell.composer.height > 0 { place.height.constant = shell.composer.height }
         place.top.constant = state.frame.y * scale
         place.bottom.constant = isAtEnd ? -PageComposer.margin - edge : -below * scale
@@ -215,7 +208,7 @@ final class ComposerHost: UIView {
         super.layoutSubviews()
         // Its box may be tied to the end of the page.
         if shell?.composer.isBroughtDown == true { setNeedsUpdateProperties() }
-        guard let shell else { return }
+        guard let shell, !isBehind else { return }
         let room = shell.webView.bounds.height
         if shell.composer.room != room { shell.composer.room = room }
     }

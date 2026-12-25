@@ -170,7 +170,7 @@ private struct SideTabView: View {
         case .file(let file):
             SideFileView(shell: shell, room: room, file: file).id(file)
         default:
-            SideWebView(shell: shell, room: room, tab: tab)
+            SideWebView(shell: shell, room: room, tab: tab).id(tab.id)
                 .modifier(SideBar(room: room, title: room.title(of: tab)))
         }
     }
@@ -204,6 +204,7 @@ private struct SideTabMenu: View {
 }
 
 private struct SideWebView: View {
+    @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let room: SideRoom
     let tab: SideTab?
@@ -217,7 +218,10 @@ private struct SideWebView: View {
                 Color.clear
             }
         }
-        .onAppear { page = shell.side.pages.page(for: tab, in: room) }
+        // A sidebar that floats is only out of sight when it's closed.
+        .onChange(of: places.showsDetails, initial: true) { _, isShown in
+            page = isShown ? shell.side.pages.page(for: tab, in: room) : nil
+        }
     }
 }
 
