@@ -20,6 +20,7 @@ struct NewSince: View {
                 .layoutPriority(1)
                 line
             }
+            .anchorPreference(key: NewSinceLine.self, value: .bounds) { $0 }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             if let news {
@@ -51,6 +52,13 @@ struct NewSince: View {
     private var place: NewsWriter.Place { .init(threadID: conversation.threadID, since: since) }
 
     private var line: some View { Rectangle().fill(Shade.link.opacity(0.45)).frame(height: 1) }
+}
+
+/// Where the line is, for what floats over the messages to keep off it.
+struct NewSinceLine: PreferenceKey {
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = value ?? nextValue()
+    }
 }
 
 extension Conversation {

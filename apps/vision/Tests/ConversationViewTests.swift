@@ -89,6 +89,13 @@ struct ConversationViewTests {
         try await settle()
     }
 
+    /// The button has its place from 460 to 500.
+    @Test(arguments: [(432.0, 0.0), (440.0, 68.0), (480.0, 28.0), (508.0, 0.0)])
+    func theButtonKeepsOffTheLine(_ top: Double, _ lift: Double) {
+        let line = CGRect(x: 20, y: top, width: 360, height: 20)
+        #expect(EndButton.lift(from: 500, off: line) == lift)
+    }
+
     @Test func staysAtTheEndWhileItGrows() async throws {
         try await showFour()
         #expect(try abs(below) < 2)
