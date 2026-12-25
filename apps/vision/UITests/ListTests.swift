@@ -92,8 +92,11 @@ extension SmokeTests {
             }, "The two threads didn't get the message")
 
         choose("Select", for: "Fix the login redirect")
+        expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected again", within: 5)
         pick("New cart page")
+        expect(app.staticTexts["2 selected"].firstMatch, "A tap doesn't select again", within: 5)
         app.buttons["More"].firstMatch.tap()
+        expect(menuItem("Delete 2…"), "Several can't be deleted", within: 5)
         chooseMenuItem("Delete 2…")
         expect(app.alerts["Delete 2 threads?"], "Deleting several doesn't ask first", within: 5)
         app.alerts.buttons["Cancel"].tap()

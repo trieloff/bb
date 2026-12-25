@@ -43,8 +43,12 @@ final class SmokeTests: XCTestCase {
     /// The app's list of threads. Others name threads, too.
     var threads: XCUIElementQuery { app.collectionViews.matching(identifier: "threads") }
 
+    /// By the whole row, which has a time at least to tell. The words in it are
+    /// there for tests too, and may name another thread.
     func thread(_ title: String) -> XCUIElement {
-        threads.cells.staticTexts[title].firstMatch
+        threads.cells.staticTexts
+            .matching(NSPredicate(format: "label == %@ AND value != nil AND value != ''", title))
+            .firstMatch
     }
 
     /// Whether a row says so, besides what the thread is called.

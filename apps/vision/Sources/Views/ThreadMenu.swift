@@ -108,8 +108,6 @@ struct ThreadMenu: View {
         Section {
             if !isSettled { PinButton(family: family, hand: hand) }
             if let select { Button("Select", systemImage: "checklist", action: select) }
-        }
-        Section {
             if let link {
                 ShareLink(item: link)
                 Button("Copy link", systemImage: "link") { UIPasteboard.general.url = link }
@@ -119,21 +117,17 @@ struct ThreadMenu: View {
                     openURL(pull.url)
                 }
             }
-            if supportsMultipleWindows {
-                Button(
-                    "Open in new window", systemImage: "macwindow.badge.plus", action: openInWindow)
-            }
-        }
-        if !isSettled {
-            Section {
+            if !isSettled {
                 Button("Rename…", systemImage: "pencil") { hand.ask(.rename(thread)) }
                 Button("Regenerate title", systemImage: "arrow.counterclockwise") {
                     hand.perform(.regenerateTitle, on: [family])
                 }
-            }
-            Section {
                 if decisions != nil, thread.parentID == nil { coordinatorToggle }
                 if model.board.news.canSetLevels { NotificationPicker(families: [family]) }
+            }
+            if supportsMultipleWindows {
+                Button(
+                    "Open in new window", systemImage: "macwindow.badge.plus", action: openInWindow)
             }
         }
         Section {

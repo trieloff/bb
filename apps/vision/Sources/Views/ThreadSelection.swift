@@ -41,8 +41,10 @@ struct SelectionBars: ViewModifier {
     private var top: some View {
         HStack {
             let isAll = families.count == all.count
-            Button(isAll ? "None" : "All") {
+            Button {
                 picked = isAll ? [] : Set(all.map(\.id))
+            } label: {
+                Text(isAll ? "None" : "All").modifier(Reachable(alignment: .leading))
             }
             // Only now, as it would take the text of a message box otherwise.
             .keyboardShortcut("a", modifiers: .command)
@@ -52,8 +54,9 @@ struct SelectionBars: ViewModifier {
                 .font(.headline)
                 .monospacedDigit()
             Spacer()
-            Button("Done", action: finish)
-                .fontWeight(.semibold)
+            Button(action: finish) {
+                Text("Done").fontWeight(.semibold).modifier(Reachable(alignment: .trailing))
+            }
                 .keyboardShortcut(.cancelAction)
         }
         .frame(minHeight: RowSize.least)
@@ -77,6 +80,17 @@ struct SelectionBars: ViewModifier {
     @ViewBuilder
     private var actions: some View {
         SelectionActions(families: families, hand: hand, sheet: $sheet, finish: finish)
+    }
+}
+
+/// As large as a finger or a look needs it, though it's only a word.
+private struct Reachable: ViewModifier {
+    let alignment: Alignment
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: alignment)
+            .contentShape(.rect)
     }
 }
 

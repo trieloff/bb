@@ -171,6 +171,8 @@ private struct PinnedCard: View {
             .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(thread.title)
+        .accessibilityValue(spoken)
         .contentShape(.hoverEffect, .rect(cornerRadius: 18))
         .hoverEffect()
         .contextMenu {
@@ -183,18 +185,23 @@ private struct PinnedCard: View {
         .task(id: thread.id) { await model.board.news.readSchedule(of: thread.id) }
     }
 
-    /// Only what bb says: what it waits for, that it works, or when it's due.
     private var state: Text? {
         if let sign {
             return Text(
                 "\(Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)) \(sign.spoken)")
         }
-        if family.isWorking { return Text("Working") }
-        if thread.state == .failed { return Text(thread.state.label) }
+        return spoken.nonEmpty.map { Text($0) }
+    }
+
+    /// Only what bb says: what it waits for, that it works, or when it's due.
+    private var spoken: String {
+        if let sign { return sign.spoken }
+        if family.isWorking { return "Working" }
+        if thread.state == .failed { return thread.state.label }
         if let date = model.board.news.schedules[thread.id] {
-            return Text(date.appointment(from: model.board.time))
+            return date.appointment(from: model.board.time)
         }
-        return thread.isUnread ? Text("Unread") : nil
+        return thread.isUnread ? "Unread" : ""
     }
 }
 
