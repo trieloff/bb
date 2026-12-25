@@ -15,14 +15,11 @@ import {
   type ProviderCommandSuggestion,
 } from "@bb/client-core";
 import { fuzzyMatchText } from "@bb/fuzzy-match";
-import {
-  PERSONAL_PROJECT_ID,
-  type PromptMentionResource,
-  type ProviderInfo,
-} from "@bb/domain";
+import { PERSONAL_PROJECT_ID, type PromptMentionResource } from "@bb/domain";
 import type {
   ProviderCommand,
   SidebarBootstrapResponse,
+  SystemExecutionOptionsResponse,
   WorkspacePathEntry,
   WorkspaceSearchPathEntry,
 } from "@bb/server-contract";
@@ -35,7 +32,7 @@ export interface DisplaySuggestion {
   detail: string | null;
   icon: string;
   text: string;
-  resource: PromptMentionResource;
+  resource: string;
   submits: boolean;
 }
 
@@ -359,7 +356,7 @@ function attached({
       detail: null,
       icon: "Paperclip",
       text: `@${name}`,
-      resource: { kind: "attachment", path, label: name },
+      resource: JSON.stringify({ kind: "attachment", path, label: name }),
       submits: false,
     }));
   return items.length === 0 ? [] : [{ title: "Attachments", items }];
@@ -408,7 +405,7 @@ export function suggestMentions(json: string): string {
               ? resource.label
               : `${trigger}${resource.label}`
             : serializedTextForPromptMentionResource(resource),
-        resource,
+        resource: JSON.stringify(resource),
         submits: false,
       };
     }),
@@ -421,28 +418,31 @@ interface CommandQuestion {
   query: string;
   isNew: boolean;
   commands: ProviderCommand[];
-  actions: ProviderInfo["composerActions"];
+  options: Pick<SystemExecutionOptionsResponse, "providers"> | null;
+  providerId: string | null;
 }
 
 export function suggestCommands(json: string): string {
-  const { trigger, query, isNew, commands, actions } = JSON.parse(
+  const { trigger, query, isNew, commands, options, providerId } = JSON.parse(
     json,
   ) as CommandQuestion;
-  const own = buildProviderPromptActionProps(actions).promptActions.flatMap(
-    ({ command }): ProviderCommandSuggestion[] =>
-      command?.trigger === trigger
-        ? [
-            {
-              kind: "command",
-              name: command.name,
-              source: "command",
-              origin: "user",
-              description: null,
-              argumentHint: null,
-              submitOnSelect: false,
-            },
-          ]
-        : [],
+  const provider = options?.providers.find(({ id }) => id === providerId);
+  const own = buildProviderPromptActionProps(
+    provider?.composerActions ?? [],
+  ).promptActions.flatMap(({ command }): ProviderCommandSuggestion[] =>
+    command?.trigger === trigger
+      ? [
+          {
+            kind: "command",
+            name: command.name,
+            source: "command",
+            origin: "user",
+            description: null,
+            argumentHint: null,
+            submitOnSelect: false,
+          },
+        ]
+      : [],
   );
   const found = commands
     .map(toProviderCommandSuggestion)
@@ -487,7 +487,7 @@ export function suggestCommands(json: string): string {
           detail: command.description ?? command.argumentHint,
           icon: promptMentionIconName(resource),
           text: serializedTextForPromptMentionResource(resource),
-          resource,
+          resource: JSON.stringify(resource),
           submits: command.submitOnSelect,
         };
       }),

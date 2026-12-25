@@ -75,10 +75,11 @@ export interface DisplayOptions {
   tier: string | null;
   tiers: DisplayOption[];
   problem: string | null;
+  choosesPlace: boolean;
   needsDetail: boolean;
   triggers: string[];
   actions: DisplayAction[];
-  selection: ChosenExecution | null;
+  selection: string | null;
 }
 
 type ChosenExecution = NonNullable<FollowUpExecutionSelection>;
@@ -176,7 +177,10 @@ export function describeOptions(json: string): string {
   const { options, defaults, chosen } = question;
   const provider =
     options.providers.find(({ id }) => id === question.providerId) ??
-    (question.providerId === null ? options.providers[0] : undefined);
+    (question.providerId === null
+      ? (options.providers.find(({ available }) => available) ??
+        options.providers[0])
+      : undefined);
   const isTouched = Object.keys(chosen).length > 0;
   const isVerified = options.modelLoadError === null;
   const isDefaultsProvider =
@@ -301,6 +305,7 @@ export function describeOptions(json: string): string {
       options.modelLoadError,
       provider?.displayName ?? "The agent",
     ),
+    choosesPlace: provider?.placement === "server",
     needsDetail: active?.reasoningDiscovery === "unknown",
     triggers: [...props.skillsTriggers],
     actions: props.promptActions.map(({ kind, text, command }) => ({
@@ -311,14 +316,14 @@ export function describeOptions(json: string): string {
     selection:
       model === null || (defaults === null && !question.isNew)
         ? null
-        : {
+        : JSON.stringify({
             model,
             reasoningLevel: effort,
             permissionMode: mode,
             serviceTier: tier,
             supportsServiceTier: hasTiers,
             executionInputSources: sources,
-          },
+          } satisfies ChosenExecution),
   };
   return JSON.stringify(described);
 }

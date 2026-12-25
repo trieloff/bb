@@ -41,7 +41,7 @@ export interface DisplayPlaces {
   worktree: string | null;
   worktrees: DisplayOption[];
   hasBranch: boolean;
-  environment: CreateThreadRequest["environment"] | null;
+  environment: string | null;
 }
 
 function fits(
@@ -155,7 +155,7 @@ export function describePlaces(json: string): string {
   const hasBranch =
     current?.provider.id === GIT_WORKTREE_ENVIRONMENT_PROVIDER_ID;
 
-  const environmentOf = (): DisplayPlaces["environment"] => {
+  const environmentOf = (): CreateThreadRequest["environment"] | null => {
     if (question.isWithoutPlace) return { type: "project-default" };
     if (worktree !== undefined) {
       return { type: "reuse", environmentId: worktree.id };
@@ -179,6 +179,7 @@ export function describePlaces(json: string): string {
     };
   };
 
+  const environment = environmentOf();
   const described: DisplayPlaces = {
     place: question.isWithoutPlace
       ? null
@@ -210,7 +211,7 @@ export function describePlaces(json: string): string {
     worktree: worktree?.id ?? null,
     worktrees: reuses && !question.isWithoutPlace ? worktrees : [],
     hasBranch: hasBranch && !question.isWithoutPlace,
-    environment: environmentOf(),
+    environment: environment === null ? null : JSON.stringify(environment),
   };
   return JSON.stringify(described);
 }

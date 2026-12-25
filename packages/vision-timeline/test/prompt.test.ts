@@ -86,6 +86,9 @@ function options(rest: Record<string, unknown> = {}): DisplayOptions {
   ) as DisplayOptions;
 }
 
+const parsed = (json: string | null | undefined): unknown =>
+  JSON.parse(json ?? "null");
+
 const draft = JSON.stringify({
   text: "  Look at @src/a.ts please ",
   mentions: [
@@ -117,6 +120,14 @@ const send = (rest = {}) =>
   );
 
 describe("options", () => {
+  it("knows which agents choose where they run", () => {
+    expect(options().choosesPlace).toBe(false);
+    const cloud = { ...provider, placement: "server" };
+    expect(options({ options: { providers: [cloud] } }).choosesPlace).toBe(
+      true,
+    );
+  });
+
   it("starts out with what the thread has", () => {
     const shown = options();
     expect(shown).toMatchObject({
@@ -135,7 +146,9 @@ describe("options", () => {
       "Medium",
       "Extra High",
     ]);
-    expect(shown.selection?.executionInputSources).toEqual({});
+    expect(parsed(shown.selection)).toMatchObject({
+      executionInputSources: {},
+    });
   });
 
   it("offers no permissions above the machine's", () => {
@@ -150,7 +163,7 @@ describe("options", () => {
 
   it("says that everything is chosen once something is", () => {
     const shown = options({ chosen: { model: "small" } });
-    expect(shown.selection).toMatchObject({
+    expect(parsed(shown.selection)).toMatchObject({
       model: "small",
       executionInputSources: {
         model: "explicit",
@@ -164,8 +177,8 @@ describe("options", () => {
   it("replaces a model that's gone, and says so", () => {
     const shown = options({ defaults: { ...defaults, model: "gone" } });
     expect(shown.model).toBe("small");
-    expect(shown.selection?.executionInputSources).toEqual({
-      model: "explicit",
+    expect(parsed(shown.selection)).toMatchObject({
+      executionInputSources: { model: "explicit" },
     });
   });
 
@@ -187,9 +200,8 @@ describe("options", () => {
 
   it("sends nothing of it without the thread's own", () => {
     expect(options({ defaults: null }).selection).toBeNull();
-    expect(options({ defaults: null, isNew: true }).selection?.model).toBe(
-      "small",
-    );
+    const shown = options({ defaults: null, isNew: true });
+    expect(parsed(shown.selection)).toMatchObject({ model: "small" });
   });
 
   it("leaves a thread's fixed permissions alone", () => {
@@ -199,14 +211,14 @@ describe("options", () => {
       chosen: { permissionMode: "accept-edits" },
     });
     expect(shown.modes).toEqual([]);
-    expect(shown.selection?.permissionMode).toBe("full");
+    expect(parsed(shown.selection)).toMatchObject({ permissionMode: "full" });
   });
 });
 
 describe("sending", () => {
   it("sends what the server takes", () => {
     const body = sendMessageRequestSchema.parse(
-      JSON.parse(send({ execution: options().selection }) ?? ""),
+      JSON.parse(send({ execution: parsed(options().selection) }) ?? ""),
     );
     expect(body.mode).toBe("queue-if-active");
     expect(body.model).toBe("gpt-large");
@@ -350,7 +362,11 @@ describe("suggestions", () => {
     ]);
     expect(groups[0]?.items[0]).toMatchObject({
       text: "@src/theme/",
-      resource: { kind: "path", path: "src/theme", label: "theme" },
+    });
+    expect(parsed(groups[0]?.items[0]?.resource)).toMatchObject({
+      kind: "path",
+      path: "src/theme",
+      label: "theme",
     });
     expect(groups[1]?.items.map(({ text }) => text)).toEqual([
       "@thread:t2",
@@ -390,7 +406,8 @@ describe("suggestions", () => {
               query: "",
               isNew: false,
               commands,
-              actions: provider.composerActions,
+              options: { providers: [provider] },
+              providerId: "demo",
               ...rest,
             }),
           ),
@@ -429,8 +446,10 @@ const host = (id: string, rest = {}) => ({
   ...rest,
 });
 
-function places(rest = {}): DisplayPlaces {
-  return JSON.parse(
+function places(
+  rest = {},
+): Omit<DisplayPlaces, "environment"> & { environment: unknown } {
+  const shown = JSON.parse(
     describePlaces(
       JSON.stringify({
         projectId: "p1",
@@ -454,6 +473,7 @@ function places(rest = {}): DisplayPlaces {
       }),
     ),
   ) as DisplayPlaces;
+  return { ...shown, environment: parsed(shown.environment) };
 }
 
 describe("places", () => {
@@ -504,7 +524,7 @@ describe("places", () => {
         draft,
         projectId: "p1",
         providerId: "demo",
-        execution: shown.selection,
+        execution: parsed(shown.selection),
         chosen: { reasoningLevel: "low" },
         environment: places().environment,
         sendAt: null,
