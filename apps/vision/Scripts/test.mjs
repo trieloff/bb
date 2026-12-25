@@ -62,6 +62,7 @@ const SIMULATORS = {
       "SmokeTests/testChangesWhatTheAgentMayDo",
       "SmokeTests/testDecidesInAWideWindow",
       "SmokeTests/testDecidesInTheInbox",
+      "SmokeTests/testEachTabKeepsItsThread",
       "SmokeTests/testFindsThingsOfEveryKind",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testGoesOnToTheNextThread",

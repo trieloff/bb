@@ -18,21 +18,44 @@ struct SearchTab: View {
             if isDesk {
                 list
             } else {
-                list
-                    .safeAreaBar(edge: .top) { narrowing }
-                    .searchable(
-                        text: $text, tokens: $tokens, prompt: "Threads, PRs, files"
-                    ) { Label($0.title, systemImage: $0.symbol) }
-                    .searchSuggestions {
-                        if text.isEmpty, tokens.isEmpty { RecentSearchItems(recents: recents) }
-                    }
-                    .searchFocused($isFocused)
-                    .onSubmit(of: .search) { recents.add(text) }
+                narrowed(list)
             }
         }
         .task(id: query) { await search() }
         .onChange(of: places.scope, initial: true) { _, scope in take(scope) }
         .task(id: places.wantsSearchField) { await focus() }
+    }
+
+    @ViewBuilder
+    private func narrowed(_ list: some View) -> some View {
+        Group {
+            #if os(visionOS)
+                // Rows would show through a bar there.
+                VStack(spacing: 0) {
+                    narrowing
+                    list
+                }
+            #else
+                list.safeAreaBar(edge: .top) { narrowing }
+            #endif
+        }
+        .searchable(
+            text: $text, tokens: $tokens, placement: Self.placement, prompt: "Threads, PRs, files"
+        ) { Label($0.title, systemImage: $0.symbol) }
+        .searchSuggestions {
+            if text.isEmpty, tokens.isEmpty { RecentSearchItems(recents: recents) }
+        }
+        .searchFocused($isFocused)
+        .onSubmit(of: .search) { recents.add(text) }
+    }
+
+    /// Left to itself, visionOS shows no field in such a tab's list.
+    private static var placement: SearchFieldPlacement {
+        #if os(visionOS)
+            .navigationBarDrawer(displayMode: .always)
+        #else
+            .automatic
+        #endif
     }
 
     private var query: Searcher.Query {

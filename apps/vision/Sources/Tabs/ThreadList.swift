@@ -81,10 +81,12 @@ struct ThreadList<Placeholder: View>: View {
     }
 
     /// With the thread after the list, nothing is selected in it, so tapping the
-    /// one left a moment ago goes back to it.
+    /// one left a moment ago goes back to it. Beside the list, the one chosen there
+    /// stays selected along the links that lead on from it: the system takes
+    /// another selection for a reason to begin anew.
     private var selection: Binding<String?> {
         Binding {
-            places.isStacked ? nil : places.threads[tab]?.threadID
+            places.isStacked ? nil : places.path(in: tab).first?.threadID
         } set: { id in
             guard let id, let thread = model.board.thread(id), let reference = reference(to: thread)
             else { return }
