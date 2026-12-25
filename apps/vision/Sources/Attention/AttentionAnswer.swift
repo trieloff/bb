@@ -101,8 +101,8 @@ extension Attention.Entry {
                     id: "run", title: "Run it", short: "Run", symbol: "play.fill", isMain: true,
                     effect: .answer(act(.run)), receipt: "\(name) starts"),
                 .init(
-                    id: "handBack", title: "Dismiss", subtitle: "\(name) won’t start it",
-                    symbol: "xmark", effect: .answer(act(.handBack)), receipt: "Dismissed"),
+                    id: "handBack", title: "Dismiss", symbol: "xmark",
+                    effect: .answer(act(.handBack)), receipt: "Dismissed"),
                 openThread,
             ]
         case .loose:
@@ -111,9 +111,8 @@ extension Attention.Entry {
                     id: "done", title: "Done", symbol: "checkmark", isMain: true,
                     effect: .answer(act(.done)), receipt: "Done"),
                 .init(
-                    id: "handBack", title: "Hand back", subtitle: "\(name) looks after it",
-                    symbol: "arrowshape.turn.up.left.fill", effect: .answer(act(.handBack)),
-                    receipt: "Back to \(name)"),
+                    id: "handBack", title: "Hand back", symbol: "arrowshape.turn.up.left.fill",
+                    effect: .answer(act(.handBack)), receipt: "Back to \(name)"),
             ]
         case .stuck: stuckChoices
         case .failed:
@@ -122,8 +121,8 @@ extension Attention.Entry {
                     id: "retry", title: "Try again", symbol: "arrow.clockwise", isMain: true,
                     effect: .answer(act(.retry)), receipt: "Tries again"),
                 .init(
-                    id: "done", title: "Leave it", subtitle: "Takes it off the list",
-                    symbol: "checkmark", effect: .answer(act(.done)), receipt: "Left as it is"),
+                    id: "done", title: "Leave it", symbol: "checkmark",
+                    effect: .answer(act(.done)), receipt: "Left as it is"),
                 openThread,
             ]
         }
@@ -156,7 +155,7 @@ extension Attention.Entry {
 
     private var openThread: AttentionChoice {
         .init(
-            id: "thread", title: "Open the thread", short: "Open", symbol: "arrow.up.right",
+            id: "thread", title: "Open thread", short: "Open", symbol: "arrow.up.right",
             effect: .openThread)
     }
 
@@ -179,12 +178,11 @@ extension Attention.Entry {
             return allowsText ? [] : [openThread]
         }
         return options.map { option in
-            let isMain = option.value == recommended
-            return AttentionChoice(
+            AttentionChoice(
                 id: option.value, title: option.label,
-                subtitle: option.description ?? (isMain ? "\(name) suggests this" : nil),
-                symbol: "checkmark", picture: option.image, swatch: option.label.colorCode,
-                isMain: isMain, effect: .answer(pick([option.value])),
+                subtitle: option.description, symbol: "checkmark", picture: option.image,
+                swatch: option.label.colorCode, isMain: option.value == recommended,
+                effect: .answer(pick([option.value])),
                 receipt: option.label.count > 18 ? "Answer sent" : "\(option.label) sent")
         }
     }
@@ -192,11 +190,11 @@ extension Attention.Entry {
     private var secretChoices: [AttentionChoice] {
         [
             .init(
-                id: "secret", title: "Enter it", subtitle: "\(name) never sees it",
-                symbol: "key.fill", isMain: true, effect: .enterSecret),
+                id: "secret", title: "Enter it", symbol: "key.fill", isMain: true,
+                effect: .enterSecret),
             .init(
-                id: "decline", title: "Go on without it", symbol: "arrow.forward.to.line",
-                effect: .answer(act(.decline)), receipt: "Goes on without it"),
+                id: "decline", title: "Skip", symbol: "arrow.forward.to.line",
+                effect: .answer(act(.decline)), receipt: "Skipped"),
         ]
     }
 
@@ -210,13 +208,12 @@ extension Attention.Entry {
                     effect: .answer(act(.allow)), receipt: "Allowed once")
             case "allowAlways":
                 .init(
-                    id: option.value, title: "Always allow in this thread", short: "Always",
+                    id: option.value, title: "Always allow here", short: "Always",
                     symbol: "checkmark.circle.fill", effect: .answer(act(.allowAlways)),
                     receipt: "Allowed here")
             case "deny":
                 .init(
-                    id: option.value, title: "Don’t allow",
-                    subtitle: "\(name) looks for another way", symbol: "xmark",
+                    id: option.value, title: "Don’t allow", symbol: "xmark",
                     effect: .answer(act(.deny)), receipt: "Not allowed")
             default: nil
             }
@@ -238,8 +235,8 @@ extension Attention.Entry {
             + (accepts.contains("deny")
                 ? [
                     .init(
-                        id: "change", title: "Change something…", short: "Change",
-                        symbol: "pencil", effect: .write(.deny))
+                        id: "change", title: "Change…", short: "Change", symbol: "pencil",
+                        effect: .write(.deny))
                 ] : [])
     }
 
@@ -247,12 +244,11 @@ extension Attention.Entry {
         let question = "What’s holding you up? Say what you need, or go on."
         return [
             .init(
-                id: "ask", title: "Ask \(name)", subtitle: "“\(question)”",
-                symbol: "paperplane.fill", isMain: true,
+                id: "ask", title: "Ask \(name)", symbol: "paperplane.fill", isMain: true,
                 effect: .answer(act(.ask, text: question)), receipt: "Asked \(name)"),
             .init(
-                id: "continue", title: "Tell it to go on", short: "Go on",
-                symbol: "arrow.forward", effect: .answer(act(.resume)), receipt: "Goes on"),
+                id: "continue", title: "Continue", symbol: "arrow.forward",
+                effect: .answer(act(.resume)), receipt: "Continues"),
             openThread,
         ]
     }

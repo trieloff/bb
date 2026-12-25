@@ -22,7 +22,7 @@ struct LooseEnds<Card: View>: View {
                 Section {
                     ForEach(entries) { row($0) }
                 } footer: {
-                    footer
+                    if !focus.ticks.isEmpty { clear }
                 }
             }
             if part == .all, places.isStacked {
@@ -87,7 +87,7 @@ struct LooseEnds<Card: View>: View {
         }
         .contextMenu {
             if isTicked {
-                Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
+                Button("Open thread", systemImage: "arrow.up.right") { open(entry) }
             } else {
                 EntryActions(focus: focus, entry: entry, open: open)
             }
@@ -123,24 +123,15 @@ struct LooseEnds<Card: View>: View {
                 profileID: server, threadID: entry.threadID, projectID: entry.projectID))
     }
 
-    private var footer: some View {
-        HStack {
-            Text("Hold or swipe for more")
-            Spacer()
-            if !focus.ticks.isEmpty {
-                Button("Clear") { focus.clearTicks() }
-                    .buttonStyle(
-                        RoomyButtonStyle(
-                            width: InboxSize.target, height: InboxSize.target,
-                            alignment: .trailing)
-                    )
-                    .fontWeight(.semibold)
-                    .foregroundStyle(Shade.link)
-                    .accessibilityHint("Takes what's ticked off out of view")
-            }
-        }
-        .font(.subheadline)
-        .foregroundStyle(Shade.softWords)
-        .frame(minHeight: InboxSize.target)
+    private var clear: some View {
+        Button("Clear") { focus.clearTicks() }
+            .buttonStyle(
+                RoomyButtonStyle(
+                    width: InboxSize.target, height: InboxSize.target, alignment: .trailing)
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Shade.link)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityHint("Takes what's ticked off out of view")
     }
 }

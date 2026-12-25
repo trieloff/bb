@@ -33,7 +33,7 @@ struct DetailsPulls: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: { pull in
-            Text("\(pull.pull.title)\n\(pull.pull.standing). This can’t be taken back.")
+            Text("\(pull.pull.title)\n\(pull.pull.standing). This can’t be undone.")
         }
     }
 

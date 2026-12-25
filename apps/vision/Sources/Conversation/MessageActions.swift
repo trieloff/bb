@@ -55,7 +55,7 @@ struct UserMessageMenuItems: View {
     var body: some View {
         MessageMenuSection(date: message.startedAt) {
             if message.isEditable, !message.isPending, let edit = actions.edit {
-                Button("Edit and send again…", systemImage: "pencil") { edit(message) }
+                Button("Edit…", systemImage: "pencil") { edit(message) }
             }
             if let quote = actions.quote {
                 Button("Quote", systemImage: "text.quote") { quote(message.text.source) }

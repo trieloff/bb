@@ -175,7 +175,7 @@ private struct QueuedMessageRow: View {
                     Task { await pending.move(message, by: -place) }
                 }
                 Toggle(
-                    "Send together with those above", systemImage: "square.stack.3d.up",
+                    "Send with those above", systemImage: "square.stack.3d.up",
                     isOn: Binding(
                         get: { pending.isTogether(upTo: message) },
                         set: { isOn in Task { await pending.group(upTo: message, isOn) } }))
@@ -198,7 +198,7 @@ private struct QueuedTimeSheet: View {
                 DatePicker("Send at", selection: $date, in: Date.now...)
                     .datePickerStyle(.graphical)
                 if message.date != nil {
-                    Button("Send as soon as possible", systemImage: "arrow.up") { schedule(nil) }
+                    Button("As soon as possible", systemImage: "arrow.up") { schedule(nil) }
                 }
             }
             .navigationTitle("Send later")

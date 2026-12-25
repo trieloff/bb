@@ -95,7 +95,7 @@ struct EntryActions: View {
         Section {
             Menu("Later", systemImage: "clock") { LaterItems(focus: focus, entry: entry) }
             if let open {
-                Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
+                Button("Open thread", systemImage: "arrow.up.right") { open(entry) }
             }
         }
     }
@@ -128,7 +128,7 @@ struct LaterItems: View {
         if let thread, board.decisions != nil {
             if entry.waitsForAnswer {
                 // bb would put the thread off, but not what it asks.
-                Section("\(entry.name) stands still until it has an answer, so this can’t wait") {
+                Section("\(entry.name) needs an answer first") {
                     ways(thread)
                 }
             } else {
@@ -154,7 +154,7 @@ struct LaterItems: View {
     private func ways(_ thread: ThreadSummary) -> some View {
         if entry.isDeclinable, entry.kind == .question { skip }
         if case .card = entry.source {
-            Button("Clear the card…", systemImage: "trash", role: .destructive) {
+            Button("Clear card…", systemImage: "trash", role: .destructive) {
                 focus.clearing = entry
             }
         }
@@ -173,8 +173,7 @@ struct LaterItems: View {
         Button {
             focus.give(entry.act(.decline), to: entry, saying: "Skipped", on: board)
         } label: {
-            Label("Skip it", systemImage: "arrow.forward.to.line")
-            Text("\(entry.name) goes on without an answer")
+            Label("Skip", systemImage: "arrow.forward.to.line")
         }
     }
 }

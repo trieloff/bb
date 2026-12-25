@@ -210,7 +210,7 @@ struct ConversationView: View {
             MessageEditSheet(
                 title: "Edit message", original: edited.message.raw,
                 canBeEmpty: !edited.message.attachments.isEmpty,
-                note: "The agent goes on from here. What came after this message goes away.",
+                note: "Replaces everything after it.",
                 action: "Send"
             ) { text in
                 do {
@@ -369,9 +369,7 @@ private struct HandheldScrolling: ViewModifier {
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(
                     TapGesture().onEnded {
-                        guard !keepsKeyboard() else { return }
-                        UIApplication.shared.sendAction(
-                            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                        if !keepsKeyboard() { UIApplication.stopWriting() }
                     })
         #endif
     }

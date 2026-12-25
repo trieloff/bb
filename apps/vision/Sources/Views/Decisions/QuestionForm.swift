@@ -108,8 +108,7 @@ struct QuestionForm: View {
         let isChosen = draft.reply(to: question).selected.contains(option.value)
         return AttentionChoice(
             id: option.value, title: option.title,
-            subtitle: option.description ?? (option.isSuggested ? "\(entry.name) suggests this" : nil),
-            symbol: isChosen ? "checkmark.circle.fill" : "checkmark", swatch: option.title.colorCode,
+            subtitle: option.description, symbol: isChosen ? "checkmark.circle.fill" : "checkmark", swatch: option.title.colorCode,
             isMain: option.isSuggested, effect: .answerQuestions)
     }
 

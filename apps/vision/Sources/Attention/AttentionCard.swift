@@ -95,7 +95,7 @@ struct AttentionCard: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.vertical, -11)
-                .accessibilityLabel("\(stop.headline). Open the thread")
+                .accessibilityLabel("\(stop.headline). Open thread")
             } else {
                 Text(stop.headline).lineLimit(1)
             }

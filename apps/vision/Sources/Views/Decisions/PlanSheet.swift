@@ -141,7 +141,7 @@ struct PlanSheet: View {
                     .frame(minWidth: 22, alignment: .leading)
                 MessageTextView(text: MessageText(blocks: item.blocks, id: id))
                 if accepts.contains("deny") {
-                    Button("Say something about step \(number)", systemImage: "text.bubble") {
+                    Button("Comment on step \(number)", systemImage: "text.bubble") {
                         step = id
                         isWishing = true
                     }
@@ -152,7 +152,7 @@ struct PlanSheet: View {
             if step == id {
                 HStack(alignment: .bottom, spacing: 8) {
                     WordsField(
-                        prompt: "What should be different here?", text: wishes(id),
+                        prompt: "What should change here?", text: wishes(id),
                         isWriting: $isWishing)
                     Button("Done", systemImage: "checkmark") {
                         isWishing = false
@@ -170,7 +170,7 @@ struct PlanSheet: View {
                         .background(Shade.linkGround, in: .rect(cornerRadius: 14))
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Changes what you say about this step")
+                .accessibilityHint("Changes your comment")
             }
         }
         .padding(.leading, 14)
@@ -192,7 +192,7 @@ struct PlanSheet: View {
         VStack(spacing: 10) {
             if accepts.contains("deny") {
                 WordsField(
-                    prompt: "What should be different?", text: focus.words(for: entry),
+                    prompt: "What should change?", text: focus.words(for: entry),
                     isWriting: $isWriting)
             }
             let words = words

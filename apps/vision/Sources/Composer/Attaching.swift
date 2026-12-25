@@ -70,8 +70,8 @@ extension PageComposer {
         var errorDescription: String? {
             switch self {
             case .unreadable: "This couldn't be read."
-            case .tooLarge: "It's larger than 35 MB, which is all bb takes of a file."
-            case .tooLong: "It's too long to fit into the 35 MB bb takes. Trim it in Photos first."
+            case .tooLarge: "Larger than 35 MB, the most bb takes."
+            case .tooLong: "Too long for 35 MB. Trim it in Photos first."
             }
         }
     }

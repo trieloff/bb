@@ -36,7 +36,7 @@ struct AttentionTests {
         #expect(first.name == "Harbor" && first.source == .card(itemID: "i"))
         #expect(first.since == Date(timeIntervalSince1970: 1))
         #expect(attention.held.first?.sendsAt == Date(timeIntervalSince1970: 6))
-        #expect(attention.calm == "9 at work, 3 merged in the last hour")
+        #expect(attention.calm == "9 at work, 3 just merged")
     }
 
     @Test func putsWhatStandsStillFirstAndSmallThingsTogether() {
@@ -76,7 +76,6 @@ struct AttentionTests {
         #expect(question.mainChoice == nil)
         question.recommended = "teal"
         #expect(question.mainChoice?.id == "teal")
-        #expect(question.mainChoice?.subtitle == "Harbor suggests this")
         #expect(question.choices.first?.swatch == "#1FA2C9")
 
         var approval = entry("a", .approval)
@@ -107,7 +106,7 @@ struct AttentionTests {
             calendar.date(from: DateComponents(year: 2026, month: 5, day: 20, hour: 15)))
         var question = entry("q", .question, waiting: 3, of: "harbor")
         #expect(question.headline == "Harbor asks")
-        #expect(question.standing(at: now).hasPrefix("3 workers wait since "))
+        #expect(question.standing(at: now).hasPrefix("3 waiting since "))
         question.waiting = 0
         #expect(question.standing(at: now).hasPrefix("Thread q, since "))
         #expect((now - 3600).moment(from: now, in: calendar) == (now - 3600).formatted(date: .omitted, time: .shortened))

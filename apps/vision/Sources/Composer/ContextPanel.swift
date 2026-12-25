@@ -24,8 +24,8 @@ struct ContextPanel: View {
                 .font(.title3.weight(.semibold))
             bar(usage, used)
             Text(
-                "\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow)) tokens, "
-                    + (usage.estimated ? "as last estimated" : "as last reported")
+                "\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow)) tokens"
+                    + (usage.estimated ? ", estimated" : "")
             )
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -53,9 +53,6 @@ struct ContextPanel: View {
         if !deferred.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 Text("Available on demand").font(.subheadline.weight(.semibold))
-                Text("Loaded when needed, and not counted above.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
                     .padding(.bottom, 4)
                 ForEach(deferred) { CategoryRow(category: $0, capacity: nil, colour: nil) }
             }
@@ -105,10 +102,7 @@ private struct CompactButton: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.down.right.and.arrow.up.left")
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Compact").fontWeight(.semibold)
-                        Text("The agent goes on from a summary").font(.footnote)
-                    }
+                    Text("Compact").fontWeight(.semibold)
                     Spacer(minLength: 0)
                     if isAsking { ProgressView() }
                 }

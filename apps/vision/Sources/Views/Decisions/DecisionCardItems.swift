@@ -408,7 +408,7 @@ struct ClearCardButton: View {
             Button("Clear", role: .destructive, action: clear)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("What's still open goes unanswered, and the agent isn't told.")
+            Text("Open items go unanswered.")
         }
     }
 

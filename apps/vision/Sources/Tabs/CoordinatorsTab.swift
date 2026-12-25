@@ -29,8 +29,6 @@ private struct CoordinatorList: View {
                     FlockRow(
                         paces: paces, working: lists.coordinators.count(where: \.isWorking),
                         questions: questions(attention, of: decisions))
-                } footer: {
-                    Text(Pace.explanation)
                 }
                 .listSectionMargins(.top, 0)
                 Section {
@@ -51,10 +49,7 @@ private struct CoordinatorList: View {
                 ListStatus {
                     ContentUnavailableView(
                         "No coordinators", systemImage: AppTab.coordinators.symbol,
-                        description: Text(
-                            board.decisions == nil
-                                ? "They come with bb's Decisions plugin, which this server doesn't have."
-                                : "Make one from a thread's menu."))
+                        description: board.decisions == nil ? Text("Needs the Decisions plugin") : nil)
                 }
             }
         }

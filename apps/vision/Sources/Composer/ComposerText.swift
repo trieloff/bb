@@ -380,3 +380,10 @@ final class MentionAttachment: NSTextAttachment {
         bounds = CGRect(x: 0, y: font.descender - 1, width: size.width, height: size.height)
     }
 }
+
+extension UIApplication {
+    /// Puts the keyboard away, whatever field has it.
+    static func stopWriting() {
+        shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}

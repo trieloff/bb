@@ -17,8 +17,7 @@ struct Pace: Equatable, Sendable, Identifiable {
     /// How long it has stood still.
     var stillFor: String?
 
-    static let explanation =
-        "One line per coordinator, 14 days until now. Higher means things take longer."
+    static let explanation = "Higher is slower"
 
     /// Two days make a line.
     var hasLine: Bool { hours.count { $0 != nil } > 1 }

@@ -160,7 +160,7 @@ private struct NoticeRow: View {
                     MessageTextView(text: notice.text, isQuiet: true)
                     AttachmentsView(attachments: notice.attachments)
                     if let link {
-                        Button("Open the thread", systemImage: "arrow.up.forward") { openURL(link) }
+                        Button("Open thread", systemImage: "arrow.up.forward") { openURL(link) }
                             .font(.subheadline.weight(.medium))
                             .buttonStyle(RoomyButtonStyle(height: 44))
                             .foregroundStyle(Shade.link)

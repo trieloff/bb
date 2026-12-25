@@ -59,7 +59,7 @@ who of them has the window's one web page.
   app, in the same words. Pictures and files open in the system's viewer, links to
   files in the page's right panel. Earlier messages load as you scroll up, and a
   link to a message (`#msg=42`) leads right to it. What you send shows at once.
-  "Messages as a web page" in the thread's menu or the person's shows the
+  "Web messages" in the thread's menu or the person's shows the
   page's instead.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time. A coordinator's status line is below it; in other threads

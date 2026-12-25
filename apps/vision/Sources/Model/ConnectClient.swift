@@ -11,15 +11,15 @@ struct ConnectClient: Sendable {
         var errorDescription: String? {
             switch self {
             case .invalidCode:
-                "Code not recognized. Codes come from bb Settings → Mobile, or `bb connect machine-code`."
+                "Unknown code. Codes are in bb Settings → Mobile."
             case .expired:
-                "That code expired. Codes last ten minutes; make a new one and try again."
+                "That code expired. Make a new one."
             case .alreadyUsed:
-                "That code was already used. Each code works once; make a new one and try again."
+                "That code was already used. Make a new one."
             case .deviceLimit:
-                "This account already has the maximum number of paired devices. Remove one in the getbb.app dashboard, then pair again."
+                "Too many paired devices. Remove one on getbb.app first."
             case .unauthorized:
-                "bb connect no longer accepts this device. Pair it again with a new code."
+                "This device is no longer paired. Pair it again."
             case .unreachable(let detail):
                 "Could not reach bb connect: \(detail)"
             case .unexpectedAnswer:

@@ -46,8 +46,6 @@ struct FindingsList: View {
     private var nothing: some View {
         ContentUnavailableView {
             Label("Nothing with “\(searcher.query.text)”", systemImage: "magnifyingglass")
-        } description: {
-            Text(query.isNarrow ? "Try fewer letters, or search everywhere." : "Try fewer letters.")
         } actions: {
             if query.isNarrow { Button("Search everywhere", action: onWiden) }
         }
@@ -90,7 +88,7 @@ struct FindingsList: View {
                 }
             } footer: {
                 if kind == .files, let places = found?.places, !items.isEmpty {
-                    Text("Looked in \(places.formatted(.list(type: .and)))")
+                    Text("In \(places.formatted(.list(type: .and)))")
                 }
             }
         }
@@ -145,7 +143,7 @@ struct FindingsList: View {
             guard let thread = open(hit.place.threadID, of: hit.place.projectID, as: finding) else { return }
             Task {
                 if await !shell.openFile(hit.path, in: thread) {
-                    model.board.actionFailure = "The file can’t be shown here. Its thread is open."
+                    model.board.actionFailure = "Can’t show this file here."
                 }
             }
         }

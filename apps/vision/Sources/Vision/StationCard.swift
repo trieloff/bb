@@ -142,8 +142,8 @@ struct StationCard: View {
     private func issues(_ metrics: Coordinator.Metrics) -> String {
         guard metrics.issues > 0, let days = metrics.drainDays else { return "\(metrics.issues)" }
         return days < 1
-            ? "\(metrics.issues), done within a day at this rate"
-            : "\(metrics.issues), done in \(days) day\(days == 1 ? "" : "s") at this rate"
+            ? "\(metrics.issues), under a day"
+            : "\(metrics.issues), about \(days) day\(days == 1 ? "" : "s")"
     }
 
     /// In the main window, whose toolbar gives the thread one of its own.

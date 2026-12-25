@@ -177,17 +177,14 @@ extension SmokeTests {
         app.typeText("Use the smaller index")
         let send = app.buttons["send-message"].firstMatch
         XCTAssertTrue(until { ["Queue", "Steer now"].contains(send.label) }, "It says \(send.label)")
-        let other = send.label == "Queue" ? "Steer" : "Queue"
+        let other = send.label == "Queue" ? "Steer now" : "Queue"
         send.press(forDuration: 1)
-        // Each comes with a line that explains it.
-        let way = app.collectionViews.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@", other)
-        ).firstMatch
+        let way = app.collectionViews.buttons[other].firstMatch
         expect(way, "The other way isn't offered", within: 5)
         XCTAssertEqual(message, "Use the smaller index", "Letting go sent it")
         way.tap()
         XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
-        let sent = #""sent":"Use the smaller index","mode":"\#(other.lowercased())-if-active""#
+        let sent = #""sent":"Use the smaller index","mode":"\#(other == "Queue" ? "queue" : "steer")-if-active""#
         XCTAssertTrue(try until { try heard().contains(sent) }, "It went out another way")
     }
 
@@ -199,8 +196,10 @@ extension SmokeTests {
             app.typeText("Use the smaller index")
             let keyboard = app.keyboards.firstMatch
             expect(keyboard, "There's no keyboard", within: 5)
+            let isPad = UIDevice.current.userInterfaceIdiom == .pad
+            // A phone has its messages go on behind it, and scrolls them clear of it.
             XCTAssertTrue(
-                until { conversation.frame.maxY <= keyboard.frame.minY + 1 },
+                until { !isPad || conversation.frame.maxY <= keyboard.frame.minY + 1 },
                 "The messages go on behind the keyboard")
 
             app.buttons["model"].firstMatch.tap()
@@ -224,6 +223,9 @@ extension SmokeTests {
             XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
             RunLoop.current.run(until: .now.addingTimeInterval(1))
             XCTAssertTrue(keyboard.exists, "It's gone after sending")
+
+            openDetails()
+            if !isPad { XCTAssertTrue(keyboard.goes(), "It lies over the details") }
         }
     #endif
 

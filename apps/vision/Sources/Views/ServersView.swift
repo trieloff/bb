@@ -14,9 +14,7 @@ struct WelcomeView: View {
         ContentUnavailableView {
             Label("Connect to your bb", systemImage: Self.symbol)
         } description: {
-            Text(
-                "Pair with a code from bb Settings → Mobile, or enter the address of a bb on your network."
-            )
+            Text("Pairing codes are in bb Settings → Mobile.")
         } actions: {
             Button("Add a server") { model.isShowingServers = true }
                 .buttonStyle(.borderedProminent)
@@ -108,7 +106,7 @@ struct ServersView: View {
     }
 
     private var account: some View {
-        Section("Also on your bb connect account") {
+        Section("On your account") {
             ForEach(accountServers) { server in
                 Button {
                     run { try model.add(server) }
@@ -142,7 +140,7 @@ struct ServersView: View {
                 PairingScanButton { code in
                     pairing = ConnectPairing.parse(code)
                     pairingText = pairing?.code ?? ""
-                    if pairing == nil { problem = "That isn't a pairing code from bb." } else { pair() }
+                    if pairing == nil { problem = "Not a pairing code from bb." } else { pair() }
                 }
             #endif
             Button("Pair", action: pair).disabled(pairing == nil)
@@ -150,11 +148,9 @@ struct ServersView: View {
             Text("bb connect")
         } footer: {
             if let base = pairing?.base, base != ConnectPairing.defaultBase {
-                Text("This code pairs with \(base.absoluteString).")
+                Text("Pairs with \(base.absoluteString)")
             } else {
-                Text(
-                    "Get a code from bb Settings → Mobile, or run “bb connect machine-code” on the server."
-                )
+                Text("Codes are in bb Settings → Mobile.")
             }
         }
     }
@@ -169,8 +165,6 @@ struct ServersView: View {
             Button("Connect", action: addDirect).disabled(address.isEmpty)
         } header: {
             Text("Direct address")
-        } footer: {
-            Text("For a bb on your network or tailnet. If it needs a sign-in code, its page asks for it.")
         }
     }
 

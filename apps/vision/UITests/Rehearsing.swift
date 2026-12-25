@@ -126,6 +126,10 @@ extension SmokeTests {
         let button = tabButton(tab)
         expect(button, "There's no tab “\(tab)”")
         button.tap()
+        #if os(iOS)
+            // An iPad's list goes to the thread that's open.
+            if UIDevice.current.userInterfaceIdiom == .pad { isListAtTop = false }
+        #endif
     }
 
     /// By its sign, which is the one thing every device tells of it: back buttons
@@ -154,7 +158,7 @@ extension SmokeTests {
         app.launch()
         Self.isLaunched = true
         // The system may bring back only a thread's own window of an earlier run.
-        let other = app.buttons["Show in the main window"].firstMatch
+        let other = app.buttons["Show in main window"].firstMatch
         if !until(within: 5, { tabButton("Inbox").exists }), other.exists { other.tap() }
         expect(tabButton("Inbox"), "The app doesn't open the server it kept")
     }

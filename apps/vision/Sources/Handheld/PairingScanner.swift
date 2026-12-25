@@ -9,7 +9,7 @@ struct PairingScanButton: View {
 
     var body: some View {
         if DataScannerViewController.isSupported {
-            Button("Scan the QR code", systemImage: "qrcode.viewfinder") { isScanning = true }
+            Button("Scan QR code", systemImage: "qrcode.viewfinder") { isScanning = true }
                 .fullScreenCover(isPresented: $isScanning) {
                     ScannerScreen { code in
                         isScanning = false
@@ -36,7 +36,7 @@ private struct ScannerScreen: View {
                     Scanner(onScan: onScan) { problem = $0 }.ignoresSafeArea()
                 }
             }
-            .navigationTitle("Scan the pairing code")
+            .navigationTitle("Scan code")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -63,13 +63,13 @@ private struct Scanner: UIViewControllerRepresentable {
         guard !scanner.isScanning else { return }
         Task {
             guard await AVCaptureDevice.requestAccess(for: .video) else {
-                onProblem("Allow bb to use the camera in Settings, or type the code instead.")
+                onProblem("Allow it in Settings, or type the code.")
                 return
             }
             do {
                 try scanner.startScanning()
             } catch {
-                onProblem("The camera didn't start. Type the code instead.")
+                onProblem("It didn't start. Type the code.")
             }
         }
     }
@@ -106,7 +106,7 @@ private struct Scanner: UIViewControllerRepresentable {
             _ dataScanner: DataScannerViewController,
             becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable
         ) {
-            scanner.onProblem("The camera is in use or isn't allowed for bb.")
+            scanner.onProblem("It’s in use, or not allowed for bb.")
         }
     }
 }

@@ -41,9 +41,7 @@ private struct ActiveList: View {
         .overlay {
             if isEmpty {
                 ListStatus {
-                    ContentUnavailableView(
-                        "Nothing works right now", systemImage: AppTab.active.symbol,
-                        description: Text("Threads that have news or work show up here."))
+                    ContentUnavailableView("All quiet", systemImage: AppTab.active.symbol)
                 }
             }
         }

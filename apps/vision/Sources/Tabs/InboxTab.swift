@@ -118,7 +118,7 @@ struct InboxPlace: ViewModifier {
                     unfolds: places.answersInThreads, hasList: places.showsList), initial: true
             ) { before, now in
                 // What waits is for another thread than what one was writing to.
-                if now.isInFront, !before.isInFront, now.unfolds { stopWriting() }
+                if now.isInFront, !before.isInFront, now.unfolds { UIApplication.stopWriting() }
                 focus.isInFront = now.isInFront
                 focus.unfolds = now.unfolds
                 focus.hasList = now.hasList
@@ -138,11 +138,6 @@ struct InboxPlace: ViewModifier {
             .onChange(of: places.answersInThreads) { _, isBeside in
                 places.putBesideInbox(isBeside ? beside?.thread : nil)
             }
-    }
-
-    private func stopWriting() {
-        UIApplication.shared.sendAction(
-            #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     private var beside: Beside? {
@@ -192,7 +187,7 @@ struct InboxSheets: ViewModifier {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in
-                Text("What's still open on it goes unanswered, and the agent isn't told.")
+                Text("Open items go unanswered.")
             }
     }
 }

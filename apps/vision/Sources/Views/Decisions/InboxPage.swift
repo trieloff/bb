@@ -52,7 +52,7 @@ struct InboxPage: View {
     private var unread: some View {
         if let failure = board.failure {
             ContentUnavailableView {
-                Label("Couldn't load what waits", systemImage: "wifi.exclamationmark")
+                Label("Couldn't load the Inbox", systemImage: "wifi.exclamationmark")
             } description: {
                 Text(failure)
             } actions: {
@@ -231,7 +231,7 @@ struct WholeCommand: View {
         ZStack {
             if whole > shown + 1 {
                 Button(action: show) {
-                    Label("Read all of it", systemImage: "text.alignleft")
+                    Label("Show all", systemImage: "text.alignleft")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Shade.link)
                         .padding(.horizontal, margin - 10)
@@ -300,7 +300,7 @@ extension Attention.Entry {
         if isAnswerable, kind != .approval || options.contains(where: { known.contains($0.value) }) {
             return nil
         }
-        return "This one is answered in the thread."
+        return "Answer in the thread."
     }
 }
 
@@ -320,7 +320,7 @@ private struct LatestWords: View {
                     .foregroundStyle(Shade.softWords)
                     .accessibilityAddTraits(.isHeader)
                 MessageTextView(text: text).environment(conversation)
-                Button("Open the thread", systemImage: "arrow.up.right", action: open)
+                Button("Open thread", systemImage: "arrow.up.right", action: open)
                     .buttonStyle(AttentionButtonStyle(tone: .plain, height: InboxSize.target))
             }
         }
@@ -421,12 +421,6 @@ struct CalmView: View {
                 .clipShape(.rect(cornerRadius: 22, style: .continuous))
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("nothing-waits")
-                if paces.contains(where: \.hasLine) {
-                    Text(Pace.explanation)
-                        .font(.subheadline)
-                        .foregroundStyle(Shade.softWords)
-                        .padding(.horizontal, 16)
-                }
                 AtWork(paces: paces.filter { $0.state == .working })
                 SnoozedLine()
             }

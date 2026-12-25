@@ -349,7 +349,7 @@ extension Attention.Entry {
 
     var replyPrompt: String {
         switch kind {
-        case .plan: "What should be different?"
+        case .plan: "What should change?"
         case .stuck, .failed, .ready: "Write to \(name)…"
         default: options.isEmpty ? "Your answer…" : "Reply…"
         }

@@ -331,7 +331,6 @@ struct ThreadStrip: View {
     private var cutOff: some View {
         StripLine(symbol: "wifi.exclamationmark", spoken: "") {
             Text("Connection lost").fontWeight(.semibold)
-            Text("What’s here may be old").font(.subheadline).foregroundStyle(Shade.softWords)
         } button: {
             Button("Try again") { shell.conversation.current?.reconnect() }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))

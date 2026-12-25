@@ -178,7 +178,7 @@ struct ThreadMenuButton<Label: View>: View {
                 title: "Text size", image: UIImage(systemName: "textformat.size"),
                 options: .singleSelection, children: sizes),
             UIAction(
-                title: "Messages as a web page", image: UIImage(systemName: "globe"),
+                title: "Web messages", image: UIImage(systemName: "globe"),
                 state: showsWebMessages ? .on : .off
             ) { _ in showsWebMessages.toggle() },
         ]

@@ -49,7 +49,7 @@ struct Answers: View {
                 }
             } else {
                 ForEach(Array(entry.choices.enumerated()), id: \.element.id) { index, choice in
-                    ChoiceRow(choice: said(choice)) {
+                    ChoiceRow(choice: choice) {
                         take(choice)
                     } picture: {
                         OptionPicture(entry: entry, index: index)
@@ -61,16 +61,6 @@ struct Answers: View {
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-    }
-
-    /// With what it asks as the person has changed it.
-    private func said(_ choice: AttentionChoice) -> AttentionChoice {
-        guard entry.suggestedWords != nil, choice.isMain,
-            let words = focus.draft(of: entry).text?.trimmed
-        else { return choice }
-        var choice = choice
-        choice.subtitle = "“\(words)”"
-        return choice
     }
 
     private func take(_ choice: AttentionChoice) {

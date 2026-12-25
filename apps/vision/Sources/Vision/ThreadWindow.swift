@@ -15,9 +15,7 @@ struct ThreadWindow: View {
             if let shell, let reference {
                 ThreadFrame(shell: shell, reference: reference) { controls(shell) }
             } else {
-                ContentUnavailableView(
-                    "This server was removed", systemImage: "server.rack",
-                    description: Text("Close this window, or add the server again."))
+                ContentUnavailableView("This server was removed", systemImage: "server.rack")
             }
         }
         .modifier(TalkStage(shell: shell))
@@ -47,7 +45,7 @@ struct ThreadWindow: View {
     @ToolbarContentBuilder
     private func controls(_ shell: WebShell) -> some ToolbarContent {
         ToolbarItemGroup(placement: .bottomOrnament) {
-            Button("Show in the main window", systemImage: "sidebar.leading") {
+            Button("Show in main window", systemImage: "sidebar.leading") {
                 model.activate(shell.profile.id)
                 model.requestedPage = .init(path: shell.path)
                 openWindow(id: WindowID.main)

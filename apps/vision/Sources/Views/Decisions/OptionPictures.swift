@@ -168,7 +168,7 @@ struct PicturesSheet: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 4) {
             if option.value == entry.recommended {
-                Label("\(entry.name) suggests this", systemImage: "checkmark")
+                Label("Suggested", systemImage: "checkmark")
                     .fontWeight(.semibold)
                     .foregroundStyle(Shade.going)
             }

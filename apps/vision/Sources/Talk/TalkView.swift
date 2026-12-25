@@ -289,7 +289,7 @@ struct TalkView: View {
         Menu {
             if let voices = talk.voices, !voices.voices.isEmpty {
                 Picker(
-                    "Voice from the next talk on",
+                    "Voice for the next talk",
                     selection: Binding { voices.chosen } set: { talk.choose($0) }
                 ) {
                     ForEach(voices.voices) { voice in

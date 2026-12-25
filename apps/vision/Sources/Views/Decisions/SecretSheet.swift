@@ -53,11 +53,9 @@ struct SecretEntrySheet: View {
                 .onDisappear { Task { await model.board.refreshInbox() } }
         case .nothing:
             ContentUnavailableView {
-                Label("Nothing to fill in here", systemImage: "key.slash")
-            } description: {
-                Text("It was filled in elsewhere, or the thread has to ask for it.")
+                Label("Nothing to fill in", systemImage: "key.slash")
             } actions: {
-                Button("Open the thread") {
+                Button("Open thread") {
                     dismiss()
                     open(entry)
                 }
@@ -173,9 +171,7 @@ private struct SecretForm: View {
             .accessibilityElement(children: .combine)
             .accessibilityLabel(
                 "Goes to \([ask.form.destination.path, ask.form.destination.machine].compactMap(\.self).joined(separator: " on "))")
-            Text(
-                "\(name ?? "The agent") never sees \(fields.count == 1 ? "the key, only that it’s" : "the keys, only that they’re") there."
-            )
+            Text("\(name ?? "The agent") never sees \(fields.count == 1 ? "it" : "them").")
             .font(.subheadline)
             .foregroundStyle(Shade.softWords)
         }
@@ -209,7 +205,7 @@ private struct SecretForm: View {
     private func complaint(_ field: ThreadAsk.Secrets.Field) -> String? {
         guard let value = values[field.name], !value.isEmpty, !ThreadAsk.Secrets.canKeep(value)
         else { return nil }
-        return "The file can’t hold this value: it’s too long, or mixes quotes with other signs."
+        return "Too long, or mixes quotes with other signs."
     }
 
     private var isComplete: Bool {

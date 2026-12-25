@@ -22,6 +22,8 @@ struct ThreadList<Content: View>: View {
     let content: Content
     @State private var picked: Set<String> = []
     @State private var isPicking = false
+    /// When selecting several began with one of them.
+    @State private var beganPicking = Date.distantPast
     @State private var prompt: ThreadPrompt?
 
     init(
@@ -111,6 +113,9 @@ struct ThreadList<Content: View>: View {
             return places.isStacked ? [] : Set([places.path(in: tab).first?.threadID].compactMap(\.self))
         } set: { ids in
             if isPicking {
+                // As the list begins, it lets go of the thread that's open, and
+                // would take the first one selected along with it.
+                if ids.isEmpty, beganPicking.timeIntervalSinceNow > -0.5 { return }
                 picked = ids
             } else if ids.count > 1 {
                 // With the shift key or two fingers, as the system does it.
@@ -147,6 +152,7 @@ struct ThreadList<Content: View>: View {
                 family: family, hand: hand, link: link(to: family.thread),
                 openInWindow: { openInWindow(family.thread) },
                 select: {
+                    beganPicking = .now
                     withAnimation {
                         isPicking = true
                         picked = [id]

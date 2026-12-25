@@ -49,10 +49,7 @@ struct OverviewVolume: View {
     private var empty: some View {
         ContentUnavailableView(
             "All quiet", systemImage: "square.stack.3d.up",
-            description: Text(
-                model.activeProfile == nil
-                    ? "Add a bb server to see its projects here."
-                    : "Projects appear here while there is work in them.")
+            description: model.activeProfile == nil ? Text("Add a server first") : nil
         )
         .frame(width: 420, height: 260)
         .glassBackgroundEffect()
@@ -100,19 +97,13 @@ private struct OverviewSummary: View {
 private struct TowerLegend: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            row("questionmark", .orange, "Question", "One waits for your answer.")
-            row("circle.fill", .green, "Disc", "An open pull request.")
-            row("circle.circle", .secondary, "Ring", "A draft pull request.")
-            row("square.fill", .red, "Square", "A pull request with failing checks.")
-            row(
-                "circle.dotted", .purple, "Beads around it",
-                "One for each issue closed on an average day.")
-            row(
-                "circle.bottomhalf.filled", .secondary, "Base",
-                "The wider, the more open issues. Its rim lights up while the coordinator works.")
-            row(
-                "person.3.fill", .blue, "Pegs on the base",
-                "The project's open threads. Blue ones are running.")
+            row("questionmark", .orange, "Question", "Waits for you")
+            row("circle.fill", .green, "Disc", "Open pull request")
+            row("circle.circle", .secondary, "Ring", "Draft")
+            row("square.fill", .red, "Square", "Failing checks")
+            row("circle.dotted", .purple, "Beads", "Issues closed a day")
+            row("circle.bottomhalf.filled", .secondary, "Base", "Open issues, lit while at work")
+            row("person.3.fill", .blue, "Pegs", "Threads, blue while running")
         }
         .padding(28)
         .frame(width: 440)

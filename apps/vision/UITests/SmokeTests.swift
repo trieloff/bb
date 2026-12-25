@@ -365,7 +365,7 @@ final class SmokeTests: XCTestCase {
         #if os(visionOS)
             app.buttons["open-current-thread-in-window"].tap()
             expect(
-                app.buttons["Show in the main window"].firstMatch,
+                app.buttons["Show in main window"].firstMatch,
                 "The thread got no window of its own")
         #endif
     }
@@ -642,7 +642,7 @@ final class SmokeTests: XCTestCase {
                 UIDevice.current.userInterfaceIdiom == .pad, "Only an iPad has windows.")
             addTeardownBlock { @MainActor [app] in
                 // Left open, it would be what the next test starts with.
-                let button = app.buttons["Show in the main window"].firstMatch
+                let button = app.buttons["Show in main window"].firstMatch
                 if button.exists { button.tap() }
             }
             try begin()
@@ -651,7 +651,7 @@ final class SmokeTests: XCTestCase {
             expect(messageBox, "The new window doesn't show the thread")
             expect(app.navigationBars[title], "The new window doesn't name the thread", within: 5)
             XCTAssertFalse(thread(title).isHittable, "The new window has a list")
-            app.buttons["Show in the main window"].firstMatch.tap()
+            app.buttons["Show in main window"].firstMatch.tap()
             // Not looked up in the page: the closed one's takes 30 seconds to give up.
             let row = threads.cells.containing(.staticText, identifier: title).firstMatch
             XCTAssertTrue(
@@ -659,7 +659,7 @@ final class SmokeTests: XCTestCase {
             XCTAssertTrue(row.isSelected, "The main window doesn't show the thread")
 
             choose("Open in new window", for: title)
-            let button = app.buttons["Show in the main window"].firstMatch
+            let button = app.buttons["Show in main window"].firstMatch
             expect(button, "It opens only once")
             expect(messageBox, "The window comes back without its page")
             button.tap()

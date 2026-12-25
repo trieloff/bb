@@ -72,9 +72,7 @@ struct ThreadDetails: View {
                     symbol: pace == nil
                         ? "arrow.turn.left.up" : "point.3.filled.connected.trianglepath.dotted",
                     title: parent.title.withoutCoordinator,
-                    detail: thread.isFork
-                        ? "This thread was forked from it"
-                        : pace == nil ? "Started this thread" : "Looks after this thread",
+                    detail: thread.isFork ? "Original" : pace == nil ? "Parent" : "Coordinator",
                     action: { go(to: parent.id) }
                 ) {
                     if let pace, pace.hasLine {

@@ -144,7 +144,7 @@ private struct SendLaterSheet: View {
                 problem = nil
             } label: {
                 HStack {
-                    Text("Pick a day and time…")
+                    Text("Pick a time…")
                     Spacer(minLength: 0)
                     Image(systemName: "calendar")
                 }

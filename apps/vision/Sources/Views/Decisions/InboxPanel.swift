@@ -170,15 +170,10 @@ struct InboxPanel: View {
     private var choices: some View {
         FlowLayout {
             ForEach(entry.choices.filter { $0.effect != .openThread || !isHere }) { choice in
-                PanelChoice(choice: choice, says: says(choice)) { take(choice) }
+                PanelChoice(choice: choice) { take(choice) }
             }
             if !hasReplyRow { EntryMenu(focus: focus, entry: entry, open: opening) }
         }
-    }
-
-    /// The second line of an answer, where it says more than what it does.
-    private func says(_ choice: AttentionChoice) -> Bool {
-        entry.kind == .question || entry.kind == .stuck
     }
 
     private func take(_ choice: AttentionChoice) {
@@ -191,7 +186,6 @@ struct InboxPanel: View {
 /// An answer in the panel, as wide as its words.
 struct PanelChoice: View {
     let choice: AttentionChoice
-    var says = true
     let action: () -> Void
 
     var body: some View {
@@ -206,7 +200,7 @@ struct PanelChoice: View {
                     }
                     Text(choice.title).fontWeight(.semibold)
                 }
-                if says, let subtitle = choice.subtitle {
+                if let subtitle = choice.subtitle {
                     Text(subtitle).font(.subheadline)
                         .foregroundStyle(choice.isMain ? Shade(.white) : .softWords)
                 }
@@ -223,12 +217,7 @@ struct PanelChoice: View {
         .buttonStyle(.plain)
         .keyboardShortcut(choice.isMain ? .init(.return, modifiers: .command) : nil)
         .accessibilityIdentifier("answer-\(choice.id)")
-        .accessibilityHint(hint)
-    }
-
-    private var hint: String {
-        [choice.isMain ? "Suggested" : nil, says ? nil : choice.subtitle]
-            .compactMap(\.self).joined(separator: ". ")
+        .accessibilityHint(choice.isMain ? "Suggested" : "")
     }
 }
 

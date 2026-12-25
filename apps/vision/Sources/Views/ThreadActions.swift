@@ -20,19 +20,13 @@ enum ThreadPrompt: Equatable {
 
     var message: String {
         switch self {
-        case .rename: return ""
-        case .archive(let threads, let children, let isSettling, _):
-            let those = children > 0 ? "\(Self.owner(threads)) \(Self.count(children)) will be " : ""
-            let too = isSettling ? "settled too. " : "archived too. "
-            return (children > 0 ? those + too : "")
-                + (isSettling
-                    ? "They stay under Settled for a day, and in bb's archive for good."
-                    : "Archived threads stay available and can be unarchived.")
+        case .rename, .read: return ""
+        case .archive(let threads, let children, _, _):
+            return children > 0 ? "With \(Self.owner(threads)) \(Self.count(children))." : ""
         case .delete(let threads, let children):
             let what = threads.count == 1 ? "“\(threads[0].title)”" : "All \(threads.count)"
             return what + (children > 0 ? " and \(Self.count(children))" : "")
-                + " will be deleted. This can't be undone."
-        case .read: return "You can take it back right after."
+                + ". This can't be undone."
         }
     }
 
@@ -41,7 +35,7 @@ enum ThreadPrompt: Equatable {
     }
 
     private static func owner(_ threads: [ThreadSummary]) -> String {
-        threads.count == 1 ? "Its" : "Their"
+        threads.count == 1 ? "its" : "their"
     }
 
     private static func count(_ children: Int) -> String {

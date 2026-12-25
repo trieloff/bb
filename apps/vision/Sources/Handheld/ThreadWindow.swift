@@ -18,15 +18,13 @@ struct ThreadWindow: View {
             if let shell, let reference {
                 ThreadFrame(shell: shell, reference: reference) {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Show in the main window", systemImage: "sidebar.leading") {
+                        Button("Show in main window", systemImage: "sidebar.leading") {
                             showInMainWindow(shell)
                         }
                     }
                 }
             } else if !hasLeft {
-                ContentUnavailableView(
-                    "This server was removed", systemImage: "server.rack",
-                    description: Text("Close this window, or add the server again."))
+                ContentUnavailableView("This server was removed", systemImage: "server.rack")
             }
         }
         .modifier(TalkStage(shell: shell))

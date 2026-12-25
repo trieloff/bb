@@ -356,17 +356,14 @@ struct SendMenu {
         let usual = composer.usualMode
         let isOffered = { (word: String) in items.contains { $0.title == word } }
         if usual == .steer || isOffered("Steer") {
-            modes.append(
-                action(
-                    .steer, "Steer now", "Goes into the running answer", "arrow.turn.down.right"))
+            modes.append(action(.steer, "Steer now", "arrow.turn.down.right"))
         }
         if usual == .queue || isOffered("Queue") {
-            modes.append(action(.queue, "Queue", "Goes out after this answer", "text.append"))
+            modes.append(action(.queue, "Queue", "text.append"))
         }
         for item in items where !["Steer", "Queue"].contains(item.title) {
             if item.title.hasPrefix("Send later"), !item.disabled {
-                modes.append(
-                    action(.later, "Send later…", "Tonight, tomorrow, any time", "clock"))
+                modes.append(action(.later, "Send later…", "clock"))
             } else {
                 others.append(element(item))
             }
@@ -378,10 +375,8 @@ struct SendMenu {
     }
 
     private func action(
-        _ mode: PageComposer.SendMode, _ title: String, _ subtitle: String, _ symbol: String
+        _ mode: PageComposer.SendMode, _ title: String, _ symbol: String
     ) -> UIAction {
-        UIAction(
-            title: title, subtitle: subtitle, image: UIImage(systemName: symbol)
-        ) { _ in composer.send(as: mode) }
+        UIAction(title: title, image: UIImage(systemName: symbol)) { _ in composer.send(as: mode) }
     }
 }

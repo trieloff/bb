@@ -74,10 +74,10 @@ extension DecisionInbox {
                 text: text)
         }
         var entries = failures.map {
-            entry($0.subject, .failed, "", $0.detail ?? "It stopped with an error.")
+            entry($0.subject, .failed, "", $0.detail ?? "Stopped with an error")
         }
         entries += stalled.map {
-            var stuck = entry($0.subject, .stuck, "", "It stopped in the middle of its work")
+            var stuck = entry($0.subject, .stuck, "", "Stopped halfway")
             stuck.detail = $0.excerpt.isEmpty ? nil : $0.excerpt
             return stuck
         }
@@ -104,7 +104,7 @@ extension DecisionInbox {
         }
         entries += approvals.map {
             // This plugin doesn't say what the agent accepts.
-            var asked = entry($0.subject, .approval, "", "Waits for your approval")
+            var asked = entry($0.subject, .approval, "", "Needs your approval")
             asked.detail = $0.detail
             return asked
         }

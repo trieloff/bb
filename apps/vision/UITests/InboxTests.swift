@@ -121,7 +121,7 @@ extension SmokeTests {
         expectCard("Main fails", "Nothing waits")
         go(to: "Harbor")
         press(app.buttons["Look closer"].firstMatch, "The pictures don't open")
-        expect(app.staticTexts["Harbor suggests this"].firstMatch, "It doesn't say what's suggested")
+        expect(app.staticTexts["Suggested"].firstMatch, "It doesn't say what's suggested")
         app.buttons["Mint #5AD8B4"].firstMatch.tap()
         let take = app.buttons["take"].firstMatch
         XCTAssertTrue(until { take.label == "Take Mint #5AD8B4" }, take.label)
@@ -153,11 +153,11 @@ extension SmokeTests {
         expectCard("Main fails", "Nothing waits")
         go(to: "Quill")
         press(answer("plan"), "The plan can't be read")
-        let step = app.buttons["Say something about step 2"].firstMatch
+        let step = app.buttons["Comment on step 2"].firstMatch
         expect(step, "It has no steps", within: 5)
         step.tap()
         let field = app.descendants(matching: .any).matching(identifier: "reply")
-            .matching(NSPredicate(format: "placeholderValue BEGINSWITH 'What should be different here'"))
+            .matching(NSPredicate(format: "placeholderValue BEGINSWITH 'What should change here'"))
             .firstMatch
         expect(field, "There's nowhere to write", within: 5)
         field.tap()
@@ -226,7 +226,7 @@ extension SmokeTests {
         try begin(at: "Inbox", having: .calm)
         let calm = any("nothing-waits")
         expect(calm, "It doesn't say that nothing waits")
-        XCTAssertTrue(calm.label.contains("3 merged in the last hour"), calm.label)
+        XCTAssertTrue(calm.label.contains("3 just merged"), calm.label)
         let snoozed = app.buttons["snoozed"].firstMatch
         expect(snoozed, "It doesn't say what's snoozed", within: 10)
         snoozed.tap()
@@ -237,7 +237,7 @@ extension SmokeTests {
     /// A server whose plugin has no queue yet, and one without the plugin.
     func testHasOneInboxWithAnyServer() throws {
         try begin(at: "Inbox")
-        expectCard("It stopped in the middle", "What stands still isn't first")
+        expectCard("Stopped halfway", "What stands still isn't first")
         press(answer("continue"), "It can't be told to go on")
         expectCard("usage limit reached", "It doesn't go on to what failed")
         go(to: "Review the release notes")

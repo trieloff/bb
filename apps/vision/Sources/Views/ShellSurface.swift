@@ -179,7 +179,7 @@ struct ShellSurface: View {
             ContentUnavailableView {
                 Label("Pair this device again", systemImage: "link.badge.plus")
             } description: {
-                Text("bb connect no longer accepts this device for \(shell.profile.label).")
+                Text(shell.profile.label)
             } actions: {
                 Button("Pair again") { model.isShowingServers = true }
             }
@@ -248,6 +248,6 @@ struct AppearanceMenuItems: View {
             }
         }
         .pickerStyle(.menu)
-        Toggle("Messages as a web page", systemImage: "globe", isOn: $showsWebMessages)
+        Toggle("Web messages", systemImage: "globe", isOn: $showsWebMessages)
     }
 }

@@ -11,19 +11,16 @@ extension Attention.Entry {
         case .plan: "\(name) has a plan"
         case .ready: "\(name) can start this"
         case .stuck: "\(name) is stuck"
-        case .failed: isWorkers ? "A worker of \(name) failed" : "\(name) failed"
-        case .loose: "Only you can do this"
+        case .failed: isWorkers ? "\(name)’s worker failed" : "\(name) failed"
+        case .loose: "For you"
         }
     }
 
     /// What's at stake: who waits, and since when.
     func standing(at now: Date = .now) -> String {
         let time = since.moment(from: now)
-        if kind == .stuck { return "No sign of life since \(time)" }
-        if waiting > 0 {
-            return waiting == 1
-                ? "1 worker waits since \(time)" : "\(waiting) workers wait since \(time)"
-        }
+        if kind == .stuck { return "Silent since \(time)" }
+        if waiting > 0 { return "\(waiting) waiting since \(time)" }
         // Which of its workers it's about.
         return isWorkers ? "\(title), since \(time)" : "Since \(time)"
     }
@@ -59,8 +56,7 @@ extension Attention.Stop {
     var headline: String {
         switch self {
         case .one(let entry): entry.headline
-        case .loose(let entries):
-            entries.count == 1 ? "Only you can do this" : "Only you can do these"
+        case .loose: "For you"
         }
     }
 
@@ -82,11 +78,11 @@ extension Attention.Stop {
 }
 
 extension Attention {
-    /// What's said when nothing waits: "9 at work, 3 merged in the last hour".
+    /// What's said when nothing waits: "9 at work, 3 just merged".
     var calm: String {
         [
             coordinators.working == 0 ? "Nobody at work" : "\(coordinators.working) at work",
-            mergedLastHour.flatMap { $0 > 0 ? "\($0) merged in the last hour" : nil },
+            mergedLastHour.flatMap { $0 > 0 ? "\($0) just merged" : nil },
         ].compactMap { $0 }.joined(separator: ", ")
     }
 }

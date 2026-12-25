@@ -25,7 +25,7 @@ final class ThreadFacts {
 
         var title: String {
             switch self {
-            case .inherit: "As set for all"
+            case .inherit: "Default"
             case .all: "Everything"
             case .input: "Needs input only"
             case .muted: "Muted"
