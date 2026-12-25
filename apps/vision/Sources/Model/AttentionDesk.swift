@@ -31,6 +31,9 @@ final class AttentionDesk {
     /// Why the last answer didn't go out, or couldn't be taken back.
     var failure: Failure?
 
+    /// Whether the server can put off one thing on a card, and not only its thread.
+    var canPutOff: Bool { attention?.later != nil }
+
     /// How long an answer can be taken back. The server counts for itself.
     @ObservationIgnored var holdTime: Duration = .seconds(AttentionAnswer.holdTime)
     /// Sends a request to the server the desk is at.

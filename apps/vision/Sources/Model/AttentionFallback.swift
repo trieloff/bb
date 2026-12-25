@@ -152,7 +152,7 @@ extension ThreadBoard {
         case .resume: return DecisionCall.resume(id).request
         case .ask: return answer.text.map { message($0, to: id) }
         case .done where entry.kind == .failed: return DecisionCall.dismissFailure(of: id).request
-        case .allow, .allowAlways, .deny, .decline: return nil
+        case .allow, .allowAlways, .deny, .decline, .later: return nil
         case .answer, .run, .done, .handBack: break
         }
         switch entry.source {

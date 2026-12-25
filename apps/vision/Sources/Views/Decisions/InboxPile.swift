@@ -151,7 +151,7 @@ struct PileList: View {
                         .accessibilityIdentifier("pile-others")
                         .listRowBackground(Color.clear)
                 }
-                SnoozedLine().listRowBackground(Color.clear)
+                SnoozedLine(focus: focus).listRowBackground(Color.clear)
             }
             .selectionDisabled()
             .listRowSeparator(.hidden)

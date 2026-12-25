@@ -189,6 +189,40 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""action":"handBack""#))
     }
 
+    /// Only the one thing goes, and not its thread with the rest of the card.
+    func testPutsOffOneThing() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Lantern")
+        expectCard("Publish the new guide", "It isn't in front")
+        press(any("actions"), "There's nothing to do about it")
+        press(app.buttons["Later"].firstMatch, "It can't wait")
+        press(
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow morning'")).firstMatch,
+            "There are no times")
+        XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
+        XCTAssertTrue(try heard().contains(#""action":"later""#), (try? heard()) ?? "")
+
+        go(to: "You")
+        let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
+        XCTAssertTrue(until { ends.count == 3 }, "The rest went along: \(ends.count)")
+        ends.firstMatch.swipeLeft()
+        press(app.buttons["Tomorrow"].firstMatch, "A swipe doesn't offer to put it off")
+        XCTAssertTrue(until { ends.count == 2 }, "It's still there")
+
+        let line = app.buttons["put-off"].firstMatch
+        XCTAssertTrue(
+            until(within: 20) { line.exists && line.label.contains("2 for later") },
+            "It doesn't say what's for later")
+        press(line, "It's out of reach")
+        let back = app.buttons.matching(NSPredicate(format: "label == 'Bring back now'"))
+        XCTAssertTrue(until { back.count == 2 }, "They aren't listed")
+        back.firstMatch.tap()
+        XCTAssertTrue(until { back.count == 1 }, "It stays put off")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(try heard().contains(#""returned""#), (try? heard()) ?? "")
+    }
+
     func testTicksOffSmallThings() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")

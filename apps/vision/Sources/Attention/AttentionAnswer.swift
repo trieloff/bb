@@ -4,7 +4,7 @@ import Foundation
 struct AttentionAnswer: Equatable, Sendable {
     /// The server's own words for them.
     enum Action: String, Sendable, Encodable {
-        case answer, run, done, handBack, retry, ask, allow, allowAlways, deny, decline
+        case answer, run, done, handBack, retry, ask, allow, allowAlways, deny, decline, later
         case resume = "continue"
     }
 
@@ -20,6 +20,8 @@ struct AttentionAnswer: Equatable, Sendable {
     var text: String?
     /// One for each of several questions, by the question's id.
     var replies: [String: Reply] = [:]
+    /// When what's put off comes back.
+    var until: Date?
 
     /// How long it can be taken back, everywhere.
     static let holdTime: TimeInterval = 5
@@ -27,7 +29,7 @@ struct AttentionAnswer: Equatable, Sendable {
 
 extension AttentionAnswer: Encodable {
     private enum Key: String, CodingKey {
-        case entryId, action, values, text, answers, holdSeconds
+        case entryId, action, values, text, answers, until, holdSeconds
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -37,6 +39,8 @@ extension AttentionAnswer: Encodable {
         if !self.values.isEmpty { try values.encode(self.values, forKey: .values) }
         try values.encodeIfPresent(text, forKey: .text)
         if !replies.isEmpty { try values.encode(replies, forKey: .answers) }
+        try values.encodeIfPresent(
+            until.map { Int($0.timeIntervalSince1970 * 1000) }, forKey: .until)
         try values.encode(Int(Self.holdTime), forKey: .holdSeconds)
     }
 }
@@ -147,6 +151,10 @@ extension Attention.Entry {
 
     func act(_ action: AttentionAnswer.Action, text: String? = nil) -> AttentionAnswer {
         .init(entryID: id, action: action, text: text)
+    }
+
+    func putOff(until date: Date) -> AttentionAnswer {
+        .init(entryID: id, action: .later, until: date)
     }
 
     func pick(_ values: [String], text: String? = nil) -> AttentionAnswer {

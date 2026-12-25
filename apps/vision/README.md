@@ -165,7 +165,9 @@ the server:
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Options with pictures open large, a plan can go back with a wish for a single
   step, and keys and passwords go straight to where the agent wants them, never
-  through the plugin. "Later" puts a card's thread off. On an iPad and Apple
+  through the plugin. "Later" puts off
+  the one thing alone, which then waits behind a line below the list; what
+  concerns all of its thread is under "Whole thread". On an iPad and Apple
   Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded above the message box.
   With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile

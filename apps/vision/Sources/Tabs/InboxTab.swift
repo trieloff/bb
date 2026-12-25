@@ -172,7 +172,9 @@ struct InboxSheets: ViewModifier {
                     PicturesSheet(focus: focus, entry: entry, index: index)
                 case .plan(let entry): PlanSheet(focus: focus, entry: entry)
                 case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
-                case .time(let entry): LaterSheet(entry: entry)
+                case .time(let entry, let withThread):
+                    LaterSheet(focus: focus, entry: entry, withThread: withThread)
+                case .later: PutOffList(focus: focus)
                 case .command(let entry): CommandSheet(entry: entry)
                 }
             }

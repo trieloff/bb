@@ -80,6 +80,12 @@ struct DecisionInbox: Equatable, Sendable {
             var images: [String]?
             let state: State
             var answer: String?
+            /// The person put it off until then, in milliseconds since 1970.
+            var laterUntil: Double?
+
+            fileprivate var isPutOff: Bool {
+                state == .open && laterUntil.map { Date(milliseconds: $0) > .now } ?? false
+            }
         }
 
         let subject: Subject
@@ -208,6 +214,7 @@ extension DecisionInbox.Card: Decodable {
         subject = try .init(from: decoder)
         summary = try values.decode(String.self, forKey: .summary)
         items = try values.decode(KnownElements<Item>.self, forKey: .items).elements
+            .filter { !$0.isPutOff }
     }
 }
 
@@ -232,7 +239,7 @@ extension DecisionInbox.Card {
             projectName: nil, title: title,
             date: Date(timeIntervalSince1970: card.postedAt / 1000))
         summary = card.summary
-        items = card.items.elements
+        items = card.items.elements.filter { !$0.isPutOff }
     }
 }
 

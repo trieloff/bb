@@ -240,9 +240,17 @@ const isOnHand = ({ id, kind, source, threadId }) => {
   return answerPending("GET", threadId, "interactions").body.length > 0;
 };
 
+const isPutOff = ({ until, sendsAt }) => until && sendsAt < Date.now();
+const laterThings = () =>
+  held.filter(isPutOff).map(({ entryId, until }) => ({
+    ...entries.find(({ id }) => id === entryId),
+    until,
+  }));
+
 const listQueue = () => ({
   entries: entries.filter(isOnHand),
-  held,
+  later: laterThings(),
+  held: held.filter((answer) => !isPutOff(answer)),
   coordinators: {
     total: flock.length,
     working: flock.filter(({ status }) => status === "active").length,
@@ -259,9 +267,9 @@ const answerQueue = ({ holdSeconds, ...input }) => {
   if (!found) return { ok: false, reason: "Nothing waits here any more." };
   const answerId = `held_${input.entryId}`;
   const sendsAt = Date.now() + holdSeconds * 1000;
-  const { entryId } = input;
+  const { entryId, action: label, until } = input;
   const { threadId } = found;
-  held.push({ answerId, entryId, threadId, label: input.action, sendsAt });
+  held.push({ answerId, entryId, threadId, label, sendsAt, until });
   return { ok: true, answerId, sendsAt };
 };
 
@@ -286,8 +294,10 @@ export const answerOf = (method, usual) => {
         ({ source, threadId }) =>
           source.type !== "card" || threadId !== input.threadId,
       );
-    if (method === "actOnCard" && input.action === "reopen") {
-      hear({ reopened: input.itemId });
+    if (method === "actOnCard" && ["reopen", "now"].includes(input.action)) {
+      hear({
+        [input.action === "now" ? "returned" : "reopened"]: input.itemId,
+      });
       held = held.filter(
         ({ entryId }) =>
           entries.find(({ id }) => id === entryId)?.source.itemId !==

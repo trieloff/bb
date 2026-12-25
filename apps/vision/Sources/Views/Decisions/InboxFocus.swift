@@ -193,6 +193,25 @@ final class InboxFocus {
         Task { await board.answer(answer, to: entry, saying: receipt) }
     }
 
+    /// Puts an entry off. One on a card goes alone, and the rest of its thread stays.
+    /// Otherwise it's about the thread, or that was asked for.
+    func putOff(
+        _ entry: Entry, until date: Date, withThread: Bool = false, on board: ThreadBoard
+    ) {
+        if entry.isOnCard, !withThread {
+            give(
+                entry.putOff(until: date), to: entry, saying: "Back \(date.comeback())", on: board)
+        } else if let thread = board.thread(entry.threadID) {
+            Task { await board.perform(.snooze(until: date), on: thread) }
+        }
+    }
+
+    func bringBack(_ entry: Entry, on board: ThreadBoard) async {
+        guard case .card(let itemID) = entry.source else { return }
+        let item = DecisionInbox.Card.Item(id: itemID, kind: .loose, text: entry.text, state: .open)
+        await board.decide(.act(.now, on: item, of: entry.threadID))
+    }
+
     /// Ticks off something only the person can do. It stays in view for a moment,
     /// with a way back.
     func tick(_ entry: Entry, on board: ThreadBoard) {
@@ -242,7 +261,10 @@ enum InboxSheet: Identifiable {
     case pictures(Attention.Entry, Int)
     case plan(Attention.Entry)
     case secret(Attention.Entry)
-    case time(Attention.Entry)
+    /// When it comes back, or its thread.
+    case time(Attention.Entry, withThread: Bool)
+    /// What was put off.
+    case later
     case command(Attention.Entry)
 
     var id: String {
@@ -250,7 +272,8 @@ enum InboxSheet: Identifiable {
         case .pictures(let entry, _): "pictures/\(entry.id)"
         case .plan(let entry): "plan/\(entry.id)"
         case .secret(let entry): "secret/\(entry.id)"
-        case .time(let entry): "time/\(entry.id)"
+        case .time(let entry, _): "time/\(entry.id)"
+        case .later: "later"
         case .command(let entry): "command/\(entry.id)"
         }
     }

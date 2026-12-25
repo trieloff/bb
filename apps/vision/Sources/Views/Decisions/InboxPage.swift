@@ -22,7 +22,7 @@ struct InboxPage: View {
                 StopView(focus: focus, stop: stop, paces: paces, part: part, open: open)
                     .id(stop.id)
             } else if board.desk.attention != nil {
-                if part != .answers { CalmView(paces: paces) }
+                if part != .answers { CalmView(focus: focus, paces: paces) }
             } else if part != .answers {
                 unread
             }
@@ -149,7 +149,7 @@ private struct StopView: View {
     @ViewBuilder
     private var after: some View {
         if places.isStacked {
-            SnoozedLine()
+            SnoozedLine(focus: focus)
         } else if case .one(let entry) = stop {
             let others = focus.others(of: stop)
             if !others.isEmpty {
@@ -398,6 +398,7 @@ private struct MoreFrom: View {
 /// When nothing waits: how it goes with all of them.
 struct CalmView: View {
     @Environment(AppModel.self) private var model
+    let focus: InboxFocus
     let paces: [Pace]
 
     var body: some View {
@@ -422,7 +423,7 @@ struct CalmView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("nothing-waits")
                 AtWork(paces: paces.filter { $0.state == .working })
-                SnoozedLine()
+                SnoozedLine(focus: focus)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

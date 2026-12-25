@@ -5,6 +5,8 @@ struct DecisionCall: Equatable, Sendable {
     enum CardAction: Equatable, Sendable {
         case answer(String)
         case run, notNow, handBack, done, reopen
+        /// Ends the wait of what was put off.
+        case now
 
         fileprivate var name: String {
             switch self {
@@ -14,6 +16,7 @@ struct DecisionCall: Equatable, Sendable {
             case .handBack: "handBack"
             case .done: "done"
             case .reopen: "reopen"
+            case .now: "now"
             }
         }
     }

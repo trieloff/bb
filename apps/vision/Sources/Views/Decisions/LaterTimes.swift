@@ -52,6 +52,7 @@ struct EntryMenu: View {
                 EntryActions(focus: focus, entry: entry, open: open)
             } else {
                 LaterItems(focus: focus, entry: entry)
+                if entry.isOnCard { ThreadItems(focus: focus, entry: entry) }
             }
         } label: {
             Label(hasAll ? "Actions" : "Later", systemImage: hasAll ? "ellipsis" : "clock")
@@ -92,11 +93,14 @@ struct EntryActions: View {
                 }
             }
         }
-        Section {
+        if !entry.isOnCard || model.board.desk.canPutOff {
             Menu("Later", systemImage: "clock") { LaterItems(focus: focus, entry: entry) }
+        }
+        Section {
             if let open {
                 Button("Open thread", systemImage: "arrow.up.right") { open(entry) }
             }
+            if entry.isOnCard { ThreadItems(focus: focus, entry: entry) }
         }
     }
 }
@@ -115,57 +119,30 @@ extension View {
     }
 }
 
-/// Puts what an entry is about off, or out of the way for good.
+/// Puts an entry off: one on a card alone, and otherwise the thread it's about.
 struct LaterItems: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
 
     private var board: ThreadBoard { model.board }
-    private var thread: ThreadSummary? { board.thread(entry.threadID) }
 
     var body: some View {
-        if let thread, board.decisions != nil {
+        if entry.isOnCard {
+            if board.desk.canPutOff { TimeItems(focus: focus, entry: entry) }
+        } else if board.decisions != nil, let thread = board.thread(entry.threadID) {
             if entry.waitsForAnswer {
                 // bb would put the thread off, but not what it asks.
                 Section("\(entry.name) needs an answer first") {
-                    ways(thread)
+                    if entry.isDeclinable, entry.kind == .question { skip }
+                    SettleItem(focus: focus, thread: thread)
                 }
             } else {
-                Section {
-                    ForEach(LaterTime.all(from: .now)) { time in
-                        Button {
-                            Task { await board.perform(.snooze(until: time.date), on: thread) }
-                        } label: {
-                            Label(time.title, systemImage: time.symbol)
-                            Text(time.date.wakeTime(from: .now))
-                        }
-                    }
-                    Button("Pick a time…", systemImage: "clock") { focus.sheet = .time(entry) }
-                }
-                Section { ways(thread) }
+                TimeItems(focus: focus, entry: entry)
+                SettleItem(focus: focus, thread: thread)
             }
         } else if entry.isDeclinable {
             skip
-        }
-    }
-
-    @ViewBuilder
-    private func ways(_ thread: ThreadSummary) -> some View {
-        if entry.isDeclinable, entry.kind == .question { skip }
-        if case .card = entry.source {
-            Button("Clear card…", systemImage: "trash", role: .destructive) {
-                focus.clearing = entry
-            }
-        }
-        // A coordinator stays, so it isn't put away in passing.
-        if board.decisions?.coordinators[thread.id] == nil {
-            SettleButton(
-                family: ThreadFamily(thread),
-                hand: ThreadHand(
-                    board: board, prompt: Binding { focus.prompt } set: { focus.prompt = $0 }
-                ) { _, _ in }
-            ) { nil }
         }
     }
 
@@ -174,6 +151,70 @@ struct LaterItems: View {
             focus.give(entry.act(.decline), to: entry, saying: "Skipped", on: board)
         } label: {
             Label("Skip", systemImage: "arrow.forward.to.line")
+        }
+    }
+}
+
+/// What concerns all of an entry's thread, a level below what concerns the entry.
+private struct ThreadItems: View {
+    @Environment(AppModel.self) private var model
+    let focus: InboxFocus
+    let entry: Attention.Entry
+
+    var body: some View {
+        if model.board.decisions != nil, let thread = model.board.thread(entry.threadID) {
+            Menu("Whole thread", systemImage: "bubble.left.and.bubble.right") {
+                Menu("Snooze", systemImage: "moon.zzz") {
+                    TimeItems(focus: focus, entry: entry, withThread: true)
+                }
+                Button("Clear card…", systemImage: "trash", role: .destructive) {
+                    focus.clearing = entry
+                }
+                SettleItem(focus: focus, thread: thread)
+            }
+        }
+    }
+}
+
+/// The times to choose from.
+private struct TimeItems: View {
+    @Environment(AppModel.self) private var model
+    let focus: InboxFocus
+    let entry: Attention.Entry
+    var withThread = false
+
+    var body: some View {
+        Section {
+            ForEach(LaterTime.all(from: .now)) { time in
+                Button {
+                    focus.putOff(entry, until: time.date, withThread: withThread, on: model.board)
+                } label: {
+                    Label(time.title, systemImage: time.symbol)
+                    Text(time.date.wakeTime(from: .now))
+                }
+            }
+            Button("Pick a time…", systemImage: "clock") {
+                focus.sheet = .time(entry, withThread: withThread)
+            }
+        }
+    }
+}
+
+private struct SettleItem: View {
+    @Environment(AppModel.self) private var model
+    let focus: InboxFocus
+    let thread: ThreadSummary
+
+    var body: some View {
+        // A coordinator stays, so it isn't put away in passing.
+        if model.board.decisions?.coordinators[thread.id] == nil {
+            SettleButton(
+                family: ThreadFamily(thread),
+                hand: ThreadHand(
+                    board: model.board,
+                    prompt: Binding { focus.prompt } set: { focus.prompt = $0 }
+                ) { _, _ in }
+            ) { nil }
         }
     }
 }
@@ -187,7 +228,9 @@ extension Attention.Entry {
 struct LaterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
+    let focus: InboxFocus
     let entry: Attention.Entry
+    let withThread: Bool
     @State private var date = QuickSnooze.morning(in: 1, from: .now)
 
     var body: some View {
@@ -196,7 +239,7 @@ struct LaterSheet: View {
                 DatePicker("Comes back", selection: $date, in: Date.now.addingTimeInterval(60)...)
                     .datePickerStyle(.graphical)
             }
-            .navigationTitle("Later")
+            .navigationTitle(withThread ? "Snooze thread" : "Later")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -204,9 +247,7 @@ struct LaterSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", systemImage: "checkmark") {
-                        if let thread = model.board.thread(entry.threadID) {
-                            Task { await model.board.perform(.snooze(until: date), on: thread) }
-                        }
+                        focus.putOff(entry, until: date, withThread: withThread, on: model.board)
                         dismiss()
                     }
                 }
@@ -215,47 +256,5 @@ struct LaterSheet: View {
         #if !os(visionOS)
             .presentationDetents([.large])
         #endif
-    }
-}
-
-/// How much is put off and when the next of it comes back, with a way there.
-struct SnoozedLine: View {
-    @Environment(AppModel.self) private var model
-    @Environment(AppPlaces.self) private var places
-
-    var body: some View {
-        if let (count, next) = snoozed {
-            Button {
-                places.search(.snoozed)
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "clock")
-                    Text("\(count) snoozed, next \(Self.time(next))")
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(.caption.bold())
-                }
-                .foregroundStyle(Shade.softWords)
-                .padding(.horizontal, 8)
-                .frame(minHeight: InboxSize.target)
-                .contentShape(.rect(cornerRadius: 16))
-                .lightsUp(in: .rect(cornerRadius: 16))
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Shows them in Search")
-            .accessibilityIdentifier("snoozed")
-        }
-    }
-
-    /// "at 16:00", or "tomorrow, 09:00" where that says when it is.
-    private static func time(_ date: Date) -> String {
-        let words = date.wakeTime(from: .now)
-        return Calendar.current.isDateInToday(date) ? "at \(words)" : words
-    }
-
-    private var snoozed: (Int, Date)? {
-        guard let decisions = model.board.decisions else { return nil }
-        let times = model.board.threads.filter { decisions.isSnoozed($0, at: model.board.time) }
-            .compactMap { decisions.snoozes[$0.id]?.until }
-        return times.min().map { (times.count, $0) }
     }
 }

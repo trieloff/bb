@@ -7,6 +7,9 @@ struct Attention: Equatable, Sendable {
     var entries: [Entry] = []
     /// Answers given that can still be taken back.
     var held: [HeldAnswer] = []
+    /// What the person put off, the next to come back first. Nil where the server
+    /// can only put off whole threads.
+    var later: [PutOff]?
     var coordinators = Coordinators()
     /// Nil where it isn't known, as for projects without a repository.
     var pulls: Pulls?
@@ -31,6 +34,12 @@ struct Attention: Equatable, Sendable {
         /// What was answered, in a few words.
         let label: String
         let sendsAt: Date
+    }
+
+    struct PutOff: Equatable, Sendable, Identifiable {
+        let entry: Entry
+        let until: Date
+        var id: Entry.ID { entry.id }
     }
 
     /// One thing that waits.
@@ -98,6 +107,10 @@ struct Attention: Equatable, Sendable {
         var isAnswerable = true
         /// Whether whoever asked goes on without an answer if told so.
         var isDeclinable = false
+
+        /// Whether it's one of the things on a thread's card. Others are about the
+        /// thread itself, or what its agent stopped for.
+        var isOnCard: Bool { if case .card = source { true } else { false } }
 
         /// Who asks: the coordinator, or a thread without one.
         var name: String { (coordinator?.title ?? title).withoutCoordinator }
@@ -228,17 +241,28 @@ extension KnownElements: Sendable where Element: Sendable {}
 
 extension Attention: Decodable {
     private enum Key: CodingKey {
-        case entries, held, coordinators, pulls, issues, mergedLastHour
+        case entries, later, held, coordinators, pulls, issues, mergedLastHour
     }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         entries = try values.decode(KnownElements<Entry>.self, forKey: .entries).elements
+        later = try values.decodeIfPresent(KnownElements<PutOff>.self, forKey: .later)?.elements
         held = try values.decode(KnownElements<HeldAnswer>.self, forKey: .held).elements
         coordinators = try values.decode(Coordinators.self, forKey: .coordinators)
         pulls = try values.decodeIfPresent(Pulls.self, forKey: .pulls)
         issues = try values.decodeIfPresent(Int.self, forKey: .issues)
         mergedLastHour = try values.decodeIfPresent(Int.self, forKey: .mergedLastHour)
+    }
+}
+
+extension Attention.PutOff: Decodable {
+    private enum Key: CodingKey { case until }
+
+    init(from decoder: any Decoder) throws {
+        entry = try .init(from: decoder)
+        let time = try decoder.container(keyedBy: Key.self).decode(Double.self, forKey: .until)
+        until = Date(timeIntervalSince1970: time / 1000)
     }
 }
 

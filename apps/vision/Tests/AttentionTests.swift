@@ -39,6 +39,33 @@ struct AttentionTests {
         #expect(attention.calm == "9 at work, 3 just merged")
     }
 
+    @Test func knowsWhatWasPutOffAndWhetherThatCanBe() throws {
+        func read(_ later: String) throws -> Attention {
+            let answer = #"{"entries":[],\#(later)"held":[],"coordinators":{"total":1,"working":0}}"#
+            return try JSONDecoder().decode(Attention.self, from: Data(answer.utf8))
+        }
+        let thing = """
+            {"id":"a","kind":"loose","threadId":"t","projectId":"p","title":"Harbor","since":1000,
+             "text":"Look at the labels","options":[],"multiSelect":false,"allowsText":false,
+             "waiting":0,"source":{"type":"card","itemId":"i"},"until":9000}
+            """
+        let putOff = try #require(try read(#""later":[\#(thing)],"#).later?.first)
+        #expect(putOff.until == Date(timeIntervalSince1970: 9) && putOff.entry.isOnCard)
+        #expect(try read(#""later":[],"#).later == [])
+        #expect(try read("").later == nil)
+    }
+
+    @Test func leavesOutOfACardWhatWasPutOff() throws {
+        let later = (Date.now.timeIntervalSince1970 + 60) * 1000
+        let items = [("a", ""), ("b", #","laterUntil":\#(later)"#), ("c", #","laterUntil":1000"#)]
+            .map { #"{"id":"\#($0)","kind":"loose","text":"T","state":"open"\#($1)}"# }
+            .joined(separator: ",")
+        let notes = #"{"decisionCard":{"postedAt":0,"summary":"S","items":[\#(items)]}}"#
+        let thread = ThreadReference(profileID: "s", threadID: "t", projectID: "p")
+        let card = try DecisionInbox.Card(notes: Data(notes.utf8), of: thread, title: "T")
+        #expect(card?.items.map(\.id) == ["a", "c"])
+    }
+
     @Test func putsWhatStandsStillFirstAndSmallThingsTogether() {
         let attention = Attention(entries: [
             entry("loose-1", .loose, since: 1), entry("ready", .ready), entry("late", .question, since: 9),
@@ -97,6 +124,10 @@ struct AttentionTests {
         #expect(
             String(decoding: try encoder.encode(resume), as: UTF8.self)
                 == #"{"action":"continue","entryId":"s","holdSeconds":5}"#)
+        let later = entry("l", .loose).putOff(until: Date(timeIntervalSince1970: 9))
+        #expect(
+            String(decoding: try encoder.encode(later), as: UTF8.self)
+                == #"{"action":"later","entryId":"l","holdSeconds":5,"until":9000}"#)
     }
 
     @Test func saysWhoWaitsAndSinceWhen() throws {

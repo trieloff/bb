@@ -26,7 +26,7 @@ struct LooseEnds<Card: View>: View {
                 }
             }
             if part == .all, places.isStacked {
-                SnoozedLine()
+                SnoozedLine(focus: focus)
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -101,18 +101,11 @@ struct LooseEnds<Card: View>: View {
                 entry.act(.handBack), to: entry, saying: "Back to \(entry.name)", on: model.board)
         }
         .tint(.orange)
-        if let decisions = model.board.decisions, let thread = model.board.thread(entry.threadID) {
-            let quick = QuickSnooze(thread, decisions: decisions, at: .now)
-            Button {
-                Task {
-                    await model.board.perform(
-                        .quickSnooze(projectID: thread.projectID, pullRequest: nil), on: thread)
-                }
-            } label: {
-                Label("Later", systemImage: "clock")
+        if model.board.desk.canPutOff {
+            Button("Tomorrow", systemImage: "clock") {
+                focus.putOff(entry, until: QuickSnooze.morning(in: 1, from: .now), on: model.board)
             }
             .tint(.indigo)
-            .accessibilityHint(quick.title)
         }
     }
 
