@@ -4,6 +4,7 @@ import SwiftUI
 /// whether it stands in a column, a sheet or a popover.
 struct ThreadDetails: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     let shell: WebShell
     /// Something in it led elsewhere, and what covers the thread may go.
     var onLeave: () -> Void = {}
@@ -33,8 +34,8 @@ struct ThreadDetails: View {
             }
             changes
             opening
+            header
             about
-            others
             if let failure = facts.failure {
                 Label(failure, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Shade.alarming)
@@ -174,8 +175,11 @@ struct ThreadDetails: View {
     }
 
     private func go(to id: String) {
+        guard let other = board.thread(id) else { return }
         onLeave()
-        shell.open(threadID: id)
+        places.follow(
+            ThreadReference(
+                profileID: shell.profile.id, threadID: id, projectID: other.projectID))
     }
 
     // MARK: - What came of it
@@ -261,6 +265,37 @@ struct ThreadDetails: View {
         }
     }
 
+    /// What else the page has over the thread, and its right panel as it was.
+    @ViewBuilder
+    private var header: some View {
+        if let header = shell.toolbar.header, header.panel != nil || !header.items.isEmpty {
+            DetailsGroup {
+                ForEach(header.items) { item in
+                    AnchoredButton { frame in
+                        shell.pressHeader(item, at: frame)
+                    } label: {
+                        DetailsRow(symbol: item.image, title: item.title, action: nil) {
+                            DetailsChevron()
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .lightsUp(in: .rect(cornerRadius: 16))
+                    .disabled(item.isDisabled)
+                }
+                if let panel = header.panel {
+                    DetailsRow(
+                        symbol: "sidebar.trailing",
+                        title: panel.isOpen ? "Hide right panel" : "Show right panel",
+                        action: {
+                            shell.togglePanel()
+                            onLeave()
+                        }
+                    ) { EmptyView() }
+                }
+            }
+        }
+    }
+
     private func openInPage(_ panel: PagePanel) {
         onLeave()
         Task {
@@ -330,35 +365,6 @@ struct ThreadDetails: View {
                     .opacity(thread?.state == .running ? 0.5 : 1)
             }
         }
-    }
-
-    /// What plugins add to the page's own card, which the app only knows from there.
-    @ViewBuilder
-    private var others: some View {
-        if let state = shell.context.state {
-            let hasPulls = thread.map { !board.familyPulls(of: $0).isEmpty } == true
-            let hasChildren = thread.map { !board.descendants(of: $0.id).isEmpty } == true
-            let hasParent = thread?.parentID.flatMap { board.thread($0) } != nil
-            // Not what the app has already said in its own way.
-            let sections = state.sections.compactMap { section in
-                section.without { row in
-                    switch section.title {
-                    case "Pull requests": hasPulls
-                    case "Child threads": hasChildren
-                    case nil:
-                        (row.icon == "FileDiff" && facts.changes != nil)
-                            || (row.icon?.hasPrefix("GitPullRequest") == true && hasPulls)
-                            || (Self.isParent(row) && hasParent)
-                    default: false
-                    }
-                }
-            }
-            if !sections.isEmpty { ThreadContextList(context: shell.context, sections: sections) }
-        }
-    }
-
-    private static func isParent(_ row: PageContext.Row) -> Bool {
-        ["Parent", "Forked from", "Side chat of"].contains { row.title.hasPrefix($0) }
     }
 }
 

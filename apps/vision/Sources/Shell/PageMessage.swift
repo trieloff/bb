@@ -12,7 +12,6 @@ enum PageMessage: Equatable {
     case composer(PageComposer.State?)
     case draft(PageComposer.Draft)
     case conversation(PageConversation.State?)
-    case context(PageContext.State?)
     case dialog(PageDialog?)
     case notices(PageNotices.State)
     /// Where the page has the decisions below its message box for a new thread,
@@ -62,8 +61,6 @@ enum PageMessage: Equatable {
         case "conversation":
             self = .conversation(
                 Self.decode(PageConversation.State.self, message["conversation"]))
-        case "context":
-            self = .context(Self.decode(PageContext.State.self, message["context"]))
         case "dialog":
             self = .dialog(Self.decode(PageDialog.self, message["dialog"]))
         case "notices":

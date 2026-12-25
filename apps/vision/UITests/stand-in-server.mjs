@@ -43,6 +43,7 @@ import {
   pullRequestAnswers,
   restoreThreads,
   setAtWork,
+  setParent,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
@@ -233,6 +234,7 @@ function controlOf(request, response) {
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);
         if (names.work?.includes("running")) setAtWork(id);
+        if (names.work?.includes("child")) setParent(CHILD, id);
         setPending(id, names);
       }
       for (const id of leftOut) leaveCardOut(id);
@@ -282,6 +284,10 @@ const server = http.createServer(async (request, response) => {
   if (isApp && call) {
     const body = await read(request);
     answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
+    return;
+  }
+  if (isApp && rpc) {
+    answer(response, { code: "not_found", message: "No such method" }, 404);
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/settings") {

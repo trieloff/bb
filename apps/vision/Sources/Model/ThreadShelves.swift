@@ -104,7 +104,7 @@ struct ThreadShelves: Equatable, Sendable {
         var families: [ThreadFamily]
     }
 
-    private(set) var sections: [Section] = []
+    var sections: [Section] = []
 
     /// Without the plugin: what's live, what's pinned, and the rest by project.
     init(projects: [ProjectSummary]) {

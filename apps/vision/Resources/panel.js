@@ -2,6 +2,7 @@ function installPanel() {
   if (window.__bbVisionPanel) return;
 
   var VIEWS = '[role=toolbar][aria-label="Right panel views"]';
+  var VIEW = { info: "Info", changes: "Diff" };
   var NEW = "[data-panel-new-tab]";
   var ITEM = "[data-panel-new-tab-item]";
   var OPEN = 'button[aria-label^="Hide right panel"], [aria-expanded=true]';
@@ -81,9 +82,9 @@ function installPanel() {
   window.__bbVisionPanel = {
     open: async function (name) {
       if ((await openPanel()) === null) return false;
-      if (name === "changes") {
+      if (VIEW[name]) {
         var tab = await until(function () {
-          return named(VIEWS + " button", "Diff");
+          return named(VIEWS + " button", VIEW[name]);
         });
         if (tab) tab.click();
         return tab !== null;

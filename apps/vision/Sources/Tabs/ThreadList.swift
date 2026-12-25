@@ -1,32 +1,25 @@
 import SwiftUI
 
-/// The active server's threads as a native list, on the shelves of the Decisions
+/// Threads of the active server as a native list, on the shelves of the Decisions
 /// plugin where the server has it. On Apple Vision Pro and iPad, a thread opens
 /// in a window of its own from its menu.
-struct ThreadSidebar: View {
+struct ThreadList<Placeholder: View>: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @Environment(\.openWindow) private var openWindow
-    @Binding var selection: String?
-    /// On the flat half of a folded iPhone Duo, where a search field would
-    /// only take room from the threads.
-    var isDesk = false
-    @State private var search = ""
+    let tab: AppTab
+    var search = ""
+    /// Which of a shelf's families it lists.
+    let lists: (ThreadFamily) -> Bool
+    /// For a list without any.
+    @ViewBuilder let placeholder: Placeholder
     @State private var prompt: ThreadPrompt?
     /// Sections and projects the person folded or opened, by themselves.
     @AppStorage("listFolds") private var folds = ListFolds()
 
-    /// What the selection is while the inbox shows and not a thread.
-    static let inbox = "inbox"
-
     var body: some View {
         let shelves = shelves
-        List(selection: $selection) {
-            if let inbox = model.board.inbox, search.isEmpty {
-                Label("Decisions", systemImage: "checklist")
-                    .badge(inbox.count)
-                    .tag(Self.inbox)
-                    .accessibilityIdentifier("decisions")
-            }
+        List(selection: selection) {
             ForEach(shelves.sections) { section in
                 let shelf = section.shelf
                 let isOpen = isOpen(section)
@@ -57,11 +50,9 @@ struct ThreadSidebar: View {
         #if os(visionOS)
             .scrollInputBehavior(.enabled, for: .look)
         #endif
-        .modifier(ThreadSearch(text: $search, isOffered: !isDesk))
         .refreshable { await model.board.refreshAll() }
-        .overlay { placeholder(shelves) }
+        .overlay { status(shelves) }
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
-        .task { await model.board.watch() }
     }
 
     private func rows(
@@ -89,6 +80,20 @@ struct ThreadSidebar: View {
         }
     }
 
+    /// With the thread after the list, nothing is selected in it, so tapping the
+    /// one left a moment ago goes back to it. Beside the list, the one chosen there
+    /// stays selected along the links that lead on from it: the system takes
+    /// another selection for a reason to begin anew.
+    private var selection: Binding<String?> {
+        Binding {
+            places.isStacked ? nil : places.path(in: tab).first?.threadID
+        } set: { id in
+            guard let id, let thread = model.board.thread(id), let reference = reference(to: thread)
+            else { return }
+            places.open(reference)
+        }
+    }
+
     private func openInWindow(_ thread: ThreadSummary) {
         guard let reference = reference(to: thread) else { return }
         openWindow(id: WindowID.thread, value: reference)
@@ -97,11 +102,11 @@ struct ThreadSidebar: View {
     /// The page doesn't stay on a thread archived or deleted from the list. With
     /// the plugin it goes on to the next one, to get through them all.
     private func leave(_ thread: ThreadSummary, for next: String?) {
-        guard selection == thread.id else { return }
+        guard places.threads[tab]?.threadID == thread.id else { return }
         if let next, model.board.decisions != nil {
-            selection = next
+            selection.wrappedValue = next
         } else {
-            model.requestedPage = .init(path: "/")
+            places.leave()
         }
     }
 
@@ -131,10 +136,13 @@ struct ThreadSidebar: View {
             project.threads.removeAll { !matches($0) }
             return project
         }
-        guard let decisions = board.decisions else { return ThreadShelves(projects: projects) }
+        guard let decisions = board.decisions else {
+            return ThreadShelves(projects: projects).filter(lists)
+        }
         return ThreadShelves(
             projects: projects, settled: decisions.settled.filter(matches), decisions: decisions,
-            arrivals: board.arrivals, at: board.time)
+            arrivals: board.arrivals, at: board.time
+        ).filter(lists)
     }
 
     // MARK: - Folding
@@ -166,33 +174,37 @@ struct ThreadSidebar: View {
     }
 
     @ViewBuilder
-    private func placeholder(_ shelves: ThreadShelves) -> some View {
-        if model.board.threads.isEmpty, shelves.isEmpty {
-            if let failure = model.board.failure {
+    private func status(_ shelves: ThreadShelves) -> some View {
+        if shelves.isEmpty {
+            if !search.isEmpty {
+                ContentUnavailableView.search(text: search)
+            } else if model.board.hasLoaded {
+                placeholder
+            } else if let failure = model.board.failure {
                 ContentUnavailableView(
                     "Couldn't load threads", systemImage: "wifi.exclamationmark",
                     description: Text(failure))
-            } else if model.board.hasLoaded {
-                ContentUnavailableView(
-                    "No threads yet", systemImage: "bubble.left.and.text.bubble.right")
             } else {
                 ProgressView()
             }
-        } else if !search.isEmpty, shelves.isEmpty {
-            ContentUnavailableView.search(text: search)
         }
     }
 }
 
-private struct ThreadSearch: ViewModifier {
-    @Binding var text: String
-    let isOffered: Bool
-
-    func body(content: Content) -> some View {
-        if isOffered {
-            content.searchable(text: $text, prompt: "Search threads")
-        } else {
-            content
+extension ThreadShelves {
+    /// Without the families that don't belong, and the headings left empty.
+    func filter(_ belongs: (ThreadFamily) -> Bool) -> ThreadShelves {
+        var shelves = self
+        shelves.sections = sections.compactMap { section in
+            let groups = section.groups.compactMap { group in
+                var group = group
+                group.families = group.families.filter(belongs)
+                return group.families.isEmpty ? nil : group
+            }
+            return groups.isEmpty
+                ? nil
+                : Section(shelf: section.shelf, id: section.id, title: section.title, groups: groups)
         }
+        return shelves
     }
 }

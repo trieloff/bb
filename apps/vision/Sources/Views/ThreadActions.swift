@@ -242,8 +242,6 @@ struct ThreadActionPrompts: ViewModifier {
             .onChange(of: prompt) { _, prompt in
                 if case .rename(let thread) = prompt { title = thread.title }
             }
-            .safeAreaInset(edge: .bottom) { undo }
-            .animation(.default, value: board.undoable)
     }
 
     private var isPresenting: Binding<Bool> { isPresent($prompt) }
@@ -277,23 +275,6 @@ struct ThreadActionPrompts: ViewModifier {
     ) {
         Task {
             if await model.board.perform(action, on: thread) { onRemoval(thread, next) }
-        }
-    }
-
-    @ViewBuilder
-    private var undo: some View {
-        if let undoable = model.board.undoable {
-            HStack {
-                Text(undoable.message).lineLimit(1)
-                Spacer()
-                Button("Undo") { Task { await model.board.undo() } }
-            }
-            .padding(.leading, 20)
-            .padding(.trailing, 8)
-            .padding(.vertical, 8)
-            .floatingGlass(in: .capsule)
-            .padding(12)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 }

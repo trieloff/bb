@@ -266,6 +266,8 @@ export const setAtWork = (id) =>
     statusChangedAt: Date.now() - 42_000,
   });
 
+export const setParent = (id, parentThreadId) => change(id, { parentThreadId });
+
 export const withChanges = (thread) => ({
   ...thread,
   ...changes.get(thread.id),

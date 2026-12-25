@@ -373,3 +373,21 @@ struct ChipPlace: View {
         if let open = notices.open { notices.press(open.id) }
     }
 }
+
+extension AttributedString {
+    /// Has lines added and removed, such as "+12 −3", in their colours.
+    init(changes text: String) {
+        self.init()
+        for (index, word) in text.split(separator: " ").enumerated() {
+            var part = AttributedString((index > 0 ? " " : "") + word)
+            if word.count > 1, word.dropFirst().allSatisfy({ $0.isNumber || $0 == "," }) {
+                switch word.first {
+                case "+": part.foregroundColor = .green
+                case "-", "−", "–": part.foregroundColor = .red
+                default: break
+                }
+            }
+            self += part
+        }
+    }
+}

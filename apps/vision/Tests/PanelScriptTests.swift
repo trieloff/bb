@@ -9,6 +9,7 @@ struct PanelScriptTests {
         <button id="toggle" aria-label="Show right panel" onclick="open_()">Panel</button>
         <div id="panel" hidden>
           <div role="toolbar" aria-label="Right panel views">
+            <button onclick="window.opened = 'info'">Info</button>
             <button onclick="window.opened = 'diff'">Diff</button>
             <button data-panel-new-tab aria-label="Open new tab (⌘T)" onclick="
               document.getElementById('new').hidden = false">+</button>
@@ -34,7 +35,7 @@ struct PanelScriptTests {
         return (isThere, try await page.run("window.result = window.opened"))
     }
 
-    @Test(arguments: [("terminal", "terminal"), ("changes", "diff")])
+    @Test(arguments: [("terminal", "terminal"), ("changes", "diff"), ("info", "info")])
     func opensWhatOnlyThePanelHas(_ name: String, _ opened: String) async throws {
         #expect(try await open(name) == (true, opened))
     }

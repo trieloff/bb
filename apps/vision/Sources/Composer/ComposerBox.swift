@@ -12,6 +12,7 @@ struct ComposerArea: View {
         if let state = composer.state {
             FloatingGroup {
                 VStack(spacing: 8) {
+                    if TalkBar.isOn(shell) { TalkBar(shell: shell) }
                     if !isCrowded(state) {
                         ThreadStrip(shell: shell).modifier(ThreadDecisionAnchor(shell: shell))
                     }

@@ -29,7 +29,7 @@
 
             let thread = "Add a dark mode toggle"
             listed(thread).tap()
-            expect(app.navigationBars[thread], "The thread didn't open")
+            expect(app.navigationBars[thread].firstMatch, "The thread didn't open")
             expect(messageBox, "The thread has no message box")
             XCTAssertLessThan(messageBox.frame.maxY, middle, "The box isn't on the upright half")
             XCTAssertTrue(hasThreadsInView)

@@ -4,8 +4,7 @@ function installConversation(isWanted) {
   var WINDOW = "[data-thread-window]:not([data-surface-tone])";
   var VIEWPORT = "[data-page-scroll-viewport]";
   var FOOTER = "[data-scroll-footer]";
-  var BESIDE =
-    "[data-scroll-overlay] :is([data-thread-context-card], [data-thread-rail])";
+  var BESIDE = "[data-scroll-overlay] [data-thread-rail]";
   var NATIVE = "data-bb-vision-conversation";
   var QUEUE = "data-bb-vision-queue";
   var ACTIONS = 'button[aria-label="Message actions"]';

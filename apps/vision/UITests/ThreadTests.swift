@@ -86,17 +86,10 @@ extension SmokeTests {
     }
 
     func testAsksBeforeItMerges() throws {
-        #if os(iOS)
-            try XCTSkipIf(
-                UIDevice.current.userInterfaceIdiom != .pad, "A phone's page doesn't have it")
-            XCUIDevice.shared.orientation = .landscapeLeft
-            addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
-        #endif
+        layDown()
         try begin(in: .checkout, waitingWith: Pending())
         expect(messageBox, "The thread didn't open")
-        #if os(iOS)
-            app.buttons["Thread context"].firstMatch.tap()
-        #endif
+        openDetails()
         let merge = app.buttons["merge-231"].firstMatch
         expect(merge, "The pull request isn't in the details", within: 10)
         merge.tap()
