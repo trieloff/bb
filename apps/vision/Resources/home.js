@@ -11,7 +11,7 @@ function installHome() {
   var isWanted = false;
   var isDue = false;
   var last = "null";
-  var watched = null;
+  var watched = [];
 
   var isShown = function (element) {
     return element.getClientRects().length > 0;
@@ -43,16 +43,22 @@ function installHome() {
   };
 
   var follow = function (place, dock) {
-    var parent = place && place.parentElement;
-    if (parent === watched) return;
-    if (watched) resizes.disconnect();
-    if (parent)
-      Array.from(parent.children)
-        .concat(dock ? [dock.view, dock.box] : [])
-        .forEach(function (part) {
-          resizes.observe(part);
-        });
-    watched = parent;
+    var parts = place
+      ? Array.from(place.parentElement.children).concat(
+          dock ? [dock.view, dock.box] : [],
+        )
+      : [];
+    var isSame =
+      parts.length === watched.length &&
+      parts.every(function (part, index) {
+        return part === watched[index];
+      });
+    if (isSame) return;
+    resizes.disconnect();
+    parts.forEach(function (part) {
+      resizes.observe(part);
+    });
+    watched = parts;
   };
 
   var frameOf = function (place, dock) {
@@ -98,6 +104,7 @@ function installHome() {
   window.__bbVisionHome = {
     take: function (isTaken) {
       isWanted = isTaken;
+      last = "";
       look();
     },
   };

@@ -77,7 +77,7 @@ struct TabFrame<Items: View, Front: View>: View {
     @ViewBuilder
     private var detail: some View {
         if let front {
-            onDesk { front }.modifier(ListControls(shell: shell, tab: tab))
+            onDesk(yieldsToKeyboard: true) { front }.modifier(ListControls(shell: shell, tab: tab))
         } else if let thread = places.path(in: tab).first {
             page(thread)
         } else {
@@ -95,10 +95,17 @@ struct TabFrame<Items: View, Front: View>: View {
     }
 
     #if os(visionOS)
-        private func onDesk(@ViewBuilder _ page: () -> some View) -> some View { page() }
+        private func onDesk(
+            yieldsToKeyboard: Bool = false, @ViewBuilder _ page: () -> some View
+        ) -> some View { page() }
     #else
-        private func onDesk(@ViewBuilder _ page: () -> some View) -> some View {
-            DeskLayout(backdrop: ShellSurface.backdrop(of: shell), page: page) { items(true) }
+        private func onDesk(
+            yieldsToKeyboard: Bool = false, @ViewBuilder _ page: () -> some View
+        ) -> some View {
+            DeskLayout(
+                backdrop: ShellSurface.backdrop(of: shell), yieldsToKeyboard: yieldsToKeyboard,
+                page: page
+            ) { items(true) }
         }
 
         /// Standing like a laptop, the list has the flat half and needs no
