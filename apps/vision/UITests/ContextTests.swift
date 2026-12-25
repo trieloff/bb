@@ -12,8 +12,11 @@ extension SmokeTests {
         try begin(in: .checkout)
         expect(messageBox, "The thread didn't open")
         #if os(iOS)
+            // With both columns open the page has no room for its own.
+            app.buttons["Hide Sidebar"].firstMatch.tap()
+            openDetails()
             let button = app.buttons["Thread context"].firstMatch
-            expect(button, "The bar has no button for it")
+            expect(button, "The details don't lead to it", within: 5)
             button.tap()
             let close = app.popovers.buttons["Close"].firstMatch
             expect(close, "The button doesn't show it", within: 5)

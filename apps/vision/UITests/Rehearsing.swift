@@ -76,10 +76,10 @@ extension XCUIElement {
 extension SmokeTests {
     private static var isLaunched = false
 
-    /// Begins with the thread in front, or else with the page for a new one and,
-    /// on a phone, the list.
+    /// Begins with the thread in front, or else with a tab: without one named, the
+    /// one that lists all threads.
     func begin(
-        in thread: DemoThread? = nil, waitingWith pending: Pending? = nil,
+        in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
         fold: Double = 0, undoTime: Double = 10
     ) throws {
@@ -99,6 +99,24 @@ extension SmokeTests {
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
         XCTAssertTrue(answer.hasBegun, "The app doesn't begin anew")
         isListAtTop = true
+        if thread == nil, isConnected { choose(tab: tab) }
+    }
+
+    func choose(tab: String) {
+        let button = tabButton(tab)
+        expect(button, "There's no tab “\(tab)”")
+        button.tap()
+    }
+
+    /// By its sign, which is the one thing every device tells of it: back buttons
+    /// have the name of a tab, too.
+    func tabButton(_ name: String) -> XCUIElement {
+        let signs = [
+            "Inbox": "tray.fill", "Active": "bubble.left.and.bubble.right.fill",
+            "Coordinators": "point.3.filled.connected.trianglepath.dotted",
+            "Search": "magnifyingglass",
+        ]
+        return app.buttons[signs[name] ?? name].firstMatch
     }
 
     /// The app opens the server it kept, as it does for a person.
@@ -115,7 +133,7 @@ extension SmokeTests {
         }
         app.launch()
         Self.isLaunched = true
-        expect(threads.cells.firstMatch, "The app doesn't open the server it kept")
+        expect(tabButton("Inbox"), "The app doesn't open the server it kept")
     }
 
     /// Has the next test launch the app again.

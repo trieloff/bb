@@ -75,6 +75,20 @@ struct PageParkingTests {
         window.isHidden = true
     }
 
+    /// Every tab has a place for the page, and all but one are out of the window.
+    @Test func leavesThePageAloneFromOutsideOfTheWindow() throws {
+        let (window, shell) = try pageInAWindow()
+        let (host, other) = (ComposerHost(), ComposerHost())
+        window.addSubview(host)
+        window.isHidden = false
+        host.hold(shell)
+        other.hold(shell)
+        #expect(shell.webView.superview === host)
+        window.addSubview(other)
+        #expect(shell.webView.superview === other)
+        window.isHidden = true
+    }
+
     private func show(in shell: WebShell) async throws {
         let ready = #"webkit.messageHandlers.bbShell.postMessage('{"type":"ready","path":"/"}')"#
         shell.webView.loadHTMLString(

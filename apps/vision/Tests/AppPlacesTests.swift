@@ -1,0 +1,113 @@
+import Testing
+
+@testable import BBVision
+
+@MainActor
+struct AppPlacesFrameTests {
+    private func thread(_ id: String) -> ThreadReference {
+        ThreadReference(profileID: "s", threadID: id, projectID: "p")
+    }
+
+    @Test func eachTabKeepsItsThreadAndHasThePageInTurn() {
+        let places = AppPlaces(tab: .active)
+        places.open(thread("a"))
+        places.choose(.coordinators)
+        // The page stays where it was until something else shows it.
+        #expect(places.holder == .thread(.active, thread("a")) && places.wanted == nil)
+        places.open(thread("b"))
+        #expect(places.holder == .thread(.coordinators, thread("b")))
+        places.choose(.active)
+        #expect(places.holder == .thread(.active, thread("a")))
+        #expect(places.wanted == thread("a").path)
+    }
+
+    @Test func aSheetLeavesTheThreadWhereItWas() {
+        let places = AppPlaces(tab: .active)
+        places.open(thread("a"))
+        places.page = "/"
+        places.sheetDidOpen()
+        #expect(places.holder == .sheet && places.wanted == "/")
+        places.page = nil
+        // Going down, it still shows its page.
+        #expect(places.holder == .sheet && places.wanted == nil)
+        places.sheetDidClose()
+        #expect(places.holder == .thread(.active, thread("a")))
+        #expect(places.wanted == thread("a").path)
+    }
+
+    @Test func aPageWithdrawnBeforeItsSheetOpenedLeavesNothingBehind() {
+        let places = AppPlaces(tab: .active)
+        places.open(thread("a"))
+        places.page = "/settings"
+        places.page = nil
+        #expect(places.holder == .thread(.active, thread("a")))
+    }
+
+    @Test func goesBackAlongTheLinksItCameBy() {
+        let places = AppPlaces(tab: .active)
+        places.open(thread("a"))
+        places.follow(thread("b"))
+        places.follow(thread("b"))
+        #expect(places.path(in: .active) == [thread("a"), thread("b")])
+        places.setPath([thread("a")], in: .active)
+        #expect(places.thread == thread("a"))
+        places.follow(thread("b"))
+        // One chosen from the list has the list behind it.
+        places.open(thread("c"))
+        #expect(places.path(in: .active) == [thread("c")])
+    }
+
+    @Test func aThreadAskedForOpensWhereItIsListed() {
+        let places = AppPlaces()
+        places.reveal(thread("a"), isCoordinator: false)
+        #expect(places.tab == .active && places.thread == thread("a"))
+        places.choose(.inbox)
+        places.reveal(thread("b"), isCoordinator: true)
+        #expect(places.tab == .coordinators && places.thread == thread("b"))
+        // One already in the tab stays in it.
+        places.reveal(thread("a"), isCoordinator: false)
+        #expect(places.tab == .coordinators && places.thread == thread("a"))
+    }
+
+    @Test func showsTheCardsThreadOnlyWithRoomForIt() {
+        let places = AppPlaces()
+        places.beside = thread("a")
+        #expect(places.wanted == nil)
+        places.isStacked = false
+        #expect(places.wanted == nil)
+        places.hasRoomBeside = true
+        #expect(places.holder == .beside(thread("a")) && places.wanted == thread("a").path)
+        places.open(thread("a"))
+        #expect(places.holder == .thread(.inbox, thread("a")))
+    }
+
+    @Test func keepsAThreadBesideItsListWhenItsTabIsChosenAgain() {
+        let places = AppPlaces(tab: .active)
+        places.isStacked = false
+        places.showsList = false
+        places.open(thread("a"))
+        places.choose(.active)
+        #expect(places.thread == thread("a") && places.showsList)
+    }
+
+    @Test func comesBackAtTheSameServerOnly() {
+        let places = AppPlaces(tab: .coordinators)
+        places.open(thread("a"))
+        let kept = places.kept(for: "s")
+        let same = AppPlaces(kept: kept, for: "s")
+        #expect(same.tab == .coordinators && same.thread == thread("a"))
+        let other = AppPlaces(kept: kept, for: "other")
+        #expect(other.tab == .inbox && other.thread == nil)
+        #expect(AppPlaces(kept: "", for: "s").tab == .inbox)
+    }
+
+    @Test func sendsAWindowWithoutTabsElsewhere() {
+        let places = AppPlaces(tab: .active)
+        places.open(thread("a"))
+        var visit: AppPlaces.Visit?
+        places.goesElsewhere = { visit = $0 }
+        places.showInbox(first: thread("a"), entry: "teal")
+        #expect(visit == .inbox(first: thread("a"), entry: "teal"))
+        #expect(places.tab == .active && places.thread == thread("a"))
+    }
+}

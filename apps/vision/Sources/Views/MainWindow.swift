@@ -7,19 +7,23 @@ struct MainWindow: View {
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @AppStorage(Preference.glass) private var usesGlass = true
     @AppStorage(Preference.textScale) private var textScale = 1.0
-    @SceneStorage("path") private var storedPath = "/"
-    @SceneStorage("pathServer") private var storedServer = ""
+    @SceneStorage("places") private var storedPlaces = ""
     @State private var shell: WebShell?
+    @State private var places = AppPlaces()
 
     var body: some View {
         @Bindable var model = model
         Group {
             if model.activeProfile == nil {
                 WelcomeView()
-            } else {
-                Browser(shell: shell)
+            } else if let shell {
+                AppTabs(shell: shell).id(ObjectIdentifier(shell))
             }
         }
+        .environment(places)
+        #if os(iOS)
+            .preferredColorScheme(shell?.theme)
+        #endif
         .background { if let shell { PageParking(shell: shell) } }
         #if os(visionOS)
             .frame(minWidth: 900, minHeight: 600)
@@ -41,14 +45,27 @@ struct MainWindow: View {
         .onChange(of: model.activeProfile, initial: true) { _, profile in show(profile) }
         .onChange(of: model.requestedPage) { _, page in
             guard let page, let shell else { return }
-            shell.open(page)
+            go(to: page, in: shell)
             model.requestedPage = nil
         }
-        .onChange(of: shell?.path) { _, path in
-            guard let path, let shell else { return }
-            storedPath = path
-            storedServer = shell.profile.id
+        .onChange(of: model.requestedVisit, initial: true) { _, visit in
+            guard let visit else { return }
+            places.go(on: visit)
+            model.requestedVisit = nil
         }
+        .onChange(of: keptPlaces) { _, kept in if let kept { storedPlaces = kept } }
+    }
+
+    private var keptPlaces: String? { shell.map { places.kept(for: $0.profile.id) } }
+
+    private func go(to page: AppModel.PageRequest, in shell: WebShell) {
+        guard let thread = ThreadReference(profileID: shell.profile.id, path: page.path) else {
+            places.page = page.path
+            return
+        }
+        places.reveal(
+            thread, isCoordinator: model.board.decisions?.coordinators[thread.threadID] != nil)
+        if page.showsCard { shell.open(page) }
     }
 
     private func follow(_ url: URL) {
@@ -84,17 +101,18 @@ struct MainWindow: View {
             return
         }
         guard shell?.profile != profile else { return }
-        // Another window may have asked for a thread before this one was open.
+        // Another window may have asked for a thread before this one was open. A
+        // request for the first page is for beginning anew.
         let page = model.requestedPage
-        let path = page?.path ?? (storedServer == profile.id ? storedPath : "/")
         model.requestedPage = nil
+        places = page?.path == "/" ? AppPlaces() : AppPlaces(kept: storedPlaces, for: profile.id)
         let next = WebShell(
-            profile: profile, path: path, model: model,
-            style: PageStyle(usesGlass: usesGlass), textScale: textScale)
+            profile: profile, path: "/", model: model, style: PageStyle(usesGlass: usesGlass),
+            textScale: textScale)
         if supportsMultipleWindows {
             next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
         }
-        next.isShowingCard = page?.showsCard == true
         shell = next
+        if let page, page.path != "/" { go(to: page, in: next) }
     }
 }
