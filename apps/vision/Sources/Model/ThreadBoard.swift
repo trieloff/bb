@@ -282,7 +282,7 @@ final class ThreadBoard {
             if inbox != self.inbox { self.inbox = inbox }
         case .failure(let error):
             // A server out of reach for a moment still has what waited.
-            guard (error as? RequestFailure)?.status == 404 || error is DecodingError else { return }
+            guard (error as? RequestFailure)?.isMissing == true || error is DecodingError else { return }
             inbox = nil
             nextInbox = .now + Self.decisionsPause
         }
@@ -299,7 +299,7 @@ final class ThreadBoard {
             return
         case .failure(let error):
             // One out of reach for a moment still has what waited.
-            guard (error as? RequestFailure)?.status == 404 || error is DecodingError else { return }
+            guard (error as? RequestFailure)?.isMissing == true || error is DecodingError else { return }
             hasQueue = false
             nextQueue = .now + Self.decisionsPause
         case nil: break
@@ -405,7 +405,7 @@ final class ThreadBoard {
             if decisions != self.decisions { self.decisions = decisions }
             nextDecisions = .now + Self.decisionsInterval
         case .failure(let error):
-            let isMissing = (error as? RequestFailure)?.status == 404
+            let isMissing = (error as? RequestFailure)?.isMissing == true
             // A server out of reach for a moment still has its coordinators.
             if isMissing { decisions = nil }
             nextDecisions =

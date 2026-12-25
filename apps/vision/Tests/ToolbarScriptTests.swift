@@ -191,6 +191,30 @@ struct ToolbarScriptTests {
         try await page.wait { cards() == 2 }
     }
 
+    /// The app has the details of a thread in a place of its own.
+    @Test(arguments: ["Thread context", "Pin thread context", "Unpin thread context"])
+    func leavesOutThePagesCardAndItsButton(_ label: String) async throws {
+        let page = try await ScriptedPage(
+            Self.header + """
+                <div data-page-scroll-viewport style="width: 1200px">
+                  <div id="messages" style="padding-inline-end: 184px"></div></div>
+                <div data-scroll-overlay><div data-thread-context-card>Changes</div></div>
+                <script>document.getElementById("actions").insertAdjacentHTML("afterbegin",
+                  '<button aria-label="\(label)">C</button><button aria-label="Star">S</button>')
+                </script>
+                """, scripts: "toolbar")
+        let header = try await page.report(header) { $0.items.contains { $0.title == "Star" } }
+        #expect(!header.items.contains { $0.title == label })
+        #expect(
+            try await page.run(
+                "window.result = getComputedStyle(document.getElementById('messages')).paddingInlineEnd"
+            ) == "0px")
+        #expect(
+            try await page.run(
+                "window.result = getComputedStyle(document.querySelector('[data-thread-context-card]')).display"
+            ) == "none")
+    }
+
     @Test func leavesAHeaderWithMoreInItToThePage() async throws {
         let page = try await ScriptedPage(Self.header, scripts: "toolbar")
         #expect(try await page.report(header).isSimple)

@@ -1,4 +1,5 @@
 import { drop } from "./stand-in-decisions.mjs";
+import { hear } from "./stand-in-pending.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -77,6 +78,8 @@ const pulls = {
   thr_live_2: [208, "open", "checks_failed", checks("failing", 2)],
   thr_live_3: [211, "open", "ready_to_merge", checks("passing")],
   thr_shop_0: [87, "open", "conflicts", checks("passing")],
+  thr_demo00000002: [231, "open", "ready_to_merge", checks("passing")],
+  thr_demo00000003: [229, "open", "checks_failed", checks("failing", 2)],
   thr_settled_0: [205, "merged", "merged", checks("passing")],
 };
 
@@ -92,11 +95,21 @@ const snoozes = new Map();
 const steps = new Map();
 const expanded = new Set();
 const coordinating = new Map();
+const merged = new Set();
+const levels = new Map();
 
 let model;
 
 export function restoreThreads() {
-  for (const kept of [changes, snoozes, steps, expanded, coordinating])
+  for (const kept of [
+    changes,
+    snoozes,
+    steps,
+    expanded,
+    coordinating,
+    merged,
+    levels,
+  ])
     kept.clear();
   for (const { id, snoozedFor } of others) {
     if (snoozedFor)
@@ -137,6 +150,7 @@ export function withThreads(bootstrap) {
   const known = project.threads.map((thread) => ({
     ...thread,
     archivedAt: null,
+    environmentId: thread.environmentId ?? `env_${thread.id}`,
     ...changes.get(thread.id),
   }));
   const more = [...live, ...children, ...coordinators, ...settled];
@@ -156,18 +170,108 @@ export function archivedThreads() {
     .sort((a, b) => b.archivedAt - a.archivedAt);
 }
 
-export function pullRequests({ keys }) {
+const titles = {
+  214: "Move billing plan by plan",
+  208: "Build with the new iOS SDK",
+  211: "Onboarding in three steps",
+  87: "Keep coupons in the cart",
+  231: "Wait for the cart before paying",
+  229: "Search in the background",
+  205: "Fix the footer links",
+};
+
+const threadOfEnvironment = (key) => key.replace("env_", "");
+
+function pullRequests({ keys }) {
   const rows = keys.map((key) => {
-    const pull = pulls[key.replace("env_", "")];
+    const id = threadOfEnvironment(key);
+    const pull = pulls[id];
     if (!pull) return [key, { outcome: "absent" }];
-    const [number, state, attention, checks] = pull;
+    const [number, opened, attention, checks] = pull;
+    const state = merged.has(id) ? "merged" : opened;
     const url = `https://github.com/example/demo/pull/${number}`;
-    const title = "A pull request";
-    const pullRequest = { number, title, url, state, attention, checks };
+    const pullRequest = {
+      number,
+      title: titles[number],
+      url,
+      state,
+      attention,
+      checks,
+      mergeability: {
+        state: attention === "ready_to_merge" ? "mergeable" : "blocked",
+      },
+    };
     return [key, { outcome: "available", pullRequest }];
   });
   return Object.fromEntries(rows);
 }
+
+export const pullRequestAnswers = {
+  pullRequests,
+  merge({ environmentId, method }) {
+    hear({ merge: environmentId, method });
+    merged.add(threadOfEnvironment(environmentId));
+    return { message: "Pull request merge started" };
+  },
+  refresh: () => ({ ok: true }),
+};
+
+export function gitStatus({ keys }) {
+  const allChanges = {
+    insertions: 340,
+    deletions: 82,
+    lineStatsComplete: true,
+    fileCount: 12,
+  };
+  return Object.fromEntries(
+    keys.map((key) => [
+      key,
+      { outcome: "available", workspace: { allChanges } },
+    ]),
+  );
+}
+
+export const notificationAnswers = {
+  "threadNotifications.keyed": ({ keys }) =>
+    Object.fromEntries(
+      keys.map((key) => [
+        key,
+        { own: levels.get(key) ?? "inherit", ancestorCap: null },
+      ]),
+    ),
+  "threadNotifications.set"({ threadId, level }) {
+    levels.set(threadId, level);
+    return { own: level, ancestorCap: null };
+  },
+};
+
+export function aboutThread(path) {
+  if (path === "/api/v1/hosts")
+    return [{ id: "host_studio", name: "Studio Mac", status: "connected" }];
+  if (!path.startsWith("/api/v1/environments/")) return null;
+  return {
+    hostId: "host_studio",
+    branchName: "dark-theme",
+    isWorktree: true,
+  };
+}
+
+export const leaveUnread = (id) =>
+  change(id, { lastReadAt: minutesAgo(1), latestAttentionAt: Date.now() });
+
+export const setAtWork = (id) =>
+  change(id, {
+    status: "active",
+    runtime: { displayStatus: "active", failure: null },
+    statusChangedAt: Date.now() - 42_000,
+  });
+
+export const setParent = (id, parentThreadId) => change(id, { parentThreadId });
+
+export const withChanges = (thread) => ({
+  ...thread,
+  ...changes.get(thread.id),
+});
 
 export const shelfSettings = {
   ok: true,
@@ -260,6 +364,13 @@ export const threadRoutes = {
     return [{ nonDeletedChildCount: count, unarchivedDescendantCount: count }];
   },
   "POST read": (id) => change(id, { lastReadAt: Date.now() }),
+  "POST stop": (id) => {
+    hear({ stop: id });
+    return change(id, {
+      status: "idle",
+      runtime: { displayStatus: "idle", failure: null },
+    });
+  },
   "POST unread": (id) => change(id, { lastReadAt: 0 }),
   "POST pin": (id) => change(id, { pinnedAt: Date.now(), pinSortKey: "a" }),
   "POST unpin": (id) => change(id, { pinnedAt: null, pinSortKey: null }),

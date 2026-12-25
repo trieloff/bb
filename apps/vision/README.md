@@ -26,14 +26,26 @@ who of them has the window's one web page.
   were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out.
-- **Details**: the button at the end of a thread's bar shows its project, pull
-  requests and related threads, and leads to the page's right panel.
 - **Conversations**: a thread's messages are the app's own, live as the agent
   works. Steps such as commands, edits and searches fold and open as in the web
-  app, in the same words. Long-press a message to copy it, take a part of its
-  text or share it. Pictures and files open in the system's viewer, links to
-  files in the page's right panel. Earlier messages load as you scroll up. "Messages as
-  a web page" in the thread's menu or the person's shows the page's instead.
+  app, in the same words. Pictures and files open in the system's viewer, links to
+  files in the page's right panel. Earlier messages load as you scroll up, and a
+  link to a message (`#msg=42`) leads right to it. What you send shows at once.
+  "Messages as a web page" in the thread's menu or the person's shows the
+  page's instead.
+- **New since**: a thread with something new opens where you left off, under a
+  line with the time. A coordinator's status line is below it; in other threads
+  the model on your device, if there is one, picks the sentence that matters most
+  from long news. No text leaves the device for that. What other threads wrote is folded into one
+  line, and opened, each message leads to its thread.
+- **Pages in messages**: what an agent shows with the inline-vis plugin, written
+  in the message or as a file, runs right there at its own height, and large in a
+  sheet. As in the web app it is kept apart: it gets neither cookies nor a way to
+  the app, and only a link you tap leads out of it.
+- **A message's menu**: long-press an answer to quote it, copy it, take a part of
+  its text, share it, ask about it in a side chat, or go on from there in a new
+  thread. Your own you can also edit and send again. Each is only there where the
+  server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. The page's box is still there underneath and keeps the
   draft, so mentions, commands, attachments, the model and voice input work as on
@@ -50,14 +62,21 @@ who of them has the window's one web page.
   Passwords. bb puts it into the file the agent named; the agent isn't shown it.
   What other plugins ask with a form of their own stays in the page.
 - **Queued messages**: messages waiting for the agent to finish are at the end of
-  the conversation, with a dashed outline. Touch one to send it now, edit it, send
-  it later, move it or delete it.
-- **Work under way**: the agent's to-do list, its workflows, what it runs in the
-  background and the threads it started are in a line above the message box. Touch
-  one for the details, to stop a command or to go to a thread.
-- **Thread context**: a thread's changes, pull requests, related threads and what
-  plugins add to them are in a card beside the messages, or open from the bar
-  where there's no room for one. As in the web app, phones don't have it.
+  the conversation, with a dashed outline, each with what it waits for. Touch one
+  to send it now, edit it, send it later or first, together with those above it,
+  or delete it.
+- **The running step** is at the end of the conversation: what the agent is at,
+  for how long, and a button to stop it. Below are its to-dos, workflows, commands
+  in the background and the threads it started. Touch that for the details, to
+  stop a command or to go to a thread.
+- **Details**: how long a coordinator's things take to close, open decisions, pull
+  requests in words, the threads a thread started, its changes, the pages and
+  pictures in it, its machine, model, memory and notifications. Merging asks
+  first. The terminal, files, a side chat, the diff and what plugins know of the
+  thread open from there in the page's right panel. On an iPhone the details are
+  a sheet; on an iPad lying down and on Apple Vision Pro a column beside the thread,
+  which stays open or closed as you left it; and over the thread on an upright
+  iPad.
 - **Project, machine, permissions and context**: what the page has in the line
   under its message box is under the app's. The ring tells how full the agent's
   context is, and opens to tell what of.
@@ -67,7 +86,7 @@ who of them has the window's one web page.
 - **Notices**: bb's short messages, such as "Thread link copied", come in from the
   top. Swipe one up to dismiss it. What bb says above its message box, such as
   that a thread is archived or which thread started it, is above the app's, with
-  its buttons.
+  its buttons. The app says there when the server can't be reached.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, which opens the thread's menu, and in its details the right panel. A
   header with more in it than a bar can show, as in a diff, stays the page's.
@@ -107,10 +126,12 @@ the server:
   below it on an upright iPad. An unread answer's isn't, as bb would take the
   thread for read. Once one is dealt with, the next takes its place. The inbox is also with the message box for a
   new thread: under it in a wide window, above it on an iPhone.
-- **A thread's card** shows with its page, in a line above the message box, and
-  opens from there. The button that clears it is in the bottom right corner. The
-  page then hides its own. The inbox leaves out the card of a thread you snoozed,
-  but the thread still shows it.
+- **What a thread waits for** is in a strip above its message box, with the
+  suggested answer on it. An answer can be taken back for five seconds in the same
+  place. The rest of the strip leads to all of the thread's questions. A snoozed
+  thread says there until when, and can be woken. The page hides its own card. The
+  inbox leaves out the card of a thread you snoozed, but the thread still shows
+  it.
 
 And with any server:
 
@@ -404,11 +425,9 @@ page when they don't recognise it. When the web app changes, look here first.
   height: it only makes the rows it has room for.
   `Sources/Composer/SuggestionList.swift` shows them, above the box or below it
   as the page would. One with fields or a dialog in it stays the page's.
-- `Resources/context.js` reads the "Thread context" card by
-  `data-thread-context-card`, row by row, and keeps its place beside the messages
-  free. `Sources/Shell/PageContext.swift` and `Sources/Views/ThreadContext.swift`
-  are the app's half. A section with something in it that isn't a row, such as a
-  plugin's own drawing, leaves the whole card to the page.
+- The page's "Thread context" card, `data-thread-context-card`, and its button don't
+  show: the app has the details of a thread in its own place. What plugins add to
+  the card is in the page's right panel, under Info.
 - `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,
   switches, choices, lists and buttons. `Sources/Shell/PageDialog.swift` and
   `Sources/Views/DialogViews.swift` are the app's half. A dialog with anything

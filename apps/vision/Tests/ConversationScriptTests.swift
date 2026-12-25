@@ -66,7 +66,7 @@ struct ConversationScriptTests {
     @Test func leavesTheSettledPageInPeace() async throws {
         let page = try await ScriptedPage(
             Self.page, scripts: "menus", "toolbar", "places", "conversation(true)", "composer",
-            "context", "dialogs", "notices", "home")
+            "dialogs", "notices", "home")
         _ = try await page.report(state) { $0 != nil }
         try await Task.sleep(for: .seconds(1))
         try await page.run(
@@ -102,12 +102,12 @@ struct ConversationScriptTests {
             document.querySelector("section").insertAdjacentHTML("beforeend",
               `<div data-scroll-overlay
                  style="position: fixed; inset: 0; pointer-events: none">
-                 <div data-thread-context-card style="position: absolute; right: 10px; top: 60px;
+                 <div data-thread-rail style="position: absolute; right: 10px; top: 60px;
                    width: 90px; height: 80px; pointer-events: auto">Changes</div></div>`)
             """)
         let state = try await page.report(self.state) { $0?.frame.width == 300 }
         #expect(state?.covers == [])
-        try await page.run("document.querySelector('[data-thread-context-card]').hidden = true")
+        try await page.run("document.querySelector('[data-thread-rail]').hidden = true")
         _ = try await page.report(self.state) { $0?.frame.width == 400 }
     }
 
@@ -150,6 +150,16 @@ struct ConversationScriptTests {
             """)
         _ = try await page.report(state) { $0 == nil }
         #expect(try await style(page, "#messages", "visibility") == "visible")
+    }
+
+    @Test func readsTheColoursOfTheTheme() async throws {
+        let page = try await ScriptedPage(
+            Self.page + "<style>:root { --background: #123456 }</style>",
+            scripts: "conversation(true)")
+        let json = try await page.run(
+            "window.result = __bbVisionConversation.look('[\"--background\"]')")
+        let look = try JSONDecoder().decode(PageLook.Look.self, from: Data(#require(json).utf8))
+        #expect(!look.isDark && look.tokens == ["--background": "#123456"])
     }
 
     @Test func opensThePagesOwnLink() async throws {

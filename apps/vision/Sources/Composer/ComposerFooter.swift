@@ -70,8 +70,8 @@ private struct ContextButton: View {
                     if UIDevice.current.userInterfaceIdiom == .phone {
                         shell.composer.requestFocus(false)
                     }
-                    shell.composer.workFrames[.context] = frame()
-                    shell.shownWork = .context
+                    shell.composer.contextFrame = frame()
+                    shell.showsContext = true
                 }
             } label: {
                 ZStack {

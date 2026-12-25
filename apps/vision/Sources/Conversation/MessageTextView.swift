@@ -57,6 +57,10 @@ private struct MessageBlock: View {
             MessageTable(table: table)
         case .picture(let source, let alt):
             ConversationPicture(source: source, label: alt)
+        case .page(let page):
+            AgentPageView(page: page).id(page)
+        case .unfinishedPage(let source):
+            UnfinishedPage(source: source)
         case .rule:
             Divider().padding(.vertical, 4)
         }
@@ -94,7 +98,7 @@ private struct InlineText: View {
 
     private func name(of link: MessageLink) -> String? {
         switch link {
-        case .thread(let id): model.board.thread(id)?.title
+        case .thread(let id, _): model.board.thread(id)?.title
         case .project(let id): model.board.projects.first { $0.id == id }?.name
         }
     }

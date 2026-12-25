@@ -13,12 +13,8 @@ struct ComposerArea: View {
             FloatingGroup {
                 VStack(spacing: 8) {
                     if TalkBar.isOn(shell) { TalkBar(shell: shell) }
-                    if let card = shell.card, card.isOpen, !isCrowded(state) {
-                        DecisionBar(card: card) {
-                            composer.requestFocus(false)
-                            shell.isShowingCard = true
-                        }
-                        .modifier(ThreadDecisionAnchor(shell: shell))
+                    if !isCrowded(state) {
+                        ThreadStrip(shell: shell).modifier(ThreadDecisionAnchor(shell: shell))
                     }
                     // With a place of their own, they're about to go there.
                     ForEach(shell.notices.state.frame == nil ? shell.notices.state.cards : []) {
@@ -28,7 +24,7 @@ struct ComposerArea: View {
                         }
                     }
                     if !isCrowded(state) {
-                        WorkBar(shell: shell, conversation: shell.conversation.current)
+                        WorkBar(shell: shell)
                     }
                     box(state)
                         .onGeometryChange(for: Double.self) {

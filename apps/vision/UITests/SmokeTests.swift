@@ -161,10 +161,17 @@ final class SmokeTests: XCTestCase {
         }
     }
 
+    var details: XCUIElement {
+        app.descendants(matching: .any)["thread-details"].firstMatch
+    }
+
+    /// Where there's room, they're open already.
     func openDetails() {
+        if details.exists { return }
         let button = app.buttons["details"].firstMatch
         expect(button, "The thread has no button for its details", within: 5)
         button.tap()
+        expect(details, "The details don't open", within: 5)
     }
 
     /// A row of the system's own menu, never one drawn by the page.

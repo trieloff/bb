@@ -13,6 +13,7 @@ import type {
   DisplayNotice,
   DisplayRow,
   DisplaySegment,
+  DisplaySender,
   DisplayTitle,
   RawAttachments,
 } from "./display.js";
@@ -114,14 +115,36 @@ export function systemTitle(
   return about() ?? titleOf(segment("System message"));
 }
 
+const REPORTS: ReadonlySet<TimelineUserConversationRow["systemMessageKind"]> =
+  new Set([
+    "child-needs-attention",
+    "child-completed",
+    "child-failed",
+    "child-interrupted",
+  ]);
+
+function reporterOf(
+  { systemMessageKind, systemMessageSubject }: TimelineUserConversationRow,
+  title: DisplayTitle,
+): DisplaySender | null {
+  if (!REPORTS.has(systemMessageKind)) return null;
+  if (systemMessageSubject?.kind !== "thread") return null;
+  return {
+    threadId: systemMessageSubject.threadId,
+    name: systemMessageSubject.threadName,
+    did: title.segments.at(-1)?.text ?? null,
+  };
+}
+
 function noticeOf(
   row: TimelineUserConversationRow,
-): { title: DisplayTitle; text: string } | null {
+): Pick<DisplayNotice, "title" | "text" | "from"> | null {
   if (row.initiator === "user") {
     const due = parseAutomationDueMessage(row.text);
     return due === null
       ? null
       : {
+          from: null,
           title: titleOf(segment("Automation")),
           text: row.text.slice(due.bodyOffset),
         };
@@ -130,13 +153,12 @@ function noticeOf(
     .slice(computeMutedPrefixLength(row.initiator, row.text))
     .trimStart();
   if (row.initiator === "system") {
-    return {
-      title: systemTitle(row.systemMessageKind, row.systemMessageSubject),
-      text,
-    };
+    const title = systemTitle(row.systemMessageKind, row.systemMessageSubject);
+    return { from: reporterOf(row, title), title, text };
   }
   if (row.senderThreadId === null) return null;
   return {
+    from: { threadId: row.senderThreadId, name: null, did: null },
     title: titleOf(
       segment("Message from"),
       segment("Agent", { isStrong: true, threadId: row.senderThreadId }),
@@ -159,13 +181,15 @@ export function displayMessage(
   row: TimelineConversationRow,
   options: { isLive: boolean; isOpen: boolean },
 ): DisplayRow {
-  const { id, startedAt } = row;
+  const { id, messageSeq, startedAt } = row;
   const attachments = displayAttachments(row.attachments);
   if (row.role === "assistant") {
     return {
       kind: "answer",
       id,
       startedAt,
+      messageSeq,
+      seqEnd: row.sourceSeqEnd,
       text: row.text,
       attachments,
       isLive: options.isLive,
@@ -177,6 +201,7 @@ export function displayMessage(
       kind: "notice",
       id,
       startedAt,
+      messageSeq,
       attachments,
       isOpen: options.isOpen,
       ...notice,
@@ -187,6 +212,7 @@ export function displayMessage(
     id,
     startedAt,
     seq: row.sourceSeqStart,
+    messageSeq,
     text: row.text,
     mentions: row.mentions.map(({ start, end, resource }) => ({
       start,
@@ -210,6 +236,8 @@ export function sentMessage(
     kind: "notice",
     id,
     startedAt,
+    messageSeq: null,
+    from: null,
     title: titleOf(
       segment("Sent to"),
       segment("Agent", { isStrong: true, threadId: sent.threadId }),

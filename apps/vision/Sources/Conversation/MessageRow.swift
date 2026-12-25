@@ -12,7 +12,8 @@ struct TimelineRowView: View {
         case .answer(let answer): AnswerRow(answer: answer, isLast: isLast)
         case .notice(let notice): NoticeRow(notice: notice)
         case .activity(let activity): ActivityRow(activity: activity)
-        case .divider: UnreadDivider()
+        case .mail(let mail): MailRow(mail: mail)
+        case .divider(_, let since): NewSince(since: since)
         }
     }
 }
@@ -21,7 +22,9 @@ extension TimelineRow {
     /// What the agent did stands close together, what's said apart.
     func gap(after previous: TimelineRow) -> Double {
         switch (previous, self) {
-        case (.activity, .activity), (.activity, .notice), (.notice, .activity), (.notice, .notice): 0
+        case (.activity, .activity), (.activity, .notice), (.notice, .activity), (.notice, .notice),
+            (.activity, .mail), (.mail, .activity), (.notice, .mail), (.mail, .notice), (.mail, .mail):
+            0
         case (.message, _), (_, .message), (.divider, _), (_, .divider): 20
         case (.answer, .answer): 14
         default: 8
@@ -45,7 +48,7 @@ private struct UserMessageRow: View {
                 .padding(.vertical, 11)
                 .background(.fill.tertiary, in: .rect(cornerRadius: 20))
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
-                .modifier(MessageMenu(text: message.text, date: message.startedAt))
+                .contextMenu { UserMessageMenuItems(message: message) }
             }
             if let label = message.label {
                 Text(label).font(.caption).foregroundStyle(.secondary)
@@ -59,6 +62,39 @@ private struct UserMessageRow: View {
     }
 }
 
+/// What the person just sent, before the server says that it has it.
+struct EchoRow: View {
+    @Environment(Conversation.self) private var conversation
+    let echo: Conversation.Echo
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 20)
+        VStack(alignment: .trailing, spacing: 6) {
+            Text(echo.text)
+                .lineLimit(12)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 11)
+                .background { if !waits { shape.fill(.fill.tertiary) } }
+                .overlay {
+                    if waits {
+                        shape.strokeBorder(
+                            .tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                    }
+                }
+            Text("Sending…").font(.subheadline).foregroundStyle(.secondary)
+        }
+        .opacity(0.7)
+        .padding(.leading, 48)
+        .padding(.top, 20)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("echo")
+    }
+
+    /// Whether it may have to wait for the agent.
+    private var waits: Bool { conversation.working != nil }
+}
+
 private struct AnswerRow: View {
     let answer: Answer
     let isLast: Bool
@@ -66,12 +102,15 @@ private struct AnswerRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             MessageTextView(text: answer.text)
+                .environment(\.isBeingWritten, answer.isLive)
+                .contentShape(.rect)
+                .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
             AttachmentsView(attachments: answer.attachments)
             if isLast, !answer.isLive {
                 HStack(spacing: 4) {
                     CopyButton(text: answer.text.source)
                     Menu {
-                        MessageMenuItems(text: answer.text, date: answer.startedAt)
+                        AnswerMenuItems(answer: answer)
                     } label: {
                         Label("Message actions", systemImage: "ellipsis")
                             .labelStyle(.iconOnly)
@@ -86,6 +125,18 @@ private struct AnswerRow: View {
                 .padding(.leading, -10)
             }
         }
+    }
+}
+
+/// Lifts only the start of an answer. All of it may be longer than the screen.
+private struct AnswerPreview: View {
+    let answer: Answer
+
+    var body: some View {
+        Text(answer.text.source)
+            .lineLimit(8)
+            .padding(16)
+            .frame(maxWidth: 420, alignment: .leading)
     }
 }
 
@@ -108,6 +159,13 @@ private struct NoticeRow: View {
                 VStack(alignment: .leading, spacing: 8) {
                     MessageTextView(text: notice.text, isQuiet: true)
                     AttachmentsView(attachments: notice.attachments)
+                    if let link {
+                        Button("Open the thread", systemImage: "arrow.up.forward") { openURL(link) }
+                            .font(.subheadline.weight(.medium))
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Shade.link)
+                            .frame(minHeight: 44)
+                    }
                 }
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) { Capsule().fill(.quaternary).frame(width: 2) }
@@ -116,6 +174,12 @@ private struct NoticeRow: View {
     }
 
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
+
+    private var link: URL? {
+        notice.from.flatMap { model.board.thread($0.threadId) }
+            .flatMap { MessageLink.thread($0.id).url }
+    }
 
     /// The server only gives the agent's id.
     private var named: TimelineTitle {
@@ -127,54 +191,6 @@ private struct NoticeRow: View {
         }
         return notice.title.with(segments)
     }
-}
-
-private struct UnreadDivider: View {
-    var body: some View {
-        HStack(spacing: 10) {
-            line
-            Text("New").font(.caption.weight(.semibold)).foregroundStyle(.tint)
-            line
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var line: some View { Rectangle().fill(.tint.opacity(0.4)).frame(height: 1) }
-}
-
-// MARK: - Menu
-
-/// What can be done with a message.
-struct MessageMenuItems: View {
-    @Environment(\.selectText) private var selectText
-    let text: MessageText
-    let date: Double
-
-    var body: some View {
-        Section(Date(milliseconds: date).formatted(date: .abbreviated, time: .shortened)) {
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text.source }
-            Button("Select text…", systemImage: "text.cursor") { selectText(text.source) }
-            ShareLink(item: text.source)
-        }
-    }
-}
-
-private struct MessageMenu: ViewModifier {
-    let text: MessageText
-    let date: Double
-
-    func body(content: Content) -> some View {
-        content.contextMenu { MessageMenuItems(text: text, date: date) }
-    }
-}
-
-struct SelectTextAction {
-    var action: ((String) -> Void)?
-    func callAsFunction(_ text: String) { action?(text) }
-}
-
-extension EnvironmentValues {
-    @Entry var selectText = SelectTextAction()
 }
 
 /// A message's source, to take only a part of it.
@@ -215,20 +231,20 @@ struct TextSelectionSheet: View {
 }
 
 /// Shows the beginning of something long, and the rest on demand.
-private struct Folded<Content: View>: View {
+struct Folded<Content: View>: View {
     @Environment(Conversation.self) private var conversation
+    /// How much of it shows.
+    var most = 320.0
     @ViewBuilder let content: Content
     @State private var height = 0.0
     @State private var isOpen = false
 
-    private static var most: Double { 320 }
-
     var body: some View {
-        let isLong = height > Self.most * 1.25
+        let isLong = height > most * 1.25
         VStack(alignment: .leading, spacing: 6) {
             content
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
-                .frame(maxHeight: isLong && !isOpen ? Self.most : nil, alignment: .top)
+                .frame(maxHeight: isLong && !isOpen ? most : nil, alignment: .top)
                 .clipped()
                 .mask {
                     if isLong, !isOpen {

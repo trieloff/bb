@@ -12,7 +12,7 @@ struct ThreadPane<Page: View>: View {
 
     var body: some View {
         layout(PageSpot(shell: shell, pane: .thread(tab, thread)))
-            .modifier(ThreadBar(shell: shell, thread: thread, isOnShow: isOnShow))
+            .modifier(ThreadBar(shell: shell, tab: tab, thread: thread, isOnShow: isOnShow))
     }
 
     private var isOnShow: Bool { places.holder == .thread(tab, thread) }
@@ -49,6 +49,7 @@ private struct ThreadBar: ViewModifier {
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
+    let tab: AppTab
     let thread: ThreadReference
     let isOnShow: Bool
 
@@ -74,7 +75,7 @@ private struct ThreadBar: ViewModifier {
                         }
                     }
                 }
-                ThreadControls(shell: shell)
+                ThreadControls(shell: shell, tab: tab)
             }
             .background { ReloadButton(shell: shell).hidden() }
             .modifier(TakesHeader(shell: shell, isOnShow: isOnShow))

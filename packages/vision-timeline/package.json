@@ -24,7 +24,8 @@
     "@bb/core-ui": "workspace:*",
     "@bb/domain": "workspace:*",
     "@bb/server-contract": "workspace:*",
-    "@bb/thread-view": "workspace:*"
+    "@bb/thread-view": "workspace:*",
+    "bb-plugin-inline-vis": "workspace:*"
   },
   "devDependencies": {
     "@bb/tsconfig": "workspace:*",

@@ -21,7 +21,7 @@ final class Pending {
     @ObservationIgnored private let session: ServerSession
     /// The queue as the server has it.
     @ObservationIgnored private var list = "[]"
-    @ObservationIgnored private var status = ""
+    private var status = ""
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private var lastRead = 0
 
@@ -41,6 +41,9 @@ final class Pending {
         guard ask != nil, let asks else { return false }
         return asks.contains { if case .secrets = $0 { true } else { false } }
     }
+
+    /// Whether the agent is at work, and could take a message in between.
+    var isRunning: Bool { status == "active" }
 
     func isBusy(_ ask: ThreadAsk) -> Bool { ask.isAnswered || chosen[ask.id] != nil }
 
@@ -76,7 +79,7 @@ final class Pending {
         // One that took longer has nothing to say any more.
         guard lists.turn > lastRead else { return false }
         lastRead = lists.turn
-        self.status = displayStatus
+        if self.status != displayStatus { self.status = displayStatus }
         list = lists.queue ?? "[]"
         let known = Set((self.queue ?? []).map(\.id))
         if self.asks != asks { self.asks = asks }
@@ -161,10 +164,6 @@ final class Pending {
         return (place > 0 ? ids[place - 1] : nil, place < ids.count ? ids[place] : nil)
     }
 
-    func canMove(_ message: QueuedMessage, by steps: Int) -> Bool {
-        Self.neighbours(of: message.id, in: (queue ?? []).map(\.id), movedBy: steps) != nil
-    }
-
     func move(_ message: QueuedMessage, by steps: Int) async {
         let ids = (queue ?? []).map(\.id)
         guard let place = Self.neighbours(of: message.id, in: ids, movedBy: steps) else { return }
@@ -173,6 +172,30 @@ final class Pending {
             Self.json([
                 "previousQueuedMessageId": place.previous.map { $0 as Any } ?? NSNull(),
                 "nextQueuedMessageId": place.next.map { $0 as Any } ?? NSNull(),
+            ]))
+    }
+
+    /// How many at the start of the queue go in one message.
+    private var grouped: Int {
+        guard let queue, !queue.isEmpty else { return 0 }
+        return min(queue.count, (queue.firstIndex { !$0.isWithNext } ?? queue.count - 1) + 1)
+    }
+
+    /// Whether it goes in one message with all before it.
+    func isTogether(upTo message: QueuedMessage) -> Bool {
+        queue?.firstIndex { $0.id == message.id }.map { $0 > 0 && $0 < grouped } ?? false
+    }
+
+    /// Has the queue up to it go in one message, or only up to the one before.
+    func group(upTo message: QueuedMessage, _ isTogether: Bool) async {
+        let ids = (queue ?? []).map(\.id)
+        guard let place = ids.firstIndex(of: message.id), place > 0 else { return }
+        let last = isTogether ? place : place - 1
+        await act(
+            "PATCH", "queued-messages/group-boundary",
+            Self.json([
+                "expectedGroupedPrefixQueuedMessageIds": Array(ids[...last]),
+                "groupBoundaryQueuedMessageId": ids[last],
             ]))
     }
 

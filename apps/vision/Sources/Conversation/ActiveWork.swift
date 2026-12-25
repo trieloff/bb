@@ -5,14 +5,8 @@ import Foundation
 struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
     enum Kind: String, Decodable, Sendable { case todos, workflow, agent, command, script, mixed }
 
-    /// Its place above the message box.
-    enum Section: String, Identifiable, Sendable {
+    enum Section: Sendable {
         case todos, workflows, background
-        /// The threads this one started, which the list of threads knows.
-        case children
-        /// Not work, but what the agent keeps in mind for it.
-        case context
-        var id: Self { self }
     }
 
     struct Item: Decodable, Equatable, Identifiable, Sendable {
@@ -27,10 +21,14 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
         var start: Date? { startedAt.map(Date.init(milliseconds:)) }
     }
 
+    struct Progress: Decodable, Equatable, Sendable { let done, total: Int }
+
     let kind: Kind
     let title: String
     /// The short of it, such as "3/7 complete".
     let label: String
+    /// How far a to-do list is.
+    var progress: Progress?
     let items: [Item]
 
     var id: Section {

@@ -151,13 +151,32 @@ extension ThreadAsk: Decodable {
 
 /// A message that is still to be sent, or something bb does by itself later.
 struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
+    enum Reason: String, Decodable, Sendable {
+        case busy, starting, time, machine, person, held, problem
+
+        var symbol: String {
+            switch self {
+            case .busy: "arrow.turn.down.right"
+            case .starting: "hourglass"
+            case .time: "clock"
+            case .machine: "desktopcomputer"
+            case .person: "questionmark.bubble"
+            case .held: "pause.circle"
+            case .problem: "exclamationmark.triangle.fill"
+            }
+        }
+    }
+
     let id: String
+    let reason: Reason
+    /// Whether it goes in one message with the one after it.
+    let isWithNext: Bool
     let updatedAt: Double
     let title: String
     /// What the person can edit; nil if there's nothing.
     let text: String?
     /// What it waits for, with `{time}` where `sendAt` goes.
-    private let wait: String?
+    private let wait: String
     private let sendAt: Double?
     let isBad: Bool
     /// Whether the person wrote it.
@@ -169,11 +188,8 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
 
     var date: Date? { sendAt.map { Date(milliseconds: $0) } }
 
-    func caption(now: Date = .now, calendar: Calendar = .current) -> String? {
-        guard let wait else { return nil }
+    func caption(now: Date = .now, calendar: Calendar = .current) -> String {
         guard let date else { return wait }
-        let isToday = calendar.isDate(date, inSameDayAs: now)
-        let time = date.formatted(date: isToday ? .omitted : .abbreviated, time: .shortened)
-        return wait.replacing("{time}", with: time)
+        return wait.replacing("{time}", with: date.wakeTime(from: now, calendar: calendar))
     }
 }

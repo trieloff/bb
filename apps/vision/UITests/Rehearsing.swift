@@ -24,6 +24,8 @@ struct Pending: Encodable {
     var asks: [String] = []
     var queue: [String] = []
     var work: [String] = []
+    /// What came since the person was there, by the names in stand-in-rows.mjs.
+    var rows: [String] = []
 }
 
 /// What a test begins with; see stand-in-rehearsal.mjs and `Rehearsal`.
@@ -131,6 +133,9 @@ extension SmokeTests {
         }
         app.launch()
         Self.isLaunched = true
+        // The system may bring back only a thread's own window of an earlier run.
+        let other = app.buttons["Show in the main window"].firstMatch
+        if !until(within: 5, { tabButton("Inbox").exists }), other.exists { other.tap() }
         expect(tabButton("Inbox"), "The app doesn't open the server it kept")
     }
 

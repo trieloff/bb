@@ -80,7 +80,7 @@ struct MessageTextTests {
             "See https://example.com/a_(b), then @thread:thr_abcdefghjk#msg=4 or `thr_abcdefghjk`.")
         #expect(
             links(text) == [
-                "https://example.com/a_(b)", "bb-mention://thread/thr_abcdefghjk",
+                "https://example.com/a_(b)", "bb-mention://thread/thr_abcdefghjk#msg=4",
                 "bb-mention://thread/thr_abcdefghjk",
             ])
         #expect(links(MessageText("`https://example.com` and my_thr_abcdefghjk")) == [])
@@ -90,6 +90,41 @@ struct MessageTextTests {
         let text = MessageText("Look:\n![The list](/tmp/my%20list.png)\nGood?")
         #expect(text.blocks.count == 3)
         #expect(text.blocks[1] == .picture("/tmp/my list.png", alt: "The list"))
+    }
+
+    @Test func findsThePagesAnAgentPutIn() {
+        let text = MessageText(
+            """
+            Before
+            ```inline-vis
+            <p>Hi</p>
+
+            <b>there</b>
+            ```
+            ::inline-vis{file="docs/a b.html" source=workspace height=300}
+            After
+            ````md
+            ```inline-vis
+            ::inline-vis{file=c.html}
+            ````
+            """)
+        #expect(text.blocks.count == 5)
+        #expect(text.blocks[1] == .page(.source("<p>Hi</p>\n\n<b>there</b>")))
+        #expect(text.blocks[2] == .page(.file("docs/a b.html", source: "workspace", height: 300)))
+        #expect(plain(text.blocks[3]) == "After")
+        guard case .code = text.blocks[4] else {
+            Issue.record("\(text.blocks[4])")
+            return
+        }
+    }
+
+    @Test func waitsForTheEndOfAPage() {
+        #expect(
+            MessageText("```inline-vis\n<p>Hi").blocks.last == .unfinishedPage("<p>Hi"))
+        #expect(MessageText("Look:\n::inline-vis{file=a").blocks.map(plain) == ["Look:"])
+        #expect(
+            MessageText("::inline-vis{file=a.html height=5}").blocks
+                == [.page(.file("a.html", source: nil, height: nil))])
     }
 
     @Test func namesWhatAPersonMentioned() {

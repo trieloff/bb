@@ -1,0 +1,131 @@
+import SwiftUI
+
+/// Rows that belong together, with what they are above them.
+struct DetailsGroup<Rows: View>: View {
+    var title: String?
+    var count: Int?
+    @ViewBuilder let rows: Rows
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let title {
+                HStack {
+                    Text(title)
+                    Spacer(minLength: 8)
+                    if let count { Text(count, format: .number).monospacedDigit() }
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Shade.softWords)
+                .padding(.horizontal, 14)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                Group(subviews: rows) { rows in
+                    ForEach(rows) { row in
+                        if row.id != rows.first?.id {
+                            Rectangle().fill(Shade.hairline).frame(height: 0.5).padding(.leading, 48)
+                        }
+                        row
+                    }
+                }
+            }
+            .background(Shade.paper, in: Self.shape)
+            .clipShape(Self.shape)
+        }
+    }
+
+    private static var shape: RoundedRectangle { .init(cornerRadius: 20, style: .continuous) }
+}
+
+/// A sign, a line or two of words, and what stands at the end.
+struct DetailsRow<Trailing: View>: View {
+    let symbol: String
+    var tint = Shade.softWords
+    let title: String
+    var detail: String?
+    /// What tapping it does; nil if it only says something.
+    var action: (() -> Void)?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 0) {
+            if let action {
+                Button(action: action) { words }
+                    .buttonStyle(.plain)
+                    .lightsUp(in: .rect(cornerRadius: 16))
+            } else {
+                words
+            }
+            trailing.padding(.trailing, 10)
+        }
+    }
+
+    private var words: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .foregroundStyle(tint)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).fontWeight(.medium).lineLimit(2)
+                if let detail {
+                    Text(detail).font(.subheadline).foregroundStyle(Shade.softWords).lineLimit(2)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 6)
+        }
+        .padding(.leading, 14)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+
+    #if os(visionOS)
+        private static var height: Double { 60 }
+    #else
+        private static var height: Double { 48 }
+    #endif
+}
+
+extension DetailsRow where Trailing == DetailsChevron {
+    /// One that leads somewhere.
+    init(
+        symbol: String, tint: Shade = .softWords, title: String, detail: String? = nil,
+        action: @escaping () -> Void
+    ) {
+        self.init(symbol: symbol, tint: tint, title: title, detail: detail, action: action) {
+            DetailsChevron()
+        }
+    }
+}
+
+struct DetailsChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.forward")
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.tertiary)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The rest of a long list.
+struct DetailsMore: View {
+    let count: Int
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button { withAnimation { isOpen.toggle() } } label: {
+            Text(isOpen ? "Fewer" : "\(count) more")
+                .fontWeight(.semibold)
+                .foregroundStyle(Shade.link)
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .lightsUp(in: .rect(cornerRadius: 16))
+    }
+}

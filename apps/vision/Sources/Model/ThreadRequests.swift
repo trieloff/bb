@@ -89,6 +89,9 @@ extension ThreadBoard {
     struct RequestFailure: Error, LocalizedError {
         let status: Int
         var detail: String?
+        /// Whether the server has no such thing; bb's demo server says so with a
+        /// status of its own.
+        var isMissing: Bool { status == 404 || status == 501 }
         var errorDescription: String? {
             switch status {
             case 401: "Sign in on the page first."

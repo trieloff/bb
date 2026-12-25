@@ -46,6 +46,7 @@ const SIMULATORS = {
     platform: IOS,
     differs: [
       "SmokeTests/testGoesBackToTheListFromAThread",
+      "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testListsDecisionsWhereANewThreadStarts",
       "SmokeTests/testOpensAThreadFromTheInbox",
       "SmokeTests/testOpensTheSettingsOfBB",
@@ -59,6 +60,7 @@ const SIMULATORS = {
     model: "iPad Pro 11-inch (M5)",
     platform: IOS,
     differs: [
+      "SmokeTests/testAsksBeforeItMerges",
       "SmokeTests/testChangesWhatTheAgentMayDo",
       "SmokeTests/testDecidesInAWideWindow",
       "SmokeTests/testDecidesInTheInbox",
@@ -66,6 +68,7 @@ const SIMULATORS = {
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testGoesOnToTheNextThread",
       "SmokeTests/testGoesToAThreadStartedFromThisOne",
+      "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
       "SmokeTests/testListsDecisionsWhereANewThreadStarts",
       "SmokeTests/testOpensAThreadFromTheInbox",

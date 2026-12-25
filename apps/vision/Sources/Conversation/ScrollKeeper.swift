@@ -17,6 +17,33 @@ final class ScrollKeeper {
 
     /// Says where what changed the size is.
     var takeGrowth: () -> Growth = { .atEnd }
+    /// The entry to keep at the top, whatever comes in around it, until the
+    /// person moves.
+    var takeAim: () -> Conversation.Aim? = { nil }
+    /// Where it is in the content, and which it was.
+    private var spot: (aim: Conversation.Aim, y: Double)?
+    /// The last one that's done with.
+    private var lastTurn = 0
+    /// How much shows of what's above it.
+    private static let margin = 12.0
+
+    private var held: Double? {
+        guard let spot, spot.aim == takeAim(), spot.aim.turn > lastTurn else { return nil }
+        return spot.y
+    }
+
+    func place(_ aim: Conversation.Aim, at y: Double) {
+        spot = (aim, y)
+        guard let scroll, held != nil else { return }
+        isGoingToEnd = false
+        keepEnd(of: scroll)
+    }
+
+    private func heldOffset(_ room: Room) -> Double? {
+        held.map { min(max(-room.top, $0 - room.top - Self.margin), room.end) }
+    }
+
+    private func letGo() { lastTurn = takeAim()?.turn ?? lastTurn }
     /// What decides where the end is.
     private struct Room: Equatable {
         let content, height, top, bottom: Double
@@ -45,6 +72,7 @@ final class ScrollKeeper {
 
     func goToEnd() {
         guard let scroll else { return }
+        letGo()
         isGoingToEnd = true
         scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: Room(scroll).end), animated: true)
     }
@@ -81,7 +109,12 @@ final class ScrollKeeper {
     }
 
     private func contentGrew(by growth: Double, in scroll: UIScrollView) {
-        switch takeGrowth() {
+        let place = takeGrowth()
+        // Opening something is a move as well.
+        if place == .inside { letGo() }
+        switch place {
+        case _ where held != nil:
+            keepEnd(of: scroll)
         case .atStart where !isAtEnd:
             move(scroll, to: scroll.bounds.minY + growth)
         case .inside:
@@ -95,7 +128,9 @@ final class ScrollKeeper {
 
     private func keepEnd(of scroll: UIScrollView) {
         // A finger on it decides where it goes.
-        if isAtEnd, !scroll.isTracking { move(scroll, to: Room(scroll).end) }
+        if let held = heldOffset(Room(scroll)) {
+            if !scroll.isTracking { move(scroll, to: held) }
+        } else if isAtEnd, !scroll.isTracking { move(scroll, to: Room(scroll).end) }
         if isGoingToEnd { goToEnd() }
         settle(scroll)
     }
@@ -115,6 +150,7 @@ final class ScrollKeeper {
     private func note(_ scroll: UIScrollView) {
         let room = Room(scroll)
         guard room == self.room || scroll.isTracking || scroll.isDecelerating else { return }
+        if let held = heldOffset(room), abs(scroll.bounds.minY - held) > 1 { letGo() }
         isAtEnd = scroll.bounds.minY >= room.end - Self.slack
         if isAtEnd || scroll.isTracking { isGoingToEnd = false }
     }

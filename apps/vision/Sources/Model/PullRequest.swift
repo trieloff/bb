@@ -10,6 +10,8 @@ struct PullRequest: Identifiable, Hashable, Sendable, Decodable {
         let pendingCount: Int
     }
 
+    struct Mergeability: Hashable, Sendable, Decodable { let state: String }
+
     struct Status: Hashable, Sendable {
         enum Tone: Sendable { case waiting, ready, problem }
         let label: String
@@ -22,6 +24,8 @@ struct PullRequest: Identifiable, Hashable, Sendable, Decodable {
     let state: State
     let attention: String
     let checks: Checks
+    /// Nil from a server that doesn't tell.
+    var mergeability: Mergeability?
 
     var id: URL { url }
 

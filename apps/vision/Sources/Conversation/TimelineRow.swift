@@ -5,23 +5,27 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
     case message(UserMessage)
     case answer(Answer)
     case notice(Notice)
+    /// Several from other threads, one after the other.
+    case mail(Mail)
     case activity(Activity)
-    case divider(id: String)
+    /// Where the person left off, and when.
+    case divider(id: String, since: Date)
 
     var id: String {
         switch self {
         case .message(let row): row.id
         case .answer(let row): row.id
         case .notice(let row): row.id
+        case .mail(let row): row.id
         case .activity(let row): row.id
-        case .divider(let id): id
+        case .divider(let id, _): id
         }
     }
 }
 
 extension TimelineRow: Decodable {
-    private enum Key: CodingKey { case kind, id }
-    private enum Kind: String, Decodable { case user, answer, notice, activity, divider }
+    private enum Key: CodingKey { case kind, id, startedAt }
+    private enum Kind: String, Decodable { case user, answer, notice, mail, activity, divider }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -30,8 +34,12 @@ extension TimelineRow: Decodable {
             case .user: .message(try UserMessage(from: decoder))
             case .answer: .answer(try Answer(from: decoder))
             case .notice: .notice(try Notice(from: decoder))
+            case .mail: .mail(try Mail(from: decoder))
             case .activity: .activity(try Activity(from: decoder))
-            case .divider: .divider(id: try values.decode(String.self, forKey: .id))
+            case .divider:
+                .divider(
+                    id: try values.decode(String.self, forKey: .id),
+                    since: Date(milliseconds: try values.decode(Double.self, forKey: .startedAt)))
             }
     }
 }
@@ -54,10 +62,15 @@ struct UserMessage: Equatable, Sendable {
     let id: String
     let startedAt: Double
     let text: MessageText
+    /// Its number in the thread, which links to it name.
+    let messageSeq: Int
+    /// What the person can edit, with files and threads as the server has them.
+    let raw: String
     let attachments: TimelineAttachments
     /// What became of it, such as being sent into a running turn.
     let label: String?
     let isPending: Bool
+    let isEditable: Bool
 }
 
 extension UserMessage: Decodable {
@@ -68,7 +81,7 @@ extension UserMessage: Decodable {
     }
 
     private enum Key: CodingKey {
-        case id, startedAt, text, mentions, attachments, label, isPending
+        case id, startedAt, text, mentions, attachments, label, isPending, isEditable, messageSeq
     }
 
     init(from decoder: any Decoder) throws {
@@ -78,10 +91,11 @@ extension UserMessage: Decodable {
         attachments = try values.decode(TimelineAttachments.self, forKey: .attachments)
         label = try values.decodeIfPresent(String.self, forKey: .label)
         isPending = try values.decode(Bool.self, forKey: .isPending)
+        messageSeq = try values.decode(Int.self, forKey: .messageSeq)
+        isEditable = try values.decode(Bool.self, forKey: .isEditable)
+        raw = try values.decode(String.self, forKey: .text)
         text = MessageText(
-            Self.naming(
-                try values.decode([Mention].self, forKey: .mentions),
-                in: try values.decode(String.self, forKey: .text)),
+            Self.naming(try values.decode([Mention].self, forKey: .mentions), in: raw),
             keepsBreaks: true)
     }
 
@@ -103,6 +117,9 @@ extension UserMessage: Decodable {
 struct Answer: Decodable, Equatable, Sendable {
     let id: String
     let startedAt: Double
+    let messageSeq: Int
+    /// Where in the thread it ends, for another one to start from there.
+    let seqEnd: Int
     let text: MessageText
     let attachments: TimelineAttachments
     /// Whether the agent is still writing it.
@@ -111,12 +128,34 @@ struct Answer: Decodable, Equatable, Sendable {
 
 /// A message from another agent, bb or an automation.
 struct Notice: Decodable, Equatable, Sendable {
+    struct Sender: Decodable, Equatable, Sendable {
+        let threadId: String
+        /// What it was called then; nil if only the list of threads knows.
+        let name: String?
+        /// What became of it, as "finished"; nil if it just wrote.
+        let did: String?
+    }
+
     let id: String
     let startedAt: Double
+    /// The thread it came from; nil for those of bb and of automations.
+    let from: Sender?
     let title: TimelineTitle
     let text: MessageText
     let attachments: TimelineAttachments
     let isOpen: Bool
+}
+
+/// Messages from other threads, folded into one line.
+struct Mail: Decodable, Equatable, Sendable {
+    let id: String
+    let startedAt: Double
+    let count: Int
+    /// The threads they came from, each once.
+    let senders: [String]
+    let isOpen: Bool
+    /// Empty while it's folded.
+    let messages: [Notice]
 }
 
 struct TimelineTitle: Decodable, Equatable, Sendable {

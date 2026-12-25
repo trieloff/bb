@@ -1,3 +1,5 @@
+import { rowsNamed } from "./stand-in-rows.mjs";
+
 const MINUTE = 60_000;
 
 const question = (id, prompt, options, rest = {}) => ({
@@ -186,6 +188,9 @@ const works = {
       }),
     ],
   },
+  running: {
+    activeThinking: { id: "thinking", text: "**Running checkout tests**" },
+  },
   command: {
     activeBackgroundCommands: [
       task("preview", { description: "Serve the preview", stoppable: true }),
@@ -254,16 +259,33 @@ function message(threadId, name) {
   };
 }
 
-export function setPending(threadId, { asks = [], queue = [], work = [] }) {
+export function setPending(
+  threadId,
+  { asks = [], queue = [], work = [], rows = [] },
+) {
   waiting.set(threadId, {
     asks: asks.map((name) => interaction(threadId, name)),
     queue: queue.map((name) => message(threadId, name)),
     work: Object.assign({}, ...work.map((name) => works[name])),
+    rows: rowsNamed(rows),
   });
   return ["interactions-changed", "queue-changed", "history-rewritten"];
 }
 
-export const workOf = (threadId) => waiting.get(threadId)?.work ?? null;
+export function timelineChange(threadId) {
+  const { work, rows } = waiting.get(threadId);
+  return (timeline) => {
+    const more = rows(threadId, timeline.maxSeq);
+    return {
+      ...timeline,
+      ...work,
+      maxSeq: timeline.maxSeq + more.length,
+      rows: [...timeline.rows, ...more],
+    };
+  };
+}
+
+export const hasRows = (threadId) => waiting.has(threadId);
 
 export const isPending = (threadId, path) =>
   waiting.has(threadId) &&
@@ -318,6 +340,15 @@ export function answerPending(method, threadId, path, body) {
     return { body: { ok: true }, changes: ["history-rewritten"] };
   }
   if (part !== "queued-messages" || !id) return null;
+  if (id === "group-boundary") {
+    heard.push(body);
+    const last = body.expectedGroupedPrefixQueuedMessageIds.length - 1;
+    thread.queue = thread.queue.map((entry, index) => ({
+      ...entry,
+      groupWithNext: index < last,
+    }));
+    return { body: thread.queue, changes: ["queue-changed"] };
+  }
   if (action === "edit-hold") return { body: { ok: true, leaseMs: MINUTE } };
   heard.push({ [method]: action ?? "", ...body });
   const queue = changeQueue(thread, id, action, method, body);

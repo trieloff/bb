@@ -25,6 +25,8 @@ struct ConversationLayer: View {
                 .padding(.leading, place.frame.minX)
             }
             .environment(conversation)
+            .environment(\.messageActions, actions(for: conversation))
+            .environment(shell.look)
             .dynamicTypeSize(typeSize.scaled(by: textScale))
             .quickLookPreview($file)
             .environment(\.openURL, OpenURLAction { open($0, in: conversation) })
@@ -55,16 +57,47 @@ struct ConversationLayer: View {
             : max(0, min(proxy.size.height, shell.composer.room - proxy.safeAreaInsets.top))
     }
 
+    /// Only what the page, its server and the agent can do.
+    private func actions(for conversation: Conversation) -> MessageActions {
+        var actions = MessageActions()
+        if let box = shell.composer.state, !box.isLocked {
+            actions.quote = { shell.composer.quote($0) }
+        }
+        if conversation.plugins.contains("side-chat") {
+            actions.sideChat = { answer in
+                Task {
+                    guard await !shell.act("Reply in side chat", on: answer.id) else { return }
+                    conversation.say("bb can’t open a side chat for this message.")
+                }
+            }
+        }
+        if conversation.canFork {
+            actions.fork = { answer in
+                Task {
+                    guard let fork = await conversation.fork(from: answer) else { return }
+                    shell.open(
+                        ThreadReference(
+                            profileID: shell.profile.id, threadID: fork.id, projectID: fork.projectID
+                        ).path)
+                }
+            }
+        }
+        if let page = shell.link {
+            actions.link = { URL(string: "\(page.absoluteString)#msg=\($0)") }
+        }
+        return actions
+    }
+
     private func open(_ url: URL, in conversation: Conversation) -> OpenURLAction.Result {
         if let link = MessageLink(url) {
             switch link {
-            case .thread(let id): shell.open(threadID: id)
+            case .thread(let id, let message): shell.open(threadID: id, message: message)
             case .project: break
             }
             return .handled
         }
         if let path = ServerAddress.pagePath(url, of: shell.profile.serverURL) {
-            shell.open(path)
+            shell.open(path, message: MessageLink.message(url.fragment()))
             return .handled
         }
         if let scheme = url.scheme, scheme != "file" { return .systemAction }
@@ -89,7 +122,7 @@ extension DynamicTypeSize {
 }
 
 struct ConversationView: View {
-    @Environment(\.selectText) private var selectText
+    @Environment(\.messageActions) private var actions
     let conversation: Conversation
     /// How much of the bottom something else lies over.
     let footer: Double
@@ -97,6 +130,15 @@ struct ConversationView: View {
     @State private var keeper = ScrollKeeper()
     @State private var isAtEnd = true
     @State private var selected: Selected?
+    @State private var edited: Edited?
+
+    /// Where the messages are, for the keeper.
+    nonisolated static let space = "messages"
+
+    private struct Edited: Identifiable {
+        let message: UserMessage
+        var id: String { message.id }
+    }
 
     private struct Selected: Identifiable {
         let id = UUID()
@@ -107,17 +149,17 @@ struct ConversationView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
-                TimelineRows(conversation: conversation)
-                if let working = conversation.working {
-                    WorkingView(working: working).padding(.top, 8)
-                }
+                TimelineRows(conversation: conversation, keeper: keeper)
+                RunningRow()
                 QueuedMessages()
+                if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(maxWidth: 760)
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
             .background { ScrollKeeperPlace(keeper: keeper) }
+            .coordinateSpace(.named(Self.space))
         }
         .contentMargins(.bottom, footer, for: .scrollContent)
         .contentMargins(.bottom, footer, for: .scrollIndicators)
@@ -138,6 +180,8 @@ struct ConversationView: View {
             if phase == .ready { onActivity() }
         }
         .onChange(of: conversation.sentCount) { keeper.goToEnd() }
+        .onChange(of: conversation.echo?.id) { _, id in if id != nil { keeper.goToEnd() } }
+        .overlay(alignment: .top) { Remark(conversation: conversation) }
         .overlay(alignment: .bottom) {
             if !isAtEnd {
                 EndButton(isRunning: conversation.working != nil, action: keeper.goToEnd)
@@ -150,17 +194,43 @@ struct ConversationView: View {
             if conversation.phase == .loading { ProgressView().padding(.bottom, footer) }
         }
         .environment(\.selectText, SelectTextAction { selected = Selected(text: $0) })
+        .environment(\.messageActions, ownActions)
         .sheet(item: $selected) { TextSelectionSheet(text: $0.text) }
+        .sheet(item: $edited) { edited in
+            MessageEditSheet(
+                title: "Edit message", original: edited.message.raw,
+                canBeEmpty: !edited.message.attachments.isEmpty,
+                note: "The agent goes on from here. What came after this message goes away.",
+                action: "Send"
+            ) { text in
+                do {
+                    try await conversation.edit(edited.message, text)
+                    return nil
+                } catch {
+                    return error.localizedDescription
+                }
+            }
+        }
         .task {
             keeper.takeGrowth = conversation.takeGrowth
+            let conversation = conversation
+            keeper.takeAim = { [weak conversation] in conversation?.aim }
             await conversation.follow()
         }
         .accessibilityIdentifier("conversation")
+    }
+
+    private var ownActions: MessageActions {
+        var actions = actions
+        if conversation.canEdit { actions.edit = { edited = Edited(message: $0) } }
+        return actions
     }
 }
 
 private struct TimelineRows: View {
     let conversation: Conversation
+    let keeper: ScrollKeeper
+    @AccessibilityFocusState private var focus: Conversation.Entry.ID?
 
     var body: some View {
         let entries = conversation.entries
@@ -169,8 +239,11 @@ private struct TimelineRows: View {
                 entry: entry,
                 isLast: isLast(entry, before: index + 1 < entries.count ? entries[index + 1] : nil)
             )
+            .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
+            .accessibilityFocused($focus, equals: entry.id)
             .padding(.top, index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0)
         }
+        .onChange(of: conversation.aim) { _, aim in focus = aim?.id }
     }
 
     /// Whether an answer ends what the agent had to say.
@@ -215,35 +288,61 @@ private struct OlderEntries: View {
     }
 }
 
-/// What the agent is at right now.
-private struct WorkingView: View {
-    @Environment(Conversation.self) private var conversation
-    let working: TimelineEngine.Working
-    @State private var isOpen = false
+/// Tells the keeper where the entry is that the person was led to, and shows
+/// which one it is if that's a message.
+private struct AimedAt: View {
+    let entry: Conversation.Entry
+    let conversation: Conversation
+    let keeper: ScrollKeeper
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Button {
-                conversation.willUnfold()
-                isOpen.toggle()
-            } label: {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(working.label).font(.subheadline).foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .modifier(Pulsing(isOn: true))
-                    Spacer(minLength: 0)
+        if let aim = conversation.aim, aim.id == entry.id {
+            Mark(isSeen: aim.isMessage)
+                .onGeometryChange(for: Double.self) {
+                    $0.frame(in: .named(ConversationView.space)).minY
+                } action: {
+                    keeper.place(aim, at: $0)
                 }
-                .frame(minHeight: 28)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .disabled(working.details == nil)
-            if isOpen, let details = working.details {
-                MessageTextView(text: MessageText(details), isQuiet: true).padding(.leading, 28)
+                .id(aim.turn)
+        }
+    }
+
+    private struct Mark: View {
+        let isSeen: Bool
+        @State private var isFading = false
+
+        var body: some View {
+            RoundedRectangle(cornerRadius: 16)
+                .fill(Shade.link.opacity(isSeen && !isFading ? 0.16 : 0))
+                .padding(-10)
+                .animation(.easeOut(duration: 0.8).delay(1.6), value: isFading)
+                .onAppear { isFading = true }
+        }
+    }
+}
+
+/// Says for a moment why what the person wanted didn't come about.
+private struct Remark: View {
+    let conversation: Conversation
+
+    var body: some View {
+        ZStack {
+            if let remark = conversation.remark {
+                Text(remark)
+                    .font(.subheadline)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 10)
+                    .floats(in: .capsule)
+                    .padding(12)
+                    .transition(.opacity)
+                    .task(id: remark) {
+                        AccessibilityNotification.Announcement(remark).post()
+                        guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+                        conversation.say(nil)
+                    }
             }
         }
-        .accessibilityIdentifier("working")
+        .animation(.easeOut(duration: 0.2), value: conversation.remark)
     }
 }
 

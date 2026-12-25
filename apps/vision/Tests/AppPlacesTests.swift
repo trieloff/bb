@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import BBVision
@@ -88,6 +89,34 @@ struct AppPlacesFrameTests {
         places.open(thread("a"))
         places.choose(.active)
         #expect(places.thread == thread("a") && places.showsList)
+    }
+
+    @Test func remembersWhetherTheDetailsAreBesideAThread() throws {
+        let name = "details-\(UUID().uuidString)"
+        let settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        let places = AppPlaces(tab: .active, settings: settings)
+        places.open(thread("a"))
+        // Over the thread they only show when asked for, and not for long.
+        #expect(!places.showsDetails)
+        places.showsDetails = true
+        places.leave()
+        #expect(!places.showsDetails)
+
+        places.hasRoomForDetails = true
+        #expect(places.showsDetails)
+        places.open(thread("a"))
+        places.showsDetails = false
+        places.hasRoomForDetails = false
+        places.showsDetails = true
+        places.hasRoomForDetails = true
+        #expect(!places.showsDetails)
+        let next = AppPlaces(tab: .active, settings: settings)
+        next.hasRoomForDetails = true
+        #expect(!next.showsDetails)
+        next.showsDetails = true
+        #expect(AppPlaces(settings: settings).hasRoomForDetails == false)
+        #expect(settings.bool(forKey: "showsDetails"))
     }
 
     @Test func comesBackAtTheSameServerOnly() {

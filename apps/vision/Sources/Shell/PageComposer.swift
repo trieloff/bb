@@ -40,8 +40,8 @@ final class PageComposer {
     var suggestionsHeight = 0.0
     /// Where in the window the line with the thread's card is.
     var cardFrame = CGRect.zero
-    /// The same for what tells of the thread's work.
-    var workFrames: [ActiveWork.Section: CGRect] = [:]
+    /// The same for what tells how full the agent's context is.
+    var contextFrame = CGRect.zero
 
     /// Calls a function of composer.js.
     @ObservationIgnored var page: ((_ function: String, _ arguments: [Any]) -> Void)?

@@ -1,0 +1,175 @@
+import SwiftUI
+
+/// A page an agent put in its message, live, at its own height.
+struct AgentPageView: View {
+    @Environment(Conversation.self) private var conversation
+    @Environment(PageLook.self) private var look: PageLook?
+    @Environment(\.colorScheme) private var colorScheme
+    let page: AgentPage
+    @State private var content: Conversation.PageContent?
+    @State private var dressed: Dressed?
+    @State private var height: Double?
+    @State private var isInView = false
+    /// Whether it runs. One long out of sight is let go.
+    @State private var isAlive = false
+    @State private var isLarge = false
+
+    private struct Dressed: Equatable {
+        let document, theme: String
+    }
+
+    private struct Need: Equatable {
+        let page: AgentPage
+        let isAlive, isDark: Bool
+        let look: PageLook.Look?
+    }
+
+    private static let patience = Duration.seconds(60)
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 0) {
+            switch content {
+            case .failure(let reason):
+                Label(reason, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            case .text(let text):
+                paper(text)
+                enlarge
+            case .page, nil:
+                frame
+                enlarge
+            }
+        }
+        .onScrollVisibilityChange(threshold: 0.01) { isInView = $0 }
+        .task(id: isInView) {
+            if isInView { return isAlive = true }
+            guard (try? await Task.sleep(for: Self.patience)) != nil else { return }
+            isAlive = false
+        }
+        .task(id: need) { await dress() }
+        .sheet(isPresented: $isLarge) {
+            LargePage(title: page.name, content: content, document: dressed?.document, theme: dressed?.theme)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("agent-page")
+    }
+
+    private var need: Need {
+        .init(page: page, isAlive: isAlive, isDark: colorScheme == .dark, look: look?.current)
+    }
+
+    private func dress() async {
+        guard isAlive else { return dressed = nil }
+        if content == nil { content = await conversation.content(of: page) }
+        await look?.refresh(conversation.pageTokens())
+        guard case .page(let html, let base) = content, !Task.isCancelled else { return }
+        let look = look?.current ?? .init(isDark: colorScheme == .dark)
+        guard let theme = await conversation.pageTheme(look.json) else { return }
+        // A page that runs only changes its colours.
+        var document = dressed?.document
+        if document == nil {
+            document = await conversation.pageDocument(html, base: base, look.json)
+        }
+        if let document, !Task.isCancelled { dressed = Dressed(document: document, theme: theme) }
+    }
+
+    private var frame: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return ZStack {
+            if let dressed {
+                AgentPageFrame(document: dressed.document, theme: dressed.theme) {
+                    height = $0
+                    PageHeights.remember($0, of: page)
+                }
+                .transition(.opacity)
+            } else {
+                shape.fill(.fill.quaternary)
+            }
+        }
+        .frame(height: PageHeights.height(of: page, reported: height))
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(.separator, lineWidth: 0.5) }
+    }
+
+    private func paper(_ text: MessageText) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(page.name, systemImage: "doc.text").font(.subheadline.weight(.semibold))
+            Folded(most: 240) { MessageTextView(text: text) }
+        }
+        .padding(16)
+        .background(.fill.quaternary, in: .rect(cornerRadius: 18, style: .continuous))
+    }
+
+    private var enlarge: some View {
+        Button { isLarge = true } label: {
+            Label("Open large", systemImage: "arrow.up.left.and.arrow.down.right")
+                .labelStyle(.iconOnly)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(minWidth: ButtonSize.side + 8, minHeight: ButtonSize.side)
+                .contentShape(.rect.inset(by: -4))
+                .lightsUp(in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .disabled(content == nil)
+        .accessibilityIdentifier("open-large")
+    }
+}
+
+/// The same in all the room there is.
+private struct LargePage: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let content: Conversation.PageContent?
+    let document, theme: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if case .text(let text) = content {
+                    ScrollView { MessageTextView(text: text).padding(20) }
+                } else if let document, let theme {
+                    AgentPageFrame(document: document, theme: theme)
+                        .ignoresSafeArea(edges: .bottom)
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
+        }
+        #if os(visionOS)
+            .frame(minWidth: 1000, minHeight: 760)
+        #else
+            .presentationSizing(.page)
+        #endif
+        .accessibilityIdentifier("large-page")
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether an agent is still writing what this shows.
+    @Entry var isBeingWritten = false
+}
+
+/// The place of a page whose end isn't there yet.
+struct UnfinishedPage: View {
+    @Environment(\.isBeingWritten) private var isBeingWritten
+    let source: String
+
+    var body: some View {
+        if isBeingWritten {
+            Label("Writing a page…", systemImage: "macwindow")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .modifier(Pulsing(isOn: true))
+        } else {
+            CodeBlock(language: "html", code: source)
+        }
+    }
+}

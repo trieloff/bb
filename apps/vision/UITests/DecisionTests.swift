@@ -157,9 +157,14 @@ extension SmokeTests {
         XCTAssertTrue(inbox.goes(), "The decisions stay")
     }
 
+    /// What the strip above the message box says, which opens the card.
+    private var strip: XCUIElement {
+        app.descendants(matching: .any)["thread-strip"].firstMatch.buttons.firstMatch
+    }
+
     func testDecidesOnTheThreadsCard() throws {
         try begin(in: .toggle)
-        let card = app.buttons["thread-decision"].firstMatch
+        let card = strip
         expect(card, "The thread doesn't show its card")
         card.tap()
         expect(button("Reply…"), "The card doesn't open", within: 5)
@@ -174,8 +179,8 @@ extension SmokeTests {
     /// Its coordinator counts the question all the same, and the tray shows it.
     func testShowsTheCardOfASnoozedThread() throws {
         try begin(in: .toggle, leavingItsCardOut: true)
-        expect(button("thread-decision"), "The thread doesn't show its card")
-        button("thread-decision").tap()
+        expect(strip, "The thread doesn't show its card")
+        strip.tap()
         expect(button("Teal"), "The card doesn't open", within: 5)
         button("Teal").tap()
         XCTAssertTrue(button("Pink").goes(), "The answer didn't count")
@@ -183,8 +188,8 @@ extension SmokeTests {
 
     func testHandsBackALooseEnd() throws {
         try begin(in: .toggle)
-        expect(button("thread-decision"), "The thread doesn't show its card")
-        button("thread-decision").tap()
+        expect(strip, "The thread doesn't show its card")
+        strip.tap()
         let card = app.collectionViews["decision-card"].firstMatch
         expect(card, "The card doesn't open", within: 5)
         let done = card.switches["Done: Tell the support team"].firstMatch

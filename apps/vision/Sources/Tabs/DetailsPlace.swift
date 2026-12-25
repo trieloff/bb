@@ -1,125 +1,76 @@
 import SwiftUI
 
-/// Where what there is to know about a thread shows: in a sheet where the
-/// thread has all of the display, and in a column beside it elsewhere. It goes
-/// around the thread's navigation stack, whose bar the system's column would
+/// Where what there is to know about a thread shows: in a column beside it where
+/// there's room for one, and otherwise over it, for as long as it's needed. It
+/// goes around the thread's navigation stack, whose bar the system's column would
 /// otherwise keep to itself.
 struct DetailsPlace: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
-    @State private var width = 0.0
+    @State private var size = CGSize.zero
 
     func body(content: Content) -> some View {
         Group {
             if places.isStacked {
-                content.sheet(isPresented: isPresented) {
-                    NavigationStack {
-                        details
-                            .navigationTitle("Details")
-                            .navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) {
-                                    Button("Close", systemImage: "xmark", role: .cancel) {
-                                        places.showsDetails = false
-                                    }
-                                }
-                            }
-                    }
-                    .presentationDetents([.medium, .large])
+                content.sheet(isPresented: isPresented(beside: false)) {
+                    DetailsPanel(shell: shell)
                 }
             } else {
+                let isBeside = isPresented(beside: true)
                 #if os(visionOS)
                     // The system has no inspector there.
                     HStack(spacing: 0) {
                         content
-                        if isPresented.wrappedValue {
+                        if isBeside.wrappedValue {
                             Divider()
-                            details.frame(width: 340).transition(.move(edge: .trailing))
+                            column.frame(width: 340).transition(.move(edge: .trailing))
                         }
                     }
-                    .animation(.default, value: isPresented.wrappedValue)
+                    .animation(.default, value: isBeside.wrappedValue)
                 #else
-                    content.inspector(isPresented: isPresented) {
-                        details.inspectorColumnWidth(min: 270, ideal: 320, max: 400)
+                    content.inspector(isPresented: isBeside) {
+                        column.inspectorColumnWidth(min: 270, ideal: 320, max: 400)
                     }
                 #endif
             }
         }
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .onChange(of: places.showsDetails) { _, isShown in
-            // The messages need room, too.
-            if isShown, isOnShow, !places.isStacked, width < 700 { places.showsList = false }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .onChange(of: hasRoom, initial: true) { _, hasRoom in
+            if let hasRoom { places.hasRoomForDetails = hasRoom }
         }
     }
 
-    @ViewBuilder
-    private var details: some View {
-        if let thread = places.threads[tab] { ThreadDetails(shell: shell, thread: thread) }
+    private var column: some View {
+        ScrollView { ThreadDetails(shell: shell).padding(16) }
     }
 
-    private var isOnShow: Bool { places.tab == tab && places.threads[tab] != nil }
+    private var isOnShow: Bool { places.isOnShow(in: tab) }
 
-    private var isPresented: Binding<Bool> {
-        Binding { places.showsDetails && isOnShow } set: { isShown in
-            if isOnShow { places.showsDetails = isShown }
+    /// The messages need some room, too, and on an upright iPad all there is. Nil
+    /// while another tab decides.
+    private var hasRoom: Bool? {
+        guard isOnShow, size != .zero else { return nil }
+        return !places.isStacked && size.width >= 780 && size.width > size.height
+    }
+
+    private func isPresented(beside isBeside: Bool) -> Binding<Bool> {
+        Binding {
+            places.showsDetails && isOnShow && places.hasRoomForDetails == isBeside
+        } set: { isShown in
+            if isOnShow, places.hasRoomForDetails == isBeside { places.showsDetails = isShown }
         }
     }
 }
 
-/// What there is to know about a thread, with what the board and the page's
-/// header have of it.
-struct ThreadDetails: View {
-    @Environment(AppModel.self) private var model
+/// The details over the thread.
+struct DetailsPanel: View {
     @Environment(AppPlaces.self) private var places
-    @Environment(\.openURL) private var openURL
     let shell: WebShell
-    let thread: ThreadReference
 
     var body: some View {
-        let summary = model.board.thread(thread.threadID)
-        List {
-            if let summary {
-                Section {
-                    LabeledContent("Project", value: summary.projectName)
-                    LabeledContent("Status", value: summary.state.label)
-                }
-                let pulls = model.board.pullRequests(of: summary)
-                if !pulls.isEmpty {
-                    Section("Pull requests") {
-                        ForEach(pulls) { pull in
-                            Button("Pull request #\(String(pull.number))") { openURL(pull.url) }
-                        }
-                    }
-                }
-                let others = related(to: summary)
-                if !others.isEmpty {
-                    Section("Related threads") {
-                        ForEach(others) { other in
-                            Button(other.title) { open(other) }
-                        }
-                    }
-                }
-            }
-            Section {
-                ForEach(shell.toolbar.header?.items ?? []) { HeaderButton(shell: shell, item: $0) }
-                if shell.toolbar.header?.panel != nil {
-                    PanelButton(shell: shell) { if places.isStacked { places.showsDetails = false } }
-                }
-            }
+        Panel(title: "Details", height: 640) {
+            ThreadDetails(shell: shell) { places.showsDetails = false }
         }
-        .accessibilityIdentifier("thread-details")
-    }
-
-    /// The one that started it, and those it started.
-    private func related(to thread: ThreadSummary) -> [ThreadSummary] {
-        model.board.threads.filter { $0.id == thread.parentID || $0.parentID == thread.id }
-    }
-
-    private func open(_ other: ThreadSummary) {
-        if places.isStacked { places.showsDetails = false }
-        places.follow(
-            ThreadReference(
-                profileID: thread.profileID, threadID: other.id, projectID: other.projectID))
     }
 }

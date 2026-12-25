@@ -80,7 +80,7 @@ extension SmokeTests {
         queued.firstMatch.tap()
         expect(menuItem("Edit…"), "The queued message has no menu", within: 5)
         chooseMenuItem("Edit…")
-        let editor = app.textViews["queued-text"].firstMatch
+        let editor = app.textViews["edited-text"].firstMatch
         expect(editor, "The message can't be edited", within: 5)
         editor.tap()
         app.typeText(" too")
@@ -97,24 +97,36 @@ extension SmokeTests {
         XCTAssertEqual(queued.count, 1)
     }
 
+    func testSendsWaitingMessagesTogether() throws {
+        try begin(in: .checkout, waitingWith: Pending(queue: ["next", "later"]))
+        let queued = app.buttons.matching(identifier: "Queued message")
+        expect(queued.element(boundBy: 1), "There's no queue")
+        queued.element(boundBy: 1).tap()
+        expect(menuItem("Send together with those above"), "It can't go with the other", within: 5)
+        chooseMenuItem("Send together with those above")
+        XCTAssertTrue(
+            until { (try? heard().contains("groupBoundaryQueuedMessageId")) == true },
+            "The server wasn't asked")
+    }
+
     func testLooksIntoTheWork() throws {
         try begin(in: .search, waitingWith: Pending(work: ["todos", "workflow", "command"]))
-        let todos = app.buttons["work-todos"].firstMatch
-        expect(todos, "The to-do list doesn't show up")
-        XCTAssertEqual(todos.value as? String, "1/4 complete")
-        todos.tap()
+        let work = app.buttons["work"].firstMatch
+        expect(work, "Nothing tells what goes on")
+        XCTAssertTrue(work.label.contains("To-do 1 of 4"), work.label)
+        work.tap()
         expect(app.staticTexts["Add the dark set"].firstMatch, "The to-do list doesn't open", within: 5)
         app.buttons["Close"].firstMatch.tap()
 
         // The line keeps up with the thread.
         try change(.search, to: Pending(work: ["command"]))
-        XCTAssertTrue(todos.goes(within: 10), "The to-do list stays")
-        let command = app.buttons["work-background"].firstMatch
-        command.tap()
+        XCTAssertTrue(
+            until(within: 10) { !work.label.contains("To-do") }, "The to-do list stays")
+        work.tap()
         let stop = app.buttons["Stop Serve the preview"].firstMatch
         expect(stop, "The command can't be stopped", within: 5)
         stop.tap()
-        XCTAssertTrue(command.goes(within: 10), "The command isn't gone")
+        XCTAssertTrue(work.goes(within: 10), "The command isn't gone")
         XCTAssertTrue(stop.goes(), "What tells of it stays")
         let heard = try heard()
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)

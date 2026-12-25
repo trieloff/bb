@@ -40,6 +40,7 @@ function installMenus() {
   var pointer = { x: 0, y: 0 };
   var pressed = null;
   var pending = null;
+  var wish = null;
   var logos = new Set();
 
   var post = function (message) {
@@ -441,7 +442,23 @@ function installMenus() {
     });
   };
 
+  var take = function (wrappers, menu) {
+    var wanted = wish;
+    wish = null;
+    var item = all(menu, ITEM).find(function (candidate) {
+      return candidate.textContent.trim() === wanted.label;
+    });
+    wanted.done(Boolean(item));
+    if (!item) return false;
+    wrappers.forEach(function (wrapper) {
+      wrapper.setAttribute(HIDDEN, "");
+    });
+    item.click();
+    return true;
+  };
+
   var show = function (wrappers, menu) {
+    if (wish && take(wrappers, menu)) return;
     var contents = read(menu);
     if (!contents) return;
     if (active) release(active);
@@ -589,6 +606,17 @@ function installMenus() {
   };
 
   window.__bbVisionMenus = {
+    pick: function (trigger, label) {
+      return new Promise(function (done) {
+        var wanted = { label: label, done: done };
+        wish = wanted;
+        window.__bbVisionToolbar.press(trigger);
+        setTimeout(function () {
+          if (wish === wanted) wish = null;
+          done(false);
+        }, 1500);
+      });
+    },
     choose: function (token, id) {
       var session = held(token);
       if (!session) return Promise.resolve(false);

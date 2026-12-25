@@ -10,6 +10,10 @@ function installToolbar() {
   var CONTEXT = '[aria-label="Thread context before sending"]';
   var CARD = '[role=group][aria-label="Open decisions"]';
   var PLUGIN = '[data-bb-plugin="decisions"]';
+  var DETAILS = "[data-scroll-overlay] [data-thread-context-card]";
+  var DETAILS_BUTTON =
+    ':is([aria-label="Thread context"], [aria-label="Pin thread context"],' +
+    ' [aria-label="Unpin thread context"])';
   var CRUMBS = 'nav[aria-label="Breadcrumb"]';
   var TAKEN = "data-bb-vision-bar";
   var PATIENCE = 3000;
@@ -196,7 +200,11 @@ function installToolbar() {
     header.isSimple = !others.length && !(actions && hasLooseContent(actions));
     header.items = Array.from(actions ? actions.querySelectorAll(CONTROL) : [])
       .filter(function (control) {
-        return isShown(control) && !control.matches(PANEL) && labelOf(control);
+        return (
+          isShown(control) &&
+          !control.matches(PANEL + ", " + DETAILS_BUTTON) &&
+          labelOf(control)
+        );
       })
       .map(readControl);
     return header;
@@ -320,6 +328,11 @@ function installToolbar() {
   var IDLE = HEADER + ":not(:has(input, textarea, [contenteditable=true]))";
   var style = document.createElement("style");
   style.textContent =
+    DETAILS +
+    GONE +
+    "[data-page-scroll-viewport]:has(+ " +
+    DETAILS +
+    ") > div { padding-inline-end: 0 !important; } " +
     taken("list", LIST) +
     HIDE +
     taken("card", CONTEXT + " " + CARD) +

@@ -18,12 +18,13 @@ import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
 import {
   answerPending,
+  hasRows,
   hear,
   heardAnswers,
   isPending,
   restorePending,
   setPending,
-  workOf,
+  timelineChange,
 } from "./stand-in-pending.mjs";
 import {
   awaitOrder,
@@ -32,13 +33,21 @@ import {
   startOver,
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
+import { previews } from "./stand-in-rows.mjs";
 import {
+  aboutThread,
   archivedThreads,
-  pullRequests,
+  gitStatus,
+  leaveUnread,
+  notificationAnswers,
+  pullRequestAnswers,
   restoreThreads,
+  setAtWork,
+  setParent,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
+  withChanges,
   withThreads,
 } from "./stand-in-threads.mjs";
 
@@ -89,7 +98,10 @@ const CONNECT_HOST = "localhost";
 const PAIRED_HOST = "bee.localhost";
 
 const pluginAnswers = {
-  "bb--github-pr-status": { pullRequests },
+  "bb--git": { status: gitStatus },
+  "bb--github-pr-status": pullRequestAnswers,
+  "inline-vis": previews,
+  "push-notifications": notificationAnswers,
   decisions: { ...decisionAnswers, ...shelfAnswers },
 };
 
@@ -219,7 +231,12 @@ function controlOf(request, response) {
     return async () => {
       const { pending, leftOut, ...order } = JSON.parse(await read(request));
       restoreAll();
-      for (const [id, names] of Object.entries(pending)) setPending(id, names);
+      for (const [id, names] of Object.entries(pending)) {
+        if (names.rows?.length > 0) leaveUnread(id);
+        if (names.work?.includes("running")) setAtWork(id);
+        if (names.work?.includes("child")) setParent(CHILD, id);
+        setPending(id, names);
+      }
       for (const id of leftOut) leaveCardOut(id);
       answer(response, { hasBegun: await startOver(order) });
     };
@@ -262,7 +279,7 @@ const server = http.createServer(async (request, response) => {
   }
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
-  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/(\w+)$/.exec(path);
+  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
   const call = rpc && pluginAnswers[rpc[1]]?.[rpc[2]];
   if (isApp && call) {
     const body = await read(request);
@@ -336,6 +353,11 @@ const server = http.createServer(async (request, response) => {
     answer(response, notesOf(thread[1]));
     return;
   }
+  const about = isApp && aboutThread(path);
+  if (about) {
+    answer(response, about);
+    return;
+  }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];
   if (isApp && thread && (route || request.method !== "GET")) {
     const id = thread[1];
@@ -355,21 +377,24 @@ const server = http.createServer(async (request, response) => {
     answer(response, { ok: true });
     return;
   }
-  const work = thread?.[2] === "timeline" ? workOf(thread[1]) : null;
-  if (work) {
+  if (thread?.[2] === "timeline" && hasRows(thread[1])) {
     const { searchParams } = new URL(request.url, "http://localhost");
     searchParams.delete("afterTag");
     request.url = `${path}?${searchParams}`;
-    forward(request, response, (timeline) => ({ ...timeline, ...work }));
+    forward(request, response, timelineChange(thread[1]));
     return;
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
-  if (isApp) forward(request, response, isList ? withThreads : null);
-  else {
-    const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
+  const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
+  if (isApp) {
+    const change = isList ? withThreads : withChanges;
+    forward(request, response, isAbout ? change : null);
+  } else {
     forward(request, response, isAbout ? withArchived : null);
   }
 });
+
+process.on("unhandledRejection", (error) => console.error(error));
 
 server.on("upgrade", (request, socket, head) => {
   const upstream = net.connect(upstreamPort, "127.0.0.1", () => {
