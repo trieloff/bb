@@ -9,6 +9,8 @@ struct TabFrame<Items: View, Front: View>: View {
     let tab: AppTab
     /// What's beside the list while no thread is open, if there is something.
     let front: Front?
+    /// What the system shows of the columns. Each tab has some of its own.
+    @State private var visibility = NavigationSplitViewVisibility.all
     /// The tab's list. It's told whether it's on the flat half of a folded
     /// iPhone Duo, where there's only room for the rows.
     @ViewBuilder let items: (_ isDesk: Bool) -> Items
@@ -48,13 +50,14 @@ struct TabFrame<Items: View, Front: View>: View {
     // MARK: - Side by side
 
     private var columns: some View {
-        NavigationSplitView(columnVisibility: visibility) {
+        NavigationSplitView(columnVisibility: $visibility) {
             items(false)
                 .modifier(ListBar(shell: shell, tab: tab))
                 #if os(visionOS)
                     .navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
                 #else
-                    .toolbar(removing: isDesk ? .sidebarToggle : nil)
+                    .toolbar(removing: isDesk || places.hasTabsInList ? .sidebarToggle : nil)
+                    .background { if places.hasTabsInList { SidebarToggleRemover() } }
                 #endif
         } detail: {
             NavigationStack(path: path(after: front == nil ? 1 : 0)) {
@@ -62,11 +65,12 @@ struct TabFrame<Items: View, Front: View>: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .onChange(of: places.showsList, initial: true) { visibility = wanted }
+        .onChange(of: visibility) { follow(visibility) }
         #if os(iOS)
-            // Up behind the tab bar of an iPad, or that's white over the list.
+            .toolbarVisibility(places.hasTabsInList ? .hidden : .automatic, for: .tabBar)
+            // Up behind a tab bar at the top, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)
-        #endif
-        #if os(iOS)
             .onFoldChange { next in withAnimation { fold = next } }
             .onChange(of: fold?.direction) { before, pose in arrange(for: pose, after: before) }
             // The system shows the column whenever an iPhone Duo opens, so it
@@ -130,11 +134,16 @@ struct TabFrame<Items: View, Front: View>: View {
         }
     #endif
 
-    private var visibility: Binding<NavigationSplitViewVisibility> {
-        Binding {
-            places.showsList ? .all : .detailOnly
-        } set: {
-            places.showsList = $0 != .detailOnly
+    private var wanted: NavigationSplitViewVisibility { places.showsList ? .all : .detailOnly }
+
+    /// Takes note that a swipe showed or hid the list. A tab that comes back only
+    /// tells how it was when it was left.
+    private func follow(_ next: NavigationSplitViewVisibility) {
+        guard (next != .detailOnly) != places.showsList else { return }
+        if places.tab == tab, .now - places.tabSince > .milliseconds(700) {
+            places.showsList = next != .detailOnly
+        } else {
+            visibility = wanted
         }
     }
 }
@@ -144,3 +153,30 @@ extension TabFrame where Front == EmptyView {
         self.init(shell: shell, tab: tab, front: nil, items: items)
     }
 }
+
+#if os(iOS)
+    /// SwiftUI now and then forgets to tell the system's split view that its button
+    /// goes. The button would then take the place of the tabs.
+    private struct SidebarToggleRemover: UIViewControllerRepresentable {
+        func makeUIViewController(context: Context) -> UIViewController { Remover() }
+
+        func updateUIViewController(_ remover: UIViewController, context: Context) {}
+
+        private final class Remover: UIViewController {
+            override func viewIsAppearing(_ animated: Bool) {
+                super.viewIsAppearing(animated)
+                remove()
+            }
+
+            override func viewDidAppear(_ animated: Bool) {
+                super.viewDidAppear(animated)
+                remove()
+            }
+
+            private func remove() {
+                guard let split = splitViewController else { return }
+                if split.displayModeButtonVisibility != .never { split.displayModeButtonVisibility = .never }
+            }
+        }
+    }
+#endif

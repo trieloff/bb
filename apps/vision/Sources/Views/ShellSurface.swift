@@ -87,6 +87,7 @@ struct ShellSurface: View {
         }
         .background { ThreadDecisionPlace(shell: shell) }
         .background { WorkPlace(shell: shell) }
+        .background { PillPlace(shell: shell) }
         .background { ChoicesPlace(shell: shell) }
         .background { SendLaterPlace(shell: shell) }
         .background { ChipPlace(notices: shell.notices) }

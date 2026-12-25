@@ -73,8 +73,9 @@ extension SmokeTests {
 
     func testChangesTheQueue() throws {
         try begin(in: .checkout, waitingWith: Pending(queue: ["next", "later"]))
+        openPill("queue")
         let queued = app.buttons.matching(identifier: "Queued message")
-        expect(conversation.staticTexts["Then check the contrast of the links"].firstMatch, "There's no queue")
+        expect(app.staticTexts["Then check the contrast of the links"].firstMatch, "There's no queue")
         XCTAssertEqual(queued.count, 2)
 
         queued.firstMatch.tap()
@@ -85,8 +86,8 @@ extension SmokeTests {
         editor.tap()
         app.typeText(" too")
         app.buttons["Save"].firstMatch.tap()
-        let edited = conversation.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", " too")
+        let edited = app.staticTexts.matching(
+            NSPredicate(format: "label ENDSWITH %@", " too")
         ).firstMatch
         expect(edited, "The edit isn't there")
 
@@ -95,10 +96,15 @@ extension SmokeTests {
         chooseMenuItem("Delete")
         XCTAssertTrue(edited.goes(), "It wasn't deleted")
         XCTAssertEqual(queued.count, 1)
+        queued.firstMatch.tap()
+        chooseMenuItem("Delete")
+        XCTAssertTrue(app.buttons["Close"].firstMatch.goes(), "The empty list stays")
+        XCTAssertTrue(pill("queue").goes(), "The pill stays without a message")
     }
 
     func testSendsWaitingMessagesTogether() throws {
         try begin(in: .checkout, waitingWith: Pending(queue: ["next", "later"]))
+        openPill("queue")
         let queued = app.buttons.matching(identifier: "Queued message")
         expect(queued.element(boundBy: 1), "There's no queue")
         queued.element(boundBy: 1).tap()
@@ -110,23 +116,29 @@ extension SmokeTests {
     }
 
     func testLooksIntoTheWork() throws {
-        try begin(in: .search, waitingWith: Pending(work: ["todos", "workflow", "command"]))
-        let work = app.buttons["work"].firstMatch
-        expect(work, "Nothing tells what goes on")
-        XCTAssertTrue(work.label.contains("To-do 1 of 4"), work.label)
-        work.tap()
+        try begin(
+            in: .search, waitingWith: Pending(work: ["todos", "workflow", "command", "agents"]))
+        let todos = app.buttons["work"].firstMatch
+        expect(todos, "Nothing tells how far the to-do list is")
+        XCTAssertTrue(todos.label.contains("To-do 1 of 4"), todos.label)
+        todos.tap()
         expect(app.staticTexts["Add the dark set"].firstMatch, "The to-do list doesn't open", within: 5)
         app.buttons["Close"].firstMatch.tap()
 
-        // The line keeps up with the thread.
+        XCTAssertTrue(pill("jobs").label.contains("2 jobs"), pill("jobs").label)
+        openPill("agents")
+        expect(app.staticTexts["Check the contrast"].firstMatch, "The agent isn't there", within: 5)
+        app.buttons["Close"].firstMatch.tap()
+
+        // The pills keep up with the thread.
         try change(.search, to: Pending(work: ["command"]))
-        XCTAssertTrue(
-            until(within: 10) { !work.label.contains("To-do") }, "The to-do list stays")
-        work.tap()
+        XCTAssertTrue(pill("agents").goes(within: 10), "The agent stays")
+        XCTAssertTrue(todos.goes(), "The to-do list stays")
+        openPill("jobs")
         let stop = app.buttons["Stop Serve the preview"].firstMatch
         expect(stop, "The command can't be stopped", within: 5)
         stop.tap()
-        XCTAssertTrue(work.goes(within: 10), "The command isn't gone")
+        XCTAssertTrue(pill("jobs").goes(within: 10), "The command isn't gone")
         XCTAssertTrue(stop.goes(), "What tells of it stays")
         let heard = try heard()
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
@@ -187,6 +199,9 @@ extension SmokeTests {
             app.typeText("Use the smaller index")
             let keyboard = app.keyboards.firstMatch
             expect(keyboard, "There's no keyboard", within: 5)
+            XCTAssertTrue(
+                until { conversation.frame.maxY <= keyboard.frame.minY + 1 },
+                "The messages go on behind the keyboard")
 
             app.buttons["model"].firstMatch.tap()
             expect(row("Permission mode"), "The panel doesn't open", within: 5)
@@ -211,6 +226,17 @@ extension SmokeTests {
             XCTAssertTrue(keyboard.exists, "It's gone after sending")
         }
     #endif
+
+    /// One of those above the message box.
+    private func pill(_ name: String) -> XCUIElement {
+        app.descendants(matching: .any)["pill-\(name)"].firstMatch
+    }
+
+    private func openPill(_ name: String) {
+        expect(pill(name), "There's no pill for it")
+        pill(name).tap()
+        expect(app.buttons["Close"].firstMatch, "It doesn't open", within: 5)
+    }
 
     private func row(_ start: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", start)).firstMatch

@@ -97,7 +97,7 @@ struct ThreadDecisionPopover: ViewModifier {
     private var isPresented: Binding<Bool> {
         Binding {
             shell.isShowingCard && shown?.subject.id == shell.thread?.threadID
-                && !shell.composer.cardFrame.isEmpty
+                && shell.composer.pillFrames[.decisions] != nil
         } set: {
             shell.isShowingCard = $0
         }

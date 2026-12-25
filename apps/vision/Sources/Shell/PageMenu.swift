@@ -287,8 +287,14 @@ final class PageMenuPresenter {
 
     private weak var webView: UIView?
     private let page: Page
-    private var current: Presentation?
+    private var current: Presentation? {
+        didSet {
+            if (current == nil) != (oldValue == nil) { onMenu?(current != nil) }
+        }
+    }
     private var opener: Opener?
+    /// Tells whether one of the system's menus shows.
+    var onMenu: ((Bool) -> Void)?
     /// Hands over what takes a list, and nil once the page is done with it.
     var onChoices: ((PageChoices?) -> Void)?
     private let logos = PageLogos()

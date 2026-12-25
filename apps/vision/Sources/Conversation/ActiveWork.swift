@@ -6,8 +6,12 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
     enum Kind: String, Decodable, Sendable { case todos, workflow, agent, command, script, mixed }
 
     enum Section: Sendable {
-        case todos, workflows, background
+        case todos, workflows, jobs, agents
     }
+
+    /// Where it's shown: a to-do list with what the agent is at, and the others
+    /// above the message box.
+    enum Part: Sendable { case todos, jobs, agents }
 
     struct Item: Decodable, Equatable, Identifiable, Sendable {
         let id: String
@@ -35,7 +39,16 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
         switch kind {
         case .todos: .todos
         case .workflow: .workflows
-        case .agent, .command, .script, .mixed: .background
+        case .command, .script, .mixed: .jobs
+        case .agent: .agents
+        }
+    }
+
+    var part: Part {
+        switch id {
+        case .todos: .todos
+        case .workflows, .jobs: .jobs
+        case .agents: .agents
         }
     }
 
@@ -49,6 +62,10 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
         case .mixed: "gearshape.2"
         }
     }
+}
+
+extension [ActiveWork] {
+    func part(_ part: ActiveWork.Part) -> [ActiveWork] { filter { $0.part == part } }
 }
 
 extension [ThreadSummary] {

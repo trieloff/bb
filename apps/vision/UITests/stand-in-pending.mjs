@@ -211,7 +211,24 @@ const works = {
       task("preview", { description: "Serve the preview", stoppable: true }),
     ],
   },
+  agents: {
+    activeBackgroundCommands: [
+      task("contrast", {
+        taskType: "local_agent",
+        description: "Check the contrast",
+        model: "demo",
+      }),
+    ],
+  },
 };
+
+function merged(parts) {
+  const all = {};
+  for (const [key, value] of parts.flatMap(Object.entries)) {
+    all[key] = Array.isArray(value) ? [...(all[key] ?? []), ...value] : value;
+  }
+  return all;
+}
 
 const waiting = new Map();
 const heard = [];
@@ -280,7 +297,7 @@ export function setPending(threadId, names) {
     isBusy,
     asks: asks.map((name) => interaction(threadId, name)),
     queue: queue.map((name) => message(threadId, name)),
-    work: Object.assign({}, ...work.map((name) => works[name])),
+    work: merged(work.map((name) => works[name])),
     rows: rowsNamed(rows),
   });
   return [

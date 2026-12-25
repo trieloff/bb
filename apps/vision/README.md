@@ -18,7 +18,9 @@ who of them has the window's one web page.
 - **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
   has the threads that work, have news or are pinned, Coordinators the
   coordinators with their threads, and Search all of them. Each tab remembers the
-  thread open in it. Choose a tab again to go back to its list.
+  thread open in it. Choose a tab again to go back to its list. On an iPad the tabs
+  are over the list, as they choose what's in it. Hide the list and they go with it;
+  the button that brings it back then counts what waits.
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
@@ -30,8 +32,8 @@ who of them has the window's one web page.
   threads, five at most. The last five searches stay on the device, out of its
   backups, until you clear them.
 - **Active** has your pinned threads on top, each with when an automation writes
-  to it next. Below is what works, with the step each thread is at, whom it works
-  for and since when, and then what's unread, with how the answer begins. "Read
+  to it next. Below is what's unread, with how the answer begins, and then what
+  works, with the step each thread is at, whom it works for and since when. "Read
   all" asks first above ten and can be taken back. A thread is read once you
   open it.
 - **Thread rows** say in words what a thread does, and have its pull request with
@@ -48,7 +50,7 @@ who of them has the window's one web page.
 - **A new thread** and bb's other pages open in a sheet, so you're back where you
   were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
-  taken back, and so does why an answer didn't go out.
+  taken back, and so does why an answer didn't go out. On an iPad it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
   works. Steps such as commands, edits and searches fold and open as in the web
   app, in the same words. Pictures and files open in the system's viewer, links to
@@ -77,10 +79,14 @@ who of them has the window's one web page.
   the text, each with a button that takes it out. With a real keyboard, Return
   sends, Shift-Return starts a line, Command-Return steers and bb's shortcuts
   work.
-- **How a message goes out**: while the agent works, a word on the send button says
-  whether it steers the agent, waits in the queue or goes out later. Touch the word
-  or hold the arrow to change it, for this one message. "Send later…" offers
-  tonight, tomorrow, Monday and any time, where bb's plugin for it is on.
+- **How a message goes out**: the arrow sends it the usual way. Hold it for the
+  others: while the agent works, a message can steer it or wait in the queue.
+  "Send later…" offers tonight, tomorrow, Monday and any time, where bb's plugin
+  for it is on.
+- **The keyboard** stays after sending, and comes back once a menu or panel opened
+  from the box is gone.
+- **Videos** and screen recordings larger than the 35 MB bb takes are made smaller
+  on the device.
 - **HEIC pictures** are converted to JPEG before they leave the device, as bb and
   most agents can't open them. They keep their size, but not where they were taken.
 - **What agents ask**: a question, a command or edit to approve or a plan to
@@ -90,14 +96,16 @@ who of them has the window's one web page.
   a sheet takes it in fields that hide what you enter and can fill it in from
   Passwords. bb puts it into the file the agent named; the agent isn't shown it.
   What other plugins ask with a form of their own stays in the page.
-- **Queued messages**: messages waiting for the agent to finish are at the end of
-  the conversation, with a dashed outline, each with what it waits for. Touch one
-  to send it now, edit it, send it later or first, together with those above it,
-  or delete it.
+- **Pills** above the message box, one each for what the thread waits for, its
+  background jobs, its queued messages and its sub-agents. They share the width
+  equally. With enough room each says what it's about, with less only how many
+  there are, and with the least it's a sign. Touch one for the details.
+- **Queued messages** are in the order they go, each with what it waits for. Touch
+  the dots to send one now, edit it, send it later or first, together with those
+  above it, or delete it. Swiping sends or deletes, and dragging changes the order.
+  While you write on an iPhone, theirs is the only pill.
 - **The running step** is at the end of the conversation: what the agent is at,
-  for how long, and a button to stop it. Below are its to-dos, workflows, commands
-  in the background and the threads it started. Touch that for the details, to
-  stop a command or to go to a thread.
+  for how long, how far its to-do list is, and a button to stop it.
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
   pictures in it, its machine, model, memory and notifications. Merging asks
@@ -162,9 +170,9 @@ the server:
   coordinator, and how many are at work. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
-- **What a thread waits for** is in a strip above its message box, with the
-  suggested answer on it. An answer can be taken back for five seconds in the same
-  place. The rest of the strip leads to all of the thread's questions: on an iPhone
+- **What a thread waits for** is in a pill above its message box, with the
+  suggested answer on it if there's room. An answer can be taken back for five
+  seconds in the same place. The rest of the pill leads to all of the thread's questions: on an iPhone
   in the Inbox, elsewhere it unfolds right there. A snoozed
   thread says there until when, and can be woken. The page hides its own card. The
   inbox leaves out the card of a thread you snoozed, but the thread still shows
@@ -436,11 +444,11 @@ page, stay the page's.
 `Sources/Conversation/Pending.swift` has what a thread waits with: what its
 agents ask and the messages queued. The package puts both into words too, in
 `src/requests.ts` and `src/queue.ts`, and `AskCard.swift` and
-`QueuedMessages.swift` show them. The page's own stay hidden meanwhile, except
+`QueuePanel.swift` show them. The page's own stay hidden meanwhile, except
 for a plugin's request, which only the page can show.
 
 The work under way comes with the messages, in words from `src/work.ts`, and
-`Sources/Composer/WorkBar.swift` shows it. `composer.js` hides the page's cards
+the pills in `Sources/Composer/ThreadStrip.swift` show it. `composer.js` hides the page's cards
 for it by their labels, but only while the app's message box is there.
 
 The line under the page's box works like the box itself: `composer.js` lays it over

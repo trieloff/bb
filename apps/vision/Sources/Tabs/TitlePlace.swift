@@ -29,7 +29,7 @@ enum Said: Equatable {
 /// The rest of a bar stays where it is.
 struct TitlePlace<Title: View>: View {
     @Environment(AppModel.self) private var model
-    /// Whether it's this title that makes way; beside a list the list's does.
+    /// Whether it's this title that makes way; beside a list it's told there.
     var says = true
     @ViewBuilder let title: Title
 
@@ -42,11 +42,12 @@ struct SaidLabel: View {
     @Environment(AppModel.self) private var model
     @State private var isExplaining = false
     let said: Said
+    var lines = 1
 
     var body: some View {
         switch said {
         case .done(let text, let isAnswer):
-            UndoLabel(text: text) {
+            UndoLabel(text: text, lines: lines) {
                 Task {
                     if isAnswer { await model.board.desk.undo() } else { await model.board.undo() }
                 }
@@ -58,7 +59,7 @@ struct SaidLabel: View {
                 Button { isExplaining = true } label: {
                     Label(reason, systemImage: "exclamationmark.triangle.fill")
                         .labelStyle(.titleAndIcon)
-                        .lineLimit(1)
+                        .lineLimit(lines)
                         .frame(minHeight: 44)
                         .contentShape(.rect)
                 }
@@ -107,7 +108,7 @@ struct SaysAloud: ViewModifier {
         content.modifier(SaidOverlay()).onChange(of: Said(model.board)) { _, said in
             switch said {
             case .done(let text, _):
-                AccessibilityNotification.Announcement("\(text). Undo is at the top.").post()
+                AccessibilityNotification.Announcement("\(text). It can be undone.").post()
             case .failed(let reason): AccessibilityNotification.Announcement(reason).post()
             case nil: break
             }

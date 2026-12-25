@@ -42,6 +42,8 @@ struct AppTabs: View {
             // An iPhone Duo keeps the cards, also when it's open.
             places.answersInThreads =
                 !places.isStacked && UIDevice.current.userInterfaceIdiom != .phone
+            places.hasTabsInList =
+                !places.isStacked && UIDevice.current.userInterfaceIdiom == .pad
         }
         // The badge counts whatever tab shows.
         .task { await model.board.watch() }

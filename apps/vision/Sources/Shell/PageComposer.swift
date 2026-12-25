@@ -58,8 +58,8 @@ final class PageComposer {
     var suggestionsHeight = 0.0
     /// Whether the device stands like a laptop, with the box on its flat half.
     var isFoldedAcross = false
-    /// Where in the window the line with the thread's card is.
-    var cardFrame = CGRect.zero
+    /// Where in the window the pills above the box are.
+    var pillFrames: [Pill: CGRect] = [:]
     /// The same for what tells how full the agent's context is.
     var contextFrame = CGRect.zero
 
@@ -399,7 +399,7 @@ final class PageComposer {
     }
 
     /// What opens from the box and needs the keyboard's room.
-    enum Panel { case choices, memory, times, files }
+    enum Panel { case choices, memory, times, files, pill, menu }
 
     /// Lets go of the keyboard for something the box opens. Whoever is writing
     /// gets it back once that's gone.
@@ -428,6 +428,10 @@ final class PageComposer {
             goOn()
         }
     }
+
+    /// Whether one of the page's menus is open over the box. The touch beside it
+    /// that closes it is no reason to stop writing.
+    var hasMenu: Bool { panels.contains(.menu) }
 
     private func goOn() {
         guard isInterrupted, !expectsPanel, panels.isEmpty, let state, !state.isAway,
@@ -488,6 +492,12 @@ final class PageComposer {
 
     private func send(_ mode: SendMode?) {
         page?("submit", [mode != nil && mode != usualMode])
+    }
+
+    /// Whether a message sent like that waits for its turn.
+    func queues(_ arguments: [Any]) -> Bool {
+        let isOtherWay = arguments.first as? Bool == true
+        return usualMode == (isOtherWay ? .steer : .queue)
     }
 
     /// Sends the message another way than the usual one.

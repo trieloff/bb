@@ -1,25 +1,38 @@
 import SwiftUI
 
 /// The title over a tab's list, or in its place what was done, for as long as it
-/// can be taken back.
+/// can be taken back. Where the list has the tabs, they're instead of the title.
 struct ListBar: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
+    @State private var width = 320.0
     let shell: WebShell
     let tab: AppTab
 
     func body(content: Content) -> some View {
         let said = barsRunDownSide ? nil : Said(model.board)
+        let hasTabs = places.hasTabsInList
         content
-            .navigationTitle(said == nil ? tab.title : "")
+            .navigationTitle(said == nil || hasTabs ? tab.title : "")
             #if os(iOS)
-                .toolbarTitleDisplayMode(.inlineLarge)
+                .toolbarTitleDisplayMode(hasTabs ? .inline : .inlineLarge)
             #endif
             .toolbar {
-                if let said {
+                if hasTabs {
+                    ToolbarItem(placement: .principal) { ListTabs(width: width) }
+                } else if let said {
                     ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }
                 }
             }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            .overlay(alignment: .bottom) {
+                if hasTabs, let said {
+                    SaidLabel(said: said, lines: 2).floatingGlass(in: .capsule).padding(12)
+                        .transition(.opacity)
+                }
+            }
+            .animation(.default, value: said)
     }
 }
 
@@ -45,6 +58,9 @@ struct ListControls: ViewModifier {
             #if os(visionOS)
                 RoomControls(shell: shell)
             #else
+                if places.hasTabsInList {
+                    ToolbarItem(placement: .topBarLeading) { ListToggle() }
+                }
                 ToolbarItem(placement: .topBarTrailing) { PersonMenu(shell: shell) }
                     .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)

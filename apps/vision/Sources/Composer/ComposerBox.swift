@@ -13,9 +13,7 @@ struct ComposerArea: View {
             FloatingGroup {
                 VStack(spacing: 8) {
                     if TalkBar.isOn(shell) { TalkBar(shell: shell) }
-                    if !isCrowded(state) {
-                        ThreadStrip(shell: shell).modifier(ThreadDecisionAnchor(shell: shell))
-                    }
+                    ThreadStrip(shell: shell, isCrowded: isCrowded(state))
                     // With a place of their own, they're about to go there.
                     ForEach(shell.notices.state.frame == nil ? shell.notices.state.cards : []) {
                         card in
@@ -62,7 +60,7 @@ struct ComposerArea: View {
 
     /// On a phone what is being written needs the room above the keyboard.
     private func isCrowded(_ state: PageComposer.State) -> Bool {
-        composer.isEditing && state.isCompact
+        composer.isEditing && state.isCompact && !shell.inbox.unfolds
     }
 }
 

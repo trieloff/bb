@@ -15,7 +15,8 @@ struct ConversationLayer: View {
                 let top = max(0, place.frame.minY - Self.inset(proxy))
                 ConversationView(
                     conversation: conversation, footer: Self.isOnTop ? 0 : place.footer,
-                    onActivity: shell.conversation.stir
+                    onActivity: shell.conversation.stir,
+                    keepsKeyboard: { shell.composer.hasMenu }
                 )
                 .id(ObjectIdentifier(conversation))
                 .frame(width: place.frame.width)
@@ -127,6 +128,8 @@ struct ConversationView: View {
     /// How much of the bottom something else lies over.
     let footer: Double
     var onActivity: () -> Void = {}
+    /// Whether a touch means something else than being done with writing.
+    var keepsKeyboard: () -> Bool = { false }
     @State private var keeper = ScrollKeeper()
     @State private var isAtEnd = true
     @State private var selected: Selected?
@@ -151,7 +154,6 @@ struct ConversationView: View {
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()
-                QueuedMessages()
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(maxWidth: PageConversation.measure)
@@ -163,7 +165,7 @@ struct ConversationView: View {
         }
         .contentMargins(.bottom, footer, for: .scrollContent)
         .contentMargins(.bottom, footer, for: .scrollIndicators)
-        .modifier(HandheldScrolling())
+        .modifier(HandheldScrolling(keepsKeyboard: keepsKeyboard))
         .mask { FadingEnd(footer: footer) }
         .onScrollGeometryChange(for: Bool.self) { geometry in
             geometry.visibleRect.maxY >= geometry.contentSize.height + geometry.contentInsets.bottom
@@ -356,6 +358,8 @@ private struct Remark: View {
 
 /// Lets the messages fade out under the bar, and put the keyboard away.
 private struct HandheldScrolling: ViewModifier {
+    let keepsKeyboard: () -> Bool
+
     func body(content: Content) -> some View {
         #if os(visionOS)
             content
@@ -365,6 +369,7 @@ private struct HandheldScrolling: ViewModifier {
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(
                     TapGesture().onEnded {
+                        guard !keepsKeyboard() else { return }
                         UIApplication.shared.sendAction(
                             #selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
                     })

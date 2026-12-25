@@ -128,7 +128,7 @@ struct TimelineEngineTests {
         let busy = Self.timeline(Self.rows, maxSeq: 4, todos: todos, commands: command)
         #expect(try await engine.receive(busy) == .applied)
         let work = try #require(try await engine.render().work)
-        #expect(work.map(\.id) == [.todos, .background])
+        #expect(work.map(\.id) == [.todos, .jobs])
         #expect(work.map(\.label) == ["1/2 complete", "1 command"])
         #expect(work[1].items.map(\.stopId) == ["item"])
         guard case .steps(let steps) = work[0].items[0].bodies.first else {

@@ -117,11 +117,15 @@ describe("describeWork", () => {
       label: "1 command",
       items: [{ detail: null, stopId: "item-c" }],
     });
-    const [mixed] = work({ activeBackgroundCommands: [task("c"), agent] });
+    const script = task("s", { taskType: "local_script" });
+    const [mixed, agents] = work({
+      activeBackgroundCommands: [agent, task("c"), script],
+    });
     expect(mixed).toMatchObject({ kind: "mixed", label: "2 tasks" });
-    expect(mixed?.items[1]).toMatchObject({
-      detail: "demo-model",
-      stopId: null,
+    expect(agents).toMatchObject({
+      kind: "agent",
+      label: "1 agent",
+      items: [{ detail: "demo-model", stopId: null }],
     });
   });
 

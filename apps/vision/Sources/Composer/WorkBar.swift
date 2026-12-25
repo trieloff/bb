@@ -58,6 +58,24 @@ struct WorkPlace: View {
 
 /// What a popover or sheet from around the message box looks like.
 struct Panel<Content: View>: View {
+    let title: String
+    let height: Double
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        PanelFrame(title: title, height: height) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(20)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+    }
+}
+
+/// The same for something that scrolls by itself.
+struct PanelFrame<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     /// How high the popover is.
@@ -66,19 +84,14 @@ struct Panel<Content: View>: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) { content }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(20)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }
+            content
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", systemImage: "xmark") { dismiss() }
+                    }
                 }
-            }
         }
         #if os(visionOS)
             .frame(width: 480, height: height + 140)

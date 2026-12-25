@@ -203,6 +203,14 @@ struct PageComposerTests {
         #expect(composer.focusRequest.count == 0)
     }
 
+    @Test func knowsWhichMessagesWait() throws {
+        #expect(!composer.queues([false]) && !composer.queues([true]), "Nothing runs")
+        composer.receive(try state(mode: "queue"))
+        #expect(composer.queues([false]) && !composer.queues([true]))
+        composer.receive(try state(mode: "steer"))
+        #expect(!composer.queues([false]) && composer.queues([true]))
+    }
+
     @Test func handsOverALongFileInPieces() throws {
         var pieces = Data()
         var file: [String] = []

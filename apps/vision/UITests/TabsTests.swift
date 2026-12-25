@@ -43,13 +43,40 @@ extension SmokeTests {
             let height = app.buttons["person"].firstMatch.frame.minY
             for tab in ["Active", "Coordinators", "Search"] {
                 choose(tab: tab)
-                expect(app.navigationBars[tab].firstMatch, "“\(tab)” doesn't open")
+                XCTAssertTrue(until { tabButton(tab).isSelected }, "“\(tab)” doesn't open")
                 XCTAssertTrue(
                     until {
                         let button = app.buttons.matching(identifier: "person")
                             .allElementsBoundByIndex.first(where: \.isHittable)
                         return button.map { abs($0.frame.minY - height) < 1 } ?? false
                     }, "The buttons of “\(tab)” aren't where the Inbox has them")
+            }
+        }
+
+        /// They're over the list, so they go and come with it.
+        func testHasTheTabsOverTheList() throws {
+            try XCTSkipIf(
+                UIDevice.current.userInterfaceIdiom != .pad, "A phone's tabs are at the bottom")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+            try begin(in: .toggle)
+            expect(threadActions, "The thread didn't open")
+            for tab in ["Inbox", "Active", "Coordinators", "Search"] {
+                XCTAssertLessThan(
+                    tabButton(tab).frame.maxX, threadActions.frame.minX, "“\(tab)” isn't over the list")
+            }
+            app.buttons["Hide Sidebar"].firstMatch.tap()
+            XCTAssertTrue(
+                until { !tabButton("Active").exists || !tabButton("Active").isHittable },
+                "The tabs stay without their list")
+            app.buttons["Show Sidebar"].firstMatch.tap()
+            // Every tab has columns of its own, which forgot about the list.
+            for tab in ["Inbox", "Active", "Coordinators", "Search"] {
+                XCTAssertTrue(until { tabButton(tab).isHittable }, "“\(tab)” didn't come back")
+                choose(tab: tab)
+                XCTAssertTrue(
+                    until { tabButton(tab).isSelected && tabButton(tab).isHittable },
+                    "“\(tab)” comes without its list")
             }
         }
     #endif

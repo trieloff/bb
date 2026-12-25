@@ -1,18 +1,17 @@
 import SwiftUI
 
-/// What the agent is at right now and for how long, what else goes on for it,
-/// and the way to end it.
+/// What the agent is at right now and for how long, how far its to-do list is, and
+/// the way to end it. What else goes on for it is above the message box.
 struct RunningRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(Conversation.self) private var conversation
-    @Environment(AppModel.self) private var model
     @State private var showsThoughts = false
     @State private var showsWork = false
     @State private var isStopping = false
 
     var body: some View {
-        let children = model.board.threads.atWork(for: conversation.threadID)
-        let outline = WorkOutline.words(conversation.work, children)
+        let outline = conversation.work.part(.todos).first?.progress
+            .map { "To-do \($0.done) of \($0.total)" }
         if conversation.working != nil || outline != nil {
             let layout = typeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -72,7 +71,9 @@ struct RunningRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("work")
-        .popover(isPresented: $showsWork) { WorkPanel().environment(conversation) }
+        .popover(isPresented: $showsWork) {
+            WorkPanel(part: .todos).environment(conversation)
+        }
     }
 
     private var stop: some View {
@@ -104,29 +105,5 @@ extension TimelineEngine.Working {
     var words: String {
         guard let label else { return "Working" }
         return label.trimmingCharacters(in: CharacterSet(charactersIn: "….").union(.whitespaces))
-    }
-}
-
-/// The short of what goes on for a thread besides its agent's own step.
-enum WorkOutline {
-    static func words(_ work: [ActiveWork], _ children: [ThreadSummary]) -> String? {
-        let parts = work.map(words) + [words(children)].compactMap(\.self)
-        return parts.isEmpty ? nil : parts.joined(separator: ", ")
-    }
-
-    private static func words(_ work: ActiveWork) -> String {
-        if let progress = work.progress { return "To-do \(progress.done) of \(progress.total)" }
-        return work.id == .background ? "\(work.label) in the background" : work.label
-    }
-
-    private static func words(_ children: [ThreadSummary]) -> String? {
-        let waiting = children.count { $0.state == .needsYou }
-        return switch (children.count, waiting) {
-        case (0, _): nil
-        case (_, 1): "1 worker waits"
-        case (_, 2...): "\(waiting) workers wait"
-        case (1, _): "1 worker at work"
-        default: "\(children.count) workers at work"
-        }
     }
 }

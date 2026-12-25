@@ -45,7 +45,14 @@ final class AppPlaces {
         case sheet
     }
 
-    var tab: AppTab { didSet { settle() } }
+    var tab: AppTab {
+        didSet {
+            if tab != oldValue { tabSince = .now }
+            settle()
+        }
+    }
+    /// When the person got to this tab.
+    @ObservationIgnored private(set) var tabSince = ContinuousClock.now
     /// The thread open in each tab; none while its list shows.
     var threads: [AppTab: ThreadReference] = [:] {
         didSet {
@@ -104,11 +111,13 @@ final class AppPlaces {
     private static let detailsKey = "showsDetails"
     /// Whether a list and its thread come one after the other.
     var isStacked = true { didSet { settle() } }
-    /// Where the bar over the thread or the card ends in the window. The tabs of
-    /// an iPad may be in a row above it, or in the same one.
+    /// Where the bar over the thread or the card ends in the window.
     var barEnd = 0.0
     /// Whether the list shows where it's beside the thread.
     var showsList = true
+    /// Whether the list beside a thread has the tabs over it, as they only choose
+    /// what's in the list.
+    var hasTabsInList = false
     /// Whether the Inbox has threads beside its list rather than cards, each with
     /// what it waits for above its message box.
     var answersInThreads = false

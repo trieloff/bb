@@ -190,8 +190,8 @@ final class Conversation {
             Thread.self, from: try await get("threads/\(threadID)"))
         let hasNew = await pending.show(
             lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
-        // What the person just wrote waits at the end.
-        if hasNew, phase == .ready { noticeOwn() }
+        // What the person just wrote waits above the message box.
+        if hasNew { echo = nil }
         let readAt = [leftAt, thread.lastReadAt].compactMap(\.self).min()
         leftAt = nil
         lastReadAt = thread.lastReadAt

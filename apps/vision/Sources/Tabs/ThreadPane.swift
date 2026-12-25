@@ -62,12 +62,13 @@ private struct ThreadBar: ViewModifier {
                 .toolbarBackgroundVisibility(
                     shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
                 // Below the messages there's the box to write in.
-                .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
+                .toolbarVisibility(
+                    places.isStacked || places.hasTabsInList ? .hidden : .automatic, for: .tabBar)
             #endif
             .toolbar {
                 if !barsRunDownSide {
                     ToolbarItem(placement: .principal) {
-                        TitlePlace(says: places.isStacked) {
+                        TitlePlace(says: places.isStacked || !places.showsList) {
                             ThreadTitle(shell: shell, thread: thread)
                                 #if os(iOS)
                                     .padding(.horizontal, 14)

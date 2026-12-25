@@ -1,45 +1,169 @@
 import SwiftUI
 
-/// What the thread wants from the person, in one line above the message box,
-/// with the suggested answer on it. What stands in the way of the thread, such
-/// as that it's snoozed, is said in the same place.
+/// What goes on around a thread, above its message box: what it wants from the
+/// person, with the suggested answer on it, what runs in the background, the
+/// messages that wait and the agents that work for it. What stands in the way of
+/// the thread, such as that it's snoozed, is said in the same place.
 struct ThreadStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
+    /// Whether what is being written needs the room. Only the messages that wait
+    /// show then, as the one just sent may be among them.
+    var isCrowded = false
     /// What waited for an answer here, to know which one to take back.
     @State private var known: Set<Attention.Entry.ID> = []
 
     private var board: ThreadBoard { shell.model.board }
     private var focus: InboxFocus { shell.inbox }
 
+    /// What the place for decisions has.
+    private enum Decision {
+        case undo(AttentionDesk.Undoable)
+        case entry(Attention.Entry, count: Int)
+        /// One the Inbox leaves out, as while its thread is snoozed.
+        case card(DecisionInbox.Card)
+    }
+
+    private enum Obstacle {
+        case cutOff
+        case asleep(ThreadSummary, until: Date)
+    }
+
     var body: some View {
         let entries = entries
-        Group {
-            if let entry = unfolded(of: entries) {
-                VStack(spacing: 8) {
-                    if let undoable {
-                        undo(undoable)
-                    } else if shell.conversation.current?.isCutOff == true {
-                        cutOff
-                    }
+        let unfolded = isCrowded ? nil : unfolded(of: entries)
+        let obstacle = isCrowded ? nil : obstacle(before: entries)
+        let decision = isCrowded || unfolded != nil && undoable == nil ? nil : decision(entries)
+        let pills = pills(decision)
+        if unfolded != nil || obstacle != nil || !pills.isEmpty {
+            VStack(spacing: 8) {
+                switch obstacle {
+                case .cutOff: cutOff
+                case .asleep(let thread, let until): asleep(thread, until: until)
+                case nil: EmptyView()
+                }
+                if let unfolded {
                     // Nothing of the window's environment gets here.
-                    InboxPanel(shell: shell, entries: entries, entry: entry)
-                        .id(entry.id)
+                    InboxPanel(shell: shell, entries: entries, entry: unfolded)
+                        .id(unfolded.id)
                         .environment(shell.model)
                 }
-            } else if let undoable {
-                undo(undoable)
-            } else if shell.conversation.current?.isCutOff == true {
-                cutOff
-            } else if let entry = entries.first {
-                open(entry, count: entries.count)
-            } else if let (thread, until) = snoozed {
-                asleep(thread, until: until)
-            } else if let card = shell.card, card.isOpen {
-                leftOut(card)
+                if !pills.isEmpty {
+                    PillRow(shell: shell, pills: pills) {
+                        switch decision {
+                        case .undo(let undoable): undo(undoable)
+                        case .entry(let entry, let count): open(entry, count: count)
+                        case .card(let card): leftOut(card)
+                        case nil: EmptyView()
+                        }
+                    }
+                }
             }
+            .onChange(of: entries.map(\.id), initial: true) { _, ids in known.formUnion(ids) }
         }
-        .onChange(of: entries.map(\.id), initial: true) { _, ids in known.formUnion(ids) }
+    }
+
+    // MARK: - What there is
+
+    private func obstacle(before entries: [Attention.Entry]) -> Obstacle? {
+        if shell.conversation.current?.isCutOff == true { return .cutOff }
+        guard undoable == nil, entries.isEmpty, let (thread, until) = snoozed else { return nil }
+        return .asleep(thread, until: until)
+    }
+
+    private func decision(_ entries: [Attention.Entry]) -> Decision? {
+        if let undoable { return .undo(undoable) }
+        if shell.conversation.current?.isCutOff == true { return nil }
+        if let entry = entries.first { return .entry(entry, count: entries.count) }
+        if snoozed == nil, let card = shell.card, card.isOpen { return .card(card) }
+        return nil
+    }
+
+    private typealias Item = (pill: Pill, words: PillWords, action: () -> Void)
+
+    private func pills(_ decision: Decision?) -> [Item] {
+        let queue = queue.map { ($0, action(.queue)) }
+        if isCrowded { return queue.map { [(.queue, $0.0, $0.1)] } ?? [] }
+        var pills: [Item] = []
+        switch decision {
+        case .undo(let undoable):
+            let words = PillWords(
+                symbol: "arrow.uturn.backward", title: undoable.text, words: "Undo")
+            pills.append((.decisions, words, { Task { await board.desk.undo() } }))
+        case .entry(let entry, let count):
+            let hasFailed = board.desk.failure?.entryID == entry.id
+            let words = PillWords(
+                symbol: entry.kind.symbol, shade: hasFailed ? .alarming : entry.kind.shade,
+                title: entry.short ?? entry.text, words: hasFailed ? "Not sent" : "\(count) open",
+                count: count)
+            pills.append((.decisions, words, { show(entry) }))
+        case .card(let card):
+            let kind = Attention.Entry.Kind.question
+            let count = card.items.count { $0.state == .open }
+            let words = PillWords(
+                symbol: kind.symbol, shade: kind.shade, title: card.summary,
+                words: "\(count) open", count: count)
+            pills.append((.decisions, words, showCard))
+        case nil: break
+        }
+        if let jobs { pills.append((.jobs, jobs, action(.jobs))) }
+        if let queue { pills.append((.queue, queue.0, queue.1)) }
+        if let agents { pills.append((.agents, agents, action(.agents))) }
+        return pills
+    }
+
+    private func action(_ pill: Pill) -> () -> Void {
+        {
+            shell.composer.interrupt()
+            shell.openPill = pill
+        }
+    }
+
+    /// What the agent has going, once the app shows the thread itself. Until then
+    /// the page tells of it.
+    private var work: [ActiveWork] {
+        guard let conversation = shell.conversation.current, conversation.phase == .ready else {
+            return []
+        }
+        return conversation.work
+    }
+
+    private var jobs: PillWords? {
+        let jobs = work.part(.jobs)
+        let items = jobs.flatMap(\.items)
+        guard let first = items.first else { return nil }
+        return PillWords(
+            symbol: "gearshape.2", title: first.title ?? jobs[0].title,
+            words: items.count == 1 ? "1 job" : "\(items.count) jobs", count: items.count)
+    }
+
+    private var queue: PillWords? {
+        guard let queue = shell.conversation.current?.pending.queue, let first = queue.first else {
+            return nil
+        }
+        let bad = queue.filter(\.isBad)
+        let shown = bad.first ?? first
+        return PillWords(
+            symbol: "text.append", shade: bad.isEmpty ? .softWords : .alarming,
+            title: shown.text ?? shown.title,
+            words: bad.isEmpty ? "\(queue.count) queued" : "\(bad.count) not sent",
+            count: bad.isEmpty ? queue.count : bad.count)
+    }
+
+    private var agents: PillWords? {
+        guard let conversation = shell.conversation.current, conversation.phase == .ready else {
+            return nil
+        }
+        let threads = board.threads.atWork(for: conversation.threadID)
+        let others = work.part(.agents).flatMap(\.items)
+        let count = threads.count + others.count
+        guard count > 0 else { return nil }
+        return PillWords(
+            symbol: "person.2",
+            shade: threads.contains { $0.state == .needsYou }
+                ? Attention.Entry.Kind.question.shade : .softWords,
+            title: threads.first?.title ?? others.first?.title ?? "Sub-agent",
+            words: count == 1 ? "1 agent" : "\(count) agents", count: count)
     }
 
     /// The answer to take back, unless the list beside it says so.
@@ -57,6 +181,15 @@ struct ThreadStrip: View {
             focus.unfolded?.threadID == thread.threadID
         else { return nil }
         return focus.front(of: entries)
+    }
+
+    private func show(_ entry: Attention.Entry) {
+        if focus.unfolds { unfold(entry) } else { shell.show(entry) }
+    }
+
+    private func showCard() {
+        shell.composer.requestFocus(false)
+        shell.isShowingCard = true
     }
 
     private func unfold(_ entry: Attention.Entry) {
@@ -83,7 +216,7 @@ struct ThreadStrip: View {
 
     private func open(_ entry: Attention.Entry, count: Int) -> some View {
         StripLine(symbol: entry.kind.symbol, shade: entry.kind.shade, spoken: entry.kind.spoken) {
-            if focus.unfolds { unfold(entry) } else { shell.show(entry) }
+            show(entry)
         } words: {
             Text(entry.short ?? entry.text).fontWeight(.semibold)
             HStack(spacing: 4) {
@@ -165,8 +298,7 @@ struct ThreadStrip: View {
     private func leftOut(_ card: DecisionInbox.Card) -> some View {
         let kind = Attention.Entry.Kind.question
         return StripLine(symbol: kind.symbol, shade: kind.shade, spoken: kind.spoken) {
-            shell.composer.requestFocus(false)
-            shell.isShowingCard = true
+            showCard()
         } words: {
             Text(card.summary).fontWeight(.semibold)
             Text(card.outline).font(.subheadline).foregroundStyle(Shade.softWords)
@@ -317,19 +449,6 @@ struct StripLine<Words: View, Trailing: View>: View {
     #endif
 }
 
-/// Tells where the line is, for the card to open from it.
-struct ThreadDecisionAnchor: ViewModifier {
-    let shell: WebShell
-
-    func body(content: Content) -> some View {
-        content.onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .global)
-        } action: {
-            shell.composer.cardFrame = $0
-        }
-    }
-}
-
 /// Lies behind the page, and opens the card where the line above the message
 /// box is, which has no view controller of its own to open one from.
 struct ThreadDecisionPlace: View {
@@ -338,7 +457,7 @@ struct ThreadDecisionPlace: View {
     var body: some View {
         GeometryReader { proxy in
             let place = proxy.frame(in: .global)
-            let line = shell.composer.cardFrame.offsetBy(dx: -place.minX, dy: -place.minY)
+            let line = (shell.composer.pillFrames[.decisions] ?? .zero).offsetBy(dx: -place.minX, dy: -place.minY)
             Color.clear.modifier(
                 ThreadDecisionPopover(shell: shell, anchor: .rect(.rect(line))))
         }

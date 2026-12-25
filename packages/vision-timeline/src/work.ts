@@ -134,9 +134,7 @@ function backgroundItem(row: TimelineWorkflowWorkRow): DisplayWorkItem {
   };
 }
 
-function background({
-  activeBackgroundCommands: rows,
-}: ThreadTimelineResponse): DisplayWork | null {
+function background(rows: TimelineWorkflowWorkRow[]): DisplayWork | null {
   const [kind, ...others] = new Set(rows.map(backgroundKind));
   if (kind === undefined) return null;
   const shared = others.length === 0 ? kind : "mixed";
@@ -150,7 +148,13 @@ function background({
 }
 
 export function describeWork(timeline: ThreadTimelineResponse): DisplayWork[] {
-  return [todos(timeline), workflows(timeline), background(timeline)].filter(
-    (work) => work !== null,
-  );
+  const isAgent = (row: TimelineWorkflowWorkRow) =>
+    backgroundKind(row) === "agent";
+  const rows = timeline.activeBackgroundCommands;
+  return [
+    todos(timeline),
+    workflows(timeline),
+    background(rows.filter((row) => !isAgent(row))),
+    background(rows.filter(isAgent)),
+  ].filter((work) => work !== null);
 }

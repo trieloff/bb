@@ -1,31 +1,31 @@
 import SwiftUI
 
-/// All there is to know about what goes on for a thread: the to-do list, what
-/// runs in the background, and the threads it started.
+/// All there is to know about something that goes on for a thread: its to-do list,
+/// what runs in the background, or the agents that work for its own.
 struct WorkPanel: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
+    let part: ActiveWork.Part
+    /// Opens a thread that works for this one.
+    var open: (String) -> Void = { _ in }
 
     var body: some View {
-        let children = model.board.threads.atWork(for: conversation.threadID)
-        Panel(title: "At work", height: 360) {
-            ForEach(conversation.work) { work in
-                VStack(alignment: .leading, spacing: 12) {
-                    heading(work.title, work.symbol)
-                    ForEach(work.items) { WorkItem(item: $0) }
-                }
-            }
+        let children =
+            part == .agents ? model.board.threads.atWork(for: conversation.threadID) : []
+        let works = conversation.work.part(part)
+        let hasHeadings = works.count + (children.isEmpty ? 0 : 1) > 1
+        Panel(title: title, height: 360) {
             if !children.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    heading("Workers", "arrow.turn.down.right")
-                    ForEach(children) { child in
-                        ChildRow(thread: child) {
-                            dismiss()
-                            if let url = MessageLink.thread(child.id).url { openURL(url) }
-                        }
-                    }
+                    if hasHeadings { heading("Threads", "bubble.left.and.bubble.right") }
+                    ForEach(children) { child in ChildRow(thread: child) { open(child.id) } }
+                }
+            }
+            ForEach(works) { work in
+                VStack(alignment: .leading, spacing: 12) {
+                    if hasHeadings { heading(work.title, work.symbol) }
+                    ForEach(work.items) { WorkItem(item: $0) }
                 }
             }
             if let failure = conversation.stopFailure {
@@ -34,8 +34,16 @@ struct WorkPanel: View {
                     .foregroundStyle(.red)
             }
         }
-        .onChange(of: conversation.work.isEmpty && children.isEmpty) { _, isOver in
+        .onChange(of: works.isEmpty && children.isEmpty) { _, isOver in
             if isOver { dismiss() }
+        }
+    }
+
+    private var title: String {
+        switch part {
+        case .todos: "To-do list"
+        case .jobs: "Background jobs"
+        case .agents: "Sub-agents"
         }
     }
 

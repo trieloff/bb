@@ -60,12 +60,6 @@ final class ComposerHost: UIView {
         // Only a keyboard may move it, not what lies over the page. The guide
         // follows the keyboard with a priority of 999, so this stays below.
         pageBottom.priority = .init(998)
-        #if os(iOS)
-            // The web view only makes room for a keyboard of its own.
-            keyboardLayoutGuide.usesBottomSafeArea = false
-            keyboardTop = page.bottomAnchor.constraint(
-                lessThanOrEqualTo: keyboardLayoutGuide.topAnchor)
-        #endif
         NSLayoutConstraint.activate([
             page.topAnchor.constraint(equalTo: topAnchor),
             page.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -75,6 +69,24 @@ final class ComposerHost: UIView {
         ])
         addBox(for: shell, over: page)
         setNeedsUpdateProperties()
+    }
+
+    /// Has the page end above the keyboard. The web view only makes room for one of
+    /// its own.
+    private func makeRoomForKeyboard(_ isWriting: Bool) {
+        #if os(iOS)
+            guard isWriting != (keyboardTop?.isActive ?? false) else { return }
+            keyboardTop?.isActive = false
+            keyboardTop = nil
+            guard isWriting, let shell, let window else { return }
+            // Only the window's own view always knows where the keyboard is. Views
+            // further in no longer do once SwiftUI has moved what's around them.
+            let root = window.rootViewController?.view
+            let guide = (root.flatMap { isDescendant(of: $0) ? $0 : nil } ?? self).keyboardLayoutGuide
+            guide.usesBottomSafeArea = false
+            keyboardTop = shell.webView.bottomAnchor.constraint(lessThanOrEqualTo: guide.topAnchor)
+            keyboardTop?.isActive = true
+        #endif
     }
 
     private func addBox(for shell: WebShell, over page: UIView) {
@@ -149,7 +161,8 @@ final class ComposerHost: UIView {
         super.updateProperties()
         // Once the page is elsewhere, nothing here can be tied to it.
         guard let shell, shell.webView.superview === self, let box, let place else { return }
-        keyboardTop?.isActive = shell.composer.isEditing || shell.inbox.unfolds && shell.inbox.isWriting
+        makeRoomForKeyboard(
+            shell.composer.isEditing || shell.inbox.unfolds && shell.inbox.isWriting)
         placeSuggestions()
         guard let state = shell.composer.state, shell.phase == .ready else {
             box.isHidden = true

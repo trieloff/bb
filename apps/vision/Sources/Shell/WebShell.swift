@@ -51,6 +51,14 @@ final class WebShell: NSObject {
     var showsContext = false {
         didSet { if showsContext != oldValue { composer.follow(.memory, isOpen: showsContext) } }
     }
+    /// The pill above the message box that the person looks into.
+    var openPill: Pill? {
+        didSet {
+            if (openPill == nil) != (oldValue == nil) {
+                composer.follow(.pill, isOpen: openPill != nil)
+            }
+        }
+    }
     /// What the page has the person choose from.
     private(set) var choices: PageChoices? {
         didSet { composer.follow(.choices, isOpen: choices != nil) }
@@ -147,7 +155,8 @@ final class WebShell: NSObject {
                 })
         #endif
         composer.page = { [weak self] function, arguments in
-            if function == "submit" { self?.echo() }
+            // One that waits for its turn goes to the pill above the box instead.
+            if function == "submit", self?.composer.queues(arguments) == false { self?.echo() }
             self?.tell("__bbVisionComposer", function, arguments)
         }
         conversation.page = { [weak self] function, arguments in
@@ -197,6 +206,7 @@ final class WebShell: NSObject {
             return webView.convert(opener.frame, from: nil).midX / webView.scrollView.zoomScale
         }
         menus.onChoices = { [weak self] in self?.choices = $0 }
+        menus.onMenu = { [weak self] in self?.composer.follow(.menu, isOpen: $0) }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
         composer.lastTouch = { [weak self] in self?.webView.lastTouch }
