@@ -66,8 +66,9 @@ function installComposer() {
   var UPLOADING = "Uploading ";
   var QUOTE = "> ";
   var THUMBNAIL = 160;
-  var SETTLED = 4;
-  var LONGEST_WATCH = 90;
+  var SETTLED = 300;
+  var LONGEST_WATCH = 1500;
+  var CHECK = 500;
   var PATIENCE = 400;
   var CHANGING = 2500;
   var UNFOLDING = 1000;
@@ -88,8 +89,8 @@ function installComposer() {
   var last = "";
   var isDue = false;
   var isWatching = false;
-  var watched = 0;
-  var stillFor = 0;
+  var watchedSince = 0;
+  var changedAt = 0;
   var lastFrame = "";
   var tracked = null;
   var version = 0;
@@ -829,11 +830,13 @@ function installComposer() {
   var watch = function () {
     var form = find();
     var frame = JSON.stringify(form && frameOf(form));
-    stillFor = frame === lastFrame ? stillFor + 1 : 0;
-    lastFrame = frame;
-    watched += 1;
-    if (stillFor === 0) look();
-    if (stillFor < SETTLED && watched < LONGEST_WATCH)
+    var now = performance.now();
+    if (frame !== lastFrame) {
+      lastFrame = frame;
+      changedAt = now;
+      look();
+    }
+    if (now - changedAt < SETTLED && now - watchedSince < LONGEST_WATCH)
       requestAnimationFrame(watch);
     else isWatching = false;
   };
@@ -841,8 +844,7 @@ function installComposer() {
   function startWatch() {
     if (isWatching) return;
     isWatching = true;
-    stillFor = 0;
-    watched = 0;
+    watchedSince = changedAt = performance.now();
     requestAnimationFrame(watch);
   }
 
@@ -1479,5 +1481,9 @@ function installComposer() {
     passive: true,
   });
   document.addEventListener("transitionend", lookSoon, true);
+  setInterval(function () {
+    var form = find();
+    if (JSON.stringify(form && frameOf(form)) !== lastFrame) startWatch();
+  }, CHECK);
   lookSoon();
 }

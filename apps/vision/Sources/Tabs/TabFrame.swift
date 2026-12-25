@@ -96,16 +96,20 @@ struct TabFrame<Items: View, Front: View>: View {
             onDesk(yieldsToKeyboard: true) { front }
                 .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
                 .modifier(ListControls(shell: shell, tab: tab))
-        } else if let thread = places.path(in: tab).first {
-            page(thread)
         } else {
-            onDesk {
-                ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            FirstThread(tab: tab) { thread in
+                if let thread { page(thread) } else { nothing }
             }
-            .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
-            .modifier(ListControls(shell: shell, tab: tab))
         }
+    }
+
+    private var nothing: some View {
+        onDesk {
+            ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
+        .modifier(ListControls(shell: shell, tab: tab))
     }
 
     private func page(_ thread: ThreadReference) -> some View {
@@ -153,6 +157,17 @@ struct TabFrame<Items: View, Front: View>: View {
             places.showsList = $0 != .detailOnly
         }
     }
+}
+
+/// The thread opened from a tab's list. It's looked up in a view of its own, along
+/// with who has the page: the column's stack may come later, and while somebody
+/// writes, not at all.
+private struct FirstThread<Content: View>: View {
+    @Environment(AppPlaces.self) private var places
+    let tab: AppTab
+    @ViewBuilder let content: (ThreadReference?) -> Content
+
+    var body: some View { content(places.path(in: tab).first) }
 }
 
 /// Has the talk with bb below what's beside a list while that's no thread.

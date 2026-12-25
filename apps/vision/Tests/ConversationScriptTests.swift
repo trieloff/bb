@@ -61,6 +61,16 @@ struct ConversationScriptTests {
         #expect(try await style(page, "#box", "backgroundColor") == "rgb(10, 20, 30)")
     }
 
+    @Test func noticesThatThePageMovedWithNothingElseTellingOfIt() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "conversation(true)")
+        _ = try await page.report(state) { $0?.footer == 100 }
+        try await Task.sleep(for: .seconds(1))
+        try await page.run(
+            "document.styleSheets[0].insertRule('#box { height: 60px !important }', 0);"
+                + "document.styleSheets[0].insertRule('[data-scroll-footer] { height: 60px !important }', 0)")
+        _ = try await page.report(state) { $0?.footer == 60 }
+    }
+
     /// What a script changes brings all of them to look again. If one of them
     /// did so each time, they'd never stop.
     @Test func leavesTheSettledPageInPeace() async throws {

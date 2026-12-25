@@ -589,6 +589,16 @@ struct ComposerScriptTests {
         _ = try await page.report(state) { $0 == nil }
     }
 
+    @Test func noticesThatTheBoxMovedWithNothingElseTellingOfIt() async throws {
+        let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
+        let before = try await page.report(state) { $0 != nil }
+        try await Task.sleep(for: .seconds(1))
+        try await page.run(
+            "document.styleSheets[0].insertRule('form { position: relative; top: 87px }')")
+        let after = try await page.report(state) { $0?.frame != before?.frame }
+        #expect(after?.frame.y == before.map { $0.frame.y + 87 })
+    }
+
     @Test func keepsOutOfTheWayOfWhatOpensOverIt() async throws {
         let page = try await ScriptedPage(Self.box, scripts: "toolbar", "composer")
         _ = try await page.report(state) { $0?.isCovered == false }

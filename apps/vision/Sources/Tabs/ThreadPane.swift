@@ -59,6 +59,7 @@ private struct ThreadBar: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
+                .modifier(SideTitle { pill })
                 .toolbarBackgroundVisibility(
                     shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
                 // Below the messages there's the box to write in.
@@ -67,14 +68,7 @@ private struct ThreadBar: ViewModifier {
             .toolbar {
                 if !barsRunDownSide {
                     ToolbarItem(placement: .principal) {
-                        TitlePlace(says: places.isStacked || !places.showsList) {
-                            ThreadTitle(shell: shell, thread: thread)
-                                #if os(iOS)
-                                    .padding(.horizontal, 14)
-                                    .glassEffect(.regular.interactive(), in: .capsule)
-                                #endif
-                        }
-                        .frame(
+                        pill.frame(
                             idealWidth: isLeading ? 2000 : nil, maxWidth: isLeading ? .infinity : nil,
                             alignment: .leading)
                     }
@@ -82,7 +76,17 @@ private struct ThreadBar: ViewModifier {
                 ThreadControls(shell: shell, tab: tab)
             }
             .background { ReloadButton(shell: shell).hidden() }
-            .modifier(TakesHeader(shell: shell, isOnShow: isOnShow))
+            .modifier(TakesHeader(shell: shell, isOnShow: isOnShow, takesTitle: true))
+    }
+
+    private var pill: some View {
+        TitlePlace(says: places.isStacked || !places.showsList || barsRunDownSide) {
+            ThreadTitle(shell: shell, thread: thread)
+                #if os(iOS)
+                    .padding(.horizontal, 14)
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                #endif
+        }
     }
 
     /// The bar goes over the details as well. In its middle, the title would be
@@ -102,25 +106,55 @@ private struct ThreadBar: ViewModifier {
 
 /// Has the page leave out of its header what the bar shows.
 struct TakesHeader: ViewModifier {
-    @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
     let isOnShow: Bool
+    let takesTitle: Bool
 
     func body(content: Content) -> some View {
         content.onChange(of: parts, initial: true) { _, parts in parts.map(shell.take) }
     }
 
-    /// Beside the camera of an iPhone Duo a title would add a band across the
-    /// top, higher than the page's header, so there that keeps the title.
     private var parts: [WebShell.BarPart]? {
         guard isOnShow, let header = shell.toolbar.header else { return nil }
         var parts: [WebShell.BarPart] = [.list]
         if header.panel != nil { parts.append(.panel) }
         if header.hasMenu { parts.append(.menu) }
-        if header.isSimple, !barsRunDownSide { parts.append(.header) }
+        if header.isSimple, takesTitle { parts.append(.header) }
         return parts
     }
 }
+
+#if os(iOS)
+    /// The title over the messages where the system's bars run down the side, beside
+    /// the camera of an iPhone Duo, and have none.
+    private struct SideTitle<Title: View>: ViewModifier {
+        @Environment(AppPlaces.self) private var places
+        @Environment(\.barsRunDownSide) private var barsRunDownSide
+        @ViewBuilder let title: Title
+        @State private var height = 80.0
+
+        func body(content: Content) -> some View {
+            content
+                .environment(\.titleHeight, height)
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    if barsRunDownSide {
+                        title
+                            .frame(minHeight: Self.side)
+                            // At the height of the list's title and of the button for it.
+                            .padding(.top, places.isStacked ? 8 : 24)
+                            .padding(.bottom, 8)
+                            .padding(.horizontal, places.isStacked ? 16 : Self.side + 28)
+                            .frame(maxWidth: .infinity)
+                            .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+                    }
+                }
+                // The system still keeps room for a bar at the top at times.
+                .ignoresSafeArea(.container, edges: barsRunDownSide ? .top : [])
+        }
+
+        private static var side: Double { 48 }
+    }
+#endif
 
 /// The thread's name and project, which open its menu.
 struct ThreadTitle: View {

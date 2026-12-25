@@ -322,6 +322,30 @@ extension SmokeTests {
                     until { messageBox.label.contains(next.title) }, messageBox.label)
             }
         }
+
+        func testChangesTheThreadWhileWriting() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
+            try begin()
+            listed(DemoThread.toggle.title).tap()
+            expect(messageBox, "The message box doesn't show up")
+            messageBox.rest()
+            let end = messageBox.frame.maxY
+            for next in [DemoThread.checkout, .toggle, .checkout, .toggle] {
+                startWriting()
+                // The list goes to its selection as the keyboard comes.
+                isListAtTop = false
+                listed(next.title).tap()
+                XCTAssertTrue(
+                    until { threadActions.exists && threadActions.label == next.title },
+                    "“\(next.title)” doesn't open")
+                XCTAssertTrue(
+                    until { messageBox.exists && abs(messageBox.frame.maxY - end) < 4 },
+                    "The box isn't back at the end of the page")
+            }
+            app.buttons["Hide Sidebar"].firstMatch.tap()
+            startWriting()
+        }
     #endif
 
     func testTakesASuggestion() throws {

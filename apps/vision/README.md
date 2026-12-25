@@ -242,6 +242,9 @@ Settings → Mobile, or `bb connect machine-code`.
 - Closed, it's an iPhone, with the toolbar in the column under the camera. Open,
   the list and the page show side by side, and the toolbar stays beside the
   camera, whichever way it's held.
+- With the toolbar there, a thread has no bar at the top. Its title, which opens
+  its menu, floats over the messages instead (`SideTitle` in
+  `Sources/Tabs/ThreadPane.swift`).
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
   flat one, with no list beside the page. The keyboard opens in place of the

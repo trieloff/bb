@@ -3,16 +3,16 @@ import WebKit
 
 /// The page's web view, with the insets its layout keeps clear decided here.
 final class PageWebView: WKWebView {
-    /// Bars down the side of the window already clear its top, though the
-    /// system still reports a top bar's height there.
-    var isTopClear = false {
-        didSet { if isTopClear != oldValue { insetsChanged() } }
+    /// What lies over the top of the page where the system's bars run down the side
+    /// of the window. It still reports a top bar's height there.
+    var titleHeight: Double? {
+        didSet { if titleHeight != oldValue { insetsChanged() } }
     }
     var onInsetsChange: ((UIEdgeInsets) -> Void)?
 
     override var safeAreaInsets: UIEdgeInsets {
         var insets = super.safeAreaInsets
-        if isTopClear { insets.top = 0 }
+        if let titleHeight { insets.top = titleHeight }
         return insets
     }
 

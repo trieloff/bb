@@ -78,6 +78,27 @@ struct PageParkingTests {
         window.isHidden = true
     }
 
+    /// Until the page has made room for the keyboard, it has its box behind it.
+    @Test func keepsTheBoxInViewWhileSomebodyWrites() async throws {
+        let (window, shell) = try pageInAWindow()
+        let host = ComposerHost()
+        host.frame = window.bounds
+        window.addSubview(host)
+        window.isHidden = false
+        host.hold(shell)
+        try await show(in: shell)
+        let box = try #require(host.subviews.dropFirst().first)
+
+        shell.composer.began()
+        for y in [500.0, 290] {
+            shell.composer.receive(try Self.box(viewport: 400, y: y))
+            host.setNeedsUpdateProperties()
+            host.layoutIfNeeded()
+            #expect(!box.isHidden && host.bounds.contains(box.frame), "\(y): \(box.frame)")
+        }
+        window.isHidden = true
+    }
+
     @Test func leavesThePageAloneOnceAnotherViewHasIt() async throws {
         let (window, shell) = try pageInAWindow()
         let hosts = [ComposerHost(), ComposerHost()]
@@ -141,14 +162,14 @@ struct PageParkingTests {
     }
 
     /// What a page with this height says of its message box.
-    private static func box(viewport: Double) throws -> PageComposer.State {
+    private static func box(viewport: Double, y: Double = 500) throws -> PageComposer.State {
         let control: [String: Any] = [
             "id": "send", "kind": "send", "title": "Send", "isOn": false, "isMenu": false,
             "isDisabled": false, "opensPanel": false,
         ]
         let state: [String: Any] = [
             "path": "/", "isAway": false,
-            "frame": ["x": 16, "y": 500, "width": 300, "height": 94, "viewport": viewport],
+            "frame": ["x": 16, "y": y, "width": 300, "height": 94, "viewport": viewport],
             "placeholder": "Ask anything", "isCollapsed": false, "isCompact": true,
             "isCovered": false, "isFocused": false, "isLeft": false, "isSuggesting": false,
             "isLocked": false, "isDisabled": false, "controls": [Any](), "submit": control,

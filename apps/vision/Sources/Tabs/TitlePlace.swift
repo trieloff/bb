@@ -84,14 +84,15 @@ struct SaidLabel: View {
 }
 
 /// The same over the top of the window, where its bars run down the side and
-/// have no title.
+/// there's no thread with a title.
 struct SaidOverlay: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
 
     func body(content: Content) -> some View {
         content.overlay(alignment: .top) {
-            if barsRunDownSide, let said = Said(model.board) {
+            if barsRunDownSide, !places.isOnShow(in: places.tab), let said = Said(model.board) {
                 SaidLabel(said: said).floatingGlass(in: .capsule).padding(8)
                     .transition(.opacity)
             }

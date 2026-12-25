@@ -7,6 +7,8 @@ extension EnvironmentValues {
     /// Whether a bar fits in the room the camera takes anyway: down the side,
     /// or across the top of an open iPhone Duo held upright.
     @Entry var barsJoinCamera = false
+    /// How much of the page's top the app's own title takes where they do.
+    @Entry var titleHeight = 0.0
 }
 
 extension View {

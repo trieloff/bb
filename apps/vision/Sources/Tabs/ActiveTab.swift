@@ -138,6 +138,7 @@ private struct PinnedCards: View {
 
 private struct PinnedCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @Environment(\.threadHand) private var hand
     @Environment(\.threadLinks) private var links
     let family: ThreadFamily
@@ -164,7 +165,7 @@ private struct PinnedCard: View {
             .frame(minHeight: RowSize.least + 4, maxHeight: .infinity, alignment: .leading)
             .frame(maxWidth: 260, alignment: .leading)
             .fixedSize(horizontal: true, vertical: false)
-            .background(Shade.paper, in: .rect(cornerRadius: 18))
+            .background(paper, in: .rect(cornerRadius: 18))
             .contentShape(.rect(cornerRadius: 18))
             .contentShape(.contextMenuPreview, .rect(cornerRadius: 18))
         }
@@ -183,6 +184,14 @@ private struct PinnedCard: View {
             }
         }
         .task(id: thread.id) { await model.board.news.readSchedule(of: thread.id) }
+    }
+
+    /// What the system has behind a list's rows, which isn't the same beside a thread.
+    private var paper: AnyShapeStyle {
+        #if os(iOS)
+            if !places.isStacked { return AnyShapeStyle(Color(uiColor: .tertiarySystemFill)) }
+        #endif
+        return AnyShapeStyle(Shade.paper)
     }
 
     private var state: Text? {

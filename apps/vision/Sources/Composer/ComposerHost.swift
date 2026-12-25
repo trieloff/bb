@@ -183,7 +183,9 @@ final class ComposerHost: UIView {
         let scale = shell.webView.scrollView.zoomScale
         let isBroughtDown = shell.composer.isBroughtDown
         let below = state.frame.viewport - state.frame.y - state.frame.height
-        let isLow = isBroughtDown || below < state.frame.y
+        // While the page still has to make room for the keyboard, its box is behind it.
+        let isAtEnd = isBroughtDown || shell.composer.isEditing && below < 0
+        let isLow = isAtEnd || below < state.frame.y
         if let column = shell.conversation.column, shell.inbox.unfolds {
             place.left.constant = column.minX
             place.width.constant = column.width
@@ -193,7 +195,7 @@ final class ComposerHost: UIView {
         }
         if shell.composer.height > 0 { place.height.constant = shell.composer.height }
         place.top.constant = state.frame.y * scale
-        place.bottom.constant = isBroughtDown ? -PageComposer.margin - edge : -below * scale
+        place.bottom.constant = isAtEnd ? -PageComposer.margin - edge : -below * scale
         // The one that goes comes first: they'd contradict each other.
         (isLow ? place.top : place.bottom).isActive = false
         (isLow ? place.bottom : place.top).isActive = true

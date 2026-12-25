@@ -8,7 +8,8 @@ struct ShellWebView: UIViewRepresentable {
 
     func updateUIView(_ view: ComposerHost, context: Context) {
         view.hold(shell)
-        shell.webView.isTopClear = context.environment.barsRunDownSide
+        let environment = context.environment
+        shell.webView.titleHeight = environment.barsRunDownSide ? environment.titleHeight : nil
     }
 }
 

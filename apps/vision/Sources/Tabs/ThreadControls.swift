@@ -10,15 +10,6 @@ struct ThreadControls: ToolbarContent {
 
     var body: some ToolbarContent {
         #if os(iOS)
-            // The page keeps the title there, so its menu needs a button.
-            if barsRunDownSide {
-                ToolbarItem(placement: .topBarTrailing) {
-                    ThreadMenuButton(shell: shell) {
-                        Label("Thread actions", systemImage: "ellipsis")
-                    }
-                }
-                .runningDownSide()
-            }
             // Beside a list they're there for every tab.
             if places.isStacked || places.goesElsewhere != nil {
                 // What was done needs the room on a phone, for a few seconds.

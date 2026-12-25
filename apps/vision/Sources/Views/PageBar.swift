@@ -10,7 +10,9 @@ struct PageBar: ViewModifier {
         content
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .modifier(TakesHeader(shell: shell, isOnShow: true))
+            // Beside the camera of an iPhone Duo a title would add a band across the
+            // top, higher than the page's header, so there that keeps the title.
+            .modifier(TakesHeader(shell: shell, isOnShow: true, takesTitle: !barsRunDownSide))
     }
 
     private var title: String {

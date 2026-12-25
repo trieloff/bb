@@ -71,6 +71,7 @@ const SIMULATORS = {
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAnswersInOnesOwnWords",
       "SmokeTests/testAnswersSeveralQuestions",
+      "SmokeTests/testChangesTheThreadWhileWriting",
       "SmokeTests/testChangesWhatTheAgentMayDo",
       "SmokeTests/testDismissesAStep",
       "SmokeTests/testEntersAKeyFromTheInbox",
