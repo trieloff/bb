@@ -30,4 +30,27 @@ extension SmokeTests {
         expectThread("Fix the flaky checkout test", "The tab forgot its thread")
         expect(messageBox, "The thread comes back without its page")
     }
+
+    #if os(iOS)
+        /// The tab built first once stood lower than the others.
+        func testHasItsButtonsAtOneHeightInEveryTab() throws {
+            try XCTSkipIf(
+                UIDevice.current.userInterfaceIdiom != .pad, "A phone's tabs are at the bottom")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+            try begin(at: "Inbox", having: .queue)
+            expect(app.descendants(matching: .any)["card"].firstMatch, "There's no card")
+            let height = app.buttons["person"].firstMatch.frame.minY
+            for tab in ["Active", "Coordinators", "Search"] {
+                choose(tab: tab)
+                expect(app.navigationBars[tab].firstMatch, "“\(tab)” doesn't open")
+                XCTAssertTrue(
+                    until {
+                        let button = app.buttons.matching(identifier: "person")
+                            .allElementsBoundByIndex.first(where: \.isHittable)
+                        return button.map { abs($0.frame.minY - height) < 1 } ?? false
+                    }, "The buttons of “\(tab)” aren't where the Inbox has them")
+            }
+        }
+    #endif
 }
