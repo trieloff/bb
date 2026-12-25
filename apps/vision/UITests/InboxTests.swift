@@ -78,8 +78,7 @@ extension SmokeTests {
         go(to: "Harbor")
         expectCard("Which teal", "It doesn't go there")
         let field = any("reply")
-        reach(field, in: page)
-        field.tap()
+        press(field, "There's nowhere to write")
         field.typeText("Orange")
         // What was begun waits while one looks at another card.
         go(to: "Falcon")

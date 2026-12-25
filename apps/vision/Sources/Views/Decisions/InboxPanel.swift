@@ -23,7 +23,7 @@ struct InboxPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             header
-            FittingScroll(limit: max(150, shell.composer.room * 0.45 - 70)) {
+            FittingScroll(limit: max(115, shell.composer.room * 0.45 - 70)) {
                 VStack(alignment: .leading, spacing: 12) {
                     words
                     answers
@@ -262,6 +262,10 @@ struct PanelLayer: View {
     let shell: WebShell
     /// Whether the box has had its time to come.
     @State private var isLate = false
+    /// How much of it the keyboard covers. The page around makes no room for one,
+    /// as bb's own sees to that itself.
+    @State private var covered = 0.0
+    @State private var bottom = 0.0
 
     private var hasBox: Bool { shell.composer.state != nil && shell.phase == .ready }
 
@@ -272,8 +276,26 @@ struct PanelLayer: View {
                 ThreadStrip(shell: shell)
                     .frame(maxWidth: PageConversation.measure)
                     .padding(20)
+                    .padding(.bottom, covered)
             }
         }
+        .onGeometryChange(for: Double.self) { $0.frame(in: .global).maxY } action: { bottom = $0 }
+        #if os(iOS)
+            .onReceive(
+                NotificationCenter.default.publisher(
+                    for: UIResponder.keyboardWillChangeFrameNotification)
+            ) { note in
+                let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+                // One that floats doesn't end where the page does.
+                withAnimation {
+                    if let frame, frame.height > 0, frame.maxY >= bottom {
+                        covered = max(0, bottom - frame.minY)
+                    } else {
+                        covered = 0
+                    }
+                }
+            }
+        #endif
         .task(id: hasBox ? nil : shell.path) {
             isLate = false
             guard !hasBox else { return }
