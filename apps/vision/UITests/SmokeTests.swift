@@ -218,7 +218,7 @@ final class SmokeTests: XCTestCase {
 
     private func tapCenter(_ element: XCUIElement) { center(element).tap() }
 
-    private func inPage(_ name: String) -> XCUIElement {
+    func inPage(_ name: String) -> XCUIElement {
         app.webViews.descendants(matching: .any)[name].firstMatch
     }
 
