@@ -95,7 +95,7 @@ struct NoticeLayer: View {
     var body: some View {
         let scale = shell.webView.scrollView.zoomScale
         if shell.composer.state == nil,
-            let place = shell.notices.state.frame?.scaled(by: scale), !isCovered(place)
+            let place = shell.notices.state.frame?.scaled(by: scale)
         {
             GeometryReader { proxy in
                 VStack(spacing: 8) {
@@ -111,14 +111,9 @@ struct NoticeLayer: View {
                     shell.notices.setHeight($0 / scale)
                 }
                 .padding(.leading, place.minX)
-                .padding(.top, max(0, place.maxY - height - ConversationLayer.inset(proxy)))
+                .padding(.top, max(0, place.maxY - height - ShellSurface.inset(proxy)))
             }
         }
-    }
-
-    /// Whether the page has something over it, such as a dialog.
-    private func isCovered(_ place: CGRect) -> Bool {
-        shell.conversation.place?.covers.contains { $0.intersects(place) } == true
     }
 }
 

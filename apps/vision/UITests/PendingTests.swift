@@ -312,6 +312,7 @@ extension SmokeTests {
         func testKeepsTheBoxFromThreadToThread() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
+            layDown()
             try begin()
             listed(DemoThread.search.title).tap()
             expect(messageBox, "The message box doesn't show up")

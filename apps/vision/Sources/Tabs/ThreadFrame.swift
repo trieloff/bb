@@ -16,7 +16,11 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
             pane(places.path(in: tab).first ?? reference)
                 .navigationDestination(for: ThreadReference.self, destination: pane)
         }
-        .modifier(DetailsPlace(shell: shell, tab: tab))
+        #if os(visionOS)
+            .modifier(DetailsPlace(shell: shell, tab: tab))
+        #else
+            .modifier(FloatingSidebars(shell: shell, tab: tab))
+        #endif
         .modifier(PageSheet(shell: shell))
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())

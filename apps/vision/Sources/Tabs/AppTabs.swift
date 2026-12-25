@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The four tabs of a window, and the pages that open over them. On an iPad there's
-/// one frame for all of them, so that what's beside the list stays where it is while
-/// the person goes from one to the next.
+/// The four tabs of a window, and the pages that open over them. On an iPad they're
+/// in a sidebar with their lists, so that what's beside it stays where it is while the
+/// person goes from one to the next.
 struct AppTabs: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
@@ -12,29 +12,23 @@ struct AppTabs: View {
 
     var body: some View {
         Group {
-            if places.hasTabsInList {
-                TabFrame(
-                    shell: shell, tab: places.tab,
-                    front: places.tab == .inbox ? InboxFront(shell: shell, places: places) : nil,
-                    holdsTabs: true
-                ) { _ in list }
-            } else {
+            #if os(iOS)
+                if isPad, !isStacked { FloatingFrame(shell: shell) { tabs } } else { tabs }
+            #else
                 tabs
-            }
+            #endif
         }
         .modifier(PageSheet(shell: shell))
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())
         .modifier(SearchShortcuts())
         .modifier(InboxPlace(shell: shell))
-        .onChange(of: sizeClass, initial: true) {
-            places.isStacked = sizeClass == .compact
+        .onChange(of: isStacked, initial: true) {
+            places.isStacked = isStacked
+            if !isPad || isStacked { places.dockSidebars() }
             // An iPhone Duo keeps the cards, also when it's open.
             places.answersInThreads =
                 !places.isStacked && UIDevice.current.userInterfaceIdiom != .phone
-            places.hasTabsInList =
-                !places.isStacked && UIDevice.current.userInterfaceIdiom == .pad
-                && !Fold.isPretended
         }
         // The badge counts whatever tab shows.
         .task { await model.board.watch() }
@@ -43,14 +37,11 @@ struct AppTabs: View {
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
     }
 
-    @ViewBuilder
-    private var list: some View {
-        switch places.tab {
-        case .inbox: InboxTab(shell: shell)
-        case .active: ActiveTab(shell: shell)
-        case .coordinators: CoordinatorsTab(shell: shell)
-        case .search: SearchTab(shell: shell, state: search)
-        }
+    /// Whether a list and its thread come one after the other.
+    private var isStacked: Bool { sizeClass == .compact }
+
+    private var isPad: Bool {
+        UIDevice.current.userInterfaceIdiom == .pad && !Fold.isPretended
     }
 
     private var tabs: some View {

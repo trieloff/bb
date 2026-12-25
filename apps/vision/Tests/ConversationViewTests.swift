@@ -31,7 +31,8 @@ struct ConversationViewTests {
 
     private func lay(footer: Double) {
         host.rootView = AnyView(
-            ConversationView(conversation: conversation, footer: footer)
+            ConversationView(conversation: conversation)
+                .safeAreaBar(edge: .bottom, spacing: 0) { Color.clear.frame(height: footer) }
                 .environment(conversation).environment(model))
     }
 

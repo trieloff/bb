@@ -62,7 +62,8 @@ final class SmokeTests: XCTestCase {
     /// Scrolls the list to a thread, which a small screen has below or behind
     /// the search field.
     func listed(_ title: String) -> XCUIElement {
-        listed(thread(title), title)
+        showList()
+        return listed(thread(title), title)
     }
 
     private func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
@@ -302,7 +303,6 @@ final class SmokeTests: XCTestCase {
         let title = "Make the cart remember coupons"
         choose("Coordinator", for: title)
         choose(tab: "Coordinators")
-        // It has news, so it isn't among the calm ones, which are folded.
         expect(thread(title), "It isn't a coordinator")
         choose("Coordinator", for: title)
         XCTAssertTrue(thread(title).goes(), "It's still a coordinator")
@@ -415,9 +415,9 @@ final class SmokeTests: XCTestCase {
     func testOpensTheSettingsOfBB() throws {
         try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
-        let person = app.buttons["person"].firstMatch
-        expect(person, "The list has no menu")
-        person.tap()
+        let settings = app.buttons["settings"].firstMatch
+        expect(settings, "The list has no menu")
+        settings.tap()
         expect(menuItem("Plugins"), "The page's places are missing", within: 5)
         chooseMenuItem("Settings")
         let setting = app.webViews.staticTexts["Navigate to threads on creation"].firstMatch
@@ -588,6 +588,7 @@ final class SmokeTests: XCTestCase {
 
     #if os(iOS)
         func testGoesBackToTheListFromAThread() throws {
+            layDown()
             try begin()
             let title = "Add a dark mode toggle"
             let row = listed(title)
@@ -622,6 +623,7 @@ final class SmokeTests: XCTestCase {
         func testGoesOnToTheNextThread() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the page.")
+            layDown()
             try begin()
             choose(scope: "Open")
             let title = "Fix the flaky checkout test"

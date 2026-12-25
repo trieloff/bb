@@ -138,7 +138,6 @@ struct AnchoredButton<Label: View>: View {
 /// Opens bb's menu for the thread, with the app's own items below.
 struct ThreadMenuButton<Label: View>: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
-    @AppStorage(Preference.webMessages) private var showsWebMessages = false
     let shell: WebShell
     @ViewBuilder let label: Label
 
@@ -179,10 +178,6 @@ struct ThreadMenuButton<Label: View>: View {
             UIMenu(
                 title: "Text size", image: UIImage(systemName: "textformat.size"),
                 options: .singleSelection, children: sizes),
-            UIAction(
-                title: "Web messages", image: UIImage(systemName: "globe"),
-                state: showsWebMessages ? .on : .off
-            ) { _ in showsWebMessages.toggle() },
         ]
     }
 }

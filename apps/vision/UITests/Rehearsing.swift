@@ -122,7 +122,20 @@ extension SmokeTests {
         if thread == nil, isConnected { choose(tab: tab) }
     }
 
+    /// Upright, an iPad has its list over the thread, and only until something was
+    /// chosen from it.
+    func showList() {
+        #if os(iOS)
+            let button = app.buttons["Show Sidebar"].firstMatch
+            guard UIDevice.current.userInterfaceIdiom == .pad, button.exists else { return }
+            button.tap()
+            _ = until { !button.exists }
+            threads.firstMatch.rest()
+        #endif
+    }
+
     func choose(tab: String) {
+        showList()
         let button = tabButton(tab)
         expect(button, "There's no tab “\(tab)”")
         button.tap()

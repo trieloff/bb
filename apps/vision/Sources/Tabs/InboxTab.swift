@@ -13,7 +13,7 @@ struct InboxTab: View {
         TabFrame(shell: shell, tab: .inbox, front: InboxFront(shell: shell, places: places)) { isDesk in
             items(isDesk)
                 .toolbar {
-                    if let origin = places.origin, !places.hasTabsInList {
+                    if let origin = places.origin, !places.hasFloatingSidebars {
                         ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
                     }
                 }
@@ -57,7 +57,8 @@ struct InboxFront: View {
 
     var body: some View {
         InboxPage(
-            focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList
+            focus: focus, part: focus.isOnDesk ? .card : .all,
+            hasPile: !places.showsList && !places.hasFloatingSidebars
         ) { places.open($0, in: shell) }
         #if os(iOS)
             // Also behind the bar, which is white of its own.
@@ -72,6 +73,7 @@ extension AppPlaces {
     func open(_ entry: Attention.Entry, in shell: WebShell) {
         if tab == .inbox, answersInThreads, shell.inbox.isWaiting(entry.id) {
             shell.inbox.go(to: entry.id)
+            uncoverThread()
         } else if let server = shell.model.activeProfileID {
             open(ThreadReference(
                 profileID: server, threadID: entry.threadID, projectID: entry.projectID))

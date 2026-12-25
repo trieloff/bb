@@ -9,9 +9,6 @@ struct TabFrame<Items: View, Front: View>: View {
     let tab: AppTab
     /// What's beside the list while no thread is open, if there is something.
     let front: Front?
-    /// Whether it's the one frame around all tabs of an iPad, which then only have
-    /// their lists for it.
-    var holdsTabs = false
     /// The tab's list. It's told whether it's on the flat half of a folded
     /// iPhone Duo, where there's only room for the rows.
     @ViewBuilder let items: (_ isDesk: Bool) -> Items
@@ -24,9 +21,14 @@ struct TabFrame<Items: View, Front: View>: View {
     var body: some View {
         if places.isStacked {
             stack
-        } else if places.hasTabsInList, !holdsTabs {
-            // The frame around it has the rest.
-            list
+        } else if places.hasFloatingSidebars {
+            // `FloatingFrame` has the rest.
+            NavigationStack {
+                list.toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
+                    ToolbarItem(placement: .topBarTrailing) { NewThreadButton() }
+                }
+            }
         } else {
             columns
         }
@@ -63,13 +65,7 @@ struct TabFrame<Items: View, Front: View>: View {
             #if os(visionOS)
                 list.navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
             #else
-                if holdsTabs {
-                    items(false)
-                        .toolbar(removing: .sidebarToggle)
-                        .background { SidebarToggleRemover() }
-                } else {
-                    list.toolbar(removing: isDesk ? .sidebarToggle : nil)
-                }
+                list.toolbar(removing: isDesk ? .sidebarToggle : nil)
             #endif
         } detail: {
             NavigationStack(path: path(after: front == nil ? 1 : 0)) {
@@ -94,7 +90,6 @@ struct TabFrame<Items: View, Front: View>: View {
     private var detail: some View {
         if let front {
             onDesk(yieldsToKeyboard: true) { front }
-                .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
                 .modifier(ListControls(shell: shell, tab: tab))
         } else {
             FirstThread(tab: tab) { thread in
@@ -104,12 +99,7 @@ struct TabFrame<Items: View, Front: View>: View {
     }
 
     private var nothing: some View {
-        onDesk {
-            ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .modifier(TalkBelow(shell: shell, isOn: holdsTabs))
-        .modifier(ListControls(shell: shell, tab: tab))
+        onDesk { NoThread() }.modifier(ListControls(shell: shell, tab: tab))
     }
 
     private func page(_ thread: ThreadReference) -> some View {
@@ -127,7 +117,7 @@ struct TabFrame<Items: View, Front: View>: View {
             yieldsToKeyboard: Bool = false, @ViewBuilder _ page: () -> some View
         ) -> some View {
             DeskLayout(
-                backdrop: ShellSurface.backdrop(of: shell), yieldsToKeyboard: yieldsToKeyboard,
+                backdrop: ShellBackdrop.color(of: shell), yieldsToKeyboard: yieldsToKeyboard,
                 page: page
             ) { items(true) }
         }
@@ -170,15 +160,10 @@ private struct FirstThread<Content: View>: View {
     var body: some View { content(places.path(in: tab).first) }
 }
 
-/// Has the talk with bb below what's beside a list while that's no thread.
-private struct TalkBelow: ViewModifier {
-    let shell: WebShell
-    let isOn: Bool
-
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if isOn, TalkBar.isOn(shell) { TalkBar(shell: shell).atBottom }
-        }
+struct NoThread: View {
+    var body: some View {
+        ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -187,30 +172,3 @@ extension TabFrame where Front == EmptyView {
         self.init(shell: shell, tab: tab, front: nil, items: items)
     }
 }
-
-#if os(iOS)
-    /// SwiftUI now and then forgets to tell the system's split view that its button
-    /// goes. The button would then take the place of the tabs.
-    private struct SidebarToggleRemover: UIViewControllerRepresentable {
-        func makeUIViewController(context: Context) -> UIViewController { Remover() }
-
-        func updateUIViewController(_ remover: UIViewController, context: Context) {}
-
-        private final class Remover: UIViewController {
-            override func viewIsAppearing(_ animated: Bool) {
-                super.viewIsAppearing(animated)
-                remove()
-            }
-
-            override func viewDidAppear(_ animated: Bool) {
-                super.viewDidAppear(animated)
-                remove()
-            }
-
-            private func remove() {
-                guard let split = splitViewController else { return }
-                if split.displayModeButtonVisibility != .never { split.displayModeButtonVisibility = .never }
-            }
-        }
-    }
-#endif
