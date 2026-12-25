@@ -79,10 +79,8 @@ final class InboxFocus {
 
     private func show() {
         let next = stops.first { $0.id == selection }
-        guard next != shown else { return }
-        withAnimation(shown == nil || next?.id == shown?.id ? nil : .smooth(duration: 0.3)) {
-            shown = next
-        }
+        // Without fading: one that stops halfway would leave the old card there.
+        if next != shown { shown = next }
     }
 
     func isWaiting(_ id: Stop.ID) -> Bool { stops.contains { $0.id == id } }
