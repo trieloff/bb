@@ -143,8 +143,10 @@ private struct WorkBadge: View {
                 Text(verbatim: "#\(item.number)").monospacedDigit()
             }
             .fontWeight(.medium)
-            .readableForeground(color)
-            if item.checks == .failing { Text("Failing").readableForeground(.red) }
+            .foregroundStyle(shade.inRow)
+            if item.checks == .failing {
+                Text("Failing").foregroundStyle(Shade.alarming.inRow)
+            }
         }
         .lineLimit(1)
         .accessibilityElement()
@@ -166,12 +168,12 @@ private struct WorkBadge: View {
         }
     }
 
-    private var color: Color? {
+    private var shade: Shade {
         switch (item.kind, item.state) {
-        case (_, .draft): nil
-        case (_, .open): .green
-        case (.issue, .closed), (_, .merged): .purple
-        case (.pull, .closed): .red
+        case (_, .draft): .pullDraft
+        case (_, .open): .pullOpen
+        case (.issue, .closed), (_, .merged): .pullMerged
+        case (.pull, .closed): .alarming
         }
     }
 }
