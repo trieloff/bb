@@ -15,7 +15,7 @@ function installSignals() {
   });
 
   window.__bbVisionSignals = {
-    openFile: function (projectId, threadId, path) {
+    openFile: async function (projectId, threadId, path) {
       if (!socket || socket.readyState !== 1) return false;
       var signal = {
         type: "thread-open",
@@ -27,7 +27,7 @@ function installSignals() {
       socket.dispatchEvent(
         new MessageEvent("message", { data: JSON.stringify(signal) }),
       );
-      return true;
+      return window.__bbVisionPanel.show();
     },
   };
 }

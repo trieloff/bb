@@ -131,20 +131,26 @@ struct TalkView: View {
             if talk.showsText {
                 TalkText(talk: talk).frame(height: 420)
             } else {
-                let content = VStack(alignment: .leading, spacing: 16) {
-                    TalkSubject(shell: shell)
-                    words
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
                 ViewThatFits(in: .vertical) {
-                    content
-                    ScrollView { content }.scrollIndicators(.hidden)
+                    panelContent(.title2.weight(.semibold))
+                    // An iPad on its side has less height below its bars.
+                    panelContent(.headline)
+                    ScrollView { panelContent(.headline) }.scrollIndicators(.hidden)
                         .defaultScrollAnchor(.bottom, for: .sizeChanges)
                 }
             }
             controls()
         }
         .padding(20)
+    }
+
+    private func panelContent(_ font: Font) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            TalkSubject(shell: shell)
+            receipts
+            captions(font)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func laptop(_ fold: CGRect) -> some View {
