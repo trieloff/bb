@@ -260,13 +260,7 @@ function message(threadId, name) {
 }
 
 export function setPending(threadId, names) {
-  const {
-    asks = [],
-    queue = [],
-    work = [],
-    rows = [],
-    isBusy = false,
-  } = names;
+  const { asks = [], queue = [], work = [], rows = [], isBusy = false } = names;
   waiting.set(threadId, {
     isBusy,
     asks: asks.map((name) => interaction(threadId, name)),

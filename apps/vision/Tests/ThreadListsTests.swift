@@ -1,0 +1,185 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+struct ThreadListsTests {
+    private static let now = Date(timeIntervalSince1970: 100_000)
+
+    private func thread(
+        _ id: String, _ state: ThreadSummary.State = .idle, under parent: String? = nil,
+        in project: String = "a", isPinned: Bool = false, at: Double = 0
+    ) -> ThreadSummary {
+        let date = Date(timeIntervalSince1970: at)
+        return ThreadSummary(
+            id: id, projectID: project, projectName: project.uppercased(), title: id, state: state,
+            isUnread: state == .unread || state == .failed, isPinned: isPinned, updatedAt: date,
+            parentID: parent, createdAt: date, attentionAt: date, statusChangedAt: date,
+            pinOrder: isPinned ? id : nil)
+    }
+
+    private func coordinator(
+        _ id: String, load: Int = 9, open: Int? = nil, hours: [Double?] = []
+    ) -> (String, Coordinator) {
+        (
+            id,
+            Coordinator(
+                id: id, headline: nil, openQuestions: 0, openThreads: load,
+                metrics: open.map { .init(open: $0, draft: 0, failing: 0, issues: 0) },
+                resolutionHours: hours)
+        )
+    }
+
+    private func entry(
+        _ thread: String, _ kind: Attention.Entry.Kind, of coordinator: String? = nil
+    ) -> Attention.Entry {
+        Attention.Entry(
+            id: "\(thread)-\(kind)", kind: kind, threadID: thread, projectID: "a", title: thread,
+            coordinator: coordinator.map { .init(threadID: $0, title: $0) }, since: .distantPast,
+            text: "")
+    }
+
+    private func lists(
+        _ threads: [ThreadSummary], _ coordinators: [(String, Coordinator)]? = nil,
+        waiting: [Attention.Entry] = [], snoozed: [String] = [], opened: String? = nil
+    ) -> ThreadLists {
+        var decisions = coordinators.map {
+            Decisions(coordinators: Dictionary(uniqueKeysWithValues: $0))
+        }
+        for id in snoozed {
+            decisions?.snoozes[id] = .init(
+                until: Self.now + 1000, since: Date(timeIntervalSince1970: 50_000))
+        }
+        return ThreadLists(
+            threads: threads, decisions: decisions, attention: Attention(entries: waiting),
+            opened: opened, at: Self.now)
+    }
+
+    @Test func listsWhatACoordinatorStartedByItself() {
+        let lists = lists(
+            [
+                thread("Harbor Coordinator", .unread, at: 1),
+                thread("worker", .running, under: "Harbor Coordinator", at: 2),
+                thread("helper", .running, under: "worker", at: 3),
+                thread("report", .unread, under: "Harbor Coordinator", at: 4),
+                thread("other", .running, in: "b", at: 5),
+            ], [coordinator("Harbor Coordinator")])
+        #expect(lists.working.map(\.id) == ["other", "worker"])
+        #expect(lists.unread.map(\.id) == ["report", "Harbor Coordinator"])
+        #expect(lists.coordinators.map(\.count) == [3])
+        #expect(lists.places.names["helper"] == "Harbor")
+        #expect(lists.places.names["other"] == "B")
+        #expect(lists.places.names["Harbor Coordinator"] == "A")
+    }
+
+    @Test func speaksForAFamilyThroughTheOneWithNews() {
+        let families = lists([
+            thread("root", at: 9), thread("early", .unread, under: "root", at: 2),
+            thread("late", .unread, under: "root", at: 3),
+        ]).unread
+        #expect(families.map(\.id) == ["root"])
+        #expect(families.first?.speaker.id == "late")
+        #expect(families.first?.unreadThreads.map(\.id) == ["early", "late"])
+
+        let working = lists([thread("root"), thread("busy", .running, under: "root")]).working
+        #expect(working.first?.worker.id == "busy")
+    }
+
+    @Test func leavesOutWhatIsPutAwayOrInTheInbox() {
+        let threads = [
+            thread("asks", .needsYou), thread("failed", .failed), thread("snoozed", .unread),
+            thread("resting", .unread, isPinned: true), thread("calm", .unread),
+        ]
+        var asking = threads[0]
+        asking.isUnread = true
+        let all = lists(
+            [asking] + threads.dropFirst(), [coordinator("calm")],
+            waiting: [entry("asks", .question)], snoozed: ["snoozed", "calm"])
+        // Nobody else says that this one failed.
+        #expect(Set(all.unread.map(\.id)) == ["failed", "resting"])
+        #expect(all.pinned.map(\.id) == ["resting"])
+        #expect(all.places.signs == ["asks": .question])
+    }
+
+    @Test func keepsTheThreadBeingRead() {
+        let threads = [thread("read", at: 2), thread("news", .unread, at: 1), thread("old")]
+        #expect(lists(threads).unread.map(\.id) == ["news"])
+        #expect(lists(threads, opened: "read").unread.map(\.id) == ["read", "news"])
+    }
+
+    @Test func worksWithoutThePlugin() {
+        let lists = lists([thread("a", .running), thread("b", .unread), thread("c", isPinned: true)])
+        #expect(lists.working.map(\.id) == ["a"] && lists.unread.map(\.id) == ["b"])
+        #expect(lists.pinned.map(\.id) == ["c"] && lists.coordinators.isEmpty)
+    }
+
+    @Test func sortsCoordinators() {
+        let known = [
+            coordinator("Birch Coordinator", load: 1, open: 3),
+            coordinator("cedar", load: 400), coordinator("Dune", load: 20, open: 7),
+            coordinator("Alder", load: 30, hours: [90, 90]), coordinator("Elm", load: 1),
+        ]
+        let threads = known.enumerated().map { thread($1.0, at: Double($0)) }
+        let waiting = [
+            entry("x", .question, of: "Dune"), entry("cedar", .loose), entry("Elm", .failed),
+        ]
+        func sort(_ order: CoordinatorOrder, _ entries: [Attention.Entry] = []) -> [[String]] {
+            let decisions = Decisions(coordinators: Dictionary(uniqueKeysWithValues: known))
+            let sorted = order.sort(
+                lists(threads, known).coordinators, decisions, Attention(entries: entries),
+                at: Self.now)
+            return [sorted.first.map(\.id), sorted.calm.map(\.id)]
+        }
+        #expect(sort(.hardest, waiting) == [["Elm", "Dune", "cedar", "Alder"], ["Birch Coordinator"]])
+        #expect(sort(.hardest) == [["Alder", "cedar", "Dune"], ["Birch Coordinator", "Elm"]])
+        #expect(sort(.name)[0] == ["Alder", "Birch Coordinator", "cedar", "Dune", "Elm"])
+        #expect(sort(.activity)[0].first == "Elm")
+        #expect(sort(.pulls)[0].prefix(2) == ["Dune", "Birch Coordinator"])
+    }
+
+    @Test func takesTheWordsFromAnAnswer() {
+        let answer = """
+            ## Done
+
+            > **Both** tests pass, see [the run](https://example.com).
+
+            ```sh
+            make test
+            ```
+            | a | b |
+            - [x] It was the `cookie` name.
+            1. Next
+            """
+        #expect(
+            Excerpt.lines(of: answer)
+                == "Both tests pass, see the run. It was the cookie name. Next")
+        #expect(Excerpt.lines(of: "") == "")
+        #expect(Excerpt.lines(of: "# Done") == "Done")
+        #expect(Excerpt.lines(of: String(repeating: "word ", count: 500)).count <= 280)
+    }
+
+    @Test func findsTheNextRun() throws {
+        let rows = """
+            {"ok":true,"result":[
+              {"enabled":true,"nextRunAt":300000000},{"enabled":false,"nextRunAt":150000000},
+              {"enabled":true,"nextRunAt":200000000},{"enabled":true,"nextRunAt":50000000},
+              {"id":"x","problem":"invalid-stored-data"}]}
+            """
+        #expect(
+            try ThreadNews.nextRun(Data(rows.utf8), after: Self.now)
+                == Date(timeIntervalSince1970: 200_000))
+        #expect(try ThreadNews.nextRun(Data(#"{"result":[]}"#.utf8), after: Self.now) == nil)
+    }
+
+    @Test func goesOnToTheNextThread() {
+        let families = lists([
+            thread("a", .running, at: 3), thread("b", .running, at: 2),
+            thread("under b", under: "b"), thread("c", .running, at: 1),
+        ]).working
+        let order = ThreadOrder(families: families, open: ["b"])
+        #expect(order.next(after: "b") == "c")
+        #expect(order.next(after: "under b") == "c")
+        #expect(order.next(after: "c") == "under b")
+        #expect(families[1].chosen(from: ["b", "under b"]).map(\.id) == ["b"])
+    }
+}

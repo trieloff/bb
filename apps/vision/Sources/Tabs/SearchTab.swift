@@ -9,7 +9,7 @@ struct SearchTab: View {
 
     var body: some View {
         TabFrame(shell: shell, tab: .search) { isDesk in
-            let list = ThreadList(tab: .search, search: search, lists: belongs) {
+            let list = ShelfList(tab: .search, search: search, lists: belongs) {
                 ContentUnavailableView(
                     "No threads", systemImage: "bubble.left.and.text.bubble.right")
             }

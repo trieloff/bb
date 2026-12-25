@@ -20,8 +20,22 @@ who of them has the window's one web page.
   coordinators with their threads, and Search all of them: by name, and with
   bb-decisions also those open, snoozed or settled. Each tab remembers the thread
   open in it. Choose a tab again to go back to its list.
-- **Thread lists** are native, each thread with its pull request and what that
-  waits for. Only threads that need you or failed have a sign of their own.
+- **Active** has your pinned threads on top, each with when an automation writes
+  to it next. Below is what works, with the step each thread is at, whom it works
+  for and since when, and then what's unread, with how the answer begins. "Read
+  all" asks first above ten and can be taken back. A thread is read once you
+  open it.
+- **Thread rows** say in words what a thread does, and have its pull request with
+  GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
+  Threads that belong together are one row with a count, which folds out.
+- **Hold a thread** for its menu: read, snooze and settle on top, then pin, select,
+  share, its pull request, rename, notifications, a window of its own and delete.
+  Swipe right to read or pin it, left to snooze or settle it. All but renaming,
+  notifications and deleting can be taken back.
+- **Several threads at once**: choose Select in a thread's menu, or drag down the
+  list with two fingers. Read, snooze, settle or reply to all of them at the
+  bottom; More has pin, move under another thread, notifications and delete. With
+  a keyboard, the shift key and ⌘A work as well.
 - **A new thread** and bb's other pages open in a sheet, so you're back where you
   were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
@@ -101,9 +115,7 @@ who of them has the window's one web page.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
   menu under the person has what's in them: Plugins, the pages of plugins in your order, and
   Settings. Settings keep their list of sections.
-- **Menus**: long-press a thread for the web app's thread actions: open, copy
-  link, share, read, pin, rename, archive (with undo) and delete. The page's own
-  "…", long-press and dropdown menus open as system menus too, submenus
+- **Menus**: the page's own "…", long-press and dropdown menus open as system menus too, submenus
   included. What needs more words than a menu has room for, or a search field,
   opens as a list of the app's: permission modes, projects, environments, and
   the model with its reasoning and speed.
@@ -111,19 +123,21 @@ who of them has the window's one web page.
 With the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions) plugin on
 the server:
 
-- **Shelves**: the lists have the plugin's sections: Pinned, with open questions
+- **Shelves**: the list in Search has the plugin's sections: Pinned, with open questions
   on top, Coordinators, Next Action, Waiting, Snoozed and, for a day, Settled.
   They group by project if the plugin's setting says so, each project under a
   heading of its own. Sections and projects fold.
 - **Families**: the threads a thread started are under it. A folded family shows
   the most urgent state in it, and folds are the same on every device.
-- **Settle and snooze**: from a thread's menu, or on iPhone and iPad with a
-  swipe, both with undo. Snoozing lasts longer each time a thread comes back with
+- **Settle and snooze**: from a thread's menu or with a swipe, both with undo. Snoozing lasts longer each time a thread comes back with
   nothing new. Settling the open thread goes on to the next one.
-- **Coordinators** show the plugin's status line, open questions, pull requests,
-  issues and the time things take to resolve. Colour is for what needs
-  something: open questions and failing checks. Quiet ones are tucked away below.
-  A thread's menu makes it a coordinator, or no longer one.
+- **Coordinators**: all their lines on top, then each with what it waits for, its
+  status line, its project's pull requests and issues in GitHub's colours, and a
+  line of its own: how long issues or threads took to close, over 14 days. It's
+  red where that's a day or more. They come hardest first: what waits, in the
+  order of the Inbox, then by the plugin's measure of backlog and pace. The
+  heading sorts them by name, last activity or open pull requests instead. The
+  calm ones fold away. A thread's menu makes it a coordinator, or no longer one.
 - **Decisions**: the Inbox has what failed, agents' questions, decision cards, stalled turns and unread
   answers. Answer with a tap or in your own words, run next steps, and look at
   pictures up close. Loose ends are ticked off as in Reminders; swipe one to hand
@@ -181,7 +195,6 @@ Settings → Mobile, or `bb connect machine-code`.
 - A list and its thread show one after the other, or side by side where both
   fit. A swipe from the edge leads back to the list.
 - The thread's menu, under its title, has the text size and Reload too.
-- Swipe a thread to archive it (or settle and snooze it), mark it read or pin it.
 - On iPad, a thread opens in a window of its own from its menu in a list. The
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.

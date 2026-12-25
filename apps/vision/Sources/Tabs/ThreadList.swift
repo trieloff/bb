@@ -1,113 +1,146 @@
 import SwiftUI
 
-/// Threads of the active server as a native list, on the shelves of the Decisions
-/// plugin where the server has it. On Apple Vision Pro and iPad, a thread opens
-/// in a window of its own from its menu.
-struct ThreadList<Placeholder: View>: View {
+/// A tab's threads as a native list, whatever sections it has: opening one,
+/// holding, swiping and selecting several work the same everywhere. On Apple
+/// Vision Pro and iPad, a thread opens in a window of its own from its menu.
+///
+///     ThreadList(tab: .active, families: all) {
+///         Section("Working") { ThreadRows(families: working, style: .working, places: places) }
+///     }
+struct ThreadList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.openWindow) private var openWindow
     let tab: AppTab
-    var search = ""
-    /// Which of a shelf's families it lists.
-    let lists: (ThreadFamily) -> Bool
-    /// For a list without any.
-    @ViewBuilder let placeholder: Placeholder
+    /// All it lists, in order, folded away or not.
+    let families: [ThreadFamily]
+    /// Made once: selecting doesn't make all the rows again.
+    let content: Content
+    @State private var picked: Set<String> = []
+    @State private var isPicking = false
     @State private var prompt: ThreadPrompt?
-    /// Sections and projects the person folded or opened, by themselves.
-    @AppStorage("listFolds") private var folds = ListFolds()
 
-    var body: some View {
-        let shelves = shelves
-        List(selection: selection) {
-            ForEach(shelves.sections) { section in
-                let shelf = section.shelf
-                let isOpen = isOpen(section)
-                if section.isByProject {
-                    // A heading over the projects, which are sections too.
-                    ListSection(
-                        section.title, level: .heading, folded: section.groups,
-                        isOpen: shelf.folding == .never ? nil : isOpen
-                    ) {}
-                    if shelf.folding == .never || isOpen.wrappedValue {
-                        ForEach(section.groups) { group in
-                            ListSection(
-                                group.name ?? "", level: .project, folded: [group],
-                                isOpen: self.isOpen(group, on: shelf)
-                            ) { rows(group.families, on: shelf, isUnderProject: true) }
-                        }
-                    }
-                } else {
-                    ListSection(
-                        section.title, folded: section.groups,
-                        isOpen: shelf.folding == .never ? nil : isOpen
-                    ) { rows(section.groups.flatMap(\.families), on: shelf) }
-                }
-            }
-        }
-        .listStyle(.sidebar)
-        .accessibilityIdentifier("threads")
-        #if os(visionOS)
-            .scrollInputBehavior(.enabled, for: .look)
-        #endif
-        .refreshable { await model.board.refreshAll() }
-        .overlay { status(shelves) }
-        .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
+    init(tab: AppTab, families: [ThreadFamily], @ViewBuilder content: () -> Content) {
+        self.tab = tab
+        self.families = families
+        self.content = content()
     }
 
-    private func rows(
-        _ families: [ThreadFamily], on shelf: ThreadShelf, isUnderProject: Bool = false
-    ) -> some View {
-        let rows = ThreadListRow.rows(of: families) { isOpen($0) }
-        return ForEach(rows) { row in
-            let thread = row.family.thread
-            let next = ThreadListRow.next(after: row, in: rows)
-            ThreadRow(
-                row: row, showsProject: !isUnderProject && shelf != .project,
-                onFold: { fold(row) }
-            )
-            .tag(thread.id)
-            .contextMenu {
-                ThreadActionItems(
-                    family: row.family, link: link(to: thread),
-                    openInWindow: { openInWindow(thread) }, prompt: $prompt, next: next,
-                    onRemoval: { leave(thread, for: $0) })
+    var body: some View {
+        List(selection: selection) { content }
+            .contextMenu(forSelectionType: String.self) { menu(for: $0) } primaryAction: { ids in
+                // Selecting several, a tap selects.
+                if !isPicking, let id = ids.first { open(id) }
             }
+            .environment(\.threadHand, hand)
+            .environment(\.threadOrder, order)
+            .environment(\.threadLinks, links)
+            #if os(visionOS)
+                .scrollInputBehavior(.enabled, for: .look)
+            #endif
+            .environment(\.editMode, editMode)
+            .refreshable { await model.board.refreshAll() }
             .modifier(
-                ThreadSwipeActions(family: row.family, prompt: $prompt, next: next) {
-                    leave(thread, for: $0)
-                })
-        }
+                SelectionBars(
+                    families: chosen, all: families, isPicking: $isPicking, picked: $picked,
+                    hand: hand)
+            )
+            .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
+            .accessibilityIdentifier("threads")
+            // Those that are gone aren't meant any more.
+            .onChange(of: families) {
+                guard !picked.isEmpty else { return }
+                picked = picked.filter { id in families.contains { $0.contains(id) } }
+            }
+            .task(id: families.map(\.id)) {
+                await model.board.news.readLevels(of: families.flatMap(\.ids))
+            }
+    }
+
+    private var order: ThreadOrder {
+        ThreadOrder(families: families, open: model.board.openFamilies)
+    }
+
+    private var links: ThreadLinks {
+        ThreadLinks(
+            open: { thread in reference(to: thread).map { places.open($0) } },
+            openInWindow: openInWindow, link: link(to:))
+    }
+
+    private var hand: ThreadHand {
+        ThreadHand(board: model.board, prompt: $prompt, onRemoval: leave)
+    }
+
+    // MARK: - Selecting
+
+    /// The ones selected, without those whose family is.
+    private var chosen: [ThreadFamily] {
+        picked.isEmpty ? [] : families.flatMap { $0.chosen(from: picked) }
     }
 
     /// With the thread after the list, nothing is selected in it, so tapping the
     /// one left a moment ago goes back to it. Beside the list, the one chosen there
     /// stays selected along the links that lead on from it: the system takes
     /// another selection for a reason to begin anew.
-    private var selection: Binding<String?> {
+    private var selection: Binding<Set<String>> {
         Binding {
-            places.isStacked ? nil : places.path(in: tab).first?.threadID
-        } set: { id in
-            guard let id, let thread = model.board.thread(id), let reference = reference(to: thread)
-            else { return }
-            places.open(reference)
+            if isPicking { return picked }
+            return places.isStacked ? [] : Set([places.path(in: tab).first?.threadID].compactMap(\.self))
+        } set: { ids in
+            if isPicking {
+                picked = ids
+            } else if ids.count > 1 {
+                // With the shift key or two fingers, as the system does it.
+                picked = ids
+                isPicking = true
+            } else if let id = ids.first {
+                open(id)
+            }
         }
+    }
+
+    private var editMode: Binding<EditMode> {
+        Binding { isPicking ? .active : .inactive } set: { mode in
+            isPicking = mode.isEditing
+            if !isPicking { picked = [] }
+        }
+    }
+
+    private func open(_ id: String) {
+        guard places.threads[tab]?.threadID != id || places.isStacked,
+            let thread = family(id)?.thread, let reference = reference(to: thread)
+        else { return }
+        places.open(reference)
+    }
+
+    // MARK: - The menu
+
+    @ViewBuilder
+    private func menu(for ids: Set<String>) -> some View {
+        if ids.count > 1 {
+            SelectionMenu(families: families.flatMap { $0.chosen(from: ids) }, hand: hand)
+        } else if let id = ids.first, let family = family(id) {
+            ThreadMenu(
+                family: family, hand: hand, link: link(to: family.thread),
+                openInWindow: { openInWindow(family.thread) },
+                select: {
+                    withAnimation {
+                        isPicking = true
+                        picked = [id]
+                    }
+                },
+                next: { order.next(after: id) })
+        }
+    }
+
+    private func family(_ id: String) -> ThreadFamily? {
+        for family in families { if let found = family.family(of: id) { return found } }
+        return nil
     }
 
     private func openInWindow(_ thread: ThreadSummary) {
         guard let reference = reference(to: thread) else { return }
         openWindow(id: WindowID.thread, value: reference)
-    }
-
-    /// The page doesn't stay on a thread archived or deleted from the list. With
-    /// the plugin it goes on to the next one, to get through them all.
-    private func leave(_ thread: ThreadSummary, for next: String?) {
-        guard places.threads[tab]?.threadID == thread.id else { return }
-        if let next, model.board.decisions != nil {
-            selection.wrappedValue = next
-        } else {
-            places.leave()
-        }
     }
 
     private func reference(to thread: ThreadSummary) -> ThreadReference? {
@@ -122,89 +155,99 @@ struct ThreadList<Placeholder: View>: View {
         return ServerAddress.pageURL(server: server, path: path)
     }
 
-    // MARK: - Grouping
-
-    private func matches(_ thread: ThreadSummary) -> Bool {
-        search.isEmpty || thread.title.localizedStandardContains(search)
-            || thread.projectName.localizedStandardContains(search)
-    }
-
-    private var shelves: ThreadShelves {
-        let board = model.board
-        let projects = board.projects.map { project in
-            var project = project
-            project.threads.removeAll { !matches($0) }
-            return project
+    /// The page doesn't stay on a thread archived or deleted from the list. With
+    /// the plugin it goes on to the next one, to get through them all.
+    private func leave(_ threads: [ThreadSummary], for next: String?) {
+        withAnimation {
+            isPicking = false
+            picked = []
         }
-        guard let decisions = board.decisions else {
-            return ThreadShelves(projects: projects).filter(lists)
-        }
-        return ThreadShelves(
-            projects: projects, settled: decisions.settled.filter(matches), decisions: decisions,
-            arrivals: board.arrivals, at: board.time
-        ).filter(lists)
-    }
-
-    // MARK: - Folding
-
-    private func isOpen(_ section: ThreadShelves.Section) -> Binding<Bool> {
-        isOpen(section.id, unless: section.shelf.folding == .folded)
-    }
-
-    /// Settled threads are for looking back, one project at a time.
-    private func isOpen(_ group: ThreadShelves.Group, on shelf: ThreadShelf) -> Binding<Bool> {
-        isOpen(group.id, unless: shelf == .settled)
-    }
-
-    /// Whatever is folded still shows what a search finds in it.
-    private func isOpen(_ id: String, unless startsFolded: Bool) -> Binding<Bool> {
-        guard search.isEmpty else { return .constant(true) }
-        return Binding { folds.changed.contains(id) == startsFolded } set: { isOpen in
-            if isOpen == startsFolded { folds.changed.insert(id) } else { folds.changed.remove(id) }
-        }
-    }
-
-    private func isOpen(_ family: ThreadFamily) -> Bool {
-        !search.isEmpty || model.board.openFamilies.contains(family.id)
-    }
-
-    private func fold(_ row: ThreadListRow) {
-        guard search.isEmpty else { return }
-        withAnimation { model.board.setFamily(row.id, isOpen: !row.isOpen) }
-    }
-
-    @ViewBuilder
-    private func status(_ shelves: ThreadShelves) -> some View {
-        if shelves.isEmpty {
-            if !search.isEmpty {
-                ContentUnavailableView.search(text: search)
-            } else if model.board.hasLoaded {
-                placeholder
-            } else if let failure = model.board.failure {
-                ContentUnavailableView(
-                    "Couldn't load threads", systemImage: "wifi.exclamationmark",
-                    description: Text(failure))
-            } else {
-                ProgressView()
-            }
-        }
+        guard let current = places.threads[tab]?.threadID, threads.contains(where: { $0.id == current })
+        else { return }
+        if let next, model.board.decisions != nil { open(next) } else { places.leave() }
     }
 }
 
-extension ThreadShelves {
-    /// Without the families that don't belong, and the headings left empty.
-    func filter(_ belongs: (ThreadFamily) -> Bool) -> ThreadShelves {
-        var shelves = self
-        shelves.sections = sections.compactMap { section in
-            let groups = section.groups.compactMap { group in
-                var group = group
-                group.families = group.families.filter(belongs)
-                return group.families.isEmpty ? nil : group
-            }
-            return groups.isEmpty
-                ? nil
-                : Section(shelf: section.shelf, id: section.id, title: section.title, groups: groups)
+/// The rows of some families in a `ThreadList`, with the threads of the open ones
+/// below them.
+struct ThreadRows: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.threadHand) private var hand
+    @Environment(\.threadOrder) private var order
+    let families: [ThreadFamily]
+    var style = ThreadRow.Style.plain
+    let places: ThreadLists.Places
+    /// The names with what was searched for in them, by thread.
+    var titles: [String: AttributedString] = [:]
+    /// The lines of the coordinators that show what their projects are at.
+    var paces: [String: Pace] = [:]
+    /// Whether the families show their threads, whatever the person folded.
+    var opensAll = false
+
+    var body: some View {
+        let board = model.board
+        let rows = ThreadListRow.rows(of: families) {
+            opensAll || board.openFamilies.contains($0.id)
         }
-        return shelves
+        ForEach(rows) { row in
+            Group {
+                if let pace = paces[row.id], let coordinator = board.decisions?.coordinators[row.id] {
+                    CoordinatorRow(
+                        row: row, coordinator: coordinator, pace: pace, sign: places.signs[row.id],
+                        onFold: { fold(row) })
+                } else {
+                    ThreadRow(
+                        row: row, style: style,
+                        // Under its family that goes without saying.
+                        place: row.depth == 0 ? places.names[row.id] : nil,
+                        sign: places.signs[row.id], title: titles[row.id], onFold: { fold(row) })
+                }
+            }
+            .tag(row.id)
+            .listRowInsets(.vertical, 9)
+            .modifier(
+                ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
+        }
+    }
+
+    private func fold(_ row: ThreadListRow) {
+        guard !opensAll else { return }
+        withAnimation { model.board.setFamily(row.id, isOpen: !row.isOpen) }
+    }
+}
+
+/// The threads of a list as they follow each other.
+struct ThreadOrder: Equatable {
+    var families: [ThreadFamily] = []
+    var open: Set<String> = []
+
+    /// The thread to go on with when this one leaves with its family.
+    func next(after id: String) -> String? {
+        let rows = ThreadListRow.rows(of: families) { open.contains($0.id) }
+        return rows.first { $0.id == id }.flatMap { ThreadListRow.next(after: $0, in: rows) }
+    }
+}
+
+/// Where a thread opens, for what isn't a row of the list.
+@MainActor
+struct ThreadLinks {
+    let open: (ThreadSummary) -> Void
+    let openInWindow: (ThreadSummary) -> Void
+    let link: (ThreadSummary) -> URL?
+}
+
+extension EnvironmentValues {
+    @Entry var threadLinks: ThreadLinks?
+    /// What the list around a row does with threads.
+    @Entry var threadHand: ThreadHand?
+    @Entry var threadOrder = ThreadOrder()
+}
+
+extension ThreadFamily {
+    var ids: [String] { [id] + members.flatMap(\.ids) }
+
+    /// The ones selected, each with its members: those go along anyway.
+    func chosen(from ids: Set<String>) -> [ThreadFamily] {
+        ids.contains(id) ? [self] : members.flatMap { $0.chosen(from: ids) }
     }
 }

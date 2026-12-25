@@ -7,6 +7,12 @@ import {
   withArchived,
 } from "./stand-in-archive.mjs";
 import {
+  crowdAnswers,
+  saidInCrowd,
+  stepInCrowd,
+  withCrowd,
+} from "./stand-in-crowd.mjs";
+import {
   decisionAnswers,
   decisionImage,
   leaveCardOut,
@@ -45,6 +51,7 @@ import {
   restoreThreads,
   setAtWork,
   setParent,
+  sentMessages,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
@@ -105,6 +112,10 @@ const pluginAnswers = {
   "push-notifications": notificationAnswers,
   decisions: { ...decisionAnswers, ...shelfAnswers },
 };
+let isCrowded = false;
+const callOf = (plugin, method) =>
+  (isCrowded && crowdAnswers[plugin]?.[method]) ||
+  pluginAnswers[plugin]?.[method];
 
 const voicePlugin = `<script>
   addEventListener("DOMContentLoaded", function () {
@@ -230,8 +241,11 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, ...order } = JSON.parse(await read(request));
+      const { pending, leftOut, crowded, ...order } = JSON.parse(
+        await read(request),
+      );
       restoreAll();
+      isCrowded = crowded;
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);
         if (names.work?.includes("running")) setAtWork(id);
@@ -264,13 +278,16 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  if (request.url === "/stand-in/sent") {
+    return async () => answer(response, sentMessages());
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
   return null;
 }
 
-const server = http.createServer(async (request, response) => {
+async function respond(request, response) {
   const host = (request.headers.host ?? "").split(":")[0];
   if (await answerConnect(host, request, response)) return;
   const control = controlOf(request, response);
@@ -281,7 +298,7 @@ const server = http.createServer(async (request, response) => {
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
-  const call = rpc && pluginAnswers[rpc[1]]?.[rpc[2]];
+  const call = rpc && callOf(rpc[1], rpc[2]);
   if (isApp && call) {
     const body = await read(request);
     answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
@@ -347,7 +364,8 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   if (isApp && thread?.[2] === "output") {
-    answer(response, outputOf(thread[1]));
+    const said = isCrowded && saidInCrowd(thread[1]);
+    answer(response, said ? { output: said } : outputOf(thread[1]));
     return;
   }
   if (isApp && thread?.[2] === "plugin-metadata") {
@@ -378,6 +396,12 @@ const server = http.createServer(async (request, response) => {
     answer(response, { ok: true });
     return;
   }
+  const step =
+    isCrowded && thread?.[2] === "timeline" ? stepInCrowd(thread[1]) : null;
+  if (step) {
+    answer(response, step);
+    return;
+  }
   if (thread?.[2] === "timeline" && hasRows(thread[1])) {
     const { searchParams } = new URL(request.url, "http://localhost");
     searchParams.delete("afterTag");
@@ -387,11 +411,20 @@ const server = http.createServer(async (request, response) => {
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
   const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
+  const list = isCrowded ? withCrowd : withThreads;
   const change = (about) => {
     if (!isApp) return withBusy(withArchived(about));
-    return withBusy(isList ? withThreads(about) : withChanges(about));
+    return withBusy(isList ? list(about) : withChanges(about));
   };
   forward(request, response, isAbout ? change : null);
+}
+
+const server = http.createServer(async (request, response) => {
+  try {
+    await respond(request, response);
+  } catch (error) {
+    if (error.code !== "ECONNRESET") throw error;
+  }
 });
 
 process.on("unhandledRejection", (error) => console.error(error));
