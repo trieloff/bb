@@ -64,16 +64,23 @@ function shortCommand(command: string): string {
     .slice(0, LONGEST_TITLE);
 }
 
+function toolTitle(title: string): string {
+  return title
+    .replace(/^(?:Ran|Running|Ran tool|Running tool) (?=mcp__)/u, "")
+    .replace(/^mcp__(.+?)__/u, "$1: ");
+}
+
 function shortTitle(row: Exclude<CallRow, { workKind: "command" }>): string {
   const title = buildTimelineRowTitle(row, {
     summaryStyle: "bundle",
     workStyle: "default",
     isActiveLatestBundle: false,
   });
-  return title.segments
-    .map(({ text }) => text)
-    .join(" ")
-    .slice(0, LONGEST_TITLE);
+  const text = title.segments.map((segment) => segment.text).join(" ");
+  return (row.workKind === "tool" ? toolTitle(text) : text).slice(
+    0,
+    LONGEST_TITLE,
+  );
 }
 
 function stateOf(row: CallRow): Pick<DisplayCall, "state" | "note"> {

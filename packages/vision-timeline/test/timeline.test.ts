@@ -374,6 +374,25 @@ describe("what the agent did between two texts", () => {
     expect(call(timeline, "row-2", true).requests).toHaveLength(1);
   });
 
+  it("names a server's tool without what only programs read", () => {
+    const row = {
+      ...base(2),
+      kind: "work",
+      workKind: "tool",
+      status: "completed",
+      callId: "call-2",
+      toolName: "mcp__browser__open",
+      toolArgs: { url: "http://localhost:4000" },
+      output: "",
+      completedAt: START + 2000,
+      approvalStatus: null,
+    } as TimelineRow;
+    const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
+    expect(run(render(timeline).rows[1]).calls[0]?.title).toMatch(
+      /^browser: open/u,
+    );
+  });
+
   it("is sent again only when something in it changed", () => {
     const rows = [question(1, "Look"), command(2, "ls"), answer(3, "Done")];
     const timeline = started(rows);

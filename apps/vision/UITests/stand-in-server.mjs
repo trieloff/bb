@@ -503,8 +503,8 @@ server.on("upgrade", (request, socket, head) => {
     );
     upstream.write(head);
     upstream.pipe(socket).pipe(upstream);
+    upstream.once("data", () => sockets.add(socket));
   });
-  sockets.add(socket);
   socket.on("close", () => sockets.delete(socket));
   upstream.on("error", () => socket.destroy());
   socket.on("error", () => upstream.destroy());

@@ -40,7 +40,10 @@ extension SmokeTests {
 
         // The next ones are beside it.
         let failed = call("pnpm test")
-        for _ in 0..<4 where !(failed.exists && failed.isHittable) { run.swipeLeft(velocity: .slow) }
+        for _ in 0..<4 where !(failed.exists && failed.frame.maxX < app.frame.maxX) {
+            run.swipeLeft(velocity: .slow)
+            run.rest()
+        }
         expect(failed, "They don't scroll", within: 5)
         failed.rest()
         XCTAssertEqual(failed.value as? String, "Failed, Exit 1")
@@ -67,9 +70,9 @@ extension SmokeTests {
         try begin(in: .toggle, waitingWith: Pending(rows: ["pictures", "compared", "gone"]))
         let strips = conversation.descendants(matching: .any).matching(identifier: "pictures")
         // One of the five is gone, and so is the only one of the last strip.
+        let labels = { ["4 pictures", "2 pictures"].map { strips[$0].exists } }
         XCTAssertTrue(
-            until(within: 20) { strips.allElementsBoundByIndex.map(\.label) == ["4 pictures", "2 pictures"] },
-            "\(strips.allElementsBoundByIndex.map(\.label))")
+            until(within: 20) { labels() == [true, true] && strips.count == 2 }, "\(labels()) of \(strips.count)")
         let light = conversation.buttons.matching(
             NSPredicate(format: "identifier == 'picture' AND label == 'Light'")
         ).firstMatch
@@ -77,7 +80,9 @@ extension SmokeTests {
         XCTAssertTrue(until { light.isEnabled }, "It doesn't load")
         light.rest()
         light.tap()
-        let done = app.buttons["QLOverlayDoneButtonAccessibilityIdentifier"].firstMatch
+        let done = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'QLOverlayDone' OR label == 'Done'")
+        ).firstMatch
         expect(done, "It doesn't open large", within: 10)
         done.rest()
         done.tap()
