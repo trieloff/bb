@@ -1,80 +1,147 @@
 import SwiftUI
 
-/// What waits for the person: a list to go through, or in a wide window the
-/// list, the one in front and its thread.
+/// What waits for the person, one card after the other. In a wide window all of
+/// it is listed at the side, and the card's thread is next to it.
 struct InboxTab: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
-    @State private var focus = DecisionFocus()
+    @State private var focus = InboxFocus()
+    /// What someone came here for last, so that going on isn't undone.
+    @State private var asked: String?
 
     private var board: ThreadBoard { model.board }
-    private var entries: [DecisionInbox.Entry] { board.inbox?.entries ?? [] }
+    private var first: String? { places.inboxFirst?.threadID }
 
     var body: some View {
-        TabFrame(shell: shell, tab: .inbox, front: front) { _ in
-            items
+        TabFrame(shell: shell, tab: .inbox, front: front) { isDesk in
+            items(isDesk)
                 .toolbar {
                     if let origin = places.origin {
                         ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
                     }
                 }
         }
-        .onChange(of: entries, initial: true) { before, now in focus.follow(before, now) }
-        .onChange(of: focus.selection) { focus.show(entries) }
-        .onChange(of: places.inboxFirst, initial: true) { _, first in
-            focus.show(first: first?.threadID, in: entries)
+        .modifier(InboxSheets(focus: focus, open: open))
+        .modifier(InboxKeys(focus: focus))
+        .onChange(of: board.desk.attention, initial: true) {
+            focus.follow(board.desk.attention, first: first)
+            showAsked()
         }
+        .onChange(of: first, initial: true) {
+            focus.follow(board.desk.attention, first: first)
+            showAsked()
+        }
+        .onChange(of: places.inboxEntry) { showAsked() }
         .onChange(of: beside, initial: true) { _, thread in places.beside = thread }
     }
 
     @ViewBuilder
-    private var items: some View {
-        if board.inbox == nil {
-            WaitingThreads(open: open)
-        } else if places.isStacked {
-            DecisionInboxList { open($0.id, in: $0.projectID) }
-                .overlay { if board.inbox?.count == 0, board.inbox?.quiet.isEmpty == true { NothingWaits() } }
-                .refreshable { await board.refreshAll() }
+    private func items(_ isDesk: Bool) -> some View {
+        if places.isStacked {
+            InboxPage(focus: focus, hasPile: true, open: open)
+        } else if isDesk {
+            InboxPage(focus: focus, part: .answers, open: open)
+                .onAppear { focus.isOnDesk = true }
+                .onDisappear { focus.isOnDesk = false }
         } else {
-            DecisionQueue(focus: focus) { open($0.id, in: $0.projectID) }
+            PileList(focus: focus)
         }
     }
 
-    private var front: InboxColumns<InboxFront> {
+    private var front: InboxColumns<InboxPage> {
         InboxColumns(shell: shell) {
-            InboxFront(focus: focus) { open($0.id, in: $0.projectID) }
+            InboxPage(
+                focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList,
+                open: open)
         } openThread: {
-            if let subject = focus.shown?.subject { open(subject.id, in: subject.projectID) }
+            if let entry = focus.shown?.entries.first { open(entry) }
         }
     }
 
-    /// Showing an unread thread would read it off by merely going past it.
-    private var beside: ThreadReference? {
-        guard let entry = focus.shown, let server = model.activeProfileID else { return nil }
-        if case .unread = entry { return nil }
-        return ThreadReference(
-            profileID: server, threadID: entry.subject.id, projectID: entry.subject.projectID)
+    /// The thread of the card in front.
+    private var beside: ThreadReference? { focus.shown?.entries.first.flatMap(thread) }
+
+    private func thread(of entry: Attention.Entry) -> ThreadReference? {
+        model.activeProfileID.map {
+            ThreadReference(profileID: $0, threadID: entry.threadID, projectID: entry.projectID)
+        }
     }
 
-    private func open(_ threadID: String, in projectID: String) {
-        guard let server = model.activeProfileID else { return }
-        places.open(ThreadReference(profileID: server, threadID: threadID, projectID: projectID))
+    private func open(_ entry: Attention.Entry) {
+        if let thread = thread(of: entry) { places.open(thread) }
+    }
+
+    /// Goes to what someone came here for, once it's there.
+    private func showAsked() {
+        guard let thread = first, asked != thread + (places.inboxEntry ?? "") else { return }
+        guard board.desk.attention != nil else { return }
+        asked = thread + (places.inboxEntry ?? "")
+        focus.reveal(places.inboxEntry, of: thread)
     }
 }
 
-/// The card in front.
-private struct InboxFront: View {
+/// What the Inbox shows over itself.
+private struct InboxSheets: ViewModifier {
     @Environment(AppModel.self) private var model
-    let focus: DecisionFocus
-    let open: (DecisionInbox.Subject) -> Void
+    @Bindable var focus: InboxFocus
+    let open: (Attention.Entry) -> Void
 
-    var body: some View {
-        if model.board.inbox != nil {
-            DecisionFront(focus: focus, open: open)
-        } else if model.board.desk.attention?.entries.isEmpty == true {
-            NothingWaits()
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $focus.sheet) { sheet in
+                switch sheet {
+                case .pictures(let entry, let index):
+                    PicturesSheet(focus: focus, entry: entry, index: index)
+                case .plan(let entry): PlanSheet(focus: focus, entry: entry)
+                case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
+                case .time(let entry): LaterSheet(entry: entry)
+                case .command(let entry): CommandSheet(entry: entry)
+                }
+            }
+            .modifier(ThreadActionPrompts(prompt: $focus.prompt) { _, _ in })
+            .alert(
+                "Clear this card?",
+                isPresented: Binding { focus.clearing != nil } set: { if !$0 { focus.clearing = nil } },
+                presenting: focus.clearing
+            ) { entry in
+                Button("Clear", role: .destructive) {
+                    Task { await model.board.decide(.clearCard(of: entry.threadID)) }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("What's still open on it goes unanswered, and the agent isn't told.")
+            }
+    }
+}
+
+/// The arrows go through what waits, and ⌘Z takes the last answer back.
+private struct InboxKeys: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    let focus: InboxFocus
+
+    func body(content: Content) -> some View {
+        content.background {
+            Group {
+                key("Next", .downArrow) { focus.move(by: 1) }
+                key("Next", .rightArrow) { focus.move(by: 1) }
+                key("Back", .upArrow) { focus.move(by: -1) }
+                key("Back", .leftArrow) { focus.move(by: -1) }
+                Button("Undo") { Task { await model.board.desk.undo() } }
+                    .keyboardShortcut("z", modifiers: .command)
+                    .disabled(focus.isWriting || model.board.desk.undoable == nil)
+            }
+            .disabled(places.tab != .inbox || places.thread != nil || focus.sheet != nil)
+            .opacity(0)
+            .accessibilityHidden(true)
         }
+    }
+
+    private func key(
+        _ title: String, _ key: KeyEquivalent, action: @escaping () -> Void
+    ) -> some View {
+        Button(title, action: action).keyboardShortcut(key, modifiers: []).disabled(focus.isWriting)
     }
 }
 
@@ -140,49 +207,6 @@ private struct ThreadTitleRow: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 4)
-    }
-}
-
-/// Without the Decisions plugin: the threads that ask or failed.
-private struct WaitingThreads: View {
-    @Environment(AppModel.self) private var model
-    let open: (_ threadID: String, _ projectID: String) -> Void
-
-    var body: some View {
-        let entries = model.board.desk.attention?.entries
-        List(entries ?? []) { entry in
-            Button {
-                open(entry.threadID, entry.projectID)
-            } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        StateBadge(state: entry.kind == .failed ? .failed : .needsYou)
-                        Text(entry.title)
-                    }
-                    if let project = entry.projectName {
-                        Text(project).font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-        }
-        .accessibilityIdentifier("waiting-threads")
-        .refreshable { await model.board.refreshAll() }
-        .overlay {
-            if entries?.isEmpty == true {
-                NothingWaits()
-            } else if entries == nil {
-                if let failure = model.board.failure {
-                    ContentUnavailableView(
-                        "Couldn't load threads", systemImage: "wifi.exclamationmark",
-                        description: Text(failure))
-                } else {
-                    ProgressView()
-                }
-            }
-        }
     }
 }
 

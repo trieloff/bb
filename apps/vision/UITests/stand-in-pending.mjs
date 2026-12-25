@@ -93,6 +93,20 @@ const payloads = {
       ],
     },
   },
+  secret: {
+    kind: "plugin",
+    title: "Add a secret",
+    data: {
+      purpose: "Lets the shop take test payments.",
+      destination: { kind: "dotenv", path: "/demo-app/apps/shop/.env.local" },
+      fields: [
+        {
+          name: "PAYMENTS_TOKEN",
+          description: "Test key of the payment service",
+        },
+      ],
+    },
+  },
   form: {
     kind: "plugin",
     title: "Pick a palette",
@@ -101,6 +115,7 @@ const payloads = {
 };
 
 const plugins = {
+  secret: { pluginId: "secrets", rendererId: "secret-request" },
   secrets: { pluginId: "secrets", rendererId: "secret-request" },
   form: { pluginId: "palettes", rendererId: "palette" },
 };

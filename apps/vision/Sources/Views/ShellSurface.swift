@@ -49,7 +49,6 @@ struct ShellSurface: View {
             if shell.phase == .ready {
                 ThreadContextLayer(shell: shell).zIndex(2)
                 NoticeLayer(shell: shell).zIndex(2)
-                HomeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
             status

@@ -33,6 +33,7 @@ extension ThreadBoard {
         let path: String
         var query: [URLQueryItem] = []
         var body: Data?
+        var bodyType = "application/json"
     }
 
     private struct SnoozeInput: Encodable {
@@ -113,7 +114,7 @@ extension ThreadBoard {
         request.httpShouldHandleCookies = false
         request.timeoutInterval = 20
         if call.method != "GET" {
-            request.setValue("application/json", forHTTPHeaderField: "content-type")
+            request.setValue(call.bodyType, forHTTPHeaderField: "content-type")
         }
         if let cookies = await session.cookieHeader() {
             request.setValue(cookies, forHTTPHeaderField: "cookie")

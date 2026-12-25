@@ -96,6 +96,8 @@ struct Attention: Equatable, Sendable {
         var source: Source = .thread
         /// Whether an answer can be given here, not only in the thread.
         var isAnswerable = true
+        /// Whether whoever asked goes on without an answer if told so.
+        var isDeclinable = false
 
         /// Who asks: the coordinator, or a thread without one.
         var name: String { (coordinator?.title ?? title).withoutCoordinator }
@@ -279,6 +281,9 @@ extension Attention.Entry: Decodable {
         waiting = try values.decode(Int.self, forKey: .waiting)
         questions = try values.decodeIfPresent([Question].self, forKey: .questions)
         source = try values.decode(Source.self, forKey: .source)
+        // Only what a plugin asked can be turned down.
+        struct Way: Decodable { let via: String? }
+        isDeclinable = try values.decode(Way.self, forKey: .source).via == "respond"
     }
 }
 

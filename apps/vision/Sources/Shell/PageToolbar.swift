@@ -53,7 +53,7 @@ final class PageToolbar {
         case .header(let header):
             self.header = header
         case .sidebar, .places, .sections, .theme, .composer, .draft, .conversation, .context,
-            .dialog, .notices, .home, .card:
+            .dialog, .notices, .card:
             break
         }
     }

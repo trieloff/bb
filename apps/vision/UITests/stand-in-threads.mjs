@@ -94,6 +94,14 @@ const expanded = new Set();
 const coordinating = new Map();
 
 let model;
+let flock = [];
+let flockWorkers = [];
+
+export function setFlock(coordinators, workers) {
+  flock = coordinators;
+  flockWorkers = workers;
+  for (const { id } of coordinators) coordinating.set(id, true);
+}
 
 export function restoreThreads() {
   for (const kept of [changes, snoozes, steps, expanded, coordinating])
@@ -139,7 +147,14 @@ export function withThreads(bootstrap) {
     archivedAt: null,
     ...changes.get(thread.id),
   }));
-  const more = [...live, ...children, ...coordinators, ...settled];
+  const more = [
+    ...live,
+    ...children,
+    ...coordinators,
+    ...flock,
+    ...flockWorkers,
+    ...settled,
+  ];
   project.threads = [...known, ...more.map(threadOf)].filter(isListed);
   bootstrap.projects.push({
     ...project,
@@ -184,7 +199,9 @@ export const shelfAnswers = {
     coordinators: [...coordinating]
       .filter(([, isOne]) => isOne)
       .map(([threadId]) => {
-        const known = coordinators.find(({ id }) => id === threadId);
+        const known = [...coordinators, ...flock].find(
+          ({ id }) => id === threadId,
+        );
         const [
           prOpen,
           prDraft,
