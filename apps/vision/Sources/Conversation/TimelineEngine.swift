@@ -22,8 +22,20 @@ actor TimelineEngine {
     }
 
     struct Working: Decodable, Equatable, Sendable {
-        let label: String
+        /// Nil if the last entry already says it.
+        let label: String?
         let details: String?
+        private let startedAt: Double?
+
+        var start: Date? { startedAt.map(Date.init(milliseconds:)) }
+    }
+
+    /// Where a message is.
+    struct Place: Decodable, Equatable, Sendable {
+        /// The entry it's in; nil if it isn't among those here.
+        let rowId: String?
+        /// Whether it may be among the ones before.
+        let isOlder: Bool
     }
 
     /// How full the agent's context is, if that's known.
@@ -38,6 +50,8 @@ actor TimelineEngine {
         let rows: [TimelineRow]
         let working: Working?
         let hasOlder: Bool
+        /// Whether there's more that is new than the entries here.
+        var isNewAbove: Bool?
         /// Nil if it's the same as before.
         var work: [ActiveWork]?
         /// Nil if it's the same as before as well.
@@ -52,6 +66,8 @@ actor TimelineEngine {
         var displayStatus: String
         var hasPendingInteraction: Bool
         var updatedAt: Double
+        /// Since when it runs or rests.
+        var statusChangedAt: Double?
         var lastReadAt: Double?
         var latestAttentionAt: Double
         var activeTurnDisplay: String?
@@ -89,6 +105,22 @@ actor TimelineEngine {
         try call("setThread", String(decoding: JSONEncoder().encode(state), as: UTF8.self))
     }
 
+    /// The person comes back to it. What's new counts from there again.
+    func visit() throws { try call("visit") }
+
+    /// Finds a message by its number, and opens what it's folded into.
+    func reveal(_ message: Int) throws -> Place {
+        let place = try call("reveal", message).toString() ?? ""
+        return try JSONDecoder().decode(Place.self, from: Data(place.utf8))
+    }
+
+    /// What to send the server for a sent message to say something else, and for
+    /// the agent to go on from there.
+    func editSent(_ rowID: String, to text: String) throws -> String? {
+        let edit = try call("editSent", rowID, text, UUID().uuidString.lowercased())
+        return edit.isString ? edit.toString() : nil
+    }
+
     /// The version of what's here, for the server to send only what changed.
     func tag() throws -> String? { try string("tag") }
 
@@ -115,6 +147,12 @@ actor TimelineEngine {
         return try JSONDecoder().decode([ThreadAsk].self, from: Data(asks.utf8))
     }
 
+    /// What a thread does right now, from the end of its timeline.
+    func step(_ json: String) throws -> String? {
+        let step = try call("describeStep", json, on: code)
+        return step.isString ? step.toString() : nil
+    }
+
     /// The messages still to be sent, from the server's list.
     func queue(_ json: String, status: String) throws -> [QueuedMessage] {
         let queue = try call("describeQueue", json, status, on: code).toString() ?? ""
@@ -126,6 +164,19 @@ actor TimelineEngine {
     func editing(_ id: String, in json: String, to text: String) throws -> String? {
         let edit = try call("editQueued", json, id, text, on: code)
         return edit.isString ? edit.toString() : nil
+    }
+
+    /// The names of what a page needs of bb's theme.
+    func pageTokens() throws -> String { try call("pageTokens", on: code).toString() ?? "[]" }
+
+    /// A page an agent wrote, made ready for a frame of its own.
+    func pageDocument(_ html: String, base: String, look: String) throws -> String {
+        try call("pageDocument", html, base, look, on: code).toString() ?? ""
+    }
+
+    /// The message that dresses it.
+    func pageTheme(_ look: String) throws -> String {
+        try call("pageTheme", look, on: code).toString() ?? "null"
     }
 
     private func string(_ function: String) throws -> String? {

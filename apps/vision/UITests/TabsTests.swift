@@ -5,13 +5,12 @@ extension SmokeTests {
     func testFindsAThreadByItsName() throws {
         try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
-        let field = app.searchFields.firstMatch
-        expect(field, "There's nowhere to type a name", within: 5)
-        field.tap()
-        field.typeText("flaky")
+        search(for: "flaky")
         XCTAssertTrue(
             thread("Add a dark mode toggle").goes(), "It lists what doesn't have the name")
-        thread("Fix the flaky checkout test").tap()
+        let row = finding("Fix the flaky checkout test")
+        expect(row, "It isn't found", within: 10)
+        row.tap()
         expectThread("Fix the flaky checkout test", "It doesn't open")
     }
 

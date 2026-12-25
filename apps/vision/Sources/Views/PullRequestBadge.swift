@@ -1,38 +1,52 @@
 import SwiftUI
 
-/// A thread's pull request: its number in the colour of its state, and what
-/// stands between it and being merged.
+/// A thread's pull request: its number with the sign and colour GitHub gives its
+/// state, and what stands between it and being merged. What failed has a sign of
+/// its own, so that nothing depends on colour.
 struct PullRequestBadge: View {
     let pull: PullRequest
     let showsStatus: Bool
 
+    private var status: PullRequest.Status? { pull.isDone ? nil : pull.status }
+
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 5) {
             HStack(spacing: 2) {
-                Image(systemName: symbol)
+                Image(systemName: pull.symbol)
                     // The triangles are drawn much smaller than the circles.
-                    .imageScale(symbol.hasPrefix("arrow") ? .medium : .small)
+                    .imageScale(pull.symbol.hasPrefix("arrow") ? .medium : .small)
                 Text(verbatim: "#\(pull.number)").monospacedDigit()
             }
             .fontWeight(.medium)
-            .readableForeground(color)
-            if showsStatus, let status = pull.status {
-                Text(status.label).readableForeground(status.tone.color)
+            .foregroundStyle(pull.shade.inRow)
+            if let status, showsStatus || status.tone == .problem {
+                HStack(spacing: 2) {
+                    if status.tone == .problem {
+                        Image(systemName: "xmark").imageScale(.small).fontWeight(.bold)
+                    }
+                    if showsStatus { Text(status.label) }
+                }
+                .foregroundStyle(status.tone.shade.inRow)
             }
         }
         .font(.subheadline)
         .lineLimit(1)
+        .fixedSize()
         .accessibilityElement()
-        .accessibilityLabel(description)
+        .accessibilityLabel(pull.spoken)
     }
+}
 
-    private var description: String {
-        ["Pull request \(pull.number)", pull.state.rawValue, pull.status?.label]
+extension PullRequest {
+    var isDone: Bool { state == .merged || state == .closed }
+
+    var spoken: String {
+        ["Pull request \(number)", state.rawValue, isDone ? nil : status?.label]
             .compactMap { $0 }.joined(separator: ", ")
     }
 
-    private var symbol: String {
-        switch pull.state {
+    var symbol: String {
+        switch state {
         case .draft: "circle.dashed"
         case .open: "arrow.triangle.pull"
         case .merged: "arrow.triangle.merge"
@@ -40,22 +54,22 @@ struct PullRequestBadge: View {
         }
     }
 
-    private var color: Color? {
-        switch pull.state {
-        case .draft: nil
-        case .open: .green
-        case .merged: .purple
-        case .closed: .red
+    var shade: Shade {
+        switch state {
+        case .draft: .pullDraft
+        case .open: .pullOpen
+        case .merged: .pullMerged
+        case .closed: .alarming
         }
     }
 }
 
 extension PullRequest.Status.Tone {
-    fileprivate var color: Color? {
+    fileprivate var shade: Shade {
         switch self {
-        case .waiting: nil
-        case .ready: .green
-        case .problem: .red
+        case .waiting: .softWords
+        case .ready: .pullOpen
+        case .problem: .alarming
         }
     }
 }

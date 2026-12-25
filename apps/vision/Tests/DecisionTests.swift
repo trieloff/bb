@@ -50,32 +50,6 @@ struct DecisionTests {
         #expect(inquiry.questions[0].options.map(\.isRecommended) == [true, false])
     }
 
-    @Test func listsWhatWaitsWithTheMostUrgentFirst() throws {
-        let inbox = try inbox()
-        #expect(inbox.groups.map(\.kind) == [.failed, .questions, .cards, .stalled])
-        #expect(
-            inbox.entries.map(\.id)
-                == ["failure/f", "inquiry/int", "approval/v", "card/c", "stalled/s"])
-        #expect(
-            inbox.entries.map(\.gist)
-                == [
-                    "Worker of Release. It was archived after it failed.", "Names?", "rm x",
-                    "Colour?", "Now",
-                ])
-        #expect(inbox.entries.compactMap(\.outline) == ["1 question · 1 open"])
-    }
-
-    @Test func goesOnToTheNextEntry() {
-        let next = { DecisionInbox.successor(of: $0, in: $1, before: ["a", "b", "c", "d"]) }
-        #expect(next(nil, ["a", "b"]) == "a")
-        #expect(next("b", ["new", "a", "b", "c", "d"]) == "b", "It still waits")
-        #expect(next("b", ["a", "c", "d"]) == "c")
-        #expect(next("b", ["a", "d"]) == "d", "The next one was dealt with as well")
-        #expect(next("d", ["a", "b", "c"]) == "c")
-        #expect(next("gone", ["a", "b"]) == "a")
-        #expect(next("d", []) == nil)
-    }
-
     @Test func skipsWhatItDoesNotKnow() throws {
         let inbox = try inbox()
         #expect(inbox.cards.count == 1)
@@ -84,14 +58,6 @@ struct DecisionTests {
         #expect(card.outline == "1 question · 1 open")
         #expect(card.isOpen)
         #expect(inbox.card(of: "q") == nil)
-    }
-
-    @Test func saysHowOldAnEntryIs() throws {
-        let failure = try #require(try inbox().failures.first?.subject)
-        #expect(failure.caption(at: Date(timeIntervalSince1970: 30)) == "App · now")
-        let later = failure.caption(at: Date(timeIntervalSince1970: 1_000_000))
-        #expect(later.hasPrefix("App · "))
-        #expect(!later.hasSuffix("now"))
     }
 
     @Test func callsThePlugin() throws {
@@ -116,12 +82,6 @@ struct DecisionTests {
         #expect(
             body(.answer(inquiry, with: ["a": .init(freeText: "Later")]))
                 == #"{"answers":{"a":{"freeText":"Later","selected":[]}},"interactionId":"int","threadId":"q","via":"resolve"}"#)
-        #expect(body(.snooze(card.subject)) == #"{"projectId":"p","threadId":"c"}"#)
-
-        let many = (0..<250).map { "thr_\($0)" }
-        struct Read: Decodable { let threadIds: [String] }
-        let read = try JSONDecoder().decode(Read.self, from: try #require(DecisionCall.markRead(many).body))
-        #expect(read.threadIds.count == 200)
     }
 
     @Test func tellsWhyNothingHappened() {

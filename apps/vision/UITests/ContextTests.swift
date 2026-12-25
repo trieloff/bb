@@ -1,36 +1,72 @@
 import XCTest
 
-/// What the page knows about a thread beside its messages.
+/// What there is to know about a thread besides its messages.
 extension SmokeTests {
-    func testGoesToAThreadStartedFromThisOne() throws {
+    /// An iPad, which has room for them beside a thread only then.
+    func layDown() {
         #if os(iOS)
-            try XCTSkipIf(
-                UIDevice.current.userInterfaceIdiom != .pad, "A phone's page doesn't have it")
+            guard isPad else { return }
             XCUIDevice.shared.orientation = .landscapeLeft
             addTeardownBlock { @MainActor in XCUIDevice.shared.orientation = .portrait }
         #endif
-        try begin(in: .checkout)
-        expect(messageBox, "The thread didn't open")
-        #if os(iOS)
-            // With both columns open the page has no room for its own.
-            app.buttons["Hide Sidebar"].firstMatch.tap()
-            openDetails()
-            let button = app.buttons["Thread context"].firstMatch
-            expect(button, "The details don't lead to it", within: 5)
-            button.tap()
-            let close = app.popovers.buttons["Close"].firstMatch
-            expect(close, "The button doesn't show it", within: 5)
-            XCTAssertEqual(
-                close.frame.midX, button.frame.midX, accuracy: 400, "It isn't at its button")
-            let started = app.popovers.buttons
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private var hasColumn: Bool {
+        #if os(visionOS)
+            true
         #else
-            let started = app.scrollViews["Thread context"].firstMatch.buttons
+            isPad
         #endif
-        let child = started.matching(
+    }
+
+    func testGoesToAThreadStartedFromThisOne() throws {
+        layDown()
+        try begin(in: .checkout, waitingWith: Pending(work: ["child"]))
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        let child = details.buttons.matching(
             NSPredicate(format: "label BEGINSWITH 'Speed up the search index'")
         ).firstMatch
         expect(child, "The thread it started isn't there", within: 5)
         child.tap()
         expect(app.navigationBars["Speed up the search index"].firstMatch, "It didn't open")
+        XCTAssertEqual(details.exists, hasColumn, "Only a column stays")
+        app.navigationBars["Speed up the search index"].buttons.firstMatch.tap()
+        expect(
+            app.navigationBars["Fix the flaky checkout test"].firstMatch,
+            "Back doesn't lead to the thread before", within: 5)
+    }
+
+    func testHasTheDetailsWhereThereIsRoom() throws {
+        layDown()
+        try begin(in: .checkout)
+        expect(messageBox, "The thread didn't open")
+        let button = app.buttons["details"].firstMatch
+        guard hasColumn else {
+            XCTAssertFalse(details.exists, "They lie over the thread before anyone asks")
+            openDetails()
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(details.goes(), "They stay")
+            return
+        }
+        expect(details, "They aren't beside the thread", within: 5)
+        XCTAssertGreaterThan(details.frame.minX, messageBox.frame.maxX, "They're over the thread")
+        let width = messageBox.frame.width
+        button.tap()
+        XCTAssertTrue(details.goes(), "They stay")
+        XCTAssertTrue(until { messageBox.frame.width >= width }, "The thread gets no room")
+        listed("Write onboarding docs").tap()
+        expect(app.navigationBars["Write onboarding docs"].firstMatch, "It didn't open")
+        XCTAssertFalse(details.comes(within: 1), "They come back by themselves")
+        #if os(iOS)
+            XCUIDevice.shared.orientation = .portrait
+            openDetails()
+            let close = app.popovers.buttons["Close"].firstMatch
+            expect(close, "They aren't over the thread", within: 5)
+            close.tap()
+            XCTAssertTrue(details.goes(), "They stay over the thread")
+        #endif
     }
 }

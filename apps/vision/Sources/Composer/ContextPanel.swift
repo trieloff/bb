@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the ring under the message box opens: how full the agent's context is,
-/// and what of, if its provider tells.
+/// What the ring in the message box opens: how full the agent's memory is, and
+/// what of, if its provider tells. Compacting makes room in it.
 struct ContextPanel: View {
     @Environment(Conversation.self) private var conversation
 
@@ -11,7 +11,7 @@ struct ContextPanel: View {
 
     var body: some View {
         let hasCategories = conversation.context?.snapshot?.categories.isEmpty == false
-        Panel(title: "Context window", height: hasCategories ? 460 : 180) {
+        Panel(title: "Memory", height: hasCategories ? 520 : 260) {
             if let usage = conversation.context { content(usage) }
         }
     }
@@ -20,20 +20,18 @@ struct ContextPanel: View {
     private func content(_ usage: ContextUsage) -> some View {
         let used = usage.categories(.used)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("\(usage.share, format: .percent.precision(.fractionLength(0))) used")
-                    .font(.title3.weight(.semibold))
-                Spacer()
-                Text("\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow)) tokens")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            .monospacedDigit()
+            Text("\(usage.share, format: .percent.precision(.fractionLength(0))) full")
+                .font(.title3.weight(.semibold))
             bar(usage, used)
-            Text(usage.estimated ? "As last estimated" : "As last reported")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            Text(
+                "\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow)) tokens, "
+                    + (usage.estimated ? "as last estimated" : "as last reported")
+            )
+            .font(.footnote)
+            .foregroundStyle(.secondary)
         }
+        .monospacedDigit()
+        CompactButton(conversation: conversation)
         if let cost = usage.cost {
             LabeledContent("Session cost", value: cost.text).font(.subheadline)
         }
@@ -69,7 +67,8 @@ struct ContextPanel: View {
             let width = proxy.size.width
             HStack(spacing: 0) {
                 if used.isEmpty {
-                    ContextUsage.tint(for: usage.share).frame(width: width * usage.share)
+                    Rectangle().fill(ContextUsage.shade(for: usage.share))
+                        .frame(width: width * usage.share)
                 } else {
                     ForEach(Array(used.enumerated()), id: \.element.id) { index, category in
                         Self.colour(index).frame(
@@ -89,6 +88,61 @@ struct ContextPanel: View {
 
     private static func short(_ tokens: Int) -> String {
         tokens.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
+    }
+}
+
+/// Has the agent sum up what it has read and written so far, and go on from there.
+private struct CompactButton: View {
+    @Environment(\.dismiss) private var dismiss
+    let conversation: Conversation
+    @State private var isAsking = false
+    @State private var failure: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                Task { await compact() }
+            } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Compact").fontWeight(.semibold)
+                        Text("The agent goes on from a summary").font(.footnote)
+                    }
+                    Spacer(minLength: 0)
+                    if isAsking { ProgressView() }
+                }
+                .foregroundStyle(Shade.link)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .frame(minHeight: BoxSize.target)
+                .background(Shade.linkGround, in: .rect(cornerRadius: 16))
+                .contentShape(.rect)
+                .lightsUp(in: .rect(cornerRadius: 16))
+            }
+            .buttonStyle(.plain)
+            .disabled(isAsking)
+            .accessibilityIdentifier("compact")
+            if let failure {
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Shade.alarming)
+            }
+        }
+    }
+
+    private func compact() async {
+        isAsking = true
+        failure = nil
+        defer { isAsking = false }
+        do {
+            _ = try await ThreadBoard.send(
+                .init(method: "POST", path: "threads/\(conversation.threadID)/compact"),
+                conversation.session)
+            dismiss()
+        } catch {
+            failure = error.localizedDescription
+        }
     }
 }
 

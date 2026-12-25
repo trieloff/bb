@@ -6,6 +6,7 @@ struct ThreadControls: ToolbarContent {
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
+    let tab: AppTab
 
     var body: some ToolbarContent {
         #if os(iOS)
@@ -26,15 +27,19 @@ struct ThreadControls: ToolbarContent {
                     showsOnlyActive: places.isStacked && !barsRunDownSide
                         && Said(model.board) != nil)
             }
-            ToolbarItem(placement: .topBarTrailing) { DetailsButton() }.runningDownSide()
+            ToolbarItem(placement: .topBarTrailing) { DetailsButton(shell: shell, tab: tab) }
+                .runningDownSide()
         #else
-            ToolbarItem(placement: .bottomOrnament) { DetailsButton() }
+            ToolbarItem(placement: .bottomOrnament) { DetailsButton(shell: shell, tab: tab) }
         #endif
     }
 }
 
+/// Shows the details, and has them where they're neither a column nor a sheet.
 struct DetailsButton: View {
     @Environment(AppPlaces.self) private var places
+    let shell: WebShell
+    let tab: AppTab
 
     var body: some View {
         Button(
@@ -42,5 +47,17 @@ struct DetailsButton: View {
         ) { places.showsDetails.toggle() }
         .keyboardShortcut("i", modifiers: [.command, .option])
         .accessibilityIdentifier("details")
+        .popover(isPresented: isOpen) { DetailsPanel(shell: shell) }
+    }
+
+    private var isOpen: Binding<Bool> {
+        Binding {
+            places.showsDetails && !places.isStacked && !places.hasRoomForDetails
+                && places.isOnShow(in: tab)
+        } set: { isShown in
+            if !isShown, !places.isStacked, !places.hasRoomForDetails {
+                places.showsDetails = false
+            }
+        }
     }
 }

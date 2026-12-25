@@ -34,24 +34,25 @@ final class WebShell: NSObject {
     let places = PagePlaces()
     /// The box the page has for writing.
     let composer = PageComposer()
-    /// What the page knows about a thread beside its messages.
-    let context = PageContext()
     /// What the page asks in a dialog.
     let dialogs = PageDialogs()
     let notices = PageNotices()
     /// Talking with bb, which goes on wherever the page is.
     let talk = PageTalk()
-    /// Where the decisions go in the page for a new thread.
-    private(set) var home: CGRect?
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
+    /// The colours and fonts of its theme.
+    let look = PageLook()
     /// The thread whose card the person looks at, or wants to once it's there.
     private var threadWithCard: String?
-    /// What the person looks into of the work above the message box.
-    var shownWork: ActiveWork.Section?
+    /// Whether the person looks into how full the agent's context is.
+    var showsContext = false
     /// What the page has the person choose from.
     private(set) var choices: PageChoices?
 
+    /// Shows a thread's things in the Inbox, one of them in front. Nil in a
+    /// window without one.
+    @ObservationIgnored var onShowInbox: ((ThreadReference, Attention.Entry.ID) -> Void)?
     /// Opens a thread the page wants in a window of its own.
     @ObservationIgnored var onOpenThread: ((ThreadReference) -> Void)?
     /// The page's sidebar button, which the native list answers.
@@ -140,6 +141,7 @@ final class WebShell: NSObject {
                 })
         #endif
         composer.page = { [weak self] function, arguments in
+            if function == "submit" { self?.echo() }
             self?.tell("__bbVisionComposer", function, arguments)
         }
         conversation.page = { [weak self] function, arguments in
@@ -147,13 +149,14 @@ final class WebShell: NSObject {
         }
         conversation.make = { [weak self] id in
             guard let self else { return nil }
-            return Conversation(threadID: id, projectID: thread?.projectID, session: self.session)
+            let conversation = Conversation(
+                threadID: id, projectID: thread?.projectID, session: self.session)
+            let board = self.model.board
+            conversation.readBefore = { [weak board] in board?.thread(id)?.readAt }
+            return conversation
         }
-        context.page = { [weak self] function, arguments in
-            self?.tell("__bbVisionContext", function, arguments)
-        }
-        context.onOpenMenu = { [weak self] frame in
-            self?.menus.expect(from: .init(frame: frame))
+        look.read = { [weak self] names in
+            await self?.call("__bbVisionConversation", "look", [names]) as? String
         }
         dialogs.page = { [weak self] function, arguments in
             self?.tell("__bbVisionDialogs", function, arguments)
@@ -179,14 +182,18 @@ final class WebShell: NSObject {
             guard let self, webView.takeKeyboard() else { return }
             tell("__bbVisionComposer", "refocus", [])
         }
-        composer.onOpenMenu = { [weak self] frame in
+        composer.ask = { [weak self] function, arguments in
+            await self?.call("__bbVisionComposer", function, arguments)
+        }
+        composer.onOpenMenu = { [weak self] opener in
             guard let self else { return 0 }
-            menus.expect(from: .init(frame: frame))
-            return webView.convert(frame, from: nil).midX / webView.scrollView.zoomScale
+            menus.expect(from: opener)
+            return webView.convert(opener.frame, from: nil).midX / webView.scrollView.zoomScale
         }
         menus.onChoices = { [weak self] in self?.choices = $0 }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
+        composer.lastTouch = { [weak self] in self?.webView.lastTouch }
         installScripts()
     }
 
@@ -237,6 +244,12 @@ final class WebShell: NSObject {
     var takesCards: Bool {
         // It shows with the message box, so the page keeps both or neither.
         takesInbox && composer.state != nil
+    }
+
+    /// Has the person choose what the page has beside its models, of which there
+    /// are none to choose from.
+    func showSettings(from opener: PageMenuPresenter.Opener) {
+        menus.show(titled: "Model and permissions", for: opener)
     }
 
     /// The person closed the page's choices.
@@ -293,11 +306,9 @@ final class WebShell: NSObject {
         places.leave()
         composer.clear()
         conversation.clear()
-        context.clear()
         dialogs.clear()
         notices.clear()
         talk.clear()
-        home = nil
         webView.load(URLRequest(url: url))
     }
 
@@ -315,15 +326,34 @@ final class WebShell: NSObject {
         }
     }
 
+    /// The same, and to a message there.
+    func open(_ path: String, message: Int?) {
+        if let message, let thread = ThreadReference(profileID: profile.id, path: path) {
+            conversation.find(message, in: thread.threadID)
+        }
+        open(path)
+    }
+
     func open(_ page: AppModel.PageRequest) {
         open(page.path)
         if page.showsCard { isShowingCard = true }
     }
 
-    func open(threadID id: String) {
+    func open(threadID id: String, message: Int? = nil) {
         guard let thread = model.board.thread(id) else { return }
         open(
-            ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path)
+            ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path,
+            message: message)
+    }
+
+    /// Shows what the person sends right away.
+    private func echo() {
+        let text = composer.words
+        // A command isn't a message.
+        guard let thread = conversation.current, thread.threadID == self.thread?.threadID,
+            !text.isEmpty, !text.hasPrefix("/")
+        else { return }
+        thread.send(text) { [weak self] in self?.composer.words == text }
     }
 
     /// The page's address, to share.
@@ -381,9 +411,10 @@ final class WebShell: NSObject {
         guard let bridge = Self.source("bridge"), let menus = Self.source("menus"),
             let page = Self.source("page"), let toolbar = Self.source("toolbar"),
             let places = Self.source("places"), let conversation = Self.source("conversation"),
-            let composer = Self.source("composer"), let context = Self.source("context"),
+            let composer = Self.source("composer"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
             let home = Self.source("home"), let pictures = Self.source("pictures"),
+            let panel = Self.source("panel"), let signals = Self.source("signals"),
             let talk = Self.source("talk"),
             let script = try? handshake.script(bridge: bridge)
         else {
@@ -395,9 +426,11 @@ final class WebShell: NSObject {
             places + "\ninstallPlaces();",
             conversation
                 + "\ninstallConversation(\(self.conversation.isWanted));",
-            composer + "\ninstallComposer();", context + "\ninstallContext();",
+            composer + "\ninstallComposer();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
+            panel + "\ninstallPanel();",
+            signals + "\ninstallSignals();",
             talk + "\ninstallTalk();",
         ]
         #if !os(visionOS)
@@ -445,7 +478,7 @@ final class WebShell: NSObject {
     }
 
     /// Calls a function of what one of the app's scripts left in the page.
-    private func call(_ script: String, _ function: String, _ arguments: [Any] = []) async -> Any? {
+    func call(_ script: String, _ function: String, _ arguments: [Any] = []) async -> Any? {
         try? await webView.callAsyncJavaScript(
             "return await window[script]?.[name](...values)",
             arguments: ["script": script, "name": function, "values": arguments], in: nil,
@@ -489,7 +522,6 @@ final class WebShell: NSObject {
     /// `frame` is where the button is in the window, for a menu to open from.
     func pressHeader(_ item: PageToolbar.Item, at frame: CGRect) {
         menus.expect(from: .init(frame: frame))
-        context.button = frame
         tellToolbar("pressHeader", [item.id])
     }
 
@@ -501,6 +533,12 @@ final class WebShell: NSObject {
     /// Answers whether the page has that link.
     func openLink(_ address: String) async -> Bool {
         await call("__bbVisionConversation", "openLink", [address]) as? Bool ?? false
+    }
+
+    /// Does with a message what the page has a button for. Answers whether it
+    /// found that.
+    func act(_ label: String, on row: String) async -> Bool {
+        await call("__bbVisionConversation", "act", [row, label]) as? Bool ?? false
     }
 
     func scrollToTop() { tellToolbar("scrollToTop") }
@@ -544,10 +582,8 @@ final class WebShell: NSObject {
             case .draft(let draft): composer.receive(draft)
             case .conversation(let state):
                 conversation.receive(state, scale: webView.scrollView.zoomScale)
-            case .context(let state): context.receive(state)
             case .dialog(let dialog): dialogs.receive(dialog)
             case .notices(let state): notices.receive(state)
-            case .home(let frame): home = frame?.scaled(by: webView.scrollView.zoomScale)
             case .card: refreshInbox()
             case .talk(let report): talk.receive(report)
             case .talkLevels(let levels): talk.hear(levels)

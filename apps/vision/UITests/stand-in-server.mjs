@@ -7,6 +7,12 @@ import {
   withArchived,
 } from "./stand-in-archive.mjs";
 import {
+  crowdAnswers,
+  saidInCrowd,
+  stepInCrowd,
+  withCrowd,
+} from "./stand-in-crowd.mjs";
+import {
   decisionAnswers,
   decisionImage,
   leaveCardOut,
@@ -16,14 +22,17 @@ import {
 } from "./stand-in-decisions.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
+import { answerOf, hasPlugin, setWaiting } from "./stand-in-queue.mjs";
 import {
   answerPending,
+  hasRows,
   hear,
   heardAnswers,
   isPending,
   restorePending,
   setPending,
-  workOf,
+  timelineChange,
+  withBusy,
 } from "./stand-in-pending.mjs";
 import {
   awaitOrder,
@@ -32,14 +41,27 @@ import {
   startOver,
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
+import { previews } from "./stand-in-rows.mjs";
+import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
 import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
 import {
+  aboutThread,
   archivedThreads,
-  pullRequests,
+  countThreads,
+  foundThreads,
+  gitStatus,
+  leaveUnread,
+  makeLatest,
+  notificationAnswers,
+  pullRequestAnswers,
   restoreThreads,
+  setAtWork,
+  setParent,
+  sentMessages,
   shelfAnswers,
   shelfSettings,
   threadRoutes,
+  withChanges,
   withThreads,
 } from "./stand-in-threads.mjs";
 
@@ -66,6 +88,8 @@ function restoreAll() {
   restoreDecisions();
   restorePending();
   restoreThreads();
+  setWaiting();
+  restoreSearch();
   setTalk(false);
 }
 
@@ -91,9 +115,22 @@ const CONNECT_HOST = "localhost";
 const PAIRED_HOST = "bee.localhost";
 
 const pluginAnswers = {
-  "bb--github-pr-status": { pullRequests },
-  decisions: { ...decisionAnswers, ...shelfAnswers },
+  "bb--git": { status: gitStatus },
+  "bb--github-pr-status": pullRequestAnswers,
+  "inline-vis": previews,
+  "push-notifications": notificationAnswers,
+  decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
 };
+
+const threadLists = {
+  "/api/v1/threads": archivedThreads,
+  "/api/v1/threads/count": countThreads,
+  "/api/v1/threads/search": foundThreads,
+};
+let isCrowded = false;
+const callOf = (plugin, method) =>
+  (isCrowded && crowdAnswers[plugin]?.[method]) ||
+  pluginAnswers[plugin]?.[method];
 
 const voicePlugin = `<script>
   addEventListener("DOMContentLoaded", function () {
@@ -219,12 +256,18 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, talks, ...order } = JSON.parse(
-        await read(request),
-      );
+      const { pending, leftOut, crowded, waiting, talks, ...order } =
+        JSON.parse(await read(request));
       restoreAll();
       setTalk(talks);
-      for (const [id, names] of Object.entries(pending)) setPending(id, names);
+      setWaiting(waiting ?? undefined);
+      isCrowded = crowded;
+      for (const [id, names] of Object.entries(pending)) {
+        if (names.rows?.length > 0) leaveUnread(id);
+        if (names.work?.includes("running")) setAtWork(id);
+        if (names.work?.includes("child")) setParent(CHILD, id);
+        setPending(id, names);
+      }
       for (const id of leftOut) leaveCardOut(id);
       answer(response, { hasBegun: await startOver(order) });
     };
@@ -251,6 +294,16 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  if (request.url === "/stand-in/sent") {
+    return async () => answer(response, sentMessages());
+  }
+  const latest = /^\/stand-in\/latest\/(\w+)$/.exec(request.url);
+  if (latest && request.method === "POST") {
+    return async () => {
+      makeLatest(latest[1]);
+      answer(response, { ok: true });
+    };
+  }
   const queue = /^\/stand-in\/queue\/(\w+)$/.exec(request.url);
   if (queue && request.method === "POST") {
     return async () => {
@@ -264,7 +317,7 @@ function controlOf(request, response) {
   return null;
 }
 
-const server = http.createServer(async (request, response) => {
+async function respond(request, response) {
   const host = (request.headers.host ?? "").split(":")[0];
   if (await answerConnect(host, request, response)) return;
   const control = controlOf(request, response);
@@ -274,21 +327,25 @@ const server = http.createServer(async (request, response) => {
   }
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
-  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/(\w+)$/.exec(path);
+  const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
+  const usual = rpc && callOf(rpc[1], rpc[2]);
   const call =
-    rpc &&
-    ((rpc[1] === "decisions" && queueAnswer(rpc[2])) ||
-      pluginAnswers[rpc[1]]?.[rpc[2]]);
+    rpc?.[1] === "decisions"
+      ? (queueAnswer(rpc[2]) ?? answerOf(rpc[2], usual))
+      : usual;
   if (isApp && call) {
     const body = await read(request);
-    answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
+    answer(response, {
+      ok: true,
+      result: await call(body ? JSON.parse(body) : {}),
+    });
     return;
   }
   if (isApp && rpc) {
     answer(response, { code: "not_found", message: "No such method" }, 404);
     return;
   }
-  if (isApp && path === "/api/v1/plugins/decisions/settings") {
+  if (isApp && hasPlugin() && path === "/api/v1/plugins/decisions/settings") {
     answer(response, shelfSettings);
     return;
   }
@@ -297,7 +354,6 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   if (/^\/api\/v1\/hosts\/[^/]+\/directory$/.test(path)) {
-    const { searchParams } = new URL(request.url, "http://localhost");
     answer(response, folder(searchParams.get("path") ?? undefined));
     return;
   }
@@ -312,20 +368,25 @@ const server = http.createServer(async (request, response) => {
     });
     return;
   }
-  if (isApp && path === "/api/v1/threads") {
-    answer(response, archivedThreads());
+  const { searchParams } = new URL(request.url, "http://localhost");
+  if (isApp && threadLists[path]) {
+    answer(response, threadLists[path](searchParams));
+    return;
+  }
+  const paths = /^\/api\/v1\/projects\/([^/]+)\/paths$/.exec(path);
+  if (isApp && paths) {
+    answer(response, searchPaths(paths[1], searchParams));
     return;
   }
   if (path === "/api/v1/threads") {
     forward(request, response, (threads) =>
-      withArchived(threads).map((child) =>
+      withBusy(withArchived(threads)).map((child) =>
         child.id === CHILD ? { ...child, parentThreadId: PARENT } : child,
       ),
     );
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
-    const { searchParams } = new URL(request.url, "http://localhost");
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
@@ -344,11 +405,17 @@ const server = http.createServer(async (request, response) => {
     return;
   }
   if (isApp && thread?.[2] === "output") {
-    answer(response, outputOf(thread[1]));
+    const said = isCrowded && saidInCrowd(thread[1]);
+    answer(response, said ? { output: said } : outputOf(thread[1]));
     return;
   }
   if (isApp && thread?.[2] === "plugin-metadata") {
     answer(response, notesOf(thread[1]));
+    return;
+  }
+  const about = isApp && aboutThread(path);
+  if (about) {
+    answer(response, about);
     return;
   }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];
@@ -370,21 +437,38 @@ const server = http.createServer(async (request, response) => {
     answer(response, { ok: true });
     return;
   }
-  const work = thread?.[2] === "timeline" ? workOf(thread[1]) : null;
-  if (work) {
+  const step =
+    isCrowded && thread?.[2] === "timeline" ? stepInCrowd(thread[1]) : null;
+  if (step) {
+    answer(response, step);
+    return;
+  }
+  if (thread?.[2] === "timeline" && hasRows(thread[1])) {
     const { searchParams } = new URL(request.url, "http://localhost");
     searchParams.delete("afterTag");
     request.url = `${path}?${searchParams}`;
-    forward(request, response, (timeline) => ({ ...timeline, ...work }));
+    forward(request, response, timelineChange(thread[1]));
     return;
   }
   const isList = path === "/api/v1/sidebar-bootstrap";
-  if (isApp) forward(request, response, isList ? withThreads : null);
-  else {
-    const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
-    forward(request, response, isAbout ? withArchived : null);
+  const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
+  const list = isCrowded ? withCrowd : withThreads;
+  const change = (about) => {
+    if (!isApp) return withBusy(withArchived(about));
+    return withBusy(isList ? list(about) : withChanges(about));
+  };
+  forward(request, response, isAbout ? change : null);
+}
+
+const server = http.createServer(async (request, response) => {
+  try {
+    await respond(request, response);
+  } catch (error) {
+    if (error.code !== "ECONNRESET") throw error;
   }
 });
+
+process.on("unhandledRejection", (error) => console.error(error));
 
 server.on("upgrade", (request, socket, head) => {
   const upstream = net.connect(upstreamPort, "127.0.0.1", () => {

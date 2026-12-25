@@ -190,6 +190,24 @@ describe("a plugin's request", () => {
 });
 
 describe("the queue", () => {
+  it("says which go one after another, and which go together", () => {
+    const messages = queue(
+      queued("first", { groupWithNext: true }),
+      queued("second"),
+      queued("third"),
+      queued("timed", { waitingOn: { kind: "time" }, sendAt: NOW }),
+      queued("last"),
+    );
+    expect(messages.map(({ reason, wait }) => [reason, wait])).toEqual([
+      ["busy", "Next, after this answer"],
+      ["busy", "Together with the one above"],
+      ["busy", "After the one above"],
+      ["time", "Scheduled for {time}"],
+      ["busy", "Next, after this answer"],
+    ]);
+    expect(messages[0]?.isWithNext).toBe(true);
+  });
+
   it("says what a message waits for, and whether it can go now", () => {
     const messages = queue(
       queued("next"),
@@ -205,7 +223,7 @@ describe("the queue", () => {
       queued("broken", { failureReason: "Host is gone" }),
     );
     expect(messages.map(({ wait, canSend }) => [wait, canSend])).toEqual([
-      [null, true],
+      ["Next, after this answer", true],
       ["Scheduled for {time}", true],
       ["Held by Thread limit · 3 of 3 running", true],
       ["Waiting for your reply", false],

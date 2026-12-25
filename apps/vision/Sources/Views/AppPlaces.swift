@@ -66,6 +66,9 @@ final class AppPlaces {
     /// Whoever shows the cards sets it. bb takes a thread on show for read.
     var beside: ThreadReference? { didSet { settle() } }
     var scope = Scope.all
+    /// Whether the person asked for the search field, which takes it back once
+    /// it has the focus.
+    var wantsSearchField = false
     /// Where going back from the Inbox leads, for who came from a thread.
     private(set) var origin: (tab: AppTab, thread: ThreadReference)?
 
@@ -81,8 +84,25 @@ final class AppPlaces {
     /// The sheet keeps the page until it's out of view.
     private(set) var isSheetClosing = false
 
-    /// Whether what there is to know about the thread shows.
-    var showsDetails = false
+    /// Whether what there is to know about the thread shows: beside it until the
+    /// person closes that, also the next time, or over it for now.
+    var showsDetails: Bool {
+        get { hasRoomForDetails ? keepsDetails : opensDetails }
+        set {
+            if hasRoomForDetails {
+                keepsDetails = newValue
+                settings.set(newValue, forKey: Self.detailsKey)
+            } else {
+                opensDetails = newValue
+            }
+        }
+    }
+    /// Whether there's room for it beside the thread on show.
+    var hasRoomForDetails = false { didSet { if hasRoomForDetails { opensDetails = false } } }
+    private var keepsDetails: Bool
+    private var opensDetails = false
+    @ObservationIgnored private let settings: UserDefaults
+    private static let detailsKey = "showsDetails"
     /// Whether a list and its thread come one after the other.
     var isStacked = true { didSet { settle() } }
     /// Whether the list shows where it's beside the thread.
@@ -100,9 +120,16 @@ final class AppPlaces {
     }
     @ObservationIgnored var goesElsewhere: ((Visit) -> Void)?
 
-    init(tab: AppTab = .inbox) { self.tab = tab }
+    init(tab: AppTab = .inbox, settings: UserDefaults = .standard) {
+        self.tab = tab
+        self.settings = settings
+        keepsDetails = settings.object(forKey: Self.detailsKey) as? Bool ?? true
+    }
 
     var thread: ThreadReference? { threads[tab] }
+
+    /// Whether a tab is the one in view, with a thread open in it.
+    func isOnShow(in tab: AppTab) -> Bool { self.tab == tab && thread != nil }
 
     /// The thread in view, on its own or beside a card.
     var threadOnShow: ThreadReference? {
@@ -155,7 +182,7 @@ final class AppPlaces {
     func leave() {
         trails[tab] = nil
         threads[tab] = nil
-        showsDetails = false
+        opensDetails = false
     }
 
     /// From a thread to what it waits for.
@@ -195,6 +222,14 @@ final class AppPlaces {
         tab = .search
     }
 
+    /// To the search field, whatever tab shows.
+    func askForSearch() {
+        if isStacked { threads[.search] = nil }
+        showsList = true
+        tab = .search
+        wantsSearchField = true
+    }
+
     func go(on visit: Visit) {
         page = nil
         switch visit {
@@ -216,7 +251,7 @@ final class AppPlaces {
         guard path != self.path(in: tab) else { return }
         trails[tab] = path.dropLast()
         threads[tab] = path.last
-        if path.isEmpty { showsDetails = false }
+        if path.isEmpty { opensDetails = false }
     }
 
     func sheetDidOpen() { isSheetOpen = true }

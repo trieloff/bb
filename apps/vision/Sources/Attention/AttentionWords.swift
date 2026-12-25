@@ -33,6 +33,7 @@ extension Attention.Entry {
         switch kind {
         case .stuck: since.span(until: now)
         case .failed: "Failed"
+        case .question where (questions?.count ?? 0) > 1: "\(questions?.count ?? 0) questions"
         case .question where waiting > 0: waiting == 1 ? "1 waits" : "\(waiting) wait"
         case .question: short ?? "Asks you"
         case .secret: "Needs a key"

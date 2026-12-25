@@ -57,7 +57,10 @@ import type {
   DisplayRow,
   DisplayUpdate,
   DisplayWork,
+  DisplayWorking,
 } from "./display.js";
+import { editSent } from "./edits.js";
+import { gatherMail } from "./mail.js";
 import { displayMessage, sentMessage } from "./messages.js";
 import { describeWork } from "./work.js";
 
@@ -67,6 +70,7 @@ export interface ThreadState {
   displayStatus: ThreadRuntimeDisplayStatus;
   hasPendingInteraction: boolean;
   updatedAt: number;
+  statusChangedAt?: number | null;
   lastReadAt: number | null;
   latestAttentionAt: number;
   activeTurnDisplay: ActiveTurnDisplay | null;
@@ -142,6 +146,10 @@ class Timeline {
       message.changes.some((change) => kinds.includes(change));
     if (includes(REWRITES)) return "refetch";
     return includes(STATE_CHANGES) ? "thread" : "ignored";
+  }
+
+  visit(): void {
+    this.#cutoff = null;
   }
 
   setThread(json: string): void {
@@ -253,6 +261,34 @@ class Timeline {
     this.#requests.set(rowId, { rowId, query });
   }
 
+  editSent(rowId: string, text: string, operationId: string): string | null {
+    return editSent(this.#rawRows(), rowId, text, operationId);
+  }
+
+  reveal(seq: number): string {
+    const path = pathTo(this.#viewRows(), seq);
+    const top = path[0]?.id ?? null;
+    for (const { id } of path.slice(0, -1)) this.#chosen.set(id, true);
+    const last = path.at(-1);
+    if (last !== undefined && last.kind !== "conversation") {
+      this.#chosen.set(last.id, true);
+    }
+    const rows = this.#rows(this.#viewRows(), { ...TOP, isActive: false });
+    const mail = gatherMail(rows, this.#cutoff?.at ?? null, () => true).find(
+      (row) => row.kind === "mail" && row.messages.some(({ id }) => id === top),
+    );
+    if (mail !== undefined) this.#chosen.set(mail.id, true);
+    const first = this.#loaded?.rows[0]?.sourceSeqStart ?? null;
+    return JSON.stringify({
+      rowId: mail?.id ?? top,
+      isOlder:
+        top === null &&
+        first !== null &&
+        seq < first &&
+        (this.#loaded?.olderCursor ?? null) !== null,
+    });
+  }
+
   render(): string {
     const latest = this.#latest;
     const thread = this.#thread;
@@ -261,10 +297,7 @@ class Timeline {
       isRunningThreadRuntimeDisplayStatus(thread.displayStatus);
     const rawRows = this.#rawRows();
     const isRollUp = isRunning && thread.activeTurnDisplay === "rollup";
-    const rows = buildTimelineViewRows(rawRows, {
-      cache: this.#cache,
-      rollUpOpenStep: isRollUp,
-    });
+    const rows = this.#viewRows(rawRows);
     const working =
       latest !== null &&
       isRunning &&
@@ -275,22 +308,45 @@ class Timeline {
     const isInRollUp = isRollUp && endsInRollUpStep(rawRows);
     this.#findOpenRows(rows, isRunning);
     this.#streamingId = isRunning ? streamingMessageId(rows) : null;
-    const shown = this.#rows(
-      rows,
-      { ...TOP, isActive: isRunning },
-      isInRollUp ? working?.label : undefined,
+    const shown = gatherMail(
+      this.#rows(
+        rows,
+        { ...TOP, isActive: isRunning },
+        isInRollUp ? working?.label : undefined,
+      ),
+      this.#cutoff?.at ?? null,
+      (id) => this.#isOpen(id),
     );
-    this.#addDivider(shown, rows);
+    const isNewAbove = this.#addDivider(shown, rows);
     const update: DisplayUpdate = {
       ...this.#changes(shown),
-      working: isInRollUp ? null : working,
+      working:
+        working === null
+          ? null
+          : {
+              ...working,
+              label: isInRollUp ? null : working.label,
+              startedAt: thread?.statusChangedAt ?? null,
+            },
       hasOlder: (this.#loaded?.olderCursor ?? null) !== null,
+      isNewAbove,
       work: this.#changedWork(latest),
       context: this.#changedContext(latest),
       requests: [...this.#requests.values()],
     };
     this.#requests.clear();
     return JSON.stringify(update);
+  }
+
+  #viewRows(rawRows = this.#rawRows()): ThreadTimelineViewRow[] {
+    const thread = this.#thread;
+    const isRunning =
+      thread !== null &&
+      isRunningThreadRuntimeDisplayStatus(thread.displayStatus);
+    return buildTimelineViewRows(rawRows, {
+      cache: this.#cache,
+      rollUpOpenStep: isRunning && thread.activeTurnDisplay === "rollup",
+    });
   }
 
   #changedWork(latest: ThreadTimelineResponse | null): DisplayWork[] | null {
@@ -392,7 +448,7 @@ class Timeline {
     latest: ThreadTimelineResponse,
     rows: readonly TimelineRow[],
     isRollUp: boolean,
-  ): { label: string; details: string | null } {
+  ): Pick<DisplayWorking, "details"> & { label: string } {
     const thinking = latest.activeThinking;
     const details = thinking?.text.trim() ? thinking.text : null;
     if (thinking !== null) {
@@ -667,15 +723,15 @@ class Timeline {
   #addDivider(
     shown: DisplayRow[],
     rows: readonly ThreadTimelineViewRow[],
-  ): void {
+  ): boolean {
     const cutoff = this.#cutoff?.at ?? null;
-    if (cutoff === null) return;
+    if (cutoff === null) return false;
     const first = rows[0];
     const isAbove =
       (this.#loaded?.olderCursor ?? null) !== null &&
       first !== undefined &&
       first.startedAt > cutoff;
-    if (isAbove) return;
+    if (isAbove) return true;
     const index = shown.findIndex(
       (row) => row.startedAt > cutoff && row.kind !== "user",
     );
@@ -686,6 +742,7 @@ class Timeline {
         startedAt: cutoff,
       });
     }
+    return false;
   }
 
   #changes(
@@ -717,6 +774,35 @@ function loadOf(detail: Detail): DisplayLoad {
   return detail.load;
 }
 
+function insideOf(
+  row: ThreadTimelineViewRow,
+): readonly ThreadTimelineViewRow[] {
+  if (row.kind === "conversation") return [];
+  if (row.kind === "work") {
+    return row.workKind === "delegation" ? (row.childRows ?? []) : [];
+  }
+  return "children" in row ? (row.children ?? []) : [];
+}
+
+function pathTo(
+  rows: readonly ThreadTimelineViewRow[],
+  seq: number,
+): ThreadTimelineViewRow[] {
+  for (const row of rows) {
+    if (row.kind === "conversation" && row.messageSeq === seq) return [row];
+    const inside = pathTo(insideOf(row), seq);
+    if (inside.length > 0) return [row, ...inside];
+  }
+  const folded = rows.find(
+    (row) =>
+      row.kind === "turn" &&
+      row.children === null &&
+      row.sourceSeqStart <= seq &&
+      seq <= row.sourceSeqEnd,
+  );
+  return folded === undefined ? [] : [folded];
+}
+
 function streamingMessageId(
   rows: readonly ThreadTimelineViewRow[],
 ): string | null {
@@ -745,6 +831,8 @@ function streamingMessageId(
 export function createTimeline(): Timeline {
   return new Timeline();
 }
+export { pageDocument, pageTheme, pageTokens } from "./pages.js";
 export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
+export { describeStep } from "./step.js";
 export type { Timeline };

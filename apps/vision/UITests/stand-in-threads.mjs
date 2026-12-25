@@ -1,4 +1,6 @@
 import { drop } from "./stand-in-decisions.mjs";
+import { hear } from "./stand-in-pending.mjs";
+import { oldThreads, searchThreads } from "./stand-in-search.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -77,6 +79,8 @@ const pulls = {
   thr_live_2: [208, "open", "checks_failed", checks("failing", 2)],
   thr_live_3: [211, "open", "ready_to_merge", checks("passing")],
   thr_shop_0: [87, "open", "conflicts", checks("passing")],
+  thr_demo00000002: [231, "open", "ready_to_merge", checks("passing")],
+  thr_demo00000003: [229, "open", "checks_failed", checks("failing", 2)],
   thr_settled_0: [205, "merged", "merged", checks("passing")],
 };
 
@@ -88,16 +92,39 @@ const change = (id, fields) => {
   return [{ ok: true }];
 };
 
+export const changesOf = (id) => changes.get(id);
+
+const sent = [];
 const snoozes = new Map();
 const steps = new Map();
 const expanded = new Set();
 const coordinating = new Map();
+const merged = new Set();
+const levels = new Map();
 
 let model;
+let flock = [];
+let flockWorkers = [];
+
+export function setFlock(coordinators, workers) {
+  flock = coordinators;
+  flockWorkers = workers;
+  for (const { id } of coordinators) coordinating.set(id, true);
+}
+let shown = [];
 
 export function restoreThreads() {
-  for (const kept of [changes, snoozes, steps, expanded, coordinating])
+  for (const kept of [
+    changes,
+    snoozes,
+    steps,
+    expanded,
+    coordinating,
+    merged,
+    levels,
+  ])
     kept.clear();
+  sent.length = 0;
   for (const { id, snoozedFor } of others) {
     if (snoozedFor)
       snoozes.set(id, {
@@ -134,12 +161,21 @@ const isListed = (thread) => !thread.isDeleted && thread.archivedAt === null;
 export function withThreads(bootstrap) {
   const [project] = bootstrap.projects;
   model ??= project.threads[1];
+  shown = project.threads;
   const known = project.threads.map((thread) => ({
     ...thread,
     archivedAt: null,
+    environmentId: thread.environmentId ?? `env_${thread.id}`,
     ...changes.get(thread.id),
   }));
-  const more = [...live, ...children, ...coordinators, ...settled];
+  const more = [
+    ...live,
+    ...children,
+    ...coordinators,
+    ...flock,
+    ...flockWorkers,
+    ...settled,
+  ];
   project.threads = [...known, ...more.map(threadOf)].filter(isListed);
   bootstrap.projects.push({
     ...project,
@@ -149,25 +185,147 @@ export function withThreads(bootstrap) {
   return bootstrap;
 }
 
-export function archivedThreads() {
-  return [...live, ...children, ...others, ...coordinators, ...settled]
-    .map(threadOf)
+const allThreads = () => [
+  ...shown.map((thread) => ({
+    ...thread,
+    archivedAt: null,
+    ...changes.get(thread.id),
+  })),
+  ...[...live, ...children, ...others, ...coordinators, ...settled].map(
+    threadOf,
+  ),
+  ...oldThreads.map(({ id, title, isInShop, archivedAgo }) => {
+    const minutes = archivedAgo / MINUTE;
+    const project = isInShop ? shop : demo;
+    return threadOf({ id, title, project, age: minutes, settledFor: minutes });
+  }),
+];
+
+export function archivedThreads(params) {
+  const parent = params.get("parentThreadId");
+  const project = params.get("projectId");
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = Number(params.get("limit") ?? 100);
+  return allThreads()
     .filter((thread) => !thread.isDeleted && thread.archivedAt !== null)
-    .sort((a, b) => b.archivedAt - a.archivedAt);
+    .filter((thread) => !parent || thread.parentThreadId === parent)
+    .filter((thread) => !project || thread.projectId === project)
+    .sort((a, b) => b.archivedAt - a.archivedAt)
+    .slice(offset, offset + limit);
 }
 
-export function pullRequests({ keys }) {
+export const countThreads = () => ({
+  total: allThreads().filter((thread) => !thread.isDeleted).length,
+});
+
+export const foundThreads = (params) =>
+  searchThreads(
+    allThreads().filter((thread) => !thread.isDeleted),
+    params,
+  );
+
+const titles = {
+  214: "Move billing plan by plan",
+  208: "Build with the new iOS SDK",
+  211: "Onboarding in three steps",
+  87: "Keep coupons in the cart",
+  231: "Wait for the cart before paying",
+  229: "Search in the background",
+  205: "Fix the footer links",
+};
+
+const threadOfEnvironment = (key) => key.replace("env_", "");
+
+function pullRequests({ keys }) {
   const rows = keys.map((key) => {
-    const pull = pulls[key.replace("env_", "")];
+    const id = threadOfEnvironment(key);
+    const pull = pulls[id];
     if (!pull) return [key, { outcome: "absent" }];
-    const [number, state, attention, checks] = pull;
+    const [number, opened, attention, checks] = pull;
+    const state = merged.has(id) ? "merged" : opened;
     const url = `https://github.com/example/demo/pull/${number}`;
-    const title = "A pull request";
-    const pullRequest = { number, title, url, state, attention, checks };
+    const pullRequest = {
+      number,
+      title: titles[number],
+      url,
+      state,
+      attention,
+      checks,
+      mergeability: {
+        state: attention === "ready_to_merge" ? "mergeable" : "blocked",
+      },
+    };
     return [key, { outcome: "available", pullRequest }];
   });
   return Object.fromEntries(rows);
 }
+
+export const pullRequestAnswers = {
+  pullRequests,
+  merge({ environmentId, method }) {
+    hear({ merge: environmentId, method });
+    merged.add(threadOfEnvironment(environmentId));
+    return { message: "Pull request merge started" };
+  },
+  refresh: () => ({ ok: true }),
+};
+
+export function gitStatus({ keys }) {
+  const allChanges = {
+    insertions: 340,
+    deletions: 82,
+    lineStatsComplete: true,
+    fileCount: 12,
+  };
+  return Object.fromEntries(
+    keys.map((key) => [
+      key,
+      { outcome: "available", workspace: { allChanges } },
+    ]),
+  );
+}
+
+export const notificationAnswers = {
+  "threadNotifications.keyed": ({ keys }) =>
+    Object.fromEntries(
+      keys.map((key) => [
+        key,
+        { own: levels.get(key) ?? "inherit", ancestorCap: null },
+      ]),
+    ),
+  "threadNotifications.set"({ threadId, level }) {
+    levels.set(threadId, level);
+    return { own: level, ancestorCap: null };
+  },
+};
+
+export function aboutThread(path) {
+  if (path === "/api/v1/hosts")
+    return [{ id: "host_studio", name: "Studio Mac", status: "connected" }];
+  if (!path.startsWith("/api/v1/environments/")) return null;
+  return {
+    hostId: "host_studio",
+    branchName: "dark-theme",
+    isWorktree: true,
+  };
+}
+
+export const leaveUnread = (id) =>
+  change(id, { lastReadAt: minutesAgo(1), latestAttentionAt: Date.now() });
+
+export const setAtWork = (id) =>
+  change(id, {
+    status: "active",
+    runtime: { displayStatus: "active", failure: null },
+    statusChangedAt: Date.now() - 42_000,
+  });
+
+export const setParent = (id, parentThreadId) => change(id, { parentThreadId });
+
+export const withChanges = (thread) => ({
+  ...thread,
+  ...changes.get(thread.id),
+});
 
 export const shelfSettings = {
   ok: true,
@@ -184,7 +342,9 @@ export const shelfAnswers = {
     coordinators: [...coordinating]
       .filter(([, isOne]) => isOne)
       .map(([threadId]) => {
-        const known = coordinators.find(({ id }) => id === threadId);
+        const known = [...coordinators, ...flock].find(
+          ({ id }) => id === threadId,
+        );
         const [
           prOpen,
           prDraft,
@@ -249,10 +409,15 @@ export const shelfAnswers = {
   },
 };
 
+export const sentMessages = () => sent;
+
 const familyOf = (id) => [
   id,
   ...children.filter(({ parent }) => parent === id).map((child) => child.id),
 ];
+
+export const makeLatest = (id) =>
+  change(id, { latestAttentionAt: Date.now() + HOUR });
 
 export const threadRoutes = {
   "GET child-summary": (id) => {
@@ -260,6 +425,13 @@ export const threadRoutes = {
     return [{ nonDeletedChildCount: count, unarchivedDescendantCount: count }];
   },
   "POST read": (id) => change(id, { lastReadAt: Date.now() }),
+  "POST stop": (id) => {
+    hear({ stop: id });
+    return change(id, {
+      status: "idle",
+      runtime: { displayStatus: "idle", failure: null },
+    });
+  },
   "POST unread": (id) => change(id, { lastReadAt: 0 }),
   "POST pin": (id) => change(id, { pinnedAt: Date.now(), pinSortKey: "a" }),
   "POST unpin": (id) => change(id, { pinnedAt: null, pinSortKey: null }),
@@ -274,7 +446,11 @@ export const threadRoutes = {
     return [{ ok: true, archivedThreadIds }];
   },
   "POST unarchive": (id) => change(id, { archivedAt: null }),
-  "PATCH ": (id, body) => change(id, { title: body.title }),
+  "PATCH ": (id, body) => change(id, body),
+  "POST send": (id, { input, mode }) => {
+    sent.push({ thread: id, text: input[0].text, mode });
+    return [{ ok: true }];
+  },
   "DELETE ": (id, body) =>
     body.childThreadsConfirmed === true
       ? change(id, { isDeleted: true })

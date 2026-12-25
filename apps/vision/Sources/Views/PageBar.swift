@@ -88,7 +88,6 @@ struct HeaderButton: View {
 /// in an item changes.
 struct PanelButton: View {
     let shell: WebShell
-    var onPress: () -> Void = {}
 
     private var isOpen: Bool? {
         shell.phase == .ready ? shell.toolbar.header?.panel?.isOpen : nil
@@ -98,10 +97,7 @@ struct PanelButton: View {
         Button(
             isOpen.map { $0 ? "Hide right panel" : "Show right panel" } ?? "Right panel",
             systemImage: "sidebar.trailing"
-        ) {
-            shell.togglePanel()
-            onPress()
-        }
+        ) { shell.togglePanel() }
         .disabled(isOpen == nil)
     }
 }

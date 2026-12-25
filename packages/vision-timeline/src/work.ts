@@ -51,6 +51,7 @@ function todos({ pendingTodos }: ThreadTimelineResponse): DisplayWork | null {
     kind: "todos",
     title: "To-do list",
     label: `${done}/${items.length} complete`,
+    progress: { done, total: items.length },
     items: [
       {
         id: "todos",
@@ -97,6 +98,7 @@ function workflows({
       others.length === 0
         ? [first.title, first.detail].filter((part) => part !== null).join(" ")
         : counted(items.length, "workflow"),
+    progress: null,
     items,
   };
 }
@@ -142,6 +144,7 @@ function background({
     kind: shared,
     title: `Background ${NOUNS[shared]}s`,
     label: counted(rows.length, NOUNS[shared]),
+    progress: null,
     items: rows.map(backgroundItem),
   };
 }

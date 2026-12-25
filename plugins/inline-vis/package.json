@@ -20,6 +20,9 @@
       "skills"
     ]
   },
+  "exports": {
+    "./frame": "./frame.ts"
+  },
   "keywords": [
     "bb-plugin"
   ],

@@ -24,6 +24,10 @@ struct Pending: Encodable {
     var asks: [String] = []
     var queue: [String] = []
     var work: [String] = []
+    /// What came since the person was there, by the names in stand-in-rows.mjs.
+    var rows: [String] = []
+    /// Whether its agent works, so that a message steers it or waits.
+    var isBusy = false
 }
 
 /// What a test begins with; see stand-in-rehearsal.mjs and `Rehearsal`.
@@ -35,7 +39,22 @@ private struct Beginning: Encodable {
     var undoTime: Double
     var pending: [String: Pending] = [:]
     var leftOut: [String] = []
+    /// Whether the server has as many threads as someone who has used bb for long.
+    var crowded = false
+    var waiting: Waiting
     var talks = false
+}
+
+/// What the server's Decisions plugin has, by the names stand-in-queue.mjs gives.
+enum Waiting: String, Encodable {
+    /// One of before it had a queue, with several lists.
+    case lists
+    /// One of everything.
+    case queue
+    /// Nothing at all.
+    case calm
+    /// The server doesn't have the plugin.
+    case none
 }
 
 /// Looks again and again until it's so. XCTest's own waits look once a second
@@ -80,7 +99,8 @@ extension SmokeTests {
     func begin(
         in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
-        fold: Double = 0, undoTime: Double = 10, talks: Bool = false
+        fold: Double = 0, undoTime: Double = 10, inACrowd isCrowded: Bool = false,
+        having waiting: Waiting = .lists, talks: Bool = false
     ) throws {
         let server = try address("BB_SERVER")
         if Self.isLaunched {
@@ -92,7 +112,8 @@ extension SmokeTests {
         let beginning = Beginning(
             server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
             undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
-            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], talks: talks)
+            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, waiting: waiting,
+            talks: talks)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
@@ -132,6 +153,9 @@ extension SmokeTests {
         }
         app.launch()
         Self.isLaunched = true
+        // The system may bring back only a thread's own window of an earlier run.
+        let other = app.buttons["Show in the main window"].firstMatch
+        if !until(within: 5, { tabButton("Inbox").exists }), other.exists { other.tap() }
         expect(tabButton("Inbox"), "The app doesn't open the server it kept")
     }
 

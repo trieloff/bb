@@ -44,7 +44,9 @@ struct CoordinatorTests {
             metrics: .init(open: 60, draft: 10, failing: 19, issues: 630),
             resolutionHours: [1, 2, 3])
         let figures = UIHostingController(
-            rootView: CoordinatorFigures(coordinator: coordinator))
+            rootView: WrappingRow(spacing: 12, lineSpacing: 2) {
+                ForEach(CoordinatorFigures(coordinator: coordinator).counts) { CountLabel(count: $0) }
+            })
         func size(_ width: CGFloat) -> CGSize {
             figures.sizeThatFits(in: CGSize(width: width, height: 1000))
         }

@@ -17,7 +17,7 @@ struct QueuedMessages: View {
                     QueuedMessageRow(message: message) { sheet = $0 }
                 }
                 if queue.count > Self.few {
-                    Button(showsAll ? "Show less" : "\(queue.count - Self.few) more queued") {
+                    Button(showsAll ? "Show less" : "\(queue.count - Self.few) more waiting") {
                         conversation.willUnfold()
                         showsAll.toggle()
                     }
@@ -37,7 +37,16 @@ struct QueuedMessages: View {
             .padding(.top, 20)
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .text(let message): QueuedTextSheet(message: message)
+                case .text(let message):
+                    // It isn't sent in the meantime.
+                    MessageEditSheet(
+                        title: "Edit message", original: message.text ?? "",
+                        canBeEmpty: message.attachments > 0
+                    ) { text in
+                        await conversation.edit(message, text)
+                        return pending.failure
+                    }
+                    .task { await pending.hold(message) }
                 case .time(let message): QueuedTimeSheet(message: message)
                 }
             }
@@ -67,9 +76,9 @@ private struct QueuedMessageRow: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 8) {
-                if !message.isOwn {
-                    Image(systemName: message.senderThreadId == nil ? "clock" : "envelope")
-                        .foregroundStyle(.secondary)
+                if !message.isOwn, message.senderThreadId != nil {
+                    Image(systemName: "envelope").foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
                 Text(message.text ?? message.title).lineLimit(6)
                 if message.attachments > 0 {
@@ -93,14 +102,15 @@ private struct QueuedMessageRow: View {
             Menu {
                 actions
             } label: {
-                HStack(spacing: 4) {
+                HStack(spacing: 5) {
+                    Image(systemName: message.reason.symbol)
                     Text(caption).multilineTextAlignment(.trailing)
                     Image(systemName: "ellipsis.circle").imageScale(.medium)
                 }
-                .font(.caption)
+                .font(.subheadline)
                 .foregroundStyle(message.isBad ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 .frame(minHeight: 32)
-                .contentShape(.rect)
+                .contentShape(.rect.inset(by: -6))
             }
             .buttonStyle(.plain)
             .hoverEffect()
@@ -114,7 +124,7 @@ private struct QueuedMessageRow: View {
 
     private var caption: String {
         let sender = message.senderThreadId.map { model.board.thread($0)?.title ?? "another thread" }
-        return [sender.map { "From \($0)" }, message.caption() ?? "Queued"]
+        return [sender.map { "From \($0)" }, message.caption()]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
@@ -122,7 +132,10 @@ private struct QueuedMessageRow: View {
     private var actions: some View {
         let pending = conversation.pending
         if message.canSend {
-            Button("Send now", systemImage: "arrow.up") { Task { await pending.sendNow(message) } }
+            Button(
+                pending.isRunning ? "Steer now" : "Send now",
+                systemImage: pending.isRunning ? "arrow.turn.down.right" : "arrow.up"
+            ) { Task { await pending.sendNow(message) } }
         }
         if message.text != nil {
             Button("Edit…", systemImage: "pencil") { present(.text(message)) }
@@ -132,68 +145,21 @@ private struct QueuedMessageRow: View {
                 present(.time(message))
             }
         }
-        if pending.canMove(message, by: -1) || pending.canMove(message, by: 1) {
+        if let place = pending.queue?.firstIndex(where: { $0.id == message.id }), place > 0 {
             Section {
-                Button("Move up", systemImage: "arrow.up.to.line") {
-                    Task { await pending.move(message, by: -1) }
+                Button("Send first", systemImage: "arrow.up.to.line") {
+                    Task { await pending.move(message, by: -place) }
                 }
-                .disabled(!pending.canMove(message, by: -1))
-                Button("Move down", systemImage: "arrow.down.to.line") {
-                    Task { await pending.move(message, by: 1) }
-                }
-                .disabled(!pending.canMove(message, by: 1))
+                Toggle(
+                    "Send together with those above", systemImage: "square.stack.3d.up",
+                    isOn: Binding(
+                        get: { pending.isTogether(upTo: message) },
+                        set: { isOn in Task { await pending.group(upTo: message, isOn) } }))
             }
         }
         Button("Delete", systemImage: "trash", role: .destructive) {
             Task { await pending.remove(message) }
         }
-    }
-}
-
-/// Changes what a queued message says. It isn't sent in the meantime.
-private struct QueuedTextSheet: View {
-    @Environment(Conversation.self) private var conversation
-    @Environment(\.dismiss) private var dismiss
-    let message: QueuedMessage
-    @State private var text = ""
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        NavigationStack {
-            TextEditor(text: $text)
-                .focused($isFocused)
-                .scrollContentBackground(.hidden)
-                .padding(.horizontal, 16)
-                .accessibilityIdentifier("queued-text")
-                .navigationTitle("Edit message")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel", role: .cancel) { dismiss() }
-                    }
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save", systemImage: "checkmark") {
-                            Task { await conversation.edit(message, text) }
-                            dismiss()
-                        }
-                        .disabled(isUnfinished)
-                    }
-                }
-        }
-        .onAppear {
-            text = message.text ?? ""
-            isFocused = true
-        }
-        .task { await conversation.pending.hold(message) }
-        #if !os(visionOS)
-            .presentationDetents([.medium, .large])
-        #endif
-    }
-
-    private var isUnfinished: Bool {
-        text == message.text
-            || (message.attachments == 0
-                && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 }
 

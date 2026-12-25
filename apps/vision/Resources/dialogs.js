@@ -30,6 +30,7 @@ function installDialogs() {
   var last = "null";
   var isDue = false;
   var current = null;
+  var reservedTitle = null;
 
   var post = function (dialog) {
     var json = JSON.stringify(dialog);
@@ -328,15 +329,27 @@ function installDialogs() {
     );
   };
 
+  var isReserved = function (dialog) {
+    if (reservedTitle === null) return false;
+    var title = namesOf(dialog, "aria-labelledby")[0];
+    return !!title && tidy(title.textContent) === reservedTitle;
+  };
+
+  var opened = function () {
+    return Array.from(document.body.children).filter(function (element) {
+      return (
+        element.matches(DIALOG) &&
+        isOpen(element) &&
+        !element.hasAttribute(MENU)
+      );
+    });
+  };
+
   var find = function () {
     return (
-      Array.from(document.body.children)
-        .filter(function (element) {
-          return (
-            element.matches(DIALOG) &&
-            isOpen(element) &&
-            !element.hasAttribute(MENU)
-          );
+      opened()
+        .filter(function (dialog) {
+          return !isReserved(dialog);
         })
         .pop() || null
     );
@@ -360,6 +373,11 @@ function installDialogs() {
 
   var look = function () {
     isDue = false;
+    opened()
+      .filter(isReserved)
+      .forEach(function (dialog) {
+        mark(dialog, true);
+      });
     var dialog = find();
     if (dialog !== current) {
       watch.disconnect();
@@ -429,6 +447,13 @@ function installDialogs() {
       readControl: readControl,
       wordsOf: wordsOf,
     },
+    reserve: function (title) {
+      reservedTitle = title;
+      look();
+    },
+    reserved: function () {
+      return opened().filter(isReserved).pop() || null;
+    },
     type: function (id, value) {
       var control = held(id);
       if (control) type(control, value);
@@ -487,7 +512,7 @@ function installDialogs() {
       records.forEach(function (record) {
         record.addedNodes.forEach(meet);
       });
-      if (current || find()) look();
+      if (current || opened().length) look();
     }).observe(document.body, { childList: true });
     look();
   };

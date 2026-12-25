@@ -91,6 +91,7 @@ interface DisplayBase {
 export interface DisplayUserMessage extends DisplayBase {
   kind: "user";
   seq: number;
+  messageSeq: number;
   text: string;
   mentions: { start: number; end: number; label: string }[];
   attachments: DisplayAttachments;
@@ -101,17 +102,35 @@ export interface DisplayUserMessage extends DisplayBase {
 
 export interface DisplayAnswer extends DisplayBase {
   kind: "answer";
+  messageSeq: number;
+  seqEnd: number;
   text: string;
   attachments: DisplayAttachments;
   isLive: boolean;
 }
 
+export interface DisplaySender {
+  threadId: string;
+  name: string | null;
+  did: string | null;
+}
+
 export interface DisplayNotice extends DisplayBase {
   kind: "notice";
+  messageSeq: number | null;
+  from: DisplaySender | null;
   title: DisplayTitle;
   text: string;
   attachments: DisplayAttachments;
   isOpen: boolean;
+}
+
+export interface DisplayMail extends DisplayBase {
+  kind: "mail";
+  count: number;
+  senders: string[];
+  isOpen: boolean;
+  messages: DisplayNotice[];
 }
 
 export interface DisplayActivity extends DisplayBase {
@@ -136,14 +155,22 @@ export type DisplayRow =
   | DisplayUserMessage
   | DisplayAnswer
   | DisplayNotice
+  | DisplayMail
   | DisplayActivity
   | DisplayDivider;
+
+export interface DisplayWorking {
+  label: string | null;
+  details: string | null;
+  startedAt: number | null;
+}
 
 export interface DisplayUpdate {
   order: string[] | null;
   rows: DisplayRow[];
-  working: { label: string; details: string | null } | null;
+  working: DisplayWorking | null;
   hasOlder: boolean;
+  isNewAbove: boolean;
   work: DisplayWork[] | null;
   context: { usage: ThreadContextWindowUsage | null } | null;
   requests: DisplayRequest[];
@@ -163,6 +190,7 @@ export interface DisplayWork {
   kind: "todos" | "workflow" | "agent" | "command" | "script" | "mixed";
   title: string;
   label: string;
+  progress: { done: number; total: number } | null;
   items: DisplayWorkItem[];
 }
 
@@ -217,8 +245,19 @@ export type DisplayAsk =
   | { kind: "secrets"; id: string; isAnswered: boolean; form: JsonValue }
   | { kind: "page"; id: string };
 
+export type DisplayReason =
+  | "busy"
+  | "starting"
+  | "time"
+  | "machine"
+  | "person"
+  | "held"
+  | "problem";
+
 export interface DisplayQueued {
   id: string;
+  reason: DisplayReason;
+  isWithNext: boolean;
   updatedAt: number;
   title: string;
   text: string | null;

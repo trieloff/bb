@@ -46,14 +46,17 @@ const SIMULATORS = {
     platform: IOS,
     differs: [
       "SmokeTests/testAnswersByVoiceAndTakesItBack",
+      "SmokeTests/testAnswersCardAfterCard",
+      "SmokeTests/testAnswersInOnesOwnWords",
+      "SmokeTests/testFindsAThreadByItsName",
       "SmokeTests/testGoesBackToTheListFromAThread",
+      "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
-      "SmokeTests/testListsDecisionsWhereANewThreadStarts",
-      "SmokeTests/testOpensAThreadFromTheInbox",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testShowsPageMenusAsSystemMenus",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
       "SmokeTests/testSwipesAThread",
+      "SmokeTests/testTicksOffSmallThings",
       "SmokeTests/testWritesInTheAppsMessageBox",
     ],
   },
@@ -62,20 +65,25 @@ const SIMULATORS = {
     platform: IOS,
     differs: [
       "SmokeTests/testAnswersByVoiceAndTakesItBack",
+      "SmokeTests/testActsOnSeveralThreads",
+      "SmokeTests/testAsksBeforeItMerges",
+      "SmokeTests/testAnswersCardAfterCard",
+      "SmokeTests/testAnswersInOnesOwnWords",
       "SmokeTests/testChangesWhatTheAgentMayDo",
-      "SmokeTests/testDecidesInAWideWindow",
-      "SmokeTests/testDecidesInTheInbox",
       "SmokeTests/testEachTabKeepsItsThread",
+      "SmokeTests/testFindsThingsOfEveryKind",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testGoesOnToTheNextThread",
       "SmokeTests/testGoesToAThreadStartedFromThisOne",
+      "SmokeTests/testGoesToTheFieldWithTheKeyboard",
+      "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
+      "SmokeTests/testKeepsTheBoxFromThreadToThread",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
-      "SmokeTests/testListsDecisionsWhereANewThreadStarts",
-      "SmokeTests/testOpensAThreadFromTheInbox",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
+      "SmokeTests/testTicksOffSmallThings",
       "SmokeTests/testWritesInTheAppsMessageBox",
     ],
   },
@@ -141,7 +149,7 @@ function stop(child) {
   try {
     process.kill(-child.pid, "SIGTERM");
   } catch (error) {
-    if (error.code !== "ESRCH") throw error;
+    if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
   }
 }
 

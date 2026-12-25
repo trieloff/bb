@@ -179,16 +179,6 @@ struct ReadingSheet: View {
     }
 }
 
-extension DecisionInbox.Subject {
-    /// Where and since when, for under a title.
-    func caption(at time: Date) -> String {
-        let age =
-            time.timeIntervalSince(date) < 60
-            ? "now" : date.formatted(.relative(presentation: .numeric, unitsStyle: .narrow))
-        return [projectName, age].compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
 /// Why the server didn't do the last thing asked of it here.
 struct DecisionFailure: View {
     let board: ThreadBoard

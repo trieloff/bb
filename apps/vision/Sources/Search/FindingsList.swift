@@ -1,0 +1,247 @@
+import SwiftUI
+
+/// What a search found, in a section for each kind. A section that's still
+/// looking or that failed says so and leaves the others alone.
+struct FindingsList: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.openURL) private var openURL
+    @Environment(\.openWindow) private var openWindow
+    let shell: WebShell
+    let searcher: Searcher
+    let query: Searcher.Query
+    let onOpen: () -> Void
+    /// Searches everywhere again.
+    let onWiden: () -> Void
+    let onRefresh: () async -> Void
+    @State private var prompt: ThreadPrompt?
+    /// The sections that show all they have.
+    @State private var whole: Set<FindingKind> = []
+    @State private var opened: Finding.ID?
+
+    /// How many a section begins with.
+    private static let few = 3
+
+    var body: some View {
+        List(selection: selection) {
+            ForEach(FindingKind.allCases) { kind in
+                if let part = searcher.parts[kind] { section(kind, part) }
+            }
+        }
+        .listStyle(.sidebar)
+        .accessibilityIdentifier("findings")
+        #if os(visionOS)
+            .scrollInputBehavior(.enabled, for: .look)
+        #else
+            .scrollDismissesKeyboard(.immediately)
+        #endif
+        .refreshable { await onRefresh() }
+        .overlay { if searcher.foundNothing { nothing.modifier(ListGround()) } }
+        .environment(\.threadHand, hand)
+        .environment(\.threadLinks, links)
+        .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
+        .onChange(of: query) { whole = [] }
+    }
+
+    private var nothing: some View {
+        ContentUnavailableView {
+            Label("Nothing with “\(searcher.query.text)”", systemImage: "magnifyingglass")
+        } description: {
+            Text(query.isNarrow ? "Try fewer letters, or search everywhere." : "Try fewer letters.")
+        } actions: {
+            if query.isNarrow { Button("Search everywhere", action: onWiden) }
+        }
+    }
+
+    // MARK: - Sections
+
+    @ViewBuilder
+    private func section(_ kind: FindingKind, _ part: Searcher.Part) -> some View {
+        let found = part.found
+        let items = found?.items ?? []
+        let isWhole = whole.contains(kind)
+        if part.isLooking || !items.isEmpty || found == nil || found?.remark != nil {
+            Section {
+                switch part {
+                case .failed(let reason):
+                    Remark(text: reason, isAsking: false, onAgain: again)
+                case .looking(nil):
+                    placeholders
+                case .looking, .found:
+                    ForEach(isWhole ? items : Array(items.prefix(Self.few))) { item in
+                        FindingRow(finding: item).tag(item.id)
+                    }
+                    if let remark = found?.remark {
+                        Remark(text: remark, isAsking: part.isLooking, onAgain: again)
+                    }
+                }
+            } header: {
+                SearchHeading(title: kind.title, count: items.isEmpty ? nil : found?.count) {
+                    if part.isLooking {
+                        ProgressView().controlSize(.small)
+                            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                            .accessibilityLabel("Searching \(kind.title)")
+                    }
+                    if items.count > Self.few {
+                        AllButton(kind: kind, count: found?.count ?? "", isWhole: isWhole) {
+                            withAnimation { whole.formSymmetricDifference([kind]) }
+                        }
+                    }
+                }
+            } footer: {
+                if kind == .files, let places = found?.places, !items.isEmpty {
+                    Text("Looked in \(places.formatted(.list(type: .and)))")
+                }
+            }
+        }
+    }
+
+    /// What was too slow the first time may have its answer by now.
+    private func again() { Task { await onRefresh() } }
+
+    /// Takes the room of the first few, so that what's below stays there.
+    private var placeholders: some View {
+        ForEach(0..<Self.few, id: \.self) { _ in
+            VStack(alignment: .leading, spacing: 3) {
+                Text("A thread that was found")
+                Text("Its project").font(.subheadline)
+            }
+            .redacted(reason: .placeholder)
+        }
+        .accessibilityHidden(true)
+        .selectionDisabled()
+    }
+
+    // MARK: - Opening
+
+    private var selection: Binding<Finding.ID?> {
+        Binding {
+            places.isStacked || places.threads[.search] == nil ? nil : opened
+        } set: { id in
+            guard let id,
+                let finding = searcher.parts.values.lazy.compactMap({ part in
+                    part.found?.items.first { $0.id == id }
+                }).first
+            else { return }
+            open(finding)
+        }
+    }
+
+    private func open(_ finding: Finding) {
+        onOpen()
+        switch finding {
+        case .thread(let thread, _): open(thread.id, of: thread.projectID, as: finding)
+        case .message(let thread, let hit):
+            open(thread.id, of: thread.projectID, as: finding, at: hit.seq)
+        case .work(let item, _):
+            if let id = item.threadId, let thread = model.board.thread(id) {
+                open(id, of: thread.projectID, as: finding)
+            } else {
+                openURL(item.url)
+            }
+        case .file(let hit):
+            guard let thread = open(hit.place.threadID, of: hit.place.projectID, as: finding) else { return }
+            Task {
+                if await !shell.openFile(hit.path, in: thread) {
+                    model.board.actionFailure = "The file can’t be shown here. Its thread is open."
+                }
+            }
+        }
+    }
+
+    @discardableResult
+    private func open(
+        _ id: String, of projectID: String, as finding: Finding, at message: Int? = nil
+    ) -> ThreadReference? {
+        guard let profileID = model.activeProfileID else { return nil }
+        let thread = ThreadReference(profileID: profileID, threadID: id, projectID: projectID)
+        opened = finding.id
+        if let message { shell.conversation.find(message, in: id) }
+        places.open(thread)
+        return thread
+    }
+
+    private func leave(_ threads: [ThreadSummary], for _: String?) {
+        if threads.contains(where: { $0.id == places.threads[.search]?.threadID }) { places.leave() }
+        Task { await onRefresh() }
+    }
+
+    // MARK: - What their menus do
+
+    private var hand: ThreadHand {
+        ThreadHand(board: model.board, prompt: $prompt, onRemoval: leave)
+    }
+
+    private var links: ThreadLinks {
+        ThreadLinks(
+            open: { thread in reference(to: thread).map { places.open($0) } },
+            openInWindow: { thread in
+                if let reference = reference(to: thread) {
+                    openWindow(id: WindowID.thread, value: reference)
+                }
+            },
+            link: { thread in
+                guard let server = model.activeProfile?.serverURL,
+                    let path = reference(to: thread)?.path
+                else { return nil }
+                return ServerAddress.pageURL(server: server, path: path)
+            })
+    }
+
+    private func reference(to thread: ThreadSummary) -> ThreadReference? {
+        model.activeProfileID.map {
+            ThreadReference(profileID: $0, threadID: thread.id, projectID: thread.projectID)
+        }
+    }
+}
+
+/// Why something may be missing, and the way to get it.
+private struct Remark: View {
+    let text: String
+    let isAsking: Bool
+    let onAgain: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // The style of a list's labels would only dim the picture.
+            HStack(alignment: .firstTextBaseline) {
+                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                Text(text)
+            }
+            .foregroundStyle(.secondary)
+            Button("Search again", action: onAgain)
+                #if os(iOS)
+                    .buttonStyle(.borderless)
+                    .frame(minHeight: 44)
+                #else
+                    .frame(minHeight: 60)
+                #endif
+                .disabled(isAsking)
+        }
+        .font(.subheadline)
+        .selectionDisabled()
+    }
+}
+
+private struct AllButton: View {
+    let kind: FindingKind
+    let count: String
+    let isWhole: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(isWhole ? "Fewer" : "All", action: action)
+            .font(.subheadline)
+            #if os(iOS)
+                .buttonStyle(.borderless)
+                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+            #else
+                .frame(minHeight: 60)
+            #endif
+            .contentShape(.rect)
+            // Taller than the heading, which keeps its distance to the rows.
+            .padding(.vertical, -10)
+            .accessibilityLabel(
+                isWhole ? "Fewer \(kind.title)" : "All \(count) \(kind.title)")
+    }
+}

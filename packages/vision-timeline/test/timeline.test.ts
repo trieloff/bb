@@ -7,6 +7,9 @@ import type {
 } from "../src/display.js";
 import {
   createTimeline,
+  pageDocument,
+  pageTheme,
+  pageTokens,
   type ThreadState,
   type Timeline,
 } from "../src/index.js";
@@ -53,6 +56,19 @@ function answer(seq: number, text: string): TimelineRow {
     attachments: null,
     turnRequest: null,
   };
+}
+
+function report(
+  seq: number,
+  text: string,
+  rest: Partial<Extract<TimelineRow, { role: "user" }>> = {},
+): TimelineRow {
+  return {
+    ...question(seq, text),
+    initiator: "agent",
+    senderThreadId: `thr_worker${seq}`,
+    ...rest,
+  } as TimelineRow;
 }
 
 function command(
@@ -114,6 +130,7 @@ function thread(rest: Partial<ThreadState> = {}): string {
     displayStatus: "idle",
     hasPendingInteraction: false,
     updatedAt: START,
+    statusChangedAt: START,
     lastReadAt: null,
     latestAttentionAt: START,
     activeTurnDisplay: null,
@@ -203,7 +220,11 @@ describe("a running thread", () => {
     const timeline = started([question(1, "Hello"), answer(2, "Hi")], running);
     const update = render(timeline);
     expect(update.rows).toMatchObject([{}, { kind: "answer", isLive: true }]);
-    expect(update.working).toEqual({ label: "Working…", details: null });
+    expect(update.working).toEqual({
+      label: "Working…",
+      details: null,
+      startedAt: START,
+    });
 
     timeline.setThread(thread());
     const done = render(timeline);
@@ -323,6 +344,29 @@ describe("what's new since the last visit", () => {
     expect(render(timeline).order).toBeNull();
   });
 
+  it("may start further up than what's loaded", () => {
+    const timeline = createTimeline();
+    const unread = {
+      lastReadAt: START + 2500,
+      latestAttentionAt: START + 11000,
+    };
+    timeline.setThread(thread(unread));
+    timeline.receive(
+      snapshot(11, [question(10, "Earlier"), answer(11, "Done")], {
+        timelinePage: {
+          returnedSegmentCount: 1,
+          olderCursor: { anchorSeq: 10, anchorId: "row-10" },
+          historySnapshot: null,
+          olderRowsSourceSeqEnd: null,
+        },
+      }),
+    );
+    expect(render(timeline)).toMatchObject({
+      order: ["row-10", "row-11"],
+      isNewAbove: true,
+    });
+  });
+
   it("tells of what goes on beside the rows only when that changes", () => {
     const rows = [question(1, "Go"), answer(2, "Going")];
     const timeline = started(rows);
@@ -348,5 +392,147 @@ describe("what's new since the last visit", () => {
     expect(render(timeline).context).toBeNull();
     timeline.receive(snapshot(6, rows, { contextWindowUsage: null }));
     expect(render(timeline).context).toEqual({ usage: null });
+  });
+});
+
+describe("messages from other threads", () => {
+  const finished = report(4, "All done", {
+    initiator: "system",
+    senderThreadId: null,
+    systemMessageKind: "child-completed",
+    systemMessageSubject: {
+      kind: "thread",
+      threadId: "thr_worker4",
+      threadName: "Move the invoices",
+    },
+  });
+
+  it("fold into one line, which opens", () => {
+    const rows = [question(1, "Go"), report(2, "A"), report(3, "B"), finished];
+    const timeline = started(rows);
+    const [, mail] = render(timeline).rows;
+    expect(mail).toMatchObject({
+      kind: "mail",
+      count: 3,
+      senders: ["thr_worker2", "thr_worker3", "thr_worker4"],
+      isOpen: false,
+      messages: [],
+    });
+    timeline.setOpen(mail?.id ?? "", true);
+    const [opened] = render(timeline).rows;
+    if (opened?.kind !== "mail") throw new Error("not open");
+    expect(opened.messages.map(({ from }) => from)).toEqual([
+      { threadId: "thr_worker2", name: null, did: null },
+      { threadId: "thr_worker3", name: null, did: null },
+      { threadId: "thr_worker4", name: "Move the invoices", did: "finished" },
+    ]);
+  });
+
+  it("stay apart where the person left off, and when there is only one", () => {
+    const rows = [question(1, "Go"), report(2, "A"), report(3, "B"), finished];
+    const timeline = started(rows, {
+      lastReadAt: START + 3500,
+      latestAttentionAt: START + 4000,
+    });
+    expect(render(timeline).order).toEqual([
+      "row-1",
+      "mail:row-2",
+      "unread-divider",
+      "row-4",
+    ]);
+    timeline.visit();
+    timeline.setThread(thread({ lastReadAt: START + 9000 }));
+    expect(render(timeline).order).toEqual(["row-1", "mail:row-2"]);
+  });
+});
+
+describe("a link to a message", () => {
+  const found = (timeline: Timeline, seq: number) =>
+    JSON.parse(timeline.reveal(seq));
+
+  it("leads to its row, and opens what it is folded into", () => {
+    const rows = [question(1, "Go"), report(2, "A"), report(3, "B")];
+    const timeline = started([...rows, answer(4, "Fine")]);
+    render(timeline);
+    expect(found(timeline, 4)).toEqual({ rowId: "row-4", isOlder: false });
+    expect(found(timeline, 3)).toEqual({ rowId: "mail:row-2", isOlder: false });
+    expect(render(timeline).rows).toMatchObject([
+      { id: "mail:row-2", isOpen: true },
+    ]);
+    expect(found(timeline, 9)).toEqual({ rowId: null, isOlder: false });
+  });
+
+  it("says when older messages have to come first", () => {
+    const timeline = createTimeline();
+    timeline.setThread(thread());
+    timeline.receive(
+      snapshot(11, [question(10, "Later")], {
+        timelinePage: {
+          returnedSegmentCount: 1,
+          olderCursor: { anchorSeq: 10, anchorId: "anchor" },
+          historySnapshot: null,
+          olderRowsSourceSeqEnd: null,
+        },
+      }),
+    );
+    expect(found(timeline, 3)).toEqual({ rowId: null, isOlder: true });
+  });
+});
+
+describe("editing what was sent", () => {
+  it("keeps the files and the mentions still in it", () => {
+    const mention = (start: number, end: number, label: string) => ({
+      start,
+      end,
+      resource: { kind: "command", label, name: label } as never,
+    });
+    const row = {
+      ...question(1, "Ask @one and @two"),
+      mentions: [mention(4, 8, "one"), mention(13, 17, "two")],
+      attachments: {
+        imageUrls: [],
+        localImagePaths: ["/demo/a.png"],
+        localFilePaths: ["/demo/b.txt"],
+        localFileDetails: [{ path: "/demo/b.txt", name: "b", sizeBytes: 3 }],
+        webImages: 0,
+        localImages: 1,
+        localFiles: 1,
+      },
+    } as TimelineRow;
+    const timeline = started([row, answer(2, "Yes")]);
+    const edit = timeline.editSent("row-1", "Please ask @two", "op-1");
+    expect(JSON.parse(edit ?? "")).toMatchObject({
+      operationId: "op-1",
+      expectedRequestSequence: 1,
+      input: [
+        {
+          type: "text",
+          text: "Please ask @two",
+          mentions: [{ start: 11, end: 15 }],
+        },
+        { type: "localImage", path: "/demo/a.png" },
+        { type: "localFile", path: "/demo/b.txt", name: "b", sizeBytes: 3 },
+      ],
+    });
+    expect(timeline.editSent("row-2", "No", "op-2")).toBeNull();
+  });
+});
+
+describe("pages", () => {
+  it("get the thread's colours and a way to tell how high they are", () => {
+    expect(JSON.parse(pageTokens())).toContain("--timeline-accent");
+    const look = JSON.stringify({
+      isDark: true,
+      tokens: { "--timeline-accent": "#5e61f2" },
+      isClear: true,
+    });
+    const page = pageDocument("<p>Hi</p>", "https://demo.example/", look);
+    expect(page).toContain("--brand:#5e61f2;");
+    expect(page).toContain("background:transparent!important");
+    expect(page).toContain("ui/notifications/size-changed");
+    expect(JSON.parse(pageTheme(look)).params).toMatchObject({
+      theme: "dark",
+      styles: { variables: { "--brand": "#5e61f2" } },
+    });
   });
 });

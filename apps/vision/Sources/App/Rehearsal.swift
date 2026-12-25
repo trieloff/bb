@@ -89,6 +89,7 @@
             let defaults = UserDefaults.standard
             defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
             Bundle.main.bundleIdentifier.map(defaults.removePersistentDomain)
+            RecentSearches.shared.clear()
             if let server = order.server {
                 let profile = ServerProfile(
                     id: "test", label: "Test", serverURL: server, mode: .direct)

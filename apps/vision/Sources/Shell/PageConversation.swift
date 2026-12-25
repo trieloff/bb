@@ -50,6 +50,8 @@ final class PageConversation {
     @ObservationIgnored private var threadID: String?
     /// Whether the app shows what is still to be sent as well.
     @ObservationIgnored private var takesQueue = false
+    /// A message a link leads to, in a thread that isn't here yet.
+    @ObservationIgnored private var wanted: (threadID: String, message: Int)?
     @ObservationIgnored private var lastStir = ContinuousClock.now - .seconds(60)
 
     private static let kept = 5
@@ -103,7 +105,20 @@ final class PageConversation {
         recent.removeAll { $0 === current }
         if let current { recent.insert(current, at: 0) }
         recent = Array(recent.prefix(Self.kept))
+        find()
         page?("take", [current != nil])
+    }
+
+    /// Goes to a message once its thread is here.
+    func find(_ message: Int, in threadID: String) {
+        wanted = (threadID, message)
+        find()
+    }
+
+    private func find() {
+        guard let wanted, let current, current.threadID == wanted.threadID else { return }
+        self.wanted = nil
+        current.find(wanted.message)
     }
 
     func takeQueue(_ isTaken: Bool) {

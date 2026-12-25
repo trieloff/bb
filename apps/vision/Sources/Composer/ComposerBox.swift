@@ -13,12 +13,8 @@ struct ComposerArea: View {
             FloatingGroup {
                 VStack(spacing: 8) {
                     if TalkBar.isOn(shell) { TalkBar(shell: shell) }
-                    if let card = shell.card, card.isOpen, !isCrowded(state) {
-                        DecisionBar(card: card) {
-                            composer.requestFocus(false)
-                            shell.isShowingCard = true
-                        }
-                        .modifier(ThreadDecisionAnchor(shell: shell))
+                    if !isCrowded(state) {
+                        ThreadStrip(shell: shell).modifier(ThreadDecisionAnchor(shell: shell))
                     }
                     // With a place of their own, they're about to go there.
                     ForEach(shell.notices.state.frame == nil ? shell.notices.state.cards : []) {
@@ -28,7 +24,7 @@ struct ComposerArea: View {
                         }
                     }
                     if !isCrowded(state) {
-                        WorkBar(shell: shell, conversation: shell.conversation.current)
+                        WorkBar(shell: shell)
                     }
                     box(state)
                         .onGeometryChange(for: Double.self) {
@@ -36,9 +32,9 @@ struct ComposerArea: View {
                         } action: {
                             composer.setLead($0)
                         }
-                    if let footer = state.footer, shell.ask == nil {
+                    if let footer = composer.footer, footer.isNew, !footer.leading.isEmpty {
                         // Closer to the box than what stands on it.
-                        ComposerFooter(shell: shell, footer: footer).padding(.top, -6)
+                        PlaceRow(shell: shell, places: footer.leading).padding(.top, -6)
                     }
                 }
             }
@@ -58,7 +54,7 @@ struct ComposerArea: View {
                 .environment(shell.model)
                 .environment(conversation)
         } else {
-            ComposerBox(composer: composer, state: state)
+            ComposerBox(shell: shell, state: state)
         }
     }
 
@@ -68,89 +64,95 @@ struct ComposerArea: View {
     }
 }
 
-/// The app's own message box. While it's idle on a narrow page it's a single
-/// line; writing, or a wider page, opens it up to show the page's other buttons.
+/// The app's own message box. At rest it's a single line. Writing opens it up, as
+/// does what's already written or added, to show all there is to choose.
 struct ComposerBox: View {
-    @ScaledMetric(relativeTo: .body) private var side = ButtonSize.side
-    let composer: PageComposer
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    let shell: WebShell
     let state: PageComposer.State
 
+    private var composer: PageComposer { shell.composer }
+
     var body: some View {
-        content(state)
+        content
             .fixedSize(horizontal: false, vertical: true)
             .opacity(state.voice == nil ? 1 : 0)
             .accessibilityHidden(state.voice != nil)
             .overlay {
-                if let voice = state.voice {
-                    RecordingBar(composer: composer, voice: voice, side: side)
-                }
+                if let voice = state.voice { RecordingBar(composer: composer, voice: voice) }
             }
-            .floats(in: .rect(cornerRadius: side / 2 + (isOpen(state) ? 8 : 7)))
+            .floats(in: .rect(cornerRadius: BoxSize.radius))
+            .animation(reducesMotion ? nil : .snappy(duration: 0.2), value: isOpen)
             .onDrop(of: [.image, .pdf, .fileURL], isTargeted: nil) { providers in
                 composer.attach(providers)
                 return true
             }
-            .disabled(state.isDisabled)
+            .disabled(state.isDisabled || state.isAway)
     }
 
-    private func isOpen(_ state: PageComposer.State) -> Bool {
-        composer.isEditing || !state.isCollapsed
+    private var isOpen: Bool {
+        composer.isEditing || composer.hasMessage || state.attachmentCount > 0
+            || composer.footer?.isNew == true
     }
 
-    private func content(_ state: PageComposer.State) -> some View {
-        let isOpen = isOpen(state)
-        return VStack(alignment: .leading, spacing: 0) {
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(state.notices) { NoticeRow(composer: composer, notice: $0) }
-            if isOpen, !state.attachments.isEmpty {
+            if let compact = state.controls.first(where: { $0.kind == .compact }) {
+                CompactRow(composer: composer, control: compact)
+            }
+            ForEach(composer.quotes) { QuoteRow(composer: composer, quote: $0) }
+            if !state.attachments.isEmpty {
                 AttachmentStrip(composer: composer, attachments: state.attachments)
             }
-            HStack(alignment: .bottom, spacing: 4) {
-                if !isOpen, state.attachmentCount > 0 {
-                    Label("\(state.attachmentCount)", systemImage: "paperclip")
-                        .labelIconToTitleSpacing(2)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .frame(height: side)
-                        .padding(.vertical, 3)
-                        .accessibilityLabel("\(state.attachmentCount) attachments")
-                }
+            HStack(alignment: .bottom, spacing: 0) {
+                if !isOpen { PlusButton(shell: shell) }
                 ComposerText(
                     composer: composer, draft: composer.draft,
-                    focusRequest: composer.focusRequest, placeholder: state.placeholder,
+                    focusRequest: composer.focusRequest, insertion: composer.insertion,
+                    placeholder: placeholder,
                     isEditable: !state.isLocked, isCollapsed: !isOpen,
-                    maximumHeight: max(60, min(280, composer.room * 0.36)))
-                if !isOpen { SendButtons(composer: composer, state: state, side: side) }
+                    maximumHeight: max(60, min(280, composer.room * 0.36))
+                )
+                .padding(.leading, isOpen ? 16 : hasPlus ? 2 : 16)
+                .padding(.trailing, isOpen ? 16 : 0)
+                .padding(.vertical, isOpen ? 0 : (BoxSize.target - 44) / 2)
+                if !isOpen {
+                    VoiceButton(composer: composer, state: state)
+                    if state.submit.kind == .stop { SendButton(composer: composer, state: state) }
+                }
             }
-            .padding(.leading, 18)
-            .padding(.trailing, isOpen ? 18 : 6)
-            .padding(.vertical, isOpen ? 2 : 4)
+            .padding(.top, isOpen ? 2 : 3)
+            .padding(.bottom, isOpen ? 0 : 3)
+            .padding(.horizontal, isOpen ? 0 : 3)
             if let error = state.error, isOpen {
-                Text(error)
+                Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
-                    .foregroundStyle(.red)
-                    .padding(.horizontal, 18)
+                    .foregroundStyle(Shade.alarming)
+                    .padding(.horizontal, 16)
                     .padding(.bottom, 4)
             }
             if isOpen {
-                HStack(spacing: ButtonSize.gap) {
-                    ForEach(composer.controls.filter { $0.kind != .voice }) { control in
-                        if control.id == firstOnTheRight { Spacer(minLength: 4) }
-                        ControlButton(composer: composer, control: control, side: side)
-                    }
-                    if firstOnTheRight == nil { Spacer(minLength: 4) }
-                    SendButtons(composer: composer, state: state, side: side)
-                }
-                .padding(.horizontal, 6)
-                .padding(.bottom, 6)
+                ComposerTools(shell: shell, state: state)
+                    .padding(.horizontal, 3)
+                    .padding(.bottom, 3)
             }
         }
     }
 
-    /// What names a choice, such as the model, stays beside the plus button.
-    /// The rest, which plugins add, goes to the buttons that send.
-    private var firstOnTheRight: String? {
-        composer.controls.first { $0.kind == .other && $0.label == nil }?.id
+    private var hasPlus: Bool { composer.controls.contains { $0.kind == .add } }
+
+    /// Whom the message goes to. The page only says more than that where something
+    /// is special, as while a thread is being set up.
+    private var placeholder: String {
+        let words = state.placeholder
+        guard Self.usual.contains(where: words.hasPrefix),
+            let id = shell.thread?.threadID, let thread = shell.model.board.thread(id)
+        else { return words }
+        return "Message \(thread.title)"
     }
+
+    private static let usual = ["Ask for a follow-up", "Ask a follow-up", "Send a follow-up"]
 }
 
 /// Something to know before sending, and what can be done about it.
@@ -167,10 +169,10 @@ private struct NoticeRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             ForEach(named + others) {
-                ControlButton(composer: composer, control: $0, side: ButtonSize.side)
+                ControlButton(composer: composer, control: $0)
             }
         }
-        .padding(.leading, 18)
+        .padding(.leading, 16)
         .padding(.trailing, 6)
         .padding(.top, 4)
         .accessibilityElement(children: .contain)
@@ -181,75 +183,76 @@ private struct NoticeRow: View {
     private var others: [PageComposer.Control] { notice.controls.filter { $0.label == nil } }
 }
 
-/// The microphone, and the button that sends or stops.
-private struct SendButtons: View {
+/// Offers to shorten what the agent reads again after a long pause, or says that
+/// it's going to.
+private struct CompactRow: View {
     let composer: PageComposer
-    let state: PageComposer.State
-    let side: Double
+    let control: PageComposer.Control
 
     var body: some View {
-        HStack(spacing: ButtonSize.gap) {
-            if let voice = state.controls.first(where: { $0.kind == .voice }) {
-                ControlButton(composer: composer, control: voice, side: side)
-            }
-            AnchoredView { frame in
-                Button {
-                    composer.submit()
-                } label: {
-                    Group {
-                        if submit.isBusy == true {
-                            ProgressView().tint(Color.onLabel)
-                        } else {
-                            Image(systemName: symbol)
-                                .font(.system(size: side * 0.46, weight: .semibold))
-                                .contentTransition(.symbolEffect(.replace))
-                        }
-                    }
-                    .foregroundStyle(Color.onLabel)
-                    .frame(width: side, height: side)
-                    .background(Color(uiColor: .label).opacity(isEnabled ? 1 : 0.3), in: .circle)
-                    .lightsUp(in: .circle)
-                    .padding(ButtonSize.margin)
-                    .contentShape(.rect)
+        AnchoredView { frame in
+            Button {
+                composer.press(control, at: frame())
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.right.and.arrow.up.left").imageScale(.small)
+                    Text(control.title)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                 }
-                .buttonStyle(.plain)
-                .simultaneousGesture(
-                    LongPressGesture().onEnded { _ in
-                        if submit.hasOptions == true { composer.openOptions(at: frame()) }
-                    }
-                )
-                .disabled(!isEnabled)
-                .accessibilityLabel(submit.title)
-                .accessibilityIdentifier("send-message")
-                .accessibilityAction(named: "Send options") {
-                    if submit.hasOptions == true { composer.openOptions(at: frame()) }
-                }
+                .font(.subheadline)
+                .foregroundStyle(Shade.softWords)
+                .padding(.horizontal, 16)
+                .frame(minHeight: BoxSize.target)
+                .contentShape(.rect)
+                .lightsUp(in: .rect(cornerRadius: BoxSize.radius))
             }
-        }
-    }
-
-    private var submit: PageComposer.Control { state.submit }
-
-    private var isEnabled: Bool {
-        submit.isBusy != true && (!submit.isDisabled || composer.hasText)
-    }
-
-    private var symbol: String {
-        if composer.hasText { return "arrow.up" }
-        return switch submit.kind {
-        case .voice: "microphone"
-        case .stop: "stop.fill"
-        default: "arrow.up"
+            .buttonStyle(.plain)
         }
     }
 }
 
-/// One of the page's buttons.
+/// Words the message is about.
+private struct QuoteRow: View {
+    let composer: PageComposer
+    let quote: Quote
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Capsule().fill(Shade.link).frame(width: 3).padding(.vertical, 10)
+            Text(quote.text.replacing("\n", with: " "))
+                .font(.subheadline)
+                .foregroundStyle(Shade.softWords)
+                .lineLimit(1)
+                .padding(.leading, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel("Quote: \(quote.text)")
+            Button {
+                composer.remove(quote)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Shade.softWords)
+                    .frame(width: BoxSize.target, height: BoxSize.target)
+                    .contentShape(.rect)
+                    .lightsUp(in: .circle)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Remove quote")
+        }
+        .padding(.leading, 16)
+        .frame(minHeight: BoxSize.target)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 4)
+    }
+}
+
+/// One of the page's buttons that says what is chosen.
 struct ControlButton: View {
     let composer: PageComposer
     let control: PageComposer.Control
-    let side: Double
-    var font = Font.subheadline
 
     var body: some View {
         AnchoredView { frame in
@@ -257,22 +260,22 @@ struct ControlButton: View {
                 composer.press(control, at: frame())
             } label: {
                 HStack(spacing: 5) {
-                    ControlIcon(control: control, side: control.label == nil ? side * 0.5 : iconSide)
+                    ControlIcon(control: control, side: control.label == nil ? 18 : 15)
                     if let label = control.label {
-                        Text(label).font(font).lineLimit(1)
+                        Text(label).lineLimit(1)
                         if control.isMenu {
-                            Image(systemName: "chevron.down")
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption2.weight(.semibold))
+                                .imageScale(.small)
                         }
                     }
                 }
-                .foregroundStyle(control.isOn ? Color.accentColor : Color(uiColor: .secondaryLabel))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(control.isOn ? Shade.link : Shade.softWords)
                 .padding(.horizontal, control.label == nil ? 0 : 8)
-                .frame(minWidth: side, minHeight: side)
-                .lightsUp(in: .capsule)
-                .padding(ButtonSize.margin)
+                .frame(minWidth: BoxSize.target, minHeight: BoxSize.target)
                 .contentShape(.rect)
+                .lightsUp(in: .capsule)
             }
             .buttonStyle(.plain)
             .disabled(control.isDisabled)
@@ -281,9 +284,6 @@ struct ControlButton: View {
             .accessibilityAddTraits(control.isOn ? .isSelected : [])
         }
     }
-
-    /// Beside smaller text it is smaller as well.
-    private var iconSide: Double { side * (font == .subheadline ? 0.5 : 0.44) }
 }
 
 struct ControlIcon: View {
@@ -327,7 +327,7 @@ private struct AttachmentStrip: View {
 
     var body: some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 8) {
+            HStack(spacing: 2) {
                 ForEach(attachments) { attachment in
                     tile(attachment)
                         .overlay {
@@ -336,13 +336,16 @@ private struct AttachmentStrip: View {
                         .overlay(alignment: .topTrailing) {
                             if !attachment.isUploading { removal(attachment) }
                         }
+                        // The button reaches over the corner.
+                        .padding(.top, 8)
+                        .padding(.trailing, 8)
                 }
             }
             .padding(.horizontal, 14)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
-        .padding(.top, 12)
+        .padding(.top, 4)
     }
 
     private func tile(_ attachment: PageComposer.Attachment) -> some View {
@@ -351,7 +354,7 @@ private struct AttachmentStrip: View {
         } label: {
             Group {
                 if let image = attachment.picture?.image {
-                    Image(uiImage: image).resizable().scaledToFill().frame(width: 76, height: 60)
+                    Image(uiImage: image).resizable().scaledToFill().frame(width: 84, height: 58)
                 } else {
                     Label(attachment.name, systemImage: "doc")
                         .font(.subheadline)
@@ -360,7 +363,7 @@ private struct AttachmentStrip: View {
                         .padding(.leading, 12)
                         .padding(.trailing, 30)
                         .frame(maxWidth: 220)
-                        .frame(height: 60)
+                        .frame(height: 58)
                         .background(.quaternary)
                 }
             }
@@ -378,80 +381,13 @@ private struct AttachmentStrip: View {
             Image(systemName: "xmark.circle.fill")
                 .symbolRenderingMode(.palette)
                 .foregroundStyle(.white, .black.opacity(0.6))
-                .font(.system(size: 18))
-                .padding(5)
+                .font(.system(size: 20))
+                .frame(width: BoxSize.target, height: BoxSize.target)
                 .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Remove \(attachment.name)")
-    }
-}
-
-/// Takes the box's place while the page records.
-private struct RecordingBar: View {
-    let composer: PageComposer
-    let voice: PageComposer.Voice
-    let side: Double
-
-    var body: some View {
-        HStack(spacing: 6) {
-            button("Cancel recording", "xmark", .quaternary, .primary) {
-                composer.press(voice.cancel)
-            }
-            if voice.isTranscribing {
-                HStack(spacing: 8) {
-                    ProgressView()
-                    Text("Transcribing…").font(.subheadline).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                Waveform(levels: composer.levels)
-                    .frame(maxWidth: .infinity, maxHeight: 28)
-                    .accessibilityLabel("Recording")
-                button("Stop and add to draft", "checkmark", .quaternary, .primary) {
-                    composer.press(voice.insert)
-                }
-                button(
-                    "Send voice input", "arrow.up", Color(uiColor: .label), Color.onLabel
-                ) { composer.press(voice.send) }
-            }
-        }
-        .padding(.horizontal, 6)
-    }
-
-    private func button(
-        _ title: String, _ symbol: String, _ fill: some ShapeStyle, _ colour: some ShapeStyle,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: side * 0.42, weight: .semibold))
-                .foregroundStyle(colour)
-                .frame(width: side, height: side)
-                .background(fill, in: .circle)
                 .lightsUp(in: .circle)
-                .padding(ButtonSize.margin)
-                .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-}
-
-private struct Waveform: View {
-    let levels: [Double]
-
-    var body: some View {
-        Canvas { context, size in
-            let step = 5.0
-            let count = Int(size.width / step)
-            for (index, level) in levels.suffix(count).reversed().enumerated() {
-                let height = max(3, size.height * min(1, level * 2.5))
-                let bar = CGRect(
-                    x: size.width - Double(index + 1) * step, y: (size.height - height) / 2,
-                    width: 3, height: height)
-                context.fill(Path(roundedRect: bar, cornerRadius: 1.5), with: .foreground)
-            }
-        }
+        .offset(x: BoxSize.target / 2 - 12, y: 12 - BoxSize.target / 2)
+        .accessibilityLabel("Remove \(attachment.name)")
     }
 }

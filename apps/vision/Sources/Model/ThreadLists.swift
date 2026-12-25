@@ -1,0 +1,202 @@
+import Foundation
+
+/// What the tabs Active and Coordinators list, worked out once for all rows.
+struct ThreadLists: Equatable, Sendable {
+    /// What a row has to know about the other threads.
+    struct Places: Equatable, Sendable {
+        /// The coordinator each thread works for, or its project where there's none.
+        var names: [String: String] = [:]
+        /// The first thing each waits for.
+        var signs: [String: Attention.Entry.Kind] = [:]
+    }
+
+    /// The person's order.
+    var pinned: [ThreadFamily] = []
+    /// Began last first.
+    var working: [ThreadFamily] = []
+    /// The latest answer first.
+    var unread: [ThreadFamily] = []
+    var coordinators: [ThreadFamily] = []
+    var places = Places()
+
+    /// `opened` is the thread the person is reading, which stays where it was.
+    init(
+        threads: [ThreadSummary], decisions: Decisions?, attention: Attention?,
+        opened: String? = nil, at time: Date
+    ) {
+        let known = decisions ?? Decisions()
+        let entries = (attention?.entries ?? []).sorted(by: Attention.Entry.comesBefore)
+        places = Places(threads: threads, coordinators: known.coordinators, entries: entries)
+        let families = ThreadFamily.families(
+            of: threads, coordinators: Set(known.coordinators.keys),
+            on: {
+                known.coordinators[$0.id] != nil
+                    ? .coordinators : ThreadShelves.shelf(of: $0, known, at: time)
+            },
+            since: \.attentionAt)
+        // What a coordinator started is work of its own, and its row says for whom.
+        let pieces = families.flatMap { family in
+            guard known.coordinators[family.id] != nil else { return [family] }
+            coordinators.append(family)
+            return [ThreadFamily(family.thread, on: .coordinators)] + family.members
+        }
+        let waiting = Set(entries.map(\.threadID))
+        for family in pieces {
+            let isAway =
+                family.shelf.parking != nil || known.isSnoozed(family.thread, at: time)
+            if !isAway { pinned += family.pinned }
+            if family.isWorking {
+                working.append(family)
+            } else if !isAway, family.isUnread || family.contains(opened),
+                !waiting.contains(family.id) || family.state > .failed
+            {
+                unread.append(family)
+            }
+        }
+        pinned.sort { ($0.thread.pinOrder ?? "~", $0.id) < ($1.thread.pinOrder ?? "~", $1.id) }
+        working.sort { ($0.worker.since, $1.id) > ($1.worker.since, $0.id) }
+        unread.sort { ($0.speaker.attentionAt, $1.id) > ($1.speaker.attentionAt, $0.id) }
+    }
+}
+
+extension ThreadLists.Places {
+    init(
+        threads: [ThreadSummary], coordinators: [String: Coordinator], entries: [Attention.Entry]
+    ) {
+        let byID = Dictionary(threads.map { ($0.id, $0) }) { first, _ in first }
+        let ofProjects = Dictionary(
+            threads.filter { coordinators[$0.id] != nil }.map { ($0.projectID, $0) }
+        ) { $0.id < $1.id ? $0 : $1 }
+        for thread in threads {
+            guard coordinators[thread.id] == nil else {
+                names[thread.id] = thread.projectName
+                continue
+            }
+            var owner: ThreadSummary?
+            var seen: Set = [thread.id]
+            var next = thread.familyID
+            while owner == nil, let id = next, seen.insert(id).inserted, let above = byID[id] {
+                if coordinators[id] != nil { owner = above }
+                next = above.familyID
+            }
+            owner = owner ?? ofProjects[thread.projectID]
+            names[thread.id] = owner?.title.withoutCoordinator ?? thread.projectName
+        }
+        for entry in entries {
+            for id in [entry.threadID, entry.coordinator?.threadID].compactMap(\.self)
+            where signs[id] == nil {
+                signs[id] = entry.kind
+            }
+        }
+    }
+}
+
+extension ThreadSummary {
+    /// Since when it has been working, or resting.
+    var since: Date { statusChangedAt ?? updatedAt }
+}
+
+extension ThreadFamily {
+    var isWorking: Bool { thread.state == .running || members.contains(where: \.isWorking) }
+
+    /// The one to tell of while the family works.
+    var worker: ThreadSummary {
+        if thread.state == .running { return thread }
+        return members.filter(\.isWorking).map(\.worker).max { $0.since < $1.since } ?? thread
+    }
+
+    /// The one whose answer is news.
+    var speaker: ThreadSummary {
+        if thread.isUnread { return thread }
+        return members.filter(\.isUnread).map(\.speaker).max { $0.attentionAt < $1.attentionAt }
+            ?? thread
+    }
+
+    func contains(_ id: String?) -> Bool {
+        thread.id == id || members.contains { $0.contains(id) }
+    }
+
+    /// The family of a thread in it.
+    func family(of id: String) -> ThreadFamily? {
+        if thread.id == id { return self }
+        for member in members { if let found = member.family(of: id) { return found } }
+        return nil
+    }
+
+    /// Those of its threads that are pinned, each with its own.
+    fileprivate var pinned: [ThreadFamily] {
+        (thread.isPinned ? [self] : []) + members.flatMap(\.pinned)
+    }
+
+    /// All its threads that are unread.
+    var unreadThreads: [ThreadSummary] {
+        (thread.isUnread ? [thread] : []) + members.flatMap(\.unreadThreads)
+    }
+}
+
+/// How the coordinators are sorted.
+enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
+    case hardest, name, activity, pulls
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .hardest: "Hardest first"
+        case .name: "By name"
+        case .activity: "Last active first"
+        case .pulls: "Most open PRs first"
+        }
+    }
+
+    /// `calm` holds those that can stay folded away: nothing waits or works
+    /// there, and there's little to do. Any other order has all in one list.
+    func sort(
+        _ families: [ThreadFamily], _ decisions: Decisions, _ attention: Attention?, at time: Date
+    ) -> (first: [ThreadFamily], calm: [ThreadFamily]) {
+        func sorted<Key: Comparable>(_ key: (ThreadFamily) -> Key) -> [ThreadFamily] {
+            families.map { (key($0), $0) }
+                .sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1.id < $1.1.id }.map(\.1)
+        }
+        switch self {
+        case .name:
+            let all = families.sorted {
+                $0.thread.title.withoutCoordinator
+                    .localizedStandardCompare($1.thread.title.withoutCoordinator)
+                    == .orderedAscending
+            }
+            return (all, [])
+        case .activity: return (sorted { -$0.lastActive.timeIntervalSince1970 }, [])
+        case .pulls:
+            return (sorted { -(decisions.coordinators[$0.id]?.metrics?.open ?? 0) }, [])
+        case .hardest:
+            var places: [String: Double] = [:]
+            let entries = (attention?.entries ?? []).sorted(by: Attention.Entry.comesBefore)
+            for (place, entry) in entries.enumerated() {
+                for id in [entry.threadID, entry.coordinator?.threadID].compactMap(\.self)
+                where places[id] == nil {
+                    places[id] = Double(place)
+                }
+            }
+            // No difficulty comes near the first number.
+            let all = sorted {
+                places[$0.id].map { $0 - 1e6 } ?? -(decisions.coordinators[$0.id]?.difficulty ?? -1)
+            }
+            let isCalm = { (family: ThreadFamily) in
+                guard places[family.id] == nil, !family.isWorking,
+                    let coordinator = decisions.coordinators[family.id]
+                else { return false }
+                return coordinator.isQuiet
+                    || coordinator.openQuestions == 0
+                        && decisions.isSnoozed(family.thread, at: time)
+            }
+            return (all.filter { !isCalm($0) }, all.filter(isCalm))
+        }
+    }
+}
+
+extension ThreadFamily {
+    fileprivate var lastActive: Date {
+        members.reduce(thread.updatedAt) { max($0, $1.lastActive) }
+    }
+}
