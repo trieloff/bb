@@ -1,0 +1,209 @@
+import type { TimelineRow, TimelineWorkRow } from "@bb/server-contract";
+import {
+  buildTimelineRowTitle,
+  extractShellCommandFromString,
+  extractThinkingStatusLine,
+  parseSentThreadMessage,
+  type TimelineViewWorkRow,
+  workRowGlyph,
+  workRowPresentation,
+} from "@bb/thread-view";
+import type { DisplayCall, DisplayPicture } from "./display.js";
+
+const CALL_KINDS = [
+  "command",
+  "extension",
+  "file-change",
+  "file-read",
+  "image-generation",
+  "image-view",
+  "plan-steps",
+  "search",
+  "tool",
+  "web-fetch",
+  "web-search",
+] as const;
+type CallKind = (typeof CALL_KINDS)[number];
+
+export type CallRow = Extract<TimelineWorkRow, { workKind: CallKind }>;
+export type ThoughtRow = Extract<
+  TimelineRow,
+  { kind: "system"; systemKind: "operation" }
+> & { operationKind: "reasoning"; reasoningId?: string };
+
+const LONGEST_TITLE = 300;
+const ENTERS_FOLDER =
+  /^\s*cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|"']+)\s*(?:&&|;|\n)\s*(?=\S)/u;
+
+export function isCall(row: TimelineRow): row is CallRow {
+  return (
+    row.kind === "work" &&
+    CALL_KINDS.some((kind) => kind === row.workKind) &&
+    (row.workKind !== "command" || parseSentThreadMessage(row) === null)
+  );
+}
+
+export function isThought(row: TimelineRow): row is ThoughtRow {
+  return (
+    row.kind === "system" &&
+    row.systemKind === "operation" &&
+    row.operationKind === "reasoning" &&
+    row.status === "completed"
+  );
+}
+
+export function wholeCommand(command: string): string {
+  return extractShellCommandFromString(command) ?? command;
+}
+
+function shortCommand(command: string): string {
+  return wholeCommand(command)
+    .replace(ENTERS_FOLDER, "")
+    .replace(/\s+/gu, " ")
+    .trim()
+    .slice(0, LONGEST_TITLE);
+}
+
+function shortTitle(row: Exclude<CallRow, { workKind: "command" }>): string {
+  const title = buildTimelineRowTitle(row, {
+    summaryStyle: "bundle",
+    workStyle: "default",
+    isActiveLatestBundle: false,
+  });
+  return title.segments
+    .map(({ text }) => text)
+    .join(" ")
+    .slice(0, LONGEST_TITLE);
+}
+
+function stateOf(row: CallRow): Pick<DisplayCall, "state" | "note"> {
+  const approval = "approvalStatus" in row ? row.approvalStatus : null;
+  if (approval === "waiting_for_approval") {
+    return { state: "waiting", note: "Waits for you" };
+  }
+  if (approval === "denied") return { state: "stopped", note: "Denied" };
+  const exitCode = row.workKind === "command" ? row.exitCode : null;
+  if (exitCode !== null && exitCode !== 0) {
+    return { state: "failed", note: `Exit ${exitCode}` };
+  }
+  switch (row.status) {
+    case "pending":
+      return { state: "running", note: null };
+    case "error":
+      return { state: "failed", note: "Failed" };
+    case "interrupted":
+      return { state: "stopped", note: "Stopped" };
+    case "completed":
+      return { state: "done", note: null };
+  }
+}
+
+function linesOf(...parts: (string | null | undefined)[]): string | null {
+  const lines = parts.filter((part) => part?.trim());
+  return lines.length === 0 ? null : lines.join("\n");
+}
+
+function detailOf(row: CallRow): string | null {
+  switch (row.workKind) {
+    case "file-read":
+      return linesOf(row.path, row.cmd);
+    case "search":
+      return linesOf(row.query, row.path, row.cmd);
+    case "web-search":
+      return linesOf(...row.queries);
+    case "web-fetch":
+      return linesOf(row.url, row.prompt, row.pattern);
+    case "file-change":
+      return row.change.movePath ?? row.change.path;
+    case "image-generation":
+      return linesOf(row.error, row.prompt);
+    case "command":
+    case "extension":
+    case "image-view":
+    case "plan-steps":
+    case "tool":
+      return null;
+  }
+}
+
+function sizeOf(row: CallRow): number {
+  switch (row.workKind) {
+    case "command":
+      return row.command.length + row.output.length;
+    case "tool":
+      return row.output.length;
+    case "file-change":
+      return (row.change.diff?.length ?? 0) + (row.stderr?.length ?? 0);
+    default:
+      return 0;
+  }
+}
+
+function hasContent(row: CallRow): boolean {
+  switch (row.workKind) {
+    case "command":
+    case "file-change":
+    case "tool":
+      return true;
+    case "plan-steps":
+      return row.steps.length > 0;
+    case "extension":
+      return Boolean(row.presentation.detail?.trim());
+    case "file-read":
+    case "image-generation":
+    case "image-view":
+    case "search":
+    case "web-fetch":
+    case "web-search":
+      return false;
+  }
+}
+
+export function displayPicture(row: CallRow): DisplayPicture | null {
+  const isPicture =
+    row.workKind === "image-view" || row.workKind === "image-generation";
+  return isPicture && row.path !== null ? { id: row.id, path: row.path } : null;
+}
+
+export function displayCall(row: CallRow): DisplayCall {
+  const view: TimelineViewWorkRow = row;
+  const isEdit = row.workKind === "file-change";
+  const steps =
+    row.workKind === "plan-steps"
+      ? row.steps.map(({ status }) => status ?? "").join()
+      : "";
+  return {
+    id: row.id,
+    title:
+      row.workKind === "command" ? shortCommand(row.command) : shortTitle(row),
+    isCommand: row.workKind === "command",
+    detail: detailOf(row),
+    glyph: workRowGlyph(view, (glyph): glyph is string => glyph.length > 0),
+    tint: workRowPresentation(view)?.tint ?? null,
+    ...stateOf(row),
+    startedAt: row.startedAt,
+    endedAt:
+      row.status !== "pending" && "completedAt" in row ? row.completedAt : null,
+    added: isEdit ? row.change.diffStats.added : 0,
+    removed: isEdit ? row.change.diffStats.removed : 0,
+    hasContent: hasContent(row),
+    version: [row.status, sizeOf(row), steps].join(":"),
+  };
+}
+
+export function isPendingMessage(row: TimelineRow): boolean {
+  return (
+    row.kind === "conversation" &&
+    row.role === "user" &&
+    row.turnRequest.status === "pending"
+  );
+}
+
+export function latestThought(rows: readonly TimelineRow[]): ThoughtRow | null {
+  const last = rows.filter((row) => !isPendingMessage(row)).at(-1);
+  return last !== undefined && isThought(last) ? last : null;
+}
+
+export function thoughtLabel(detail: string | null): string | null {
+  return extractThinkingStatusLine(detail ?? undefined);
+}

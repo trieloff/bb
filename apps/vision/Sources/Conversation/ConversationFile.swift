@@ -1,5 +1,4 @@
 import CryptoKit
-import ImageIO
 import QuickLook
 import SwiftUI
 
@@ -7,14 +6,18 @@ import SwiftUI
 extension Conversation {
     /// Nil for one that can't be had.
     func file(_ source: String, named name: String? = nil) async -> URL? {
+        try? await fetchFile(source, named: name)
+    }
+
+    func fetchFile(_ source: String, named name: String? = nil) async throws -> URL {
         let hash = SHA256.hash(data: Data(source.utf8)).prefix(12)
             .map { String(format: "%02x", $0) }.joined()
         let folder = URL.temporaryDirectory.appending(path: "conversation/\(threadID)/\(hash)")
         let known = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil)
         if let file = known?.first { return file }
-        guard let data = try? await content(source) else { return nil }
-        return try? ThreadBoard.keep(data, as: name ?? Self.name(of: source, data), in: folder)
+        let data = try await content(source)
+        return try ThreadBoard.keep(data, as: name ?? Self.name(of: source, data), in: folder)
     }
 
     /// The system goes by a file's ending to tell what it is.
@@ -36,7 +39,11 @@ extension Conversation {
             // Someone else's server gets nothing of the session's.
             var request = URLRequest(url: address)
             request.httpShouldHandleCookies = false
-            return try await URLSession.shared.data(for: request).0
+            let (data, response) = try await URLSession.shared.data(for: request)
+            if let status = (response as? HTTPURLResponse)?.statusCode, status >= 400 {
+                throw ThreadBoard.RequestFailure(status: status, detail: nil)
+            }
+            return data
         }
         return try await ThreadBoard.send(request(for: source), session)
     }
@@ -51,70 +58,6 @@ extension Conversation {
         return .init(
             method: "GET",
             path: "threads/\(threadID)/host-files/\(path.trimmingPrefix("/"))")
-    }
-}
-
-/// A picture in a conversation, which opens large.
-struct ConversationPicture: View {
-    @Environment(Conversation.self) private var conversation
-    let source: String
-    let label: String
-    /// Among others, all of the same height.
-    var isThumbnail = false
-    @State private var image: UIImage?
-    @State private var file: URL?
-    @State private var hasFailed = false
-    @State private var shown: URL?
-
-    var body: some View {
-        Button { shown = file } label: { content }
-            .buttonStyle(.plain)
-            .clipShape(.rect(cornerRadius: 12))
-            .contentShape(.hoverEffect, .rect(cornerRadius: 12))
-            .hoverEffect()
-            .disabled(image == nil)
-            .accessibilityLabel(title)
-            .quickLookPreview($shown)
-            .task(id: source) { await load() }
-    }
-
-    private var title: String { label.isEmpty ? "Picture" : label }
-
-    @ViewBuilder
-    private var content: some View {
-        if let image {
-            Image(uiImage: image).resizable().scaledToFit()
-                .frame(maxWidth: isThumbnail ? 200 : 520, maxHeight: isThumbnail ? 96 : 360)
-        } else {
-            Label(title, systemImage: hasFailed ? "photo.badge.exclamationmark" : "photo")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .padding(12)
-                .frame(minHeight: isThumbnail ? 96 : 44)
-                .background(.fill.quaternary)
-        }
-    }
-
-    private func load() async {
-        guard image == nil else { return }
-        file = await conversation.file(source)
-        if let file { image = await Self.read(file) }
-        hasFailed = image == nil
-    }
-
-    /// As large as it shows at most, whatever the size of the file.
-    @concurrent
-    private static func read(_ file: URL) async -> UIImage? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 1600,
-        ]
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-        else { return nil }
-        return UIImage(cgImage: image)
     }
 }
 
@@ -166,18 +109,9 @@ struct AttachmentsView: View {
     var body: some View {
         if !attachments.isEmpty {
             VStack(alignment: alignment, spacing: 8) {
-                if !attachments.images.isEmpty {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 8) {
-                            ForEach(attachments.images, id: \.self) {
-                                ConversationPicture(source: $0, label: "", isThumbnail: true)
-                            }
-                        }
-                    }
-                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-                    .scrollIndicators(.hidden)
-                    .defaultScrollAnchor(alignment == .trailing ? .trailing : .leading, for: .alignment)
-                }
+                PictureStrip(
+                    pictures: attachments.images.enumerated().map { .init(source: $1, id: "\($0)") },
+                    alignment: alignment)
                 ForEach(attachments.files, id: \.self) { ConversationFile(file: $0) }
             }
         }

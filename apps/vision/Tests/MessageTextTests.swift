@@ -89,7 +89,7 @@ struct MessageTextTests {
     @Test func setsPicturesApart() {
         let text = MessageText("Look:\n![The list](/tmp/my%20list.png)\nGood?")
         #expect(text.blocks.count == 3)
-        #expect(text.blocks[1] == .picture("/tmp/my list.png", alt: "The list"))
+        #expect(text.blocks[1] == .pictures([.init(source: "/tmp/my list.png", alt: "The list")]))
     }
 
     @Test func findsThePagesAnAgentPutIn() {

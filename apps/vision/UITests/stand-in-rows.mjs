@@ -1,3 +1,5 @@
+import { calls } from "./stand-in-calls.mjs";
+
 const page = `<main style="padding: 20px; display: grid; gap: 14px">
   <h2 style="margin: 0; font-size: 20px">Contrast before and after</h2>
   ${[
@@ -24,6 +26,12 @@ The charts took the longest. Their labels were drawn with a fixed colour, so I m
 
 One thing is left for you: the icon in the header works in teal, blue and pink, and I'd like you to choose.`,
   page: `Here is how the contrast changed:\n\n\`\`\`inline-vis\n${page}\n\`\`\`\n\nThe whole report is in the thread's folder:\n\n::inline-vis{file=report.md source=thread-storage}`,
+  compared: `Here is the home page in both themes:
+
+![Light](/demo/pictures/home-light.png)
+![Dark](/demo/pictures/home-dark.png)
+
+The labels are easy to read in both.`,
 };
 
 const letters = [
@@ -64,16 +72,52 @@ const letter = ([senderThreadId, text]) => ({
   turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
 });
 
+const sent = {
+  role: "user",
+  text: "This is how it looks on my phone.",
+  mentions: [],
+  initiator: "user",
+  senderThreadId: null,
+  systemMessageKind: "unlabeled",
+  systemMessageSubject: null,
+  attachments: {
+    webImages: 0,
+    localImages: 2,
+    localFiles: 0,
+    imageUrls: [],
+    localImagePaths: [
+      "/demo/pictures/phone-light.png",
+      "/demo/pictures/phone-dark.png",
+    ],
+    localFilePaths: [],
+    localFileDetails: [],
+  },
+  turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
+};
+
+function rowsOf(name) {
+  if (name === "mail") return letters.map(letter);
+  if (name === "sent") return [sent];
+  return calls[name] ?? [answer(answers[name])];
+}
+
 export function rowsNamed(names) {
   const at = Date.now();
-  const rows = names.flatMap((name) =>
-    name === "mail" ? letters.map(letter) : [answer(answers[name])],
-  );
+  const rows = names.flatMap(rowsOf);
   return (threadId, after) =>
-    rows.map((row, index) => ({
-      ...base(threadId, after + index + 1, at + index),
-      ...row,
-    }));
+    rows.map((row, index) => {
+      const place = base(threadId, after + index + 1, at + index);
+      if (!row.contentDeferred) return { ...place, ...row };
+      wholeRows.set(row.callId, { ...place, ...row, contentDeferred: false });
+      return { ...place, ...row, output: "" };
+    });
+}
+
+const wholeRows = new Map();
+
+export function detailOf(callId) {
+  const row = wholeRows.get(callId);
+  return row ? { rows: [row], olderCursor: null } : null;
 }
 
 export const previews = {

@@ -87,7 +87,7 @@ function workflows({
       notes: [],
       startedAt: row.startedAt,
       stopId: null,
-      bodies: displayBodies(row, "whole"),
+      bodies: displayBodies(row),
     }));
   const [first, ...others] = items;
   if (first === undefined) return null;

@@ -16,14 +16,13 @@ actor TimelineEngine {
     }
 
     /// What's asked of the server for an opened entry.
-    struct Request: Decodable, Sendable {
+    struct Request: Decodable, Equatable, Sendable {
         let rowId: String
         let query: [String: String]
     }
 
     struct Working: Decodable, Equatable, Sendable {
-        /// Nil if the last entry already says it.
-        let label: String?
+        let label: String
         let details: String?
         private let startedAt: Double?
 
@@ -70,7 +69,6 @@ actor TimelineEngine {
         var statusChangedAt: Double?
         var lastReadAt: Double?
         var latestAttentionAt: Double
-        var activeTurnDisplay: String?
     }
 
     private let context: JSContext
@@ -135,6 +133,12 @@ actor TimelineEngine {
     func addDetail(_ rowID: String, _ json: String) throws { try call("addDetail", rowID, json) }
     func failDetail(_ rowID: String) throws { try call("failDetail", rowID) }
     func loadDetail(_ rowID: String) throws { try call("loadDetail", rowID) }
+
+    /// What a call is about, as far as it's here. All of it may have to be loaded.
+    func call(_ id: String, isWhole: Bool) throws -> CallContent? {
+        let json = try call("call", id, isWhole).toString() ?? "null"
+        return try JSONDecoder().decode(CallContent?.self, from: Data(json.utf8))
+    }
 
     func render() throws -> Update {
         let json = try call("render").toString() ?? ""
