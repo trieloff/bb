@@ -155,6 +155,15 @@ struct PageComposerTests {
         #expect(await composer.send(at: date) == nil)
         #expect(!composer.isScheduling && composer.mode == .queue)
 
+        // The next message goes out as usual.
+        composer.edit([], from: 0, to: 0)
+        composer.edit([.text("And the full one")], from: 16, to: 16)
+        #expect(composer.mode == .queue)
+        composer.choose(.steer)
+        composer.receive(.init(version: 9, parts: [], from: 0, to: 0))
+        composer.receive(.init(version: 10, parts: [.text("Thanks")], from: 6, to: 6))
+        #expect(composer.mode == .queue)
+
         // Nothing runs, so there's nothing to choose.
         composer.receive(try state())
         #expect(composer.mode == nil)

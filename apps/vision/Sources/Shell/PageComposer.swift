@@ -23,7 +23,7 @@ final class PageComposer {
     private(set) var controls: [Control] = []
     /// What the page has in the line under its box, for as long.
     private(set) var footer: State.Footer?
-    /// The way to send the person chose while the agent works.
+    /// The way to send the person chose for this message while the agent works.
     private(set) var chosenMode: SendMode?
     /// The way the page sends then, which it only says once there's a text.
     @ObservationIgnored private(set) var usualMode: SendMode?
@@ -253,6 +253,7 @@ final class PageComposer {
             footer = next.footer
         }
         note(next.submit)
+        forgetMode()
         if next.voice == nil { levels = [] }
         if next.isCovered || next.voice != nil {
             guard isEditing else { return }
@@ -283,6 +284,13 @@ final class PageComposer {
             to: max(0, draft.to - split.length))
         written = self.draft
         hasText = !quotes.isEmpty || Self.hasText(split.rest)
+        forgetMode()
+    }
+
+    /// The next message goes out the usual way again. One the page couldn't send
+    /// is still there, and so is what was chosen for it.
+    private func forgetMode() {
+        if chosenMode != nil, !hasMessage { chosenMode = nil }
     }
 
     /// What was written stays with its thread.
@@ -325,6 +333,7 @@ final class PageComposer {
 
     func edit(_ parts: [Part], from: Int, to: Int) {
         hasText = !quotes.isEmpty || Self.hasText(parts)
+        forgetMode()
         written = Draft(version: draft.version, parts: parts, from: from, to: to)
         let quoted = Quote.prefix(quotes, before: parts)
         let values = Quote.joined(quoted, parts).map { part -> [String: Any] in
