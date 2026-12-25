@@ -19,6 +19,16 @@ struct Pace: Equatable, Sendable, Identifiable {
 
     static let explanation = "Higher is slower"
 
+    /// The hours from which on it's slow, and too slow.
+    static let slow = 8.0
+    static let slowest = 24.0
+
+    /// How long it took on most of the last three days on which anything was closed.
+    var lately: Double? {
+        let last = hours.compactMap(\.self).suffix(3).sorted()
+        return last.isEmpty ? nil : last[last.count / 2]
+    }
+
     /// Two days make a line.
     var hasLine: Bool { hours.count { $0 != nil } > 1 }
 
@@ -55,9 +65,44 @@ struct Pace: Equatable, Sendable, Identifiable {
         return runs.filter { !$0.isEmpty }
     }
 
+    /// One curve through all days that have a value, and what's before the first and
+    /// after the last of them, where it's only assumed to go on as it was.
+    func curve(in size: CGSize) -> (known: Path, assumed: Path) {
+        let points = runs(in: size).flatMap(\.self)
+        var assumed = Path()
+        guard let first = points.first, let last = points.last else { return (Path(), assumed) }
+        if first.x > 0 { assumed.addLines([CGPoint(x: 0, y: first.y), first]) }
+        if last.x < size.width { assumed.addLines([last, CGPoint(x: size.width, y: last.y)]) }
+        return (Path(through: points), assumed)
+    }
+
     /// Where the line is now, or was last.
     func end(in height: Double) -> Double {
         Self.height(of: hours.last { $0 != nil }?.map(\.self) ?? 1) * height
+    }
+}
+
+extension Path {
+    /// A smooth curve through points from left to right. It never swings past them,
+    /// so between two days it's never slower than on either.
+    init(through points: [CGPoint]) {
+        self.init()
+        guard let first = points.first else { return }
+        move(to: first)
+        let slopes = zip(points, points.dropFirst()).map { ($1.y - $0.y) / ($1.x - $0.x) }
+        // At a peak or a hollow it's level.
+        let turns = [slopes.first ?? 0]
+            + zip(slopes, slopes.dropFirst()).map { $0 * $1 > 0 ? 2 * $0 * $1 / ($0 + $1) : 0 }
+            + [slopes.last ?? 0]
+        for index in points.indices.dropFirst() {
+            let from = points[index - 1]
+            let to = points[index]
+            let third = (to.x - from.x) / 3
+            addCurve(
+                to: to,
+                control1: CGPoint(x: from.x + third, y: from.y + turns[index - 1] * third),
+                control2: CGPoint(x: to.x - third, y: to.y - turns[index] * third))
+        }
     }
 }
 
@@ -80,10 +125,9 @@ extension GraphicsContext {
             Gradient(colors: [color.opacity(min(1, opacity * 1.5)), color.opacity(opacity * 0.12)]),
             startPoint: .zero, endPoint: CGPoint(x: 0, y: floor))
         for run in runs where run.count > 1 {
-            var area = Path()
-            area.move(to: CGPoint(x: run[0].x, y: floor))
-            run.forEach { area.addLine(to: $0) }
+            var area = Path(through: run)
             area.addLine(to: CGPoint(x: run[run.count - 1].x, y: floor))
+            area.addLine(to: CGPoint(x: run[0].x, y: floor))
             area.closeSubpath()
             fill(area, with: shading)
         }
@@ -94,7 +138,7 @@ extension GraphicsContext {
         for run in runs {
             // A day alone is a dot.
             let points = run.count == 1 ? [run[0], CGPoint(x: run[0].x + 0.1, y: run[0].y)] : run
-            stroke(Path { $0.addLines(points) }, with: .color(color), style: style)
+            stroke(Path(through: points), with: .color(color), style: style)
         }
     }
 }
@@ -200,108 +244,55 @@ extension GraphicsContext {
     }
 }
 
-/// All coordinators' lines together.
+/// All coordinators' lines together, one curve each. A curve is as yellow and red as
+/// it's high, and those that took long lately stand out from the rest.
 struct Flock: View {
     let paces: [Pace]
-    var tone = Tone.plain
-    /// How strong the lines of those that want nothing are.
-    var strength = 0.24
-    var width = 1.1
-    var fill = 0.04
-    var margin = 0.0
-    /// How large the signs of those that wait are; 0 for dots, and no lines of
-    /// their own colour.
-    var mark = 0.0
+    /// How strong the lines of those that keep up are.
+    var strength = 0.34
+    var width = 1.2
 
     @Environment(\.self) private var environment
 
     var body: some View {
-        GeometryReader { geometry in
-            let height = geometry.size.height
-            let right = max(0, geometry.size.width - margin - (mark > 0 ? mark + 3 : 5))
-            let size = CGSize(width: right, height: height - 3)
-            Canvas { context, _ in
-                let quiet = tone.line.resolve(in: environment)
-                for pace in paces where !stepsForward(pace) {
-                    let runs = pace.runs(in: size)
-                    let isWorking = pace.state == .working
-                    context.fill(runs, to: height, quiet, fill)
-                    context.draw(
-                        runs, to: height,
-                        quiet.opacity(isWorking ? min(1, strength * 1.7) : strength), width: width,
-                        fill: 0)
-                }
-                for pace in paces.reversed() where stepsForward(pace) {
-                    guard case .waiting(let kind) = pace.state else { continue }
-                    context.draw(
-                        pace.runs(in: size), to: height, shade(kind).resolve(in: environment),
-                        width: kind == .ready ? 1.7 : 2.8, fill: 0)
-                }
-                for pace in paces where pace.hasLine {
-                    guard let (shade, side) = dot(pace) else { continue }
-                    let y = pace.end(in: size.height)
-                    context.fill(
-                        Path(ellipseIn: CGRect(x: right - side / 2, y: y - side / 2, width: side, height: side)),
-                        with: .color(shade.resolve(in: environment)))
-                }
-            }
-            ForEach(signs(in: height), id: \.id) { sign in
-                Image(systemName: sign.kind.symbol)
-                    .font(.system(size: mark * 0.88, weight: .semibold))
-                    .foregroundStyle(shade(sign.kind))
-                    .position(x: right + 3 + mark / 2, y: sign.y)
+        Canvas { context, size in
+            let shading = GraphicsContext.Shading.linearGradient(
+                gradient, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))
+            let lines = paces.filter(\.hasLine).map { ($0, late: $0.lately ?? 0) }
+                .sorted { $0.late < $1.late }
+            for (pace, late) in lines {
+                let isLate = late > Pace.slow
+                let style = StrokeStyle(
+                    lineWidth: isLate ? width * 1.6 : width, lineCap: .round, lineJoin: .round)
+                let curve = pace.curve(in: size)
+                context.opacity = isLate ? 0.95 : strength
+                context.stroke(curve.known, with: shading, style: style)
+                context.opacity *= 0.3
+                context.stroke(curve.assumed, with: shading, style: style)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
     }
 
-    private func shade(_ kind: Attention.Entry.Kind) -> Shade {
-        tone == .plain ? kind.shade : tone.words
-    }
-
-    private func stepsForward(_ pace: Pace) -> Bool {
-        if mark > 0, case .waiting(let kind) = pace.state { return kind != .loose }
-        return false
-    }
-
-    private func dot(_ pace: Pace) -> (Shade, Double)? {
-        switch pace.state {
-        case .resting: nil
-        case .working: (tone == .plain ? .going : tone.words, 7)
-        case .waiting(.loose): nil
-        case .waiting(let kind): mark > 0 ? nil : (shade(kind), 10)
-        }
-    }
-
-    private struct Sign {
-        let id: String
-        let kind: Attention.Entry.Kind
-        var y: Double
-    }
-
-    /// The most urgent ones there's room for, moved apart where they'd meet.
-    private func signs(in height: Double) -> [Sign] {
-        guard mark > 0 else { return [] }
-        var signs = paces.compactMap { pace -> Sign? in
-            guard stepsForward(pace), case .waiting(let kind) = pace.state else { return nil }
-            return Sign(id: pace.id, kind: kind, y: pace.end(in: height - 3))
-        }
-        signs = Array(signs.prefix(max(1, Int(height / mark)))).sorted { $0.y < $1.y }
-        for index in signs.indices {
-            let least = index == 0 ? mark / 2 : signs[index - 1].y + mark
-            signs[index].y = max(signs[index].y, least)
-        }
-        for index in signs.indices.reversed() {
-            let most = index == signs.count - 1 ? height - mark / 2 : signs[index + 1].y - mark
-            signs[index].y = min(signs[index].y, most)
-        }
-        return signs
+    /// From the top, where it takes longest. The colours flow into each other.
+    private var gradient: Gradient {
+        let slow = Pace.height(of: Pace.slow)
+        let slowest = Pace.height(of: Pace.slowest)
+        let colors = [Shade.slowestLine, .slowLine, .quietLine].map { $0.resolve(in: environment) }
+        return Gradient(stops: [
+            .init(color: colors[0], location: slowest - 0.03),
+            .init(color: colors[1], location: slowest + 0.05),
+            .init(color: colors[1], location: slow - 0.03),
+            .init(color: colors[2], location: slow + 0.09),
+        ])
     }
 
     private var spoken: String {
         let working = paces.count { $0.state == .working }
+        let late = paces.count { ($0.lately ?? 0) > Pace.slow }
         return "\(paces.count) coordinators, \(working) at work"
+            + (late > 0 ? ", \(late) slow lately" : "")
     }
 }
 

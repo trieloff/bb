@@ -109,15 +109,13 @@ struct AttentionButtonStyle: ButtonStyle {
 /// Whoever shows it puts it on glass.
 struct UndoLabel: View {
     let text: String
-    /// Outside of a bar, a second line is better than words cut short.
-    var lines = 1
     let undo: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: AttentionSymbol.calm).foregroundStyle(Shade.going)
                 .accessibilityHidden(true)
-            Text(text).lineLimit(lines)
+            Text(text).lineLimit(1)
             Button(action: undo) {
                 Label("Undo", systemImage: "arrow.uturn.backward")
                     .labelStyle(.titleAndIcon)
@@ -127,7 +125,7 @@ struct UndoLabel: View {
             .fixedSize()
             .accessibilityIdentifier("undo-answer")
         }
-        .font((lines > 1 ? Font.subheadline : .body).weight(.semibold))
+        .font(.body.weight(.semibold))
         .foregroundStyle(Shade.words)
         .padding(.leading, 13)
         .padding(.trailing, 5)

@@ -835,4 +835,5 @@ export { pageDocument, pageTheme, pageTokens } from "./pages.js";
 export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
 export { describeStep } from "./step.js";
+export { describeThreadWork } from "./work.js";
 export type { Timeline };

@@ -110,7 +110,7 @@ struct ThreadListsTests {
         #expect(working.first?.worker.id == "busy")
     }
 
-    @Test func leavesOutWhatIsPutAwayOrInTheInbox() {
+    @Test func leavesOutWhatIsPutAway() {
         let threads = [
             thread("asks", .needsYou), thread("failed", .failed), thread("snoozed", .unread),
             thread("resting", .unread, isPinned: true), thread("calm", .unread),
@@ -120,10 +120,24 @@ struct ThreadListsTests {
         let all = lists(
             [asking] + threads.dropFirst(), [coordinator("calm")],
             waiting: [entry("asks", .question)], snoozed: ["snoozed", "calm"])
-        // Nobody else says that this one failed.
-        #expect(Set(all.unread.map(\.id)) == ["failed", "resting"])
+        #expect(Set(all.unread.map(\.id)) == ["asks", "failed"])
         #expect(all.pinned.map(\.id) == ["resting"])
         #expect(all.places.signs == ["asks": .question])
+    }
+
+    @Test func hasEachThreadOnceInTheFirstPlaceItFits() {
+        let lists = lists(
+            [
+                thread("Harbor Coordinator", isPinned: true),
+                thread("worker", .running, under: "Harbor Coordinator", at: 2),
+                thread("pinned", .running, isPinned: true), thread("busy", .running),
+                thread("news", .unread, at: 3), thread("helper", .running, under: "news"),
+            ], [coordinator("Harbor Coordinator")])
+        #expect(lists.pinned.map(\.id) == ["Harbor Coordinator", "pinned"])
+        #expect(lists.pinned.first?.members.map(\.id) == ["worker"])
+        #expect(lists.unread.map(\.id) == ["news"])
+        // Its own work, and that of a coordinator's threads.
+        #expect(Set(lists.working.map(\.id)) == ["busy", "worker"])
     }
 
     @Test func keepsTheThreadBeingRead() {
@@ -148,18 +162,18 @@ struct ThreadListsTests {
         let waiting = [
             entry("x", .question, of: "Dune"), entry("cedar", .loose), entry("Elm", .failed),
         ]
-        func sort(_ order: CoordinatorOrder, _ entries: [Attention.Entry] = []) -> [[String]] {
+        func sort(_ order: CoordinatorOrder, _ entries: [Attention.Entry] = []) -> [String] {
             let decisions = Decisions(coordinators: Dictionary(uniqueKeysWithValues: known))
-            let sorted = order.sort(
+            return order.sort(
                 lists(threads, known).coordinators, decisions, Attention(entries: entries),
-                at: Self.now)
-            return [sorted.first.map(\.id), sorted.calm.map(\.id)]
+                at: Self.now
+            ).map(\.id)
         }
-        #expect(sort(.hardest, waiting) == [["Elm", "Dune", "cedar", "Alder"], ["Birch Coordinator"]])
-        #expect(sort(.hardest) == [["Alder", "cedar", "Dune"], ["Birch Coordinator", "Elm"]])
-        #expect(sort(.name)[0] == ["Alder", "Birch Coordinator", "cedar", "Dune", "Elm"])
-        #expect(sort(.activity)[0].first == "Elm")
-        #expect(sort(.pulls)[0].prefix(2) == ["Dune", "Birch Coordinator"])
+        #expect(sort(.hardest, waiting) == ["Elm", "Dune", "cedar", "Alder", "Birch Coordinator"])
+        #expect(sort(.hardest) == ["Alder", "cedar", "Dune", "Birch Coordinator", "Elm"])
+        #expect(sort(.name) == ["Alder", "Birch Coordinator", "cedar", "Dune", "Elm"])
+        #expect(sort(.activity).first == "Elm")
+        #expect(sort(.pulls).prefix(2) == ["Dune", "Birch Coordinator"])
     }
 
     @Test func countsTheCoordinatorsWithNews() {
@@ -176,15 +190,15 @@ struct ThreadListsTests {
         #expect(
             threads.filter { decisions.hasNews($0, at: Self.now) }.map(\.id) == ["news", "failed"])
 
-        // They don't fold away, not even while the person reads one.
-        func calm(opened: String? = nil) -> Set<String> {
+        // They're before the calm ones, also while the person reads one.
+        func first(_ count: Int, opened: String? = nil) -> Set<String> {
             let families = lists(threads, known).coordinators
             let sorted = CoordinatorOrder.hardest.sort(
                 families, decisions, nil, opened: opened, at: Self.now)
-            return Set(sorted.calm.map(\.id))
+            return Set(sorted.prefix(count).map(\.id))
         }
-        #expect(calm() == ["read", "asks", "snoozed"])
-        #expect(calm(opened: "read") == ["asks", "snoozed"])
+        #expect(first(3) == ["news", "failed", "works"])
+        #expect(first(4, opened: "read") == ["news", "failed", "works", "read"])
     }
 
     @Test func takesTheWordsFromAnAnswer() {
@@ -208,17 +222,18 @@ struct ThreadListsTests {
         #expect(Excerpt.lines(of: String(repeating: "word ", count: 500)).count <= 280)
     }
 
-    @Test func findsTheNextRun() throws {
+    @Test func findsTheNextRuns() throws {
         let rows = """
             {"ok":true,"result":[
-              {"enabled":true,"nextRunAt":300000000},{"enabled":false,"nextRunAt":150000000},
-              {"enabled":true,"nextRunAt":200000000},{"enabled":true,"nextRunAt":50000000},
+              {"id":"a","name":"Late","enabled":true,"nextRunAt":300000000},
+              {"id":"b","name":"Paused","enabled":false,"nextRunAt":150000000},
+              {"id":"c","name":"Next","enabled":true,"nextRunAt":200000000},
+              {"id":"d","name":"Over","enabled":true,"nextRunAt":50000000},
               {"id":"x","problem":"invalid-stored-data"}]}
             """
         #expect(
-            try ThreadNews.nextRun(Data(rows.utf8), after: Self.now)
-                == Date(timeIntervalSince1970: 200_000))
-        #expect(try ThreadNews.nextRun(Data(#"{"result":[]}"#.utf8), after: Self.now) == nil)
+            try ThreadNews.appointments(Data(rows.utf8), after: Self.now).map(\.name)
+                == ["Next", "Late"])
     }
 
     @Test func goesOnToTheNextThread() {

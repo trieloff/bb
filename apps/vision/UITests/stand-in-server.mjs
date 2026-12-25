@@ -7,6 +7,7 @@ import {
   withArchived,
 } from "./stand-in-archive.mjs";
 import {
+  beginCrowd,
   crowdAnswers,
   saidInCrowd,
   stepInCrowd,
@@ -262,6 +263,7 @@ function controlOf(request, response) {
       setTalk(talks);
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
+      if (isCrowded) beginCrowd();
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);
         if (names.work?.includes("running")) setAtWork(id);

@@ -158,6 +158,24 @@ struct PaceTests {
         #expect(!Pace(id: "p", hours: [nil, 3, nil]).hasLine)
     }
 
+    @Test func drawsACurveThatStaysBetweenItsDays() {
+        let size = CGSize(width: 60, height: 100)
+        let pace = Pace(id: "p", hours: [nil, 1, 90, 90, 1, 2, nil])
+        let (known, assumed) = pace.curve(in: size)
+        let heights = [1.0, 90].map { Pace.height(of: $0) * size.height }
+        #expect(abs(known.boundingRect.maxY - heights[0]) < 0.01)
+        #expect(abs(known.boundingRect.minY - heights[1]) < 0.01)
+        #expect(known.boundingRect.minX == 10 && known.boundingRect.maxX == 50)
+        #expect(assumed.boundingRect.minX == 0 && assumed.boundingRect.maxX == 60)
+        #expect(Pace(id: "p", hours: []).curve(in: size).known.isEmpty)
+    }
+
+    @Test func knowsHowLongThingsTakeLately() {
+        #expect(Pace(id: "p", hours: [90, 1, nil, 30, 2]).lately == 2, "One slow day is none too many")
+        #expect(Pace(id: "p", hours: [1, 30, 20, nil]).lately == 20)
+        #expect(Pace(id: "p", hours: [nil]).lately == nil)
+    }
+
     @Test func saysHowLongThingsTook() {
         #expect(Pace(id: "p", hours: [5, 28.8 * 2, nil]).caption == "Closed after \((2.4).formatted()) days")
         #expect(Pace(id: "p", hours: [0.5]).caption == "Closed after 30 min")

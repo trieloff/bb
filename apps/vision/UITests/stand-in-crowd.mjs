@@ -1,3 +1,10 @@
+import {
+  countsOf,
+  hasRows,
+  hear,
+  setPending,
+  workOf,
+} from "./stand-in-pending.mjs";
 import { changesOf } from "./stand-in-threads.mjs";
 
 const MINUTE = 60_000;
@@ -129,7 +136,15 @@ const news = [
 
 const pinned = [
   { title: "Weekly numbers", project: "Reports", due: 3 },
-  { title: "Release 3.2", project: "Releases" },
+  {
+    title: "Release 3.2",
+    project: "Releases",
+    pending: { queue: ["next"], work: ["command"] },
+    members: [
+      ["Sign the packages", { running: 4 }],
+      ["Write to the testers", { age: 2 * HOUR }],
+    ],
+  },
   { title: "Ideas for the shop", project: "Web shop" },
 ];
 
@@ -164,6 +179,7 @@ function thread(id, title, project, { parent, running, unread, age, pin }) {
     pinnedAt: pin ? 1 : null,
     pinSortKey: pin ?? null,
     archivedAt: null,
+    ...countsOf(id),
     ...changesOf(id),
   };
 }
@@ -192,11 +208,22 @@ function threads() {
         child(name, member, { parent: threadID(title), age: age * MINUTE }),
       );
   }
-  for (const [index, { title, project }] of pinned.entries())
-    all.push(
-      thread(threadID(title), title, project, { pin: `a${index}`, age: DAY }),
-    );
+  for (const [index, one] of pinned.entries()) {
+    const { title, project, members = [] } = one;
+    const id = threadID(title);
+    all.push(thread(id, title, project, { pin: `a${index}`, age: DAY }));
+    for (const [name, state] of members)
+      all.push(thread(threadID(name), name, project, { parent: id, ...state }));
+  }
   return all;
+}
+
+const answered = new Set();
+
+export function beginCrowd() {
+  answered.clear();
+  for (const { title, pending } of pinned)
+    if (pending) setPending(threadID(title), pending);
 }
 
 export function withCrowd(bootstrap) {
@@ -215,17 +242,18 @@ export function withCrowd(bootstrap) {
   return bootstrap;
 }
 
-const entry = (name, kind, minutes, text, waiting = 0) => {
+const entry = (name, kind, minutes, text, waiting = 0, thread = null) => {
   const { id, project } = coordinatorOf(name);
   const title = `${name} Coordinator`;
+  const threadId = thread === null ? id : threadID(thread);
   return {
-    id: `queue_${id}`,
+    id: `queue_${threadId}`,
     kind,
-    threadId: id,
+    threadId,
     projectId: projectID(project),
     projectName: project,
-    title,
-    coordinator: { threadId: id, title },
+    title: thread ?? title,
+    coordinator: thread === null ? { threadId: id, title } : null,
     since: Date.now() - minutes * MINUTE,
     text,
     short: null,
@@ -278,7 +306,12 @@ export const crowdAnswers = {
           const next = new Date();
           next.setDate(next.getDate() + due);
           next.setHours(8, 0, 0, 0);
-          return { enabled: true, nextRunAt: next.getTime() };
+          return {
+            id: `auto_${targetThreadId}`,
+            name: "Collect the numbers",
+            enabled: true,
+            nextRunAt: next.getTime(),
+          };
         }),
   },
   decisions: {
@@ -289,7 +322,8 @@ export const crowdAnswers = {
         entry("Fern", "approval", 20, "Delete 38 old builds?"),
         entry("Quill", "plan", 41, "Split the editor"),
         entry("Lantern", "ready", 55, "Merge #212"),
-      ],
+        entry("Falcon", "loose", 70, "Try the installer", 0, "Release 3.2"),
+      ].filter(({ id }) => !answered.has(id)),
       held: [],
       coordinators: { total: coordinators.length, working: work.length },
       pulls: null,
@@ -297,6 +331,13 @@ export const crowdAnswers = {
       mergedLastHour: null,
       generatedAt: Date.now(),
     }),
+    answerQueue: ({ entryId, action, holdSeconds }) => {
+      hear({ queue: { entryId, action } });
+      answered.add(entryId);
+      const sendsAt = Date.now() + holdSeconds * 1000;
+      return { ok: true, answerId: entryId, sendsAt };
+    },
+    undoAnswer: ({ answerId }) => ({ ok: answered.delete(answerId) }),
     listCoordinators: () => ({
       coordinators: coordinators.map(({ id, headline, metrics, mttr }) => ({
         threadId: id,
@@ -330,7 +371,7 @@ const doneInCrowd = (id) =>
   )?.[3];
 
 export function stepInCrowd(id) {
-  const step = doneInCrowd(id);
+  const step = doneInCrowd(id) ?? (hasRows(id) ? {} : null);
   if (!step) return null;
   const command = {
     id: "step",
@@ -360,5 +401,8 @@ export function stepInCrowd(id) {
           items: [{ id: "1", text: step.todo, status: "in_progress" }],
         }
       : null,
+    activeWorkflows: [],
+    activeBackgroundCommands: [],
+    ...workOf(id),
   };
 }
