@@ -149,6 +149,10 @@ struct ConversationView: View {
     }
 
     var body: some View {
+        GeometryReader { messages(in: ThreadColumn(in: $0.size.width)) }
+    }
+
+    private func messages(in column: ThreadColumn) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
@@ -156,10 +160,11 @@ struct ConversationView: View {
                 RunningRow()
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
-            .frame(maxWidth: PageConversation.measure)
-            .padding(.horizontal, PageConversation.margin)
+            .environment(\.threadColumn, column)
+            .frame(width: column.width)
+            .padding(.leading, column.lead)
+            .padding(.trailing, column.trail)
             .padding(.vertical, 16)
-            .frame(maxWidth: .infinity)
             .background { ScrollKeeperPlace(keeper: keeper) }
             .coordinateSpace(.named(Self.space))
         }

@@ -36,17 +36,15 @@ final class PageConversation {
     }
 
     private(set) var place: Place?
-    /// How wide the app's own messages get, and what's free beside them.
-    static let measure = 760.0
-    static let margin = 20.0
 
     /// Where the app's own messages have their edges, for the message box to have
     /// the same. The page leaves room for a scroll bar and centers its box in the
     /// rest.
     var column: CGRect? {
         guard current != nil, let frame = place?.frame else { return nil }
-        let width = min(Self.measure, frame.width - 2 * Self.margin)
-        return CGRect(x: frame.midX - width / 2, y: frame.minY, width: width, height: frame.height)
+        let column = ThreadColumn(in: frame.width)
+        return CGRect(
+            x: frame.minX + column.lead, y: frame.minY, width: column.width, height: frame.height)
     }
 
     private(set) var color: Color?
