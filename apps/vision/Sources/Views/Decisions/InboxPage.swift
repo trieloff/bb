@@ -220,14 +220,17 @@ private struct WholeCommand: View {
     var body: some View {
         ZStack {
             if whole > shown + 1 {
-                Button("Read all of it", systemImage: "text.alignleft", action: show)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Shade.link)
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 16)
-                    .frame(maxWidth: .infinity, minHeight: InboxSize.target, alignment: .leading)
-                    .contentShape(.rect)
-                    .accessibilityIdentifier("whole-command")
+                Button(action: show) {
+                    Label("Read all of it", systemImage: "text.alignleft")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Shade.link)
+                        .padding(.horizontal, 16)
+                        .frame(maxWidth: .infinity, minHeight: InboxSize.target, alignment: .leading)
+                        .contentShape(.rect)
+                        .lightsUp(in: .rect(cornerRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("whole-command")
             }
         }
         .frame(maxWidth: .infinity)
