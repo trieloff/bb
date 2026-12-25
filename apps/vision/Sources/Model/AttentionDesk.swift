@@ -144,7 +144,10 @@ final class AttentionDesk {
         expiry?.cancel()
         expiry = Task { [weak self, holdTime] in
             try? await Task.sleep(for: holdTime)
-            if !Task.isCancelled { await self?.release() }
+            guard !Task.isCancelled, let self else { return }
+            // Or letting go would cancel this, and with it what goes out.
+            expiry = nil
+            await release()
         }
     }
 

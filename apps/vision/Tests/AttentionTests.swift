@@ -212,6 +212,17 @@ struct AttentionDeskTests {
         #expect(desk.attention?.entries.map(\.id) == ["q"], "It still waits, so it's shown")
     }
 
+    @Test func sendsWhatItHeldOnceTheTimeIsOver() async {
+        desk.holdTime = .milliseconds(20)
+        let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
+        await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
+        for _ in 0..<200 where desk.undoable != nil || server.asked.isEmpty {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(server.asked == ["actOnCard"])
+        #expect(desk.failure == nil && desk.attention?.entries.map(\.id) == ["r"])
+    }
+
     @Test func holdsAnAnswerItselfForAnOlderServer() async {
         let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
         await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
