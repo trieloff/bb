@@ -64,6 +64,8 @@ struct TabFrame<Items: View, Front: View>: View {
         }
         .navigationSplitViewStyle(.balanced)
         #if os(iOS)
+            // Up behind the tab bar of an iPad, or that's white over the list.
+            .ignoresSafeArea(.container, edges: .top)
             .onFoldChange { next in withAnimation { fold = next } }
             .onChange(of: fold?.direction) { before, pose in arrange(for: pose, after: before) }
             // The system shows the column whenever an iPhone Duo opens, so it
