@@ -7,41 +7,66 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let items: [Item]
     var alignment = HorizontalAlignment.leading
-    /// Whether to go along with what's added at the end.
+    /// Whether to begin at the end, and go along with what's added there.
     var isLive = false
     @ViewBuilder let card: (Item) -> Card
     @State private var position = ScrollPosition(idType: Item.ID.self)
+    /// Whether the person left it at its end.
     @State private var isAtEnd = true
+    @State private var phase = ScrollPhase.idle
+
+    private var staysAtEnd: Bool { isLive || alignment == .trailing }
 
     var body: some View {
         if items.count == 1, let item = items.first {
             card(item).frame(maxWidth: .infinity, alignment: .init(horizontal: alignment, vertical: .center))
+        } else if alignment == .trailing {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: GalleryCard.gap) { ForEach(items) { card($0) } }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                strip
+            }
         } else {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: GalleryCard.gap) {
-                    ForEach(items) { card($0) }
-                }
-                .scrollTargetLayout()
-            }
-            .scrollTargetBehavior(.viewAligned)
-            .scrollIndicators(.hidden)
-            .contentMargins(.leading, column.lead, for: .scrollContent)
-            .contentMargins(.trailing, column.trail, for: .scrollContent)
-            .defaultScrollAnchor(isLive ? .trailing : .leading, for: .initialOffset)
-            .defaultScrollAnchor(alignment == .trailing ? .trailing : .leading, for: .alignment)
-            .scrollPosition($position)
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.visibleRect.maxX >= geometry.contentSize.width + geometry.contentInsets.trailing - 40
-            } action: { _, isAtEnd in
-                self.isAtEnd = isAtEnd
-            }
-            .onChange(of: items.last?.id) {
-                guard isLive, isAtEnd else { return }
-                withAnimation(reducesMotion ? nil : .snappy(duration: 0.3)) { position.scrollTo(edge: .trailing) }
-            }
-            .padding(.leading, -column.lead)
-            .padding(.trailing, -column.trail)
+            strip
         }
+    }
+
+    private struct Extent: Equatable {
+        let content, room: Double
+        let count: Int
+    }
+
+    private var strip: some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: GalleryCard.gap) {
+                ForEach(items) { card($0) }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+        .contentMargins(.leading, column.lead, for: .scrollContent)
+        .contentMargins(.trailing, column.trail, for: .scrollContent)
+        .defaultScrollAnchor(staysAtEnd ? .trailing : .leading, for: .initialOffset)
+        .scrollPosition($position)
+        .onScrollPhaseChange { old, new, context in
+            phase = new
+            // What moves it otherwise isn't the person.
+            guard new == .idle, old != .animating else { return }
+            let geometry = context.geometry
+            isAtEnd =
+                geometry.visibleRect.maxX >= geometry.contentSize.width + geometry.contentInsets.trailing - 40
+        }
+        // Its width is a guess until all cards were there, and grows with new ones.
+        .onScrollGeometryChange(for: Extent.self) {
+            Extent(content: $0.contentSize.width, room: $0.containerSize.width, count: items.count)
+        } action: { old, new in
+            guard staysAtEnd, isAtEnd, phase == .idle || phase == .animating else { return }
+            let isNew = new.count > old.count
+            withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) { position.scrollTo(edge: .trailing) }
+        }
+        .padding(.leading, -column.lead)
+        .padding(.trailing, -column.trail)
     }
 }
 
