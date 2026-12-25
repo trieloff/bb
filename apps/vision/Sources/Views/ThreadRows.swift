@@ -65,6 +65,7 @@ struct ThreadRow: View {
     var title: AttributedString?
     let onFold: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var indent = 12.0
 
     private var thread: ThreadSummary { row.family.thread }
@@ -117,9 +118,11 @@ struct ThreadRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 heading
                 words
-                HStack(spacing: 10) {
-                    line.frame(maxWidth: .infinity, alignment: .leading)
-                    if hasFold { foldRoom }
+                if hasLine || hasFold {
+                    HStack(spacing: 10) {
+                        line.frame(maxWidth: .infinity, alignment: .leading)
+                        if hasFold { foldRoom }
+                    }
                 }
             }
         }
@@ -182,7 +185,16 @@ struct ThreadRow: View {
         case .plain: EmptyView()
         case .working:
             if step != "" {
-                Text(step ?? " ").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                // Whom it works for stays, however much there's to say before it.
+                HStack(spacing: 0) {
+                    Text(step ?? " ")
+                    if step != nil, tellsPlaceWithStep, let placeText {
+                        Text(", \(placeText)").layoutPriority(1)
+                    }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
         case .unread:
             let answer = model.board.news.answer(of: subject)
@@ -202,12 +214,21 @@ struct ThreadRow: View {
         return model.board.news.steps[subject.id]
     }
 
+    /// Large words need a line each.
+    private var tellsPlaceWithStep: Bool {
+        shown == .working && step != "" && !typeSize.isAccessibilitySize
+    }
+
     private var pulls: [PullRequest] { model.board.pullRequests(of: thread) }
+
+    private var hasLine: Bool {
+        (placeText != nil && !tellsPlaceWithStep) || !pulls.isEmpty
+    }
 
     @ViewBuilder
     private var line: some View {
         let pulls = pulls
-        if placeText != nil || !pulls.isEmpty {
+        if hasLine {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { lineParts(pulls, showsStatus: pulls.count == 1) }
                 HStack(spacing: 8) { lineParts(pulls, showsStatus: false) }
@@ -218,7 +239,7 @@ struct ThreadRow: View {
 
     @ViewBuilder
     private func lineParts(_ pulls: [PullRequest], showsStatus: Bool) -> some View {
-        if let placeText {
+        if let placeText, !tellsPlaceWithStep {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 if let symbol = placeSymbol {
                     Image(systemName: symbol).imageScale(.small)
