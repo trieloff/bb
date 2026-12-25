@@ -447,7 +447,7 @@ final class SmokeTests: XCTestCase {
             isConnected: false, links: "bbvision://pair?code=ABCD-1234&apex=\(connect)")
         let pair = app.buttons["Pair"]
         expect(pair, "The pairing link didn't open the form")
-        expect(app.staticTexts["This code pairs with \(connect)."].firstMatch, "It doesn't say with whom")
+        expect(app.staticTexts["Pairs with \(connect)"].firstMatch, "It doesn't say with whom")
         pair.tap()
         choose(tab: "Search")
         listed("Add a dark mode toggle").tap()

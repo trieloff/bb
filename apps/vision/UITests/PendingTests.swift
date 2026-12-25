@@ -108,8 +108,8 @@ extension SmokeTests {
         let queued = app.buttons.matching(identifier: "Queued message")
         expect(queued.element(boundBy: 1), "There's no queue")
         queued.element(boundBy: 1).tap()
-        expect(menuItem("Send together with those above"), "It can't go with the other", within: 5)
-        chooseMenuItem("Send together with those above")
+        expect(menuItem("Send with those above"), "It can't go with the other", within: 5)
+        chooseMenuItem("Send with those above")
         XCTAssertTrue(
             until { (try? heard().contains("groupBoundaryQueuedMessageId")) == true },
             "The server wasn't asked")

@@ -59,9 +59,12 @@ extension SmokeTests {
             thread("Harbor Coordinator").frame.minY, thread("Cedar Coordinator").frame.minY,
             "What waits for longest isn't first")
 
-        XCTAssertTrue(
-            until { (tabButton("Coordinators").value as? String)?.hasPrefix("4") == true },
-            "The tab doesn't count the unread ones")
+        // Apple Vision Pro shows a tab's badge, but doesn't say what's in it.
+        #if os(iOS)
+            XCTAssertTrue(
+                until { (tabButton("Coordinators").value as? String)?.hasPrefix("4") == true },
+                "The tab doesn't count the unread ones")
+        #endif
 
         // Its threads fold out below it.
         app.buttons["Show 6 child threads"].firstMatch.tap()
