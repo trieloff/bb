@@ -154,8 +154,9 @@ the server:
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Options with pictures open large, a plan can go back with a wish for a single
   step, and keys and passwords go straight to where the agent wants them, never
-  through the plugin. "Later" puts a card's thread off. In a wide window the pile
-  is at the side and the card's thread beside it, or below it on an upright iPad.
+  through the plugin. "Later" puts a card's thread off. On an iPad and Apple
+  Vision Pro the pile is a list, and the whole thread is beside it, with the
+  question and its answers unfolded above the message box.
   With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile
   and ⌘Z takes back. When nothing waits, the Inbox shows how long things take each
   coordinator, and how many are at work. With a bb-decisions that has no queue yet,
@@ -163,7 +164,8 @@ the server:
   ask or failed.
 - **What a thread waits for** is in a strip above its message box, with the
   suggested answer on it. An answer can be taken back for five seconds in the same
-  place. The rest of the strip leads to all of the thread's questions. A snoozed
+  place. The rest of the strip leads to all of the thread's questions: on an iPhone
+  in the Inbox, elsewhere it unfolds right there. A snoozed
   thread says there until when, and can be woken. The page hides its own card. The
   inbox leaves out the card of a thread you snoozed, but the thread still shows
   it.
