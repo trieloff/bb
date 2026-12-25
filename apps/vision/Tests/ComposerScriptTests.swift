@@ -186,6 +186,17 @@ struct ComposerScriptTests {
         #expect(shown == "123,0,true")
         _ = try await page.report(state) { $0?.frame.height == 123 }
 
+        // What the page has in its box may need more room than the app's. That
+        // mustn't have the page scroll, or the app's box ends up too high.
+        let scrolls = try await page.run(
+            """
+            var main = document.querySelector("[data-promptbox-main]");
+            main.style.height = "5000px";
+            result = document.scrollingElement.scrollHeight > 4000;
+            main.style.height = "";
+            """)
+        #expect(scrolls == "false")
+
         let pressed = try await page.run(
             """
             __bbVisionComposer.press("\(box.controls[0].id)", 20);
