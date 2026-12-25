@@ -149,6 +149,8 @@ struct PileList: View {
         }
         .listStyle(.sidebar)
         .listRowSpacing(8)
+        // Its colour already says which one is in front.
+        .focusEffectDisabled()
         .accessibilityIdentifier("pile")
         .animation(.default, value: focus.stops.map(\.id))
         .refreshable { await model.board.refreshAll() }

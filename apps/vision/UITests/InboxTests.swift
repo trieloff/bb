@@ -31,7 +31,7 @@ extension SmokeTests {
         // While one writes, the keyboard has the room of the pile.
         #if os(iOS)
             if app.keyboards.firstMatch.exists {
-                let top = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+                let top = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(
                     withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
             }
@@ -41,11 +41,12 @@ extension SmokeTests {
         for _ in 0..<12 {
             // Asking whether one out of sight can be tapped would fail the test.
             let middle = inPile.frame.midX
-            if !strip.exists || middle > 60 && middle < strip.frame.width - 60 { break }
-            let way = middle < 60 ? -0.4 : 0.4
-            strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + way, dy: 0.5)).press(
+            if !strip.exists || middle > 60 && middle < strip.frame.width * 0.7 { break }
+            // An iPhone Duo has its buttons over the last fifth.
+            let way = middle < 60 ? -0.3 : 0.3
+            strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 + way, dy: 0.5)).press(
                 forDuration: 0.05,
-                thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - way, dy: 0.5)),
+                thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 - way, dy: 0.5)),
                 withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         inPile.tap()
@@ -194,6 +195,7 @@ extension SmokeTests {
         expectCard("Main fails", "Nothing waits")
         go(to: "Fern")
         press(app.buttons["whole-command"].firstMatch, "A long command can't be read")
+        expect(app.buttons["Close"].firstMatch, "It doesn't open", within: 10)
         expect(
             app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'clean and warm again'"))
                 .firstMatch, "It's still cut short", within: 5)

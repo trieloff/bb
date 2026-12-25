@@ -49,7 +49,7 @@ struct InboxTab: View {
         }
     }
 
-    private var front: InboxColumns<InboxPage> {
+    private var front: some View {
         InboxColumns(shell: shell) {
             InboxPage(
                 focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList,
@@ -57,6 +57,10 @@ struct InboxTab: View {
         } openThread: {
             if let entry = focus.shown?.entries.first { open(entry) }
         }
+        #if os(iOS)
+            // Also behind the bar, which is white of its own.
+            .containerBackground(Shade.ground, for: .navigation)
+        #endif
     }
 
     /// The thread of the card in front.
@@ -119,25 +123,29 @@ private struct InboxSheets: ViewModifier {
 private struct InboxKeys: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    /// They have ways of their own to go about, and would find the keys here as
+    /// buttons without a picture.
+    @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var hasSwitches
     let focus: InboxFocus
 
     func body(content: Content) -> some View {
-        content.background {
-            ZStack {
-                key("Next card", .downArrow) { focus.move(by: 1) }
-                key("Next card", .rightArrow) { focus.move(by: 1) }
-                key("Card before", .upArrow) { focus.move(by: -1) }
-                key("Card before", .leftArrow) { focus.move(by: -1) }
-                Button("Undo") { Task { await model.board.desk.undo() } }
-                    .keyboardShortcut("z", modifiers: .command)
-                    .disabled(focus.isWriting || model.board.desk.undoable == nil)
-            }
-            .disabled(places.tab != .inbox || places.thread != nil || focus.sheet != nil)
-            .opacity(0)
-            // Hiding the buttons alone leaves them to VoiceOver.
-            .accessibilityElement(children: .ignore)
-            .accessibilityHidden(true)
+        content.background { if !hasVoiceOver, !hasSwitches { keys } }
+    }
+
+    private var keys: some View {
+        ZStack {
+            key("Next card", .downArrow) { focus.move(by: 1) }
+            key("Next card", .rightArrow) { focus.move(by: 1) }
+            key("Card before", .upArrow) { focus.move(by: -1) }
+            key("Card before", .leftArrow) { focus.move(by: -1) }
+            Button("Undo") { Task { await model.board.desk.undo() } }
+                .keyboardShortcut("z", modifiers: .command)
+                .disabled(focus.isWriting || model.board.desk.undoable == nil)
         }
+        .disabled(places.tab != .inbox || places.thread != nil || focus.sheet != nil)
+        .opacity(0)
+        .accessibilityHidden(true)
     }
 
     private func key(
@@ -169,11 +177,12 @@ struct InboxColumns<Card: View>: View {
         let layout =
             arrangement == .down
             ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+        let thread = arrangement == .alone ? nil : places.beside
         layout {
             card.frame(
-                maxWidth: arrangement == .across ? size.width * 0.46 : .infinity,
-                maxHeight: arrangement == .down ? size.height * 0.46 : .infinity)
-            if arrangement != .alone, let thread = places.beside {
+                maxWidth: arrangement == .across && thread != nil ? size.width * 0.46 : .infinity,
+                maxHeight: arrangement == .down && thread != nil ? size.height * 0.46 : .infinity)
+            if let thread {
                 Divider().ignoresSafeArea(edges: arrangement == .across ? .vertical : [])
                 VStack(spacing: 0) {
                     ThreadTitleRow(shell: shell, thread: thread, open: openThread)

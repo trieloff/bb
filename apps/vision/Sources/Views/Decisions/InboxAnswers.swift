@@ -31,7 +31,7 @@ struct Answers: View {
     @State private var width = 0.0
 
     var body: some View {
-        let isWide = entry.hasPictures && width >= 520
+        let isWide = entry.hasPictures && width >= 400
         Group {
             if isWide {
                 LazyVGrid(

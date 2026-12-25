@@ -21,7 +21,6 @@ struct InboxPage: View {
             if let stop = focus.shown {
                 StopView(focus: focus, stop: stop, paces: paces, part: part, open: open)
                     .id(stop.id)
-                    .transition(.opacity)
             } else if board.desk.attention != nil {
                 if part != .answers { CalmView(paces: paces) }
             } else if part != .answers {
