@@ -5,15 +5,24 @@ import SwiftUI
 struct PageFollower: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
+    /// Where the window sent the page last, until the page goes elsewhere.
+    @State private var sent: String?
 
     func body(content: Content) -> some View {
         content
             .onChange(of: places.wanted, initial: true) { _, wanted in
                 guard let wanted, !isThere(wanted) else { return }
+                sent = wanted
                 shell.open(wanted)
             }
             .onChange(of: shell.path) { _, path in
-                if !places.isSheetClosing, !(places.wanted.map(isThere) ?? false) { follow(path) }
+                // Something else may be wanted by now, as when the Inbox comes
+                // with the last card and goes on to the one asked for.
+                let wasSent = path == sent
+                sent = nil
+                guard !wasSent, !places.isSheetClosing, !(places.wanted.map(isThere) ?? false)
+                else { return }
+                follow(path)
             }
             .onChange(of: ObjectIdentifier(shell), initial: true) {
                 shell.onToggleList = { [weak places] in
