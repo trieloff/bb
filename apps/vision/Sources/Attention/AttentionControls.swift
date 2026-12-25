@@ -37,7 +37,7 @@ struct ChoiceRow<Picture: View>: View {
             }
             .font(.body)
             .padding(12)
-            .frame(minHeight: choice.picture == nil ? 76 : 92)
+            .frame(minHeight: choice.picture != nil ? 92 : choice.subtitle != nil ? 76 : 64)
             .contentShape(.rect(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(ChoiceRowStyle(isMain: choice.isMain))

@@ -477,11 +477,8 @@ private struct AtWork: View {
                 }
                 Spacer(minLength: 0)
                 if let pace, pace.hasLine {
-                    PaceLine(
-                        pace: pace, shade: .suggestion, width: 1.8, mark: 0, fill: 0.12,
-                        saysTime: false
-                    )
-                    .frame(width: 88, height: 30)
+                    PaceLine(pace: pace, width: 1.7, mark: 0, fill: 0.12, saysTime: false)
+                        .frame(width: 88, height: 30)
                 } else {
                     Image(systemName: "chevron.right").font(.caption.bold())
                         .foregroundStyle(Shade.softWords)

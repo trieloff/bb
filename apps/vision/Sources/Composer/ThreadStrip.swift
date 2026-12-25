@@ -45,7 +45,7 @@ struct ThreadStrip: View {
     // MARK: - What waits
 
     private func open(_ entry: Attention.Entry, count: Int) -> some View {
-        StripLine(tone: entry.kind.tone, symbol: entry.kind.symbol, spoken: entry.kind.spoken) {
+        StripLine(symbol: entry.kind.symbol, shade: entry.kind.shade, spoken: entry.kind.spoken) {
             shell.show(entry)
         } words: {
             Text(entry.short ?? entry.text).fontWeight(.semibold)
@@ -61,7 +61,7 @@ struct ThreadStrip: View {
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
-            .foregroundStyle(entry.kind.tone.softWords)
+            .foregroundStyle(Shade.softWords)
         } button: {
             if let choice = entry.mainChoice {
                 Button { take(choice, for: entry) } label: {
@@ -72,8 +72,7 @@ struct ThreadStrip: View {
                     .frame(maxWidth: 150)
                     .fixedSize(horizontal: true, vertical: false)
                 }
-                .buttonStyle(
-                    AttentionButtonStyle(tone: entry.kind.tone, isMain: true, height: 40))
+                .buttonStyle(AttentionButtonStyle(tone: .plain, isMain: true, height: 40))
                 .accessibilityLabel(choice.title)
                 .accessibilityIdentifier("strip-answer")
             }
@@ -91,7 +90,7 @@ struct ThreadStrip: View {
     }
 
     private func undo(_ undoable: AttentionDesk.Undoable) -> some View {
-        StripLine(tone: .plain, symbol: AttentionSymbol.calm, spoken: "Done") {
+        StripLine(symbol: AttentionSymbol.calm, shade: .going, spoken: "Done") {
             Text(undoable.text).fontWeight(.semibold)
         } button: {
             Button { Task { await board.desk.undo() } } label: {
@@ -105,12 +104,12 @@ struct ThreadStrip: View {
     /// A card the Inbox leaves out, as while its thread is snoozed.
     private func leftOut(_ card: DecisionInbox.Card) -> some View {
         let kind = Attention.Entry.Kind.question
-        return StripLine(tone: kind.tone, symbol: kind.symbol, spoken: kind.spoken) {
+        return StripLine(symbol: kind.symbol, shade: kind.shade, spoken: kind.spoken) {
             shell.composer.requestFocus(false)
             shell.isShowingCard = true
         } words: {
             Text(card.summary).fontWeight(.semibold)
-            Text(card.outline).font(.subheadline).foregroundStyle(kind.tone.softWords)
+            Text(card.outline).font(.subheadline).foregroundStyle(Shade.softWords)
         } button: {
             EmptyView()
         }
@@ -128,7 +127,7 @@ struct ThreadStrip: View {
     }
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
-        StripLine(tone: .plain, symbol: "moon.zzz.fill", spoken: "") {
+        StripLine(symbol: "moon.zzz.fill", spoken: "") {
             Text("Snoozed until \(until.wakeTime(from: .now))").fontWeight(.semibold)
         } button: {
             Button("Wake") { Task { await board.perform(.wake, on: thread) } }
@@ -138,7 +137,7 @@ struct ThreadStrip: View {
     }
 
     private var cutOff: some View {
-        StripLine(tone: .plain, symbol: "wifi.exclamationmark", spoken: "") {
+        StripLine(symbol: "wifi.exclamationmark", spoken: "") {
             Text("Connection lost").fontWeight(.semibold)
             Text("What’s here may be old").font(.subheadline).foregroundStyle(Shade.softWords)
         } button: {
@@ -177,8 +176,10 @@ extension WebShell {
 /// How each of them looks: a sign, a few words, and one button.
 struct StripLine<Words: View, Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
-    let tone: Tone
     let symbol: String
+    /// The sign's own colour. The line itself has none, or it would outdo the
+    /// conversation.
+    let shade: Shade
     /// What the sign says; empty if the words do.
     let spoken: String
     /// What the words lead to, if they do.
@@ -187,11 +188,11 @@ struct StripLine<Words: View, Trailing: View>: View {
     @ViewBuilder let button: Trailing
 
     init(
-        tone: Tone, symbol: String, spoken: String, action: (() -> Void)? = nil,
+        symbol: String, shade: Shade = .words, spoken: String, action: (() -> Void)? = nil,
         @ViewBuilder words: () -> Words, @ViewBuilder button: () -> Trailing
     ) {
-        self.tone = tone
         self.symbol = symbol
+        self.shade = shade
         self.spoken = spoken
         self.action = action
         self.words = words()
@@ -203,7 +204,7 @@ struct StripLine<Words: View, Trailing: View>: View {
         let layout = typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 10))
-        let line = layout {
+        layout {
             if let action {
                 Button(action: action) { label }.buttonStyle(.plain).lightsUp(in: shape)
             } else {
@@ -211,23 +212,18 @@ struct StripLine<Words: View, Trailing: View>: View {
             }
             button.layoutPriority(1)
         }
-        .foregroundStyle(tone.words)
+        .foregroundStyle(Shade.words)
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 8)
-        Group {
-            if tone == .plain {
-                line.floats(in: shape)
-            } else {
-                line.background(tone.ground, in: shape)
-            }
-        }
+        .floats(in: shape)
         .accessibilityElement(children: .contain)
     }
 
     private var label: some View {
         HStack(spacing: 11) {
-            Image(systemName: symbol).font(.title3).accessibilityLabel(spoken)
+            Image(systemName: symbol).font(.title3).foregroundStyle(shade)
+                .accessibilityLabel(spoken)
                 .accessibilityHidden(spoken.isEmpty)
             VStack(alignment: .leading, spacing: 1) { words }
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)

@@ -131,8 +131,10 @@ struct PileList: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(focus.stops) { stop in
-                PileRow(stop: stop, pace: paces.pace(of: stop), isSelected: stop.id == focus.selection)
-                    .listRowBackground(ground(stop.id == focus.selection ? stop.kind.tone.ground : .paper))
+                PileRow(stop: stop, pace: paces.pace(of: stop))
+                    .listRowBackground(
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(stop.id == focus.selection ? Shade.hollow : Shade(.clear)))
             }
             .listRowSeparator(.hidden)
             Section {
@@ -140,7 +142,7 @@ struct PileList: View {
                     Button { places.choose(.coordinators) } label: { OthersRow(paces: others) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("pile-others")
-                        .listRowBackground(ground(.paper))
+                        .listRowBackground(Color.clear)
                 }
                 SnoozedLine().listRowBackground(Color.clear)
             }
@@ -148,25 +150,17 @@ struct PileList: View {
             .listRowSeparator(.hidden)
         }
         .listStyle(.sidebar)
-        .listRowSpacing(8)
-        // Its colour already says which one is in front.
+        // Its ground already says which one is in front.
         .focusEffectDisabled()
         .accessibilityIdentifier("pile")
         .animation(.default, value: focus.stops.map(\.id))
         .refreshable { await model.board.refreshAll() }
-    }
-
-    private func ground(_ shade: Shade) -> some View {
-        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(shade)
     }
 }
 
 private struct PileRow: View {
     let stop: Attention.Stop
     let pace: Pace?
-    let isSelected: Bool
-
-    private var tone: Tone { isSelected ? stop.kind.tone : .plain }
 
     /// What it's about: there's more room for it than in a chip.
     private func line(at now: Date) -> String {
@@ -177,7 +171,7 @@ private struct PileRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: stop.kind.symbol)
-                .foregroundStyle(isSelected ? tone.words : stop.kind.shade)
+                .foregroundStyle(stop.kind.shade)
                 .frame(width: 22)
                 .accessibilityLabel(stop.kind.spoken)
             VStack(alignment: .leading, spacing: 1) {
@@ -185,20 +179,17 @@ private struct PileRow: View {
                 TimelineView(.everyMinute) { time in
                     Text(line(at: time.date))
                         .font(.subheadline)
-                        .foregroundStyle(tone.softWords)
+                        .foregroundStyle(Shade.softWords)
                 }
             }
             .lineLimit(1)
             Spacer(minLength: 0)
             if let pace, pace.hasLine {
-                PaceLine(
-                    pace: pace, tone: tone, shade: isSelected ? nil : stop.kind.shade, width: 1.8,
-                    mark: 0, fill: 0.12, saysTime: false
-                )
-                .frame(width: 56, height: 26)
+                PaceLine(pace: pace, width: 1.7, mark: 0, fill: 0.12, saysTime: false)
+                    .frame(width: 56, height: 26)
             }
         }
-        .foregroundStyle(tone.words)
+        .foregroundStyle(Shade.words)
         .frame(minHeight: InboxSize.target)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

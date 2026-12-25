@@ -73,9 +73,7 @@ struct NoticeCard: View {
     }
 
     private var line: some View {
-        StripLine(
-            tone: .plain, symbol: PageMenuIcon.symbol(for: notice.icon) ?? "info.circle", spoken: ""
-        ) {
+        StripLine(symbol: PageMenuIcon.symbol(for: notice.icon) ?? "info.circle", spoken: "") {
             Text(notice.title).fontWeight(.semibold)
             if let message = notice.message {
                 Text(message).font(.subheadline).foregroundStyle(Shade.softWords)

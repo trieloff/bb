@@ -69,9 +69,9 @@ extension Shade {
     static let linkGround = Shade(
         Color(hex: 0x4B4EDB).opacity(0.12), dark: Color(hex: 0x8285FF).opacity(0.24),
         glass: Color(hex: 0x8284FF).opacity(0.3))
-    /// The lines of coordinators that want nothing.
+    /// The coordinators' lines. Only their signs have a colour.
     static let quietLine = Shade(
-        Color(hex: 0x4B4EDB), dark: Color(hex: 0xB9B8FF), glass: Color(hex: 0xC9CAFF))
+        Color(hex: 0x6E6E7A), dark: Color(hex: 0xA4A4B0), glass: .white.opacity(0.7))
 
     /// Pull requests, as GitHub colours them.
     static let pullOpen = Shade(
@@ -92,8 +92,8 @@ extension Shade {
     static let hangUp = Shade(Color(hex: 0xD93025))
 }
 
-/// How loud a card is. A sign and words always say the same, so that it also
-/// works where there is no colour.
+/// How loud a card is: plain in the app, and louder on the Home Screen. A sign and
+/// words always say the same, so that it also works where there is no colour.
 enum Tone: Sendable {
     /// Nothing that waits for an answer.
     case plain

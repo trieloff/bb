@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What waits, as one card in its own colour: sign and name, what, what's at
-/// stake, and the line. The answers stand below it.
+/// What waits, as one card: sign and name, what, what's at stake, and the line.
+/// The answers stand below it.
 struct AttentionCard: View {
     enum Size {
         /// For the inbox on a phone.
@@ -17,14 +17,15 @@ struct AttentionCard: View {
     var place: String?
     var pace: Pace?
     var size = Size.regular
+    /// `stop.kind.tone` fills the card with its colour. That's for the Home Screen,
+    /// where it has to be found among others; in the app only its sign has it.
+    var tone = Tone.plain
     /// Opens the thread; the name shows that it can.
     var open: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .title) private var titleSize = 26
-    @ScaledMetric(relativeTo: .title) private var largeTitleSize = 32
+    @ScaledMetric(relativeTo: .title) private var titleSize = 24
+    @ScaledMetric(relativeTo: .title) private var largeTitleSize = 28
     @ScaledMetric(relativeTo: .headline) private var compactTitleSize = 20
-
-    private var tone: Tone { stop.kind.tone }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -53,9 +54,12 @@ struct AttentionCard: View {
             .padding(.top, 13)
             .accessibilityElement(children: .combine)
             if size != .compact, let pace, pace.hasLine {
-                PaceLine(pace: pace, tone: tone, width: 2.6, mark: 22, fill: 0.5, margin: 14)
-                    .frame(height: size == .large ? 76 : 52)
-                    .padding(.top, 6)
+                PaceLine(
+                    pace: pace, tone: tone, width: 2.4, mark: 20, fill: tone == .plain ? 0.14 : 0.5,
+                    margin: 14
+                )
+                .frame(height: size == .large ? 64 : 48)
+                .padding(.top, 6)
             } else {
                 Color.clear.frame(height: 14)
             }
@@ -76,7 +80,9 @@ struct AttentionCard: View {
 
     private var header: some View {
         HStack(spacing: 7) {
-            Image(systemName: stop.kind.symbol).accessibilityLabel(stop.kind.spoken)
+            Image(systemName: stop.kind.symbol)
+                .foregroundStyle(tone == .plain ? stop.kind.shade : tone.words)
+                .accessibilityLabel(stop.kind.spoken)
             if let open {
                 Button(action: open) {
                     HStack(spacing: 5) {
@@ -111,19 +117,18 @@ struct AttentionChip: View {
 
     static let height = 74.0
 
-    private var tone: Tone { isSelected ? stop.kind.tone : .plain }
-
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
                 Image(systemName: stop.kind.symbol)
-                    .foregroundStyle(isSelected ? tone.words : stop.kind.shade)
+                    .foregroundStyle(stop.kind.shade)
                     .accessibilityLabel(stop.kind.spoken)
                 Text(stop.name).fontWeight(.semibold).frame(maxWidth: 150, alignment: .leading)
             }
             TimelineView(.everyMinute) { time in
                 Text(stop.brief(at: time.date))
-                    .foregroundStyle(tone.softWords)
+                    .foregroundStyle(Shade.softWords)
                     .frame(maxWidth: 170, alignment: .leading)
             }
             Spacer(minLength: 0)
@@ -132,23 +137,21 @@ struct AttentionChip: View {
         // Two lines and the drawing are all there's room for.
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
         .lineLimit(1)
-        .foregroundStyle(tone.words)
+        .foregroundStyle(Shade.words)
         .padding(.horizontal, 11)
         .padding(.top, 8)
         .frame(minWidth: 96, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
         .background(alignment: .bottom) {
             if let pace, pace.hasLine {
-                PaceLine(
-                    pace: pace, tone: tone, shade: isSelected ? nil : stop.kind.shade, width: 1.9,
-                    mark: 0, fill: isSelected ? 0.4 : 0.16, margin: 6, saysTime: false
-                )
-                .frame(height: 22)
+                PaceLine(pace: pace, width: 1.7, mark: 0, fill: 0.12, margin: 6, saysTime: false)
+                    .frame(height: 22)
             }
         }
-        .background(tone.ground)
-        .clipShape(.rect(cornerRadius: 16, style: .continuous))
-        .contentShape(.rect(cornerRadius: 16, style: .continuous))
+        .background(Shade.paper)
+        .clipShape(shape)
+        .overlay { if isSelected { shape.strokeBorder(Shade.link, lineWidth: 2) } }
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
