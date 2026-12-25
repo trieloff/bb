@@ -188,15 +188,8 @@ extension SmokeTests {
         row(start).tap()
     }
 
-    /// With a tap beside it.
     private func leavePanel() {
-        #if os(visionOS)
-            // What's in the room has places in its window only, told from the middle.
-            app.windows.firstMatch
-                .coordinate(withNormalizedOffset: CGVector(dx: 0, dy: -0.38)).tap()
-        #else
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-        #endif
+        app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(row("Permission mode").goes(), "The panel stays open")
     }
 
@@ -242,7 +235,8 @@ extension SmokeTests {
         func testKeepsTheBoxFromThreadToThread() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
-            try begin(in: .search)
+            try begin()
+            listed(DemoThread.search.title).tap()
             expect(messageBox, "The message box doesn't show up")
             for next in [DemoThread.checkout, .toggle] {
                 listed(next.title).tap()

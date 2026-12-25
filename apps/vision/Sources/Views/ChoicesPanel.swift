@@ -21,6 +21,7 @@ struct ChoicesPlace: View {
 /// One of the page's choices that says more of each than a menu has room for,
 /// or that can be searched, or that has settings of its own.
 private struct ChoicesPanel: View {
+    @Environment(\.dismiss) private var dismiss
     let choices: PageChoices
     @State private var query = ""
     @State private var height = 0.0
@@ -87,26 +88,34 @@ private struct ChoicesPanel: View {
             Text(title)
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 60)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(.horizontal, BoxSize.target + 16)
+                .frame(maxWidth: .infinity, minHeight: BoxSize.target)
                 .overlay(alignment: .leading) {
-                    if choices.isFurther {
-                        Button(action: choices.goBack) {
-                            Image(systemName: "chevron.backward")
-                                .fontWeight(.semibold)
-                                .frame(width: 44, height: 44)
-                                .contentShape(.circle)
-                                .lightsUp(in: .circle)
+                    Group {
+                        if choices.isFurther {
+                            corner("Back", "chevron.backward", action: choices.goBack)
+                                .accessibilityIdentifier("previous-choices")
+                        } else {
+                            corner("Close", "xmark") { dismiss() }
                         }
-                        .buttonStyle(.plain)
-                        .padding(.leading, 8)
-                        .accessibilityLabel("Back")
-                        .accessibilityIdentifier("previous-choices")
                     }
+                    .padding(.leading, 8)
                 }
                 .padding(.top, 10)
                 .padding(.bottom, 2)
         }
+    }
+
+    private func corner(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .fontWeight(.semibold)
+                .frame(width: BoxSize.target, height: BoxSize.target)
+                .contentShape(.circle)
+                .lightsUp(in: .circle)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 
     private var strip: some View {
