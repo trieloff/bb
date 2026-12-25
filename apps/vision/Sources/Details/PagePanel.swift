@@ -35,8 +35,18 @@ enum PagePanel: String, CaseIterable, Identifiable, Sendable {
 }
 
 extension WebShell {
-    /// Answers whether the page has it.
-    func open(_ panel: PagePanel) async -> Bool {
-        await call("__bbVisionPanel", "open", [panel.rawValue]) as? Bool ?? false
+    /// Opens the page's right panel, on something in it or as it was. A narrow page
+    /// lays the panel over the messages and closes it as it widens, so it waits for
+    /// one that `isWidening`. Answers whether the page has it.
+    func open(_ panel: PagePanel?, isWidening: Bool) async -> Bool {
+        let answer =
+            if let panel {
+                await call("__bbVisionPanel", "open", [panel.rawValue, isWidening])
+            } else {
+                await call("__bbVisionPanel", "show", [isWidening])
+            }
+        return answer as? Bool ?? false
     }
+
+    var isPanelOpen: Bool? { toolbar.header?.panel?.isOpen }
 }

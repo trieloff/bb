@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What works, what's unread and what's pinned.
+/// What's pinned, what's unread and what works.
 struct ActiveTab: View {
     let shell: WebShell
 
@@ -17,9 +17,9 @@ private struct ActiveList: View {
     @State private var showsAllWorking = false
     @State private var showsAllUnread = false
 
-    /// As many as leave room for the unread ones on an iPhone.
-    private static let fewWorking = 4
+    /// The unread ones are what the person came for; those that work can wait.
     private static let fewUnread = 8
+    private static let fewWorking = 4
 
     var body: some View {
         let board = model.board
@@ -27,15 +27,15 @@ private struct ActiveList: View {
             threads: board.threads, decisions: board.decisions, attention: board.desk.attention,
             opened: opened, at: board.time)
         let isEmpty = lists.pinned.isEmpty && lists.working.isEmpty && lists.unread.isEmpty
-        ThreadList(tab: .active, families: lists.working + lists.unread) {
+        ThreadList(tab: .active, families: lists.unread + lists.working) {
             if !lists.pinned.isEmpty {
                 Section { PinnedCards(families: lists.pinned, places: lists.places) }
                     // They go on past the edge of the window.
                     .listSectionMargins(.horizontal, 0)
                     .listSectionMargins(.top, 0)
             }
-            if !lists.working.isEmpty { working(lists.working, lists.places) }
             if !lists.unread.isEmpty { unread(lists.unread, lists.places) }
+            if !lists.working.isEmpty { working(lists.working, lists.places) }
         }
         .listStyle(.insetGrouped)
         .overlay {
@@ -43,7 +43,7 @@ private struct ActiveList: View {
                 ListStatus {
                     ContentUnavailableView(
                         "Nothing works right now", systemImage: AppTab.active.symbol,
-                        description: Text("Threads that work or have news show up here."))
+                        description: Text("Threads that have news or work show up here."))
                 }
             }
         }
@@ -172,7 +172,9 @@ private struct PinnedCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(thread.title)
-        .accessibilityValue(spoken)
+        .accessibilityValue(
+            [sign?.spoken, words == sign?.spoken ? nil : words.nonEmpty].compactMap(\.self)
+                .joined(separator: ", "))
         .contentShape(.hoverEffect, .rect(cornerRadius: 18))
         .hoverEffect()
         .contextMenu {
@@ -188,16 +190,14 @@ private struct PinnedCard: View {
     private var state: Text? {
         if let sign {
             return Text(
-                "\(Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)) \(sign.spoken)")
+                "\(Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade)) \(words)")
         }
-        return spoken.nonEmpty.map { Text($0) }
+        return words.nonEmpty.map { Text($0) }
     }
 
-    /// Only what bb says: what it waits for, that it works, or when it's due.
-    private var spoken: String {
-        if let sign { return sign.spoken }
-        if family.isWorking { return "Working" }
-        if thread.state == .failed { return thread.state.label }
+    /// Only what bb says: that it works, what it waits for, or when it's due.
+    private var words: String {
+        if let status = family.status(with: sign) { return status }
         if let date = model.board.news.schedules[thread.id] {
             return date.appointment(from: model.board.time)
         }

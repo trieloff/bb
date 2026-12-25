@@ -1358,7 +1358,7 @@ function installComposer() {
     box +
     " { height: var(" +
     HEIGHT +
-    ") !important; min-height: 0 !important;" +
+    ") !important; min-height: 0 !important; overflow: clip !important;" +
     " background: transparent !important; border-color: transparent !important;" +
     " box-shadow: none !important; transition: none !important; } " +
     box +

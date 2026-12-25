@@ -99,6 +99,13 @@ extension ThreadSummary {
 extension ThreadFamily {
     var isWorking: Bool { thread.state == .running || members.contains(where: \.isWorking) }
 
+    /// How it goes, for one that has `sign`. An agent can work on while its card
+    /// waits for the person, but not in the middle of a question.
+    func status(with sign: Attention.Entry.Kind?) -> String? {
+        if isWorking, thread.state != .needsYou { return "Working" }
+        return sign?.spoken ?? (thread.state == .failed ? thread.state.label : nil)
+    }
+
     /// The one to tell of while the family works.
     var worker: ThreadSummary {
         if thread.state == .running { return thread }

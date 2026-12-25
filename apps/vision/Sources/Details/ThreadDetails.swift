@@ -286,23 +286,26 @@ struct ThreadDetails: View {
                     DetailsRow(
                         symbol: "sidebar.trailing",
                         title: panel.isOpen ? "Hide right panel" : "Show right panel",
-                        action: {
-                            shell.togglePanel()
-                            onLeave()
-                        }
+                        action: { if panel.isOpen { hidePanel() } else { openInPage(nil) } }
                     ) { EmptyView() }
                 }
             }
         }
     }
 
-    private func openInPage(_ panel: PagePanel) {
+    private func openInPage(_ panel: PagePanel?) {
         onLeave()
         Task {
-            if await !shell.open(panel) {
+            let isOpen = await places.openPanel { await shell.open(panel, isWidening: $0) }
+            if !isOpen, let panel {
                 shell.conversation.current?.say("\(panel.title) isn’t offered here.")
             }
         }
+    }
+
+    private func hidePanel() {
+        shell.togglePanel()
+        onLeave()
     }
 
     // MARK: - How it's set up

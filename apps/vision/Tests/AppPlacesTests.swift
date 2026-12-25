@@ -123,6 +123,33 @@ struct AppPlacesFrameTests {
         #expect(settings.bool(forKey: "showsDetails"))
     }
 
+    /// Beside both, the page would be too narrow and lay the panel over the thread.
+    @Test func hasRoomForTheDetailsOrThePanel() async throws {
+        let name = "panel-\(UUID().uuidString)"
+        let settings = try #require(UserDefaults(suiteName: name))
+        defer { settings.removePersistentDomain(forName: name) }
+        let places = AppPlaces(tab: .active, settings: settings)
+        places.open(thread("a"))
+        // Over the thread there's no column to give way.
+        #expect(await places.openPanel { !$0 })
+        #expect(!places.panelHasColumn)
+
+        places.hasRoomForDetails = true
+        #expect(
+            await places.openPanel { isWidening in
+                // The page closes what it had open while it widens.
+                places.panelDidChange(isOpen: false)
+                return isWidening && places.panelHasColumn
+            })
+        #expect(places.panelHasColumn && places.showsDetails)
+        places.panelDidChange(isOpen: false)
+        #expect(!places.panelHasColumn)
+        #expect(await !places.openPanel { _ in false })
+        #expect(!places.panelHasColumn, "The details stay away for nothing")
+        places.panelDidChange(isOpen: true)
+        #expect(places.panelHasColumn)
+    }
+
     @Test func comesBackAtTheSameServerOnly() {
         let places = AppPlaces(tab: .coordinators)
         places.open(thread("a"))

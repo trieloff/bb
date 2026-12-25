@@ -12,6 +12,20 @@ extension SmokeTests {
     func testListsWhatWorksAndWhatIsUnread() throws {
         try begin(at: "Active", inACrowd: true)
         expect(app.buttons["Weekly numbers"].firstMatch, "The pinned threads aren't on top")
+        let news = listed("Fix the login redirect")
+        XCTAssertTrue(
+            says("Done. It was the old cookie name", "Fix the login redirect"),
+            "The row doesn't say what the answer is")
+        XCTAssertTrue(says("Pull request 118, open, Ready", "Fix the login redirect"))
+        let working = thread("Search index, second pass")
+        XCTAssertTrue(
+            !working.exists || working.frame.minY > news.frame.maxY, "What works is above the news")
+        let family = app.buttons["Show 5 child threads"].firstMatch
+        reach(family, in: threads.firstMatch)
+        family.tap()
+        _ = listed("Empty cart")
+
+        _ = listed("Search index, second pass")
         XCTAssertTrue(
             says("Working, Reading the old index, Orchard", "Search index, second pass"),
             "The row doesn't say what the thread does, and for whom")
@@ -19,16 +33,6 @@ extension SmokeTests {
         reach(more(5), in: threads.firstMatch)
         more(5).tap()
         _ = listed("Load test for the sale")
-
-        _ = listed("Fix the login redirect")
-        XCTAssertTrue(
-            says("Done. It was the old cookie name", "Fix the login redirect"),
-            "The row doesn't say what the answer is")
-        XCTAssertTrue(says("Pull request 118, open, Ready", "Fix the login redirect"))
-        let family = app.buttons["Show 5 child threads"].firstMatch
-        reach(family, in: threads.firstMatch)
-        family.tap()
-        _ = listed("Empty cart")
     }
 
     func testReadsAllAndTakesItBack() throws {

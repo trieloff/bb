@@ -197,7 +197,7 @@ extension Attention.Entry.Kind {
         case .secret: "Needs a key"
         case .approval: "Asks first"
         case .plan: "Plan"
-        case .ready: "Ready"
+        case .ready: "Next step"
         case .loose: "For you"
         }
     }

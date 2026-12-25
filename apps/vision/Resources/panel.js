@@ -8,6 +8,8 @@ function installPanel() {
   var PATIENCE = 4000;
   var LOADING_PATIENCE = 15000;
   var OWN_ACCORD = 600;
+  var ROOM = 768;
+  var ROOM_PATIENCE = 1500;
   var STEP = 50;
 
   var isShown = function (element) {
@@ -56,6 +58,12 @@ function installPanel() {
     },
   };
 
+  var widened = function () {
+    return until(function () {
+      return window.innerWidth >= ROOM;
+    }, ROOM_PATIENCE);
+  };
+
   var openPanel = async function () {
     if (!isOpen()) window.__bbVisionToolbar.togglePanel();
     return until(function () {
@@ -76,17 +84,19 @@ function installPanel() {
   };
 
   window.__bbVisionPanel = {
-    show: async function () {
+    show: async function (widens) {
       var isThere = await until(
         window.__bbVisionToolbar.panel,
         LOADING_PATIENCE,
       );
       if (!isThere) return false;
+      if (widens) await widened();
       if (await until(isOpen, OWN_ACCORD)) return true;
       window.__bbVisionToolbar.togglePanel();
       return (await until(isOpen)) === true;
     },
-    open: async function (name) {
+    open: async function (name, widens) {
+      if (widens && (await widened())) await until(isOpen, OWN_ACCORD);
       if ((await openPanel()) === null) return false;
       if (VIEW[name]) {
         var tab = await until(function () {
