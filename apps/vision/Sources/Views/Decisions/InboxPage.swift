@@ -89,10 +89,8 @@ private struct StopView: View {
                 VStack(alignment: .leading, spacing: InboxSize.gap) {
                     if part != .answers { card(entry) }
                     if part != .card { answers(entry) }
-                    if part != .answers {
-                        if !places.isStacked, !places.hasRoomBeside {
-                            LatestWords(entry: entry) { open(entry) }
-                        }
+                    if part != .answers, !places.isStacked, !places.answersInThreads {
+                        LatestWords(entry: entry) { open(entry) }
                     }
                     if part == .all { after }
                 }
@@ -215,8 +213,12 @@ struct CardView: View {
 }
 
 /// Offers a long command in full; the card has room for a few lines.
-private struct WholeCommand: View {
+struct WholeCommand: View {
     let command: String
+    /// How many of them show.
+    var lines = 6
+    /// From its edge to that of the command.
+    var margin = 26.0
     let show: () -> Void
     @State private var whole = 0.0
     @State private var shown = 0.0
@@ -228,7 +230,7 @@ private struct WholeCommand: View {
                     Label("Read all of it", systemImage: "text.alignleft")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Shade.link)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, margin - 10)
                         .frame(maxWidth: .infinity, minHeight: InboxSize.target, alignment: .leading)
                         .contentShape(.rect)
                         .lightsUp(in: .rect(cornerRadius: 16))
@@ -242,7 +244,7 @@ private struct WholeCommand: View {
             text(nil).onGeometryChange(for: Double.self) { $0.size.height } action: { whole = $0 }
         }
         .background(alignment: .top) {
-            text(6).onGeometryChange(for: Double.self) { $0.size.height } action: { shown = $0 }
+            text(lines).onGeometryChange(for: Double.self) { $0.size.height } action: { shown = $0 }
         }
     }
 
@@ -252,7 +254,7 @@ private struct WholeCommand: View {
             .font(.callout.monospaced())
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 26)
+            .padding(.horizontal, margin)
             .hidden()
             .accessibilityHidden(true)
             .allowsHitTesting(false)

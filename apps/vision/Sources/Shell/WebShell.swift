@@ -32,6 +32,8 @@ final class WebShell: NSObject {
     let toolbar = PageToolbar()
     /// Where the page can go besides its threads.
     let places = PagePlaces()
+    /// What waits for the person, as far as they are with it.
+    let inbox = InboxFocus()
     /// The box the page has for writing.
     let composer = PageComposer()
     /// What the page asks in a dialog.

@@ -1,16 +1,17 @@
 import SwiftUI
 
 /// Where what there is to know about a thread shows: in a column beside it where
-/// there's room for one, and otherwise over it, for as long as it's needed. It
-/// goes around all of the navigation, or the next thread would lie over both. It
-/// isn't the system's inspector: that pushes everything down by the height of a
-/// bar in the tab that's built first.
+/// there's room for one, and otherwise over it, for as long as it's needed. The
+/// column is in the thread's page, below its bar, and only takes of its safe area.
+/// If something gets narrower as the first tab is built, an iPad pushes all of it
+/// down by the height of a bar. So does the system's own inspector.
 struct DetailsPlace: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
-    /// What the list beside the thread takes.
-    var listWidth = 0.0
+    /// The one whose page it's in, where others may be behind it; nil around all
+    /// of them.
+    var thread: ThreadReference?
     @State private var size = CGSize.zero
 
     func body(content: Content) -> some View {
@@ -21,12 +22,17 @@ struct DetailsPlace: ViewModifier {
                 }
             } else {
                 let isBeside = isPresented(beside: true).wrappedValue
-                HStack(spacing: 0) {
-                    content
-                    if isBeside {
-                        Divider().ignoresSafeArea()
-                        column.transition(.move(edge: .trailing))
-                    }
+                Group {
+                    #if os(visionOS)
+                        HStack(spacing: 0) {
+                            content
+                            if isBeside { edgedColumn }
+                        }
+                    #else
+                        content.safeAreaInset(edge: .trailing, spacing: 0) {
+                            if isBeside { edgedColumn }
+                        }
+                    #endif
                 }
                 .animation(.default, value: isBeside)
             }
@@ -35,6 +41,14 @@ struct DetailsPlace: ViewModifier {
         .onChange(of: hasRoom, initial: true) { _, hasRoom in
             if let hasRoom { places.hasRoomForDetails = hasRoom }
         }
+    }
+
+    private var edgedColumn: some View {
+        HStack(spacing: 0) {
+            Divider().ignoresSafeArea()
+            column
+        }
+        .transition(.move(edge: .trailing))
     }
 
     private var column: some View {
@@ -47,14 +61,15 @@ struct DetailsPlace: ViewModifier {
             #endif
     }
 
-    private var isOnShow: Bool { places.isOnShow(in: tab) }
+    private var isOnShow: Bool {
+        places.isOnShow(in: tab) && (thread == nil || thread == places.thread)
+    }
 
     /// The messages need some room, too, and on an upright iPad all there is. Nil
     /// while another tab decides.
     private var hasRoom: Bool? {
         guard isOnShow, size != .zero else { return nil }
-        let width = size.width - listWidth
-        return !places.isStacked && width >= 780 && width > size.height
+        return !places.isStacked && size.width >= 780 && size.width > size.height
     }
 
     private func isPresented(beside isBeside: Bool) -> Binding<Bool> {

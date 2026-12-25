@@ -154,8 +154,8 @@ struct ConversationView: View {
                 QueuedMessages()
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
-            .frame(maxWidth: 760)
-            .padding(.horizontal, 20)
+            .frame(maxWidth: PageConversation.measure)
+            .padding(.horizontal, PageConversation.margin)
             .padding(.vertical, 16)
             .frame(maxWidth: .infinity)
             .background { ScrollKeeperPlace(keeper: keeper) }

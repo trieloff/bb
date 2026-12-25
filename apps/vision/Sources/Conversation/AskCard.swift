@@ -155,21 +155,3 @@ private struct ApprovalContent: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 }
-
-/// As high as its content, until that has to scroll.
-private struct FittingScroll<Content: View>: View {
-    let limit: Double
-    @ViewBuilder let content: Content
-    @State private var height = 0.0
-
-    var body: some View {
-        ScrollView {
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollClipDisabled(height <= limit)
-        .frame(height: min(height, limit))
-    }
-}

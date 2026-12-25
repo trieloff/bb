@@ -28,6 +28,19 @@ final class InboxFocus {
     /// Whether the answers lie on the flat half of a folded iPhone Duo.
     var isOnDesk = false
 
+    /// Whether what a thread waits for unfolds above its message box, where the
+    /// thread stands beside a list. Elsewhere there are cards for it.
+    var unfolds = false { didSet { if unfolds != oldValue { unfoldShown() } } }
+    /// Whether the Inbox itself shows, in which everything starts unfolded.
+    var isInFront = false { didSet { if isInFront != oldValue { unfoldShown() } } }
+    /// Whether its list does, which says what was answered.
+    var hasList = false
+    /// What is unfolded, and in which thread.
+    private(set) var unfolded: (threadID: String, entryID: Entry.ID)?
+    /// What the agents in threads stopped for and was answered here, by the
+    /// name the thread has for it.
+    private(set) var given: Set<String> = []
+
     @ObservationIgnored private var attention: Attention?
     @ObservationIgnored private var first: String?
     @ObservationIgnored private var fading: Task<Void, Never>?
@@ -80,7 +93,10 @@ final class InboxFocus {
     private func show() {
         let next = stops.first { $0.id == selection }
         // Without fading: one that stops halfway would leave the old card there.
-        if next != shown { shown = next }
+        guard next != shown else { return }
+        let isAnother = next?.id != shown?.id
+        shown = next
+        if isAnother { unfoldShown() }
     }
 
     func isWaiting(_ id: Stop.ID) -> Bool { stops.contains { $0.id == id } }
@@ -88,7 +104,8 @@ final class InboxFocus {
     // MARK: - Going through it
 
     func go(to id: Stop.ID?) {
-        guard let id, id != selection, isWaiting(id) else { return }
+        guard let id, isWaiting(id) else { return }
+        if id == selection { return unfoldShown() }
         selection = id
         isWriting = false
         show()
@@ -123,6 +140,33 @@ final class InboxFocus {
         }
     }
 
+    // MARK: - In a thread
+
+    func unfold(_ id: Entry.ID, in threadID: String) { unfolded = (threadID, id) }
+    func fold() { unfolded = nil }
+
+    private func unfoldShown() {
+        guard unfolds, isInFront, case .one(let entry) = shown else { return fold() }
+        unfold(entry.id, in: entry.threadID)
+    }
+
+    /// The one to show in a thread, of those that wait in it. One that was just
+    /// answered stays until the next one comes.
+    func front(of entries: [Entry]) -> Entry? {
+        if let entry = entries.first(where: { $0.id == unfolded?.entryID }) { return entry }
+        if isInFront, case .one(let entry) = shown, entry.threadID == unfolded?.threadID {
+            return entry
+        }
+        return entries.first
+    }
+
+    /// Goes on to another of the same thread's. The list goes along, unless that
+    /// would show another thread.
+    func turn(to entry: Entry, in threadID: String) {
+        unfold(entry.id, in: threadID)
+        if isInFront, entry.threadID == threadID { go(to: entry.id) }
+    }
+
     // MARK: - Answering
 
     func draft(of entry: Entry) -> InboxDraft { drafts[entry.id] ?? InboxDraft() }
@@ -145,6 +189,7 @@ final class InboxFocus {
         _ answer: AttentionAnswer, to entry: Entry, saying receipt: String, on board: ThreadBoard
     ) {
         isWriting = false
+        if case .interaction(let id) = entry.source { given.insert(id) }
         Task { await board.answer(answer, to: entry, saying: receipt) }
     }
 

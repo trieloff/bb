@@ -27,5 +27,5 @@ struct TalkPlace: ViewModifier {
         #endif
     }
 
-    private var isOn: Bool { TalkBar.isOn(shell) && places.threadOnShow == nil }
+    private var isOn: Bool { TalkBar.isOn(shell) && places.thread == nil }
 }

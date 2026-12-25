@@ -20,7 +20,9 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
         .modifier(PageSheet(shell: shell))
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())
+        .modifier(InboxSheets(focus: shell.inbox) { shell.open(threadID: $0.threadID) })
         .onAppear { places.isStacked = false }
+        .onChange(of: ObjectIdentifier(shell), initial: true) { shell.inbox.unfolds = true }
     }
 
     private var path: Binding<[ThreadReference]> {

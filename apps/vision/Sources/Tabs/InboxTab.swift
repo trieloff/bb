@@ -1,20 +1,16 @@
 import SwiftUI
 
-/// What waits for the person, one card after the other. In a wide window all of
-/// it is listed at the side, and the card's thread is next to it.
+/// What waits for the person. On a phone it's one card after the other. Beside
+/// the list on an iPad and Apple Vision Pro stands the thread of the one chosen,
+/// with what it waits for unfolded above its message box.
 struct InboxTab: View {
-    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
-    @State private var focus = InboxFocus()
-    /// What someone came here for last, so that going on isn't undone.
-    @State private var asked: String?
 
-    private var board: ThreadBoard { model.board }
-    private var first: String? { places.inboxFirst?.threadID }
+    private var focus: InboxFocus { shell.inbox }
 
     var body: some View {
-        TabFrame(shell: shell, tab: .inbox, front: front) { isDesk in
+        TabFrame(shell: shell, tab: .inbox, front: isThreadBeside ? nil : front) { isDesk in
             items(isDesk)
                 .toolbar {
                     if let origin = places.origin {
@@ -22,18 +18,13 @@ struct InboxTab: View {
                     }
                 }
         }
-        .modifier(InboxSheets(focus: focus, open: open))
-        .modifier(InboxKeys(focus: focus))
-        .onChange(of: board.desk.attention, initial: true) {
-            focus.follow(board.desk.attention, first: first)
-            showAsked()
-        }
-        .onChange(of: first, initial: true) {
-            focus.follow(board.desk.attention, first: first)
-            showAsked()
-        }
-        .onChange(of: places.inboxEntry) { showAsked() }
-        .onChange(of: beside, initial: true) { _, thread in places.beside = thread }
+        .modifier(InboxKeys(shell: shell))
+    }
+
+    /// The navigation mustn't change its root between two threads, or it takes the
+    /// next one away again.
+    private var isThreadBeside: Bool {
+        places.answersInThreads && places.isInboxInThread && places.threads[.inbox] != nil
     }
 
     @ViewBuilder
@@ -50,43 +41,110 @@ struct InboxTab: View {
     }
 
     private var front: some View {
-        InboxColumns(shell: shell) {
-            InboxPage(
-                focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList,
-                open: open)
-        } openThread: {
-            if let entry = focus.shown?.entries.first { open(entry) }
-        }
+        InboxPage(
+            focus: focus, part: focus.isOnDesk ? .card : .all, hasPile: !places.showsList, open: open
+        )
         #if os(iOS)
             // Also behind the bar, which is white of its own.
             .containerBackground(Shade.ground, for: .navigation)
         #endif
     }
 
-    /// The thread of the card in front.
-    private var beside: ThreadReference? { focus.shown?.entries.first.flatMap(thread) }
+    private func open(_ entry: Attention.Entry) { places.open(entry, in: shell) }
+}
 
-    private func thread(of entry: Attention.Entry) -> ThreadReference? {
-        model.activeProfileID.map {
-            ThreadReference(profileID: $0, threadID: entry.threadID, projectID: entry.projectID)
+extension AppPlaces {
+    /// Shows the thread of something that waits. Beside the Inbox's list it comes
+    /// with choosing the entry.
+    func open(_ entry: Attention.Entry, in shell: WebShell) {
+        if tab == .inbox, answersInThreads, shell.inbox.isWaiting(entry.id) {
+            shell.inbox.go(to: entry.id)
+        } else if let server = shell.model.activeProfileID {
+            open(ThreadReference(
+                profileID: server, threadID: entry.threadID, projectID: entry.projectID))
         }
     }
+}
 
-    private func open(_ entry: Attention.Entry) {
-        if let thread = thread(of: entry) { places.open(thread) }
+/// Keeps a window's tabs and what waits together: which is in front, which thread
+/// is beside it, and what it shows over all of them.
+struct InboxPlace: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    let shell: WebShell
+    /// What someone came to the Inbox for last, so that going on isn't undone.
+    @State private var asked: String?
+
+    private var focus: InboxFocus { shell.inbox }
+    private var attention: Attention? { model.board.desk.attention }
+
+    private struct Standing: Equatable {
+        let shell: ObjectIdentifier
+        let isInFront, unfolds, hasList: Bool
+    }
+
+    private struct Sources: Equatable {
+        let shell: ObjectIdentifier
+        let attention: Attention?
+        let first: String?
+        let entry: Attention.Entry.ID?
+    }
+
+    /// The thread to have beside the list, if there's one.
+    private struct Beside: Equatable {
+        let entry: Attention.Entry.ID
+        let thread: ThreadReference
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .modifier(InboxSheets(focus: focus) { places.open($0, in: shell) })
+            .onChange(
+                of: Standing(
+                    shell: ObjectIdentifier(shell), isInFront: places.tab == .inbox,
+                    unfolds: places.answersInThreads, hasList: places.showsList), initial: true
+            ) { _, now in
+                focus.isInFront = now.isInFront
+                focus.unfolds = now.unfolds
+                focus.hasList = now.hasList
+            }
+            .onChange(
+                of: Sources(
+                    shell: ObjectIdentifier(shell), attention: attention,
+                    first: places.inboxFirst?.threadID, entry: places.inboxEntry), initial: true
+            ) {
+                focus.follow(attention, first: places.inboxFirst?.threadID)
+                showAsked()
+            }
+            .onChange(of: beside, initial: true) { _, beside in
+                guard places.answersInThreads, attention != nil else { return }
+                places.putBesideInbox(beside?.thread)
+            }
+            .onChange(of: places.answersInThreads) { _, isBeside in
+                places.putBesideInbox(isBeside ? beside?.thread : nil)
+            }
+    }
+
+    private var beside: Beside? {
+        guard case .one(let entry) = focus.shown, let server = model.activeProfileID else { return nil }
+        return Beside(
+            entry: entry.id,
+            thread: ThreadReference(
+                profileID: server, threadID: entry.threadID, projectID: entry.projectID))
     }
 
     /// Goes to what someone came here for, once it's there.
     private func showAsked() {
-        guard let thread = first, asked != thread + (places.inboxEntry ?? "") else { return }
-        guard board.desk.attention != nil else { return }
+        guard let thread = places.inboxFirst?.threadID,
+            asked != thread + (places.inboxEntry ?? ""), attention != nil
+        else { return }
         asked = thread + (places.inboxEntry ?? "")
         focus.reveal(places.inboxEntry, of: thread)
     }
 }
 
-/// What the Inbox shows over itself.
-private struct InboxSheets: ViewModifier {
+/// What answering needs more room for, over all of the window.
+struct InboxSheets: ViewModifier {
     @Environment(AppModel.self) private var model
     @Bindable var focus: InboxFocus
     let open: (Attention.Entry) -> Void
@@ -127,7 +185,10 @@ private struct InboxKeys: ViewModifier {
     /// buttons without a picture.
     @Environment(\.accessibilityVoiceOverEnabled) private var hasVoiceOver
     @Environment(\.accessibilitySwitchControlEnabled) private var hasSwitches
-    let focus: InboxFocus
+    let shell: WebShell
+
+    private var focus: InboxFocus { shell.inbox }
+    private var isWriting: Bool { focus.isWriting || shell.composer.isEditing }
 
     func body(content: Content) -> some View {
         content.background { if !hasVoiceOver, !hasSwitches { keys } }
@@ -141,9 +202,11 @@ private struct InboxKeys: ViewModifier {
             key("Card before", .leftArrow) { focus.move(by: -1) }
             Button("Undo") { Task { await model.board.desk.undo() } }
                 .keyboardShortcut("z", modifiers: .command)
-                .disabled(focus.isWriting || model.board.desk.undoable == nil)
+                .disabled(isWriting || model.board.desk.undoable == nil)
         }
-        .disabled(places.tab != .inbox || places.thread != nil || focus.sheet != nil)
+        .disabled(
+            places.tab != .inbox || places.thread != nil && !places.answersInThreads
+                || places.page != nil || focus.sheet != nil)
         .opacity(0)
         .accessibilityHidden(true)
     }
@@ -151,73 +214,7 @@ private struct InboxKeys: ViewModifier {
     private func key(
         _ title: String, _ key: KeyEquivalent, action: @escaping () -> Void
     ) -> some View {
-        Button(title, action: action).keyboardShortcut(key, modifiers: []).disabled(focus.isWriting)
-    }
-}
-
-/// The card and its thread: next to each other, one above the other, or only the
-/// card, whatever there's room for.
-struct InboxColumns<Card: View>: View {
-    @Environment(AppPlaces.self) private var places
-    let shell: WebShell
-    @ViewBuilder let card: Card
-    /// Opens the card's thread by itself.
-    let openThread: () -> Void
-    /// Without what a keyboard takes, or it would turn the layout around.
-    @State private var size = CGSize.zero
-
-    private enum Arrangement { case across, down, alone }
-
-    private var arrangement: Arrangement {
-        if size.width >= 800 { return .across }
-        return size.height >= 900 && size.width >= 440 ? .down : .alone
-    }
-
-    var body: some View {
-        let layout =
-            arrangement == .down
-            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-        let thread = arrangement == .alone ? nil : places.beside
-        layout {
-            card.frame(
-                maxWidth: arrangement == .across && thread != nil ? size.width * 0.46 : .infinity,
-                maxHeight: arrangement == .down && thread != nil ? size.height * 0.46 : .infinity)
-            if let thread {
-                Divider().ignoresSafeArea(edges: arrangement == .across ? .vertical : [])
-                VStack(spacing: 0) {
-                    ThreadTitleRow(shell: shell, thread: thread, open: openThread)
-                    PageSpot(shell: shell, pane: .beside(thread))
-                }
-                .modifier(TakesHeader(shell: shell, isOnShow: places.holder == .beside(thread)))
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background {
-            Color.clear.ignoresSafeArea(.keyboard)
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
-        }
-        .onChange(of: arrangement != .alone, initial: true) { _, isRoomy in
-            places.hasRoomBeside = isRoomy
-        }
-    }
-}
-
-/// Above a thread that has no bar of its own.
-private struct ThreadTitleRow: View {
-    let shell: WebShell
-    let thread: ThreadReference
-    let open: () -> Void
-
-    var body: some View {
-        HStack {
-            ThreadTitle(shell: shell, thread: thread)
-            Spacer(minLength: 0)
-            Button("Show only the thread", systemImage: "arrow.up.left.and.arrow.down.right", action: open)
-                .labelStyle(.iconOnly)
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
+        Button(title, action: action).keyboardShortcut(key, modifiers: []).disabled(isWriting)
     }
 }
 

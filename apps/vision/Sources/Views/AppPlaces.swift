@@ -41,8 +41,6 @@ final class AppPlaces {
     enum Pane: Equatable {
         /// A thread open in a tab.
         case thread(AppTab, ThreadReference)
-        /// The thread beside the card in front in the Inbox.
-        case beside(ThreadReference)
         /// The sheet over the tabs.
         case sheet
     }
@@ -62,9 +60,6 @@ final class AppPlaces {
     var inboxFirst: ThreadReference?
     /// The entry to put in front there.
     var inboxEntry: Attention.Entry.ID?
-    /// The thread of the card in front, to show beside it where there's room.
-    /// Whoever shows the cards sets it. bb takes a thread on show for read.
-    var beside: ThreadReference? { didSet { settle() } }
     var scope = Scope.all
     /// Whether the person asked for the search field, which takes it back once
     /// it has the focus.
@@ -110,8 +105,12 @@ final class AppPlaces {
     var barEnd = 0.0
     /// Whether the list shows where it's beside the thread.
     var showsList = true
-    /// Whether the Inbox has room for a thread beside the card.
-    var hasRoomBeside = false { didSet { settle() } }
+    /// Whether the Inbox has threads beside its list rather than cards, each with
+    /// what it waits for above its message box.
+    var answersInThreads = false
+    /// Whether the thread open in the Inbox is there by itself, rather than opened
+    /// from a page that's still behind it.
+    private(set) var isInboxInThread = true
     /// Who has the page. Nobody else may take it from there, and once nothing
     /// shows it, it stays until it's out of view.
     private(set) var holder: Pane?
@@ -134,13 +133,8 @@ final class AppPlaces {
     /// Whether a tab is the one in view, with a thread open in it.
     func isOnShow(in tab: AppTab) -> Bool { self.tab == tab && thread != nil }
 
-    /// The thread in view, on its own or beside a card.
-    var threadOnShow: ThreadReference? {
-        thread ?? (tab == .inbox && !isStacked && hasRoomBeside ? beside : nil)
-    }
-
     /// What the page should be on; nil while that doesn't matter.
-    var wanted: String? { isSheetClosing ? nil : page ?? threadOnShow?.path }
+    var wanted: String? { isSheetClosing ? nil : page ?? thread?.path }
 
     private func settle() {
         let next: Pane? =
@@ -148,8 +142,6 @@ final class AppPlaces {
                 .sheet
             } else if let thread {
                 .thread(tab, thread)
-            } else if let threadOnShow {
-                .beside(threadOnShow)
             } else {
                 holder
             }
@@ -161,6 +153,14 @@ final class AppPlaces {
     func open(_ thread: ThreadReference) {
         trails[tab] = nil
         threads[tab] = thread
+    }
+
+    /// Has a thread beside the Inbox's list, or nothing, whichever tab shows.
+    func putBesideInbox(_ thread: ThreadReference?) {
+        isInboxInThread = thread != nil
+        guard path(in: .inbox) != (thread.map { [$0] } ?? []) else { return }
+        trails[.inbox] = nil
+        threads[.inbox] = thread
     }
 
     /// Goes on to what a thread links to, with a way back to it.
@@ -175,7 +175,7 @@ final class AppPlaces {
     /// waits, so it opens in the one that lists it.
     func reveal(_ thread: ThreadReference, isCoordinator: Bool) {
         page = nil
-        guard threadOnShow?.threadID != thread.threadID else { return }
+        guard self.thread?.threadID != thread.threadID else { return }
         origin = nil
         if tab == .inbox { tab = isCoordinator ? .coordinators : .active }
         open(thread)
@@ -192,7 +192,7 @@ final class AppPlaces {
     func showInbox(first thread: ThreadReference, entry: Attention.Entry.ID? = nil) {
         if let goesElsewhere { return goesElsewhere(.inbox(first: thread, entry: entry)) }
         origin = threads[tab].map { (tab, $0) }
-        threads[.inbox] = nil
+        if !answersInThreads { threads[.inbox] = nil }
         tab = .inbox
         inboxFirst = thread
         inboxEntry = entry
@@ -211,7 +211,9 @@ final class AppPlaces {
         origin = nil
         if tab == self.tab {
             // Beside its list a thread is in nobody's way.
-            if isStacked || tab == .inbox { leave() }
+            if isStacked || tab == .inbox && !answersInThreads { leave() }
+            // Back from what the thread there led to.
+            if tab == .inbox, let first = path(in: tab).first { open(first) }
             showsList = true
         }
         if tab != .inbox { inboxFirst = nil }

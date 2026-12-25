@@ -81,6 +81,7 @@ struct ShellSurface: View {
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
+            PanelLayer(shell: shell).zIndex(2)
             TalkBarLayer(shell: shell).zIndex(3)
             status
         }

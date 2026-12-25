@@ -3,8 +3,10 @@ import XCTest
 /// Goes through what waits in the Inbox, one card after the other, with the
 /// samples of stand-in-queue.mjs.
 extension SmokeTests {
-    private var page: XCUIElement { app.scrollViews["inbox"].firstMatch }
-    private var card: XCUIElement { any("card") }
+    /// What the answers are in: the page with the card, or beside a list what
+    /// unfolds above the message box of the thread.
+    private var page: XCUIElement { hasPanel ? any("panel") : app.scrollViews["inbox"].firstMatch }
+    private var card: XCUIElement { any(hasPanel ? "panel-title" : "card") }
     private func any(_ id: String) -> XCUIElement {
         app.descendants(matching: .any)[id].firstMatch
     }
@@ -30,7 +32,7 @@ extension SmokeTests {
         let inPile = any("pile-\(name)")
         // While one writes, the keyboard has the room of the pile.
         #if os(iOS)
-            if app.keyboards.firstMatch.exists {
+            if !hasPanel, app.keyboards.firstMatch.exists {
                 let top = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(
                     withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
@@ -55,14 +57,15 @@ extension SmokeTests {
     func testAnswersCardAfterCard() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails, 4 workers have stopped", "What stands still isn't first")
-        XCTAssertTrue(card.label.contains("1 of 9"), card.label)
+        if !hasPanel { XCTAssertTrue(card.label.contains("1 of 9"), card.label) }
 
         press(answer("ask"), "There's no way to ask")
         expectCard("Which teal", "It doesn't go on to the next one")
         XCTAssertTrue(try heard().contains(#""action":"ask""#))
         expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
         app.buttons["undo-answer"].firstMatch.tap()
-        XCTAssertTrue(until { card.label.contains("2 of 9") }, "It doesn't come back: \(card.label)")
+        XCTAssertTrue(until { any("pile-Orchard").exists }, "It doesn't come back")
+        if !hasPanel { XCTAssertTrue(until { card.label.contains("2 of 9") }, card.label) }
 
         press(answer("Teal #14B8A6"), "There's no Teal")
         expectCard("When does release 3.2 go out?", "It doesn't go on to the questions")
@@ -244,7 +247,7 @@ extension SmokeTests {
 
         try begin(at: "Inbox", having: .none)
         expectCard("Upgrade the iOS build", "A thread that failed isn't there")
-        press(answer("thread"), "It doesn't lead to the thread")
+        if !hasPanel { press(answer("thread"), "It doesn't lead to the thread") }
         expect(threadActions, "The thread doesn't open")
     }
 }

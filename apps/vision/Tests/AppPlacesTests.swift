@@ -70,16 +70,20 @@ struct AppPlacesFrameTests {
         #expect(places.tab == .coordinators && places.thread == thread("a"))
     }
 
-    @Test func showsTheCardsThreadOnlyWithRoomForIt() {
+    @Test func hasAThreadBesideTheInboxWhereThereAreNoCards() {
         let places = AppPlaces()
-        places.beside = thread("a")
-        #expect(places.wanted == nil)
         places.isStacked = false
-        #expect(places.wanted == nil)
-        places.hasRoomBeside = true
-        #expect(places.holder == .beside(thread("a")) && places.wanted == thread("a").path)
-        places.open(thread("a"))
-        #expect(places.holder == .thread(.inbox, thread("a")))
+        places.answersInThreads = true
+        places.putBesideInbox(thread("a"))
+        #expect(places.holder == .thread(.inbox, thread("a")) && places.wanted == thread("a").path)
+        places.follow(thread("b"))
+        places.choose(.inbox)
+        #expect(places.path(in: .inbox) == [thread("a")], "It goes back to the one beside the list")
+        places.choose(.active)
+        places.putBesideInbox(thread("c"))
+        #expect(places.thread == nil, "It shows in another tab")
+        places.choose(.inbox)
+        #expect(places.thread == thread("c"))
     }
 
     @Test func keepsAThreadBesideItsListWhenItsTabIsChosenAgain() {

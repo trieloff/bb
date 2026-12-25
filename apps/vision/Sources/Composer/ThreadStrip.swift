@@ -4,16 +4,30 @@ import SwiftUI
 /// with the suggested answer on it. What stands in the way of the thread, such
 /// as that it's snoozed, is said in the same place.
 struct ThreadStrip: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
     /// What waited for an answer here, to know which one to take back.
     @State private var known: Set<Attention.Entry.ID> = []
 
     private var board: ThreadBoard { shell.model.board }
+    private var focus: InboxFocus { shell.inbox }
 
     var body: some View {
         let entries = entries
         Group {
-            if let undoable = board.desk.undoable, known.contains(undoable.entryID) {
+            if let entry = unfolded(of: entries) {
+                VStack(spacing: 8) {
+                    if let undoable {
+                        undo(undoable)
+                    } else if shell.conversation.current?.isCutOff == true {
+                        cutOff
+                    }
+                    // Nothing of the window's environment gets here.
+                    InboxPanel(shell: shell, entries: entries, entry: entry)
+                        .id(entry.id)
+                        .environment(shell.model)
+                }
+            } else if let undoable {
                 undo(undoable)
             } else if shell.conversation.current?.isCutOff == true {
                 cutOff
@@ -28,10 +42,33 @@ struct ThreadStrip: View {
         .onChange(of: entries.map(\.id), initial: true) { _, ids in known.formUnion(ids) }
     }
 
+    /// The answer to take back, unless the list beside it says so.
+    private var undoable: AttentionDesk.Undoable? {
+        guard !(focus.unfolds && focus.isInFront && focus.hasList),
+            let undoable = board.desk.undoable, known.contains(undoable.entryID)
+        else { return nil }
+        return undoable
+    }
+
+    /// The one to answer here. While the person writes a message, the
+    /// conversation needs the room.
+    private func unfolded(of entries: [Attention.Entry]) -> Attention.Entry? {
+        guard focus.unfolds, !shell.composer.isEditing, let thread = shell.thread,
+            focus.unfolded?.threadID == thread.threadID
+        else { return nil }
+        return focus.front(of: entries)
+    }
+
+    private func unfold(_ entry: Attention.Entry) {
+        guard let thread = shell.thread else { return }
+        shell.composer.requestFocus(false)
+        withAnimation(reducesMotion ? nil : .snappy) { focus.unfold(entry.id, in: thread.threadID) }
+    }
+
     /// What the thread's agent asks in the message box's place needs no line
     /// above it.
     private var entries: [Attention.Entry] {
-        let isAsking = shell.ask != nil
+        let isAsking = shell.ask != nil && shell.askEntry == nil
         return shell.waiting.filter { entry in
             if isAsking, entry.threadID == shell.thread?.threadID,
                 case .interaction = entry.source
@@ -46,7 +83,7 @@ struct ThreadStrip: View {
 
     private func open(_ entry: Attention.Entry, count: Int) -> some View {
         StripLine(symbol: entry.kind.symbol, shade: entry.kind.shade, spoken: entry.kind.spoken) {
-            shell.show(entry)
+            if focus.unfolds { unfold(entry) } else { shell.show(entry) }
         } words: {
             Text(entry.short ?? entry.text).fontWeight(.semibold)
             HStack(spacing: 4) {
@@ -57,7 +94,7 @@ struct ThreadStrip: View {
                         Text(count > 1 ? "\(count) open" : entry.standing(at: time.date))
                     }
                 }
-                Image(systemName: "chevron.forward").font(.caption2.bold())
+                Image(systemName: focus.unfolds ? "chevron.up" : "chevron.forward").font(.caption2.bold())
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -101,7 +138,14 @@ struct ThreadStrip: View {
         case .answer(let answer):
             Task { await board.answer(answer, to: entry, saying: choice.receipt) }
         case .openThread: shell.open(threadID: entry.threadID)
-        case .enterSecret, .readPlan, .answerQuestions, .write: shell.show(entry)
+        case .enterSecret, .readPlan, .answerQuestions, .write:
+            if !focus.unfolds {
+                shell.show(entry)
+            } else if choice.effect == .answerQuestions {
+                unfold(entry)
+            } else {
+                focus.take(choice, for: entry, on: board) { _ in }
+            }
         }
     }
 
@@ -173,6 +217,21 @@ extension WebShell {
         else { return [] }
         return attention.stops(first: thread.threadID).flatMap(\.entries)
             .filter { $0.belongs(to: thread.threadID) }
+    }
+
+    /// What the thread's agent stopped for, as the Inbox has it, where that takes
+    /// the place of the page's own form. There it can be put off and taken back.
+    var askEntry: Attention.Entry? {
+        guard inbox.unfolds, inbox.isInFront, let ask else { return nil }
+        return waiting.first { $0.isAnswerable && $0.source == .interaction(id: ask.id) }
+    }
+
+    /// Whether the agent has its answer, or is about to get it.
+    var hasAnsweredAsk: Bool {
+        guard let ask, inbox.given.contains(ask.id), model.board.desk.attention != nil else {
+            return false
+        }
+        return !waiting.contains { $0.source == .interaction(id: ask.id) }
     }
 
     /// To the Inbox, or where the thread itself asks if there is none.

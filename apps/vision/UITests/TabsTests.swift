@@ -39,7 +39,7 @@ extension SmokeTests {
             XCUIDevice.shared.orientation = .landscapeLeft
             defer { XCUIDevice.shared.orientation = .portrait }
             try begin(at: "Inbox", having: .queue)
-            expect(app.descendants(matching: .any)["card"].firstMatch, "There's no card")
+            expect(app.descendants(matching: .any)["panel"].firstMatch, "Nothing waits")
             let height = app.buttons["person"].firstMatch.frame.minY
             for tab in ["Active", "Coordinators", "Search"] {
                 choose(tab: tab)

@@ -36,7 +36,13 @@ struct AppTabs: View {
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())
         .modifier(SearchShortcuts())
-        .onChange(of: sizeClass, initial: true) { places.isStacked = sizeClass == .compact }
+        .modifier(InboxPlace(shell: shell))
+        .onChange(of: sizeClass, initial: true) {
+            places.isStacked = sizeClass == .compact
+            // An iPhone Duo keeps the cards, also when it's open.
+            places.answersInThreads =
+                !places.isStacked && UIDevice.current.userInterfaceIdiom != .phone
+        }
         // The badge counts whatever tab shows.
         .task { await model.board.watch() }
         .task { await model.board.watchInbox() }

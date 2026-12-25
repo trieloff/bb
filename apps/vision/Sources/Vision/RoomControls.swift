@@ -21,9 +21,9 @@ private struct OwnWindowButton: View {
 
     var body: some View {
         Button("Open in its own window", systemImage: "macwindow.badge.plus") {
-            if let thread = places.threadOnShow { openWindow(id: WindowID.thread, value: thread) }
+            if let thread = places.thread { openWindow(id: WindowID.thread, value: thread) }
         }
-        .disabled(places.threadOnShow == nil)
+        .disabled(places.thread == nil)
         .accessibilityIdentifier("open-current-thread-in-window")
     }
 }

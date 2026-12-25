@@ -74,12 +74,25 @@ private struct ThreadBar: ViewModifier {
                                     .glassEffect(.regular.interactive(), in: .capsule)
                                 #endif
                         }
+                        .frame(
+                            idealWidth: isLeading ? 2000 : nil, maxWidth: isLeading ? .infinity : nil,
+                            alignment: .leading)
                     }
                 }
                 ThreadControls(shell: shell, tab: tab)
             }
             .background { ReloadButton(shell: shell).hidden() }
             .modifier(TakesHeader(shell: shell, isOnShow: isOnShow))
+    }
+
+    /// The bar goes over the details as well. In its middle, the title would be
+    /// over neither.
+    private var isLeading: Bool {
+        #if os(iOS)
+            !places.isStacked && places.hasRoomForDetails && places.showsDetails
+        #else
+            false
+        #endif
     }
 
     private var title: String {

@@ -11,6 +11,7 @@ extension SmokeTests {
 
     /// What waits is answered in the Inbox, which leads back.
     func testGoesFromAThreadToItsCardAndBack() throws {
+        try XCTSkipIf(hasPanel, "It unfolds in the thread")
         try begin(in: .toggle)
         expect(strip, "The thread doesn't show its card")
         strip.tap()
@@ -21,6 +22,30 @@ extension SmokeTests {
         expect(back, "There's no way back")
         back.tap()
         expectThread("Add a dark mode toggle", "It doesn't lead back to the thread")
+    }
+
+    func testUnfoldsWhatAThreadWaitsFor() throws {
+        try XCTSkipUnless(hasPanel, "It has a card in the Inbox")
+        try begin(in: .toggle)
+        let panel = app.descendants(matching: .any)["panel"].firstMatch
+        let teal = app.descendants(matching: .any)["answer-Teal"].firstMatch
+        expect(messageBox, "The thread doesn't open")
+        expect(strip, "The thread doesn't say what it waits for")
+        XCTAssertFalse(panel.exists, "It's unfolded before anyone asked for it")
+        strip.tap()
+        expect(teal, "It doesn't unfold", within: 5)
+        XCTAssertTrue(messageBox.exists, "It has the place of the message box")
+        expectThread("Add a dark mode toggle", "It leaves the thread")
+        app.buttons["fold"].firstMatch.tap()
+        XCTAssertTrue(panel.goes(), "It doesn't fold again")
+
+        strip.tap()
+        expect(teal, "It unfolds only once", within: 5)
+        teal.tap()
+        expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
+        XCTAssertTrue(until { panel.exists && !teal.exists }, "It doesn't go on to the next one")
+        startWriting()
+        XCTAssertTrue(panel.goes(), "It takes the room of the conversation while one writes")
     }
 
     /// The Inbox leaves this card out, so it opens above the thread.

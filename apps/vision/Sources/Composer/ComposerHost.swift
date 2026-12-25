@@ -149,7 +149,7 @@ final class ComposerHost: UIView {
         super.updateProperties()
         // Once the page is elsewhere, nothing here can be tied to it.
         guard let shell, shell.webView.superview === self, let box, let place else { return }
-        keyboardTop?.isActive = shell.composer.isEditing
+        keyboardTop?.isActive = shell.composer.isEditing || shell.inbox.unfolds && shell.inbox.isWriting
         placeSuggestions()
         guard let state = shell.composer.state, shell.phase == .ready else {
             box.isHidden = true
@@ -158,8 +158,13 @@ final class ComposerHost: UIView {
         let scale = shell.webView.scrollView.zoomScale
         let below = state.frame.viewport - state.frame.y - state.frame.height
         let isLow = below < state.frame.y
-        place.left.constant = state.frame.x * scale
-        place.width.constant = state.frame.width * scale
+        if let column = shell.conversation.column, shell.inbox.unfolds {
+            place.left.constant = column.minX
+            place.width.constant = column.width
+        } else {
+            place.left.constant = state.frame.x * scale
+            place.width.constant = state.frame.width * scale
+        }
         if shell.composer.height > 0 { place.height.constant = shell.composer.height }
         place.top.constant = state.frame.y * scale
         place.bottom.constant = -below * scale

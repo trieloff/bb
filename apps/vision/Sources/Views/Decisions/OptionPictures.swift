@@ -54,6 +54,7 @@ extension UIImage {
 
 /// An option as a picture with its name below, for a row of them.
 struct PictureChoice: View {
+    @Environment(\.isInPanel) private var isInPanel
     let entry: Attention.Entry
     let index: Int
     let choice: AttentionChoice
@@ -77,7 +78,7 @@ struct PictureChoice: View {
                 .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
             }
             .foregroundStyle(choice.isMain ? Shade(.white) : .words)
-            .background(choice.isMain ? .suggestion : Shade.paper)
+            .background(choice.isMain ? .suggestion : isInPanel ? .hollow : Shade.paper)
             .clipShape(shape)
             .contentShape(shape)
             .lightsUp(in: shape)

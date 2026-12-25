@@ -454,6 +454,16 @@ final class SmokeTests: XCTestCase {
         expect(messageBox, "The page isn't signed in to the paired server")
     }
 
+    /// Whether what a thread waits for unfolds in it, as beside a list on an iPad
+    /// and Apple Vision Pro, rather than being a card.
+    var hasPanel: Bool {
+        #if os(visionOS)
+            true
+        #else
+            UIDevice.current.userInterfaceIdiom == .pad
+        #endif
+    }
+
     var messageBox: XCUIElement { app.textViews["message-box"].firstMatch }
 
     private var message: String { messageBox.value as? String ?? "" }

@@ -48,7 +48,9 @@ struct ComposerArea: View {
 
     @ViewBuilder
     private func box(_ state: PageComposer.State) -> some View {
-        if let ask = shell.ask, let conversation = shell.conversation.current {
+        if shell.askEntry != nil || shell.hasAnsweredAsk {
+            EmptyView()
+        } else if let ask = shell.ask, let conversation = shell.conversation.current {
             // Nothing of the window's environment gets here.
             AskCard(shell: shell, pending: conversation.pending, ask: ask)
                 .environment(shell.model)

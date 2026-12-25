@@ -74,6 +74,7 @@ final class Dictation {
 /// Where the person answers in their own words, written or spoken.
 struct WordsField: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.isInPanel) private var isInPanel
     let prompt: String
     @Binding var text: String
     var isWriting: FocusState<Bool>.Binding
@@ -97,7 +98,8 @@ struct WordsField: View {
                 button
             }
             .padding(.leading, 16)
-            .background(Shade.paper, in: .rect(cornerRadius: InboxSize.target / 2))
+            .background(
+                isInPanel ? .hollow : Shade.paper, in: .rect(cornerRadius: InboxSize.target / 2))
             if let failure = dictation.failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
@@ -154,8 +156,9 @@ struct WordsField: View {
 
 /// A sign in a circle, as large as a finger or a look needs.
 struct RoundButtonStyle: ButtonStyle {
+    @Environment(\.isInPanel) private var isInPanel
     var isMain = false
-    var ground = Shade.paper
+    var ground: Shade?
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -164,7 +167,7 @@ struct RoundButtonStyle: ButtonStyle {
             .foregroundStyle(isMain ? Shade(.white) : .link)
             .frame(width: InboxSize.target, height: InboxSize.target)
             .background {
-                Circle().fill(isMain ? .suggestion : ground).padding(isMain ? 5 : 0)
+                Circle().fill(isMain ? .suggestion : ground ?? (isInPanel ? .hollow : .paper)).padding(isMain ? 5 : 0)
             }
             .opacity(configuration.isPressed ? 0.6 : 1)
             .contentShape(.circle)

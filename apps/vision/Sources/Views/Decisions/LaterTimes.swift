@@ -40,9 +40,10 @@ struct LaterTime: Equatable, Identifiable {
 /// The menu beside the field for words: when to come back to an entry, or all that
 /// can be done about it.
 struct EntryMenu: View {
+    @Environment(\.isInPanel) private var isInPanel
     let focus: InboxFocus
     let entry: Attention.Entry
-    let open: (Attention.Entry) -> Void
+    let open: ((Attention.Entry) -> Void)?
 
     var body: some View {
         let hasAll = entry.actsFromMenu
@@ -59,7 +60,7 @@ struct EntryMenu: View {
                 .foregroundStyle(Shade.link)
                 .padding(.horizontal, 16)
                 .frame(minHeight: InboxSize.target)
-                .background(Shade.paper, in: .capsule)
+                .background(isInPanel ? .hollow : Shade.paper, in: .capsule)
                 .contentShape(.capsule)
                 .lightsUp(in: .capsule)
         }
@@ -74,7 +75,8 @@ struct EntryActions: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
-    let open: (Attention.Entry) -> Void
+    /// Nil where the thread is on show.
+    let open: ((Attention.Entry) -> Void)?
 
     var body: some View {
         // Several questions are answered on the card.
@@ -82,7 +84,7 @@ struct EntryActions: View {
             Section {
                 ForEach(entry.choices.filter { $0.effect != .openThread }) { choice in
                     Button {
-                        focus.take(choice, for: entry, on: model.board, open: open)
+                        focus.take(choice, for: entry, on: model.board) { open?($0) }
                     } label: {
                         Label(choice.title, systemImage: choice.symbol)
                         if let subtitle = choice.subtitle { Text(subtitle) }
@@ -92,7 +94,9 @@ struct EntryActions: View {
         }
         Section {
             Menu("Later", systemImage: "clock") { LaterItems(focus: focus, entry: entry) }
-            Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
+            if let open {
+                Button("Open the thread", systemImage: "arrow.up.right") { open(entry) }
+            }
         }
     }
 }

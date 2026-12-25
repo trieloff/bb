@@ -7,10 +7,11 @@ struct QuestionForm: View {
 
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.isInPanel) private var isInPanel
     let focus: InboxFocus
     let entry: Attention.Entry
     let questions: [Question]
-    let open: (Attention.Entry) -> Void
+    let open: ((Attention.Entry) -> Void)?
     @FocusState private var isWriting: Bool
 
     private var draft: InboxDraft { focus.draft(of: entry) }
@@ -53,8 +54,8 @@ struct QuestionForm: View {
             }
         }
         .foregroundStyle(Shade.words)
-        .padding(.horizontal, 16)
-        .padding(.top, 6)
+        .padding(.horizontal, isInPanel ? 0 : 16)
+        .padding(.top, isInPanel ? 0 : 6)
         if question.multiSelect {
             VStack(spacing: 0) {
                 ForEach(question.options) { option in
@@ -62,7 +63,15 @@ struct QuestionForm: View {
                     if option.id != question.options.last?.id { Divider().padding(.leading, 52) }
                 }
             }
-            .background(Shade.paper, in: .rect(cornerRadius: 22, style: .continuous))
+            .background(paper, in: .rect(cornerRadius: 22, style: .continuous))
+        } else if isInPanel {
+            FlowLayout {
+                ForEach(question.options) { option in
+                    PanelChoice(choice: choice(option, of: question)) {
+                        change { $0.pick(option.value, for: question) }
+                    }
+                }
+            }
         } else {
             ForEach(question.options) { option in
                 ChoiceRow(choice: choice(option, of: question)) {
@@ -82,6 +91,8 @@ struct QuestionForm: View {
             }
         }
     }
+
+    private var paper: Shade { isInPanel ? .hollow : .paper }
 
     private func place(_ question: Question) -> String? {
         let number = questions.firstIndex(of: question).map { $0 + 1 } ?? 1
@@ -189,7 +200,7 @@ struct QuestionForm: View {
             .foregroundStyle(Shade.words)
             .padding(.horizontal, 16)
             .frame(minHeight: InboxSize.target + 6)
-            .background(Shade.paper, in: .rect(cornerRadius: 18, style: .continuous))
+            .background(paper, in: .rect(cornerRadius: 18, style: .continuous))
             .contentShape(.rect(cornerRadius: 18))
             .lightsUp(in: .rect(cornerRadius: 18))
         }
@@ -216,9 +227,10 @@ struct QuestionForm: View {
     }
 }
 
-/// The one thing to do next, as wide as what it's about.
+/// The one thing to do next, as wide as the card it's about.
 struct WideButton: View {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isInPanel) private var isInPanel
     let title: String
     var isMain = true
     let action: () -> Void
@@ -227,7 +239,10 @@ struct WideButton: View {
         Button(action: action) {
             Text(title)
                 .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: max(52, InboxSize.target))
+                .padding(.horizontal, 20)
+                .frame(
+                    maxWidth: isInPanel ? nil : .infinity,
+                    minHeight: isInPanel ? InboxSize.target : max(52, InboxSize.target))
                 .foregroundStyle(!isEnabled ? .softWords : isMain ? Shade(.white) : .link)
                 .background(!isEnabled ? .hollow : isMain ? .suggestion : Shade.paper, in: .capsule)
                 .contentShape(.capsule)

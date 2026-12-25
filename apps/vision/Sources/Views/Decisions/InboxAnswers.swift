@@ -83,7 +83,9 @@ struct ReplyRow: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
-    let open: (Attention.Entry) -> Void
+    /// Nil where the thread is on show.
+    let open: ((Attention.Entry) -> Void)?
+    var hasField = true
     @FocusState private var isWriting: Bool
 
     var body: some View {
@@ -96,7 +98,7 @@ struct ReplyRow: View {
                 }
                 .buttonStyle(RoundButtonStyle())
             }
-            if entry.replyAction != nil {
+            if hasField, entry.replyAction != nil {
                 WordsField(
                     prompt: entry.replyPrompt, text: focus.words(for: entry), isWriting: $isWriting,
                     send: send)

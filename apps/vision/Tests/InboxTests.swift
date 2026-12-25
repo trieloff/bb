@@ -49,6 +49,32 @@ struct InboxFocusTests {
         #expect(focus.shown == nil && focus.stops.isEmpty)
     }
 
+    @Test func unfoldsWhatIsChosenInTheInboxOnly() async {
+        focus.unfolds = true
+        focus.follow(Attention(entries: all), first: nil)
+        #expect(focus.unfolded == nil)
+        focus.unfold("b", in: "thread-b")
+        focus.isInFront = true
+        #expect(focus.unfolded?.entryID == "a")
+        focus.fold()
+        focus.move(by: 1)
+        #expect(focus.unfolded?.entryID == "b" && focus.unfolded?.threadID == "thread-b")
+        focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
+        #expect(focus.front(of: [])?.id == "b", "It goes from under the finger")
+        await until { focus.shown?.id == "c" }
+        #expect(focus.unfolded?.entryID == "c")
+        focus.isInFront = false
+        #expect(focus.unfolded == nil)
+    }
+
+    @Test func goesThroughWhatOneThreadWaitsFor() {
+        focus.unfolds = true
+        focus.unfold("a", in: "coordinator")
+        focus.turn(to: all[1], in: "coordinator")
+        #expect(focus.front(of: all)?.id == "b")
+        #expect(focus.front(of: [all[0], all[2]])?.id == "a", "One that's answered stays")
+    }
+
     @Test func staysWithOneWhileOthersComeAndGo() {
         focus.follow(Attention(entries: [all[1]]), first: nil)
         focus.follow(Attention(entries: all), first: nil)
