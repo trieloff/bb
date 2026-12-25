@@ -35,6 +35,9 @@ struct DetailsPlace: ViewModifier {
         .onChange(of: hasRoom, initial: true) { _, hasRoom in
             if let hasRoom { places.hasRoomForDetails = hasRoom }
         }
+        .onChange(of: isOnShow ? shell.isPanelOpen : nil) { _, isOpen in
+            if let isOpen { places.panelDidChange(isOpen: isOpen) }
+        }
     }
 
     private var column: some View {
@@ -60,6 +63,7 @@ struct DetailsPlace: ViewModifier {
     private func isPresented(beside isBeside: Bool) -> Binding<Bool> {
         Binding {
             places.showsDetails && isOnShow && places.hasRoomForDetails == isBeside
+                && !(isBeside && places.panelHasColumn)
         } set: { isShown in
             if isOnShow, places.hasRoomForDetails == isBeside { places.showsDetails = isShown }
         }

@@ -35,19 +35,26 @@ struct ThreadControls: ToolbarContent {
     }
 }
 
-/// Shows the details, and has them where they're neither a column nor a sheet.
+/// Shows the details, and has them where they're neither a column nor a sheet. While
+/// the page's panel has their column it closes that.
 struct DetailsButton: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
 
     var body: some View {
-        Button(
-            places.showsDetails ? "Hide details" : "Details", systemImage: "sidebar.trailing"
-        ) { places.showsDetails.toggle() }
+        Button(title, systemImage: "sidebar.trailing") {
+            if hidesPanel { shell.togglePanel() } else { places.showsDetails.toggle() }
+        }
         .keyboardShortcut("i", modifiers: [.command, .option])
         .accessibilityIdentifier("details")
         .popover(isPresented: isOpen) { DetailsPanel(shell: shell) }
+    }
+
+    private var hidesPanel: Bool { places.hasRoomForDetails && shell.isPanelOpen == true }
+
+    private var title: String {
+        hidesPanel ? "Hide right panel" : places.showsDetails ? "Hide details" : "Details"
     }
 
     private var isOpen: Binding<Bool> {

@@ -84,5 +84,14 @@ extension SmokeTests {
             NSPredicate(format: "label CONTAINS 'offered here'")
         ).firstMatch
         XCTAssertFalse(refusal.comes(within: 5), "It says there's no such thing")
+        guard hasColumn else { return }
+        // The panel has the details' column, and the messages stay beside it.
+        XCTAssertTrue(details.goes(), "The details leave it no room")
+        let panel = inPage("Show thread info panel")
+        XCTAssertGreaterThan(panel.frame.minX, messageBox.frame.maxX, "It's over the thread")
+        let button = app.buttons["details"].firstMatch
+        XCTAssertEqual(button.label, "Hide right panel")
+        button.tap()
+        expect(details, "The details don't come back", within: 5)
     }
 }
