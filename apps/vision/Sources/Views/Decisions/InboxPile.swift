@@ -1,0 +1,226 @@
+import SwiftUI
+
+extension Attention.Stop {
+    /// Whose line belongs to it; nil for things of several.
+    var paceID: String? {
+        guard case .one(let entry) = self else { return nil }
+        return entry.coordinator?.threadID ?? entry.threadID
+    }
+}
+
+extension [Pace] {
+    func pace(of stop: Attention.Stop) -> Pace? {
+        guard let id = stop.paceID, var pace = first(where: { $0.id == id }) else { return nil }
+        // Its line may end in something more urgent than this.
+        if case .one(let entry) = stop {
+            pace.state = .waiting(entry.kind)
+            pace.stillFor = entry.kind == .stuck ? entry.since.span(until: .now) : nil
+        }
+        return pace
+    }
+
+    /// The coordinators that want nothing.
+    func others(than stops: [Attention.Stop]) -> [Pace] {
+        let asking = Set(stops.compactMap(\.paceID))
+        return filter { !asking.contains($0.id) }
+    }
+}
+
+/// What waits, side by side over the card.
+struct PileStrip: View {
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    let focus: InboxFocus
+    let paces: [Pace]
+    var margin = 16.0
+
+    var body: some View {
+        let others = paces.others(than: focus.stops)
+        VStack(alignment: .leading, spacing: 6) {
+            FirstToken().padding(.horizontal, margin)
+            ScrollViewReader { strip in
+                ScrollView(.horizontal) {
+                    HStack(spacing: 8) {
+                        ForEach(focus.stops) { stop in
+                            Button { focus.go(to: stop.id) } label: {
+                                AttentionChip(
+                                    stop: stop, pace: paces.pace(of: stop),
+                                    isSelected: stop.id == focus.selection)
+                            }
+                            .buttonStyle(.plain)
+                            .lightsUp(in: .rect(cornerRadius: 16))
+                            .accessibilityIdentifier("pile-\(stop.name)")
+                            if stop.id == lastOfFirst { Divider().frame(height: 44) }
+                        }
+                        if !others.isEmpty {
+                            Button { places.choose(.coordinators) } label: { FlockChip(paces: others) }
+                                .buttonStyle(.plain)
+                                .lightsUp(in: .rect(cornerRadius: 16))
+                                .accessibilityHint("Shows the coordinators")
+                                .accessibilityIdentifier("pile-others")
+                        }
+                    }
+                    .padding(.horizontal, margin)
+                }
+                .scrollIndicators(.hidden)
+                // An iPhone Duo has the time and its buttons at the side.
+                .clipped()
+                .onChange(of: focus.selection, initial: true) { before, id in
+                    guard let id else { return }
+                    withAnimation(before == id || reducesMotion ? nil : .smooth) {
+                        strip.scrollTo(id, anchor: .center)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("What waits")
+    }
+
+    /// Where those of the one asked for end, and the rest begins.
+    private var lastOfFirst: Attention.Stop.ID? {
+        guard let first = places.inboxFirst?.threadID else { return nil }
+        let own = focus.stops.filter { $0.entries.contains { $0.belongs(to: first) } }
+        return own.count < focus.stops.count ? own.last?.id : nil
+    }
+}
+
+/// Says whose things are in front, and puts them back in line.
+struct FirstToken: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+
+    var body: some View {
+        if let first = places.inboxFirst {
+            let name = (model.board.title(of: first) ?? "This thread").withoutCoordinator
+            Button {
+                withAnimation { places.inboxFirst = nil }
+            } label: {
+                HStack(spacing: 8) {
+                    Text("\(name) first").lineLimit(1)
+                    Image(systemName: "xmark").font(.footnote.bold())
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Shade.link)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .background(Shade.linkGround, in: .capsule)
+                .contentShape(.rect.inset(by: (36 - InboxSize.target) / 2))
+                .lightsUp(in: .capsule)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(name) comes first. Put everything back in order")
+            .accessibilityIdentifier("inbox-first")
+        }
+    }
+}
+
+/// What waits, one below the other at the side of a wide window.
+struct PileList: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    let focus: InboxFocus
+
+    var body: some View {
+        let paces = model.board.paces
+        let others = paces.others(than: focus.stops)
+        List(selection: Binding { focus.selection } set: { focus.go(to: $0) }) {
+            if places.inboxFirst != nil {
+                FirstToken().selectionDisabled().listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            ForEach(focus.stops) { stop in
+                PileRow(stop: stop, pace: paces.pace(of: stop), isSelected: stop.id == focus.selection)
+                    .listRowBackground(ground(stop.id == focus.selection ? stop.kind.tone.ground : .paper))
+            }
+            .listRowSeparator(.hidden)
+            Section {
+                if !others.isEmpty {
+                    Button { places.choose(.coordinators) } label: { OthersRow(paces: others) }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("pile-others")
+                        .listRowBackground(ground(.paper))
+                }
+                SnoozedLine().listRowBackground(Color.clear)
+            }
+            .selectionDisabled()
+            .listRowSeparator(.hidden)
+        }
+        .listStyle(.sidebar)
+        .listRowSpacing(8)
+        .accessibilityIdentifier("pile")
+        .animation(.default, value: focus.stops.map(\.id))
+        .refreshable { await model.board.refreshAll() }
+    }
+
+    private func ground(_ shade: Shade) -> some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(shade)
+    }
+}
+
+private struct PileRow: View {
+    let stop: Attention.Stop
+    let pace: Pace?
+    let isSelected: Bool
+
+    private var tone: Tone { isSelected ? stop.kind.tone : .plain }
+
+    /// What it's about: there's more room for it than in a chip.
+    private func line(at now: Date) -> String {
+        guard case .one(let entry) = stop, entry.kind != .stuck else { return stop.brief(at: now) }
+        return entry.short ?? entry.text
+    }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: stop.kind.symbol)
+                .foregroundStyle(isSelected ? tone.words : stop.kind.shade)
+                .frame(width: 22)
+                .accessibilityLabel(stop.kind.spoken)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(stop.name).fontWeight(.semibold)
+                TimelineView(.everyMinute) { time in
+                    Text(line(at: time.date))
+                        .font(.subheadline)
+                        .foregroundStyle(tone.softWords)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            if let pace, pace.hasLine {
+                PaceLine(
+                    pace: pace, tone: tone, shade: isSelected ? nil : stop.kind.shade, width: 1.8,
+                    mark: 0, fill: 0.12, saysTime: false
+                )
+                .frame(width: 56, height: 26)
+            }
+        }
+        .foregroundStyle(tone.words)
+        .frame(minHeight: InboxSize.target)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pile-\(stop.name)")
+    }
+}
+
+private struct OthersRow: View {
+    let paces: [Pace]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text(paces.count == 1 ? "1 other" : "\(paces.count) others").fontWeight(.semibold)
+                Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Shade.softWords)
+            }
+            Flock(paces: paces, strength: 0.34, width: 1).frame(height: 64)
+        }
+        .foregroundStyle(Shade.words)
+        .padding(.vertical, 6)
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint("Shows the coordinators")
+    }
+}

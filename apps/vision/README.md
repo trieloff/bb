@@ -138,16 +138,20 @@ the server:
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. The
   calm ones fold away. A thread's menu makes it a coordinator, or no longer one.
-- **Decisions**: the Inbox has what failed, agents' questions, decision cards, stalled turns and unread
-  answers. Answer with a tap or in your own words, run next steps, and look at
-  pictures up close. Loose ends are ticked off as in Reminders; swipe one to hand
-  it back to the agent. Swipe or long-press an entry to snooze it, mark it read or
-  clear its card. A wide window, as on iPad and Apple Vision Pro, has a list of
-  what waits on one side and the one you chose on the other, with the agent's
-  latest answer below it. Where there's room, its thread is beside it too, or
-  below it on an upright iPad. An unread answer's isn't, as bb would take the
-  thread for read. Once one is dealt with, the next takes its place. The inbox is also with the message box for a
-  new thread: under it in a wide window, above it on an iPhone.
+- **The Inbox** is a pile of all that waits for you, with one card in front: first
+  what's stuck or failed, then what's asked, then what could start, and last the
+  small things only you can do. Answer with a tap, or in your own words, typed or
+  spoken. The next card follows, and for five seconds the answer can be taken
+  back. Swipe, or tap one in the pile, to go to another; what you began stays.
+  Options with pictures open large, a plan can go back with a wish for a single
+  step, and keys and passwords go straight to where the agent wants them, never
+  through the plugin. "Later" puts a card's thread off. In a wide window the pile
+  is at the side and the card's thread beside it, or below it on an upright iPad.
+  With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile
+  and ⌘Z takes back. When nothing waits, the Inbox shows how long things take each
+  coordinator, and how many are at work. With a bb-decisions that has no queue yet,
+  the app makes the same Inbox from its lists; without any, it has the threads that
+  ask or failed.
 - **What a thread waits for** is in a strip above its message box, with the
   suggested answer on it. An answer can be taken back for five seconds in the same
   place. The rest of the strip leads to all of the thread's questions. A snoozed
@@ -317,8 +321,9 @@ before a release or after a change to the layout.
 
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
-threads, thread changes, decisions, what agents ask, queued messages and work under
-way (`stand-in-pending.mjs`), and a bb connect.
+threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
+what agents ask, queued messages and work under way (`stand-in-pending.mjs`), and a
+bb connect.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -472,19 +477,18 @@ page when they don't recognise it. When the web app changes, look here first.
   `Sources/Shell/PictureRelay.swift` convert the HEIC pictures in what it uploads:
   a form's files, or a file sent by itself, whose name and type may be in the
   address.
-- `Resources/home.js` hides what plugins add below the message box for a new
-  thread, `[data-testid="plugin-homepage-sections"]`, and says where it would be.
-  On a narrow page the box is docked at the bottom, and that's above it.
-  It does so only for bb-decisions, whose inbox the app has. Where another plugin
-  has something there too, all of it stays the page's.
+- `Resources/home.js` hides what bb-decisions adds below the message box for a new
+  thread, `[data-testid="plugin-homepage-sections"]`, as the app has an Inbox for
+  it. Where another plugin has something there too, all of it stays.
 - The page for a new thread also lists recent ones. They are in the app's list
   already, so `composer.js` hides them there.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.
-Without the plugin there are none. Cards come from its `listDecisions`. For a
-thread on show whose card isn't in there, `ThreadBoard` reads the plugin's
-metadata of that thread, where the plugin keeps it.
+Without the plugin there are none. What waits comes from its `listQueue`, and a
+thread's card from its `listDecisions`. For a thread on show whose card isn't in
+there, `ThreadBoard` reads the plugin's metadata of that thread, where the plugin
+keeps it.
 
 WebKit pauses a page that isn't in sight, as behind the list on an iPhone, and
 its cookies with it. `Sources/Model/PageCookies.swift` keeps the list working

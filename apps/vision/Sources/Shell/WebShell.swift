@@ -37,8 +37,6 @@ final class WebShell: NSObject {
     /// What the page asks in a dialog.
     let dialogs = PageDialogs()
     let notices = PageNotices()
-    /// Where the decisions go in the page for a new thread.
-    private(set) var home: CGRect?
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
     /// The colours and fonts of its theme.
@@ -302,7 +300,6 @@ final class WebShell: NSObject {
         conversation.clear()
         dialogs.clear()
         notices.clear()
-        home = nil
         webView.load(URLRequest(url: url))
     }
 
@@ -575,7 +572,6 @@ final class WebShell: NSObject {
                 conversation.receive(state, scale: webView.scrollView.zoomScale)
             case .dialog(let dialog): dialogs.receive(dialog)
             case .notices(let state): notices.receive(state)
-            case .home(let frame): home = frame?.scaled(by: webView.scrollView.zoomScale)
             case .card:
                 guard profile.id == model.activeProfileID else { break }
                 Task { await model.board.refreshInbox() }

@@ -69,8 +69,6 @@ struct ShellSurface: View {
                 .accessibilityHidden(shell.phase != .ready)
             if shell.phase == .ready {
                 NoticeLayer(shell: shell).zIndex(2)
-                // The page may still tell of it on its way to a thread.
-                if shell.thread == nil { HomeLayer(shell: shell).zIndex(2) }
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
             status

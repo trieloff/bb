@@ -67,17 +67,6 @@ struct DecisionCall: Equatable, Sendable {
     static func dismissFailure(of threadID: String) -> Self { Self("dismissFailure", threadID) }
     static func resume(_ threadID: String) -> Self { Self("continueThread", threadID) }
 
-    static func markRead(_ threadIDs: [String]) -> Self {
-        // No more at once than the plugin takes.
-        Self("markThreadsRead", threadIDs.first ?? "", ["threadIds": Array(threadIDs.prefix(200))])
-    }
-
-    /// For as long as the plugin thinks right: until tomorrow, then longer.
-    static func snooze(_ subject: DecisionInbox.Subject) -> Self {
-        Self(
-            "quickSnooze", subject.id, ["threadId": subject.id, "projectId": subject.projectID])
-    }
-
     var request: ThreadBoard.Request {
         .init(method: "POST", path: "\(DecisionsAnswer.plugin)/\(method)", body: body)
     }

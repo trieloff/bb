@@ -22,6 +22,7 @@ import {
 } from "./stand-in-decisions.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
+import { answerOf, hasPlugin, setWaiting } from "./stand-in-queue.mjs";
 import {
   answerPending,
   hasRows,
@@ -82,6 +83,7 @@ function restoreAll() {
   restoreDecisions();
   restorePending();
   restoreThreads();
+  setWaiting();
 }
 
 const commands = [
@@ -241,10 +243,11 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, crowded, ...order } = JSON.parse(
+      const { pending, leftOut, crowded, waiting, ...order } = JSON.parse(
         await read(request),
       );
       restoreAll();
+      setWaiting(waiting ?? undefined);
       isCrowded = crowded;
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);
@@ -298,7 +301,8 @@ async function respond(request, response) {
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
-  const call = rpc && callOf(rpc[1], rpc[2]);
+  const usual = rpc && callOf(rpc[1], rpc[2]);
+  const call = rpc?.[1] === "decisions" ? answerOf(rpc[2], usual) : usual;
   if (isApp && call) {
     const body = await read(request);
     answer(response, { ok: true, result: call(body ? JSON.parse(body) : {}) });
@@ -308,7 +312,7 @@ async function respond(request, response) {
     answer(response, { code: "not_found", message: "No such method" }, 404);
     return;
   }
-  if (isApp && path === "/api/v1/plugins/decisions/settings") {
+  if (isApp && hasPlugin() && path === "/api/v1/plugins/decisions/settings") {
     answer(response, shelfSettings);
     return;
   }

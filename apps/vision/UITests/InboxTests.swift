@@ -1,0 +1,232 @@
+import XCTest
+
+/// Goes through what waits in the Inbox, one card after the other, with the
+/// samples of stand-in-queue.mjs.
+extension SmokeTests {
+    private var page: XCUIElement { app.scrollViews["inbox"].firstMatch }
+    private var card: XCUIElement { any("card") }
+    private func any(_ id: String) -> XCUIElement {
+        app.descendants(matching: .any)[id].firstMatch
+    }
+    private func isTicked(_ element: XCUIElement) -> Bool { element.value as? String == "1" }
+    /// A button, or a switch where several may be chosen.
+    private func answer(_ id: String) -> XCUIElement { any("answer-\(id)") }
+
+    private func expectCard(_ text: String, _ message: String) {
+        let isThere = until(within: 8) { card.exists && card.label.contains(text) }
+        XCTAssertTrue(isThere, "\(message)\n\(app.debugDescription)")
+    }
+
+    /// The card or its answers scroll where there's little room.
+    private func press(_ button: XCUIElement, _ message: String) {
+        let view = page.exists ? page : app.windows.firstMatch
+        if !button.isHittable { reach(button, in: view) }
+        expect(button, message, within: 5)
+        button.tap()
+    }
+
+    /// Takes someone's card from the pile, over the card or at its side.
+    private func go(to name: String) {
+        let inPile = any("pile-\(name)")
+        // While one writes, the keyboard has the room of the pile.
+        #if os(iOS)
+            if app.keyboards.firstMatch.exists {
+                let top = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+                top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(
+                    withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            }
+        #endif
+        expect(inPile, "\(name) isn't in the pile", within: 5)
+        let strip = app.scrollViews["What waits"].firstMatch
+        for _ in 0..<12 {
+            // Asking whether one out of sight can be tapped would fail the test.
+            let middle = inPile.frame.midX
+            if !strip.exists || middle > 60 && middle < strip.frame.width - 60 { break }
+            let way = middle < 60 ? -0.4 : 0.4
+            strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + way, dy: 0.5)).press(
+                forDuration: 0.05,
+                thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - way, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+        }
+        inPile.tap()
+    }
+
+    func testAnswersCardAfterCard() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails, 4 workers have stopped", "What stands still isn't first")
+        XCTAssertTrue(card.label.contains("1 of 9"), card.label)
+
+        press(answer("ask"), "There's no way to ask")
+        expectCard("Which teal", "It doesn't go on to the next one")
+        XCTAssertTrue(try heard().contains(#""action":"ask""#))
+        expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
+        app.buttons["undo-answer"].firstMatch.tap()
+        XCTAssertTrue(until { card.label.contains("2 of 9") }, "It doesn't come back: \(card.label)")
+
+        press(answer("Teal #14B8A6"), "There's no Teal")
+        expectCard("When does release 3.2 go out?", "It doesn't go on to the questions")
+        XCTAssertTrue(try heard().contains(#""values":["Teal #14B8A6"]"#))
+    }
+
+    func testAnswersInOnesOwnWords() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Harbor")
+        expectCard("Which teal", "It doesn't go there")
+        let field = any("reply")
+        reach(field, in: page)
+        field.tap()
+        field.typeText("Orange")
+        // What was begun waits while one looks at another card.
+        go(to: "Falcon")
+        expectCard("release 3.2", "It doesn't go there")
+        go(to: "Harbor")
+        XCTAssertTrue(until { field.value as? String == "Orange" }, "It forgot what was begun")
+        press(app.buttons["send-reply"].firstMatch, "It can't be sent")
+        XCTAssertTrue(try until { try heard().contains(#""text":"Orange""#) }, (try? heard()) ?? "")
+    }
+
+    func testAnswersSeveralQuestions() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Falcon")
+        press(answer("Thursday"), "The first question isn't there")
+        press(answer("Blog"), "It doesn't go on to the second")
+        press(answer("Changelog"), "Only one can be chosen")
+        press(app.buttons["next-question"].firstMatch, "It doesn't go on")
+        expect(app.staticTexts["3 of 3"].firstMatch, "The last one isn't asked", within: 5)
+        go(to: "Cedar")
+        expectCard("test payments", "It doesn't go to another")
+        go(to: "Falcon")
+        press(any("answered-day"), "The first answer is gone")
+        press(answer("Tuesday (Recommended)"), "It can't be changed")
+        let field = any("reply")
+        press(field, "There's nowhere to write")
+        field.typeText("Everyone")
+        press(app.buttons["send-reply"].firstMatch, "It doesn't take words")
+        let send = app.buttons["send-answers"].firstMatch
+        expect(send, "They can't be sent", within: 5)
+        XCTAssertEqual(send.label, "Send 3 answers")
+        press(send, "They can't be sent")
+        XCTAssertTrue(try until { try heard().contains(#""freeText":"Everyone""#) }, (try? heard()) ?? "")
+        XCTAssertTrue(try heard().contains(#""selected":["Tuesday (Recommended)"]"#))
+        XCTAssertTrue(try heard().contains(#""selected":["Blog","Changelog"]"#))
+    }
+
+    func testLooksCloserAtPictures() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Harbor")
+        press(app.buttons["Look closer"].firstMatch, "The pictures don't open")
+        expect(app.staticTexts["Harbor suggests this"].firstMatch, "It doesn't say what's suggested")
+        app.buttons["Mint #5AD8B4"].firstMatch.tap()
+        let take = app.buttons["take"].firstMatch
+        XCTAssertTrue(until { take.label == "Take Mint #5AD8B4" }, take.label)
+        take.tap()
+        XCTAssertTrue(try until { try heard().contains(#""values":["Mint #5AD8B4"]"#) }, (try? heard()) ?? "")
+    }
+
+    /// The key goes to the thread that asked, and never through the queue.
+    func testEntersAKeyFromTheInbox() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Cedar")
+        press(answer("secret"), "There's no way to enter it")
+        let key = app.secureTextFields["secret-PAYMENTS_TOKEN"].firstMatch
+        expect(key, "The form doesn't open", within: 10)
+        let save = app.buttons["add-secrets"].firstMatch
+        XCTAssertFalse(save.isEnabled, "It would save nothing")
+        key.tap()
+        key.typeText("demo-token-1")
+        save.tap()
+        XCTAssertTrue(key.goes(), "The form stays")
+        XCTAssertTrue(
+            try heard().contains(#""values":{"PAYMENTS_TOKEN":"demo-token-1"}"#), (try? heard()) ?? "")
+        XCTAssertFalse(try heard().contains(#""queue""#), "It went through the queue")
+    }
+
+    func testReadsAPlanAndSendsItBack() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Quill")
+        press(answer("plan"), "The plan can't be read")
+        let step = app.buttons["Say something about step 2"].firstMatch
+        expect(step, "It has no steps", within: 5)
+        step.tap()
+        let field = app.descendants(matching: .any).matching(identifier: "reply")
+            .matching(NSPredicate(format: "placeholderValue BEGINSWITH 'What should be different here'"))
+            .firstMatch
+        expect(field, "There's nowhere to write", within: 5)
+        field.tap()
+        field.typeText("Keep the shortcuts")
+        app.buttons["Done"].firstMatch.tap()
+        let back = app.buttons["keep-planning"].firstMatch
+        expect(back, "It can't go back", within: 5)
+        back.tap()
+        XCTAssertTrue(
+            try until {
+                try heard().contains(
+                    #"> 2. Let the toolbar talk to it only through EditorCommands.\nKeep the shortcuts"#)
+            }, (try? heard()) ?? "")
+    }
+
+    func testTicksOffSmallThings() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "You")
+        let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
+        XCTAssertTrue(until { ends.count == 3 }, "There are \(ends.count)")
+        ends.firstMatch.tap()
+        XCTAssertTrue(until { isTicked(ends.firstMatch) }, "It isn't ticked off")
+        XCTAssertEqual(ends.count, 3, "It's gone at once")
+        ends.firstMatch.tap()
+        XCTAssertTrue(until { !isTicked(ends.firstMatch) }, "The tick can't be taken back")
+        XCTAssertTrue(try heard().contains(#""undone""#))
+
+        ends.element(boundBy: 1).swipeLeft()
+        press(app.buttons["Hand back"].firstMatch, "A swipe doesn't offer to hand it back")
+        XCTAssertTrue(until { ends.count == 2 }, "It's still there")
+        XCTAssertTrue(try heard().contains(#""action":"handBack""#))
+    }
+
+    func testAllowsACommand() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "Fern")
+        press(app.buttons["whole-command"].firstMatch, "A long command can't be read")
+        expect(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'clean and warm again'"))
+                .firstMatch, "It's still cut short", within: 5)
+        app.buttons["Close"].firstMatch.tap()
+        press(answer("deny"), "It can't be refused")
+        XCTAssertTrue(try until { try heard().contains(#""action":"deny""#) }, (try? heard()) ?? "")
+    }
+
+    func testIsCalmWhenNothingWaits() throws {
+        try begin(at: "Inbox", having: .calm)
+        let calm = any("nothing-waits")
+        expect(calm, "It doesn't say that nothing waits")
+        XCTAssertTrue(calm.label.contains("3 merged in the last hour"), calm.label)
+        let snoozed = app.buttons["snoozed"].firstMatch
+        expect(snoozed, "It doesn't say what's snoozed", within: 10)
+        snoozed.tap()
+        XCTAssertTrue(
+            until { app.buttons["Snoozed"].firstMatch.isSelected }, "It doesn't lead to what's snoozed")
+    }
+
+    /// A server whose plugin has no queue yet, and one without the plugin.
+    func testHasOneInboxWithAnyServer() throws {
+        try begin(at: "Inbox")
+        expectCard("It stopped in the middle", "What stands still isn't first")
+        press(answer("continue"), "It can't be told to go on")
+        expectCard("usage limit reached", "It doesn't go on to what failed")
+        go(to: "Review the release notes")
+        press(answer("yes"), "The question has no answers")
+        expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
+
+        try begin(at: "Inbox", having: .none)
+        expectCard("Upgrade the iOS build", "A thread that failed isn't there")
+        press(answer("thread"), "It doesn't lead to the thread")
+        expect(threadActions, "The thread doesn't open")
+    }
+}
