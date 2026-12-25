@@ -331,6 +331,8 @@ struct ComposerScriptTests {
               <div><div>
                 <div title="Project: demo-app"><span><i data-icon="Folder"><svg></svg></i>
                   <span class="sr-only">Project: </span><span>demo-app</span></span></div>
+                <button type="button" aria-label="Project: shop" aria-haspopup="dialog"
+                  data-promptbox-project-control><span>shop</span></button>
                 <button type="button" aria-label="Branch"><span>main</span></button>
               </div></div>
               <div>
@@ -344,9 +346,9 @@ struct ComposerScriptTests {
             Self.box.replacing("</form>", with: "</form>" + footer), scripts: "toolbar", "composer")
         let box = try #require(try await page.report(state) { $0?.footer != nil })
         let line = try #require(box.footer)
-        #expect(line.leading.map(\.kind) == [.label, .other])
-        #expect(line.leading.map(\.title) == ["demo-app", "Branch"])
-        #expect(line.leading.map(\.icon) == ["Folder", nil])
+        #expect(line.leading.map(\.kind) == [.label, .project, .other])
+        #expect(line.leading.map(\.title) == ["demo-app", "Project: shop", "Branch"])
+        #expect(line.leading.map(\.icon) == ["Folder", nil, nil])
         #expect(line.trailing.map(\.kind) == [.other, .context])
         #expect(line.trailing.map(\.isMenu) == [true, false])
         #expect(line.trailing.map(\.label) == ["Accept Edits", nil])

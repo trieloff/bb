@@ -480,7 +480,10 @@ function installMenus() {
     var wanted = wish;
     wish = null;
     var item = all(menu, ITEM).find(function (candidate) {
-      return candidate.textContent.trim() === wanted.label;
+      return (
+        candidate.getAttribute("data-value") === wanted.label ||
+        candidate.textContent.trim() === wanted.label
+      );
     });
     wanted.done(Boolean(item));
     if (!item) return false;

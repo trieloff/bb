@@ -87,6 +87,8 @@ final class PageComposer {
     @ObservationIgnored private var lastKey = ContinuousClock.now - .seconds(60)
 
     static let levelCount = 60
+    /// How far above the end of the page the app puts the box of a new thread.
+    static let margin = 16.0
     /// How long the page may take to answer a button by asking for the keyboard.
     static let patience = Duration.seconds(1)
 
@@ -126,6 +128,8 @@ final class PageComposer {
             case label
             /// Tells how full the agent's context is.
             case context
+            /// Says which project a new thread is for.
+            case project
         }
         let id: String
         let kind: Kind
@@ -148,6 +152,8 @@ final class PageComposer {
         var hasOptions: Bool?
         /// What happens to a message while the agent works.
         var mode: SendMode?
+
+        var symbol: String? { PageMenuIcon.symbol(for: icon) ?? PageMenuIcon.unmarked[title] }
     }
 
     struct Attachment: Decodable, Equatable, Identifiable, Sendable {
@@ -338,6 +344,16 @@ final class PageComposer {
         requestFocus(false)
     }
 
+    /// What the page has for a thread yet to start, while it's on show.
+    var beginning: State.Footer? {
+        guard let state, !state.isAway, let footer, footer.isNew else { return nil }
+        return footer
+    }
+
+    /// Whether the box of a new thread is at the end, where it will be once the
+    /// thread has begun, though a wide page has it at the top.
+    var isBroughtDown: Bool { beginning != nil && state?.isCompact == false }
+
     // MARK: - To the page
 
     func edit(_ parts: [Part], from: Int, to: Int) {
@@ -452,6 +468,13 @@ final class PageComposer {
         expectFocus()
         let x = opener.flatMap { onOpenMenu?($0) }
         page?("press", [id, x.map { $0 as Any } ?? NSNull()])
+    }
+
+    /// Takes one of the choices a button has, by the id the page's list gives it.
+    /// Should it not be there, they all show, at `frame` in the window.
+    func choose(_ value: String, of control: Control, at frame: CGRect) {
+        _ = onOpenMenu?(.init(frame: frame))
+        page?("choose", [control.id, value])
     }
 
     /// Whether the keyboard is still to go. Someone may be back in the box before

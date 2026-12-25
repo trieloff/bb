@@ -50,8 +50,9 @@ who of them has the window's one web page.
   list with two fingers. Read, snooze, settle or reply to all of them at the
   bottom; More has pin, move under another thread, notifications and delete. With
   a keyboard, the shift key and ⌘A work as well.
-- **A new thread** and bb's other pages open in a sheet, so you're back where you
-  were once you close it.
+- **A new thread** has the projects used last at hand, and its machine, branch and
+  permissions below. It opens in a sheet, as bb's other pages do, so you're back
+  where you were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On an iPad it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
@@ -121,7 +122,6 @@ who of them has the window's one web page.
   for all three.
 - **Memory**: the ring tells how full the agent's context is, and opens to tell what
   of, what it cost and to compact it.
-- **Project and machine**: for a new thread, they are in a line under the box.
 - **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
   delete it or which folder a new project is in, the app asks with an alert or a
   sheet.
@@ -457,8 +457,9 @@ for it by their labels, but only while the app's message box is there.
 The line under the page's box works like the box itself: `composer.js` lays it over
 the lower edge of the box, unseen. The panel behind the name of the model has what's
 in it (`Companion` in `Sources/Shell/PageMenu.swift`), but the project and machine
-of a new thread are in `Sources/Composer/PlaceRow.swift`. A line with a field in it,
-which a plugin may add, stays the page's.
+of a new thread are above the box, in `Sources/Composer/NewThread.swift`. A line with a
+field in it, which a plugin may add, stays the page's, and then the box of a new
+thread is where the page has it.
 
 `composer.js` hides the page's box before it's drawn, and shows it only if it can't
 read it. On the way from one thread to another the app keeps the last box until the
@@ -525,8 +526,8 @@ page when they don't recognise it. When the web app changes, look here first.
 - `Resources/home.js` hides what bb-decisions adds below the message box for a new
   thread, `[data-testid="plugin-homepage-sections"]`, as the app has an Inbox for
   it. Where another plugin has something there too, all of it stays.
-- The page for a new thread also lists recent ones. They are in the app's list
-  already, so `composer.js` hides them there.
+- With the app's box in place, `composer.js` hides all of that, and the recent
+  threads a narrow page lists: the app has the projects and settings there.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.

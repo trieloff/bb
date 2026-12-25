@@ -50,18 +50,21 @@ extension SmokeTests {
         try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
-        let project = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH 'Project'")
-        ).firstMatch
-        expect(project, "The line under the box doesn't show up")
-        project.tap()
+        let all = app.buttons["All projects"].firstMatch
+        expect(all, "The projects don't show up")
+        all.tap()
         let add = app.buttons["New project"].firstMatch
         expect(add, "The list has no way to add one", within: 5)
         add.tap()
 
         let sheet = app.navigationBars["Add project"].firstMatch
         expect(sheet, "The dialog doesn't show up", within: 5)
-        func folder(_ name: String) -> XCUIElement { app.buttons[name].firstMatch }
+        // Projects behind the sheet may have the same names.
+        func folder(_ name: String) -> XCUIElement {
+            app.buttons.matching(
+                NSPredicate(format: "label == %@ AND identifier != 'project'", name)
+            ).firstMatch
+        }
         expect(folder("demo-app"), "The folders don't show up", within: 5)
         folder("demo-app").tap()
         expect(folder("docs"), "The folder doesn't open", within: 5)

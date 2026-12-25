@@ -65,6 +65,19 @@ struct ProjectSummary: Identifiable, Hashable, Sendable {
     var threads: [ThreadSummary]
 }
 
+extension [ProjectSummary] {
+    /// Those with something in them, the one used last first.
+    var recent: [ProjectSummary] {
+        filter { !$0.isPersonal }
+            .compactMap { project in
+                let own = project.threads.filter { $0.familyID == nil }
+                return own.map(\.updatedAt).max().map { (project, $0) }
+            }
+            .sorted { $0.1 > $1.1 }
+            .map(\.0)
+    }
+}
+
 /// The server's answer to `GET /api/v1/sidebar-bootstrap`, reading only the
 /// fields used here so a newer server's extra ones don't matter.
 struct SidebarBootstrap: Decodable, Sendable {

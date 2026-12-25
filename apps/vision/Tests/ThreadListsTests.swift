@@ -30,6 +30,19 @@ struct ThreadListsTests {
         )
     }
 
+    @Test func namesTheProjectsUsedLast() {
+        func project(_ id: String, isPersonal: Bool = false, _ threads: [ThreadSummary]) -> ProjectSummary {
+            ProjectSummary(id: id, name: id, isPersonal: isPersonal, threads: threads)
+        }
+        let projects = [
+            project("old", [thread("1", at: 10), thread("2", under: "1", at: 90)]),
+            project("empty", []), project("own", isPersonal: true, [thread("3", at: 80)]),
+            project("new", [thread("4", at: 5), thread("5", at: 20)]),
+        ]
+        // What an agent's worker does isn't the person's doing.
+        #expect(projects.recent.map(\.id) == ["new", "old"])
+    }
+
     private func entry(
         _ thread: String, _ kind: Attention.Entry.Kind, of coordinator: String? = nil
     ) -> Attention.Entry {

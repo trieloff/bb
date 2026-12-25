@@ -78,6 +78,7 @@ struct ShellSurface: View {
                 .opacity(shell.phase == .ready ? 1 : 0)
                 .accessibilityHidden(shell.phase != .ready)
             if shell.phase == .ready {
+                NewThreadLayer(shell: shell).zIndex(1)
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }

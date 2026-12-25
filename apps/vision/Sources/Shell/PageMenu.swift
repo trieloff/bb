@@ -503,6 +503,11 @@ final class PageMenuPresenter {
 enum PageMenuIcon {
     static func symbol(for name: String?) -> String? { name.flatMap { symbols[$0] } }
 
+    /// For what the page gives no icon, by its title.
+    static let unmarked = [
+        "Permission mode": "hand.raised", "Agent options": "slider.horizontal.3",
+    ]
+
     static let symbols: [String: String] = [
         "AlertCircle": "exclamationmark.circle", "AlertTriangle": "exclamationmark.triangle",
         "AppWindow": "macwindow", "Archive": "archivebox", "ArchiveRestore": "tray.and.arrow.up",

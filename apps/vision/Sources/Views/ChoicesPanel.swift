@@ -97,6 +97,7 @@ private struct ChoicesPanel: View {
                                 .accessibilityIdentifier("previous-choices")
                         } else {
                             corner("Close", "xmark") { dismiss() }
+                                .accessibilityIdentifier("leave-choices")
                         }
                     }
                     .padding(.leading, 8)
@@ -257,8 +258,7 @@ private struct ChoicesPanel: View {
             choices.open(control)
         } label: {
             HStack(spacing: 12) {
-                if let symbol = PageMenuIcon.symbol(for: control.icon) ?? Self.symbols[control.title]
-                {
+                if let symbol = control.symbol {
                     Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
                 }
                 Text(control.title)
@@ -283,11 +283,6 @@ private struct ChoicesPanel: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(control.kind == .label ? [] : .isButton)
     }
-
-    /// For what the page gives no picture of its own.
-    private static let symbols = [
-        "Permission mode": "hand.raised", "Agent options": "slider.horizontal.3",
-    ]
 
     private func words(_ item: PageMenu.Item) -> some View {
         HStack(spacing: 12) {

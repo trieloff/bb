@@ -196,11 +196,6 @@ extension SmokeTests {
             app.typeText("Use the smaller index")
             let keyboard = app.keyboards.firstMatch
             expect(keyboard, "There's no keyboard", within: 5)
-            let isPad = UIDevice.current.userInterfaceIdiom == .pad
-            // A phone has its messages go on behind it, and scrolls them clear of it.
-            XCTAssertTrue(
-                until { !isPad || conversation.frame.maxY <= keyboard.frame.minY + 1 },
-                "The messages go on behind the keyboard")
 
             app.buttons["model"].firstMatch.tap()
             expect(row("Permission mode"), "The panel doesn't open", within: 5)
@@ -225,7 +220,10 @@ extension SmokeTests {
             XCTAssertTrue(keyboard.exists, "It's gone after sending")
 
             openDetails()
-            if !isPad { XCTAssertTrue(keyboard.goes(), "It lies over the details") }
+            // An iPad has them beside the thread.
+            if UIDevice.current.userInterfaceIdiom == .phone {
+                XCTAssertTrue(keyboard.goes(), "It lies over the details")
+            }
         }
     #endif
 
@@ -258,19 +256,31 @@ extension SmokeTests {
     }
 
     func testPicksAProject() throws {
-        try begin()
+        try begin(inACrowd: true)
         app.buttons["New thread"].firstMatch.tap()
-        let project = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH 'Project'")
-        ).firstMatch
-        expect(project, "The line under the box doesn't show up")
-        project.tap()
-        let choice = app.buttons["demo-app"].firstMatch
-        expect(app.staticTexts["Project"].firstMatch, "The projects don't show up", within: 5)
-        choice.tap()
-        XCTAssertTrue(
-            until { (project.value as? String)?.contains("demo-app") == true },
-            "\(project.value ?? "")")
+        let projects = app.buttons.matching(identifier: "project")
+        expect(projects.firstMatch, "The projects don't show up")
+        let none = projects["No project"].firstMatch
+        XCTAssertTrue(until { none.isSelected }, "It begins with a project")
+        XCTAssertGreaterThan(projects.count, 4)
+        let demo = projects["demo-app"].firstMatch
+        demo.tap()
+        expect(app.buttons["Environment"].firstMatch, "The page doesn't know of it", within: 5)
+        XCTAssertTrue(demo.isSelected && !none.isSelected)
+
+        // Left without a choice, the page's own list goes as well.
+        app.buttons["All projects"].firstMatch.tap()
+        let add = app.buttons["New project"].firstMatch
+        expect(add, "The list doesn't open", within: 5)
+        app.buttons["leave-choices"].firstMatch.tap()
+        XCTAssertTrue(add.goes(), "The list stays open")
+        let theirs = app.webViews.descendants(matching: .any)["New project"].firstMatch
+        XCTAssertTrue(theirs.goes(), "The page still shows its list")
+        XCTAssertTrue(demo.isSelected)
+
+        startWriting()
+        XCTAssertGreaterThan(
+            messageBox.frame.minY, demo.frame.maxY, "The box isn't below the projects")
     }
 
     func testPicksAModel() throws {

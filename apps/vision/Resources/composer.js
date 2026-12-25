@@ -37,11 +37,14 @@ function installComposer() {
   var EXPANDED = "[data-promptbox-expanded-only]";
   var REPLACED = " > :not(" + POPUP + "):not(:has(" + POPUP + "))";
   var CHIP = "[data-promptbox-attachments]";
-  var FOOTER = "[data-follow-up-composer-footer], [data-new-thread-footer]";
+  var NEW = "[data-new-thread-footer]";
+  var FOOTER = "[data-follow-up-composer-footer], " + NEW;
+  var PROJECT = "[data-promptbox-project-control]";
   var UNDER = "data-bb-vision-footer";
   var SUGGESTIONS = "data-bb-vision-suggestions";
   var HOME = '[data-testid="root-compose-compact-home"]';
-  var RECENT = "[data-root-compose-mobile-recents]";
+  var RECENT =
+    ':is([data-root-compose-mobile-recents], [data-testid="plugin-homepage-sections"])';
   var CLOSE = "Close suggestions";
   var STRANGE =
     "input, textarea, select, iframe, [contenteditable=true]," +
@@ -375,7 +378,10 @@ function installComposer() {
     if (!part || !isShown(part)) return [];
     if (part.matches("button")) {
       var used = CONTEXT.exec(labelOf(part));
-      var control = describe(part, used ? "context" : "other");
+      var control = describe(
+        part,
+        used ? "context" : part.matches(PROJECT) ? "project" : "other",
+      );
       if (used) control.percent = Number(used[1]);
       return [control];
     }
@@ -388,7 +394,7 @@ function installComposer() {
     if (!footer || !isShown(footer)) return null;
     if (getComputedStyle(footer).maxHeight === "0px") return null;
     return {
-      isNew: footer.matches("[data-new-thread-footer]"),
+      isNew: footer.matches(NEW),
       leading: itemsOf(footer.children[0]),
       trailing: Array.from(footer.children).slice(1).flatMap(itemsOf),
     };
@@ -590,6 +596,8 @@ function installComposer() {
 
   var isCovered = function (form, rect) {
     if (isOverlapped(rect)) return true;
+    var line = lineUnder(form);
+    if (line && line.matches(NEW) && poppers().length > 0) return true;
     return [0.15, 0.5, 0.85].every(function (share) {
       var top = document.elementFromPoint(
         rect.left + rect.width * share,
@@ -1254,6 +1262,11 @@ function installComposer() {
       if (!control) return;
       aimAt(control, find(), x);
       press(control);
+      lookSoon();
+    },
+    choose: function (id, value) {
+      var control = pressable(id);
+      if (control) window.__bbVisionMenus.pick(control, value);
       lookSoon();
     },
     submit: async function (isOtherWay) {

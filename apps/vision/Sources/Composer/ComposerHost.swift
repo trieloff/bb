@@ -163,8 +163,9 @@ final class ComposerHost: UIView {
         suggestionsPlace.height.constant = shell.composer.suggestionsHeight
         // Above the box itself, whatever stands on it.
         suggestionsPlace.above.constant = shell.composer.lead - 8
-        (content.isBelow ? suggestionsPlace.above : suggestionsPlace.below).isActive = false
-        (content.isBelow ? suggestionsPlace.below : suggestionsPlace.above).isActive = true
+        let isBelow = content.isBelow && !shell.composer.isBroughtDown
+        (isBelow ? suggestionsPlace.above : suggestionsPlace.below).isActive = false
+        (isBelow ? suggestionsPlace.below : suggestionsPlace.above).isActive = true
     }
 
     /// UIKit calls this again when something it read of the shell changes.
@@ -180,8 +181,9 @@ final class ComposerHost: UIView {
             return
         }
         let scale = shell.webView.scrollView.zoomScale
+        let isBroughtDown = shell.composer.isBroughtDown
         let below = state.frame.viewport - state.frame.y - state.frame.height
-        let isLow = below < state.frame.y
+        let isLow = isBroughtDown || below < state.frame.y
         if let column = shell.conversation.column, shell.inbox.unfolds {
             place.left.constant = column.minX
             place.width.constant = column.width
@@ -191,7 +193,7 @@ final class ComposerHost: UIView {
         }
         if shell.composer.height > 0 { place.height.constant = shell.composer.height }
         place.top.constant = state.frame.y * scale
-        place.bottom.constant = -below * scale
+        place.bottom.constant = isBroughtDown ? -PageComposer.margin - edge : -below * scale
         // The one that goes comes first: they'd contradict each other.
         (isLow ? place.top : place.bottom).isActive = false
         (isLow ? place.bottom : place.top).isActive = true
@@ -201,8 +203,16 @@ final class ComposerHost: UIView {
         if box.alpha != alpha { UIView.animate(withDuration: 0.15) { box.alpha = alpha } }
     }
 
+    /// What the screen's edge takes from the page, unless a keyboard is there.
+    private var edge: Double {
+        guard let shell, shell.webView.frame.maxY >= bounds.maxY - 1 else { return 0 }
+        return safeAreaInsets.bottom
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
+        // Its box may be tied to the end of the page.
+        if shell?.composer.isBroughtDown == true { setNeedsUpdateProperties() }
         guard let shell else { return }
         let room = shell.webView.bounds.height
         if shell.composer.room != room { shell.composer.room = room }

@@ -30,10 +30,6 @@ struct ComposerArea: View {
                         } action: {
                             composer.setLead($0)
                         }
-                    if let footer = composer.footer, footer.isNew, !footer.leading.isEmpty {
-                        // Closer to the box than what stands on it.
-                        PlaceRow(shell: shell, places: footer.leading).padding(.top, -6)
-                    }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -305,7 +301,7 @@ struct ControlIcon: View {
         switch control.kind {
         case .add: "plus"
         case .voice: "microphone"
-        default: PageMenuIcon.symbol(for: control.icon)
+        default: control.symbol
         }
     }
 }
