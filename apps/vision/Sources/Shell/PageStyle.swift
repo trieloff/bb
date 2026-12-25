@@ -80,28 +80,39 @@ struct PageStyle: Equatable, Sendable {
     /// --background, which dialogs, sticky headers and icons need opaque; a
     /// server whose web app names them differently stays opaque there. Text and
     /// lines are lightened because bb's dark theme picks them for a near-black
-    /// page. Narrow windows, where the page slides over its sidebar, stay opaque.
+    /// page. In a narrow window the sidebar and the right panel lie over the
+    /// page and stay opaque, and the sidebar mustn't show through while it's put
+    /// away. A thread that can't be loaded says so in the page's middle, in red;
+    /// beside a card that's no more than a remark.
     private static let glass = """
+        html.dark {
+          --ink: oklch(0.97 0 0) !important;
+          --muted-foreground: oklch(0.88 0 0) !important;
+          --subtle-foreground: oklch(0.82 0 0) !important;
+          --readback-foreground: oklch(0.85 0 0) !important;
+          --border: color-mix(in oklab, white 24%, transparent) !important;
+          --border-hairline: color-mix(in oklab, white 24%, transparent) !important;
+          --border-seam: color-mix(in oklab, white 14%, transparent) !important;
+          --sidebar-border: color-mix(in oklab, white 14%, transparent) !important;
+          background: transparent !important;
+        }
+        html.dark body,
+        html.dark main.bg-background,
+        html.dark main header.bg-surface-scrim,
+        html.dark main .relative.shrink-0.bg-background {
+          background-color: transparent !important;
+        }
+        html.dark main .bg-gradient-to-b.to-background { background-image: none !important; }
+        html.dark main p.py-12.text-center.text-destructive {
+          color: var(--muted-foreground) !important;
+        }
         @media (min-width: 768px) {
-          html.dark {
-            --ink: oklch(0.97 0 0) !important;
-            --muted-foreground: oklch(0.88 0 0) !important;
-            --subtle-foreground: oklch(0.82 0 0) !important;
-            --readback-foreground: oklch(0.85 0 0) !important;
-            --border: color-mix(in oklab, white 24%, transparent) !important;
-            --border-hairline: color-mix(in oklab, white 24%, transparent) !important;
-            --border-seam: color-mix(in oklab, white 14%, transparent) !important;
-            --sidebar-border: color-mix(in oklab, white 14%, transparent) !important;
-            background: transparent !important;
+          html.dark .bg-sidebar { background-color: transparent !important; }
+        }
+        @media (max-width: 767.98px) {
+          [data-variant="sidebar"][data-side="left"][role="dialog"][inert] {
+            visibility: hidden !important;
           }
-          html.dark body,
-          html.dark .bg-sidebar,
-          html.dark main.bg-background,
-          html.dark main header.bg-surface-scrim,
-          html.dark main .relative.shrink-0.bg-background {
-            background-color: transparent !important;
-          }
-          html.dark main .bg-gradient-to-b.to-background { background-image: none !important; }
         }
         """
 

@@ -182,11 +182,19 @@ struct ConversationView: View {
         .onChange(of: conversation.sentCount) { keeper.goToEnd() }
         .onChange(of: conversation.echo?.id) { _, id in if id != nil { keeper.goToEnd() } }
         .overlay(alignment: .top) { Remark(conversation: conversation) }
-        .overlay(alignment: .bottom) {
-            if !isAtEnd {
-                EndButton(isRunning: conversation.working != nil, action: keeper.goToEnd)
-                    .padding(.bottom, footer + 12)
-                    .transition(.scale(0.6).combined(with: .opacity))
+        .overlayPreferenceValue(NewSinceLine.self) { line in
+            GeometryReader { proxy in
+                let end = proxy.size.height - footer - 12
+                let lift = line.map { EndButton.lift(from: end, off: proxy[$0]) } ?? 0
+                ZStack {
+                    if !isAtEnd {
+                        EndButton(isRunning: conversation.working != nil, action: keeper.goToEnd)
+                            .transition(.scale(0.6).combined(with: .opacity))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, footer + 12 + lift)
+                .animation(.snappy(duration: 0.2), value: lift > 0)
             }
         }
         .animation(.snappy(duration: 0.2), value: isAtEnd)
@@ -385,16 +393,25 @@ private struct FadingEnd: View {
 }
 
 /// Goes back to the end, and tells that there's something going on there.
-private struct EndButton: View {
+struct EndButton: View {
+    private static let side = 40.0
+    private static let gap = 8.0
+
     let isRunning: Bool
     let action: () -> Void
+
+    /// How far above its place the button has to be to leave the line free.
+    static func lift(from end: Double, off line: CGRect) -> Double {
+        let isUnder = line.maxY + gap > end - side && line.minY - gap < end
+        return isUnder ? end - line.minY + gap : 0
+    }
 
     var body: some View {
         Button(action: action) {
             Label("Go to the latest message", systemImage: "arrow.down")
                 .labelStyle(.iconOnly)
                 .font(.body.weight(.semibold))
-                .frame(width: 40, height: 40)
+                .frame(width: Self.side, height: Self.side)
         }
         .buttonStyle(.plain)
         .floats(in: .circle, isButton: true)

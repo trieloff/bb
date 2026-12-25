@@ -69,4 +69,20 @@ extension SmokeTests {
             XCTAssertTrue(details.goes(), "They stay over the thread")
         #endif
     }
+
+    /// Changes are found the same way, but the demo has no Git plugin.
+    func testOpensThePagesInfo() throws {
+        layDown()
+        try begin(in: .checkout)
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        let info = details.buttons["open-info"].firstMatch
+        reach(info, in: details)
+        info.tap()
+        expect(inPage("Show thread info panel"), "The page's panel didn't open")
+        let refusal = conversation.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS 'offered here'")
+        ).firstMatch
+        XCTAssertFalse(refusal.comes(within: 5), "It says there's no such thing")
+    }
 }

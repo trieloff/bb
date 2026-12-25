@@ -12,6 +12,7 @@ struct TabFrame<Items: View, Front: View>: View {
     /// The tab's list. It's told whether it's on the flat half of a folded
     /// iPhone Duo, where there's only room for the rows.
     @ViewBuilder let items: (_ isDesk: Bool) -> Items
+    @State private var listWidth = 0.0
     #if os(iOS)
         @State private var fold: Fold?
         /// Whether the list was open while the device was flat.
@@ -51,6 +52,7 @@ struct TabFrame<Items: View, Front: View>: View {
         NavigationSplitView(columnVisibility: visibility) {
             items(false)
                 .modifier(ListBar(shell: shell, tab: tab))
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
                 #if os(visionOS)
                     .navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
                 #else
@@ -60,9 +62,10 @@ struct TabFrame<Items: View, Front: View>: View {
             NavigationStack(path: path(after: front == nil ? 1 : 0)) {
                 detail.navigationDestination(for: ThreadReference.self, destination: page)
             }
-            .modifier(DetailsPlace(shell: shell, tab: tab))
         }
         .navigationSplitViewStyle(.balanced)
+        .modifier(
+            DetailsPlace(shell: shell, tab: tab, listWidth: places.showsList ? listWidth : 0))
         #if os(iOS)
             // Up behind the tab bar of an iPad, or that's white over the list.
             .ignoresSafeArea(.container, edges: .top)

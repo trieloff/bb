@@ -2,7 +2,7 @@ function installPanel() {
   if (window.__bbVisionPanel) return;
 
   var VIEWS = '[role=toolbar][aria-label="Right panel views"]';
-  var VIEW = { info: "Info", changes: "Diff" };
+  var VIEW = { info: "Show thread info panel", changes: "Show diff panel" };
   var NEW = "[data-panel-new-tab]";
   var ITEM = "[data-panel-new-tab-item]";
   var PATIENCE = 4000;
