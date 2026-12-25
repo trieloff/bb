@@ -102,10 +102,12 @@ struct LaterMenu: View {
         }
         // A coordinator stays, so it isn't put away in passing.
         if board.decisions?.coordinators[thread.id] == nil {
-            ArchiveThreadButton(
-                thread: thread,
-                prompt: Binding { focus.prompt } set: { focus.prompt = $0 }, next: nil
-            ) { _ in }
+            SettleButton(
+                family: ThreadFamily(thread),
+                hand: ThreadHand(
+                    board: board, prompt: Binding { focus.prompt } set: { focus.prompt = $0 }
+                ) { _, _ in }
+            ) { nil }
         }
     }
 

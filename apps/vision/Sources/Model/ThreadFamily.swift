@@ -28,9 +28,6 @@ struct ThreadFamily: Identifiable, Hashable, Sendable {
         thread.state != .needsYou && thread.state != .running && members.allSatisfy(\.isAtRest)
     }
 
-    /// Whether it has something for the person, as a folded project counts.
-    var needsAttention: Bool { state == .needsYou || state == .failed || isUnread }
-
     /// Puts the members in order and takes in what they add up to.
     private mutating func gather(isCoordinator: Bool) {
         members.sort { ($0.thread.createdAt, $0.id) < ($1.thread.createdAt, $1.id) }

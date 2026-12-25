@@ -57,9 +57,11 @@ extension SmokeTests {
         answer.press(forDuration: 0.8)
         expect(menuItem("Quote"), "The answer has no menu", within: 5)
         chooseMenuItem("Quote")
-        XCTAssertTrue(
-            until { (messageBox.value as? String)?.contains("> One thing is left") == true },
-            "It isn't in the message box: \(messageBox.value ?? "")")
+        let quote = app.descendants(matching: .any).matching(
+            NSPredicate(
+                format: "label BEGINSWITH 'Quote:' AND label CONTAINS 'One thing is left'")
+        ).firstMatch
+        expect(quote, "It isn't in the message box", within: 5)
     }
 
     func testStopsTheAgent() throws {

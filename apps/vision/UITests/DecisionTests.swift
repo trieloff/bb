@@ -9,8 +9,23 @@ extension SmokeTests {
         app.descendants(matching: .any)["thread-strip"].firstMatch.buttons.firstMatch
     }
 
-    func testDecidesOnTheThreadsCard() throws {
+    /// What waits is answered in the Inbox, which leads back.
+    func testGoesFromAThreadToItsCardAndBack() throws {
         try begin(in: .toggle)
+        expect(strip, "The thread doesn't show its card")
+        strip.tap()
+        let teal = app.descendants(matching: .any)["answer-Teal"].firstMatch
+        expect(teal, "The Inbox doesn't open at the card")
+        teal.tap()
+        let back = button("Back to Add a dark mode toggle")
+        expect(back, "There's no way back")
+        back.tap()
+        expectThread("Add a dark mode toggle", "It doesn't lead back to the thread")
+    }
+
+    /// The Inbox leaves this card out, so it opens above the thread.
+    func testDecidesOnTheThreadsCard() throws {
+        try begin(in: .toggle, leavingItsCardOut: true)
         let card = strip
         expect(card, "The thread doesn't show its card")
         card.tap()
@@ -34,7 +49,7 @@ extension SmokeTests {
     }
 
     func testHandsBackALooseEnd() throws {
-        try begin(in: .toggle)
+        try begin(in: .toggle, leavingItsCardOut: true)
         expect(strip, "The thread doesn't show its card")
         strip.tap()
         let card = app.collectionViews["decision-card"].firstMatch

@@ -40,7 +40,7 @@ struct DetailsPulls: View {
     private func row(_ entry: FamilyPull) -> some View {
         let pull = entry.pull
         return DetailsRow(
-            symbol: pull.symbol, tint: pull.shade, title: pull.title,
+            symbol: pull.symbol, tint: pull.state == .open && pull.status?.tone == .problem ? .alarming : pull.shade, title: pull.title,
             detail: "#\(pull.number), \(pull.standing.prefix(1).lowercased() + pull.standing.dropFirst())",
             action: { openURL(pull.url) }
         ) {
@@ -70,26 +70,6 @@ struct DetailsPulls: View {
     private func merge(_ entry: FamilyPull, by method: ThreadFacts.MergeMethod) {
         Task {
             if await facts.merge(entry.environmentID, by: method) { await model.board.refreshAll() }
-        }
-    }
-}
-
-extension PullRequest {
-    var symbol: String {
-        switch state {
-        case .draft: "circle.dashed"
-        case .open: "arrow.triangle.pull"
-        case .merged: "arrow.triangle.merge"
-        case .closed: "xmark.circle"
-        }
-    }
-
-    var shade: Shade {
-        switch state {
-        case .draft: .pullDraft
-        case .open: status?.tone == .problem ? .alarming : .pullOpen
-        case .merged: .pullMerged
-        case .closed: .alarming
         }
     }
 }

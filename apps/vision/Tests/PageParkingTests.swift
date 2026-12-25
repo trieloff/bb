@@ -131,6 +131,7 @@ struct PageParkingTests {
             "isDisabled": false, "opensPanel": false,
         ]
         let state: [String: Any] = [
+            "path": "/", "isAway": false,
             "frame": ["x": 16, "y": 500, "width": 300, "height": 94, "viewport": viewport],
             "placeholder": "Ask anything", "isCollapsed": false, "isCompact": true,
             "isCovered": false, "isFocused": false, "isLeft": false, "isSuggesting": false,

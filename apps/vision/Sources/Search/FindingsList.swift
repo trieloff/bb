@@ -245,3 +245,12 @@ private struct AllButton: View {
                 isWhole ? "Fewer \(kind.title)" : "All \(count) \(kind.title)")
     }
 }
+
+extension Finding {
+    var thread: ThreadSummary? {
+        switch self {
+        case .thread(let thread, _), .message(let thread, _): thread
+        case .work, .file: nil
+        }
+    }
+}

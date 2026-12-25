@@ -327,6 +327,7 @@ async function respond(request, response) {
   }
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   const [path] = request.url.split("?");
+  const { searchParams } = new URL(request.url, "http://localhost");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);
   const usual = rpc && callOf(rpc[1], rpc[2]);
   const call =
@@ -368,7 +369,6 @@ async function respond(request, response) {
     });
     return;
   }
-  const { searchParams } = new URL(request.url, "http://localhost");
   if (isApp && threadLists[path]) {
     answer(response, threadLists[path](searchParams));
     return;
