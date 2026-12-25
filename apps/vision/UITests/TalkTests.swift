@@ -107,6 +107,36 @@ extension SmokeTests {
         XCTAssertTrue(openTalk.goes(), "The bar stays")
     }
 
+    /// The pretend call breaks off if the page ever leaves the window.
+    func testKeepsTheTalkFromTabToTabAndInASheet() throws {
+        try begin(at: "Active", talks: true)
+        expect(talkButton, "A list has no button to talk")
+        talkButton.tap()
+        openAll()
+        smaller.tap()
+        expect(openTalk, "There's no bar over the tabs")
+        choose(tab: "Inbox")
+        expect(openTalk, "The bar didn't come along")
+        openAll()
+        expect(app.buttons["answer-Teal"].firstMatch, "The card isn't there")
+        smaller.tap()
+
+        app.buttons["New thread"].firstMatch.tap()
+        expect(messageBox, "The page for a new thread didn't open")
+        #if os(iOS)
+            expect(openTalk, "The sheet has no bar")
+            openTalk.tap()
+            expect(app.buttons["answer-Teal"].firstMatch, "The talk doesn't open over the sheet")
+            smaller.tap()
+            expect(messageBox, "The sheet is gone")
+        #endif
+        app.buttons["Close"].firstMatch.tap()
+        expect(openTalk, "The bar is gone after the sheet")
+        XCTAssertTrue(openTalk.label.contains("Harbor asks"), openTalk.label)
+        microphone.press(forDuration: 1.2)
+        XCTAssertTrue(openTalk.goes(), "Holding the microphone doesn't hang up")
+    }
+
     func testSaysWhyATalkBrokeOff() throws {
         try beginTalk()
         openAll()

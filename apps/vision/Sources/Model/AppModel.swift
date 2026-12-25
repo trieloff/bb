@@ -20,6 +20,8 @@ final class AppModel {
 
     /// What the main window should show next, asked for from elsewhere.
     var requestedPage: PageRequest?
+    /// The same for one of its tabs.
+    var requestedVisit: AppPlaces.Visit?
     /// A pairing link waiting for the person to confirm it.
     var offeredPairing: ConnectPairing?
     var isShowingServers = false

@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// One thread in a window of its own, on iPad. The page's button for the list
-/// takes the thread to the main window, which has it.
+/// One thread in a window of its own, on iPad.
 struct ThreadWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
@@ -10,30 +9,28 @@ struct ThreadWindow: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let reference: ThreadReference?
     @State private var shell: WebShell?
+    @State private var places = AppPlaces(tab: AppPlaces.tabOfWindow)
     /// Whether the thread went to the main window.
     @State private var hasLeft = false
 
     var body: some View {
-        NavigationStack {
-            if let shell {
-                ShellSurface(shell: shell)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button("Show in the main window", systemImage: "sidebar.leading") {
-                                showInMainWindow(shell)
-                            }
+        Group {
+            if let shell, let reference {
+                ThreadFrame(shell: shell, reference: reference) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Show in the main window", systemImage: "sidebar.leading") {
+                            showInMainWindow(shell)
                         }
-                        PluginToolbarItems(shell: shell, placement: .topBarTrailing)
-                        PageControls(shell: shell)
                     }
-                    .modifier(PageBar(shell: shell))
+                }
             } else if !hasLeft {
                 ContentUnavailableView(
                     "This server was removed", systemImage: "server.rack",
                     description: Text("Close this window, or add the server again."))
             }
         }
-        .modifier(TalkPlace(shell: shell))
+        .modifier(TalkStage(shell: shell))
+        .environment(places)
         .readsBarDirection()
         .preferredColorScheme(shell?.theme)
         .onChange(of: model.profile(reference?.profileID), initial: true) { load() }
@@ -60,7 +57,13 @@ struct ThreadWindow: View {
             profile: profile, path: reference.path, model: model,
             style: PageStyle(usesGlass: false), textScale: textScale)
         next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
-        next.onToggleList = { [weak next] in next.map(showInMainWindow) }
+        places = AppPlaces(tab: AppPlaces.tabOfWindow)
+        places.open(reference)
+        places.goesElsewhere = {
+            model.activate(reference.profileID)
+            model.requestedVisit = $0
+            openWindow(id: WindowID.main, value: MainWindowKey.only)
+        }
         shell = next
     }
 

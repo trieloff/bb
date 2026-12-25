@@ -4,15 +4,18 @@ import SwiftUI
 /// left half of an open iPhone Duo, in a panel at the top right on iPad, and
 /// beside the window on Apple Vision Pro. Where the app stays in view, it also
 /// stays in use.
-struct TalkPlace: ViewModifier {
+struct TalkStage: ViewModifier {
     let shell: WebShell?
+    /// Whether it's for the sheet with a page of bb's. That needs its own: nothing
+    /// can cover a window whose sheet is open.
+    var isInSheet = false
 
     #if os(visionOS)
         static let staysOpen = true
 
         func body(content: Content) -> some View {
             content.ornament(
-                visibility: shell?.talk.isFull == true ? .visible : .hidden,
+                visibility: shell?.talk.isFull == true && !isInSheet ? .visible : .hidden,
                 attachmentAnchor: .scene(.topTrailing), contentAlignment: .topLeading
             ) {
                 if let shell {
@@ -30,6 +33,7 @@ struct TalkPlace: ViewModifier {
             }
         }
     #else
+        @Environment(AppPlaces.self) private var places
         @Environment(\.horizontalSizeClass) private var sizeClass
         @State private var fold: Fold?
 
@@ -37,10 +41,11 @@ struct TalkPlace: ViewModifier {
         @MainActor static var staysOpen: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
         private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
-        private var isFull: Bool { shell?.talk.isFull == true }
+        private var hasSheet: Bool { places.page != nil }
+        private var isFull: Bool { shell?.talk.isFull == true && hasSheet == isInSheet }
         private var isLaptop: Bool { fold?.direction == .across }
         /// Whether it takes the whole window.
-        private var coversAll: Bool { sizeClass == .compact || isLaptop }
+        private var coversAll: Bool { isInSheet || sizeClass == .compact || isLaptop }
 
         func body(content: Content) -> some View {
             content
@@ -50,7 +55,8 @@ struct TalkPlace: ViewModifier {
                 .fullScreenCover(isPresented: covering) {
                     if let shell { TalkCover(shell: shell) }
                 }
-                // Whoever has the voice open a thread wants to see it.
+                // Whoever has the voice open a page or a thread wants to see it.
+                .onChange(of: hasSheet) { if hasSheet, !isInSheet { shell?.talk.isFull = false } }
                 .onChange(of: shell?.thread?.threadID) {
                     if coversAll { shell?.talk.isFull = false }
                 }

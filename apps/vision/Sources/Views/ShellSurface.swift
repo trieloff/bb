@@ -16,8 +16,8 @@ struct ShellWebView: UIViewRepresentable {
 struct PageParking: UIViewRepresentable {
     let shell: WebShell
 
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView()
+    func makeUIView(context: Context) -> ParkingView {
+        let view = ParkingView()
         view.alpha = 0
         view.clipsToBounds = true
         view.isUserInteractionEnabled = false
@@ -25,7 +25,41 @@ struct PageParking: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ view: UIView, context: Context) { shell.parking = view }
+    func updateUIView(_ view: ParkingView, context: Context) {
+        view.shell = shell
+    }
+}
+
+/// Has the page from the beginning, so that it loads at about its size. What
+/// covers all of a window takes the window's own out of it, and has another: the
+/// last one to get into a window is the one to use.
+final class ParkingView: UIView {
+    weak var shell: WebShell? { didSet { takeIn() } }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard let shell else { return }
+        if window != nil {
+            shell.parking = self
+            takeIn()
+        } else if shell.webView.superview === self, shell.parking !== self {
+            shell.park()
+        }
+    }
+
+    private func takeIn() {
+        guard let window, let shell else { return }
+        if shell.parking?.window == nil { shell.parking = self }
+        switch shell.webView.superview {
+        case nil:
+            shell.webView.frame.size = window.bounds.size
+            shell.park()
+        case let other as ParkingView where other !== shell.parking:
+            shell.park()
+        default:
+            break
+        }
+    }
 }
 
 /// A window's page, or what keeps it from showing.
@@ -49,7 +83,8 @@ struct ShellSurface: View {
             if shell.phase == .ready {
                 ThreadContextLayer(shell: shell).zIndex(2)
                 NoticeLayer(shell: shell).zIndex(2)
-                HomeLayer(shell: shell).zIndex(2)
+                // The page may still tell of it on its way to a thread.
+                if shell.thread == nil { HomeLayer(shell: shell).zIndex(2) }
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
             TalkBarLayer(shell: shell).zIndex(3)

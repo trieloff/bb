@@ -1,7 +1,8 @@
+import Foundation
 import Observation
 
 /// The four places the app is made of.
-enum AppTab: String, CaseIterable, Identifiable, Sendable {
+enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
     case inbox, active, coordinators, search
 
     var id: Self { self }
@@ -31,29 +32,135 @@ enum AppTab: String, CaseIterable, Identifiable, Sendable {
 @Observable
 final class AppPlaces {
     /// What a search begins with: "Snoozed", or a project's threads.
-    enum Scope: Equatable, Sendable {
-        case all, snoozed, settled, unread
+    enum Scope: Hashable, Sendable {
+        case all, open, snoozed, settled, unread
         case project(id: String, name: String)
     }
 
-    var tab = AppTab.inbox
+    /// A place in the window that can have the page.
+    enum Pane: Equatable {
+        /// A thread open in a tab.
+        case thread(AppTab, ThreadReference)
+        /// The thread beside the card in front in the Inbox.
+        case beside(ThreadReference)
+        /// The sheet over the tabs.
+        case sheet
+    }
+
+    var tab: AppTab { didSet { settle() } }
     /// The thread open in each tab; none while its list shows.
-    var threads: [AppTab: ThreadReference] = [:]
+    var threads: [AppTab: ThreadReference] = [:] {
+        didSet {
+            trails = trails.filter { threads[$0.key] != nil }
+            settle()
+        }
+    }
+    /// The threads that led to the one open, by links from one to the next.
+    private var trails: [AppTab: [ThreadReference]] = [:]
     /// The coordinator or thread whose things come first in the Inbox. The
     /// others stay behind them.
     var inboxFirst: ThreadReference?
     /// The entry to put in front there.
     var inboxEntry: Attention.Entry.ID?
+    /// The thread of the card in front, to show beside it where there's room.
+    /// Whoever shows the cards sets it. bb takes a thread on show for read.
+    var beside: ThreadReference? { didSet { settle() } }
     var scope = Scope.all
     /// Where going back from the Inbox leads, for who came from a thread.
     private(set) var origin: (tab: AppTab, thread: ThreadReference)?
 
+    /// The page in the sheet over the tabs: "/" for a new thread, "/settings",
+    /// or a plugin's.
+    var page: String? {
+        didSet {
+            if page == nil, oldValue != nil, isSheetOpen { isSheetClosing = true }
+            settle()
+        }
+    }
+    private var isSheetOpen = false
+    /// The sheet keeps the page until it's out of view.
+    private(set) var isSheetClosing = false
+
+    /// Whether what there is to know about the thread shows.
+    var showsDetails = false
+    /// Whether a list and its thread come one after the other.
+    var isStacked = true { didSet { settle() } }
+    /// Whether the list shows where it's beside the thread.
+    var showsList = true
+    /// Whether the Inbox has room for a thread beside the card.
+    var hasRoomBeside = false { didSet { settle() } }
+    /// Who has the page. Nobody else may take it from there, and once nothing
+    /// shows it, it stays until it's out of view.
+    private(set) var holder: Pane?
+
+    /// Where to go from a window without tabs: the main one has them.
+    enum Visit: Equatable {
+        case inbox(first: ThreadReference, entry: Attention.Entry.ID?)
+        case search(Scope)
+    }
+    @ObservationIgnored var goesElsewhere: ((Visit) -> Void)?
+
+    init(tab: AppTab = .inbox) { self.tab = tab }
+
     var thread: ThreadReference? { threads[tab] }
 
-    func open(_ thread: ThreadReference) { threads[tab] = thread }
+    /// The thread in view, on its own or beside a card.
+    var threadOnShow: ThreadReference? {
+        thread ?? (tab == .inbox && !isStacked && hasRoomBeside ? beside : nil)
+    }
+
+    /// What the page should be on; nil while that doesn't matter.
+    var wanted: String? { isSheetClosing ? nil : page ?? threadOnShow?.path }
+
+    private func settle() {
+        let next: Pane? =
+            if page != nil || isSheetClosing {
+                .sheet
+            } else if let thread {
+                .thread(tab, thread)
+            } else if let threadOnShow {
+                .beside(threadOnShow)
+            } else {
+                holder
+            }
+        if next != holder { holder = next }
+    }
+
+    // MARK: - Going places
+
+    func open(_ thread: ThreadReference) {
+        trails[tab] = nil
+        threads[tab] = thread
+    }
+
+    /// Goes on to what a thread links to, with a way back to it.
+    func follow(_ thread: ThreadReference) {
+        if let current = threads[tab], current.threadID != thread.threadID {
+            trails[tab, default: []].append(current)
+        }
+        threads[tab] = thread
+    }
+
+    /// Shows a thread asked for from outside of the tabs: the Inbox is for what
+    /// waits, so it opens in the one that lists it.
+    func reveal(_ thread: ThreadReference, isCoordinator: Bool) {
+        page = nil
+        guard threadOnShow?.threadID != thread.threadID else { return }
+        origin = nil
+        if tab == .inbox { tab = isCoordinator ? .coordinators : .active }
+        open(thread)
+    }
+
+    /// Back to the tab's list.
+    func leave() {
+        trails[tab] = nil
+        threads[tab] = nil
+        showsDetails = false
+    }
 
     /// From a thread to what it waits for.
     func showInbox(first thread: ThreadReference, entry: Attention.Entry.ID? = nil) {
+        if let goesElsewhere { return goesElsewhere(.inbox(first: thread, entry: entry)) }
         origin = threads[tab].map { (tab, $0) }
         threads[.inbox] = nil
         tab = .inbox
@@ -72,14 +179,76 @@ final class AppPlaces {
     /// The person chose a tab. The one they're in goes back to its list.
     func choose(_ tab: AppTab) {
         origin = nil
-        if tab == self.tab { threads[tab] = nil }
+        if tab == self.tab {
+            // Beside its list a thread is in nobody's way.
+            if isStacked || tab == .inbox { leave() }
+            showsList = true
+        }
         if tab != .inbox { inboxFirst = nil }
         self.tab = tab
     }
 
     func search(_ scope: Scope) {
+        if let goesElsewhere { return goesElsewhere(.search(scope)) }
         self.scope = scope
         threads[.search] = nil
         tab = .search
+    }
+
+    func go(on visit: Visit) {
+        page = nil
+        switch visit {
+        case .inbox(let thread, let entry): showInbox(first: thread, entry: entry)
+        case .search(let scope): search(scope)
+        }
+    }
+
+    // MARK: - For the frame
+
+    /// A tab's threads from the first to the one open.
+    func path(in tab: AppTab) -> [ThreadReference] {
+        guard let thread = threads[tab] else { return [] }
+        return (trails[tab] ?? []) + [thread]
+    }
+
+    /// The person went back.
+    func setPath(_ path: [ThreadReference], in tab: AppTab) {
+        guard path != self.path(in: tab) else { return }
+        trails[tab] = path.dropLast()
+        threads[tab] = path.last
+        if path.isEmpty { showsDetails = false }
+    }
+
+    func sheetDidOpen() { isSheetOpen = true }
+
+    func sheetDidClose() {
+        isSheetOpen = false
+        isSheetClosing = false
+        settle()
+    }
+
+    // MARK: - Across launches
+
+    private struct Kept: Codable {
+        let server: String
+        let tab: AppTab
+        let threads: [String: ThreadReference]
+    }
+
+    func kept(for server: String) -> String {
+        let threads = Dictionary(uniqueKeysWithValues: threads.map { ($0.key.rawValue, $0.value) })
+        let data = try? JSONEncoder().encode(Kept(server: server, tab: tab, threads: threads))
+        return data.map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+
+    /// Begins where the window was left, if that was at the same server.
+    convenience init(kept: String, for server: String) {
+        let kept = try? JSONDecoder().decode(Kept.self, from: Data(kept.utf8))
+        guard let kept, kept.server == server else {
+            self.init()
+            return
+        }
+        self.init(tab: kept.tab)
+        for (name, thread) in kept.threads { AppTab(rawValue: name).map { threads[$0] = thread } }
     }
 }

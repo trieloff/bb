@@ -4,9 +4,11 @@ import SwiftUI
 struct PluginToolbarItems: ToolbarContent {
     let shell: WebShell
     var placement: ToolbarItemPlacement = .primaryAction
+    /// Leaves out what isn't on.
+    var showsOnlyActive = false
 
     var body: some ToolbarContent {
-        ForEach(shell.toolbar.items) { item in
+        ForEach(shell.toolbar.items.filter { $0.isOn || !showsOnlyActive }) { item in
             ToolbarItem(placement: placement) { PluginToolbarButton(shell: shell, offered: item) }
                 .runningDownSide()
         }

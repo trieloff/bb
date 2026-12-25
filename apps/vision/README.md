@@ -10,19 +10,30 @@ bridge protocol (`packages/mobile-bridge`) as `apps/mobile`, so the web app
 treats both alike.
 
 `Sources/Vision` has the windows on Apple Vision Pro, `Sources/Handheld` those on
-iPhone and iPad. Both share the rest.
+iPhone and iPad. Both share the rest. `Sources/Tabs` is the frame: the tabs, and
+who of them has the window's one web page.
 
 ## What's native everywhere
 
-- **Thread list**: a native list with the threads that need you, failed, run or
-  just finished on top, each with its pull request and what that waits for. Only
-  threads that need you or failed have a sign of their own.
+- **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
+  has the threads that work, have news or are pinned, Coordinators the
+  coordinators with their threads, and Search all of them: by name, and with
+  bb-decisions also those open, snoozed or settled. Each tab remembers the thread
+  open in it. Choose a tab again to go back to its list.
+- **Thread lists** are native, each thread with its pull request and what that
+  waits for. Only threads that need you or failed have a sign of their own.
+- **A new thread** and bb's other pages open in a sheet, so you're back where you
+  were once you close it.
+- **Undo**: what you did stands in the title's place for as long as it can be
+  taken back, and so does why an answer didn't go out.
+- **Details**: the button at the end of a thread's bar shows its project, pull
+  requests and related threads, and leads to the page's right panel.
 - **Conversations**: a thread's messages are the app's own, live as the agent
   works. Steps such as commands, edits and searches fold and open as in the web
   app, in the same words. Long-press a message to copy it, take a part of its
   text or share it. Pictures and files open in the system's viewer, links to
   files in the page's right panel. Earlier messages load as you scroll up. "Messages as
-  a web page" in the thread's or the More menu shows the page's instead.
+  a web page" in the thread's menu or the person's shows the page's instead.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. The page's box is still there underneath and keeps the
   draft, so mentions, commands, attachments, the model and voice input work as on
@@ -58,10 +69,10 @@ iPhone and iPad. Both share the rest.
   that a thread is archived or which thread started it, is above the app's, with
   its buttons.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
-  the title, the right panel and the thread's menu. A header with more in it than
-  a bar can show, as in a diff, stays the page's.
+  the title, which opens the thread's menu, and in its details the right panel. A
+  header with more in it than a bar can show, as in a diff, stays the page's.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
-  More menu has what's in them: Plugins, the pages of plugins in your order, and
+  menu under the person has what's in them: Plugins, the pages of plugins in your order, and
   Settings. Settings keep their list of sections.
 - **Menus**: long-press a thread for the web app's thread actions: open, copy
   link, share, read, pin, rename, archive (with undo) and delete. The page's own
@@ -73,7 +84,7 @@ iPhone and iPad. Both share the rest.
 With the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions) plugin on
 the server:
 
-- **Shelves**: the list has the plugin's sections: Pinned, with open questions
+- **Shelves**: the lists have the plugin's sections: Pinned, with open questions
   on top, Coordinators, Next Action, Waiting, Snoozed and, for a day, Settled.
   They group by project if the plugin's setting says so, each project under a
   heading of its own. Sections and projects fold.
@@ -86,15 +97,15 @@ the server:
   issues and the time things take to resolve. Colour is for what needs
   something: open questions and failing checks. Quiet ones are tucked away below.
   A thread's menu makes it a coordinator, or no longer one.
-- **Decisions**: the plugin's inbox opens from the top of the list, with
-  what failed, agents' questions, decision cards, stalled turns and unread
+- **Decisions**: the Inbox has what failed, agents' questions, decision cards, stalled turns and unread
   answers. Answer with a tap or in your own words, run next steps, and look at
   pictures up close. Loose ends are ticked off as in Reminders; swipe one to hand
   it back to the agent. Swipe or long-press an entry to snooze it, mark it read or
   clear its card. A wide window, as on iPad and Apple Vision Pro, has a list of
   what waits on one side and the one you chose on the other, with the agent's
-  latest answer below it. That doesn't mark the thread read. Once one is dealt
-  with, the next takes its place. The inbox is also with the message box for a
+  latest answer below it. Where there's room, its thread is beside it too, or
+  below it on an upright iPad. An unread answer's isn't, as bb would take the
+  thread for read. Once one is dealt with, the next takes its place. The inbox is also with the message box for a
   new thread: under it in a wide window, above it on an iPhone.
 - **A thread's card** shows with its page, in a line above the message box, and
   opens from there. The button that clears it is in the bottom right corner. The
@@ -105,7 +116,7 @@ And with any server:
 
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
-- **Talking with bb**, through the Audio plugin: a bar above the message box
+- **Talking with bb**, through the Audio plugin: a bar above the tabs or the message box
   shows who speaks and what was said last. A tap opens all of it, with the card
   the talk is about, the text of both sides, time and price. The microphone turns
   off with a tap, and holding it hangs up. What the voice answered can be taken
@@ -131,9 +142,10 @@ Push notifications aren't supported: bb sends them to its official app only.
   Tap a tower for its figures and for the question itself, which opens the thread
   with its card in front. The button in the main window's toolbar opens and
   closes the tray.
-- **Ornament**: the window's controls sit under it, out of the page's way.
+- **Ornaments**: the tabs are at the window's leading edge, and its controls under
+  it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
-  system's, and always dark, as windows are there. The More menu turns it off and
+  system's, and always dark, as windows are there. The menu under the person turns it off and
   changes the text size.
 
 Each page starts with bb's larger touch targets on. A server whose web app
@@ -144,16 +156,14 @@ Settings → Mobile, or `bb connect machine-code`.
 
 ## On iPhone and iPad
 
-- The list and the page show one after the other, or side by side where both
+- A list and its thread show one after the other, or side by side where both
   fit. A swipe from the edge leads back to the list.
-- The bar has the list and a new thread too, and the thread's menu the text size
-  and Reload.
+- The thread's menu, under its title, has the text size and Reload too.
 - Swipe a thread to archive it (or settle and snooze it), mark it read or pin it.
-- On iPad, a thread opens in a window of its own from its menu. The page's
+- On iPad, a thread opens in a window of its own from its menu in a list. The
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.
-- The list's More menu has bb's other pages, the servers, the text size and
-  Reload.
+- The person's menu has bb's other pages, the servers, the text size and Reload.
 
 ### iPhone Duo
 
@@ -222,9 +232,9 @@ the talk goes on whatever the app shows.
   the app about the call, sending only those lines that changed, and passes
   commands on.
 - `Sources/Talk/PageTalk.swift` is the app's half, `shell.talk`.
-- `TalkBar(talk:)` is the small bar, for whatever place a window has for it. It's
-  empty while there's nothing to show or the full view is open.
-- `TalkPlace` puts the full view, `TalkView`, where the device has room for it.
+- `TalkBar` is the small bar. `TalkPlace` has it above the tabs, and `ComposerArea`
+  above the message box. It's empty while there's nothing to show.
+- `TalkStage` puts the full view, `TalkView`, where the device has room for it.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 

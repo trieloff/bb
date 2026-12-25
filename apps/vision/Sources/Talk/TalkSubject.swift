@@ -52,7 +52,7 @@ struct TalkSubject: View {
     }
 
     private func open(_ threadID: String) {
-        if !TalkPlace.staysOpen { talk.isFull = false }
+        if !TalkStage.staysOpen { talk.isFull = false }
         shell.open(threadID: threadID)
     }
 

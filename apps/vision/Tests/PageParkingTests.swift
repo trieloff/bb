@@ -33,6 +33,27 @@ struct PageParkingTests {
         window.isHidden = true
     }
 
+    /// What covers a window takes the first place out of it.
+    @Test func goesOnToThePlaceThatIsInAWindow() throws {
+        let (window, shell) = try pageInAWindow()
+        let (own, covering) = (ParkingView(), ParkingView())
+        own.shell = shell
+        covering.shell = shell
+        window.isHidden = false
+        window.addSubview(own)
+        #expect(shell.webView.superview === own)
+
+        window.addSubview(covering)
+        own.removeFromSuperview()
+        #expect(shell.webView.superview === covering)
+
+        window.addSubview(own)
+        covering.shell = shell
+        covering.removeFromSuperview()
+        #expect(shell.webView.superview === own)
+        window.isHidden = true
+    }
+
     /// The page tells where its message box is while its own size is still on the
     /// way, such as when it goes from a thread to the settings.
     @Test func keepsItsHeightWhateverThePageSaysOfTheBox() async throws {
@@ -72,6 +93,20 @@ struct PageParkingTests {
             host.updatePropertiesIfNeeded()
         }
         #expect(shell.webView.superview === hosts[1])
+        window.isHidden = true
+    }
+
+    /// Every tab has a place for the page, and all but one are out of the window.
+    @Test func leavesThePageAloneFromOutsideOfTheWindow() throws {
+        let (window, shell) = try pageInAWindow()
+        let (host, other) = (ComposerHost(), ComposerHost())
+        window.addSubview(host)
+        window.isHidden = false
+        host.hold(shell)
+        other.hold(shell)
+        #expect(shell.webView.superview === host)
+        window.addSubview(other)
+        #expect(shell.webView.superview === other)
         window.isHidden = true
     }
 
