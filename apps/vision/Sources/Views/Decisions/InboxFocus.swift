@@ -116,13 +116,12 @@ final class InboxFocus {
         go(to: stop?.id)
     }
 
-    /// What else the same coordinator wants.
-    func others(of stop: Stop) -> [Stop] {
+    /// What else the same coordinator wants, and where it is in the pile.
+    func others(of stop: Stop) -> [(entry: Entry, stop: Stop)] {
         guard case .one(let entry) = stop else { return [] }
         let owner = entry.coordinator?.threadID ?? entry.threadID
-        return stops.filter { other in
-            guard case .one(let next) = other else { return false }
-            return other.id != stop.id && next.belongs(to: owner)
+        return stops.filter { $0.id != stop.id }.flatMap { other in
+            other.entries.filter { $0.belongs(to: owner) }.map { ($0, other) }
         }
     }
 

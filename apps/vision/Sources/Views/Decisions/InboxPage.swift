@@ -141,8 +141,8 @@ private struct StopView: View {
             QuestionForm(focus: focus, entry: entry, questions: form)
         } else {
             Answers(focus: focus, entry: entry, open: open)
+            ReplyRow(focus: focus, entry: entry)
         }
-        ReplyRow(focus: focus, entry: entry)
     }
 
     @ViewBuilder
@@ -151,7 +151,7 @@ private struct StopView: View {
             SnoozedLine()
         } else if case .one(let entry) = stop {
             let others = focus.others(of: stop)
-            if !others.isEmpty { MoreFrom(focus: focus, name: entry.name, stops: others) }
+            if !others.isEmpty { MoreFrom(focus: focus, name: entry.name, others: others) }
         }
     }
 
@@ -327,7 +327,7 @@ private struct LatestWords: View {
 private struct MoreFrom: View {
     let focus: InboxFocus
     let name: String
-    let stops: [Attention.Stop]
+    let others: [(entry: Attention.Entry, stop: Attention.Stop)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -337,30 +337,47 @@ private struct MoreFrom: View {
                 .padding(.horizontal, 16)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
-                ForEach(stops) { stop in
+                ForEach(others, id: \.entry.id) { entry, stop in
                     Button { focus.go(to: stop.id) } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: stop.kind.symbol)
-                                .foregroundStyle(stop.kind.shade)
-                                .accessibilityLabel(stop.kind.spoken)
-                            Text(stop.title).lineLimit(2).multilineTextAlignment(.leading)
+                            Image(systemName: entry.kind.symbol)
+                                .foregroundStyle(entry.kind.shade)
+                                .frame(width: 22)
+                                .accessibilityLabel(entry.kind.spoken)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(entry.text).fontWeight(.semibold).lineLimit(2)
+                                if let more = more(entry) {
+                                    Text(more).foregroundStyle(Shade.softWords).lineLimit(1)
+                                }
+                            }
+                            .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.right").font(.caption.bold())
                                 .foregroundStyle(Shade.softWords)
                                 .accessibilityHidden(true)
                         }
+                        .foregroundStyle(Shade.words)
                         .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
                         .frame(minHeight: InboxSize.target + 8)
                         .contentShape(.rect)
                         .lightsUp(in: .rect(cornerRadius: 16))
                     }
                     .buttonStyle(.plain)
-                    if stop.id != stops.last?.id { Divider().padding(.leading, 16) }
+                    if entry.id != others.last?.entry.id { Divider().padding(.leading, 50) }
                 }
             }
             .background(Shade.paper, in: .rect(cornerRadius: 22, style: .continuous))
         }
         .padding(.top, 10)
+    }
+
+    private func more(_ entry: Attention.Entry) -> String? {
+        switch entry.kind {
+        case .loose: entry.headline
+        case .approval, .plan, .secret: nil
+        default: entry.detail?.trimmed
+        }
     }
 }
 

@@ -3,10 +3,12 @@ import XCTest
 /// Goes through what waits in the Inbox, one card after the other, with the
 /// samples of stand-in-queue.mjs.
 extension SmokeTests {
+    private var page: XCUIElement { app.scrollViews["inbox"].firstMatch }
     private var card: XCUIElement { any("card") }
     private func any(_ id: String) -> XCUIElement {
         app.descendants(matching: .any)[id].firstMatch
     }
+    private func isTicked(_ element: XCUIElement) -> Bool { element.value as? String == "1" }
     /// A button, or a switch where several may be chosen.
     private func answer(_ id: String) -> XCUIElement { any("answer-\(id)") }
 
@@ -17,8 +19,8 @@ extension SmokeTests {
 
     /// The card or its answers scroll where there's little room.
     private func press(_ button: XCUIElement, _ message: String) {
-        let page = any("inbox").exists ? any("inbox") : app.windows.firstMatch
-        if !button.isHittable { reach(button, in: page) }
+        let view = page.exists ? page : app.windows.firstMatch
+        if !button.isHittable { reach(button, in: view) }
         expect(button, message, within: 5)
         button.tap()
     }
@@ -29,18 +31,22 @@ extension SmokeTests {
         // While one writes, the keyboard has the room of the pile.
         #if os(iOS)
             if app.keyboards.firstMatch.exists {
-                let page = any("inbox").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
-                page.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(
+                let top = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05))
+                top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(
                     withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
             }
         #endif
         expect(inPile, "\(name) isn't in the pile", within: 5)
         let strip = app.scrollViews["What waits"].firstMatch
-        for _ in 0..<8 {
+        for _ in 0..<12 {
             // Asking whether one out of sight can be tapped would fail the test.
             let middle = inPile.frame.midX
-            if !strip.exists || middle > 20 && middle < app.frame.width - 20 { break }
-            if middle < 20 { strip.swipeRight() } else { strip.swipeLeft() }
+            if !strip.exists || middle > 60 && middle < strip.frame.width - 60 { break }
+            let way = middle < 60 ? -0.4 : 0.4
+            strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5 + way, dy: 0.5)).press(
+                forDuration: 0.05,
+                thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5 - way, dy: 0.5)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         inPile.tap()
     }
@@ -68,7 +74,7 @@ extension SmokeTests {
         go(to: "Harbor")
         expectCard("Which teal", "It doesn't go there")
         let field = any("reply")
-        reach(field, in: any("inbox"))
+        reach(field, in: page)
         field.tap()
         field.typeText("Orange")
         // What was begun waits while one looks at another card.
@@ -87,7 +93,7 @@ extension SmokeTests {
         press(answer("Thursday"), "The first question isn't there")
         press(answer("Blog"), "It doesn't go on to the second")
         press(answer("Changelog"), "Only one can be chosen")
-        press(app.buttons["Next"].firstMatch, "It doesn't go on")
+        press(app.buttons["next-question"].firstMatch, "It doesn't go on")
         expect(app.staticTexts["3 of 3"].firstMatch, "The last one isn't asked", within: 5)
         go(to: "Cedar")
         expectCard("test payments", "It doesn't go to another")
@@ -97,7 +103,7 @@ extension SmokeTests {
         let field = any("reply")
         press(field, "There's nowhere to write")
         field.typeText("Everyone")
-        press(app.buttons["Next"].firstMatch, "It doesn't take words")
+        press(app.buttons["send-reply"].firstMatch, "It doesn't take words")
         let send = app.buttons["send-answers"].firstMatch
         expect(send, "They can't be sent", within: 5)
         XCTAssertEqual(send.label, "Send 3 answers")
@@ -171,10 +177,10 @@ extension SmokeTests {
         let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
         XCTAssertTrue(until { ends.count == 3 }, "There are \(ends.count)")
         ends.firstMatch.tap()
-        XCTAssertTrue(until { ends.firstMatch.isSelected }, "It isn't ticked off")
+        XCTAssertTrue(until { isTicked(ends.firstMatch) }, "It isn't ticked off")
         XCTAssertEqual(ends.count, 3, "It's gone at once")
         ends.firstMatch.tap()
-        XCTAssertTrue(until { !ends.firstMatch.isSelected }, "The tick can't be taken back")
+        XCTAssertTrue(until { !isTicked(ends.firstMatch) }, "The tick can't be taken back")
         XCTAssertTrue(try heard().contains(#""undone""#))
 
         ends.element(boundBy: 1).swipeLeft()

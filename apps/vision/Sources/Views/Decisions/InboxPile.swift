@@ -63,6 +63,8 @@ struct PileStrip: View {
                     .padding(.horizontal, margin)
                 }
                 .scrollIndicators(.hidden)
+                // An iPhone Duo has the time and its buttons at the side.
+                .clipped()
                 .onChange(of: focus.selection, initial: true) { before, id in
                     guard let id else { return }
                     withAnimation(before == id || reducesMotion ? nil : .smooth) {
@@ -130,29 +132,30 @@ struct PileList: View {
             }
             ForEach(focus.stops) { stop in
                 PileRow(stop: stop, pace: paces.pace(of: stop), isSelected: stop.id == focus.selection)
-                    .listRowBackground(ground(stop))
+                    .listRowBackground(ground(stop.id == focus.selection ? stop.kind.tone.ground : .paper))
             }
+            .listRowSeparator(.hidden)
             Section {
                 if !others.isEmpty {
                     Button { places.choose(.coordinators) } label: { OthersRow(paces: others) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("pile-others")
+                        .listRowBackground(ground(.paper))
                 }
-                SnoozedLine()
+                SnoozedLine().listRowBackground(Color.clear)
             }
             .selectionDisabled()
             .listRowSeparator(.hidden)
         }
         .listStyle(.sidebar)
+        .listRowSpacing(8)
         .accessibilityIdentifier("pile")
         .animation(.default, value: focus.stops.map(\.id))
         .refreshable { await model.board.refreshAll() }
     }
 
-    private func ground(_ stop: Attention.Stop) -> some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(stop.id != focus.selection ? .clear : stop.kind == .loose ? Shade.hollow : stop.kind.tone.ground)
-            .padding(.horizontal, 6)
+    private func ground(_ shade: Shade) -> some View {
+        RoundedRectangle(cornerRadius: 16, style: .continuous).fill(shade)
     }
 }
 
@@ -163,6 +166,12 @@ private struct PileRow: View {
 
     private var tone: Tone { isSelected ? stop.kind.tone : .plain }
 
+    /// What it's about: there's more room for it than in a chip.
+    private func line(at now: Date) -> String {
+        guard case .one(let entry) = stop, entry.kind != .stuck else { return stop.brief(at: now) }
+        return entry.short ?? entry.text
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: stop.kind.symbol)
@@ -172,7 +181,7 @@ private struct PileRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(stop.name).fontWeight(.semibold)
                 TimelineView(.everyMinute) { time in
-                    Text(stop.brief(at: time.date))
+                    Text(line(at: time.date))
                         .font(.subheadline)
                         .foregroundStyle(tone.softWords)
                 }

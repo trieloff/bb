@@ -24,7 +24,10 @@ struct QuestionForm: View {
                     line(question)
                 }
             }
-            if front == nil { sendButton }
+            if front == nil {
+                sendButton
+                LaterMenu(focus: focus, entry: entry)
+            }
         }
         .onChange(of: isWriting) { focus.isWriting = isWriting }
     }
@@ -66,13 +69,16 @@ struct QuestionForm: View {
                 }
             }
         }
-        if question.allowFreeText {
-            WordsField(
-                prompt: question.options.isEmpty ? "Your answer…" : "Something else…",
-                text: words(for: question), isWriting: $isWriting)
-        }
-        if question.multiSelect || question.allowFreeText || question.isRequired == false {
-            nextButton(question)
+        nextButton(question)
+        HStack(alignment: .top, spacing: InboxSize.gap) {
+            LaterMenu(focus: focus, entry: entry)
+            if question.allowFreeText {
+                WordsField(
+                    prompt: question.options.isEmpty ? "Your answer…" : "Something else…",
+                    text: words(for: question), isWriting: $isWriting,
+                    // Of several answers, words are only one more.
+                    send: question.multiSelect ? nil : { goOn(from: question) })
+            }
         }
     }
 
@@ -127,7 +133,8 @@ struct QuestionForm: View {
             .lightsUp(in: .rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(isChosen ? [.isToggle, .isSelected] : .isToggle)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(isChosen ? "1" : "0")
         .accessibilityIdentifier("answer-\(option.value)")
     }
 
@@ -141,19 +148,20 @@ struct QuestionForm: View {
 
     @ViewBuilder
     private func nextButton(_ question: Question) -> some View {
-        let hasWords = draft.reply(to: question).freeText?.trimmed != nil
-        // A tap on an option goes on by itself.
-        if question.multiSelect || hasWords || question.options.isEmpty || question.isRequired == false {
-            let isEmpty = draft.reply(to: question).isEmpty
-            WideButton(
-                title: questions.count == 1
-                    ? "Send" : isEmpty && question.isRequired == false ? "Skip this one" : "Next"
-            ) {
-                isWriting = false
-                if questions.count == 1 { send() } else { change { $0.finish(question) } }
+        let isSkipped = question.isRequired == false && draft.reply(to: question).isEmpty
+        // Without it, a tap on an option goes on by itself.
+        if question.multiSelect || isSkipped {
+            WideButton(title: questions.count == 1 ? "Send" : isSkipped ? "Skip this one" : "Next") {
+                goOn(from: question)
             }
             .disabled(!draft.canFinish(question))
+            .accessibilityIdentifier("next-question")
         }
+    }
+
+    private func goOn(from question: Question) {
+        isWriting = false
+        if questions.count == 1 { send() } else { change { $0.finish(question) } }
     }
 
     // MARK: - Those that are done

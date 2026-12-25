@@ -74,6 +74,15 @@ struct InboxFocusTests {
         #expect(focus.words(for: all[0]).wrappedValue == "A bit darker")
     }
 
+    @Test func findsWhatElseTheSameOneWantsAlsoAmongSmallThings() throws {
+        let harbor = Attention.Entry.Coordinator(threadID: "harbor", title: "Harbor Coordinator")
+        var waiting = [entry("a"), entry("b"), entry("x", .loose), entry("y", .loose)]
+        for index in [0, 2] { waiting[index].coordinator = harbor }
+        focus.follow(Attention(entries: waiting), first: nil)
+        let others = focus.others(of: try #require(focus.stops.first { $0.id == "a" }))
+        #expect(others.map(\.entry.id) == ["x"] && others.map(\.stop.id) == ["loose"])
+    }
+
     @Test func leavesATickInViewForAMoment() async {
         let ends = [entry("x", .loose), entry("y", .loose, since: 1)]
         let board = ThreadBoard()

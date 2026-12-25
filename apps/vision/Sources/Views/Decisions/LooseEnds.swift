@@ -78,7 +78,8 @@ struct LooseEnds<Card: View>: View {
         .buttonStyle(.plain)
         .listRowBackground(Rectangle().fill(Shade.paper))
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(isTicked ? [.isToggle, .isSelected] : .isToggle)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(isTicked ? "1" : "0")
         .accessibilityIdentifier("loose-end")
         .sensoryFeedback(.success, trigger: isTicked) { !$0 && $1 }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
