@@ -128,7 +128,7 @@ struct SideTitleMenu<Items: View>: ViewModifier {
                         } label: {
                             HStack(spacing: 6) {
                                 Text(title).font(.headline).lineLimit(1)
-                                Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                                Image(systemName: "chevron.down").font(.caption.bold())
                                     .foregroundStyle(.secondary).accessibilityHidden(true)
                             }
                             .frame(maxWidth: 180, minHeight: 60)
@@ -367,7 +367,7 @@ struct SideTabRows: View {
                                 withAnimation { room.close([tab.id]) }
                             }
                             .labelStyle(.iconOnly)
-                            .font(.footnote.weight(.semibold))
+                            .font(.footnote.bold())
                             .foregroundStyle(.tertiary)
                             .buttonStyle(RoomyButtonStyle(width: Self.side, height: Self.side))
                         }

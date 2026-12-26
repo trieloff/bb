@@ -11,7 +11,7 @@ struct StationCard: View {
         let asked = station.asked(on: model.board)
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 10) {
-                Text(station.title).font(.title3.weight(.semibold)).lineLimit(1)
+                Text(station.title).font(.title3.bold()).lineLimit(1)
                 Spacer(minLength: 12)
                 if let thread = station.thread {
                     Button("Open") { open(thread.id, in: thread.projectID) }
@@ -21,7 +21,7 @@ struct StationCard: View {
                     .buttonBorderShape(.circle)
             }
             if let headline = station.coordinator?.headline {
-                Text(headline).font(.callout).foregroundStyle(.secondary)
+                Text(headline).font(.subheadline).foregroundStyle(.secondary)
                     .lineLimit(3).fixedSize(horizontal: false, vertical: true)
             }
             if !asked.isEmpty { questions(asked) }
@@ -83,7 +83,7 @@ struct StationCard: View {
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                         Image(systemName: "chevron.forward")
-                            .font(.footnote.weight(.semibold))
+                            .font(.footnote.bold())
                             .foregroundStyle(.tertiary)
                             .accessibilityHidden(true)
                     }
@@ -98,7 +98,7 @@ struct StationCard: View {
             }
             if asked.count > shown {
                 Text("and \(asked.count - shown) more")
-                    .font(.callout).foregroundStyle(.secondary).padding(.leading, 16)
+                    .font(.subheadline).foregroundStyle(.secondary).padding(.leading, 16)
             }
         }
     }

@@ -81,6 +81,9 @@ struct TitleLine: View {
         private static let height = 34.0
     #endif
 
+    /// What's free above and below its words.
+    static let slack = (height - 20) / 2
+
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if let symbol {
@@ -97,7 +100,7 @@ struct TitleLine: View {
             }
             if let isOpen {
                 Image(systemName: "chevron.forward")
-                    .font(.caption2.weight(.semibold))
+                    .font(.caption.bold())
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
                     .accessibilityHidden(true)

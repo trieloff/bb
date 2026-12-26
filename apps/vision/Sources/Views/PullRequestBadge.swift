@@ -17,12 +17,11 @@ struct PullRequestBadge: View {
                     .imageScale(pull.symbol.hasPrefix("arrow") ? .medium : .small)
                 Text(verbatim: "#\(pull.number)").monospacedDigit()
             }
-            .fontWeight(.medium)
             .foregroundStyle(pull.shade.inRow)
             if let status, showsStatus || status.tone == .problem {
                 HStack(spacing: 2) {
                     if status.tone == .problem {
-                        Image(systemName: "xmark").imageScale(.small).fontWeight(.bold)
+                        Image(systemName: "xmark").imageScale(.small).bold()
                     }
                     if showsStatus { Text(status.label) }
                 }

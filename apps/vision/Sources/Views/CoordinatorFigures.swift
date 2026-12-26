@@ -63,55 +63,12 @@ struct CountLabel: View {
                 .imageScale(count.symbol.hasPrefix("arrow") ? .medium : .small)
             Text(count.value, format: .number).monospacedDigit()
         }
-        .font(.footnote.weight(.medium))
+        .font(.footnote)
         .foregroundStyle(count.shade.inRow)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()
         .accessibilityLabel("\(count.value) \(count.label)")
-    }
-}
-
-/// As many views beside each other as fit, and the others below them.
-struct WrappingRow: Layout {
-    let spacing: CGFloat
-    let lineSpacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        place(subviews, within: proposal.width ?? .infinity).size
-    }
-
-    func placeSubviews(
-        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
-    ) {
-        let origins = place(subviews, within: bounds.width).origins
-        for (subview, origin) in zip(subviews, origins) {
-            subview.place(
-                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
-                proposal: .unspecified)
-        }
-    }
-
-    private func place(
-        _ subviews: Subviews, within width: CGFloat
-    ) -> (origins: [CGPoint], size: CGSize) {
-        var origins: [CGPoint] = []
-        var size = CGSize.zero
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        for subview in subviews {
-            let item = subview.sizeThatFits(.unspecified)
-            // Half a point, for what rounding adds.
-            if x > 0, x + item.width > width + 0.5 {
-                x = 0
-                y = size.height + lineSpacing
-            }
-            origins.append(CGPoint(x: x, y: y))
-            size.width = max(size.width, x + item.width)
-            size.height = max(size.height, y + item.height)
-            x += item.width + spacing
-        }
-        return (origins, size)
     }
 }
 

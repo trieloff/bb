@@ -96,14 +96,14 @@ struct TalkCaption: View {
                         .accessibilityLabel("Done")
                 }
             }
-            .font(.callout.weight(.medium))
+            .font(.subheadline)
             .foregroundStyle(Shade.softWords)
         case .user, .agent:
             let isPerson = line.role == .user
             VStack(alignment: .leading, spacing: 3) {
                 Label(isPerson ? "You" : "bb", systemImage: "waveform")
                     .labelIconToTitleSpacing(6)
-                    .font(.subheadline.weight(.semibold))
+                    .font(.subheadline.bold())
                     .foregroundStyle(isPerson ? Shade(.white) : .link)
                 Text(line.text)
                     .font(font)
@@ -134,7 +134,7 @@ struct TalkButtonLabel: View {
                 .background(ground, in: .circle)
                 .lightsUp(in: .circle)
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .foregroundStyle(Shade.softWords)
                 .lineLimit(1)
                 .fixedSize()

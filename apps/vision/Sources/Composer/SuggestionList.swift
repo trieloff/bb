@@ -72,7 +72,7 @@ struct SuggestionList: View {
                     if let note = suggestions.note { words(note) }
                     ForEach(suggestions.groups, id: \.title) { group in
                         Text(group.title)
-                            .font(.footnote.weight(.semibold))
+                            .font(.footnote.bold())
                             .foregroundStyle(Shade.softWords)
                             .padding(.horizontal, 12)
                             .padding(.top, 10)
@@ -188,7 +188,6 @@ struct SuggestionList: View {
     private func label(_ item: PromptSuggestions.Item) -> some View {
         HStack(spacing: 12) {
             Image(systemName: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
-                .font(.system(size: 18))
                 .foregroundStyle(Shade.softWords)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {

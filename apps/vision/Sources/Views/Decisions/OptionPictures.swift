@@ -69,7 +69,7 @@ struct PictureChoice: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
                         Swatch(code: choice.swatch)
-                        Text(choice.title).fontWeight(.semibold)
+                        Text(choice.title).bold()
                     }
                     if choice.isMain { Text("Suggested").font(.subheadline) }
                 }
@@ -169,7 +169,7 @@ struct PicturesSheet: View {
         VStack(alignment: .leading, spacing: 4) {
             if option.value == entry.recommended {
                 Label("Suggested", systemImage: "checkmark")
-                    .fontWeight(.semibold)
+                    .bold()
                     .foregroundStyle(Shade.going)
             }
             HStack(alignment: .firstTextBaseline, spacing: 7) {

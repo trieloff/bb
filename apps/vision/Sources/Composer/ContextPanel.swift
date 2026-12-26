@@ -21,7 +21,7 @@ struct ContextPanel: View {
         let used = usage.categories(.used)
         VStack(alignment: .leading, spacing: 8) {
             Text("\(usage.share, format: .percent.precision(.fractionLength(0))) full")
-                .font(.title3.weight(.semibold))
+                .font(.title3.bold())
             bar(usage, used)
             Text(
                 "\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow)) tokens"
@@ -52,7 +52,7 @@ struct ContextPanel: View {
         let deferred = usage.categories(.deferred)
         if !deferred.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Available on demand").font(.subheadline.weight(.semibold))
+                Text("Available on demand").font(.subheadline.bold())
                     .padding(.bottom, 4)
                 ForEach(deferred) { CategoryRow(category: $0, capacity: nil, colour: nil) }
             }
@@ -102,7 +102,7 @@ private struct CompactButton: View {
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "arrow.down.right.and.arrow.up.left")
-                    Text("Compact").fontWeight(.semibold)
+                    Text("Compact").bold()
                     Spacer(minLength: 0)
                     if isAsking { ProgressView() }
                 }

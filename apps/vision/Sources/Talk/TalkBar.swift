@@ -60,7 +60,7 @@ struct TalkBar: View {
                     TalkWave(talk: talk)
                     TimelineView(.periodic(from: .now, by: 1)) { time in
                         Text(call.brief(at: time.date))
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.bold())
                             .lineLimit(2)
                             .minimumScaleFactor(isAboveTabs ? 0.8 : 1)
                             .multilineTextAlignment(.leading)
@@ -87,7 +87,7 @@ struct TalkBar: View {
                 .foregroundStyle(call.state == .failed ? Shade.asking : Shade(.white))
                 .accessibilityHidden(true)
             Text(call.reason ?? "The talk is over.")
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .minimumScaleFactor(isAboveTabs ? 0.7 : 1)
                 .fixedSize(horizontal: false, vertical: !isAboveTabs)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -98,7 +98,7 @@ struct TalkBar: View {
             Button {
                 talk.dismiss()
             } label: {
-                Image(systemName: "xmark").font(.footnote.weight(.bold))
+                Image(systemName: "xmark").font(.footnote.bold())
                     .frame(width: Self.side, height: Self.side)
                     .contentShape(.circle)
                     .lightsUp(in: .circle)

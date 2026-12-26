@@ -23,21 +23,17 @@ struct AttentionCard: View {
     /// Opens the thread; the name shows that it can.
     var open: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .title) private var titleSize = 24
-    @ScaledMetric(relativeTo: .title) private var largeTitleSize = 28
-    @ScaledMetric(relativeTo: .headline) private var compactTitleSize = 20
-
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 header
                 Text(stop.title)
-                    .font(.system(size: fontSize, weight: .bold))
+                    .font(titleFont)
                     .fixedSize(horizontal: false, vertical: true)
                 if case .one(let entry) = stop {
                     if entry.kind == .approval, let command = entry.detail {
                         Text(command)
-                            .font(.callout.monospaced())
+                            .font(.subheadline.monospaced())
                             .lineLimit(6)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10)
@@ -70,11 +66,11 @@ struct AttentionCard: View {
         .clipShape(.rect(cornerRadius: 22, style: .continuous))
     }
 
-    private var fontSize: Double {
+    private var titleFont: Font {
         switch size {
-        case .regular: titleSize
-        case .large: largeTitleSize
-        case .compact: compactTitleSize
+        case .regular: .title2.bold()
+        case .large: .title.bold()
+        case .compact: .title3.bold()
         }
     }
 
@@ -101,7 +97,7 @@ struct AttentionCard: View {
             }
             Spacer(minLength: 8)
             if let place {
-                Text(place).fontWeight(.medium).monospacedDigit().foregroundStyle(tone.softWords)
+                Text(place).font(.subheadline).monospacedDigit().foregroundStyle(tone.softWords)
                     .fixedSize()
             }
         }
@@ -124,7 +120,7 @@ struct AttentionChip: View {
                 Image(systemName: stop.kind.symbol)
                     .foregroundStyle(stop.kind.shade)
                     .accessibilityLabel(stop.kind.spoken)
-                Text(stop.name).fontWeight(.semibold).frame(maxWidth: 150, alignment: .leading)
+                Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
             }
             TimelineView(.everyMinute) { time in
                 Text(stop.brief(at: time.date))
@@ -163,7 +159,7 @@ struct FlockChip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(paces.count == 1 ? "1 other" : "\(paces.count) others").fontWeight(.semibold)
+            Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
             Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
             Spacer(minLength: 0)
         }

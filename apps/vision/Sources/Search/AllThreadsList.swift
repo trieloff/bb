@@ -173,7 +173,7 @@ struct SearchHeading<Extra: View>: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(title)
-                    .font(.title3.weight(.semibold))
+                    .font(.title3.bold())
                     // A heading is secondary by itself, so a style would add to that.
                     .foregroundStyle(Color.primary)
                 if let count {

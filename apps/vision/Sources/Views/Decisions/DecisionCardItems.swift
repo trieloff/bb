@@ -58,7 +58,7 @@ struct DecisionCardItems: View {
         if item.state == .open {
             VStack(alignment: .leading, spacing: 10) {
                 Text(item.text)
-                    .font(.body.weight(.semibold))
+                    .font(.body.bold())
                     .fixedSize(horizontal: false, vertical: true)
                 if item.images != nil, let options = item.options {
                     OptionGallery(
@@ -370,7 +370,7 @@ private struct Checkbox: View {
                     Image(systemName: symbol).contentTransition(.symbolEffect(.replace))
                 }
             }
-            .font(.title2.weight(.light))
+            .font(.title2)
             .foregroundStyle(
                 item.state == .done ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
             )
