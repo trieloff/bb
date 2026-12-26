@@ -98,6 +98,7 @@
                     id: "test", label: "Test", serverURL: server, mode: .direct)
                 defaults.set(try JSONEncoder().encode([profile]), forKey: "servers")
             }
+            PageCamera.standIn = order.server
             defaults.set(order.links, forKey: "openLinks")
             defaults.set(order.fold, forKey: "pretendFold")
 

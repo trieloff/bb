@@ -291,10 +291,9 @@ class Timeline {
       this.#chosen.set(last.id, true);
     }
     const rows = this.#rows(this.#rawRows(), { isActive: false, source: null });
-    const mail = gatherMail(rows, this.#cutoff?.at ?? null, () => true).find(
+    const mail = gatherMail(rows, this.#cutoff?.at ?? null).find(
       (row) => row.kind === "mail" && row.messages.some(({ id }) => id === top),
     );
-    if (mail !== undefined) this.#chosen.set(mail.id, true);
     const first = this.#loaded?.rows[0]?.sourceSeqStart ?? null;
     return JSON.stringify({
       rowId: mail?.id ?? top,
@@ -325,7 +324,6 @@ class Timeline {
     const shown = gatherMail(
       this.#rows(rows, { isActive: isRunning, source: null }),
       this.#cutoff?.at ?? null,
-      (id) => this.#isOpen(id),
     );
     const isNewAbove = this.#addDivider(shown, rows);
     const update: DisplayUpdate = {

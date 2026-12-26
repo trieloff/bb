@@ -53,7 +53,7 @@ import {
   reportBegun,
   startOver,
 } from "./stand-in-rehearsal.mjs";
-import { linkAnswers } from "./stand-in-links.mjs";
+import { linkAnswers, pageAt } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
 import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
@@ -331,6 +331,13 @@ function controlOf(request, response) {
       else setArchived(id, true);
       announce(id, ARCHIVED);
       answer(response, { ok: true });
+    };
+  }
+  if (request.url.startsWith("/stand-in/pages/")) {
+    return async () => {
+      const page = pageAt(request.url.slice("/stand-in/pages/".length));
+      const type = { "content-type": "text/html; charset=utf-8" };
+      response.writeHead(page ? 200 : 404, type).end(page ?? "Not found");
     };
   }
   if (request.url === "/stand-in/sent") {

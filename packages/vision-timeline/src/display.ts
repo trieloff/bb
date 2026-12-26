@@ -129,6 +129,7 @@ export interface DisplaySender {
 
 export interface DisplayNotice extends DisplayBase {
   kind: "notice";
+  sort: "automation" | "letter" | "pull" | "sent" | "snooze" | "system";
   messageSeq: number | null;
   from: DisplaySender | null;
   title: DisplayTitle;
@@ -139,9 +140,6 @@ export interface DisplayNotice extends DisplayBase {
 
 export interface DisplayMail extends DisplayBase {
   kind: "mail";
-  count: number;
-  senders: string[];
-  isOpen: boolean;
   messages: DisplayNotice[];
 }
 

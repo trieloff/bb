@@ -10,10 +10,11 @@ struct TimelineRowView: View {
         switch row {
         case .message(let message): UserMessageRow(message: message)
         case .answer(let answer): AnswerRow(answer: answer, isLast: isLast)
-        case .notice(let notice): NoticeRow(notice: notice)
+        case .notice(let notice):
+            if notice.isLetter { LetterRow(letter: notice) } else { NoticeRow(notice: notice) }
         case .activity(let activity): ActivityRow(activity: activity)
         case .run(let run): RunRow(run: run)
-        case .mail(let mail): MailRow(mail: mail)
+        case .mail(let mail): LinkStrip(letters: mail.messages).padding(.vertical, 4)
         case .divider(_, let since): NewSince(since: since)
         }
     }
@@ -22,13 +23,19 @@ struct TimelineRowView: View {
 extension TimelineRow {
     /// What the agent did stands close together, what's said apart.
     func gap(after previous: TimelineRow) -> Double {
+        if previous.isLine, isLine { return 0 }
         switch (previous, self) {
-        case (.activity, .activity), (.activity, .notice), (.notice, .activity), (.notice, .notice),
-            (.activity, .mail), (.mail, .activity), (.notice, .mail), (.mail, .notice), (.mail, .mail):
-            0
-        case (.message, _), (_, .message), (.divider, _), (_, .divider): 20
-        case (.answer, .answer): 14
-        default: 8
+        case (.message, _), (_, .message), (.divider, _), (_, .divider): return 20
+        case (.answer, .answer): return 14
+        default: return 8
+        }
+    }
+
+    private var isLine: Bool {
+        switch self {
+        case .activity: true
+        case .notice(let notice): !notice.isLetter
+        default: false
         }
     }
 }
@@ -183,7 +190,7 @@ private struct AnswerPreview: View {
     }
 }
 
-/// What came from another agent, bb or an automation: a line that opens.
+/// What bb tells the agent, or the agent another one: a line that opens.
 private struct NoticeRow: View {
     @Environment(Conversation.self) private var conversation
     let notice: Notice
@@ -193,7 +200,7 @@ private struct NoticeRow: View {
             Button {
                 conversation.setOpen(notice.id, !notice.isOpen)
             } label: {
-                TitleLine(title: named, symbol: "envelope", isOpen: notice.isOpen)
+                TitleLine(title: named, symbol: notice.symbol, isOpen: notice.isOpen)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -288,15 +295,7 @@ struct Folded<Content: View>: View {
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                 .frame(maxHeight: isLong && !isOpen ? most : nil, alignment: .top)
                 .clipped()
-                .mask {
-                    if isLong, !isOpen {
-                        LinearGradient(
-                            stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
-                            startPoint: .top, endPoint: .bottom)
-                    } else {
-                        Rectangle()
-                    }
-                }
+                .fadesOut(isLong && !isOpen)
             if isLong {
                 Button(isOpen ? "Show less" : "Show more") {
                     conversation.willUnfold()
@@ -305,6 +304,21 @@ struct Folded<Content: View>: View {
                     .font(.footnote.weight(.medium))
                     .buttonStyle(RoomyButtonStyle(height: 28))
                     .foregroundStyle(.tint)
+            }
+        }
+    }
+}
+
+extension View {
+    /// Shows that there's more below.
+    func fadesOut(_ isCut: Bool = true) -> some View {
+        mask {
+            if isCut {
+                LinearGradient(
+                    stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
+                    startPoint: .top, endPoint: .bottom)
+            } else {
+                Rectangle()
             }
         }
     }

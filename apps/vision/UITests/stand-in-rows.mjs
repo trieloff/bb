@@ -36,7 +36,7 @@ The labels are easy to read in both.`,
 
 https://github.com/example/shop/pull/214
 
-I followed [the guide on contrast](https://example.com/guides/contrast) and took the colours from [this palette](https://example.org/palette). The old notes are at https://example.net/notes.`,
+I followed [the guide on contrast](https://example.com/guides/contrast) and took the colours from [this palette](https://example.org/palette). How it turned out is in [the measurements](https://example.net/measurements), and the old notes are at https://example.net/notes.`,
 };
 
 const letters = [
@@ -46,10 +46,23 @@ const letters = [
   ],
   [
     "thr_child_1",
-    "The tax rates are right for all countries but one. Should I ask support?",
+    `**The tax rates are right for all countries but one.** The old table has two rates for Norway:
+
+- 25 % since 2005
+- 24 % in the receipts of 2004
+
+I followed [the guide](https://example.com/guides/contrast). Should I ask support which one they want?`,
   ],
   ["thr_live_4", "The dashboard loads in 0.8 s now, down from 4.1 s."],
 ];
+
+const automated = {
+  callback:
+    "Callback: the nightly run is green again. Look at the two pages that took longest, and tell the others when the pull request can go in.",
+  snooze:
+    "Your snooze has ended. At 20:00 you snoozed this thread, while you waited on something outside it.\n\nCheck whether what you were waiting for has happened.",
+  pull: "GitHub pull request #214 changed while this thread was snoozed.\nAdd a dark theme to the settings\nhttps://github.com/example/shop/pull/214\n\nWhat changed:\n- checks FAILURE → SUCCESS\n- new review from example (APPROVED)\n\nPlease inspect the pull request and continue any work this update unblocks.",
+};
 
 const base = (threadId, seq, at) => ({
   id: `stand_in_row_${seq}`,
@@ -77,14 +90,13 @@ const letter = ([senderThreadId, text]) => ({
   turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
 });
 
-const sent = {
-  role: "user",
-  text: "This is how it looks on my phone.",
-  mentions: [],
+const said = (text) => ({
+  ...letter([null, text]),
   initiator: "user",
-  senderThreadId: null,
-  systemMessageKind: "unlabeled",
-  systemMessageSubject: null,
+});
+
+const sent = {
+  ...said("This is how it looks on my phone."),
   attachments: {
     webImages: 0,
     localImages: 2,
@@ -97,12 +109,12 @@ const sent = {
     localFilePaths: [],
     localFileDetails: [],
   },
-  turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
 };
 
 function rowsOf(name) {
   if (name === "mail") return letters.map(letter);
   if (name === "sent") return [sent];
+  if (automated[name]) return [said(automated[name])];
   return calls[name] ?? [answer(answers[name])];
 }
 

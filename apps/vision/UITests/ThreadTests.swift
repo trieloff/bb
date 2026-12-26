@@ -4,7 +4,7 @@ import XCTest
 /// without leaving it.
 extension SmokeTests {
     func testLeadsToWhatIsNew() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["mail", "news"]))
+        try begin(in: .toggle, waitingWith: Pending(rows: ["mail", "pull", "news"]))
         let new = conversation.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH 'New since'")
         ).firstMatch
@@ -17,15 +17,34 @@ extension SmokeTests {
                     NSPredicate(format: "label BEGINSWITH 'One thing is left for you'")
                 ).firstMatch.isHittable, "The thread doesn't open there")
 
-        let mail = conversation.buttons["mail"].firstMatch
+        let mail = conversation.descendants(matching: .any).matching(identifier: "mail").firstMatch
         expect(mail, "The messages of the workers aren't together")
-        XCTAssertTrue(mail.label.hasPrefix("3 messages from"), mail.label)
-        let letter = conversation.buttons.matching(
-            NSPredicate(format: "label CONTAINS 'Check the tax rates'")
-        ).firstMatch
-        XCTAssertFalse(letter.exists, "They are open already")
-        mail.tap()
-        expect(letter, "They don't open", within: 5)
+        XCTAssertEqual(mail.label, "4 messages")
+        let letter = mail.buttons["letter-card"].firstMatch
+        letter.rest()
+        letter.tap()
+        let sheet = app.descendants(matching: .any)["letter-sheet"].firstMatch
+        expect(sheet, "It doesn't open")
+        expect(
+            sheet.staticTexts.matching(NSPredicate(format: "label CONTAINS 'All 214 of them'")).firstMatch,
+            "Not all of it is there", within: 5)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(sheet.goes(), "It stays open")
+    }
+
+    func testTellsWhatNobodyTyped() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["snooze", "callback", "news"]))
+        let letter = conversation.descendants(matching: .any).matching(identifier: "letter").firstMatch
+        reach(letter, in: conversation, down: false)
+        XCTAssertTrue(letter.staticTexts["Callback"].firstMatch.exists, "It doesn't say what sent it")
+        XCTAssertTrue(
+            letter.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'the nightly run'")).firstMatch.exists,
+            "It doesn't say what it's about")
+        let snooze = conversation.buttons.matching(NSPredicate(format: "label == 'Snooze ended'")).firstMatch
+        reach(snooze, in: conversation, down: false)
+        snooze.rest()
+        snooze.tap()
+        XCTAssertTrue(until(within: 5) { snooze.value as? String == "Expanded" }, "It doesn't open")
     }
 
     func testShowsAPageInAMessage() throws {

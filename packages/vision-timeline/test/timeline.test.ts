@@ -518,35 +518,36 @@ describe("what's new since the last visit", () => {
 });
 
 describe("messages from other threads", () => {
-  const finished = report(4, "All done", {
-    initiator: "system",
-    senderThreadId: null,
-    systemMessageKind: "child-completed",
-    systemMessageSubject: {
-      kind: "thread",
-      threadId: "thr_worker4",
-      threadName: "Move the invoices",
+  const finished = report(
+    4,
+    "[bb system]\n\n@thread:thr_worker4 completed:\n\nAll done",
+    {
+      initiator: "system",
+      senderThreadId: null,
+      systemMessageKind: "child-completed",
+      systemMessageSubject: {
+        kind: "thread",
+        threadId: "thr_worker4",
+        threadName: "Move the invoices",
+      },
     },
-  });
+  );
 
-  it("fold into one line, which opens", () => {
+  it("come together", () => {
     const rows = [question(1, "Go"), report(2, "A"), report(3, "B"), finished];
-    const timeline = started(rows);
-    const [, mail] = render(timeline).rows;
-    expect(mail).toMatchObject({
-      kind: "mail",
-      count: 3,
-      senders: ["thr_worker2", "thr_worker3", "thr_worker4"],
-      isOpen: false,
-      messages: [],
-    });
-    timeline.setOpen(mail?.id ?? "", true);
-    const [opened] = render(timeline).rows;
-    if (opened?.kind !== "mail") throw new Error("not open");
-    expect(opened.messages.map(({ from }) => from)).toEqual([
-      { threadId: "thr_worker2", name: null, did: null },
-      { threadId: "thr_worker3", name: null, did: null },
-      { threadId: "thr_worker4", name: "Move the invoices", did: "finished" },
+    const [, mail] = render(started(rows)).rows;
+    if (mail?.kind !== "mail") throw new Error("not together");
+    expect(mail.messages.map(({ from, text }) => ({ from, text }))).toEqual([
+      { from: { threadId: "thr_worker2", name: null, did: null }, text: "A" },
+      { from: { threadId: "thr_worker3", name: null, did: null }, text: "B" },
+      {
+        from: {
+          threadId: "thr_worker4",
+          name: "Move the invoices",
+          did: "finished",
+        },
+        text: "All done",
+      },
     ]);
   });
 
@@ -568,6 +569,64 @@ describe("messages from other threads", () => {
   });
 });
 
+describe("messages nobody typed", () => {
+  const read = (text: string) => {
+    const [row] = render(started([question(1, text)])).rows;
+    return row?.kind === "notice"
+      ? { sort: row.sort, title: row.title.plain, text: row.text }
+      : (row?.kind ?? null);
+  };
+
+  it.each([
+    ["Callback: #12 is green.", "Callback", "#12 is green."],
+    ["Callback (one time): look again.", "Callback", "look again."],
+    ["[watch] The review has ended.", "Watch", "The review has ended."],
+    [
+      "Daily check (automated reminder from the lead, thr_lead). Look around.",
+      "Daily check",
+      "Look around.",
+    ],
+    [
+      "[bb automation due:auto_1]\n\nLook around.",
+      "Automation",
+      "Look around.",
+    ],
+  ])("say what sent them: %s", (message, title, text) => {
+    expect(read(message)).toEqual({ sort: "automation", title, text });
+  });
+
+  it("say what changed in a pull request", () => {
+    const message = (title: string) =>
+      `GitHub pull request #214 changed while this thread was snoozed.\n${title}https://example.com/pull/214\n\nWhat changed:\n- checks FAILURE → SUCCESS\n- new review\n\nPlease inspect the pull request and continue any work this update unblocks.`;
+    expect(read(message("fix(*): Add [dark] theme\n"))).toEqual({
+      sort: "pull",
+      title: "#214 changed",
+      text: "[fix(\\*): Add \\[dark\\] theme](https://example.com/pull/214)\n\n- checks FAILURE → SUCCESS\n- new review",
+    });
+    expect(read(message(""))).toMatchObject({
+      text: expect.stringMatching(
+        /^\[https:\/\/example\.com\/pull\/214\]\(https/u,
+      ),
+    });
+  });
+
+  it("are quiet about a snooze that ended", () => {
+    expect(read("Your snooze has ended. At 20:00 check CI.")).toMatchObject({
+      sort: "snooze",
+      title: "Snooze ended",
+    });
+  });
+
+  it.each([
+    "Question: does it work?",
+    "Callback functions are missing",
+    "[x] done",
+    "[see here](https://example.com)",
+    "[Dark theme] looks good",
+    "Check the page (automated tests are fine)",
+  ])("aren't these: %s", (message) => expect(read(message)).toBe("user"));
+});
+
 describe("a link to a message", () => {
   const found = (timeline: Timeline, seq: number) =>
     JSON.parse(timeline.reveal(seq));
@@ -578,9 +637,6 @@ describe("a link to a message", () => {
     render(timeline);
     expect(found(timeline, 4)).toEqual({ rowId: "row-4", isOlder: false });
     expect(found(timeline, 3)).toEqual({ rowId: "mail:row-2", isOlder: false });
-    expect(render(timeline).rows).toMatchObject([
-      { id: "mail:row-2", isOpen: true },
-    ]);
     expect(found(timeline, 9)).toEqual({ rowId: null, isOlder: false });
   });
 

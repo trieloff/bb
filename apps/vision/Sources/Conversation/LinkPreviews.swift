@@ -7,19 +7,16 @@ import UIKit
 @MainActor
 @Observable
 final class LinkPreviews {
-    /// As the person set the plugin up.
-    struct Limits: Decodable, Equatable, Sendable {
+    /// As the person set the plugin up. How many cards they allow a message is about
+    /// the web app, which has them one below the other.
+    struct Wishes: Decodable, Equatable, Sendable {
         let standalone, touchCards, prActions: Bool
         let maxStandalone, maxCompact: Int
 
-        /// Those of a message that get a card: the ones on lines of their own, then
-        /// the others, in the message's order.
+        /// Those of a message that get a card.
         func chosen(from links: [MessageText.Link]) -> [URL] {
-            let own = standalone ? links.filter(\.isAlone).prefix(maxStandalone).map(\.url) : []
-            let others = touchCards
-                ? links.map(\.url).filter { !own.contains($0) }.prefix(maxCompact) : []
-            let chosen = Set(own + others)
-            return links.map(\.url).filter(chosen.contains)
+            links.filter { $0.isAlone && standalone && maxStandalone > 0 || touchCards && maxCompact > 0 }
+                .map(\.url)
         }
     }
 
@@ -31,8 +28,16 @@ final class LinkPreviews {
         let domain, title: String
         let description, siteName, detail: String?
         let image: Image?
-        let largeImage: Bool
         let favicon: String?
+        let kind: String?
+
+        init(domain: String, title: String, kind: String?) {
+            (self.domain, self.title, self.kind) = (domain, title, kind)
+            (description, siteName, detail, image, favicon) = (nil, nil, nil, nil, nil)
+        }
+
+        /// What there is to see of one without a picture is the page itself.
+        var isPage: Bool { image == nil && ["page", "article", "post", "video"].contains(kind) }
     }
 
     enum Answer: Equatable, Sendable {
@@ -41,28 +46,32 @@ final class LinkPreviews {
         case none
     }
 
-    private(set) var limits: Limits?
+    private(set) var wishes: Wishes?
     private(set) var answers: [URL: Answer] = [:]
     private(set) var states: [URL: PullRequest.State] = [:]
-    @ObservationIgnored private var askedLimits: Date?
+    /// Pages there's no picture of.
+    private(set) var blanks: Set<URL> = []
+    @ObservationIgnored private var askedWishes: Date?
     @ObservationIgnored private var going: [URL: Task<Void, Never>] = [:]
     @ObservationIgnored private var askedState: [URL: Date] = [:]
+    @ObservationIgnored private var titles: [URL: String] = [:]
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
+    @ObservationIgnored private let camera = PageCamera()
 
     /// Learns whether there is such a plugin, before the first message shows.
     func prepare(_ session: ServerSession) async {
-        let isFirst = askedLimits == nil
-        if let askedLimits, askedLimits.timeIntervalSinceNow > -300 { return }
-        askedLimits = .now
+        let isFirst = askedWishes == nil
+        if let askedWishes, askedWishes.timeIntervalSinceNow > -300 { return }
+        askedWishes = .now
         let asking = Task {
             do {
-                let new = try await Self.call("config", Nothing(), Limits.self, session)
-                if new != limits { limits = new }
+                let new = try await Self.call("config", Nothing(), Wishes.self, session)
+                if new != wishes { wishes = new }
             } catch let failure as ThreadBoard.RequestFailure where failure.isMissing {
-                limits = nil
+                wishes = nil
             } catch {
                 // It may answer another time.
-                askedLimits = nil
+                askedWishes = nil
             }
         }
         if isFirst { await asking.value }
@@ -70,8 +79,8 @@ final class LinkPreviews {
 
     /// Those a message has cards for.
     func cards(for text: MessageText, on server: URL) -> [URL] {
-        guard let limits, !PullRequestLink.isRequest(text.source) else { return [] }
-        return limits.chosen(
+        guard let wishes, !PullRequestLink.isRequest(text.source) else { return [] }
+        return wishes.chosen(
             from: text.links.filter { Self.isPublic($0.url) && $0.url.host() != server.host() })
     }
 
@@ -80,18 +89,52 @@ final class LinkPreviews {
         let task = going[url] ?? Task {
             struct Input: Encodable { let url: String }
             struct Result: Decodable {
-                let ok: Bool
                 let preview: Preview?
+                let reason: String?
             }
             let input = Input(url: url.absoluteString)
             // One that can't be reached is asked for again another time.
             if let result = try? await Self.call("unfurl", input, Result.self, session) {
-                answers[url] = result.preview.map(Answer.preview) ?? Answer.none
+                var preview = result.preview
+                if let reason = result.reason, Self.isWorthATry(reason) { preview = await look(at: url) }
+                if preview == nil, let pull = PullRequestLink(url) { preview = await known(pull, session) }
+                answers[url] = preview.map(Answer.preview) ?? Answer.none
             }
             going[url] = nil
         }
         going[url] = task
         await task.value
+    }
+
+    /// Whether a page may show to a browser what it doesn't tell the plugin.
+    nonisolated static func isWorthATry(_ reason: String) -> Bool {
+        ["no-metadata", "timeout", "http-403", "http-429"].contains(reason)
+    }
+
+    private func look(at url: URL) async -> Preview? {
+        guard await picture(ofPage: url) != nil else { return nil }
+        let host = url.host()?.replacing(/^www\./, with: "") ?? ""
+        return Preview(domain: host, title: titles[url] ?? host, kind: "page")
+    }
+
+    /// Of one that isn't public, bb itself may still know how it stands.
+    private func known(_ pull: PullRequestLink, _ session: ServerSession) async -> Preview? {
+        await loadState(of: pull, session)
+        return states[pull.url] == nil ? nil : Preview(domain: "github.com", title: pull.name, kind: nil)
+    }
+
+    /// Of the page itself, as this device sees it.
+    func picture(ofPage url: URL) async -> UIImage? {
+        let key = "page \(url.absoluteString)" as NSString
+        if let image = images.object(forKey: key) { return image }
+        guard !blanks.contains(url) else { return nil }
+        guard PageCamera.mayOpen(url), let shot = await camera.shoot(url, width: LinkCard.widest) else {
+            if !Task.isCancelled { blanks.insert(url) }
+            return nil
+        }
+        titles[url] = shot.title
+        images.setObject(shot.image, forKey: key)
+        return shot.image
     }
 
     /// Asks again for one that may have changed since.

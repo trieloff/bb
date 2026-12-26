@@ -77,14 +77,18 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of
   their own, in their own proportions. They open in the system's viewer, where a
   swipe goes to the next. One whose file is gone is left out.
-- **Link cards**: with the Unfurl plugin, the pages a message leads to are cards
-  below it, as many as the plugin's settings say. A pull request's says how it
-  stands, and Merge and Close ask the thread's agent for it once you confirm.
+- **Link cards**: with the Unfurl plugin, all pages a message leads to are cards
+  below it. One that names no picture shows how it looks: the device opens it out of
+  sight, without cookies. A pull request's card says how it stands, and Merge and
+  Close ask the thread's agent for it once you confirm.
+- **Messages nobody typed**: what another thread, an automation or a pull request
+  you snoozed for wrote into a thread is a card that says who it's from, and leads
+  there. Several that came one after the other are a strip, each in front of the
+  pages it leads to. Touch one to read all of it.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time. A coordinator's status line is below it; in other threads
   the model on your device, if there is one, picks the sentence that matters most
-  from long news. No text leaves the device for that. What other threads wrote is folded into one
-  line, and opened, each message leads to its thread.
+  from long news. No text leaves the device for that.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
   in the message or as a file, runs right there at its own height, and large in a
   sheet. As in the web app it is kept apart: it gets neither cookies nor a way to
@@ -498,7 +502,14 @@ moves when something arrives.
 
 `LinkPreviews.swift` asks the Unfurl plugin, and keeps what it says for as long as
 the app runs. Its settings come along with a thread's first messages, so the cards
-have their place from the beginning.
+have their place from the beginning. `PageCamera.swift` takes the pictures of pages
+that name none, one after the other. It leaves out private addresses, and those that
+look as if they were only good once.
+
+bb's timeline doesn't say when a script or a plugin sent a message in the person's
+name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
+"Callback: …", "[watch] …", "Daily check (automated reminder …)", and the two of the
+Decisions plugin.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says

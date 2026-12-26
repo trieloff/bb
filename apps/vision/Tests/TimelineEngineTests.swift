@@ -101,13 +101,8 @@ struct TimelineEngineTests {
             return
         }
         #expect(since == Date(timeIntervalSince1970: 3))
-        #expect(mail.count == 2 && mail.senders == ["thr_w4", "thr_w5"] && !mail.isOpen)
-        try await engine.setOpen(mail.id, true)
-        guard case .mail(let opened) = try await engine.render().rows.first else {
-            Issue.record("It doesn't open")
-            return
-        }
-        #expect(opened.messages.map(\.from?.threadId) == ["thr_w4", "thr_w5"])
+        #expect(mail.messages.map(\.from?.threadId) == ["thr_w4", "thr_w5"])
+        #expect(mail.messages.allSatisfy { $0.sort == .letter })
         #expect(try await engine.reveal(5).rowId == mail.id)
     }
 

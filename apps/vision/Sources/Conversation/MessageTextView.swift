@@ -3,11 +3,12 @@ import SwiftUI
 /// Lays out a message's text as the app's own.
 struct MessageTextView: View {
     let text: MessageText
+    var isSmall = false
     var isQuiet = false
 
     var body: some View {
         MessageBlocks(blocks: text.blocks)
-            .font(isQuiet ? .subheadline : .body)
+            .font(isSmall || isQuiet ? .subheadline : .body)
             .foregroundStyle(isQuiet ? .secondary : .primary)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

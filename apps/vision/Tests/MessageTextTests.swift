@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 @testable import BBVision
 
@@ -104,13 +105,13 @@ struct MessageTextTests {
         ]
         #expect(text.links == links)
         func chosen(_ touchCards: Bool, _ compact: Int) -> [URL] {
-            LinkPreviews.Limits(
-                standalone: true, touchCards: touchCards, prActions: true, maxStandalone: 3, maxCompact: compact
+            LinkPreviews.Wishes(
+                standalone: true, touchCards: touchCards, prActions: true, maxStandalone: 1, maxCompact: compact
             ).chosen(from: links)
         }
         #expect(chosen(false, 4) == [links[1].url])
-        #expect(chosen(true, 1) == [links[0].url, links[1].url])
-        #expect(chosen(true, 4) == links.map(\.url))
+        #expect(chosen(true, 0) == [links[1].url])
+        #expect(chosen(true, 1) == links.map(\.url))
     }
 
     @Test func leavesPrivatePagesAlone() throws {
@@ -118,6 +119,32 @@ struct MessageTextTests {
             #expect(!LinkPreviews.isPublic(try #require(URL(string: address))), "\(address)")
         }
         #expect(LinkPreviews.isPublic(try #require(URL(string: "https://example.com"))))
+    }
+
+    @Test(arguments: [
+        ("https://example.com/a?page=2", true), ("https://example.com/join?inviteToken=a1", false),
+        ("https://example.com/login?code=1234", false), ("http://192.168.1.4/", false),
+    ])
+    func opensOnlyPagesThatItCanOpenTwice(address: String, may: Bool) throws {
+        #expect(PageCamera.mayOpen(try #require(URL(string: address))) == may)
+    }
+
+    @MainActor @Test func knowsAnEmptyPicture() {
+        let size = CGSize(width: 300, height: 156)
+        func picture(_ draw: (CGContext) -> Void) -> UIImage {
+            UIGraphicsImageRenderer(size: size).image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                draw(context.cgContext)
+            }
+        }
+        #expect(PageCamera.isBlank(picture { _ in }))
+        #expect(
+            !PageCamera.isBlank(
+                picture {
+                    $0.setFillColor(UIColor.black.cgColor)
+                    $0.fill(CGRect(x: 20, y: 20, width: 120, height: 24))
+                }))
     }
 
     @Test func knowsPullRequests() throws {

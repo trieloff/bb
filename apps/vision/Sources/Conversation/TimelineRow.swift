@@ -5,7 +5,6 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
     case message(UserMessage)
     case answer(Answer)
     case notice(Notice)
-    /// Several from other threads, one after the other.
     case mail(Mail)
     case activity(Activity)
     case run(AgentRun)
@@ -130,7 +129,7 @@ struct Answer: Decodable, Equatable, Sendable {
 }
 
 /// A message from another agent, bb or an automation.
-struct Notice: Decodable, Equatable, Sendable {
+struct Notice: Decodable, Equatable, Identifiable, Sendable {
     struct Sender: Decodable, Equatable, Sendable {
         let threadId: String
         /// What it was called then; nil if only the list of threads knows.
@@ -139,7 +138,16 @@ struct Notice: Decodable, Equatable, Sendable {
         let did: String?
     }
 
+    enum Sort: String, Decodable, Sendable {
+        /// From another thread, an automation or a pull request, with something to read.
+        case letter, automation, pull
+        /// What the agent wrote to another thread itself.
+        case sent
+        case snooze, system
+    }
+
     let id: String
+    let sort: Sort
     let startedAt: Double
     /// The thread it came from; nil for those of bb and of automations.
     let from: Sender?
@@ -149,15 +157,10 @@ struct Notice: Decodable, Equatable, Sendable {
     let isOpen: Bool
 }
 
-/// Messages from other threads, folded into one line.
+/// Several letters, one after the other.
 struct Mail: Decodable, Equatable, Sendable {
     let id: String
     let startedAt: Double
-    let count: Int
-    /// The threads they came from, each once.
-    let senders: [String]
-    let isOpen: Bool
-    /// Empty while it's folded.
     let messages: [Notice]
 }
 

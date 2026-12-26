@@ -96,8 +96,8 @@ extension SmokeTests {
     func testShowsWhatLinksLeadTo() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["links"]))
         let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch
-        // One of the four can't be read.
-        XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "3 links" }, strip.exists ? strip.label : "")
+        // One of the five can't be read, and one only by opening it.
+        XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "4 links" }, strip.exists ? strip.label : "")
         let merge = strip.buttons["merge-link"].firstMatch
         reach(merge, in: conversation, down: false)
         XCTAssertTrue(strip.staticTexts["Open"].firstMatch.exists, "It doesn't say how the pull request stands")

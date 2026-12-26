@@ -1,43 +1,86 @@
 import SwiftUI
 
-/// The pages a message leads to, as cards below it.
+/// The pages a message leads to, as cards below it. Several messages from others that
+/// came one after the other are cards themselves, each in front of its pages.
 struct LinkStrip: View {
     @Environment(Conversation.self) private var conversation
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
-    let text: MessageText
-    var alignment = HorizontalAlignment.leading
+    private let letters: [Notice]
+    private let texts: [MessageText]
+    private let alignment: HorizontalAlignment
     @State private var place = Nearness.far
     /// Those without a preview that were in view by the time that was known.
     @State private var plain: Set<URL> = []
+    @State private var opened: Notice?
 
-    private struct Card: Identifiable { let id: URL }
+    init(text: MessageText, alignment: HorizontalAlignment = .leading) {
+        (letters, texts, self.alignment) = ([], [text], alignment)
+    }
+
+    init(letters: [Notice]) {
+        (self.letters, texts, alignment) = (letters, letters.map(\.text), .leading)
+    }
+
+    private enum Card: Identifiable {
+        case letter(Notice), page(URL)
+
+        var id: String {
+            switch self {
+            case .letter(let letter): letter.id
+            case .page(let url): url.absoluteString
+            }
+        }
+    }
+
+    /// How many are asked for at a time.
+    private static let few = 4
 
     private var previews: LinkPreviews { conversation.session.links }
 
     private var cards: [Card] {
-        previews.cards(for: text, on: conversation.session.profile.serverURL)
-            .filter { previews.answers[$0] != LinkPreviews.Answer.none || plain.contains($0) }
-            .map(Card.init)
+        var known: Set<URL> = []
+        return texts.enumerated().flatMap { index, text in
+            let pages = previews.cards(for: text, on: conversation.session.profile.serverURL)
+                .filter { previews.answers[$0] != LinkPreviews.Answer.none || plain.contains($0) }
+                .filter { known.insert($0).inserted }
+            return (letters.isEmpty ? [] : [.letter(letters[index])]) + pages.map(Card.page)
+        }
     }
 
     var body: some View {
         let cards = cards
+        let pages = Self.pages(of: cards)
         if !cards.isEmpty {
             NearGate(height: LinkCard.height(scale), place: $place) {
-                GalleryStrip(items: cards, alignment: alignment) { LinkCard(url: $0.id, scale: scale) }
+                GalleryStrip(items: cards, alignment: alignment) { card in
+                    switch card {
+                    case .letter(let letter): LetterCard(letter: letter, scale: scale) { opened = letter }
+                    case .page(let url): LinkCard(url: url, scale: scale)
+                    }
+                }
             }
-            .task(id: place == .far ? [] : cards.map(\.id)) {
-                if place != .far { await load(cards.map(\.id)) }
+            .task(id: place == .far ? [] : pages) {
+                if place != .far { await load(pages) }
             }
+            .sheet(item: $opened) { LetterSheet(letter: $0) }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(cards.count == 1 ? "1 link" : "\(cards.count) links")
-            .accessibilityIdentifier("links")
+            .accessibilityLabel(letters.isEmpty ? Self.count(pages.count, "link") : Self.count(letters.count, "message"))
+            .accessibilityIdentifier(letters.isEmpty ? "links" : "mail")
         }
+    }
+
+    private static func count(_ count: Int, _ what: String) -> String {
+        count == 1 ? "1 \(what)" : "\(count) \(what)s"
+    }
+
+    private static func pages(of cards: [Card]) -> [URL] {
+        cards.compactMap { if case .page(let url) = $0 { url } else { nil } }
     }
 
     private func load(_ urls: [URL]) async {
         await withTaskGroup(of: Void.self) { group in
-            for url in urls {
+            for (index, url) in urls.enumerated() {
+                if index >= Self.few { await group.next() }
                 group.addTask { await load(url) }
             }
         }
@@ -54,7 +97,7 @@ struct LinkStrip: View {
     }
 }
 
-private struct LinkCard: View {
+struct LinkCard: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.threadColumn) private var column
     @Environment(\.openURL) private var openURL
@@ -69,8 +112,18 @@ private struct LinkCard: View {
     #else
         private static let size = CGSize(width: 300, height: 224)
     #endif
+    private static let pictureShare = 0.52
+    private static let mostWidening = 1.4
+
+    /// How high its picture is for its width.
+    static var pictureShape: Double { size.height * pictureShare / size.width }
+    static var widest: Double { size.width * mostWidening }
 
     static func height(_ scale: Double) -> Double { size.height * min(max(scale, 0.9), 1.8) }
+
+    static func width(_ scale: Double, in column: ThreadColumn) -> Double {
+        min(size.width * min(max(scale, 1), mostWidening), column.width)
+    }
 
     private var previews: LinkPreviews { conversation.session.links }
     private var pull: PullRequestLink? { PullRequestLink(url) }
@@ -80,7 +133,10 @@ private struct LinkCard: View {
     }
 
     /// What a pull request is about matters more than the picture GitHub makes of it.
-    private var hasPicture: Bool { preview?.image != nil && pull == nil }
+    private var hasPicture: Bool {
+        guard let preview, pull == nil else { return false }
+        return preview.image != nil || (preview.isPage && !previews.blanks.contains(url))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -104,12 +160,8 @@ private struct LinkCard: View {
                     .padding(.bottom, 8)
             }
         }
-        .frame(width: min(Self.size.width * min(max(scale, 1), 1.4), column.width), height: Self.height(scale))
-        .background(Shade.paper)
-        .clipShape(GalleryCard.shape)
-        .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
-        .contentShape(GalleryCard.shape)
-        .lightsUp(in: GalleryCard.shape)
+        .frame(width: Self.width(scale, in: column), height: Self.height(scale))
+        .modifier(PaperCard())
         .contextMenu {
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = url }
             ShareLink(item: url)
@@ -118,7 +170,11 @@ private struct LinkCard: View {
             guard let preview else { return }
             let side = Self.size.width * scale * displayScale
             async let sign = image(preview.favicon, fitting: 32 * displayScale)
-            if hasPicture { picture = await image(preview.image?.src, fitting: side) }
+            if hasPicture {
+                picture =
+                    preview.isPage
+                    ? await previews.picture(ofPage: url) : await image(preview.image?.src, fitting: side)
+            }
             self.sign = await sign
         }
     }
@@ -130,10 +186,10 @@ private struct LinkCard: View {
 
     private var image: some View {
         Rectangle().fill(.fill.tertiary)
-            .overlay {
+            .overlay(alignment: preview?.isPage == true ? .top : .center) {
                 if let picture { Image(uiImage: picture).resizable().scaledToFill() }
             }
-            .frame(height: Self.height(scale) * 0.52)
+            .frame(height: Self.height(scale) * Self.pictureShare)
             .clipped()
     }
 
@@ -178,6 +234,18 @@ private struct LinkCard: View {
     }
 }
 
+/// How the cards look that have words on them.
+struct PaperCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(Shade.paper)
+            .clipShape(GalleryCard.shape)
+            .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
+            .contentShape(GalleryCard.shape)
+            .lightsUp(in: GalleryCard.shape)
+    }
+}
+
 /// How a pull request stands, and what the agent can be asked to do with it.
 private struct PullActions: View {
     @Environment(Conversation.self) private var conversation
@@ -215,7 +283,7 @@ private struct PullActions: View {
                     .foregroundStyle(.secondary)
             case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming)
             case nil:
-                if previews.limits?.prActions == true, state == nil || state == .open {
+                if previews.wishes?.prActions == true, state == nil || state == .open {
                     ForEach(PullRequestLink.Action.allCases.reversed()) { action in
                         Button(action.title) { asked = action }
                             .buttonStyle(AttentionButtonStyle(tone: .plain, height: Self.button))

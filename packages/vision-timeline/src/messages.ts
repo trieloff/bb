@@ -8,6 +8,7 @@ import type {
   TimelineUserConversationRow,
 } from "@bb/server-contract";
 import { fileNameFromPath } from "@bb/thread-view";
+import { readAutomated } from "./automated.js";
 import type {
   DisplayAttachments,
   DisplayNotice,
@@ -136,28 +137,46 @@ function reporterOf(
   };
 }
 
+const REPORTED =
+  /^@thread:\S+ (?:(?:completed|failed)[.:]?\s*|was interrupted (?=because))/u;
+const ADVICE = /\s*Review the thread before deciding next steps\.$/u;
+
 function noticeOf(
   row: TimelineUserConversationRow,
-): Pick<DisplayNotice, "title" | "text" | "from"> | null {
+): Pick<DisplayNotice, "from" | "sort" | "text" | "title"> | null {
   if (row.initiator === "user") {
     const due = parseAutomationDueMessage(row.text);
-    return due === null
-      ? null
-      : {
-          from: null,
-          title: titleOf(segment("Automation")),
-          text: row.text.slice(due.bodyOffset),
-        };
+    if (due !== null) {
+      return {
+        sort: "automation",
+        from: null,
+        title: titleOf(segment("Automation")),
+        text: row.text.slice(due.bodyOffset),
+      };
+    }
+    const automated = readAutomated(row.text);
+    if (automated === null) return null;
+    const { sort, name, text } = automated;
+    return { sort, from: null, title: titleOf(segment(name)), text };
   }
   const text = row.text
     .slice(computeMutedPrefixLength(row.initiator, row.text))
     .trimStart();
   if (row.initiator === "system") {
     const title = systemTitle(row.systemMessageKind, row.systemMessageSubject);
-    return { from: reporterOf(row, title), title, text };
+    const from = reporterOf(row, title);
+    return from === null
+      ? { sort: "system", from, title, text }
+      : {
+          sort: "letter",
+          from,
+          title,
+          text: text.replace(REPORTED, "").replace(ADVICE, ""),
+        };
   }
   if (row.senderThreadId === null) return null;
   return {
+    sort: "letter",
     from: { threadId: row.senderThreadId, name: null, did: null },
     title: titleOf(
       segment("Message from"),
@@ -234,6 +253,7 @@ export function sentMessage(
 ): DisplayNotice {
   return {
     kind: "notice",
+    sort: "sent",
     id,
     startedAt,
     messageSeq: null,
