@@ -149,6 +149,8 @@ final class WebShell: NSObject {
             // The page keeps clear of the bar by itself, and the app's messages
             // have an edge of their own there.
             webView.scrollView.topEdgeEffect.isHidden = true
+            // Behind a thread it would blur the box that stands over the messages.
+            webView.scrollView.bottomEdgeEffect.isHidden = true
         #endif
         #if DEBUG
             webView.isInspectable = true
