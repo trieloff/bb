@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A colour that differs between light, dark, and the glass of Apple Vision Pro.
-struct Shade: ShapeStyle {
+struct Shade: ShapeStyle, Equatable {
     let light: Color
     let dark: Color
     let glass: Color

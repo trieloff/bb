@@ -43,6 +43,28 @@ struct ThreadDetailsTests {
                 == .init(files: 4, insertions: 6, deletions: 2))
         #expect(try changes(#""c":{"outcome":"failed","message":"No"}"#) == nil)
     }
+
+    @Test func sumsUpPullRequests() throws {
+        let merged = try pull("merged", "merged", "passing")
+        let ready = try pull("open", "ready_to_merge", "passing")
+        let broken = try pull("open", "checks_failed", "failing", failed: 2)
+        func figure(_ pulls: PullRequest...) -> DetailsSummary.Figure? { .pulls(pulls) }
+        #expect(figure() == nil)
+        #expect(figure(ready, merged)?.spoken == "1 open pull request")
+        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests")
+        #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.shade)
+        #expect(figure(merged)?.spoken == "1 pull request")
+    }
+
+    @Test func sumsUpThreadsAndChanges() {
+        #expect(DetailsSummary.Figure.threads([]) == nil)
+        #expect(DetailsSummary.Figure.threads([.running, .idle, .running])?.spoken == "2 working threads")
+        #expect(DetailsSummary.Figure.threads([.unread, .idle])?.spoken == "2 threads")
+        #expect(DetailsSummary.Figure.changes(.init()) == nil)
+        #expect(
+            DetailsSummary.Figure.changes(.init(files: 1, insertions: 6, deletions: 2))?.pieces.map(\.text)
+                == ["+6", "−2"])
+    }
 }
 
 /// What the person finds when they come back to a thread.

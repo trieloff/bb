@@ -134,7 +134,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   message box has the button that stops it.
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
-  pictures in it, its machine, model, memory and notifications. Merging asks
+  pictures in it, its machine, model, memory and notifications. A line at the top
+  sums them up in signs and numbers, and each leads to its part. Merging asks
   first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other

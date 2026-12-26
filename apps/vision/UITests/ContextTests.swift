@@ -30,6 +30,14 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH 'Speed up the search index'")
         ).firstMatch
         expect(child, "The thread it started isn't there", within: 5)
+        let sum = details.buttons.matching(NSPredicate(format: "label MATCHES '1 (working )?thread'")).firstMatch
+        expect(sum, "The line at the top doesn't count it", within: 5)
+        let place = child.frame.minY
+        sum.tap()
+        if !hasColumn {
+            XCTAssertTrue(until { child.frame.minY < place - 40 }, "The line doesn't lead to it")
+            child.rest()
+        }
         child.tap()
         expect(app.navigationBars["Speed up the search index"].firstMatch, "It didn't open")
         XCTAssertEqual(details.exists, hasColumn, "Only a column stays")

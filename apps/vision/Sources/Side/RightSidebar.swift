@@ -39,11 +39,19 @@ private struct SideStack: View {
 
     var body: some View {
         NavigationStack(path: $room.stops) {
-            ScrollView { ThreadDetails(shell: shell, room: room, onLeave: onLeave).padding(16) }
-                .modifier(SideBar(room: room, title: "Details"))
-                .navigationDestination(for: SideRoom.Stop.self) { stop in
-                    SideStopView(shell: shell, room: room, stop: stop)
+            ScrollViewReader { scroll in
+                ScrollView {
+                    ThreadDetails(
+                        shell: shell, room: room, onLeave: onLeave,
+                        onChoose: { part in withAnimation { scroll.scrollTo(part, anchor: .top) } }
+                    )
+                    .padding(16)
                 }
+            }
+            .modifier(SideBar(room: room, title: "Details"))
+            .navigationDestination(for: SideRoom.Stop.self) { stop in
+                SideStopView(shell: shell, room: room, stop: stop)
+            }
         }
         #if os(visionOS)
             // At the end of the bar, but over it: VoiceOver doesn't find what's in there.
