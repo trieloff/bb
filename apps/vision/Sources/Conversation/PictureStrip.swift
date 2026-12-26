@@ -154,7 +154,7 @@ private struct PictureCard: View {
     }
 }
 
-private enum PictureReader {
+enum PictureReader {
     /// Its width by its height, the way it's held.
     @concurrent
     static func shape(of file: URL) async -> Double? {
@@ -170,14 +170,21 @@ private enum PictureReader {
     /// No larger than it shows, whatever the size of the file.
     @concurrent
     static func image(in file: URL, fitting side: Double) async -> UIImage? {
+        CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { image($0, side) }
+    }
+
+    @concurrent
+    static func image(in data: Data, fitting side: Double) async -> UIImage? {
+        CGImageSourceCreateWithData(data as CFData, nil).flatMap { image($0, side) }
+    }
+
+    private static func image(_ source: CGImageSource, _ side: Double) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceThumbnailMaxPixelSize: side,
         ]
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
-            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-        else { return nil }
-        return UIImage(cgImage: image)
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+            .map { UIImage(cgImage: $0) }
     }
 }
