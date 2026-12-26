@@ -12,20 +12,36 @@ struct TimelineRowView: View {
             if notice.isLetter { LetterRow(letter: notice) } else { NoticeRow(notice: notice) }
         case .activity(let activity): ActivityRow(activity: activity)
         case .run(let run): RunRow(run: run)
-        case .mail(let mail): LinkStrip(letters: mail.messages).padding(.vertical, 4)
+        case .mail(let mail): LinkStrip(letters: mail.messages)
         case .divider(_, let since): NewSince(since: since)
         }
     }
 }
 
+/// How far apart things in a conversation are: closest what belongs to one message,
+/// furthest what the person and the agent say.
+enum Rhythm {
+    static let part = 12.0
+    static let step = 16.0
+    static let turn = 24.0
+}
+
 extension TimelineRow {
-    /// What the agent did stands close together, what's said apart.
     func gap(after previous: TimelineRow) -> Double {
-        if previous.isLine, isLine { return 0 }
-        switch (previous, self) {
-        case (.message, _), (_, .message), (.divider, _), (_, .divider): return 20
-        case (.answer, .answer): return 14
-        default: return 8
+        previous.isLine && isLine ? 0 : previous.gap(before: slack, isTurn: isTurn)
+    }
+
+    /// The room below it, down to something with `slack` of its own above its words.
+    func gap(before slack: Double, isTurn: Bool = false) -> Double {
+        max(0, (isTurn || self.isTurn ? Rhythm.turn : Rhythm.step) - slack - self.slack)
+    }
+
+    private var slack: Double { isLine ? TitleLine.slack : 0 }
+
+    private var isTurn: Bool {
+        switch self {
+        case .message, .divider: true
+        default: false
         }
     }
 
@@ -44,11 +60,11 @@ private struct UserMessageRow: View {
     let message: UserMessage
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
+        VStack(alignment: .trailing, spacing: 8) {
             AttachmentsView(attachments: message.attachments, alignment: .trailing)
             if !message.text.source.isEmpty {
                 Folded {
-                    MessageTextView(text: message.text)
+                    MessageTextView(text: message.text, isBubble: true)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .environment(\.threadColumn, column.enclosed(by: 80))
@@ -100,7 +116,6 @@ struct HeldRow: View {
                     Button("Send now") { Task { await conversation.pending.sendNow(message) } }
                         .buttonStyle(RoomyButtonStyle(height: 44))
                         .padding(.vertical, -12)
-                        .fontWeight(.medium)
                         .foregroundStyle(Shade.link)
                 }
             }
@@ -136,7 +151,7 @@ private struct SentRow<Caption: View>: View {
             caption.font(.subheadline)
         }
         .padding(.leading, 48)
-        .padding(.top, 20)
+        .padding(.top, Rhythm.turn)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
 }
@@ -145,7 +160,7 @@ private struct AnswerRow: View {
     let answer: Answer
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: Rhythm.part) {
             MessageTextView(text: answer.text)
                 .environment(\.isBeingWritten, answer.isLive)
                 .contentShape(.rect)
@@ -190,7 +205,7 @@ private struct NoticeRow: View {
                     AttachmentsView(attachments: notice.attachments)
                     if let link {
                         Button("Open thread", systemImage: "arrow.up.forward") { openURL(link) }
-                            .font(.subheadline.weight(.medium))
+                            .font(.subheadline)
                             .buttonStyle(RoomyButtonStyle(height: 44))
                             .foregroundStyle(Shade.link)
                     }
@@ -280,7 +295,7 @@ struct Folded<Content: View>: View {
                     conversation.willUnfold()
                     isOpen.toggle()
                 }
-                    .font(.footnote.weight(.medium))
+                    .font(.footnote)
                     .buttonStyle(RoomyButtonStyle(height: 28))
                     .foregroundStyle(.tint)
             }

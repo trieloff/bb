@@ -1,0 +1,262 @@
+import Foundation
+import Testing
+
+@testable import BBVisionWatch
+
+/// A server that says what a test has it say, and notes what it's told.
+private actor FakeServer: WristServer {
+    struct Entry { let id, kind: String; var minutes = 5 }
+
+    var entries: [Entry]
+    var refusal: String?
+    var failure: (any Error)?
+    /// How long an answer takes to arrive.
+    var delay = Duration.zero
+    private(set) var log: [String] = []
+
+    init(_ entries: [Entry]) { self.entries = entries }
+
+    func set(_ entries: [Entry]) { self.entries = entries }
+    func refuse(_ reason: String?) { refusal = reason }
+    func fail(_ error: (any Error)?) { failure = error }
+    func wait(_ delay: Duration) { self.delay = delay }
+
+    func queue() throws -> Data {
+        if let failure { throw failure }
+        let entries = entries.map { entry in
+            [
+                "id": entry.id, "kind": entry.kind, "threadId": "thr_\(entry.id)",
+                "projectId": "p", "title": "T", "text": "What about \(entry.id)?",
+                "coordinator": ["threadId": "thr_harbor", "title": "Harbor Coordinator"],
+                "since": (Date.now.timeIntervalSince1970 - Double(entry.minutes) * 60) * 1000,
+                "options": [["value": "yes", "label": "Yes"]], "recommended": "yes",
+                "multiSelect": false, "allowsText": true, "waiting": 0,
+                "source": ["type": "thread"],
+            ] as [String: Any]
+        }
+        return try JSONSerialization.data(withJSONObject: [
+            "result": [
+                "entries": entries, "held": [], "coordinators": ["total": 3, "working": 1],
+            ]
+        ])
+    }
+
+    func coordinatorList() throws -> Data {
+        Data(
+            """
+            {"result": {"coordinators": [
+              {"threadId": "thr_pier", "title": "Pier Coordinator", "isWorking": false,
+               "headline": "Rests", "metrics": {"mttr": [1, 2, 3]}},
+              {"threadId": "thr_lantern", "title": "Lantern Coordinator", "isWorking": true,
+               "headline": "Writes the guide", "metrics": {"mttr": [4, null, 3]}},
+              {"threadId": "thr_harbor", "title": "Harbor Coordinator", "isWorking": false,
+               "headline": "Waits for a colour", "metrics": {"mttr": [2, 9, 3]}}
+            ]}}
+            """.utf8)
+    }
+
+    func answer(_ answer: AttentionAnswer) async throws -> AttentionReceipt {
+        try? await Task.sleep(for: delay)
+        if let failure { throw failure }
+        log.append("answer \(answer.entryID) \(answer.values.first ?? answer.text ?? "")")
+        if let refusal { return AttentionReceipt(ok: false, reason: refusal) }
+        entries.removeAll { $0.id == answer.entryID }
+        return AttentionReceipt(ok: true, answerId: "held_\(answer.entryID)")
+    }
+
+    func takeBack(_ answerID: String) -> AttentionReceipt {
+        log.append("undo \(answerID)")
+        if let refusal { return AttentionReceipt(ok: false, reason: refusal) }
+        return AttentionReceipt(ok: true)
+    }
+
+    func say(_ words: String, to threadID: String, at time: Date) -> String? {
+        log.append("say \(words) to \(threadID)")
+        return "qmsg"
+    }
+
+    func unsay(_ messageID: String, to threadID: String) { log.append("unsay \(messageID)") }
+}
+
+@MainActor
+struct WristDeskTests {
+    private let folder = URL.temporaryDirectory.appending(path: "kept-\(UUID().uuidString)")
+
+    private final class Wrist { var felt: [Feeling] = [] }
+
+    private func desk(
+        _ server: FakeServer, holdTime: Double = 0.2, wrist: Wrist = Wrist()
+    ) async -> WristDesk {
+        let desk = WristDesk(kept: Kept(folder: folder))
+        desk.holdTime = holdTime
+        desk.feel = { wrist.felt.append($0) }
+        desk.attach(server)
+        await desk.refresh()
+        return desk
+    }
+
+    private func entry(_ desk: WristDesk, _ id: String) throws -> Attention.Entry {
+        try #require(desk.attention?.entries.first { $0.id == id })
+    }
+
+    private func give(_ desk: WristDesk, _ id: String) async throws {
+        let entry = try entry(desk, id)
+        guard case .answer(let answer)? = entry.mainChoice?.effect else {
+            Issue.record("No answer is suggested")
+            return
+        }
+        await desk.give(answer, to: entry, saying: "Yes sent")
+    }
+
+    private func until(_ isSo: () -> Bool) async {
+        let end = ContinuousClock.now + .seconds(5)
+        while !isSo(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func beginsWithWhatIsMostUrgent() async {
+        let desk = await desk(FakeServer([.init(id: "a", kind: "question"), .init(id: "b", kind: "stuck")]))
+        #expect(desk.stops.map(\.id) == ["b", "a"])
+        #expect(desk.page == .stop("b"))
+        // Harbor has the cards, Lantern works, and the Pier rests.
+        #expect(desk.mates.map(\.name) == ["Harbor", "Lantern", "Pier"])
+        #expect(desk.mates[1].pace.state == .working)
+    }
+
+    @Test func goesOnToTheNextCardOnceAnAnswerIsOut() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question", minutes: 9), .init(id: "b", kind: "question")])
+        let wrist = Wrist()
+        let desk = await desk(server, wrist: wrist)
+        try await give(desk, "a")
+        #expect(desk.sent?.title == "Yes sent")
+        #expect(desk.sent?.next == "Harbor")
+        #expect(desk.page == .stop("b"))
+        #expect(wrist.felt.isEmpty, "It isn't out yet")
+        await until { wrist.felt == [.sent] }
+        #expect(desk.sent == nil)
+        #expect(wrist.felt == [.sent])
+        #expect(await server.log == ["answer a yes"])
+    }
+
+    @Test func takesAnAnswerBack() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question", minutes: 9), .init(id: "b", kind: "question")])
+        let wrist = Wrist()
+        let desk = await desk(server, holdTime: 3, wrist: wrist)
+        try await give(desk, "a")
+        await desk.undo()
+        #expect(desk.sent == nil)
+        #expect(desk.page == .stop("a"), "Back where the person was")
+        #expect(desk.stops.map(\.id) == ["a", "b"])
+        #expect(await server.log.last == "undo held_a")
+        #expect(wrist.felt.isEmpty)
+    }
+
+    @Test func takesBackWhatTheServerDoesNotHaveYet() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(server, holdTime: 3)
+        await server.wait(.milliseconds(150))
+        let entry = try entry(desk, "a")
+        async let answering: Void = desk.give(entry.pick(["yes"]), to: entry, saying: "Yes sent")
+        await until { desk.sent != nil }
+        await desk.undo()
+        #expect(desk.sent == nil)
+        await answering
+        #expect(await server.log == ["answer a yes", "undo held_a"])
+        #expect(desk.stops.map(\.id) == ["a"])
+        #expect(desk.failure == nil)
+    }
+
+    @Test func saysWhyAnAnswerDidNotGoOut() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let wrist = Wrist()
+        let desk = await desk(server, wrist: wrist)
+        await server.refuse("Nothing waits here any more.")
+        try await give(desk, "a")
+        #expect(desk.sent == nil)
+        #expect(desk.failure == "Nothing waits here any more.")
+        #expect(desk.stops.map(\.id) == ["a"])
+        #expect(wrist.felt == [.failed])
+    }
+
+    @Test func sendsWordsWhereTheyBelong() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question"), .init(id: "b", kind: "approval")])
+        let desk = await desk(server, holdTime: 0.05)
+        await desk.say("  Rather blue ", about: try entry(desk, "a"))
+        #expect(desk.sent?.title == "To Harbor")
+        #expect(desk.sent?.words == "Rather blue")
+        await until { desk.sent == nil }
+        // Words don't allow a command. They go to who looks after it.
+        await desk.say("Why that?", about: try entry(desk, "b"))
+        await until { desk.sent == nil }
+        await desk.say(" ", to: "thr_pier", called: "Pier")
+        await desk.say("Good night", to: "thr_pier", called: "Pier")
+        await desk.undo()
+        #expect(
+            await server.log == [
+                "answer a Rather blue", "say Why that? to thr_harbor",
+                "say Good night to thr_pier", "unsay qmsg",
+            ])
+    }
+
+    @Test func tapsTheWristForWhatIsNew() async {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let wrist = Wrist()
+        let desk = await desk(server, wrist: wrist)
+        #expect(wrist.felt.isEmpty, "What was there before isn't news")
+        await server.set([.init(id: "a", kind: "question"), .init(id: "b", kind: "stuck")])
+        await desk.refresh()
+        #expect(wrist.felt == [.stuck])
+        #expect(desk.page == .stop("a"), "Nothing moves while the person reads")
+        await server.set([.init(id: "a", kind: "question"), .init(id: "c", kind: "ready")])
+        await desk.refresh()
+        #expect(wrist.felt == [.stuck, .new])
+    }
+
+    @Test func keepsWhatItKnewWithoutTheServer() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        _ = await desk(server)
+        await server.fail(URLError(.notConnectedToInternet))
+        let next = await desk(server)
+        #expect(next.stops.map(\.id) == ["a"])
+        #expect(next.problem == .unreachable)
+        #expect(next.readAt != nil)
+
+        var asked = 0
+        next.onLost = { asked += 1 }
+        await server.fail(ServerLink.Failure.needsApp)
+        await next.refresh()
+        await next.refresh()
+        #expect(next.problem == .needsPhone)
+        #expect(asked == 1)
+        await server.fail(ServerLink.Failure.status(404))
+        await next.refresh()
+        #expect(next.problem == .noQueue)
+    }
+
+    @Test func showsWhatComesWhileNothingWaited() async {
+        let server = FakeServer([])
+        let desk = await desk(server)
+        #expect(desk.page == .flock)
+        await server.set([.init(id: "a", kind: "question")])
+        await desk.refresh()
+        #expect(desk.page == .stop("a"))
+    }
+
+    @Test(arguments: [("question", true), ("stuck", true), ("failed", true), ("loose", true), ("ready", false)])
+    func doubleTapsOnlyWhatIsHarmless(_ kind: String, _ suits: Bool) async throws {
+        let desk = await desk(FakeServer([.init(id: "a", kind: kind)]))
+        #expect(try entry(desk, "a").mainChoice?.suitsDoubleTap == suits)
+    }
+
+    @Test func drawsWhatItReadLastOnTheFace() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        _ = await desk(server)
+        let kept = Kept(folder: folder)
+        let entries = WristTimeline.entries(kept, at: .now)
+        #expect(entries.map(\.isOld) == [false, true], "After an hour it says how old it is")
+        #expect(entries[0].pace?.id == "thr_harbor")
+        let later = WristTimeline.entries(kept, at: .now + 2 * 60 * 60)
+        #expect(later.map(\.isOld) == [true])
+        kept.clear()
+        #expect(WristTimeline.entries(kept, at: .now)[0].attention == nil)
+    }
+}

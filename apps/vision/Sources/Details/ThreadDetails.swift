@@ -106,7 +106,7 @@ struct ThreadDetails: View {
         Button { withAnimation { explainsLine.toggle() } } label: {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(pace.caption ?? "Nothing closed").fontWeight(.semibold)
+                    Text(pace.caption ?? "Nothing closed").bold()
                     Spacer(minLength: 8)
                     Text("14 days").foregroundStyle(Shade.softWords)
                 }
@@ -220,7 +220,7 @@ struct ThreadDetails: View {
                                 Text("−\(changes.deletions)").foregroundStyle(Shade.alarming)
                                 DetailsChevron()
                             }
-                            .font(.subheadline.weight(.semibold))
+                            .font(.subheadline.bold())
                             .monospacedDigit()
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel(

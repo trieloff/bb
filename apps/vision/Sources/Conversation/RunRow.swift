@@ -24,7 +24,6 @@ struct RunRow: View {
             }
             PictureStrip(pictures: run.pictures.map { .init(source: $0.path, id: $0.id) })
         }
-        .padding(.vertical, 4)
         .sheet(item: $opened) { opened in
             if let call = run.calls.first(where: { $0.id == opened.id }) { CallSheet(call: call) }
         }
@@ -56,7 +55,7 @@ struct CallCard: View {
         Button(action: open) {
             VStack(spacing: 0) {
                 CallTitle(call: call)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, GalleryCard.margin)
                     .frame(minHeight: Self.bar)
                     .background(TerminalText.Paper.bar)
                 screen
@@ -98,7 +97,7 @@ struct CallCard: View {
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .modifier(Screenful(isEnd: isEnd))
-            .padding(.horizontal, 12)
+            .padding(.horizontal, GalleryCard.margin)
             .padding(.vertical, 8)
     }
 }
@@ -126,7 +125,7 @@ struct CallTitle: View {
                 .font(.caption)
                 .frame(minWidth: 16)
             Text(call.title)
-                .font(call.isCommand ? .caption.monospaced().weight(.medium) : .caption.weight(.medium))
+                .font(call.isCommand ? .caption.monospaced() : .caption)
                 .foregroundStyle(.primary)
             Spacer(minLength: 4)
             HStack(spacing: 5) {

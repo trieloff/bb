@@ -132,7 +132,7 @@ struct TalkView: View {
                 TalkText(talk: talk).frame(height: 420)
             } else {
                 ViewThatFits(in: .vertical) {
-                    panelContent(.title2.weight(.semibold))
+                    panelContent(.title2.bold())
                     // An iPad on its side has less height below its bars.
                     panelContent(.headline)
                     ScrollView { panelContent(.headline) }.scrollIndicators(.hidden)
@@ -162,7 +162,7 @@ struct TalkView: View {
                     HStack(alignment: .top, spacing: 22) {
                         ScrollView { TalkSubject(shell: shell) }.scrollIndicators(.hidden)
                             .scrollBounceBehavior(.basedOnSize)
-                        ScrollView { captions(.title.weight(.semibold)) }
+                        ScrollView { captions(.title.bold()) }
                             .scrollIndicators(.hidden)
                             .scrollBounceBehavior(.basedOnSize)
                             .defaultScrollAnchor(.bottom)
@@ -212,7 +212,7 @@ struct TalkView: View {
     private var words: some View {
         VStack(alignment: .leading, spacing: 14) {
             receipts
-            captions(.title2.weight(.semibold))
+            captions(.title2.bold())
         }
     }
 
@@ -222,7 +222,7 @@ struct TalkView: View {
         return VStack(alignment: .leading, spacing: 14) {
             ForEach(lines) { line in
                 let isLast = line.id == lines.last?.id
-                TalkCaption(line: line, font: isLast ? font : .body.weight(.semibold))
+                TalkCaption(line: line, font: isLast ? font : .body.bold())
                     .opacity(isLast ? 1 : 0.65)
             }
             if lines.isEmpty, let call = talk.call {
@@ -242,7 +242,7 @@ struct TalkView: View {
     }
 
     private func status(_ text: String, _ symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.callout.weight(.medium))
+        Label(text, systemImage: symbol).font(.subheadline)
             .foregroundStyle(Shade.softWords)
     }
 
@@ -409,7 +409,7 @@ private struct TalkReceipts: View {
                 }
                 if let failure = desk.failure {
                     Label(failure.reason, systemImage: "exclamationmark.triangle.fill")
-                        .font(.callout.weight(.medium))
+                        .font(.subheadline)
                         .foregroundStyle(Shade.alarming)
                 }
             }
@@ -458,7 +458,7 @@ private struct TalkField: View {
     var body: some View {
         HStack(spacing: 6) {
             Button(action: close) {
-                Image(systemName: "xmark").font(.body.weight(.semibold))
+                Image(systemName: "xmark").font(.body.bold())
                     .frame(width: Self.side, height: Self.side).contentShape(.circle)
                     .lightsUp(in: .circle)
             }
@@ -475,7 +475,7 @@ private struct TalkField: View {
                 }
                 .accessibilityIdentifier("talk-field")
             Button(action: send) {
-                Image(systemName: "arrow.up").font(.body.weight(.bold))
+                Image(systemName: "arrow.up").font(.body.bold())
                     .foregroundStyle(.white)
                     .frame(width: 36, height: 36)
                     .background(Shade.suggestion, in: .circle)

@@ -57,7 +57,7 @@ struct EntryMenu: View {
         } label: {
             Label(hasAll ? "Actions" : "Later", systemImage: hasAll ? "ellipsis" : "clock")
                 .labelStyle(.titleAndIcon)
-                .font(.body.weight(.semibold))
+                .font(.body.bold())
                 .foregroundStyle(Shade.link)
                 .padding(.horizontal, 16)
                 .frame(minHeight: InboxSize.target)

@@ -2,6 +2,7 @@
     import ActivityKit
     import AppIntents
     import Foundation
+    import WidgetKit
 
     /// Where the Live Activity stands. A test has one of its own.
     @MainActor
@@ -207,6 +208,9 @@
 
     // MARK: - Buttons
 
+    /// It has the same card on the Home Screen. Without one, nothing happens.
+    private func tellTheWidget() { WidgetCenter.shared.reloadTimelines(ofKind: OneCard.kind) }
+
     /// The suggestion, right from the Lock Screen. It runs in the app, which can
     /// change what's there.
     struct AnswerFromFlock: LiveActivityIntent {
@@ -236,6 +240,7 @@
                 await FlockDesk.shared.give(
                     .init(entryID: entryID, action: action, values: values, text: text),
                     saying: receipt)
+                tellTheWidget()
             }
             return .result()
         }
@@ -254,6 +259,7 @@
 
         func perform() async throws -> some IntentResult {
             await FlockDesk.shared.takeBack(answerID)
+            tellTheWidget()
             return .result()
         }
     }

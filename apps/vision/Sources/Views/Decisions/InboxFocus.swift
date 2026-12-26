@@ -47,6 +47,8 @@ final class InboxFocus {
     /// How long what's done stays in view.
     @ObservationIgnored var pause = Duration.seconds(0.45)
     @ObservationIgnored var tickTime = Duration.seconds(6)
+    @ObservationIgnored private var quest: Quest?
+    @ObservationIgnored var searchTime = Duration.seconds(10)
 
     struct Tick: Equatable, Identifiable {
         let entry: Entry
@@ -129,6 +131,38 @@ final class InboxFocus {
             stops.first { $0.entries.contains { $0.id == entry } }
             ?? stops.first { $0.entries.contains { $0.belongs(to: threadID) } }
         go(to: stop?.id)
+    }
+
+    /// What someone came here for, as from a widget.
+    private struct Quest {
+        let threadID: String
+        let entryID: Entry.ID?
+        /// When it was first looked for, and what was in front then.
+        var attempt: (time: ContinuousClock.Instant, selection: Stop.ID?)?
+        var isOver = false
+    }
+
+    /// Goes to it once it's there. That may be after the first look, unless the person
+    /// went on meanwhile or so much time has passed that someone else answered it.
+    func seek(_ entry: Entry.ID?, of threadID: String?) {
+        guard let threadID else { return quest = nil }
+        var next = quest ?? Quest(threadID: threadID, entryID: entry)
+        if next.threadID != threadID || next.entryID != entry {
+            next = Quest(threadID: threadID, entryID: entry)
+        }
+        defer { quest = next }
+        guard attention != nil, !next.isOver else { return }
+        if let attempt = next.attempt,
+            attempt.selection != selection || .now - attempt.time > searchTime
+        {
+            return next.isOver = true
+        }
+        next.isOver = stops.contains {
+            $0.entries.contains { entry == nil ? $0.belongs(to: threadID) : $0.id == entry }
+        }
+        // Until then, another of the thread's things does.
+        if next.isOver || next.attempt == nil { reveal(entry, of: threadID) }
+        next.attempt = next.attempt ?? (.now, selection)
     }
 
     /// What else the same coordinator wants, and where it is in the pile.
@@ -348,72 +382,6 @@ struct InboxDraft: Equatable {
             let reply = trimmed(question)
             if !reply.isEmpty { answers[question.id] = reply }
         }
-    }
-}
-
-extension Attention.Entry {
-    /// The questions to go through one by one; nil where a tap answers it all.
-    var form: [Question]? {
-        guard kind == .question, isAnswerable else { return nil }
-        if let questions, questions.count > 1 { return questions }
-        guard multiSelect else { return nil }
-        return [
-            Question(
-                id: questions?.first?.id ?? "only", prompt: text, multiSelect: true,
-                allowFreeText: allowsText, options: options)
-        ]
-    }
-
-    /// What becomes of the person's own words; nil where they aren't an answer.
-    var replyAction: AttentionAnswer.Action? {
-        // An older server lists its one question as well.
-        kind == .question ? (isAnswerable && allowsText && form == nil ? .answer : nil) : writtenAction
-    }
-
-    var replyPrompt: String {
-        switch kind {
-        case .plan: "What should change?"
-        case .stuck, .failed, .ready: "Write to \(name)…"
-        default: options.isEmpty ? "Your answer…" : "Reply…"
-        }
-    }
-
-    /// What to ask one that's stuck, for the person to change.
-    var suggestedWords: String? {
-        guard kind == .stuck, case .answer(let answer) = mainChoice?.effect else { return nil }
-        return answer.text
-    }
-
-    func reply(_ words: String) -> AttentionAnswer? {
-        guard let replyAction, let words = words.trimmed else { return nil }
-        return replyAction == .answer ? pick([], text: words) : act(replyAction, text: words)
-    }
-
-    /// Answers to `form`.
-    func answer(_ replies: [String: AttentionAnswer.Reply]) -> AttentionAnswer {
-        if let questions, questions.count > 1 {
-            return AttentionAnswer(entryID: id, action: .answer, replies: replies)
-        }
-        let reply = replies.values.first ?? .init()
-        return pick(reply.selected, text: reply.freeText)
-    }
-
-    var hasPictures: Bool { options.contains { $0.image != nil } }
-}
-
-extension Attention.Entry.Option {
-    private static var mark: Regex<Substring> { /\s*\((?i:recommended|empfohlen)\)\s*$/ }
-
-    /// Agents mark a suggestion in its label.
-    var isSuggested: Bool { label.contains(Self.mark) }
-    var title: String { label.replacing(Self.mark, with: "") }
-}
-
-extension String {
-    /// Without the space around it; nil if that's all there is.
-    var trimmed: String? {
-        let words = trimmingCharacters(in: .whitespacesAndNewlines)
-        return words.isEmpty ? nil : words
     }
 }
 

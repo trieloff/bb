@@ -44,6 +44,7 @@ private struct Beginning: Encodable {
     var waiting: Waiting
     var talks = false
     var hasLiveActivity = false
+    var losesPage = false
 }
 
 /// What the server's Decisions plugin has, by the names stand-in-queue.mjs gives.
@@ -102,7 +103,7 @@ extension SmokeTests {
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
         fold: Double = 0, undoTime: Double = 10, inACrowd isCrowded: Bool = false,
         having waiting: Waiting = .lists, talks: Bool = false,
-        hasLiveActivity: Bool = false
+        hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false
     ) throws {
         let server = try address("BB_SERVER")
         if Self.isLaunched {
@@ -115,7 +116,7 @@ extension SmokeTests {
             server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
             undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
             leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, waiting: waiting,
-            talks: talks, hasLiveActivity: hasLiveActivity)
+            talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))

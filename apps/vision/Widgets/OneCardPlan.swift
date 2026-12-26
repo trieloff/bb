@@ -1,0 +1,247 @@
+import Foundation
+import WidgetKit
+
+/// What a widget shows at a time.
+enum OneCardFace: Equatable, Sendable {
+    /// `count` is how many wait in all. `asOf` is there if the server didn't answer
+    /// since.
+    case card(Attention.Stop, count: Int, pace: Pace?, asOf: Date?)
+    /// Can still be taken back.
+    case sent(OneCardMemory.Given, next: Attention.Stop?, left: Int, pace: Pace?)
+    case trouble(OneCardMemory.Trouble)
+    case calm(Calm)
+    /// For too long to go by what was.
+    case silent(since: Date?)
+    case needs(OneCardMemory.Need)
+
+    struct Calm: Equatable, Sendable {
+        /// Of the one coordinator the widget is for.
+        var name: String?
+        /// How it's doing, in its own words.
+        var headline: String?
+        var coordinators: Int
+        var paces: [Pace]
+        let at: Date
+    }
+}
+
+struct OneCardEntry: TimelineEntry, Equatable {
+    let date: Date
+    let face: OneCardFace
+}
+
+/// What a widget shows from now on. All that can be known ahead is in there: how long
+/// an answer can be taken back and what comes then, and when it all gets too old. So
+/// the server isn't asked for it again.
+struct OneCardPlan {
+    let entries: [OneCardEntry]
+    let asksAgain: Date
+
+    /// WidgetKit reads some 40 to 70 times a day. This is 38, and leaves the rest for
+    /// what the app or a push calls for.
+    static let dayWait: TimeInterval = 30 * 60
+    static let nightWait: TimeInterval = 2 * 60 * 60
+    /// If the server didn't answer.
+    static let retryWait: TimeInterval = 15 * 60
+    static let patience: TimeInterval = 60 * 60
+    static let troubleTime: TimeInterval = 8
+
+    init(
+        _ memory: OneCardMemory, only coordinatorID: String?, at now: Date,
+        calendar: Calendar = .current
+    ) {
+        let hour = calendar.component(.hour, from: now)
+        let usual = hour >= 23 || hour < 6 ? Self.nightWait : Self.dayWait
+        if let need = memory.need {
+            entries = [.init(date: now, face: .needs(need))]
+            asksAgain = now + Self.dayWait
+            return
+        }
+        guard let attention = memory.attention, let readAt = memory.readAt else {
+            entries = [.init(date: now, face: .silent(since: nil))]
+            asksAgain = now + Self.retryWait
+            return
+        }
+        let isOut = now.timeIntervalSince(readAt) >= Self.patience
+        let wait = memory.hasFailed && !isOut ? Self.retryWait : usual
+        asksAgain = now + wait
+        // What's kept from before a failure doesn't outlive the hour.
+        let oldAt = readAt + (memory.hasFailed ? Self.patience : max(Self.patience, wait + 30 * 60))
+
+        let view = OneCardLook(memory, attention, only: coordinatorID, at: now)
+        var faces: [OneCardEntry] = []
+        let resting = view.resting
+        if oldAt <= now {
+            faces = [.init(date: now, face: .silent(since: readAt))]
+        } else if let trouble = memory.trouble, trouble.at + Self.troubleTime > now {
+            faces = [
+                .init(date: now, face: .trouble(trouble)),
+                .init(date: trouble.at + Self.troubleTime, face: resting),
+            ]
+        } else if let held = view.held {
+            // Its clock may be ahead of this one.
+            let end = min(held.sendsAt, now + AttentionAnswer.holdTime)
+            faces = [
+                .init(
+                    date: now,
+                    face: .sent(
+                        held, next: view.stops.first, left: view.stops.count,
+                        pace: view.pace(of: held))),
+                .init(date: end, face: resting),
+            ]
+        } else {
+            faces = [.init(date: now, face: resting)]
+        }
+        if oldAt > now {
+            // "Yesterday" is another day by then.
+            if case .card = resting,
+                let midnight = calendar.nextDate(
+                    after: now, matching: DateComponents(hour: 0, minute: 0),
+                    matchingPolicy: .nextTime),
+                midnight < oldAt, midnight > faces[faces.count - 1].date
+            {
+                faces.append(.init(date: midnight, face: resting))
+            }
+            faces.append(.init(date: oldAt, face: .silent(since: readAt)))
+        }
+        entries = faces
+    }
+
+    static func key(_ coordinatorID: String?) -> String { coordinatorID ?? "all" }
+
+    /// What the widget says once an answer is out, to compare with what the app knows.
+    var gist: String {
+        let settled = entries.last {
+            switch $0.face {
+            case .card, .calm, .needs: true
+            case .sent, .trouble, .silent: false
+            }
+        }
+        return settled?.face.gist ?? ""
+    }
+
+    /// The same for what the app has read.
+    static func gist(of attention: Attention, only coordinatorID: String?) -> String {
+        OneCardLook(OneCardMemory(), attention, only: coordinatorID, at: .now).resting.gist
+    }
+}
+
+extension OneCardFace {
+    /// All of it that matters: not the lines, and not the time.
+    var gist: String {
+        switch self {
+        case .card(let stop, let count, _, _):
+            let entries = stop.entries.map {
+                [$0.id, $0.text, $0.detail ?? "", "\($0.waiting)"] + $0.choices.map(\.title)
+            }
+            return ([stop.kind.rawValue, "\(count)"] + entries.flatMap(\.self))
+                .joined(separator: "\u{1F}")
+        case .calm(let calm): return "calm \(calm.coordinators)"
+        case .needs(let need): return "needs \(need.rawValue)"
+        case .sent, .trouble, .silent: return ""
+        }
+    }
+}
+
+/// The queue as one widget has it.
+private struct OneCardLook {
+    let stops: [Attention.Stop]
+    /// The answer given last, while it can be taken back.
+    let held: OneCardMemory.Given?
+    private let memory: OneCardMemory
+    private let attention: Attention
+    private let coordinators: [ServerLink.Coordinator]
+    private let coordinatorID: String?
+    private let now: Date
+
+    init(_ memory: OneCardMemory, _ attention: Attention, only coordinatorID: String?, at now: Date) {
+        // An answer that got through counts, even if the server couldn't be asked since.
+        let answered = memory.given.filter { given in memory.readAt.map { given.at > $0 } ?? false }
+        let attention = attention.settling(Set(answered.map(\.entryID)))
+        let coordinators = memory.coordinators
+        self.memory = memory
+        self.attention = attention
+        self.coordinators = coordinators
+        self.coordinatorID = coordinatorID
+        self.now = now
+        stops = Attention.stops(
+            attention.entries.filter { entry in coordinatorID.map(entry.belongs(to:)) ?? true })
+        let told = attention.held.map { held in
+            memory.given.first { $0.answerID == held.id }
+                ?? OneCardMemory.Given(held, among: coordinators)
+        }
+        held = (told + answered)
+            .filter { given in
+                given.sendsAt > now
+                    && (coordinatorID.map { [given.threadID, given.coordinatorID].contains($0) } ?? true)
+            }
+            .max { $0.sendsAt < $1.sendsAt }
+    }
+
+    var resting: OneCardFace {
+        let asOf = memory.hasFailed ? memory.readAt : nil
+        if let stop = stops.first {
+            return .card(stop, count: stops.count, pace: pace(of: stop), asOf: asOf)
+        }
+        let one = coordinators.first { $0.id == coordinatorID }
+        let isFresh = memory.flockReadAt.map { now.timeIntervalSince($0) < 60 * 60 } ?? false
+        let shown = coordinatorID == nil ? coordinators : coordinators.filter { $0.id == coordinatorID }
+        return .calm(
+            .init(
+                name: one?.title?.withoutCoordinator, headline: isFresh ? one?.headline : nil,
+                coordinators: attention.coordinators.total,
+                paces: attention.paces(
+                    shown.map { ($0.id, $0.hours) },
+                    working: Set(shown.filter { $0.isWorking == true }.map(\.id)), at: now),
+                at: memory.readAt ?? now))
+    }
+
+    private func pace(of stop: Attention.Stop) -> Pace? {
+        guard case .one(let entry) = stop else { return nil }
+        return pace([entry.coordinator?.threadID, entry.threadID], .waiting(entry.kind))
+    }
+
+    func pace(of given: OneCardMemory.Given) -> Pace? {
+        pace([given.coordinatorID, given.threadID], .working)
+    }
+
+    private func pace(_ ids: [String?], _ state: Pace.State) -> Pace? {
+        coordinators.first { ids.contains($0.id) }
+            .map { Pace(id: $0.id, hours: $0.hours, state: state) }
+            .flatMap { $0.hasLine ? $0 : nil }
+    }
+}
+
+extension OneCardMemory.Given {
+    /// An answer given elsewhere.
+    fileprivate init(_ held: Attention.HeldAnswer, among coordinators: [ServerLink.Coordinator]) {
+        self.init(
+            answerID: held.id, entryID: held.entryID, threadID: held.threadID,
+            name: coordinators.first { $0.id == held.threadID }?.title?.withoutCoordinator ?? "",
+            words: held.label.count > 18 ? "Answer sent" : held.label.withoutColorCode,
+            sendsAt: held.sendsAt, at: held.sendsAt - AttentionAnswer.holdTime)
+    }
+}
+
+extension OneCardEntry {
+    /// For the gallery, where nobody's own things belong.
+    static let sample: Self = {
+        let harbor = Attention.Entry.Coordinator(threadID: "harbor", title: "Harbor")
+        var entry = Attention.Entry(
+            id: "sample", kind: .question, threadID: "harbor", projectID: "", title: "Harbor",
+            coordinator: harbor, since: .now - 180, text: "Which teal for the dark theme?")
+        entry.options = [
+            .init(value: "lagoon", label: "Lagoon #1FA2C9"),
+            .init(value: "teal", label: "Teal #12A594"),
+            .init(value: "pine", label: "Pine #1D7F56"),
+        ]
+        entry.recommended = "teal"
+        entry.waiting = 3
+        let hours: [Double?] = [9, 14, 8, 10, 6, 5, 5, 7, 8, 6, 7, 8, 9, 9]
+        return Self(
+            date: .now,
+            face: .card(
+                .one(entry), count: 4,
+                pace: Pace(id: "harbor", hours: hours, state: .waiting(.question)), asOf: nil))
+    }()
+}

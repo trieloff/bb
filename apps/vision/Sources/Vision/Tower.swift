@@ -210,10 +210,10 @@ private struct Plaque: View {
     var body: some View {
         VStack(spacing: 1) {
             Text(station.title)
-                .font(.callout.weight(station.thread?.isUnread == true ? .bold : .medium))
+                .bold(station.thread?.isUnread == true)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
-            Text(figures).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            Text(figures).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)

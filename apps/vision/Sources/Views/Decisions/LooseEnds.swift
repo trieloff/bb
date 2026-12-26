@@ -124,7 +124,7 @@ struct LooseEnds<Card: View>: View {
                 RoomyButtonStyle(
                     width: InboxSize.target, height: InboxSize.target, alignment: .trailing)
             )
-            .font(.subheadline.weight(.semibold))
+            .font(.subheadline.bold())
             .foregroundStyle(Shade.link)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityHint("Takes what's ticked off out of view")

@@ -91,6 +91,37 @@ struct InboxFocusTests {
         #expect(focus.shown?.id == "c" && focus.place == 3, "It loses its place")
     }
 
+    @Test func goesToWhatSomeoneCameForOnceItIsThere() {
+        let few = Attention(entries: [all[0], all[1]])
+        func look(_ attention: Attention?) {
+            focus.follow(attention, first: "thread-c")
+            focus.seek("c", of: "thread-c")
+        }
+        look(nil)
+        look(few)
+        #expect(focus.shown?.id == "a")
+        look(Attention(entries: all))
+        #expect(focus.shown?.id == "c")
+        focus.move(by: 1)
+        look(Attention(entries: all))
+        #expect(focus.shown?.id == "a", "It takes the person back")
+        focus.seek(nil, of: nil)
+        look(Attention(entries: all))
+        #expect(focus.shown?.id == "c", "The same link works only once")
+    }
+
+    @Test(arguments: [true, false])
+    func doesNotGoThereAnyMoreOnce(someoneWentOn: Bool) {
+        focus.searchTime = someoneWentOn ? .seconds(10) : .zero
+        focus.follow(Attention(entries: [all[0], all[1]]), first: "thread-c")
+        focus.seek("c", of: "thread-c")
+        if someoneWentOn { focus.move(by: 1) }
+        let before = focus.shown?.id
+        focus.follow(Attention(entries: all), first: "thread-c")
+        focus.seek("c", of: "thread-c")
+        #expect(focus.shown?.id == before)
+    }
+
     @Test func keepsWhatWasBegunOnEach() {
         focus.follow(Attention(entries: all), first: nil)
         focus.words(for: all[0]).wrappedValue = "A bit darker"

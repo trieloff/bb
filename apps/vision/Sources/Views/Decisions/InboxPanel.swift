@@ -107,7 +107,7 @@ struct InboxPanel: View {
             .accessibilityIdentifier("panel-title")
         if entry.kind == .approval, let command = entry.detail {
             Text(command)
-                .font(.callout.monospaced())
+                .font(.subheadline.monospaced())
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(10)
@@ -198,7 +198,7 @@ struct PanelChoice: View {
                     } else if choice.symbol != "checkmark" {
                         Image(systemName: choice.symbol).imageScale(.small)
                     }
-                    Text(choice.title).fontWeight(.semibold)
+                    Text(choice.title).bold()
                 }
                 if let subtitle = choice.subtitle {
                     Text(subtitle).font(.subheadline)

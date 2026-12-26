@@ -268,9 +268,9 @@ extension FlockState.Line {
 }
 
 extension String {
-    /// "Teal #12A594" is Teal where its colour stands beside it.
+    /// "Teal #12A594" is Teal where the colour itself shows, or doesn't matter.
     var withoutColorCode: String {
-        let rest = replacing(/\s*\(?#[0-9A-Fa-f]{6}\b\)?/, with: "")
+        let rest = replacing(/\(?#[0-9A-Fa-f]{6}\b\)?/, with: "").inOneLine
         return rest.isEmpty ? self : rest
     }
 

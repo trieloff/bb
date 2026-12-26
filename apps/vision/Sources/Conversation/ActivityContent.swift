@@ -47,7 +47,7 @@ struct LongCode: View {
                     .font(.footnote.monospaced())
                     .textSelection(.enabled)
                     .fixedSize()
-                    .padding(12)
+                    .padding(GalleryCard.margin)
             }
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             if lines.count > Self.few {
@@ -59,11 +59,11 @@ struct LongCode: View {
                     .font(.footnote)
                     .buttonStyle(RoomyButtonStyle(height: 36))
                     .foregroundStyle(.tint)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, GalleryCard.margin)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 12))
+        .background(.fill.quaternary, in: GalleryCard.shape)
         .overlay(alignment: .topTrailing) {
             CopyButton(text: lines.joined(separator: "\n")).padding(2)
         }
@@ -153,7 +153,7 @@ private struct AgentsContent: View {
             if let detail = agents.detail { MessageTextView(text: MessageText(detail), isQuiet: true) }
             ForEach(Array(agents.phases.enumerated()), id: \.offset) { _, phase in
                 VStack(alignment: .leading, spacing: 4) {
-                    if !phase.title.isEmpty { Text(phase.title).font(.subheadline.weight(.medium)) }
+                    if !phase.title.isEmpty { Text(phase.title).font(.subheadline.bold()) }
                     ForEach(phase.agents) { agent in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(agent.label)

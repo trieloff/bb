@@ -22,6 +22,9 @@
             let undoTime: Double
             /// Nearly all go without, as it would stay on the Lock Screen.
             let hasLiveActivity: Bool
+            /// Whether the system ends the page while the app is in the background, as
+            /// it does when others need the memory.
+            let losesPage: Bool
         }
 
         static let shared = Rehearsal()
@@ -38,6 +41,7 @@
         @ObservationIgnored fileprivate var others = 0
 
         private(set) var isHurried = false
+        @ObservationIgnored private var losesPage = false
 
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
@@ -48,6 +52,21 @@
             UserDefaults.standard.removeObject(forKey: "pretendFold")
             hurry()
             Task { await follow(server) }
+            Task { await losePages() }
+        }
+
+        private func losePages() async {
+            let leaving = NotificationCenter.default.notifications(
+                named: UIApplication.didEnterBackgroundNotification
+            ).map { _ in () }
+            let end = Selector(("_killWebContentProcessAndResetState"))
+            for await _ in leaving where losesPage {
+                for case let page as PageWebView in Self.windows.flatMap(Self.views)
+                where page.responds(to: end) {
+                    page.perform(end)
+                    page.navigationDelegate?.webViewWebContentProcessDidTerminate?(page)
+                }
+            }
         }
 
         /// The main window shows this model.
@@ -105,6 +124,7 @@
             defaults.set(order.links, forKey: "openLinks")
             defaults.set(order.fold, forKey: "pretendFold")
             defaults.set(order.hasLiveActivity, forKey: Preference.liveActivity)
+            losesPage = order.losesPage
 
             let model = AppModel()
             model.board.undoTime = .seconds(order.undoTime)
