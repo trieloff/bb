@@ -594,11 +594,10 @@ final class SmokeTests: XCTestCase {
         expect(threads.cells.firstMatch, "The native list didn't load")
         app.buttons["New thread"].firstMatch.tap()
         expect(messageBox, "The page for a new thread has no message box")
+        expect(app.buttons["project"].firstMatch, "It isn't a new thread")
         #if os(iOS)
-            XCTAssertFalse(threadActions.exists)
-        #else
-            // The thread before it stays, behind the sheet, with its own buttons.
-            expect(app.buttons["project"].firstMatch, "It isn't a new thread")
+            // On Vision Pro the thread before it stays behind the sheet.
+            XCTAssertTrue(threadActions.goes(), "The thread before it is still there")
         #endif
     }
 

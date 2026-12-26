@@ -521,7 +521,8 @@ async function respond(request, response) {
   const list = isCrowded ? withCrowd : withThreads;
   const change = (about) => {
     if (!isApp) return withBusy(withArchived(about));
-    return withBusy(isList ? withCheckouts(list(about)) : withChanges(about));
+    if (isList) return withBusy(withCheckouts(list(about)));
+    return withBusy(withChanges(withArchived(about)));
   };
   forward(request, response, isAbout ? change : null);
 }

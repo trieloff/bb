@@ -114,6 +114,8 @@ const REWRITES: readonly ThreadChangeKind[] = [
   "history-compacted",
 ];
 const STATE_CHANGES: readonly ThreadChangeKind[] = [
+  "archived-changed",
+  "environment-changed",
   "interactions-changed",
   "queue-changed",
   "read-state-changed",

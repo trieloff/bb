@@ -235,11 +235,18 @@ describe("the live connection", () => {
     const timeline = started([question(1, "Hello")]);
     const outcomes = [
       [THREAD, "status-changed"],
+      [THREAD, "archived-changed"],
       [THREAD, "title-changed", "history-rewritten"],
       [THREAD, "title-changed"],
       ["thr_other", "status-changed"],
     ].map(([id = "", ...changes]) => timeline.hear(changed(id, ...changes)));
-    expect(outcomes).toEqual(["thread", "refetch", "ignored", "ignored"]);
+    expect(outcomes).toEqual([
+      "thread",
+      "thread",
+      "refetch",
+      "ignored",
+      "ignored",
+    ]);
     expect(timeline.hear(JSON.stringify({ type: "pong" }))).toBe("ignored");
   });
 });
