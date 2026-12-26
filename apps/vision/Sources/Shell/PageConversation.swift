@@ -135,12 +135,6 @@ final class PageConversation {
         page?("stir", [])
     }
 
-    /// What of the page's lies over the app's messages, `hasPanel` being its right
-    /// panel beside its own.
-    func covers(hasPanel: Bool) -> [CGRect] {
-        guard current != nil, let place else { return [] }
-        guard hasPanel else { return place.covers }
-        let edge = place.frame.maxX
-        return place.covers + [CGRect(x: edge, y: 0, width: 10_000, height: 10_000)]
-    }
+    /// What of the page's lies over the app's messages.
+    var covers: [CGRect] { current == nil ? [] : place?.covers ?? [] }
 }

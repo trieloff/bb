@@ -162,22 +162,6 @@ final class SmokeTests: XCTestCase {
         #endif
     }
 
-    /// What there is about a thread besides its messages.
-    enum BarButton { case actions, panel }
-
-    func tap(_ button: BarButton) {
-        switch button {
-        case .actions: threadActions.tap()
-        case .panel:
-            let panel = app.buttons.matching(
-                NSPredicate(format: "label ENDSWITH 'right panel'")
-            ).firstMatch
-            if !panel.exists { openDetails() }
-            expect(panel, "The details don't lead to the page's panel", within: 5)
-            panel.tap()
-        }
-    }
-
     var details: XCUIElement {
         app.descendants(matching: .any)["thread-details"].firstMatch
     }
@@ -328,7 +312,7 @@ final class SmokeTests: XCTestCase {
         expectThread("Add a dark mode toggle", "The page has no thread menu")
         expect(messageBox, "The thread didn't open")
 
-        tap(.actions)
+        threadActions.tap()
         expect(menuItem("Copy link"), "The page's menu didn't become a system menu", within: 5)
         #if os(iOS)
             XCTAssertGreaterThan(
@@ -337,7 +321,7 @@ final class SmokeTests: XCTestCase {
         chooseMenuItem("Copy link")
         XCTAssertTrue(menuItem("Copy link").goes())
 
-        tap(.actions)
+        threadActions.tap()
         expect(menuItem("Rename"), "The menu doesn't open a second time", within: 5)
         chooseMenuItem("Rename")
         expect(
@@ -380,36 +364,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(
             tower.firstMatch.goes(within: 10), "The tray is still in the room")
     }
-
-    func testLongPressInThePageOpensASystemMenu() throws {
-        try begin(in: .toggle)
-        expect(messageBox, "The thread didn't open")
-        let add = startingInPage("Open new tab")
-        // The page remembers whether it was open.
-        if !add.comes() { tap(.panel) }
-        expect(add, "The page's right panel didn't open", within: 5)
-        tapCenter(add)
-        let tab = inPage("New tab")
-        expect(tab, "The panel has no new tab", within: 5)
-        center(tab).press(forDuration: 0.8)
-        expect(menuItem("Close tab"), "The long press opened no system menu", within: 5)
-        // Beside the menu: it closes here and in the page, which can be used again.
-        let beside = app.windows.firstMatch.coordinate(
-            withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1))
-        beside.tap()
-        if !menuItem("Close tab").goes(within: 2) { beside.tap() }
-        expect(tab, "The page is still covered", within: 5)
-        center(tab).press(forDuration: 0.8)
-        expect(menuItem("Close tab"), "The menu doesn't open again", within: 5)
-        chooseMenuItem("Close tab")
-        XCTAssertTrue(tab.goes(), "Choosing an item didn't reach the page")
-    }
     #endif
-
-    /// bb adds the shortcut of a button to its name.
-    private func startingInPage(_ name: String) -> XCUIElement {
-        app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
-    }
 
     /// The page's own sidebar never shows, so the app has what's only there.
     func testOpensTheSettingsOfBB() throws {
@@ -564,16 +519,7 @@ final class SmokeTests: XCTestCase {
         chooseMenuItem("Hang up")
         expect(talk, "The plugin's choice wasn't told", within: 5)
 
-        // The page remembers whether its panel was open.
-        let tab = startingInPage("Open new tab")
-        if tab.exists {
-            tap(.panel)
-            XCTAssertTrue(tab.goes(), "The panel didn't close")
-        }
-        tap(.panel)
-        expect(tab, "The panel didn't open", within: 5)
-
-        tap(.actions)
+        threadActions.tap()
         expect(menuItem("Copy link"), "bb's items are missing", within: 5)
         XCTAssertTrue(menuItem("Share…").exists, "The app's own items are missing")
     }

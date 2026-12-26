@@ -6,6 +6,7 @@ struct ThreadDetails: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
+    let room: SideRoom
     /// Something in it led elsewhere, and what covers the thread may go.
     var onLeave: () -> Void = {}
     @State private var facts = ThreadFacts()
@@ -33,7 +34,7 @@ struct ThreadDetails: View {
                 family(of: thread)
             }
             changes
-            opening
+            SideTabRows(room: room)
             header
             about
             if let failure = facts.failure {
@@ -192,7 +193,7 @@ struct ThreadDetails: View {
                         symbol: "plus.forwardslash.minus",
                         title: changes.files == 0
                             ? "No changes" : changes.files == 1 ? "1 file" : "\(changes.files) files",
-                        action: changes.files == 0 ? nil : { openInPage(.changes) }
+                        action: changes.files == 0 ? nil : { room.open(.changes) }
                     ) {
                         if changes.files > 0 {
                             HStack(spacing: 8) {
@@ -233,40 +234,10 @@ struct ThreadDetails: View {
         }
     }
 
-    // MARK: - What opens beside it
-
-    private var opening: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Open")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Shade.softWords)
-                .padding(.horizontal, 14)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
-                ForEach(PagePanel.offered(plugins: shell.conversation.current?.plugins ?? [])) { panel in
-                    Button { openInPage(panel) } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: panel.symbol).font(.title3).foregroundStyle(Shade.link)
-                            Text(panel.title).font(.subheadline.weight(.semibold)).lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                        .padding(.horizontal, 6)
-                        .frame(maxWidth: .infinity, minHeight: 66)
-                        .background(Shade.paper, in: .rect(cornerRadius: 16, style: .continuous))
-                        .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .lightsUp(in: .rect(cornerRadius: 16))
-                    .accessibilityIdentifier("open-\(panel.rawValue)")
-                }
-            }
-        }
-    }
-
-    /// What else the page has over the thread, and its right panel as it was.
+    /// What else the page has over the thread.
     @ViewBuilder
     private var header: some View {
-        if let header = shell.toolbar.header, header.panel != nil || !header.items.isEmpty {
+        if let header = shell.toolbar.header, !header.items.isEmpty {
             DetailsGroup {
                 ForEach(header.items) { item in
                     AnchoredButton { frame in
@@ -280,30 +251,8 @@ struct ThreadDetails: View {
                     .lightsUp(in: .rect(cornerRadius: 16))
                     .disabled(item.isDisabled)
                 }
-                if let panel = header.panel {
-                    DetailsRow(
-                        symbol: "sidebar.trailing",
-                        title: panel.isOpen ? "Hide right panel" : "Show right panel",
-                        action: { if panel.isOpen { hidePanel() } else { openInPage(nil) } }
-                    ) { EmptyView() }
-                }
             }
         }
-    }
-
-    private func openInPage(_ panel: PagePanel?) {
-        onLeave()
-        Task {
-            let isOpen = await places.openPanel { await shell.open(panel, isWidening: $0) }
-            if !isOpen, let panel {
-                shell.conversation.current?.say("\(panel.title) isn’t offered here.")
-            }
-        }
-    }
-
-    private func hidePanel() {
-        shell.togglePanel()
-        onLeave()
     }
 
     // MARK: - How it's set up

@@ -157,5 +157,5 @@ extension WebShell.Phase {
 
 extension WebShell {
     /// What of the page lies over the app's messages, in the page's coordinates.
-    var covers: [CGRect] { conversation.covers(hasPanel: isPanelOpen == true) }
+    var covers: [CGRect] { conversation.covers }
 }

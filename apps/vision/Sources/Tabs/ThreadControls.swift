@@ -26,16 +26,14 @@ struct ThreadControls: ToolbarContent {
     }
 }
 
-/// Shows the details, and has them where they're neither a column nor a sheet. While
-/// the page's panel is open it closes that, as nothing else in sight does.
+/// Shows the details, and has them where they're neither a column nor a sheet.
 struct DetailsButton: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
 
     var body: some View {
-        Button(title, systemImage: "sidebar.trailing") {
-            if hidesPanel { return shell.togglePanel() }
+        Button(places.showsDetails ? "Hide details" : "Details", systemImage: "sidebar.trailing") {
             // The keyboard would lie over them.
             if !places.hasRoomForDetails { UIApplication.stopWriting() }
             places.showsDetails.toggle()
@@ -43,12 +41,6 @@ struct DetailsButton: View {
         .keyboardShortcut("i", modifiers: [.command, .option])
         .accessibilityIdentifier("details")
         .popover(isPresented: isOpen) { DetailsPanel(shell: shell) }
-    }
-
-    private var hidesPanel: Bool { places.isOnShow(in: tab) && shell.isPanelOpen == true }
-
-    private var title: String {
-        hidesPanel ? "Hide right panel" : places.showsDetails ? "Hide details" : "Details"
     }
 
     private var isOpen: Binding<Bool> {

@@ -5,7 +5,7 @@ extension SmokeTests {
     private func open(_ item: String, of thread: DemoThread) throws {
         try begin(in: thread)
         expect(messageBox, "The thread didn't open")
-        tap(.actions)
+        threadActions.tap()
         expect(menuItem(item), "The menu has no “\(item)”", within: 5)
         chooseMenuItem(item)
     }
@@ -42,7 +42,7 @@ extension SmokeTests {
         alert.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(alert.goes(), "It stays open")
         // The page's is gone as well, or this wouldn't open.
-        tap(.actions)
+        threadActions.tap()
         expect(menuItem("Copy link"), "The page still waits", within: 5)
     }
 

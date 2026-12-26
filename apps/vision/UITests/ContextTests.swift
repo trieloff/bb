@@ -81,40 +81,4 @@ extension SmokeTests {
             XCTAssertTrue(details.goes(), "They stay over the thread")
         #endif
     }
-
-    /// Changes are found the same way, but the demo has no Git plugin.
-    func testOpensThePagesInfo() throws {
-        layDown()
-        try begin(in: .checkout)
-        expect(messageBox, "The thread didn't open")
-        openDetails()
-        let info = details.buttons["open-info"].firstMatch
-        reach(info, in: details)
-        info.tap()
-        expect(inPage("Show thread info panel"), "The page's panel didn't open")
-        let refusal = conversation.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'offered here'")
-        ).firstMatch
-        XCTAssertFalse(refusal.comes(within: 5), "It says there's no such thing")
-        guard hasColumn else { return }
-        XCTAssertTrue(details.goes(), "The details leave it no room")
-        let button = app.buttons["details"].firstMatch
-        XCTAssertEqual(button.label, "Hide right panel")
-        button.tap()
-        expect(details, "The details don't come back", within: 5)
-        #if os(iOS)
-            // Where it's over the thread, the same button closes it.
-            XCUIDevice.shared.orientation = .portrait
-            XCTAssertTrue(details.goes(), "They stay beside the thread")
-            openDetails()
-            reach(info, in: details)
-            info.tap()
-            XCTAssertTrue(until { button.label == "Hide right panel" }, "It can't be closed")
-            button.tap()
-            XCTAssertTrue(until { button.label == "Details" }, "It stays")
-            XCTAssertFalse(details.comes(within: 1), "The details come in its place")
-            startWriting()
-            XCTAssertFalse(details.comes(within: 1.5), "They're beside the thread as one writes")
-        #endif
-    }
 }

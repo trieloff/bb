@@ -63,12 +63,10 @@ struct PageConversationTests {
             threadID: "thr_a", frame: .init(x: 10, y: 20, width: 100, height: 200),
             covers: [.init(x: 60, y: 20, width: 50, height: 50)], color: nil)
         conversation.receive(state, scale: 2)
-        #expect(conversation.covers(hasPanel: false).isEmpty)
+        #expect(conversation.covers.isEmpty)
         show("thr_a")
-        #expect(
-            conversation.covers(hasPanel: false) == [CGRect(x: 120, y: 40, width: 100, height: 100)])
-        #expect(conversation.covers(hasPanel: true).last?.minX == 220)
+        #expect(conversation.covers == [CGRect(x: 120, y: 40, width: 100, height: 100)])
         conversation.receive(nil, scale: 2)
-        #expect(conversation.covers(hasPanel: true).isEmpty)
+        #expect(conversation.covers.isEmpty)
     }
 }

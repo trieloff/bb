@@ -170,13 +170,4 @@ struct ConversationScriptTests {
         let look = try JSONDecoder().decode(PageLook.Look.self, from: Data(#require(json).utf8))
         #expect(!look.isDark && look.tokens == ["--background": "#123456"])
     }
-
-    @Test func opensThePagesOwnLink() async throws {
-        let page = try await ScriptedPage(Self.page, scripts: "conversation")
-        _ = try await page.report(state) { $0 != nil }
-        let known = "__bbVisionConversation.openLink('/tmp/a b.md')"
-        #expect(try await page.run("window.result = \(known) + ' ' + window.opened") == "true file")
-        let unknown = "__bbVisionConversation.openLink('/tmp/c.md')"
-        #expect(try await page.run("window.result = \(unknown)") == "false")
-    }
 }

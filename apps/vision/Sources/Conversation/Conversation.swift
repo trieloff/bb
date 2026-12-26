@@ -74,6 +74,8 @@ final class Conversation {
     /// Up to when the person has read the thread, as the list of threads has it.
     /// The page marks a thread read as soon as it opens, so that's asked first.
     @ObservationIgnored var readBefore: () -> Date? = { nil }
+    /// What the thread has open in its right panel is another.
+    @ObservationIgnored var onTabsChange: () -> Void = {}
     /// The same as the server last said, in an earlier visit.
     @ObservationIgnored private var lastReadAt: Double?
     /// The time to go by for the first answer of a visit; nil after that.
@@ -136,8 +138,10 @@ final class Conversation {
         case .lost: isCutOff = true
         case .connected:
             isCutOff = false
+            onTabsChange()
             try? await read(engine)
         case .message(let json):
+            if json.contains("\"tabs-changed\"") { onTabsChange() }
             switch try? await engine.hear(json) {
             case .applied: await render()
             case .thread, .refetch: try? await read(engine)

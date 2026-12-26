@@ -29,6 +29,8 @@ final class ScriptedPage {
     struct TimedOut: Error {}
 
     private(set) var messages: [PageMessage] = []
+    /// What a page beside the thread tells.
+    private(set) var sideMessages: [String] = []
     let webView: WKWebView
     private let staged: Staged
 
@@ -55,6 +57,7 @@ final class ScriptedPage {
         let listener = Listener(page: self)
         controller.add(listener, name: WebShell.pageHandlerName)
         controller.add(listener, name: WebShell.menuHandlerName)
+        controller.add(listener, name: SidePage.handlerName)
         controller.addScriptMessageHandler(
             PictureRelay(), contentWorld: .page, name: PictureRelay.name)
         for source in sources {
@@ -82,6 +85,7 @@ final class ScriptedPage {
     }
 
     private func receive(_ message: WKScriptMessage) {
+        if message.name == SidePage.handlerName { sideMessages.append(message.body as? String ?? "") }
         // Menus are for another part of the app, and PageMenuTests looks at them.
         guard message.name == WebShell.pageHandlerName else { return }
         guard let json = message.body as? String, let parsed = PageMessage(json: json) else {
