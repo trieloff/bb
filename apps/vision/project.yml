@@ -66,6 +66,9 @@ targets:
           - CredentialStore.swift
           - ConnectClient.swift
           - ConnectPairing.swift
+      - &privacy
+        path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).widgets
@@ -81,6 +84,7 @@ targets:
       - *attention
       - *shared
       - *serverFiles
+      - *privacy
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).watch
