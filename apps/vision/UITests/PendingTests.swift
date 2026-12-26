@@ -196,7 +196,9 @@ extension SmokeTests {
         way.tap()
         XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
         let sent = #""sent":"Use the smaller index","mode":"\#(other == "Queue" ? "queue" : "steer")-if-active""#
-        XCTAssertTrue(try until { try heard().contains(sent) }, "It went out another way")
+        let isSent = try until { try heard().contains(sent) }
+        let heard = try heard()
+        XCTAssertTrue(isSent, "It went out as \(heard)")
     }
 
     #if os(iOS)
