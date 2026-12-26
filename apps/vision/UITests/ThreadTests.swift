@@ -115,6 +115,8 @@ extension SmokeTests {
         openDetails()
         let merge = app.buttons["merge-231"].firstMatch
         expect(merge, "The pull request isn't in the details", within: 10)
+        // On an iPad they may still be on their way in.
+        merge.rest()
         merge.tap()
         let squash = app.buttons["Squash merge"].firstMatch
         expect(squash, "It doesn't ask", within: 5)

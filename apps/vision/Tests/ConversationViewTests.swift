@@ -34,7 +34,7 @@ struct ConversationViewTests {
                 .environment(conversation).environment(model))
     }
 
-    private static func answer(_ id: String, lines: Int = 6) -> String {
+    private static func answer(_ id: String, lines: Int = 9) -> String {
         let text = Array(repeating: "A line of \(id).", count: lines).joined(separator: "\\n\\n")
         return """
             {"kind":"answer","id":"\(id)","startedAt":1,"text":"\(text)",
@@ -59,7 +59,10 @@ struct ConversationViewTests {
     private func showFour() async throws {
         try await show(["a", "b", "c", "d"], ["a", "b", "c", "d"].map { Self.answer($0) })
         // Many tests begin at once, and then the first layout takes its time.
-        for _ in 0..<50 where found == nil { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<50 {
+            if found != nil, try abs(below) < 2 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
     }
 
     private var found: UIScrollView? {
