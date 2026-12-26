@@ -12,6 +12,11 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     SWIFT_STRICT_CONCURRENCY: complete
+    # SwiftUI builds some views on its drawing thread, as when a sheet or the whole app
+    # comes back. There, Swift 6 stops the app, for every closure of a view checks that it
+    # runs on the main thread (developer.apple.com/forums/thread/802729). What the
+    # compiler checks stays.
+    OTHER_SWIFT_FLAGS: $(inherited) -Xfrontend -disable-dynamic-actor-isolation
     TARGETED_DEVICE_FAMILY: "1,2,7"
 targets:
   BBVision:
