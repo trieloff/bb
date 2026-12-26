@@ -41,7 +41,11 @@ extension SmokeTests {
         // The next ones are beside it.
         let failed = call("pnpm test")
         for _ in 0..<4 where !(failed.exists && failed.frame.maxX < app.frame.maxX) {
-            run.swipeLeft(velocity: .slow)
+            // Its lower half may be under what waits in the thread.
+            run.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).press(
+                forDuration: 0.05,
+                thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.1)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
             run.rest()
         }
         expect(failed, "They don't scroll", within: 5)
