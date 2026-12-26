@@ -49,6 +49,7 @@ parts=(
 )
 [[ "$type" == ios ]] && parts+=(
   BBVisionWatch .watch BB_VISION_WATCH_PROFILE Watch/BBVisionWatch.app
+  BBVisionWatchWidgets .watch.widgets BB_VISION_WATCH_WIDGETS_PROFILE Watch/BBVisionWatch.app/PlugIns/BBVisionWatchWidgets.appex
 )
 typeset -A profiles
 signing=()

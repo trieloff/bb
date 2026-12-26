@@ -482,10 +482,10 @@ has no keychain, so it can't pair.
 
 ## TestFlight
 
-1. In the Apple Developer portal, register an App ID of your own, and two more that
-   end in `.widgets` and `.watch`. Register the app group `group.<App ID>` and turn
-   App Groups on for the app and the widgets, with that group. Make an App Store
-   profile for each of the three and install them.
+1. In the Apple Developer portal, register an App ID of your own, and three more that
+   end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
+   `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
+   Store profile for each and install them.
 2. In App Store Connect, create the app with that bundle ID, and iOS and
    visionOS as its platforms.
 3. Write `Config/Local.xcconfig`, which git ignores:
@@ -496,6 +496,7 @@ has no keychain, so it can't pair.
    BB_VISION_PROFILE = bb Vision App Store
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
+   BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    ```
 
 4. Upload with an App Store Connect API key, once for each platform:
