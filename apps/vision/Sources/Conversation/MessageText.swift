@@ -40,12 +40,14 @@ struct MessageText: Equatable, Sendable {
 
     let source: String
     let blocks: [Block]
+    private(set) var links: [Link] = []
 
     /// `keepsBreaks` is for what a person wrote, where a new line means one.
     init(_ source: String, keepsBreaks: Bool = false) {
         self.source = source
         let parser = MessageTextParser(keepsBreaks: keepsBreaks)
         blocks = parser.parse(source)
+        if source.contains("://") { links = Self.links(in: blocks) }
     }
 
     static func == (left: MessageText, right: MessageText) -> Bool { left.source == right.source }

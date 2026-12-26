@@ -43,6 +43,7 @@ import {
   startOver,
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
+import { linkAnswers } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
 import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
@@ -122,6 +123,7 @@ const pluginAnswers = {
   "bb--github-pr-status": pullRequestAnswers,
   "inline-vis": previews,
   "push-notifications": notificationAnswers,
+  unfurl: linkAnswers,
   decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
 };
 
@@ -392,6 +394,11 @@ async function respond(request, response) {
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
     request.url = decisionImage(Number(searchParams.get("index")));
+  }
+  if (path === "/api/v1/plugins/unfurl/http/img") {
+    const picture = pictureAt(searchParams.get("u"));
+    response.writeHead(200, { "content-type": "image/png" }).end(picture);
+    return;
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
   if (thread?.[2] === "stop" && hasRows(thread[1])) {

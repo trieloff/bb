@@ -45,8 +45,13 @@ extension PullRequest {
             .compactMap { $0 }.joined(separator: ", ")
     }
 
+    var symbol: String { state.symbol }
+    var shade: Shade { state.shade }
+}
+
+extension PullRequest.State {
     var symbol: String {
-        switch state {
+        switch self {
         case .draft: "circle.dashed"
         case .open: "arrow.triangle.pull"
         case .merged: "arrow.triangle.merge"
@@ -55,7 +60,7 @@ extension PullRequest {
     }
 
     var shade: Shade {
-        switch state {
+        switch self {
         case .draft: .pullDraft
         case .open: .pullOpen
         case .merged: .pullMerged

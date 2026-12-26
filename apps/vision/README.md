@@ -75,6 +75,9 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of
   their own, in their own proportions. They open in the system's viewer, where a
   swipe goes to the next. One whose file is gone is left out.
+- **Link cards**: with the Unfurl plugin, the pages a message leads to are cards
+  below it, as many as the plugin's settings say. A pull request's says how it
+  stands, and Merge and Close ask the thread's agent for it once you confirm.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time. A coordinator's status line is below it; in other threads
   the model on your device, if there is one, picks the sentence that matters most
@@ -467,6 +470,10 @@ with `call` once the person comes near it, and for what the server left out of a
 long output then, too. `GalleryStrip.swift` is the strip for anything that goes
 from edge to edge. Its height never depends on what's in it, so nothing in a thread
 moves when something arrives.
+
+`LinkPreviews.swift` asks the Unfurl plugin, and keeps what it says for as long as
+the app runs. Its settings come along with a thread's first messages, so the cards
+have their place from the beginning.
 
 The page stays, as it does the work behind the app's message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says

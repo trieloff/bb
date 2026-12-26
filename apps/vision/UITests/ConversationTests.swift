@@ -89,6 +89,25 @@ extension SmokeTests {
         XCTAssertTrue(done.goes(), "It stays large")
     }
 
+    func testShowsWhatLinksLeadTo() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["links"]))
+        let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch
+        // One of the four can't be read.
+        XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "3 links" }, strip.exists ? strip.label : "")
+        let merge = strip.buttons["merge-link"].firstMatch
+        reach(merge, in: conversation, down: false)
+        XCTAssertTrue(strip.staticTexts["Open"].firstMatch.exists, "It doesn't say how the pull request stands")
+        merge.rest()
+        merge.tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'Merge'")).firstMatch
+        expect(sure, "It doesn't ask first", within: 5)
+        XCTAssertFalse(try heard().contains(#""action":"merge""#), "It did it unasked")
+        sure.rest()
+        sure.tap()
+        XCTAssertTrue(try until { try heard().contains(#""action":"merge""#) }, (try? heard()) ?? "")
+        expect(strip.staticTexts["Asked to merge"].firstMatch, "It doesn't say it was asked", within: 5)
+    }
+
     func testOffersWhatToDoWithAMessage() throws {
         try open(.toggle)
         let message = conversation.staticTexts["Add a dark mode toggle to the settings screen."]

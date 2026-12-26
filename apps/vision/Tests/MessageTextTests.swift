@@ -86,6 +86,48 @@ struct MessageTextTests {
         #expect(links(MessageText("`https://example.com` and my_thr_abcdefghjk")) == [])
     }
 
+    @Test func knowsWhichPagesItLeadsTo() throws {
+        let text = MessageText(
+            """
+            Done, see [the guide](https://example.com/guide#top) and https://example.com/guide.
+
+            https://github.com/example/shop/pull/7/files
+
+            - https://example.org/list
+
+            `https://example.net/code`
+            """)
+        let links = [
+            MessageText.Link(url: try #require(URL(string: "https://example.com/guide")), isAlone: false),
+            .init(url: try #require(URL(string: "https://github.com/example/shop/pull/7/files")), isAlone: true),
+            .init(url: try #require(URL(string: "https://example.org/list")), isAlone: false),
+        ]
+        #expect(text.links == links)
+        func chosen(_ touchCards: Bool, _ compact: Int) -> [URL] {
+            LinkPreviews.Limits(
+                standalone: true, touchCards: touchCards, prActions: true, maxStandalone: 3, maxCompact: compact
+            ).chosen(from: links)
+        }
+        #expect(chosen(false, 4) == [links[1].url])
+        #expect(chosen(true, 1) == [links[0].url, links[1].url])
+        #expect(chosen(true, 4) == links.map(\.url))
+    }
+
+    @Test func leavesPrivatePagesAlone() throws {
+        for address in ["http://127.0.0.1:3000", "http://printer.local", "http://localhost", "https://bee.getbb.app/a"] {
+            #expect(!LinkPreviews.isPublic(try #require(URL(string: address))), "\(address)")
+        }
+        #expect(LinkPreviews.isPublic(try #require(URL(string: "https://example.com"))))
+    }
+
+    @Test func knowsPullRequests() throws {
+        let pull = PullRequestLink(try #require(URL(string: "https://github.com/example/shop/pull/7/files")))
+        #expect(pull?.name == "shop#7")
+        #expect(pull?.url.absoluteString == "https://github.com/example/shop/pull/7")
+        #expect(PullRequestLink(try #require(URL(string: "https://github.com/example/shop/issues/7"))) == nil)
+        #expect(PullRequestLink(try #require(URL(string: "https://example.com/example/shop/pull/7"))) == nil)
+    }
+
     @Test func setsPicturesApart() {
         let text = MessageText("Look:\n![The list](/tmp/my%20list.png)\nGood?")
         #expect(text.blocks.count == 3)

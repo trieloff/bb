@@ -160,8 +160,11 @@ final class Conversation {
 
     private func read(_ engine: TimelineEngine) async throws {
         async let state: Void = readThread(engine)
+        // The cards have their place as soon as the messages show.
+        async let cards: Void = session.links.prepare(session)
         try await readTimeline(engine)
         try await state
+        await cards
         await render()
     }
 

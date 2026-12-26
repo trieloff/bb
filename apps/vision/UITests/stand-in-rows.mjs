@@ -32,6 +32,11 @@ One thing is left for you: the icon in the header works in teal, blue and pink, 
 ![Dark](/demo/pictures/home-dark.png)
 
 The labels are easy to read in both.`,
+  links: `The theme is ready to be merged:
+
+https://github.com/example/shop/pull/214
+
+I followed [the guide on contrast](https://example.com/guides/contrast) and took the colours from [this palette](https://example.org/palette). The old notes are at https://example.net/notes.`,
 };
 
 const letters = [

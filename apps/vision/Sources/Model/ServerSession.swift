@@ -20,6 +20,8 @@ final class ServerSession {
 
     let profile: ServerProfile
     private(set) var state: State = .idle
+    /// What its Unfurl plugin says of links.
+    let links = LinkPreviews()
 
     @ObservationIgnored private let credentials: CredentialStore
     @ObservationIgnored private let client: ConnectClient

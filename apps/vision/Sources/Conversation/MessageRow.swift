@@ -54,6 +54,7 @@ private struct UserMessageRow: View {
                 .contextMenu { UserMessageMenuItems(message: message) }
                 .padding(.leading, 48)
             }
+            LinkStrip(text: message.text, alignment: .trailing)
             if let label = message.label {
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
@@ -109,6 +110,8 @@ private struct AnswerRow: View {
                 .contentShape(.rect)
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
             AttachmentsView(attachments: answer.attachments)
+            // Its links are only certain once it's written.
+            if !answer.isLive { LinkStrip(text: answer.text) }
             if isLast, !answer.isLive {
                 HStack(spacing: 4) {
                     CopyButton(text: answer.text.source)
