@@ -506,10 +506,11 @@ final class Composer {
         isStarting = true
         defer { isStarting = false }
         let title = start.makesCoordinator ? start.setup?.title : nil
+        let draft = opening.stored ?? ""
         do {
             let body = try await TimelineEngine.forPrompts().createBody(
                 .init([
-                    "draft": .of(opening.stored ?? ""), "projectId": .of(project),
+                    "draft": .of(draft), "projectId": .of(project),
                     "providerId": .of(provider), "execution": .raw(execution),
                     "chosen": .of(chosen), "environment": .raw(environment),
                     "sendAt": .of(date?.milliseconds),

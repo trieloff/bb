@@ -18,6 +18,12 @@ extension SmokeTests {
         app.buttons.matching(identifier: "project")[name].firstMatch
     }
 
+    /// Beside the list there's a thread as well, with a box of its own behind the sheet.
+    private var send: XCUIElement {
+        let buttons = app.buttons.matching(identifier: "send-message")
+        return buttons.allElementsBoundByIndex.first { $0.isHittable } ?? buttons.firstMatch
+    }
+
     func testListsTheProjectsWithoutACoordinator() throws {
         try begin(at: "Projects")
         let garden = project("Garden planner")
@@ -41,7 +47,6 @@ extension SmokeTests {
         XCTAssertTrue(until { choice("Garden planner").isSelected }, "Another project is chosen")
         let option = app.switches["coordinator"].firstMatch
         expect(option, "It can't have a coordinator")
-        let send = app.buttons["send-message"].firstMatch
         XCTAssertFalse(send.isEnabled, "There's nothing to send yet")
         // The switch itself is within its row.
         let knob = option.switches.firstMatch
@@ -54,7 +59,7 @@ extension SmokeTests {
         let text = app.textViews["brief-text"].firstMatch
         expect(text, "The brief doesn't open", within: 5)
         XCTAssertEqual(text.value as? String, "You look after Garden planner.")
-        app.navigationBars["Brief"].buttons["Close"].firstMatch.tap()
+        app.buttons["close-brief"].firstMatch.tap()
         XCTAssertTrue(text.goes(), "The brief stays open")
 
         XCTAssertTrue(until { send.isEnabled }, "The brief isn't enough to begin with")
@@ -79,7 +84,8 @@ extension SmokeTests {
             app.buttons.matching(identifier: "folder")[name].firstMatch
         }
         expect(folder("notes"), "The folders don't show up", within: 5)
-        XCTAssertFalse(app.buttons["Add"].firstMatch.exists, "All of the person's files would be one")
+        let add = app.buttons["add-project"].firstMatch
+        XCTAssertFalse(add.exists, "All of the person's files would be one")
         folder("notes").rest()
         folder("notes").tap()
         expect(app.navigationBars["notes"].firstMatch, "The folder doesn't open", within: 5)
@@ -91,7 +97,8 @@ extension SmokeTests {
         name.typeText("recipes")
         app.alerts.buttons["Create"].firstMatch.tap()
         expect(app.navigationBars["recipes"].firstMatch, "The new folder doesn't open", within: 5)
-        app.buttons["Add"].firstMatch.tap()
+        add.rest()
+        add.tap()
 
         // It goes on to a first thread there.
         expect(choice("recipes"), "The project isn't there")

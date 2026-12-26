@@ -55,14 +55,27 @@ struct PlusButton: UIViewRepresentable {
 
 /// The arrow. Held, it offers the other ways to send. With nothing written it
 /// stops the agent.
-struct SendButton: UIViewRepresentable {
-    @ScaledMetric(relativeTo: .body) private var scaled = BoxSize.disc
+struct SendButton: View {
     let shell: WebShell
     let composer: Composer
 
+    private var stops: Bool { composer.isWorking && !composer.hasMessage && !composer.isStarting }
+
+    var body: some View {
+        // Said here, as SwiftUI has a button of UIKit's be what it takes it to be.
+        SendArrow(shell: shell, composer: composer, stops: stops)
+            .disabled(!stops && !composer.isReady)
+    }
+}
+
+private struct SendArrow: UIViewRepresentable {
+    @ScaledMetric(relativeTo: .body) private var scaled = BoxSize.disc
+    let shell: WebShell
+    let composer: Composer
+    let stops: Bool
+
     /// The row leaves it no more than that.
     private var disc: Double { min(scaled, BoxSize.target) }
-    private var stops: Bool { composer.isWorking && !composer.hasMessage && !composer.isStarting }
 
     func makeUIView(context: Context) -> BoxButton {
         let button = BoxButton { [weak shell, weak composer] frame in
@@ -78,7 +91,7 @@ struct SendButton: UIViewRepresentable {
     }
 
     func updateUIView(_ button: BoxButton, context: Context) {
-        let isReady = stops || composer.isReady
+        let isReady = context.environment.isEnabled
         button.show(
             stops ? "stop.fill" : "arrow.up", size: disc * (stops ? 0.38 : 0.47), weight: .bold,
             colour: stops ? .label : isReady ? .white : .tertiaryLabel,
@@ -87,7 +100,7 @@ struct SendButton: UIViewRepresentable {
                 disc
             ),
             isBusy: composer.isStarting)
-        button.isEnabled = isReady && context.environment.isEnabled
+        button.isEnabled = isReady
         button.isContextMenuInteractionEnabled = isReady && !stops
         button.accessibilityLabel = stops ? "Stop" : composer.usualWay?.spoken ?? "Send"
         button.accessibilityHint = button.isContextMenuInteractionEnabled ? "Hold for other ways to send" : nil

@@ -98,6 +98,10 @@ private struct FolderPage: View {
     @State private var isNaming = false
     @State private var name = ""
 
+    private var title: String {
+        folder?.name ?? path.map(ProjectFolders.Folder.name(of:)) ?? ""
+    }
+
     var body: some View {
         List {
             ForEach(folder?.folders ?? []) { entry in
@@ -121,15 +125,16 @@ private struct FolderPage: View {
                 ProgressView()
             }
         }
-        .navigationTitle(folder?.name ?? path.map(ProjectFolders.Folder.name(of:)) ?? "")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarTitleMenu {
-            ForEach(folder?.parents ?? [], id: \.self) { parent in
-                Button(ProjectFolders.Folder.name(of: parent), systemImage: "folder") {
-                    way.append(parent)
+        .modifier(
+            SideTitleMenu(title: title) {
+                ForEach(folder?.parents ?? [], id: \.self) { parent in
+                    Button(ProjectFolders.Folder.name(of: parent), systemImage: "folder") {
+                        way.append(parent)
+                    }
                 }
-            }
-        }
+            })
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("New folder", systemImage: "folder.badge.plus") {
@@ -140,13 +145,16 @@ private struct FolderPage: View {
             }
             // All of the person's files are no project.
             if path != nil {
-                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                #if os(iOS)
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                #endif
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard let folder else { return }
                         Task { await add(folder.directory) }
                     }
                     .disabled(folder == nil || folders.isAdding)
+                    .accessibilityIdentifier("add-project")
                 }
             }
         }

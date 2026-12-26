@@ -47,6 +47,8 @@ struct NewThreadScreen: View {
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
         .task(id: shell.projectToBegin) { await open() }
+        // Left on, it would make one of whatever is begun next.
+        .onDisappear { composer.start?.forgetCoordinator() }
         .sheet(isPresented: $isChoosingBranch) {
             if let start = composer.start { BranchPicker(start: start) }
         }
@@ -295,6 +297,7 @@ private struct BriefPage: View {
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close", systemImage: "xmark", role: .cancel) { dismiss() }
+                            .accessibilityIdentifier("close-brief")
                     }
                     if let usual = start.setup?.brief, text != usual {
                         ToolbarItem(placement: .topBarTrailing) {

@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 
@@ -30,6 +31,35 @@ struct ComposerTests {
 
     private func write(_ text: String, in composer: Composer) {
         composer.edit([.text(text)], from: text.utf16.count, to: text.utf16.count)
+    }
+
+    // MARK: - The button
+
+    /// It only looked so once, and said otherwise to who can't see it.
+    @Test func canOnlyBeTappedWithSomethingToSend() async throws {
+        let model = AppModel(defaults: settings, credentials: CredentialStore(service: "ComposerTests"))
+        let shell = WebShell(
+            profile: ServerProfile(
+                id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct),
+            path: "/", model: model, style: PageStyle(usesGlass: false), textScale: 1)
+        let composer = composer()
+        let staged = try StagedWindow(size: CGSize(width: 200, height: 200))
+        staged.window.rootViewController = UIHostingController(
+            rootView: SendButton(shell: shell, composer: composer))
+        staged.window.isHidden = false
+        staged.window.layoutIfNeeded()
+        let button = try #require(self.button(in: staged.window))
+        for text in ["", "One", ""] {
+            write(text, in: composer)
+            for _ in 0..<100 where button.isEnabled == text.isEmpty {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(button.isEnabled == !text.isEmpty)
+        }
+    }
+
+    private func button(in view: UIView) -> BoxButton? {
+        view as? BoxButton ?? view.subviews.lazy.compactMap { button(in: $0) }.first
     }
 
     // MARK: - Drafts
