@@ -87,8 +87,6 @@ struct InboxPlace: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
-    /// What someone came to the Inbox for last, so that going on isn't undone.
-    @State private var asked: String?
 
     private var focus: InboxFocus { shell.inbox }
     private var attention: Attention? { model.board.desk.attention }
@@ -131,7 +129,7 @@ struct InboxPlace: ViewModifier {
                     first: places.inboxFirst?.threadID, entry: places.inboxEntry), initial: true
             ) {
                 focus.follow(attention, first: places.inboxFirst?.threadID)
-                showAsked()
+                focus.seek(places.inboxEntry, of: places.inboxFirst?.threadID)
             }
             .onChange(of: beside, initial: true) { _, beside in
                 guard places.answersInThreads, attention != nil else { return }
@@ -148,15 +146,6 @@ struct InboxPlace: ViewModifier {
             entry: entry.id,
             thread: ThreadReference(
                 profileID: server, threadID: entry.threadID, projectID: entry.projectID))
-    }
-
-    /// Goes to what someone came here for, once it's there.
-    private func showAsked() {
-        guard let thread = places.inboxFirst?.threadID,
-            asked != thread + (places.inboxEntry ?? ""), attention != nil
-        else { return }
-        asked = thread + (places.inboxEntry ?? "")
-        focus.reveal(places.inboxEntry, of: thread)
     }
 }
 
