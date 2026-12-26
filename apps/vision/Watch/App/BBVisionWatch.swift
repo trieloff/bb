@@ -36,7 +36,10 @@ final class Wrist {
         phone.open()
     }
 
-    func connect() { desk.attach(try? ServerLink.current()) }
+    func connect() {
+        desk.attach(try? ServerLink.current())
+        Task { await desk.refresh() }
+    }
 }
 
 /// Asks the iPhone once more for the way in.

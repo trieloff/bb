@@ -83,7 +83,8 @@ final class WristDesk {
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var leftAt: Date?
     @ObservationIgnored private var count = 0
-    @ObservationIgnored private var isReading = false
+    /// The server that's being asked. A new one needn't wait for the last.
+    @ObservationIgnored private var asked: (any WristServer)?
 
     private enum Progress {
         case underWay
@@ -174,9 +175,9 @@ final class WristDesk {
     // MARK: - Reading
 
     func refresh() async {
-        guard let server, !isReading else { return }
-        isReading = true
-        defer { isReading = false }
+        guard let server, asked !== server else { return }
+        asked = server
+        defer { if asked === server { asked = nil } }
         let began = ContinuousClock.now
         do {
             let data = try await server.queue()
