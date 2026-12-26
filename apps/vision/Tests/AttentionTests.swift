@@ -233,6 +233,14 @@ struct AttentionDeskTests {
         #expect(desk.undoable == nil && desk.failure == nil)
     }
 
+    /// The server leaves out what was answered from then on.
+    @Test func bringsBackWhatAReadHasLeftOutMeanwhile() async {
+        await desk.answer(question.pick(["teal"]), saying: "Teal sent")
+        desk.receive(Attention(entries: [entry("r", .ready)]), asOf: .now)
+        await desk.undo()
+        #expect(desk.attention?.entries.map(\.id) == ["q", "r"])
+    }
+
     @Test func takesAnAnswerBackThatIsStillOnItsWay() async throws {
         server.delay = .milliseconds(100)
         let answer = Task { await desk.answer(question.pick(["teal"]), saying: "Teal sent") }

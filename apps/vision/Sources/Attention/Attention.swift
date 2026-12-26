@@ -181,6 +181,16 @@ extension Attention {
         rest.entries.removeAll { ids.contains($0.id) }
         return rest
     }
+
+    /// With one that waits again, where it belongs.
+    func bringingBack(_ entry: Entry) -> Self {
+        guard !entries.contains(where: { $0.id == entry.id }) else { return self }
+        var all = self
+        all.later?.removeAll { $0.id == entry.id }
+        let place = entries.firstIndex { Entry.comesBefore(entry, $0) }
+        all.entries.insert(entry, at: place ?? entries.count)
+        return all
+    }
 }
 
 extension Attention.Entry {

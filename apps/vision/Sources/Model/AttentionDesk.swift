@@ -54,6 +54,8 @@ final class AttentionDesk {
     /// One answer on its way.
     private struct Hold {
         let entryID: Attention.Entry.ID
+        /// What it answers. The server leaves that out as soon as it has the answer.
+        let entry: Attention.Entry?
         /// For a server with the queue: under which name it has the answer.
         var answerID: String?
         /// For one without: what to send when the time is over.
@@ -121,7 +123,9 @@ final class AttentionDesk {
         let number = count
         failure = nil
         answered[answer.entryID] = .underWay
-        holds[number] = Hold(entryID: answer.entryID, request: request)
+        holds[number] = Hold(
+            entryID: answer.entryID, entry: latest?.entries.first { $0.id == answer.entryID },
+            request: request)
         undoable = Undoable(entryID: answer.entryID, text: text, number: number)
         show()
         expire(number)
@@ -187,9 +191,14 @@ final class AttentionDesk {
     private func giveUp(_ number: Int, because reason: String) {
         guard let hold = holds.removeValue(forKey: number) else { return }
         if undoable?.number == number { undoable = nil }
-        answered[hold.entryID] = nil
         // One taken back that didn't get through is what the person wanted.
         if !hold.isTakenBack { failure = Failure(entryID: hold.entryID, reason: reason) }
+        bringBack(hold)
+    }
+
+    private func bringBack(_ hold: Hold) {
+        answered[hold.entryID] = nil
+        if let entry = hold.entry { latest = latest?.bringingBack(entry) }
         show()
     }
 
@@ -216,8 +225,7 @@ final class AttentionDesk {
                 failure = Failure(entryID: hold.entryID, reason: reason)
                 return false
             }
-            answered[hold.entryID] = nil
-            show()
+            bringBack(hold)
             return true
         } catch {
             failure = Failure(entryID: hold.entryID, reason: error.localizedDescription)

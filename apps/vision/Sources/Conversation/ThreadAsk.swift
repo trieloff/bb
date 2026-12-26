@@ -183,7 +183,8 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
     let isBad: Bool
     /// Whether the person wrote it.
     let isOwn: Bool
-    let senderThreadId: String?
+    /// What it will be once it's sent, if another agent, bb or an automation wrote it.
+    let notice: Notice?
     let attachments: Int
     let canSend: Bool
     let canReschedule: Bool

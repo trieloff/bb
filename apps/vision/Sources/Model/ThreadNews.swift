@@ -17,6 +17,8 @@ final class ThreadNews {
     let pictures = ThreadPictures()
     /// What automations have ahead for a thread, the next one first.
     private(set) var appointments: [String: [Appointment]] = [:]
+    /// What automations are called, by their IDs.
+    private(set) var automations: [String: String] = [:]
     /// Empty for a server without the plugin that notifies.
     private(set) var levels: [String: Loudness] = [:]
     private(set) var canSetLevels = false
@@ -47,6 +49,7 @@ final class ThreadNews {
         changes = [:]
         changesAsked = [:]
         appointments = [:]
+        automations = [:]
         levels = [:]
         canSetLevels = false
         answers = [:]
@@ -183,19 +186,27 @@ final class ThreadNews {
         guard let data = try? await ThreadBoard.send(call, session),
             session === self.session
         else { return }
+        let names = automations.merging((try? Self.names(data)) ?? [:]) { _, new in new }
+        if automations != names { automations = names }
         let next = (try? Self.appointments(data, after: .now)) ?? []
         if appointments[threadID] != next { appointments[threadID] = next }
     }
 
+    /// One that couldn't be read has less.
+    private struct Automation: Decodable {
+        let id: String
+        let name: String?
+        let enabled: Bool?
+        let nextRunAt: Double?
+    }
+
+    nonisolated static func names(_ data: Data) throws -> [String: String] {
+        try PluginAnswer.result([Automation].self, data)
+            .reduce(into: [:]) { names, row in names[row.id] = row.name?.nonEmpty }
+    }
+
     nonisolated static func appointments(_ data: Data, after now: Date) throws -> [Appointment] {
-        // One that couldn't be read has less.
-        struct Row: Decodable {
-            let id: String
-            let name: String?
-            let enabled: Bool?
-            let nextRunAt: Double?
-        }
-        return try PluginAnswer.result([Row].self, data)
+        try PluginAnswer.result([Automation].self, data)
             .filter { $0.enabled == true }
             .compactMap { row in
                 row.nextRunAt.map {

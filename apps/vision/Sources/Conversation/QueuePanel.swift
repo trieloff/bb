@@ -88,17 +88,22 @@ private enum QueueSheet: Identifiable {
 
 private struct QueuedMessageRow: View {
     @Environment(Conversation.self) private var conversation
-    @Environment(AppModel.self) private var model
     let message: QueuedMessage
     let present: (QueueSheet) -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(message.text ?? message.title).lineLimit(4)
+                if let notice = message.notice {
+                    LetterName(letter: notice)
+                    if let words = Excerpt.lines(of: notice.text.source).nonEmpty {
+                        Text(words).font(.subheadline).lineLimit(3)
+                    }
+                } else {
+                    Text(message.text ?? message.title).lineLimit(4)
+                }
                 HStack(spacing: 5) {
-                    Image(systemName: isMail ? "envelope" : message.reason.symbol)
-                        .accessibilityHidden(true)
+                    Image(systemName: message.reason.symbol).accessibilityHidden(true)
                     Text(caption)
                     if message.attachments > 0 {
                         Label("\(message.attachments)", systemImage: "paperclip")
@@ -135,8 +140,7 @@ private struct QueuedMessageRow: View {
         .accessibilityIdentifier("queued-message")
     }
 
-    /// Whether another thread wrote it.
-    private var isMail: Bool { !message.isOwn && message.senderThreadId != nil }
+    private var caption: String { message.cause ?? message.caption() }
 
     private var sendNow: some View {
         Button(
@@ -149,12 +153,6 @@ private struct QueuedMessageRow: View {
         Button("Delete", systemImage: "trash", role: .destructive) {
             Task { await conversation.pending.remove(message) }
         }
-    }
-
-    private var caption: String {
-        let sender = message.senderThreadId.map { model.board.thread($0)?.title ?? "another thread" }
-        return [sender.map { "From \($0)" }, message.caption()]
-            .compactMap { $0 }.joined(separator: " · ")
     }
 
     @ViewBuilder

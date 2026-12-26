@@ -101,28 +101,50 @@ struct EchoRow: View {
     }
 }
 
-/// What the person sent to a thread that can't go on right now, and why it can't.
+/// What came to a thread that can't go on right now.
 struct HeldRow: View {
-    @Environment(Conversation.self) private var conversation
-    let message: QueuedMessage
+    let held: Pending.Held
+    /// Whether to say why it can't, which goes for all of them.
+    let tellsWhy: Bool
 
     var body: some View {
-        SentRow(text: message.text ?? message.title, waits: true) {
-            HStack(spacing: 12) {
-                Label(conversation.pending.cause ?? message.caption(), systemImage: "clock")
-                    .labelIconToTitleSpacing(5)
-                    .foregroundStyle(.secondary)
-                if message.canSend {
-                    Button("Send now") { Task { await conversation.pending.sendNow(message) } }
-                        .buttonStyle(RoomyButtonStyle(height: 44))
-                        .padding(.vertical, -12)
-                        .foregroundStyle(Shade.link)
+        Group {
+            switch held {
+            case .own(let message):
+                SentRow(text: message.text ?? message.title, waits: true) {
+                    HeldCaption(message: message, tellsWhy: tellsWhy).multilineTextAlignment(.trailing)
                 }
+            case .letters(let messages): HeldLetters(messages: messages, tellsWhy: tellsWhy)
             }
-            .multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("held")
+    }
+}
+
+/// What a message waits for, and the way to send it anyway.
+struct HeldCaption: View {
+    @Environment(Conversation.self) private var conversation
+    let message: QueuedMessage
+    let tellsWhy: Bool
+    /// Whether it takes the whole width.
+    var isWide = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if tellsWhy {
+                Label(conversation.pending.cause ?? message.caption(), systemImage: "clock")
+                    .labelIconToTitleSpacing(5)
+                    .foregroundStyle(.secondary)
+            }
+            if isWide { Spacer(minLength: 0) }
+            if message.canSend {
+                Button("Send now") { Task { await conversation.pending.sendNow(message) } }
+                    .buttonStyle(RoomyButtonStyle(height: 44))
+                    .padding(.vertical, -12)
+                    .foregroundStyle(Shade.link)
+            }
+        }
     }
 }
 
@@ -141,12 +163,7 @@ private struct SentRow<Caption: View>: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
                 .background { if !waits { shape.fill(Shade.paper) } }
-                .overlay {
-                    if waits {
-                        shape.strokeBorder(
-                            .tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    }
-                }
+                .overlay { if waits { WaitingOutline(shape: shape) } }
                 .opacity(0.7)
             caption.font(.subheadline)
         }
@@ -154,6 +171,20 @@ private struct SentRow<Caption: View>: View {
         .padding(.top, Rhythm.turn)
         .frame(maxWidth: .infinity, alignment: .trailing)
     }
+}
+
+/// Around what has yet to be sent.
+struct WaitingOutline: View {
+    let shape: RoundedRectangle
+
+    var body: some View {
+        shape.strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether what it shows has yet to be sent.
+    @Entry var isWaiting = false
 }
 
 private struct AnswerRow: View {

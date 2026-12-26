@@ -19,6 +19,7 @@ extension Notice {
 /// What another thread, an automation or a pull request wrote into this one.
 struct LetterRow: View {
     @Environment(\.threadColumn) private var column
+    @Environment(\.isWaiting) private var isWaiting
     let letter: Notice
 
     var body: some View {
@@ -35,13 +36,63 @@ struct LetterRow: View {
             }
             .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
             .padding(.horizontal, GalleryCard.margin)
-            .background(Shade.paper, in: GalleryCard.shape)
+            .background {
+                if isWaiting {
+                    WaitingOutline(shape: GalleryCard.shape)
+                } else {
+                    GalleryCard.shape.fill(Shade.paper)
+                }
+            }
             .contentShape(.contextMenuPreview, GalleryCard.shape)
             .contextMenu { LetterMenuItems(letter: letter) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("letter")
-            LinkStrip(text: letter.text)
+            if !isWaiting { LinkStrip(text: letter.text) }
         }
+    }
+}
+
+/// Those that wait to be sent, as they'll look once they are.
+struct HeldLetters: View {
+    let messages: [QueuedMessage]
+    let tellsWhy: Bool
+
+    var body: some View {
+        let letters = messages.compactMap(\.notice)
+        VStack(alignment: .leading, spacing: 6) {
+            Group {
+                if let letter = letters.first, letters.count == 1 {
+                    LetterRow(letter: letter)
+                } else {
+                    LinkStrip(letters: letters)
+                }
+            }
+            .environment(\.isWaiting, true)
+            .opacity(0.7)
+            HeldCaption(message: messages[0], tellsWhy: tellsWhy, isWide: true).font(.subheadline)
+        }
+        .padding(.top, Rhythm.step)
+    }
+}
+
+/// What sent it, and what became of that.
+struct LetterName: View {
+    @Environment(AppModel.self) private var model
+    let letter: Notice
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: letter.symbol)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            Text(letter.name(on: model.board)).bold()
+            if let did = letter.from?.did {
+                Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary)).layoutPriority(1)
+            }
+        }
+        .font(.subheadline)
+        .lineLimit(1)
     }
 }
 
@@ -67,14 +118,7 @@ private struct LetterHead: View {
 
     private func line(isLink: Bool) -> some View {
         HStack(spacing: 7) {
-            Image(systemName: letter.symbol)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            Text(letter.title(from: thread)).bold()
-            if let did = letter.from?.did {
-                Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary)).layoutPriority(1)
-            }
+            LetterName(letter: letter)
             Spacer(minLength: 0)
             if isLink {
                 Image(systemName: "chevron.forward")
@@ -83,16 +127,17 @@ private struct LetterHead: View {
                     .accessibilityHidden(true)
             }
         }
-        .font(.subheadline)
-        .lineLimit(1)
         .frame(minHeight: 44)
         .contentShape(.rect)
     }
 }
 
 extension Notice {
-    fileprivate func title(from thread: ThreadSummary?) -> String {
-        from.map { thread?.title ?? $0.name ?? "Another thread" } ?? title.plain
+    /// What the one that sent it is called.
+    @MainActor
+    func name(on board: ThreadBoard) -> String {
+        if let from { return board.thread(from.threadId)?.title ?? from.name ?? "Another thread" }
+        return automationId.flatMap { board.news.automations[$0] } ?? title.plain
     }
 }
 
@@ -126,7 +171,7 @@ struct LetterCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(
-            [letter.title(from: letter.from.flatMap { model.board.thread($0.threadId) }), letter.from?.did]
+            [letter.name(on: model.board), letter.from?.did]
                 .compactMap(\.self).joined(separator: ", "))
         .accessibilityValue(String(letter.text.source.prefix(300)))
         .accessibilityIdentifier("letter-card")
@@ -157,7 +202,7 @@ struct LetterSheet: View {
             }
             .environment(\.threadColumn, column)
             .onGeometryChange(for: Double.self) { $0.size.width } action: { column = ThreadColumn(in: $0) }
-            .navigationTitle(letter.title(from: thread))
+            .navigationTitle(letter.name(on: model.board))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

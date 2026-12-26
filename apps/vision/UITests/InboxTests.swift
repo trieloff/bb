@@ -65,9 +65,13 @@ extension SmokeTests {
         expectCard("Which teal", "It doesn't go on to the next one")
         XCTAssertTrue(try heard().contains(#""action":"ask""#))
         expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
-        app.buttons["undo-answer"].firstMatch.rest()
-        app.buttons["undo-answer"].firstMatch.tap()
-        XCTAssertTrue(until { any("pile-Orchard").exists }, "It doesn't come back")
+        // The list beside it has one as well, which may be out of sight.
+        let undo = try XCTUnwrap(
+            app.buttons.matching(identifier: "undo-answer").allElementsBoundByIndex.first { $0.isHittable },
+            "It's out of reach")
+        undo.rest()
+        undo.tap()
+        expect(any("pile-Orchard"), "It doesn't come back", within: 5)
         if !hasPanel { XCTAssertTrue(until { card.label.contains("2 of 9") }, card.label) }
 
         press(answer("Teal #14B8A6"), "There's no Teal")

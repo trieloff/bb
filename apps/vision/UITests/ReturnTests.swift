@@ -18,8 +18,9 @@ extension SmokeTests {
         }
 
         private func beAway(while change: () throws -> Void) throws {
-            XCUIDevice.shared.press(.home)
-            XCTAssertTrue(until(within: 10) { app.state != .runningForeground })
+            // The simulator's iPhone Duo doesn't take the Home button.
+            XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
+            XCTAssertTrue(until(within: 10) { app.state != .runningForeground }, "It doesn't go away")
             RunLoop.current.run(until: .now.addingTimeInterval(1))
             try change()
             app.activate()

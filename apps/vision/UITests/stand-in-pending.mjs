@@ -122,6 +122,12 @@ const plugins = {
   form: { pluginId: "palettes", rendererId: "palette" },
 };
 
+const overload = {
+  kind: "plugin",
+  pluginId: "thread-limit",
+  reason: "Demo Mac is busy (CPU 96% busy)",
+};
+
 const queued = {
   next: { text: "Then check the contrast of the links" },
   later: {
@@ -132,11 +138,17 @@ const queued = {
   failed: { text: "Deploy a preview", failureReason: "The host is offline" },
   held: {
     text: "Then check the contrast of the links",
-    waitingOn: {
-      kind: "plugin",
-      pluginId: "thread-limit",
-      reason: "Demo Mac is busy (CPU 96% busy)",
-    },
+    waitingOn: overload,
+  },
+  timer: {
+    text: "[bb automation due:auto_demo1]\n\nRead the newest notes, then see whether the nightly run is **green**.",
+    waitingOn: overload,
+  },
+  report: {
+    text: "The new index is in place. It takes a third of the time.",
+    initiator: "agent",
+    senderThreadId: "thr_demo00000003",
+    waitingOn: overload,
   },
 };
 

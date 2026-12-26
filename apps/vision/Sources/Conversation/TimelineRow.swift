@@ -153,6 +153,8 @@ struct Notice: Decodable, Equatable, Identifiable, Sendable {
     let messageSeq: Int?
     /// The thread it came from; nil for those of bb and of automations.
     let from: Sender?
+    /// The automation it came from; nil if none did, or it doesn't say which.
+    let automationId: String?
     let title: TimelineTitle
     let text: MessageText
     let attachments: TimelineAttachments

@@ -155,6 +155,12 @@ const pluginAnswers = {
   unfurl: linkAnswers,
   rex: { open: rexSession },
   decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
+  automations: {
+    automations_list: ({ targetThreadId }) =>
+      targetThreadId === "thr_demo00000002"
+        ? [{ id: "auto_demo1", name: "Nightly look", enabled: false }]
+        : [],
+  },
 };
 
 const threadLists = {
