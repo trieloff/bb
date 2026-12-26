@@ -15,7 +15,7 @@ struct OneCardView: View {
     var body: some View {
         OneCardBody(entry: entry, isSmall: family == .systemSmall, look: look, reach: reach)
             // Each card takes the place of the last at once. Left to the system, the old
-            // words often stayed on the new card's ground after a tap, in the Simulator.
+            // words stay on the new card's ground after a tap more often, in the Simulator.
             .id(entry.date)
             .transition(.identity)
             .containerBackground(for: .widget) { Rectangle().fill(entry.face.ground) }
