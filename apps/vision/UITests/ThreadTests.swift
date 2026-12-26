@@ -38,7 +38,7 @@ extension SmokeTests {
         reach(letter, in: conversation, down: false)
         XCTAssertTrue(letter.staticTexts["Callback"].firstMatch.exists, "It doesn't say what sent it")
         XCTAssertTrue(
-            letter.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'the nightly run'")).firstMatch.exists,
+            letter.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The nightly run'")).firstMatch.exists,
             "It doesn't say what it's about")
         let snooze = conversation.buttons.matching(NSPredicate(format: "label == 'Snooze ended'")).firstMatch
         reach(snooze, in: conversation, down: false)

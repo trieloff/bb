@@ -6,16 +6,14 @@ import UIKit
 
 @MainActor
 struct ConversationViewTests {
-    private let window: UIWindow
+    private let staged: StagedWindow
+    private var window: UIWindow { staged.window }
     private let conversation: Conversation
     private let host: UIHostingController<AnyView>
     private let model: AppModel
 
     init() throws {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
+        staged = try StagedWindow(size: CGSize(width: 400, height: 600))
         model = AppModel(
             defaults: UserDefaults(suiteName: "ConversationViewTests")!,
             credentials: CredentialStore(service: "ConversationViewTests"))
@@ -60,19 +58,21 @@ struct ConversationViewTests {
 
     private func showFour() async throws {
         try await show(["a", "b", "c", "d"], ["a", "b", "c", "d"].map { Self.answer($0) })
+        // Many tests begin at once, and then the first layout takes its time.
+        for _ in 0..<50 where found == nil { try await Task.sleep(for: .milliseconds(100)) }
     }
 
-    private var scroll: UIScrollView {
-        get throws {
-            var views: [UIView] = [window]
-            var found: UIScrollView?
-            while let view = views.popLast() {
-                if let scroll = view as? UIScrollView, scroll.contentSize.height > 700 { found = scroll }
-                views += view.subviews
-            }
-            return try #require(found)
+    private var found: UIScrollView? {
+        var views: [UIView] = [window]
+        var found: UIScrollView?
+        while let view = views.popLast() {
+            if let scroll = view as? UIScrollView, scroll.contentSize.height > 700 { found = scroll }
+            views += view.subviews
         }
+        return found
     }
+
+    private var scroll: UIScrollView { get throws { try #require(found) } }
 
     /// How far the end is below what shows.
     private var below: Double {

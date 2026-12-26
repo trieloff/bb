@@ -23,6 +23,25 @@ final class Staged {
     isolated deinit { webView.removeFromSuperview() }
 }
 
+/// A window of a test's own. The test may let go of it on any thread, while SwiftUI
+/// is about to draw in it. So it's emptied on the main one first.
+@MainActor
+final class StagedWindow {
+    let window: UIWindow
+
+    init(size: CGSize) throws {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+    }
+
+    isolated deinit {
+        window.isHidden = true
+        window.rootViewController = nil
+    }
+}
+
 /// A real web view with some of the app's page scripts, and what they report.
 @MainActor
 final class ScriptedPage {

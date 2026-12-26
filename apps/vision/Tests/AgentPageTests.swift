@@ -14,14 +14,10 @@ struct AgentPageTests {
     }
 
     private let heard = Heard()
-    private let window: UIWindow
+    private let staged: StagedWindow
+    private var window: UIWindow { staged.window }
 
-    init() throws {
-        let scene = try #require(
-            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 400, height: 600)
-    }
+    init() throws { staged = try StagedWindow(size: CGSize(width: 400, height: 600)) }
 
     private func show(_ page: String) async throws -> WKWebView {
         let engine = try TimelineEngine()

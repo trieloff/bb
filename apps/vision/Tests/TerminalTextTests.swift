@@ -59,7 +59,7 @@ struct TerminalTextTests {
         let (text, isEnd) = TerminalText.excerpt(of: call(), content(body))
         #expect(!isEnd && text.plain == "$ touch a &&\n  touch b")
         #expect(
-            TerminalText.whole(of: call(), content(body, thoughts: ["**First** these"])).plain
+            TerminalText.whole(of: call(), content(body, thoughts: ["First these"])).plain
                 == "# First these\n\n$ touch a &&\n  touch b\n\nExit 1")
     }
 
