@@ -130,6 +130,14 @@ const queued = {
     sendAt: () => Date.now() + 90 * MINUTE,
   },
   failed: { text: "Deploy a preview", failureReason: "The host is offline" },
+  held: {
+    text: "Then check the contrast of the links",
+    waitingOn: {
+      kind: "plugin",
+      pluginId: "thread-limit",
+      reason: "Demo Mac is busy (CPU 96% busy)",
+    },
+  },
 };
 
 const task = (id, rest) => ({

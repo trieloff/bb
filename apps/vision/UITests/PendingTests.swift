@@ -102,6 +102,17 @@ extension SmokeTests {
         XCTAssertTrue(pill("queue").goes(), "The pill stays without a message")
     }
 
+    /// What the person sent stays in sight with the reason it waits, and can go anyway.
+    func testSaysWhyAMessageWaits() throws {
+        try begin(in: .checkout, waitingWith: Pending(queue: ["held"]))
+        let held = app.otherElements["held"].firstMatch
+        expect(held, "The message isn't in the conversation")
+        expect(held.staticTexts["Then check the contrast of the links"].firstMatch, "It says something else")
+        expect(held.staticTexts["Demo Mac is busy (CPU 96% busy)"].firstMatch, "It doesn't say why it waits")
+        held.buttons["Send now"].firstMatch.tap()
+        XCTAssertTrue(held.goes(within: 10), "It still waits")
+    }
+
     func testSendsWaitingMessagesTogether() throws {
         try begin(in: .checkout, waitingWith: Pending(queue: ["next", "later"]))
         openPill("queue")

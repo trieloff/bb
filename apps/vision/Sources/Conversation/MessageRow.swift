@@ -72,9 +72,51 @@ struct EchoRow: View {
     let echo: Conversation.Echo
 
     var body: some View {
+        SentRow(text: echo.text, waits: conversation.working != nil) {
+            Text("Sending…").foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("echo")
+    }
+}
+
+/// What the person sent to a thread that can't go on right now, and why it can't.
+struct HeldRow: View {
+    @Environment(Conversation.self) private var conversation
+    let message: QueuedMessage
+
+    var body: some View {
+        SentRow(text: message.text ?? message.title, waits: true) {
+            HStack(spacing: 12) {
+                Label(conversation.pending.cause ?? message.caption(), systemImage: "clock")
+                    .labelIconToTitleSpacing(5)
+                    .foregroundStyle(.secondary)
+                if message.canSend {
+                    Button("Send now") { Task { await conversation.pending.sendNow(message) } }
+                        .buttonStyle(RoomyButtonStyle(height: 44))
+                        .padding(.vertical, -12)
+                        .fontWeight(.medium)
+                        .foregroundStyle(Shade.link)
+                }
+            }
+            .multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("held")
+    }
+}
+
+/// A message on its way: fainter than those that arrived, and with a dashed line around
+/// it if it has to wait.
+private struct SentRow<Caption: View>: View {
+    let text: String
+    let waits: Bool
+    @ViewBuilder let caption: Caption
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20)
         VStack(alignment: .trailing, spacing: 6) {
-            Text(echo.text)
+            Text(text)
                 .lineLimit(12)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
@@ -85,18 +127,13 @@ struct EchoRow: View {
                             .tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                     }
                 }
-            Text("Sending…").font(.subheadline).foregroundStyle(.secondary)
+                .opacity(0.7)
+            caption.font(.subheadline)
         }
-        .opacity(0.7)
         .padding(.leading, 48)
         .padding(.top, 20)
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("echo")
     }
-
-    /// Whether it may have to wait for the agent.
-    private var waits: Bool { conversation.working != nil }
 }
 
 private struct AnswerRow: View {

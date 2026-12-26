@@ -92,6 +92,18 @@ function reasonOf(message: ThreadQueuedMessage): DisplayReason {
   return message.waitingOn === null ? "busy" : REASONS[message.waitingOn.kind];
 }
 
+function causeOf(
+  message: ThreadQueuedMessage,
+  status: ThreadStatus,
+): string | null {
+  const { failureReason, waitingOn } = message;
+  if (failureReason !== null) return null;
+  if (waitingOn?.kind === "plugin") return capitalized(waitingOn.reason);
+  return waitingOn?.kind === "host-offline" || waitingOn?.kind === "app-update"
+    ? waitOf(message, status)
+    : null;
+}
+
 function turnOf(
   message: ThreadQueuedMessage,
   previous: ThreadQueuedMessage | undefined,
@@ -147,6 +159,7 @@ export function describeQueue(json: string, status: ThreadStatus): string {
       title: titleOf(message),
       text: message.editable ? textOf(message.content) : null,
       wait: waitOf(message, status) ?? turnOf(message, messages[index - 1]),
+      cause: causeOf(message, status),
       sendAt: message.sendAt,
       isBad:
         message.failureReason !== null ||

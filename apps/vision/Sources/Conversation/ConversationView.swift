@@ -114,6 +114,7 @@ struct ConversationView: View {
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()
+                ForEach(conversation.pending.held) { HeldRow(message: $0) }
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(width: column.width)
@@ -143,6 +144,9 @@ struct ConversationView: View {
         }
         .onChange(of: conversation.sentCount) { keeper.goToEnd() }
         .onChange(of: conversation.echo?.id) { _, id in if id != nil { keeper.goToEnd() } }
+        .onChange(of: conversation.pending.held.count) { before, now in
+            if now > before, isAtEnd || conversation.echo != nil { keeper.goToEnd() }
+        }
         .overlay(alignment: .top) { Remark(conversation: conversation) }
         .overlayPreferenceValue(NewSinceLine.self) { line in
             GeometryReader { proxy in

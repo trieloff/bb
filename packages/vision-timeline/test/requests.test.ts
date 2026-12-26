@@ -230,6 +230,13 @@ describe("the queue", () => {
       ["Host is gone", true],
     ]);
     expect(messages.at(-1)?.isBad).toBe(true);
+    expect(messages.map(({ cause }) => cause)).toEqual([
+      null,
+      null,
+      "3 of 3 running",
+      null,
+      null,
+    ]);
   });
 
   it("tells the person's messages from bb's and other agents'", () => {

@@ -304,6 +304,7 @@ export interface DisplayQueued {
   title: string;
   text: string | null;
   wait: string | null;
+  cause: string | null;
   sendAt: number | null;
   isBad: boolean;
   isOwn: boolean;

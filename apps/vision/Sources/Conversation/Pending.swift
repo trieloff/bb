@@ -42,6 +42,15 @@ final class Pending {
     /// Whether the agent is at work, and could take a message in between.
     var isRunning: Bool { status == "active" }
 
+    /// Why the thread doesn't take what's sent to it, though it's at rest.
+    var cause: String? { isRunning ? nil : queue?.lazy.compactMap(\.cause).first }
+
+    /// The person's own messages held up by that. Nobody expects those to wait, so they
+    /// stay in the conversation.
+    var held: [QueuedMessage] {
+        cause == nil ? [] : (queue ?? []).filter { $0.isOwn && !$0.isBad && $0.date == nil }
+    }
+
     func isBusy(_ ask: ThreadAsk) -> Bool { ask.isAnswered || chosen[ask.id] != nil }
 
     // MARK: - Reading

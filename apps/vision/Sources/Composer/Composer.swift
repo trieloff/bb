@@ -442,8 +442,9 @@ final class Composer {
         let echo = waits || words.isEmpty || words.hasPrefix("/") ? nil : conversation?.echo(words)
         do {
             let isQueued = try await post(message, steers: steers, compacts: compacts, at: nil)
-            if isQueued { conversation?.takeBack(echo) }
             await conversation?.pending.reload?()
+            // Not before the one that waits is there to take its place.
+            if isQueued { conversation?.takeBack(echo) }
             if !isQueued { await settleOptions() }
         } catch {
             conversation?.takeBack(echo)

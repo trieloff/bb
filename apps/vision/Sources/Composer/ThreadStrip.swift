@@ -143,9 +143,11 @@ struct ThreadStrip: View {
         }
         let bad = queue.filter(\.isBad)
         let shown = bad.first ?? first
+        let isHeld = bad.isEmpty && shell.conversation.current?.pending.cause != nil
         return PillWords(
             symbol: "text.append", shade: bad.isEmpty ? .softWords : .alarming,
-            title: shown.text ?? shown.title,
+            // The conversation has them, and says why.
+            title: isHeld ? "On hold" : shown.text ?? shown.title,
             words: bad.isEmpty ? "\(queue.count) queued" : "\(bad.count) not sent",
             count: bad.isEmpty ? queue.count : bad.count)
     }

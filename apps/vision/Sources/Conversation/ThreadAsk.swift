@@ -177,6 +177,8 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
     let text: String?
     /// What it waits for, with `{time}` where `sendAt` goes.
     private let wait: String
+    /// What holds it up, though its thread could go on; nil if nothing does.
+    let cause: String?
     private let sendAt: Double?
     let isBad: Bool
     /// Whether the person wrote it.

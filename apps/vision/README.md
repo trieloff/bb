@@ -130,7 +130,9 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Queued messages** are in the order they go, each with what it waits for. Touch
   the dots to send one now, edit it, send it later or first, together with those
   above it, or delete it. Swiping sends or deletes, and dragging changes the order.
-  While you write on an iPhone, theirs is the only pill.
+  While you write on an iPhone, theirs is the only pill. One that something
+  holds back, such as a busy machine, also stays in the conversation, with the reason
+  and a button that sends it anyway.
 - **The running step** is at the end of the conversation: how far the agent's to-do
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
