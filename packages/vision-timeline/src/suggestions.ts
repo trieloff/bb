@@ -203,7 +203,7 @@ function namedCandidates(
 }
 
 function joined(folder: string | null, path: string): string {
-  if (folder === null) return path;
+  if (!folder) return path;
   const separator = folder.includes("\\") && !folder.includes("/") ? "\\" : "/";
   return `${folder.replace(/[\\/]+$/u, "")}${separator}${path}`;
 }

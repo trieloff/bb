@@ -242,6 +242,9 @@ export function besideThread(path, params) {
         kind: "file",
         path: name,
         name: name.split("/").at(-1),
+        folderPath: null,
+        score: 1,
+        positions: [],
       }));
     return [{ paths, truncated: false }, 200];
   }
