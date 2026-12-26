@@ -3,7 +3,8 @@ import SwiftUI
 /// What goes on around a thread, above its message box: what it wants from the
 /// person, with the suggested answer on it, what runs in the background, the
 /// messages that wait and the agents that work for it. What stands in the way of
-/// the thread, such as that it's snoozed, is said in the same place.
+/// the thread, such as that it's snoozed, is said in the same place, and so is
+/// what the page has to say.
 struct ThreadStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
@@ -35,7 +36,8 @@ struct ThreadStrip: View {
         let obstacle = isCrowded ? nil : obstacle(before: entries)
         let decision = isCrowded || unfolded != nil && undoable == nil ? nil : decision(entries)
         let pills = pills(decision)
-        if unfolded != nil || obstacle != nil || !pills.isEmpty {
+        let hasPills = unfolded != nil || obstacle != nil || !pills.isEmpty
+        if hasPills {
             VStack(spacing: 8) {
                 switch obstacle {
                 case .cutOff: cutOff
@@ -61,6 +63,7 @@ struct ThreadStrip: View {
             }
             .onChange(of: entries.map(\.id), initial: true) { _, ids in known.formUnion(ids) }
         }
+        PageCards(notices: shell.notices, isCrowded: isCrowded, hasPills: hasPills)
     }
 
     // MARK: - What there is

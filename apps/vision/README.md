@@ -171,7 +171,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Pills** above the message box, one each for what the thread waits for, its
   background jobs, its queued messages and its sub-agents. They share the width
   equally. With enough room each says what it's about, with less only how many
-  there are, and with the least it's a sign. Touch one for the details.
+  there are, and with the least it's a sign. Touch one for the details. What the
+  page tells in a pill of its own, such as the lines a thread changed, shows while
+  there are none of these.
+- **The title** says which thread this one belongs to, or else its project. The
+  first item of its menu goes to that thread.
 - **Queued messages** are in the order they go, each with what it waits for. Touch
   the dots to send one now, edit it, send it later or first, together with those
   above it, or delete it. Swiping sends or deletes, and dragging changes the order.

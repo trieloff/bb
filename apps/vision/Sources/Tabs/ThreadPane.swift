@@ -137,38 +137,6 @@ struct TakesHeader: ViewModifier {
     }
 #endif
 
-/// The thread's name and project, which open its menu.
-struct ThreadTitle: View {
-    @Environment(AppModel.self) private var model
-    let shell: WebShell
-    let thread: ThreadReference
-
-    var body: some View {
-        let summary = model.board.thread(thread.threadID)
-        let title = model.board.title(of: thread) ?? shell.toolbar.header?.title ?? ""
-        ThreadMenuButton(shell: shell) {
-            HStack(spacing: 6) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(title).font(.headline).lineLimit(1)
-                    if let project = summary?.projectName, !project.isEmpty {
-                        Text(project).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                Image(systemName: "chevron.down")
-                    .font(.caption.bold())
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: Reach.hand)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityValue(summary?.projectName ?? "")
-        .accessibilityHint("Shows what can be done with the thread")
-    }
-}
-
 extension ThreadBoard {
     func title(of thread: ThreadReference) -> String? { self.thread(thread.threadID)?.title }
 }

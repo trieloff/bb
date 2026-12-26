@@ -114,15 +114,17 @@ struct AnchoredButton<Label: View>: View {
     }
 }
 
-/// Opens bb's menu for the thread, with the app's own items below.
+/// Opens bb's menu for the thread, with the app's own items around it.
 struct ThreadMenuButton<Label: View>: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
+    /// What comes first in it.
+    var first: [UIAction] = []
     @ViewBuilder let label: Label
 
     var body: some View {
         AnchoredButton { frame in
-            shell.openThreadMenu(at: frame, adding: additions(frame))
+            shell.openThreadMenu(at: frame, after: first, adding: additions(frame))
         } label: {
             label
         }

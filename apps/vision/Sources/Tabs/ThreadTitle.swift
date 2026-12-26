@@ -1,0 +1,100 @@
+import SwiftUI
+
+/// The thread's name, with the one it belongs to or its project. They open its menu.
+struct ThreadTitle: View {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    let shell: WebShell
+    let thread: ThreadReference
+
+    var body: some View {
+        let title = model.board.title(of: thread) ?? shell.toolbar.header?.title ?? ""
+        let origin = origin
+        ThreadMenuButton(shell: shell, first: origin.map { [action($0)] } ?? []) {
+            HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(title).font(.headline)
+                    if let origin {
+                        HStack(spacing: 4) {
+                            Image(systemName: ThreadOrigin.symbol).imageScale(.small)
+                            Text(origin.title)
+                        }
+                        .modifier(Below())
+                    } else if let project, !project.isEmpty {
+                        Text(project).modifier(Below())
+                    }
+                }
+                .lineLimit(1)
+                Image(systemName: "chevron.down")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Reach.hand)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue(origin.map { "\($0.role), \($0.title)" } ?? project ?? "")
+        .accessibilityHint("Shows what can be done with the thread")
+    }
+
+    private struct Below: ViewModifier {
+        func body(content: Content) -> some View {
+            content.font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var project: String? { model.board.thread(thread.threadID)?.projectName }
+
+    private var origin: ThreadOrigin? {
+        model.board.origin(of: thread.threadID) ?? shell.notices.parent.flatMap(ThreadOrigin.init)
+    }
+
+    private func action(_ origin: ThreadOrigin) -> UIAction {
+        UIAction(
+            title: origin.title, subtitle: origin.role, image: UIImage(systemName: ThreadOrigin.symbol)
+        ) { _ in
+            if let id = origin.threadID, let other = model.board.thread(id) {
+                places.follow(
+                    ThreadReference(
+                        profileID: thread.profileID, threadID: id, projectID: other.projectID))
+            } else if let chip = shell.notices.parent {
+                // One that's put away is only known to the page.
+                shell.notices.press(chip)
+            }
+        }
+    }
+}
+
+/// The thread another one belongs to.
+struct ThreadOrigin: Equatable {
+    static let symbol = "arrow.turn.up.left"
+
+    /// Nil for one that isn't on the board.
+    let threadID: String?
+    let title: String
+    /// What it is to the other one.
+    let role: String
+}
+
+extension ThreadOrigin {
+    /// What the page says of it.
+    init?(_ chip: PageNotices.Chip) {
+        guard let title = chip.brief else { return nil }
+        self.init(
+            threadID: nil, title: title.withoutCoordinator,
+            role: chip.title.hasPrefix("Forked") ? "Original" : "Parent")
+    }
+}
+
+extension ThreadBoard {
+    func origin(of threadID: String) -> ThreadOrigin? {
+        guard let thread = thread(threadID), let id = thread.parentID, let parent = self.thread(id)
+        else { return nil }
+        let isCoordinator = decisions?.coordinators[id] != nil
+        return ThreadOrigin(
+            threadID: id, title: parent.title.withoutCoordinator,
+            role: thread.isFork ? "Original" : isCoordinator ? "Coordinator" : "Parent")
+    }
+}

@@ -81,15 +81,13 @@ struct ThreadDetails: View {
     private func line(of thread: ThreadSummary) -> some View {
         if let pace = board.paces.first(where: { $0.id == thread.id }) {
             if pace.hasLine { card(pace) }
-        } else if let parent = thread.parentID.flatMap({ board.thread($0) }) {
-            let pace = board.paces.first { $0.id == parent.id }
+        } else if let origin = board.origin(of: thread.id), let id = origin.threadID {
+            let pace = board.paces.first { $0.id == id }
             DetailsGroup {
                 DetailsRow(
                     symbol: pace == nil
-                        ? "arrow.turn.left.up" : "point.3.filled.connected.trianglepath.dotted",
-                    title: parent.title.withoutCoordinator,
-                    detail: thread.isFork ? "Original" : pace == nil ? "Parent" : "Coordinator",
-                    action: { go(to: parent.id) }
+                        ? ThreadOrigin.symbol : "point.3.filled.connected.trianglepath.dotted",
+                    title: origin.title, detail: origin.role, action: { go(to: id) }
                 ) {
                     if let pace, pace.hasLine {
                         PaceLine(pace: pace, width: 1.8, mark: 0, saysTime: false)

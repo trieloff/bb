@@ -187,7 +187,8 @@ final class PageMenuPresenter {
     struct Opener {
         /// Where it is in the window.
         let frame: CGRect
-        /// What the app adds below what the page has.
+        /// What the app adds above what the page has, and below it.
+        var first: [UIMenuElement] = []
         var additions: [UIMenuElement] = []
         /// What the menu opens from, if that isn't the page.
         weak var view: UIView?
@@ -321,12 +322,15 @@ final class PageMenuPresenter {
     // MARK: - Building
 
     private func menu(_ menu: PageMenu, token: Int, for opener: Opener?) -> UIMenu {
-        let additions = opener?.additions ?? []
-        let ours = additions.isEmpty ? [] : [UIMenu(options: .displayInline, children: additions)]
+        func ours(_ items: [UIMenuElement]?) -> [UIMenuElement] {
+            guard let items, !items.isEmpty else { return [] }
+            return [UIMenu(options: .displayInline, children: items)]
+        }
         let arranged = opener?.arrange?(menu) { element($0, token: token) }
         return UIMenu(
             identifier: UIMenu.Identifier("page-menu-\(token)"),
-            children: (arranged ?? elements(menu, token: token)) + ours)
+            children: ours(opener?.first) + (arranged ?? elements(menu, token: token))
+                + ours(opener?.additions))
     }
 
     private func elements(_ menu: PageMenu, token: Int) -> [UIMenuElement] {

@@ -9,7 +9,8 @@ struct WorkBar: View {
 
     var body: some View {
         let cards = notices.state.cards.filter { $0.isShort && ($0.isAlert == true || !isCrowded) }
-        let chips = isCrowded ? [] : notices.state.chips
+        // The title says which thread it belongs to.
+        let chips = isCrowded ? [] : notices.state.chips.filter { $0.brief == nil }
         if !cards.isEmpty || !chips.isEmpty {
             ViewThatFits(in: .horizontal) {
                 ChipRow { pills(cards, chips) }

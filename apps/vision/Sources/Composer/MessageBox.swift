@@ -83,8 +83,11 @@ struct MessageBox: View {
     @ViewBuilder
     private var around: some View {
         if TalkBar.isOn(shell) { TalkBar(shell: shell) }
-        if place != .newThread { ThreadStrip(shell: shell, isCrowded: isCrowded) }
-        PageCards(notices: shell.notices, isCrowded: isCrowded)
+        if place == .newThread {
+            PageCards(notices: shell.notices, isCrowded: isCrowded)
+        } else {
+            ThreadStrip(shell: shell, isCrowded: isCrowded)
+        }
     }
 
     /// On a phone what is being written needs the room above the keyboard.

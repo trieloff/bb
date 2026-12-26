@@ -595,11 +595,13 @@ final class WebShell: NSObject {
 
     func scrollToTop() { tellToolbar("scrollToTop") }
 
-    /// Opens the page's menu for its thread, with the app's own items below. It
-    /// waits for a page that's still on the thread before.
-    func openThreadMenu(at frame: CGRect, adding additions: [UIMenuElement]) {
+    /// Opens the page's menu for its thread, with the app's own items above and
+    /// below. It waits for a page that's still on the thread before.
+    func openThreadMenu(
+        at frame: CGRect, after first: [UIMenuElement], adding additions: [UIMenuElement]
+    ) {
         guard let thread else { return }
-        menus.expect(from: .init(frame: frame, additions: additions))
+        menus.expect(from: .init(frame: frame, first: first, additions: additions))
         tellToolbar("openMenu", [thread.threadID])
     }
 

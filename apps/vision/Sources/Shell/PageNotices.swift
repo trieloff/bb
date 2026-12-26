@@ -43,7 +43,7 @@ final class PageNotices {
         let title: String
         /// Nil for a button that only has a menu.
         let label: String?
-        /// What it's about without what that is, such as a thread's title alone.
+        /// The title of the thread this one belongs to, if it's that.
         let brief: String?
         let icon: String?
         let isDisabled, opensMenu: Bool
@@ -61,6 +61,8 @@ final class PageNotices {
     /// A button's menu opens from there.
     @ObservationIgnored var onOpenMenu: ((CGRect) -> Void)?
 
+    /// The one for the thread this one belongs to.
+    var parent: Chip? { state.chips.first { $0.brief != nil } }
     /// The one that shows what it has to tell.
     var open: Chip? { state.chips.first { $0.isOpen == true && !$0.items.isEmpty } }
 
