@@ -6,13 +6,14 @@ struct ProjectsTab: View {
     let shell: WebShell
 
     var body: some View {
-        TabFrame(shell: shell, tab: .projects) { _ in ProjectList() }
+        TabFrame(shell: shell, tab: .projects) { _ in ProjectList(shell: shell) }
     }
 }
 
 private struct ProjectList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    let shell: WebShell
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
     /// Unread ones keep their place until the person leaves the list.
     @State private var opened: Set<String> = []
@@ -49,7 +50,11 @@ private struct ProjectList: View {
             }
             if !others.isEmpty {
                 Section {
-                    ForEach(others) { ProjectButton(item: $0, places: places, open: open) }
+                    ForEach(others) { item in
+                        ProjectButton(
+                            item: item, open: open, begin: { places.begin(in: item.id, with: shell) },
+                            search: { places.search(.project(id: item.id, name: item.project.name)) })
+                    }
                 } header: {
                     if !lists.coordinators.isEmpty {
                         ListHeading(title: "Other projects", count: others.count)
@@ -96,8 +101,9 @@ private struct ProjectList: View {
 /// Leads to the coordinator that looks after a project, or to a first thread of it.
 private struct ProjectButton: View {
     let item: ProjectListItem
-    let places: AppPlaces
     let open: (ThreadSummary) -> Void
+    let begin: () -> Void
+    let search: () -> Void
 
     var body: some View {
         Button {
@@ -108,14 +114,18 @@ private struct ProjectButton: View {
         .buttonStyle(.plain)
         .contextMenu {
             Button("New thread", systemImage: "square.and.pencil", action: begin)
-            Button("Show threads", systemImage: "bubble.left.and.bubble.right") {
-                places.search(.project(id: item.id, name: item.project.name))
-            }
+            Button("Show threads", systemImage: "bubble.left.and.bubble.right", action: search)
         }
         .selectionDisabled()
     }
+}
 
-    private func begin() { places.page = "/projects/\(item.id)" }
+extension AppPlaces {
+    /// To a new thread for that project.
+    func begin(in project: String, with shell: WebShell) {
+        shell.projectToBegin = project
+        page = "/"
+    }
 }
 
 /// What a list keeps clear of at its sides.

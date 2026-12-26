@@ -19,7 +19,7 @@ struct AppTabs: View {
             #endif
         }
         .modifier(PageSheet(shell: shell))
-        .modifier(NewProjectPlace())
+        .modifier(NewProjectPlace(shell: shell))
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())
         .modifier(SearchShortcuts())
@@ -81,12 +81,13 @@ struct AppTabs: View {
 private struct NewProjectPlace: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    let shell: WebShell
     @State private var added: String?
 
     func body(content: Content) -> some View {
         @Bindable var places = places
         content.sheet(isPresented: $places.isAddingProject) {
-            if let added { places.page = "/projects/\(added)" }
+            if let added { places.begin(in: added, with: shell) }
             added = nil
         } content: {
             if let send = model.board.sending {

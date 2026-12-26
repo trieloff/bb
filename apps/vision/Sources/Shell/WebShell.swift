@@ -41,6 +41,9 @@ final class WebShell: NSObject {
     var isFoldedAcross = false
     /// Whether the person wants bb's own page for a new thread.
     var usesPageToBegin = false
+    /// The project to begin a thread for, until the app's page for that has it. bb
+    /// has no address for one.
+    var projectToBegin: String?
     /// What the page asks in a dialog.
     let dialogs = PageDialogs()
     let notices = PageNotices()
@@ -270,11 +273,6 @@ final class WebShell: NSObject {
 
     /// Whether the app has a page of its own for a new thread here.
     var beginsThread: Bool { isAtNewThread && !usesPageToBegin }
-
-    /// The project the page's address names for a new thread.
-    var projectToBegin: String? {
-        isAtNewThread ? path.split(separator: "/").dropFirst().first.map(String.init) : nil
-    }
 
     /// What's being written where the page is.
     var composer: Composer { composer(at: thread.map(MessageBox.Place.thread) ?? .newThread) }

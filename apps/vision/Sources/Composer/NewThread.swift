@@ -46,7 +46,7 @@ struct NewThreadScreen: View {
             .modifier(SuggestionPlace(shell: shell, place: .newThread))
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
-        .task(id: shell.projectToBegin) { await composer.start?.open(shell.projectToBegin) }
+        .task(id: shell.projectToBegin) { await open() }
         .sheet(isPresented: $isChoosingBranch) {
             if let start = composer.start { BranchPicker(start: start) }
         }
@@ -57,6 +57,18 @@ struct NewThreadScreen: View {
             } onAdd: { project in
                 await composer.start?.open(project, isNew: true)
             }
+        }
+    }
+
+    private func open() async {
+        guard let start = composer.start, let project = shell.projectToBegin else {
+            await composer.start?.open(nil)
+            return
+        }
+        await start.open(project)
+        // From here on it's for the person to choose.
+        if !start.hasFailed, !Task.isCancelled, shell.projectToBegin == project {
+            shell.projectToBegin = nil
         }
     }
 
@@ -76,7 +88,7 @@ struct NewThreadScreen: View {
         ContentUnavailableView {
             Label("Couldn’t reach bb", systemImage: "wifi.exclamationmark")
         } actions: {
-            Button("Try again") { Task { await start.open(shell.projectToBegin) } }
+            Button("Try again") { Task { await open() } }
         }
     }
 

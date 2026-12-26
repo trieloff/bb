@@ -140,6 +140,7 @@ private struct FolderPage: View {
             }
             // All of the person's files are no project.
             if path != nil {
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add") {
                         guard let folder else { return }
