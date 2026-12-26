@@ -239,7 +239,7 @@ struct WholeCommand: View {
             if whole > shown + 1 {
                 Button(action: show) {
                     Label("Show all", systemImage: "text.alignleft")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.bold())
                         .foregroundStyle(Shade.link)
                         .padding(.horizontal, margin - 10)
                         .frame(maxWidth: .infinity, minHeight: InboxSize.target, alignment: .leading)
@@ -262,7 +262,7 @@ struct WholeCommand: View {
     /// As the card has it, only to measure.
     private func text(_ lines: Int?) -> some View {
         Text(command)
-            .font(.callout.monospaced())
+            .font(.subheadline.monospaced())
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, margin)
@@ -281,7 +281,7 @@ struct CommandSheet: View {
         NavigationStack {
             ScrollView {
                 Text(entry.detail ?? "")
-                    .font(.callout.monospaced())
+                    .font(.subheadline.monospaced())
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(20)
@@ -365,7 +365,7 @@ private struct MoreFrom: View {
                                 .frame(width: 22)
                                 .accessibilityLabel(entry.kind.spoken)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(entry.text).fontWeight(.semibold).lineLimit(2)
+                                Text(entry.text).bold().lineLimit(2)
                                 if let more = more(entry) {
                                     Text(more).foregroundStyle(Shade.softWords).lineLimit(1)
                                 }
@@ -483,7 +483,7 @@ private struct AtWork: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(name).fontWeight(.semibold).foregroundStyle(Shade.words)
+                    Text(name).bold().foregroundStyle(Shade.words)
                     if let headline {
                         Text(headline).foregroundStyle(Shade.softWords).lineLimit(2)
                             .multilineTextAlignment(.leading)

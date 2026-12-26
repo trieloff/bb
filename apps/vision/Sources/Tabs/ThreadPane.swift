@@ -155,7 +155,7 @@ struct ThreadTitle: View {
                     }
                 }
                 Image(systemName: "chevron.down")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.bold())
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }

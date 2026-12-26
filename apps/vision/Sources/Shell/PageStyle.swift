@@ -80,8 +80,12 @@ struct PageStyle: Equatable, Sendable {
 
     /// Puts the page on the same ground as the app's own lists, whatever theme is
     /// chosen in bb: `Shade.ground` and `.paper`. bb mixes its other surfaces and
-    /// lines from the first two.
+    /// lines from the first two. Its words are in the device's own letters.
     private static let neutral = """
+        :root, .light, .dark {
+          --font-sans: -apple-system, system-ui, sans-serif !important;
+          --font-mono: ui-monospace, Menlo, monospace !important;
+        }
         :root, .light {
           --canvas: #f2f2f7 !important;
           --ink: #1c1c1e !important;

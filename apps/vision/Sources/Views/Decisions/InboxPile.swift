@@ -129,7 +129,7 @@ struct FirstToken: View {
                     Text("\(name) first").lineLimit(1)
                     Image(systemName: "xmark").font(.footnote.bold())
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .foregroundStyle(Shade.link)
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
@@ -241,7 +241,7 @@ private struct PileRow: View {
                 .frame(width: 22)
                 .accessibilityLabel(stop.kind.spoken)
             VStack(alignment: .leading, spacing: 1) {
-                Text(stop.name).fontWeight(.semibold)
+                Text(stop.name).bold()
                 TimelineView(.everyMinute) { time in
                     Text(line(at: time.date))
                         .font(.subheadline)
@@ -269,7 +269,7 @@ private struct OthersRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text(paces.count == 1 ? "1 other" : "\(paces.count) others").fontWeight(.semibold)
+                Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
                 Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Shade.softWords)

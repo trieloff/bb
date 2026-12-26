@@ -11,6 +11,8 @@ struct RunningRow: View {
     /// Whether a call ended only just now. The next one often follows at once.
     @State private var hasJustRun = false
 
+    private static let height = 28.0
+
     var body: some View {
         let outline = conversation.work.part(.todos).first?.progress
             .map { "To-do \($0.done) of \($0.total)" }
@@ -34,7 +36,7 @@ struct RunningRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, run == nil ? 14 : 4)
+            .padding(.top, conversation.entries.last?.row.gap(before: (Self.height - 20) / 2) ?? 0)
             .task(id: runsCall) {
                 if !runsCall, (try? await Task.sleep(for: .seconds(1))) == nil { return }
                 hasJustRun = runsCall
@@ -59,7 +61,7 @@ struct RunningRow: View {
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            .frame(minHeight: 28)
+            .frame(minHeight: Self.height)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -77,7 +79,7 @@ struct RunningRow: View {
         Button { showsWork = true } label: {
             HStack(spacing: 5) {
                 Text(outline).multilineTextAlignment(.leading)
-                Image(systemName: "chevron.forward").font(.caption2.weight(.semibold))
+                Image(systemName: "chevron.forward").font(.caption.bold())
                     .accessibilityHidden(true)
             }
             .font(.subheadline)

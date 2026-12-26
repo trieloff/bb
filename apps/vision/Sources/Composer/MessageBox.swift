@@ -244,7 +244,7 @@ private struct QuoteRow: View {
                 composer.remove(quote)
             } label: {
                 Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
+                    .font(.footnote.bold())
                     .foregroundStyle(Shade.softWords)
                     .frame(width: BoxSize.target, height: BoxSize.target)
                     .contentShape(.rect)

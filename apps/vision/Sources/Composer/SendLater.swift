@@ -103,7 +103,7 @@ private struct SendLaterSheet: View {
                         .monospacedDigit()
                         .foregroundStyle(Shade.softWords)
                     Image(systemName: "checkmark")
-                        .fontWeight(.semibold)
+                        .bold()
                         .foregroundStyle(Shade.link)
                         .opacity(chosen == time.kind ? 1 : 0)
                         .accessibilityHidden(true)

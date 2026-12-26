@@ -220,7 +220,7 @@ struct ThreadStrip: View {
         StripLine(symbol: entry.kind.symbol, shade: entry.kind.shade, spoken: entry.kind.spoken) {
             show(entry)
         } words: {
-            Text(entry.short ?? entry.text).fontWeight(.semibold)
+            Text(entry.short ?? entry.text).bold()
             HStack(spacing: 4) {
                 if let failure = board.desk.failure, failure.entryID == entry.id {
                     Text(failure.reason)
@@ -229,7 +229,7 @@ struct ThreadStrip: View {
                         Text(count > 1 ? "\(count) open" : entry.standing(at: time.date))
                     }
                 }
-                Image(systemName: focus.unfolds ? "chevron.up" : "chevron.forward").font(.caption2.bold())
+                Image(systemName: focus.unfolds ? "chevron.up" : "chevron.forward").font(.caption.bold())
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -286,7 +286,7 @@ struct ThreadStrip: View {
 
     private func undo(_ undoable: AttentionDesk.Undoable) -> some View {
         StripLine(symbol: AttentionSymbol.calm, shade: .going, spoken: "Done") {
-            Text(undoable.text).fontWeight(.semibold)
+            Text(undoable.text).bold()
         } button: {
             Button { Task { await board.desk.undo() } } label: {
                 Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.titleAndIcon)
@@ -302,7 +302,7 @@ struct ThreadStrip: View {
         return StripLine(symbol: kind.symbol, shade: kind.shade, spoken: kind.spoken) {
             showCard()
         } words: {
-            Text(card.summary).fontWeight(.semibold)
+            Text(card.summary).bold()
             Text(card.outline).font(.subheadline).foregroundStyle(Shade.softWords)
         } button: {
             EmptyView()
@@ -322,7 +322,7 @@ struct ThreadStrip: View {
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
         StripLine(symbol: "moon.zzz.fill", spoken: "") {
-            Text("Snoozed until \(until.wakeTime(from: .now))").fontWeight(.semibold)
+            Text("Snoozed until \(until.wakeTime(from: .now))").bold()
         } button: {
             Button("Wake") { Task { await board.perform(.wake, on: thread) } }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
@@ -332,7 +332,7 @@ struct ThreadStrip: View {
 
     private var cutOff: some View {
         StripLine(symbol: "wifi.exclamationmark", spoken: "") {
-            Text("Connection lost").fontWeight(.semibold)
+            Text("Connection lost").bold()
         } button: {
             Button("Try again") { shell.conversation.current?.reconnect() }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))

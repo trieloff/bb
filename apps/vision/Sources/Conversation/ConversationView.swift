@@ -346,7 +346,7 @@ struct EndButton: View {
         Button(action: action) {
             Label("Go to the latest message", systemImage: "arrow.down")
                 .labelStyle(.iconOnly)
-                .font(.body.weight(.semibold))
+                .font(.body.bold())
                 .frame(width: Self.side, height: Self.side)
         }
         .buttonStyle(.plain)

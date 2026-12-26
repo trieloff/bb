@@ -181,7 +181,7 @@ struct PaceLine: View {
             if stands, saysTime, let time = pace.stillFor {
                 HStack(spacing: 5) {
                     dots
-                    Text(time).fontWeight(.bold).monospacedDigit().fixedSize()
+                    Text(time).bold().monospacedDigit().fixedSize()
                     dots
                 }
                 .foregroundStyle(signShade)

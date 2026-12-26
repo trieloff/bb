@@ -33,8 +33,8 @@ struct LetterRow: View {
                 }
                 .padding(.bottom, 12)
             }
-            .environment(\.threadColumn, column.enclosed(by: 32))
-            .padding(.horizontal, 16)
+            .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
+            .padding(.horizontal, GalleryCard.margin)
             .background(Shade.paper, in: GalleryCard.shape)
             .contentShape(.contextMenuPreview, GalleryCard.shape)
             .contextMenu { LetterMenuItems(letter: letter) }
@@ -42,7 +42,6 @@ struct LetterRow: View {
             .accessibilityIdentifier("letter")
             LinkStrip(text: letter.text)
         }
-        .padding(.vertical, 4)
     }
 }
 
@@ -72,14 +71,14 @@ private struct LetterHead: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text(letter.title(from: thread)).fontWeight(.semibold)
+            Text(letter.title(from: thread)).bold()
             if let did = letter.from?.did {
                 Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary)).layoutPriority(1)
             }
             Spacer(minLength: 0)
             if isLink {
                 Image(systemName: "chevron.forward")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption.bold())
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
@@ -117,8 +116,8 @@ struct LetterCard: View {
                 .fadesOut()
             }
             .allowsHitTesting(false)
-            .padding(.horizontal, 14)
-            .environment(\.threadColumn, column.enclosed(by: 28))
+            .padding(.horizontal, GalleryCard.margin)
+            .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
             .frame(width: LinkCard.width(scale, in: column), height: LinkCard.height(scale))
             .modifier(PaperCard())
         }

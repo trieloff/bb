@@ -202,7 +202,7 @@ private struct DialogSheet: View {
                     Text(item.title).foregroundStyle(Color.primary)
                     Spacer()
                     if item.isOn == true {
-                        Image(systemName: "checkmark").fontWeight(.semibold)
+                        Image(systemName: "checkmark").bold()
                     }
                 }
                 .contentShape(.rect)
@@ -217,7 +217,7 @@ private struct DialogSheet: View {
                     label(item.title, item.icon).foregroundStyle(Color.primary)
                     Spacer()
                     Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold))
+                        .font(.footnote.bold())
                         .foregroundStyle(.tertiary)
                 }
                 .contentShape(.rect)
@@ -359,7 +359,7 @@ private struct FolderBar: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Text(last.title).fontWeight(.semibold).lineLimit(1)
+                Text(last.title).bold().lineLimit(1)
                 Image(systemName: "chevron.down.circle.fill")
                     .symbolRenderingMode(.hierarchical)
                     .imageScale(.small)
@@ -377,7 +377,7 @@ private struct FolderBar: View {
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: "internaldrive")
-                Text(drive.title).fontWeight(.semibold).lineLimit(1)
+                Text(drive.title).bold().lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
             }
             .padding(.horizontal, 6)
@@ -419,7 +419,7 @@ private struct MenuRow: View {
                 Spacer()
                 if let value = item.value { Text(value).foregroundStyle(.secondary) }
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote.weight(.semibold))
+                    .font(.footnote.bold())
                     .foregroundStyle(.secondary)
                     .background { anchor }
             }

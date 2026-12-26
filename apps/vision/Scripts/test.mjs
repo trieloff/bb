@@ -38,8 +38,27 @@ before Xcode may take control of a process; an approval lasts 10 hours. Run a te
 from Xcode to be asked for it, or turn developer mode on for good:
   sudo DevToolsSecurity -enable`;
 
-const IOS = { sdk: "iphonesimulator", name: "iOS Simulator" };
-const VISIONOS = { sdk: "xrsimulator", name: "visionOS Simulator" };
+const APP_TESTS = {
+  scheme: "BBVision",
+  unitTests: "BBVisionTests",
+  screenTests: "BBVisionUITests",
+};
+const WATCH_TESTS = {
+  scheme: "BBVisionWatch",
+  unitTests: "BBVisionWatchTests",
+  screenTests: "BBVisionWatchUITests",
+};
+const IOS = { sdk: "iphonesimulator", name: "iOS Simulator", ...APP_TESTS };
+const VISIONOS = {
+  sdk: "xrsimulator",
+  name: "visionOS Simulator",
+  ...APP_TESTS,
+};
+const WATCHOS = {
+  sdk: "watchsimulator",
+  name: "watchOS Simulator",
+  ...WATCH_TESTS,
+};
 const SIMULATORS = {
   phone: { model: "iPhone 18 Pro", platform: IOS },
   duo: {
@@ -110,16 +129,24 @@ const SIMULATORS = {
     ],
   },
   vision: { model: "Apple Vision Pro", platform: VISIONOS },
+  watch: { model: "Apple Watch SE 3 (40mm)", platform: WATCHOS },
+  ultra: {
+    model: "Apple Watch Ultra 4 (49mm)",
+    platform: WATCHOS,
+    differs: ["SmokeTests/testShowsEachKindOfCard"],
+  },
 };
 
 const USAGE = `usage: node Scripts/test.mjs [options] [${Object.keys(SIMULATORS).join("|")} …]
 
 Runs the unit and UI tests, on one simulator after the other. Waits its turn while
 another checkout builds or has a simulator running. The iPhone Duo and the iPad run
-only the UI tests of what differs on them.
+only the UI tests of what differs on them. watch and ultra are the smallest and the
+largest Apple Watch, with an app and tests of their own.
 
   --all                  every test on every simulator
-  --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread
+  --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
+                         of the watch app's only if you name watch or ultra
   --no-build             the products of the last build
   --animated             with the system's animations at their own speed
   --clean                deletes this checkout's builds
@@ -138,7 +165,10 @@ const { values: options, positionals } = parseArgs({
   },
 });
 
-const chosen = positionals.length > 0 ? positionals : Object.keys(SIMULATORS);
+const usual = Object.keys(SIMULATORS).filter(
+  (name) => options.only.length === 0 || SIMULATORS[name].platform !== WATCHOS,
+);
+const chosen = positionals.length > 0 ? positionals : usual;
 const unknown = chosen.filter((name) => !(name in SIMULATORS));
 if (options.help || unknown.length > 0) {
   console.log(USAGE);
@@ -371,7 +401,7 @@ function buildFor(platform) {
       "-project",
       "BBVision.xcodeproj",
       "-scheme",
-      "BBVision",
+      platform.scheme,
       "-configuration",
       "Debug",
       "-destination",
@@ -396,7 +426,7 @@ async function testRunOf(platform) {
   if (!latest) throw new Error("There's nothing built yet.");
   await need("/usr/bin/plutil", [
     "-replace",
-    "BBVisionTests.InProcessParallelizationEnabled",
+    `${platform.unitTests}.InProcessParallelizationEnabled`,
     "-bool",
     "YES",
     latest,
@@ -446,9 +476,9 @@ async function startServers() {
   return port;
 }
 
-function bundleOf(only) {
+function bundleOf(only, { unitTests, screenTests }) {
   const isScreenTest = only.startsWith("SmokeTests");
-  return `${isScreenTest ? "BBVisionUITests" : "BBVisionTests"}/${only}`;
+  return `${isScreenTest ? screenTests : unitTests}/${only}`;
 }
 
 function testsFor({ differs = [] }) {
@@ -555,7 +585,7 @@ async function test(name, port) {
           "-maximum-test-execution-time-allowance",
           String(TEST_LIMIT / SECOND),
           ...testsFor(SIMULATORS[name]).map(
-            (only) => `-only-testing:${bundleOf(only)}`,
+            (only) => `-only-testing:${bundleOf(only, platform)}`,
           ),
           "test-without-building",
         ],
@@ -612,7 +642,7 @@ function summarize(outcome) {
   const count = (result) =>
     cases.filter((test) => test.result === result).length;
   const onScreen = cases
-    .filter((test) => test.bundle === "BBVisionUITests")
+    .filter((test) => /UITests$/u.test(test.bundle))
     .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
   const isWhole = hasFinished && cases.length > 0;

@@ -9,7 +9,7 @@ struct ListHeading<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(.title3.weight(.semibold)).foregroundStyle(Shade.words)
+            Text(title).font(.title3.bold()).foregroundStyle(Shade.words)
             if count > 0 {
                 Text(count, format: .number)
                     .font(.subheadline)
@@ -17,7 +17,7 @@ struct ListHeading<Trailing: View>: View {
                     .foregroundStyle(Shade.softWords)
             }
             Spacer(minLength: 8)
-            trailing.font(.subheadline.weight(.medium)).foregroundStyle(Shade.link)
+            trailing.font(.subheadline).foregroundStyle(Shade.link)
         }
         .textCase(nil)
         .accessibilityElement(children: .contain)

@@ -15,6 +15,41 @@ who of them has the window's one web page. `ThreadScreen` there is a thread: the
 app's own messages and message box, with the page behind them, unseen. It comes to
 the front only for what the app has nothing of its own for, such as a plugin's form.
 
+## Plugins
+
+The app works with any bb server. These plugins aren't part of bb. Install those you
+want on the server, and the app finds them by itself:
+
+| Plugin                                                   | In the app                                                                                                                          | Without it                                                                                        |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, Coordinators, snooze and settle, search in all pull requests and issues, the towers on Apple Vision Pro | The Inbox has the threads that ask or failed, Coordinators is empty, a tower stands for a project |
+| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                 | No Talk button                                                                                    |
+| [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                     | Links are only in the text                                                                        |
+| Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                        | No terminal                                                                                       |
+
+```sh
+bb plugin install git:github.com/ai-ecoverse/bb-decisions
+bb plugin install git:github.com/ai-ecoverse/bb-audio
+bb plugin install git:github.com/ai-ecoverse/bb-unfurl
+```
+
+Audio and Unfurl need bb 0.52, Decisions 0.51. Take Decisions and Audio from their
+main branch, as above; a released version may lack what the app asks for.
+
+These come with bb. Turn one off, and what it does is missing in the app too:
+
+| Plugin                 | In the app                              |
+| ---------------------- | --------------------------------------- |
+| `bb--git`              | A thread's changes                      |
+| `bb--github-pr-status` | Pull requests in lists and details      |
+| `inline-vis`           | Pages in messages                       |
+| `side-chat`            | Side chats                              |
+| `secrets`              | The form for keys and passwords         |
+| `automations`          | When a thread's automation runs next    |
+| `push-notifications`   | How loud a thread is                    |
+| `ask-user-question`    | Questions an agent asks                 |
+| `connect`              | Pairing, and reaching bb from elsewhere |
+
 ## What's native everywhere
 
 - **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
@@ -47,7 +82,7 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   jobs, the next run of an automation, and changed lines, as many as there's room
   for. "Read all" asks first above ten and can be taken back. A thread is read once
   you open it, but its row stays until you leave the list, so nothing moves when you
-  come back. Unread coordinators are in their own tab only, in bold. The pictures
+  come back. Unread coordinators are in their own tab only. The pictures
   stay on the device, small, and never come from another server than bb's.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
@@ -89,9 +124,7 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   there. Several that came one after the other are a strip, each in front of the
   pages it leads to. Touch one to read all of it.
 - **New since**: a thread with something new opens where you left off, under a
-  line with the time. A coordinator's status line is below it; in other threads
-  the model on your device, if there is one, picks the sentence that matters most
-  from long news. No text leaves the device for that.
+  line with the time.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
   in the message or as a file, runs right there at its own height, and large in a
   sheet. As in the web app it is kept apart: it gets neither cookies nor a way to
@@ -155,7 +188,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   its own styles, scripts and pictures, and pictures and PDFs in the system's viewer.
   The three dots open a terminal, a side chat, the thread's files and what plugins
   have. The terminal is the thread's own session in
-  [Rex](https://www.superlogical.com/rex), if you have that app and bb has its plugin.
+  [Rex](https://www.superlogical.com/rex), if you have that app and bb has its
+  [plugin](#plugins).
   What's open has a button in the place of the dots that gives it all of the window.
   The title of a tab leads to the others, closes it, and shows Markdown and HTML the
   way they're written; hold one in the details to put them in order.
@@ -183,8 +217,7 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   opens as a list of the app's: permission modes, projects, environments, and
   the model with its reasoning and speed.
 
-With the [bb-decisions](https://github.com/ai-ecoverse/bb-decisions) plugin on
-the server:
+With the [Decisions](#plugins) plugin on the server:
 
 - **Shelves**: the list in Search has the plugin's sections: Pinned, with open questions
   on top, Coordinators, Next Action, Waiting, Snoozed and, for a day, Settled.
@@ -197,9 +230,10 @@ the server:
 - **Coordinators**: all their lines on top, from one edge to the other: yellow where
   things took eight hours or more to close, red from a day on, and stronger for
   those that were slow lately. Then each with what it waits for, its
-  status line, its project's pull requests and issues in GitHub's colours, and a
-  line of its own: how long issues or threads took to close, over 14 days. It's
-  red where that's a day or more. They come hardest first: what waits, in the
+  project's pull requests and issues in GitHub's colours, two lines of what it says
+  itself, and a line of its own: how long issues or threads took to close, over 14
+  days. It's red where that's a day or more. All rows are as tall, and one with news
+  has the dot. They come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one.
@@ -310,7 +344,8 @@ folded across at that height.
 
 Three things show what waits without the app: a Home Screen widget and a Live
 Activity (`Widgets`, the target `BBVisionWidgets`), and an Apple Watch app (`Watch`,
-the target `BBVisionWatch`). They have two folders of the app's code in common:
+the target `BBVisionWatch`) with a widget of its own (`Watch/Widgets`, the target
+`BBVisionWatchWidgets`). They have two folders of the app's code in common:
 `Sources/Attention`, the queue with its order, words and cards, and `Sources/Shared`,
 the way to the server. Neither knows the rest of the app.
 
@@ -318,6 +353,12 @@ The app leaves the server it's at in the app group `group.<bundle identifier>`, 
 pairing's credential in the keychain under the same group. `ServerLink` signs in with
 them and asks bb-decisions for the queue. In the Simulator that works as it is. A
 package for a device needs an identifier of its own for each target, and the group.
+
+The watch asks the server itself, also without the iPhone near. It has the iPhone's
+pairing: `WatchHandover` on the iPhone tells the watch by a mark that the server or the
+pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain and an app
+group of its own. Unpair the iPhone and the watch is out as well. While its app is open
+it asks for the queue every ten seconds, and its widget every half hour.
 
 ### The widget
 
@@ -429,8 +470,8 @@ node Scripts/test.mjs
 ```
 
 builds the app, runs the unit tests (`Tests/`) and the UI tests (`UITests/`) on an
-iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch and an Apple Vision Pro, one after
-the other, and prints for each what passed, what failed and how long it took. It
+iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch, an Apple Vision Pro and two sizes
+of Apple Watch, one after the other, and prints for each what passed, what failed and how long it took. It
 makes simulators of its own the first time and only ever has one of them running.
 
 All checkouts on a Mac share these simulators and take turns: one build at a time,
@@ -461,10 +502,13 @@ keyboard, windows and the fold. They're listed as `differs` in `Scripts/test.mjs
 test there if what it checks looks or works differently on one of them, and run `--all`
 before a release or after a change to the layout.
 
-- Name some of `phone`, `duo`, `pad` and `vision` to run only those.
+The watch app has tests of its own, in `Watch/Tests` and `Watch/UITests`. They all run on
+the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
+
+- Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra` to run only those.
 - `--all` runs every test on every simulator.
 - `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
-  named. `--no-build` uses the last build again.
+  named; without a name, on all but the watches. `--no-build` uses the last build again.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's builds. The logs and results are in `build/test`
   until then.
@@ -504,10 +548,10 @@ has no keychain, so it can't pair.
 
 ## TestFlight
 
-1. In the Apple Developer portal, register an App ID of your own, and two more that
-   end in `.widgets` and `.watch`. Register the app group `group.<App ID>` and turn
-   App Groups on for the app and the widgets, with that group. Make an App Store
-   profile for each of the three and install them.
+1. In the Apple Developer portal, register an App ID of your own, and three more that
+   end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
+   `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
+   Store profile for each and install them.
 2. In App Store Connect, create the app with that bundle ID, and iOS and
    visionOS as its platforms.
 3. Write `Config/Local.xcconfig`, which git ignores:
@@ -518,6 +562,7 @@ has no keychain, so it can't pair.
    BB_VISION_PROFILE = bb Vision App Store
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
+   BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    ```
 
 4. Upload with an App Store Connect API key, once for each platform:

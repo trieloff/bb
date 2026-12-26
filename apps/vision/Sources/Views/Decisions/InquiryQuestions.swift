@@ -21,7 +21,7 @@ struct InquiryQuestions: View {
             ForEach(questions) { question in
                 VStack(alignment: .leading, spacing: 10) {
                     Text(question.prompt)
-                        .font(.subheadline.weight(.semibold))
+                        .font(.subheadline.bold())
                         .fixedSize(horizontal: false, vertical: true)
                     FlowLayout {
                         ForEach(question.options) { option in
@@ -41,7 +41,7 @@ struct InquiryQuestions: View {
             }
             if !isSimple {
                 Button("Send answers", systemImage: "arrow.up") { submit() }
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline)
                     .buttonStyle(.borderedProminent)
                     .disabled(!questions.areAnswered(by: answers))
             }

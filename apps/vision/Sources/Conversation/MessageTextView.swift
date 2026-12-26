@@ -5,12 +5,15 @@ struct MessageTextView: View {
     let text: MessageText
     var isSmall = false
     var isQuiet = false
+    /// Whether it's only as wide as its words.
+    var isBubble = false
 
     var body: some View {
         MessageBlocks(blocks: text.blocks)
             .font(isSmall || isQuiet ? .subheadline : .body)
+            .environment(\.codeFont, isSmall || isQuiet ? .footnote.monospaced() : .subheadline.monospaced())
             .foregroundStyle(isQuiet ? .secondary : .primary)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: isBubble ? nil : .infinity, alignment: .leading)
     }
 }
 
@@ -24,10 +27,10 @@ struct MarkdownDocument: View {
     var body: some View {
         ScrollViewReader { scroll in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(text.blocks.enumerated()), id: \.offset) { index, block in
                         MessageBlock(block: block)
-                            .padding(.top, index > 0 && block.isHeading ? 8 : 0)
+                            .padding(.top, index > 0 ? block.gap(after: text.blocks[index - 1]) : 0)
                     }
                 }
                 .padding(.leading, column.lead)
@@ -48,20 +51,25 @@ struct MarkdownDocument: View {
 
 private struct MessageBlocks: View {
     let blocks: [MessageText.Block]
-    var spacing = 12.0
+    var spacing = Rhythm.part
 
     var body: some View {
-        VStack(alignment: .leading, spacing: spacing) {
+        VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 MessageBlock(block: block)
-                    .padding(.top, index > 0 && block.isHeading ? 8 : 0)
+                    .padding(.top, index > 0 ? block.gap(after: blocks[index - 1], spacing) : 0)
             }
         }
     }
 }
 
 extension MessageText.Block {
-    fileprivate var isHeading: Bool { if case .heading = self { true } else { false } }
+    /// A heading is close to what it's about.
+    fileprivate func gap(after previous: Self, _ spacing: Double = Rhythm.part) -> Double {
+        isHeading ? Rhythm.turn : previous.isHeading ? 6 : spacing
+    }
+
+    private var isHeading: Bool { if case .heading = self { true } else { false } }
 }
 
 private struct MessageBlock: View {
@@ -74,6 +82,7 @@ private struct MessageBlock: View {
         case .heading(let level, let text):
             InlineText(text: text)
                 .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
+                .environment(\.codeFont, nil)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let code):
             CodeBlock(language: language, code: code)
@@ -101,9 +110,16 @@ private struct MessageBlock: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Of the code within a line. Its letters look larger than others of their size,
+    /// so it's a step smaller than the text around it. Nil for the same size.
+    @Entry fileprivate var codeFont: Font? = .subheadline.monospaced()
+}
+
 /// Text with links, code and the names of threads in it.
 private struct InlineText: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.codeFont) private var codeFont
     @Environment(\.colorScheme) private var colorScheme
     let text: AttributedString
 
@@ -123,7 +139,8 @@ private struct InlineText: View {
                 var named = AttributedString(name)
                 if case .thread = link { named.link = url }
                 text.replaceSubrange(run.range, with: named)
-            } else if run.inlinePresentationIntent?.contains(.code) == true {
+            } else if let intent = run.inlinePresentationIntent, intent.contains(.code) {
+                text[run.range].font = intent.contains(.stronglyEmphasized) ? codeFont?.bold() : codeFont
                 text[run.range].backgroundColor = .primary.opacity(colorScheme == .dark ? 0.12 : 0.07)
             }
         }
@@ -152,7 +169,6 @@ private struct MessageList: View {
                         .frame(minWidth: indent - 6, alignment: .trailing)
                     MessageBlocks(blocks: item.blocks, spacing: 6)
                         .environment(\.threadColumn, column.inset(by: indent))
-                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -190,7 +206,7 @@ private struct MessageTable: View {
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
                         InlineText(text: cell)
-                            .fontWeight(index == 0 && table.hasHeader ? .semibold : nil)
+                            .bold(index == 0 && table.hasHeader)
                             .frame(maxWidth: isWhole ? nil : 320, alignment: .leading)
                             .fixedSize(horizontal: isWhole, vertical: true)
                             .gridColumnAlignment(alignment(column))
@@ -199,6 +215,7 @@ private struct MessageTable: View {
             }
         }
         .font(.subheadline)
+        .environment(\.codeFont, .footnote.monospaced())
         .padding(.vertical, 4)
     }
 
@@ -228,15 +245,15 @@ struct CodeBlock: View {
     var body: some View {
         ScrollView(.horizontal) {
             Text(drawn)
-                .font(.callout.monospaced())
+                .font(.subheadline.monospaced())
                 .textSelection(.enabled)
                 .fixedSize()
-                .padding(14)
+                .padding(GalleryCard.margin)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .padding(.trailing, 40)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 14))
+        .background(.fill.quaternary, in: GalleryCard.shape)
         .overlay(alignment: .topTrailing) { CopyButton(text: code).padding(4) }
         .accessibilityLabel(language.map { "\($0) code" } ?? "Code")
         .task(id: code) {

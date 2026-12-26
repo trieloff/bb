@@ -55,7 +55,7 @@ private struct ChangedFileRow: View {
                 .foregroundStyle(Shade.softWords)
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 1) {
-                Text(file.name).fontWeight(.medium).strikethrough(file.kind == .deleted)
+                Text(file.name).strikethrough(file.kind == .deleted)
                 if let folder = file.folder {
                     Text(folder).font(.subheadline).foregroundStyle(Shade.softWords)
                         .truncationMode(.head)
@@ -80,7 +80,7 @@ struct ChangeTally: View {
             if additions > 0 { Text("+\(additions)").foregroundStyle(Shade.pullOpen) }
             if deletions > 0 { Text("−\(deletions)").foregroundStyle(Shade.alarming) }
         }
-        .font(.subheadline.weight(.semibold))
+        .font(.subheadline.bold())
         .monospacedDigit()
         .fixedSize()
         .accessibilityElement(children: .ignore)
