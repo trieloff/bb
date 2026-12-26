@@ -81,13 +81,16 @@ actor ServerLink {
 
     // MARK: - Requests
 
-    func send(_ method: String, _ path: String, _ body: Data? = nil) async throws -> Data {
+    func send(
+        _ method: String, _ path: String, _ body: Data? = nil, type: String = "application/json",
+        patience: TimeInterval = 15
+    ) async throws -> Data {
         var request = URLRequest(url: profile.serverURL.appending(path: "api/v1/\(path)"))
         request.httpMethod = method
         request.httpBody = body
         request.httpShouldHandleCookies = false
-        request.timeoutInterval = 15
-        if body != nil { request.setValue("application/json", forHTTPHeaderField: "content-type") }
+        request.timeoutInterval = patience
+        if body != nil { request.setValue(type, forHTTPHeaderField: "content-type") }
         if profile.mode == .connect {
             let cookie = try await signIn()
             request.setValue("\(cookie.name)=\(cookie.value)", forHTTPHeaderField: "cookie")
