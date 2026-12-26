@@ -186,7 +186,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testAnswersByVoice() throws {
-        try begin(having: "long", undoTime: 2)
+        try begin(having: "long", undoTime: 5)
         reach(button("say"), "Nothing can be said")
         button("say").tap()
         expect(app.staticTexts["To Willow"], "It doesn't say whom it's for")
