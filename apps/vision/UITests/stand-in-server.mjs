@@ -27,6 +27,7 @@ import {
 } from "./stand-in-decisions.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
+import { holdLine, isLine, restoreLine } from "./stand-in-line.mjs";
 import {
   answerOf,
   hasPlugin,
@@ -301,6 +302,7 @@ function controlOf(request, response) {
       const { pending, leftOut, crowded, waiting, talks, ...order } =
         JSON.parse(await read(request));
       restoreAll();
+      restoreLine();
       patience = 0;
       setTalk(talks);
       setWaiting(waiting ?? undefined);
@@ -653,6 +655,10 @@ const server = http.createServer(async (request, response) => {
 process.on("unhandledRejection", (error) => console.error(error));
 
 server.on("upgrade", (request, socket, head) => {
+  if (isLine(request)) {
+    holdLine(request, socket, head, hear);
+    return;
+  }
   const upstream = net.connect(upstreamPort, "127.0.0.1", () => {
     const headers = { ...request.headers, ...DEMO };
     const lines = Object.entries(headers).map(

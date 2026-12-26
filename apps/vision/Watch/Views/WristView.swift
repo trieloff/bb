@@ -22,6 +22,7 @@ struct WristView: View {
                             switch place {
                             case .mates: MatesPage()
                             case .mate(let id): MatePage(id: id)
+                            case .line: LinePage()
                             }
                         }
                 }

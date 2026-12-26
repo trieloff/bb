@@ -19,6 +19,8 @@ final class WristDesk {
     enum Place: Hashable {
         case mates
         case mate(String)
+        /// Only tried out, see `Trial`.
+        case line
     }
 
     /// One of those who look after a project.

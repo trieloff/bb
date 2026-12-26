@@ -5,6 +5,7 @@ import SwiftUI
 struct FlockPage: View {
     @Environment(WristDesk.self) private var desk
     let paces: [Pace]
+    @State private var offersTrial = false
 
     var body: some View {
         let isCalm = desk.stops.isEmpty
@@ -41,9 +42,17 @@ struct FlockPage: View {
                     .wristButton()
                     .accessibilityIdentifier("coordinators")
                 }
+                if offersTrial {
+                    NavigationLink(value: WristDesk.Place.line) {
+                        WristLabel(title: "Open line", symbol: "waveform")
+                    }
+                    .wristButton()
+                    .accessibilityIdentifier("open-line")
+                }
             }
             .belowWristTitle()
         }
+        .task { offersTrial = await Trial.isOffered() }
     }
 }
 

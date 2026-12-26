@@ -222,6 +222,27 @@ final class SmokeTests: XCTestCase {
         picture("no-voice")
     }
 
+    func testHoldsALineAndSaysHowItHeld() throws {
+        try begin(having: "calm")
+        reach(button("open-line"), "The trial isn't offered")
+        button("open-line").tap()
+        reach(button("line-Sound"), "It can't be begun")
+        button("line-Sound").tap()
+        expect(app.staticTexts["Harbor asks which teal."], "Nothing is heard")
+        picture("line")
+        expect(app.staticTexts["Broke once"], "It doesn't notice that it broke")
+        expect(app.staticTexts["Open"], "It doesn't come back")
+        reach(button("hang-up"), "It can't be hung up")
+        button("hang-up").tap()
+        expect(
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS 'Wrist never down'")).firstMatch,
+            "It doesn't say how it held")
+        picture("line-result")
+        let log = try heard()
+        XCTAssertTrue(log.contains("\"line\":\"stop\",\"sound\":true"), log)
+    }
+
     func testLeavesUnsaidWhatIsCancelled() throws {
         try begin(having: "long")
         reach(button("say"), "Nothing can be said")
