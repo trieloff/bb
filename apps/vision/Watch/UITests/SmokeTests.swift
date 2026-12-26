@@ -105,10 +105,18 @@ final class SmokeTests: XCTestCase {
         app.buttons.matching(identifier: identifier).firstMatch
     }
 
-    /// Down to what's below the edge.
+    private func isInView(_ element: XCUIElement) -> Bool { element.exists && element.isHittable }
+
+    /// Down to what's below the edge. It goes by more than half the screen, which is
+    /// what the next card takes, and stops where the finger does.
     private func reach(_ element: XCUIElement, _ message: String) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
-        XCTAssertTrue(element.exists && element.isHittable, "\(message)\n\(app.debugDescription)")
+        for _ in 0..<40 where !isInView(element) {
+            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
+            bottom.press(
+                forDuration: 0.02, thenDragTo: top, withVelocity: 400, thenHoldForDuration: 0.1)
+        }
+        XCTAssertTrue(isInView(element), "\(message)\n\(app.debugDescription)")
     }
 
     // MARK: - Tests
@@ -116,13 +124,12 @@ final class SmokeTests: XCTestCase {
     func testGoesThroughTheCards() throws {
         try begin()
         expect(card("Main fails"), "What's stuck comes first")
-        XCTAssertTrue(card("Main fails").label.contains("1 of 8"))
-        for words in ["When does release", "Which teal"] {
-            for _ in 0..<8 where !card(words).isHittable {
-                XCUIDevice.shared.rotateDigitalCrown(delta: 0.4)
-            }
-            XCTAssertTrue(card(words).isHittable, "The Crown doesn't lead to \(words)")
-        }
+        XCTAssertTrue(card("Main fails").label.contains("1 of 9"))
+        // Past the answers below it, and on.
+        XCUIDevice.shared.rotateDigitalCrown(delta: 2)
+        XCTAssertTrue(until { !isInView(card("Main fails")) }, "The Crown leads nowhere")
+        reach(card("When does release"), "The third card doesn't come")
+        XCTAssertTrue(card("When does release").label.contains("3 of 9"))
     }
 
     func testAnswersAndGoesOn() throws {
@@ -168,7 +175,8 @@ final class SmokeTests: XCTestCase {
         mate.tap()
         expect(button("say"), "Nothing can be said to one")
         button("say").tap()
-        let field = app.textFields.firstMatch
+        let field = app.textViews.matching(NSPredicate(format: "placeholderValue == 'To Harbor'"))
+            .firstMatch
         expect(field, "The system doesn't ask for words")
         picture("writing")
         field.typeText("Good night")
@@ -208,10 +216,7 @@ final class SmokeTests: XCTestCase {
             "Which teal", "When does release", "Lets the shop", "Run this command",
             "Split the editor", "Should the cart", "Publish the new guide", "3 things",
         ].enumerated() {
-            for _ in 0..<30 where !card(words).isHittable {
-                XCUIDevice.shared.rotateDigitalCrown(delta: 0.25)
-            }
-            XCTAssertTrue(card(words).isHittable, "\(words) isn't there\n\(app.debugDescription)")
+            reach(card(words), "\(words) isn't there")
             RunLoop.current.run(until: .now.addingTimeInterval(0.6))
             picture("card-\(number + 2)")
         }

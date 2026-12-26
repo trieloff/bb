@@ -42,10 +42,8 @@ struct FlockPage: View {
                     .accessibilityIdentifier("coordinators")
                 }
             }
+            .belowWristTitle()
         }
-        .wristTitle(
-            "bb", symbol: isCalm ? AttentionSymbol.calm : AttentionSymbol.queue,
-            shade: isCalm ? .going : .softWords, spoken: isCalm ? "All done" : "All")
     }
 }
 
@@ -99,7 +97,9 @@ struct MatePage: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(mate.headline ?? mate.name).wristFont(.title).privacySensitive()
                             if let caption = mate.pace.caption {
+                                // The line says it as well.
                                 Text(caption).wristFont(.small).foregroundStyle(Shade.softWords)
+                                    .accessibilityHidden(mate.pace.hasLine)
                             }
                         }
                     }

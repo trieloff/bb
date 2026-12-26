@@ -10,21 +10,21 @@ struct WristView: View {
 
     var body: some View {
         @Bindable var desk = desk
-        ZStack {
-            NavigationStack(path: $desk.path) {
-                content
-                    .navigationDestination(for: WristDesk.Place.self) { place in
-                        switch place {
-                        case .mates: MatesPage()
-                        case .mate(let id): MatePage(id: id)
+        Group {
+            // Undo stands alone. The desk knows where to go on after it.
+            if let sent = desk.sent {
+                SentView(sent: sent)
+            } else {
+                NavigationStack(path: $desk.path) {
+                    content
+                        .navigationDestination(for: WristDesk.Place.self) { place in
+                            switch place {
+                            case .mates: MatesPage()
+                            case .mate(let id): MatePage(id: id)
+                            }
                         }
-                    }
+                }
             }
-                // Undo stands alone, and what was open is still there after it.
-                .opacity(desk.sent == nil ? 1 : 0)
-                .disabled(desk.sent != nil)
-                .accessibilityHidden(desk.sent != nil)
-            if let sent = desk.sent { SentView(sent: sent) }
         }
         .alert(
             "That didn’t work", isPresented: .init { desk.failure != nil } set: { _ in desk.failure = nil }
@@ -102,6 +102,17 @@ private struct Pages: View {
             FlockPage(paces: paces).tag(WristDesk.Page.flock)
         }
         .tabViewStyle(.verticalPage)
+        .wristTitle(title)
+    }
+
+    private var title: WristTitle {
+        if case .stop(let id) = desk.page, let stop = desk.stops.first(where: { $0.id == id }) {
+            return WristTitle(stop)
+        }
+        let isCalm = desk.stops.isEmpty
+        return WristTitle(
+            name: "bb", symbol: isCalm ? AttentionSymbol.calm : AttentionSymbol.queue,
+            shade: isCalm ? .going : .softWords, spoken: isCalm ? "All done" : "All")
     }
 }
 

@@ -30,8 +30,11 @@ struct SentView: View {
                     .wristButton()
                     .accessibilityIdentifier("undo-answer")
                 }
+                .belowWristTitle()
             }
-            .wristTitle("bb", symbol: AttentionSymbol.calm, shade: .going, spoken: "Sent")
+            .wristTitle(
+                WristTitle(
+                    name: "bb", symbol: AttentionSymbol.calm, shade: .going, spoken: "Sent"))
         }
         .background(.black)
         .onAppear { AccessibilityNotification.Announcement("\(sent.title). Undo?").post() }

@@ -26,14 +26,15 @@ struct StopPage: View {
                             Text(entry.text)
                                 .wristFont(.body)
                                 .lineLimit(3)
+                                .multilineTextAlignment(.leading)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         .wristButton()
                     }
                 }
             }
+            .belowWristTitle()
         }
-        .wristTitle(stop)
     }
 }
 
@@ -51,16 +52,17 @@ private struct CardWords: View {
                     Text(command).font(.system(size: 15, design: .monospaced)).privacySensitive()
                 }
                 TimelineView(.everyMinute) { now in
-                    // In one row if there's room for both.
+                    // In one row if there's room for it.
                     ViewThatFits(in: .horizontal) {
                         HStack {
                             Text(entry.standing(at: now.date))
                             Spacer(minLength: 8)
                             place.map { Text($0) }
                         }
-                        VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .lastTextBaseline) {
                             Text(entry.standing(at: now.date)).lineLimit(2)
-                            place.map { Text($0) }
+                            Spacer(minLength: 8)
+                            place.map { Text($0).fixedSize() }
                         }
                     }
                 }

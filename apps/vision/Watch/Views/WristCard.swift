@@ -66,34 +66,48 @@ struct WristCard<Words: View>: View {
     }
 }
 
-/// The sign and who it is, beside the time.
-struct WristTitle: ViewModifier {
+/// The sign and who it is, beside the time. The system would put a title below the
+/// time, where the card should be.
+struct WristTitle: Equatable {
+    let name: String
     let symbol: String
     let shade: Shade
     let spoken: String
-    let name: String
 
-    func body(content: Content) -> some View {
-        content.navigationTitle {
-            HStack(spacing: 5) {
-                Image(systemName: symbol).foregroundStyle(shade).accessibilityLabel(spoken)
-                Text(name).foregroundStyle(Shade.words)
-            }
-            .lineLimit(1)
-        }
+    /// The system centres what's in the bar below the time, as for a round button. A
+    /// line of text goes up beside the time, and the card follows.
+    static let rise = 9.0
+}
+
+extension WristTitle {
+    init(_ stop: Attention.Stop) {
+        self.init(
+            name: stop.name, symbol: stop.kind.symbol, shade: stop.kind.shade,
+            spoken: stop.kind.spoken)
     }
 }
 
 extension View {
-    func wristTitle(_ stop: Attention.Stop) -> some View {
-        modifier(
-            WristTitle(
-                symbol: stop.kind.symbol, shade: stop.kind.shade, spoken: stop.kind.spoken,
-                name: stop.name))
-    }
+    /// On what scrolls below a `wristTitle`.
+    func belowWristTitle() -> some View { padding(.top, -WristTitle.rise) }
 
-    func wristTitle(_ name: String, symbol: String, shade: Shade, spoken: String) -> some View {
-        modifier(WristTitle(symbol: symbol, shade: shade, spoken: spoken, name: name))
+    func wristTitle(_ title: WristTitle) -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                HStack(spacing: 5) {
+                    Image(systemName: title.symbol).foregroundStyle(title.shade)
+                        .accessibilityLabel(title.spoken)
+                    Text(title.name).foregroundStyle(Shade.words)
+                }
+                .font(.system(size: 16, weight: .semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .offset(y: -WristTitle.rise)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("title")
+            }
+        }
     }
 }
 
