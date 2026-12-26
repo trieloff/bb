@@ -145,7 +145,7 @@ private struct SecretForm: View {
 
     private func entry(for field: ThreadAsk.Secrets.Field) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let description = field.description { Text(description).fontWeight(.semibold) }
+            if let description = field.description { Text(description).bold() }
             Text(field.name).font(.subheadline.monospaced()).foregroundStyle(Shade.softWords)
             SecretField(
                 name: field.name, text: value(field), isShown: showing(field), focus: $focus

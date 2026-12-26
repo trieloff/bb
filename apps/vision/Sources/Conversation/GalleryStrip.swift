@@ -77,6 +77,8 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
 enum GalleryCard {
     static let gap = 10.0
     static let corner = 14.0
+    /// Between its edge and its words.
+    static let margin = 14.0
     static var shape: RoundedRectangle { .init(cornerRadius: corner, style: .continuous) }
 }
 

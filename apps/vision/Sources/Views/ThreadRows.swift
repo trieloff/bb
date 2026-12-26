@@ -116,15 +116,15 @@ struct ThreadRow: View {
     // MARK: - What it's called and when
 
     private var heading: some View {
-        let weight = isWorking || row.isUnread ? Font.Weight.semibold : .regular
+        let stands = isWorking || row.isUnread
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                name.fontWeight(weight).lineLimit(1)
+                name.bold(stands).lineLimit(1)
                 Spacer(minLength: 0)
                 time
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                name.fontWeight(weight).lineLimit(2)
+                name.bold(stands).lineLimit(2)
                 Spacer(minLength: 0)
                 time
             }
@@ -314,7 +314,7 @@ struct FoldLabel: View {
                 .imageScale(.small)
                 .rotationEffect(.degrees(isOpen ? 180 : 0))
         }
-        .font(.subheadline.weight(.medium))
+        .font(.subheadline)
         .foregroundStyle(Shade.link.inRow)
         .fixedSize()
     }

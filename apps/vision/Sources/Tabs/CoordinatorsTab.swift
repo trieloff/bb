@@ -97,7 +97,7 @@ private struct FlockRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 let total = Text(paces.count == 1 ? "1 coordinator" : "\(paces.count) coordinators")
-                    .fontWeight(.semibold).foregroundStyle(Shade.words)
+                    .bold().foregroundStyle(Shade.words)
                 Text("\(total), \(working) at work").foregroundStyle(Shade.softWords)
                 Spacer(minLength: 0)
                 if questions > 0 { questionButton }
@@ -124,7 +124,7 @@ private struct FlockRow: View {
                 Image(systemName: Attention.Entry.Kind.question.symbol)
                 Text(questions, format: .number).monospacedDigit()
             }
-            .fontWeight(.semibold)
+            .bold()
             .foregroundStyle(Shade.asking)
             .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: .trailing)
             .contentShape(.rect)
@@ -146,7 +146,7 @@ private struct OrderMenu: View {
             }
         } label: {
             HStack(spacing: 5) {
-                Text(order.title).font(.title3.weight(.semibold))
+                Text(order.title).font(.title3.bold())
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
             }
             .foregroundStyle(Shade.words)

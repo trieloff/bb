@@ -24,7 +24,7 @@ struct ChoiceRow<Picture: View>: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 7) {
                         Swatch(code: choice.swatch)
-                        Text(choice.title).fontWeight(.semibold)
+                        Text(choice.title).bold()
                     }
                     if let subtitle = choice.subtitle {
                         Text(subtitle)
@@ -90,7 +90,7 @@ struct AttentionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.callout.weight(.semibold))
+            .font(.subheadline.bold())
             .lineLimit(1)
             .foregroundStyle(isMain ? tone.mainWords : tone == .plain ? .link : tone.words)
             .padding(.horizontal, 13)
@@ -125,7 +125,7 @@ struct UndoLabel: View {
             .fixedSize()
             .accessibilityIdentifier("undo-answer")
         }
-        .font(.body.weight(.semibold))
+        .font(.body.bold())
         .foregroundStyle(Shade.words)
         .padding(.leading, 13)
         .padding(.trailing, 5)

@@ -69,7 +69,7 @@ struct SaidLabel: View {
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .font(.subheadline.weight(.semibold))
+            .font(.subheadline.bold())
             .foregroundStyle(Shade.alarming)
             .padding(.leading, 13)
             .accessibilityIdentifier("answer-failure")

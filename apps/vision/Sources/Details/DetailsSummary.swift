@@ -55,7 +55,7 @@ struct DetailsSummary: View {
                     Text(piece.text).foregroundStyle(piece.shade ?? Shade.words)
                 }
             }
-            .font(.title2.weight(.semibold))
+            .font(.title2.bold())
             .monospacedDigit()
             HStack(spacing: 4) {
                 if let symbol = figure.symbol {

@@ -9,7 +9,7 @@ struct NewSince: View {
             line
             TimelineView(.everyMinute) { time in
                 Text("New since \(since.moment(from: time.date))")
-                    .font(.subheadline.weight(.medium))
+                    .font(.subheadline.bold())
                     .foregroundStyle(Shade.link)
                     .multilineTextAlignment(.center)
             }

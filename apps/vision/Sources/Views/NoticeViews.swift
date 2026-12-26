@@ -128,7 +128,7 @@ struct NoticeCard: View {
 
     private var line: some View {
         StripLine(symbol: PageMenuIcon.symbol(for: notice.icon) ?? "info.circle", spoken: "") {
-            Text(notice.title).fontWeight(.semibold)
+            Text(notice.title).bold()
             if let message = notice.message {
                 Text(message).font(.subheadline).foregroundStyle(Shade.softWords)
             }
@@ -188,7 +188,7 @@ private struct NoticeContent: View {
                         HStack(spacing: 8) {
                             words
                             Image(systemName: "chevron.forward")
-                                .font(.footnote.weight(.semibold))
+                                .font(.footnote.bold())
                                 .foregroundStyle(.tertiary)
                                 .rotationEffect(.degrees(notice.isOpen == true ? 90 : 0))
                         }
@@ -210,7 +210,7 @@ private struct NoticeContent: View {
                                 width: ButtonSize.side, height: ButtonSize.side,
                                 corner: ButtonSize.side / 2)
                         )
-                        .font(.footnote.weight(.semibold))
+                        .font(.footnote.bold())
                         .foregroundStyle(.secondary)
                 }
             }
@@ -242,7 +242,7 @@ private struct NoticeContent: View {
         HStack(spacing: 10) {
             NoticeSign(icon: notice.icon).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
-                Text(notice.title).font(.subheadline.weight(.medium)).lineLimit(4)
+                Text(notice.title).font(.subheadline.bold()).lineLimit(4)
                 if let message = notice.message {
                     Text(message).font(.footnote).foregroundStyle(.secondary).lineLimit(8)
                 }

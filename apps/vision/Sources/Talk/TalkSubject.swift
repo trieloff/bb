@@ -90,7 +90,7 @@ private struct TalkCalmCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 6) {
-                Text(title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                Text(title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                 if isLink {
                     Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
                 }
@@ -185,7 +185,7 @@ private struct TalkChoices: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .font(.body.weight(.semibold))
+        .font(.body.bold())
         .multilineTextAlignment(.center)
         .padding(hasPictures ? 7 : 8)
         .padding(.bottom, hasPictures ? 3 : 0)

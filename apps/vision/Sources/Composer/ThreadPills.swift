@@ -80,10 +80,10 @@ struct PillRow<Detail: View>: View {
                 } else if hasDecision {
                     // As high as the decision beside it.
                     StripLine(symbol: words.symbol, shade: words.shade, spoken: "", action: action) {
-                        Text(words.title).fontWeight(.semibold)
+                        Text(words.title).bold()
                         HStack(spacing: 4) {
                             Text(words.words)
-                            Image(systemName: "chevron.forward").font(.caption2.bold())
+                            Image(systemName: "chevron.forward").font(.caption.bold())
                                 .accessibilityHidden(true)
                         }
                         .font(.subheadline)
@@ -97,7 +97,7 @@ struct PillRow<Detail: View>: View {
                         Text(words.title)
                         Spacer(minLength: 4)
                         Text(words.words).foregroundStyle(Shade.softWords).layoutPriority(1)
-                        Image(systemName: "chevron.forward").font(.caption2.bold())
+                        Image(systemName: "chevron.forward").font(.caption.bold())
                             .foregroundStyle(Shade.softWords)
                     }
                 }
@@ -123,7 +123,7 @@ struct PillRow<Detail: View>: View {
                 Image(systemName: words.symbol).foregroundStyle(words.shade)
                 says()
             }
-            .font(.subheadline.weight(.semibold))
+            .font(.subheadline.bold())
             .foregroundStyle(Shade.words)
             .lineLimit(1)
             .padding(.horizontal, 12)
