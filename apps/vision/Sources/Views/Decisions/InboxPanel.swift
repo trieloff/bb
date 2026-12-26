@@ -242,6 +242,10 @@ struct FittingScroll<Content: View>: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollClipDisabled(height <= limit)
         .frame(height: min(height, limit))
+        #if os(iOS)
+            // Its own would blur all of the bar it stands in.
+            .scrollEdgeEffectHidden()
+        #endif
     }
 }
 

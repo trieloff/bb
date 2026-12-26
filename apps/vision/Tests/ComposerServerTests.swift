@@ -68,6 +68,10 @@ struct ComposerServerTests {
          "serviceTier":"default","source":"client/turn/requested"}
         """
 
+    private static let file = """
+        {"kind":"path","source":"workspace","entryKind":"file","path":"docs/read.md","label":"read.md"}
+        """
+
     private let settings: UserDefaults
     private let server: PromptServer
 
@@ -127,7 +131,7 @@ struct ComposerServerTests {
         composer.choose("small", as: .model)
         try await until { composer.options?.model == "small" }
         composer.edit(
-            [.text("See "), .mention(text: "@read.md", resource: #"{"kind":"path"}"#, label: "read.md")],
+            [.text("See "), .mention(text: "@read.md", resource: Self.file, label: "read.md")],
             from: 5, to: 5)
         composer.submit()
         try await until { hasAsked("POST threads/thr_1/send") }

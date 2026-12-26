@@ -21,7 +21,6 @@ struct MessageBox: View {
     @Environment(\.horizontalSizeClass) private var widthClass
     let shell: WebShell
     let place: Place
-    @State private var boxHeight = 0.0
 
     private var composer: Composer { shell.composer(at: place) }
 
@@ -39,15 +38,14 @@ struct MessageBox: View {
             FloatingGroup {
                 VStack(spacing: 8) {
                     if isOnShow { around }
-                    content.onGeometryChange(for: Double.self) { $0.size.height } action: {
-                        boxHeight = $0
+                    content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        composer.frame = $0
                     }
                 }
             }
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .overlay(alignment: .bottom) { suggestions }
         .task(id: conversation?.about) { await composer.readOptions() }
         .task(id: sharing) { if shell.phase == .ready { await composer.meetPage() } }
         .onChange(of: isOnShow && shell.box.state?.layers.isEmpty == false) { _, isCovered in
@@ -105,15 +103,6 @@ struct MessageBox: View {
     private var placeholder: String {
         guard case .thread(let thread) = place else { return "Ask anything" }
         return shell.model.board.title(of: thread).map { "Message \($0)" } ?? "Message"
-    }
-
-    @ViewBuilder
-    private var suggestions: some View {
-        if composer.suggestions != nil {
-            SuggestionList(composer: composer, isLow: shell.isFoldedAcross)
-                .frame(height: composer.suggestionsHeight)
-                .padding(.bottom, boxHeight + 8)
-        }
     }
 }
 

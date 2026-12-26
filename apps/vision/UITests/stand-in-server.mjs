@@ -447,8 +447,8 @@ async function respond(request, response) {
   }
   if (isApp && thread?.[2] === "send") {
     const body = await read(request);
-    const { input, mode } = JSON.parse(body);
-    if (input[0].text === CANNOT_BE_SENT) {
+    const message = JSON.parse(body);
+    if (message.input[0].text === CANNOT_BE_SENT) {
       answer(
         response,
         { code: "offline", message: "The host is offline" },
@@ -456,7 +456,7 @@ async function respond(request, response) {
       );
       return;
     }
-    noteSent(thread[1], input, mode);
+    noteSent(thread[1], message);
     if (thread[1].startsWith("thr_demo"))
       forward(request, response, null, body);
     else answer(response, { ok: true, delivery: "sent" });

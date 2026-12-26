@@ -38,6 +38,7 @@ struct NewThreadScreen: View {
                     .frame(width: max(0, width))
                     .padding(.vertical, 8)
             }
+            .modifier(SuggestionPlace(shell: shell, place: .newThread))
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
         .background { ShellBackdrop(shell: shell) }
@@ -81,6 +82,10 @@ struct NewThreadScreen: View {
     private func rows(_ start: ThreadStart) -> some View {
         DetailsGroup(ground: .hollow) {
             if let places = start.places {
+                if places.environment == nil {
+                    SettingLabel(
+                        title: "No machine for it", symbol: "exclamationmark.triangle", value: nil)
+                }
                 SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
                     start.choose(place: $0)
                 }

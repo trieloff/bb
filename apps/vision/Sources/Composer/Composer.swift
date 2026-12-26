@@ -73,6 +73,8 @@ final class Composer {
     var suggestions: PromptSuggestions?
     /// How high the list of them would like to be.
     var suggestionsHeight = 0.0
+    /// Where in the window the box is, for the list to hang above it.
+    var frame = CGRect.zero
     @ObservationIgnored var found: SuggestionMatch.Found?
     @ObservationIgnored var declined: SuggestionMatch.Found?
     @ObservationIgnored var lookup: Task<Void, Never>?
@@ -111,6 +113,7 @@ final class Composer {
     @ObservationIgnored private var expectsPanel = false
     @ObservationIgnored private var interruptions = 0
     @ObservationIgnored private var panels: Set<Panel> = []
+    @ObservationIgnored private var menuLeft = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var leftSince = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var lastShortcut = ContinuousClock.now - .seconds(60)
     @ObservationIgnored private var saving: Task<Void, Never>?
@@ -262,7 +265,9 @@ final class Composer {
 
     /// Something in the page changed its draft, such as one of its plugins.
     func hear(_ theirs: String?, under key: String) {
-        guard key == pageKey, saving == nil, !isStarting, MessageDraft(stored: theirs) != message
+        // What the page doesn't have yet is newer than what it has.
+        guard key == pageKey, saving == nil, !isStarting, drafts.isShared(at: place.id),
+            MessageDraft(stored: theirs) != message
         else { return }
         take(theirs)
     }
@@ -327,13 +332,14 @@ final class Composer {
             requestFocus(false)
             if .now - lastShortcut < Self.patience { onHandOver?() }
         } else if panels.remove(panel) != nil {
+            if panel == .menu { menuLeft = .now }
             goOn()
         }
     }
 
-    /// Whether a menu is open over the box. The touch beside it that closes it is
-    /// no reason to stop writing.
-    var hasMenu: Bool { panels.contains(.menu) }
+    /// Whether a menu is open over the box, or was a moment ago. The touch beside it
+    /// that closes it is no reason to stop writing.
+    var hasMenu: Bool { panels.contains(.menu) || .now - menuLeft < Self.patience / 2 }
 
     private func goOn() {
         guard isInterrupted, !expectsPanel, panels.isEmpty else { return }
@@ -539,6 +545,11 @@ final class DraftStore {
     }
 
     private static var stores: [String: DraftStore] = [:]
+
+    #if DEBUG
+        /// For the next UI test, which begins with settings as new.
+        static func forgetAll() { stores = [:] }
+    #endif
 
     /// One for all windows.
     static func of(_ server: String) -> DraftStore {

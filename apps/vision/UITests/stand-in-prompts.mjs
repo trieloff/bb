@@ -1,6 +1,6 @@
 import { hear } from "./stand-in-pending.mjs";
 
-const HOST = "host_demo0000001";
+const HOST = "host_studio";
 const BRANCHES = [
   "main",
   "dark-theme",

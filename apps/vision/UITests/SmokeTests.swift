@@ -167,7 +167,10 @@ final class SmokeTests: XCTestCase {
 
     func tap(_ button: BarButton) {
         switch button {
-        case .actions: threadActions.tap()
+        case .actions:
+            // It's the page's menu, which has to be there.
+            XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
+            threadActions.tap()
         case .panel:
             let panel = app.buttons.matching(
                 NSPredicate(format: "label ENDSWITH 'right panel'")
@@ -478,15 +481,23 @@ final class SmokeTests: XCTestCase {
         XCTAssertEqual(message, "", "The draft from before stays")
     }
 
+    /// A tap is lost while the thread still slides in.
+    private func tapBesideDraft() {
+        tapOnceBesideDraft()
+        #if os(iOS)
+            if !app.keyboards.firstMatch.comes(within: 1.5) { tapOnceBesideDraft() }
+        #endif
+        waitForKeyboard()
+    }
+
     /// To go on at the end of a draft. XCTest itself would tap its first
     /// character, and visionOS counts from there.
-    private func tapBesideDraft() {
+    private func tapOnceBesideDraft() {
         #if os(visionOS)
             messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0)).tap()
         #else
             messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         #endif
-        waitForKeyboard()
     }
 
     /// Whether what's typed goes to the message box.

@@ -53,10 +53,12 @@ function installBox() {
   var REMEMBERED = 10;
   var CATCHING_UP = 3000;
   var UNFOLDING = 1000;
+  var SETTLING = 300;
   var PATIENCE = 1500;
 
   var root = document.documentElement;
   var ids = new WeakMap();
+  var metAt = new WeakMap();
   var nextId = 0;
   var pictures = new Map();
   var given = new Map();
@@ -83,7 +85,9 @@ function installBox() {
   };
 
   var isSeen = function (element) {
-    return isShown(element) && getComputedStyle(element).opacity !== "0";
+    if (!isShown(element) || element.closest("[inert]")) return false;
+    var style = getComputedStyle(element);
+    return style.opacity !== "0" && style.visibility === "visible";
   };
 
   var mark = function (element, name, isMarked) {
@@ -240,6 +244,13 @@ function installBox() {
     return all(shell, ASKS).filter(isShown);
   };
 
+  var hasSettled = function (part) {
+    if (!metAt.has(part)) metAt.set(part, performance.now());
+    var rest = SETTLING - (performance.now() - metAt.get(part));
+    if (rest > 0) setTimeout(lookSoon, rest);
+    return rest <= 0;
+  };
+
   var leftOf = function (shell) {
     if (!shell || !root.hasAttribute(TAKEN)) return [];
     var ours = [SLOT, "[data-promptbox]", FOOTER, QUEUE, WORK, ASKS].join();
@@ -247,7 +258,9 @@ function installBox() {
       return (
         !part.hasAttribute(NOTICE) &&
         !part.matches(ours) &&
-        !part.querySelector(ours + ", [" + NOTICE + "]")
+        !part.querySelector(ours + ", [" + NOTICE + "]") &&
+        isShown(part) &&
+        hasSettled(part)
       );
     });
     return strange
@@ -473,7 +486,11 @@ function installBox() {
     PRIMARY +
     ", :root[" +
     BEGINS +
-    "] #root { visibility: hidden !important; } " +
+    "] #root { visibility: hidden !important; } :root[" +
+    BEGINS +
+    "], :root[" +
+    BEGINS +
+    "] body { background: transparent !important; } " +
     taken +
     PRIMARY +
     " { position: relative !important; } " +

@@ -120,6 +120,13 @@ struct BoxScriptTests {
             """)
         let state = try await page.report(self.state) { !$0.layers.isEmpty }
         #expect(state.layers == [.init(x: 10, y: 20, width: 100, height: 50)])
+
+        // The page's sidebar, which is closed.
+        try await page.run(
+            """
+            document.body.insertAdjacentHTML("beforeend",
+              '<div role="dialog" inert style="position: fixed; inset: 0 0 0 20px">Threads</div>')
+            """)
         try await page.run("popper.remove()")
         _ = try await page.report(self.state) { $0.layers.isEmpty }
     }

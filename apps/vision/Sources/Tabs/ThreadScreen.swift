@@ -56,6 +56,7 @@ struct ThreadScreen: View {
                         .padding(.trailing, column.inset)
                         .padding(.vertical, 8)
                 }
+                .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
                 .environment(\.threadColumn, column)
                 .overlay {
                     if conversation.phase == .loading, isOnShow, shell.phase.isStuck {

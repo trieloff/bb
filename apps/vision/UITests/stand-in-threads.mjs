@@ -301,7 +301,14 @@ export const notificationAnswers = {
 
 export function aboutThread(path) {
   if (path === "/api/v1/hosts")
-    return [{ id: "host_studio", name: "Studio Mac", status: "connected" }];
+    return [
+      {
+        id: "host_studio",
+        name: "Studio Mac",
+        type: "persistent",
+        status: "connected",
+      },
+    ];
   if (!path.startsWith("/api/v1/environments/")) return null;
   return {
     hostId: "host_studio",
@@ -410,8 +417,8 @@ export const shelfAnswers = {
 };
 
 export const sentMessages = () => sent;
-export const noteSent = (thread, input, mode) =>
-  sent.push({ thread, text: input[0].text, mode, input });
+export const noteSent = (thread, body) =>
+  sent.push({ thread, text: body.input[0].text, ...body });
 
 const familyOf = (id) => [
   id,

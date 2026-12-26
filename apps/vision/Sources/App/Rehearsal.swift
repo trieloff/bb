@@ -88,6 +88,7 @@
             Self.windows.forEach(Self.clear)
             model?.board.attach(nil)
 
+            DraftStore.forgetAll()
             let defaults = UserDefaults.standard
             defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
             Bundle.main.bundleIdentifier.map(defaults.removePersistentDomain)

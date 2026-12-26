@@ -1,5 +1,30 @@
 import SwiftUI
 
+/// Hangs the suggestions above a message box over what it's for. In the bar that has
+/// the box they would be out of its bounds, and get no touches.
+struct SuggestionPlace: ViewModifier {
+    let shell: WebShell
+    let place: MessageBox.Place
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            let composer = shell.composer(at: place)
+            if composer.suggestions != nil {
+                GeometryReader { proxy in
+                    let area = proxy.frame(in: .global)
+                    let end = composer.frame.minY - area.minY - Self.gap
+                    let height = min(composer.suggestionsHeight, max(0, end - Self.gap))
+                    SuggestionList(composer: composer, isLow: shell.isFoldedAcross)
+                        .frame(width: composer.frame.width, height: height)
+                        .offset(x: composer.frame.minX - area.minX, y: end - height)
+                }
+            }
+        }
+    }
+
+    private static let gap = 8.0
+}
+
 /// What could go where the cursor is: the threads, files or commands there are for
 /// what's being written.
 struct SuggestionList: View {

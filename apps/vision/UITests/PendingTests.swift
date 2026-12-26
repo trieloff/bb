@@ -278,7 +278,7 @@ extension SmokeTests {
         app.buttons["New thread"].firstMatch.tap()
         let projects = app.buttons.matching(identifier: "project")
         expect(projects.firstMatch, "The projects don't show up")
-        XCTAssertGreaterThan(projects.count, 4)
+        XCTAssertTrue(until { projects.count > 4 }, "There are only \(projects.count)")
         let none = projects["No project"].firstMatch
         none.tap()
         XCTAssertTrue(until { none.isSelected }, "It isn't chosen")
@@ -386,7 +386,7 @@ extension SmokeTests {
 
         messageBox.typeText("/recipe-3")
         let command = suggested.matching(
-            NSPredicate(format: "label BEGINSWITH 'recipe-30'")
+            NSPredicate(format: "label BEGINSWITH '/recipe-30'")
         ).firstMatch
         expect(command, "No command is suggested", within: 5)
         command.tap()

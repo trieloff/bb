@@ -489,6 +489,9 @@ can run at. That's in `prompt.ts`, `suggestions.ts` and `places.ts` of
 `packages/vision-timeline`. `PromptRules.swift` has the same types, so change both
 together.
 
+The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
+suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
+
 `DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The
 page's own box has the same draft: `box.js` writes it to the page's storage, under
 `bb.promptbox.contents-…`, and tells the app when something in the page changes it,
