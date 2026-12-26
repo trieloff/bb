@@ -4,6 +4,7 @@ import SwiftUI
 /// the pictures it looked at.
 struct RunRow: View {
     @ScaledMetric(relativeTo: .caption) private var scale = 1.0
+    @Environment(\.threadColumn) private var column
     let run: AgentRun
     @State private var place = Nearness.far
     @State private var opened: Opened?
@@ -15,6 +16,8 @@ struct RunRow: View {
             if !run.calls.isEmpty {
                 NearGate(height: CallCard.height(scale), place: $place) {
                     GalleryStrip(items: run.calls, isLive: run.isLive) { call in
+                        CallCard.width(call, scale, in: column)
+                    } card: { call in
                         CallCard(call: call, scale: scale) { opened = Opened(id: call.id) }
                     }
                 }
@@ -60,7 +63,8 @@ struct CallCard: View {
                     .background(TerminalText.Paper.bar)
                 screen
             }
-            .frame(width: width, height: Self.height(scale), alignment: .top)
+            .frame(
+                width: Self.width(call, scale, in: column), height: Self.height(scale), alignment: .top)
             .background(TerminalText.Paper.color)
             .clipShape(GalleryCard.shape)
             .overlay { GalleryCard.shape.strokeBorder(TerminalText.Paper.edge, lineWidth: 0.5) }
@@ -83,8 +87,8 @@ struct CallCard: View {
         .accessibilityIdentifier("call")
     }
 
-    private var width: Double {
-        let full = Self.size.width * min(max(scale, 1), 1.4)
+    static func width(_ call: AgentCall, _ scale: Double, in column: ThreadColumn) -> Double {
+        let full = size.width * min(max(scale, 1), 1.4)
         return min(call.hasContent ? full : full * 0.7, column.width)
     }
 

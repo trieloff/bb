@@ -6,6 +6,7 @@ struct LinkStrip: View {
     @Environment(Conversation.self) private var conversation
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
     @Environment(\.isWaiting) private var isWaiting
+    @Environment(\.threadColumn) private var column
     private let letters: [Notice]
     private let texts: [MessageText]
     private let alignment: HorizontalAlignment
@@ -54,7 +55,9 @@ struct LinkStrip: View {
         let pages = Self.pages(of: cards)
         if !cards.isEmpty {
             NearGate(height: LinkCard.height(scale), place: $place) {
-                GalleryStrip(items: cards, alignment: alignment) { card in
+                GalleryStrip(items: cards, alignment: alignment) { _ in
+                    LinkCard.width(scale, in: column)
+                } card: { card in
                     switch card {
                     case .letter(let letter): LetterCard(letter: letter, scale: scale) { opened = letter }
                     case .page(let url): LinkCard(url: url, scale: scale)
