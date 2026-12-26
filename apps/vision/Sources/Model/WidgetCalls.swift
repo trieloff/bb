@@ -65,9 +65,7 @@ final class WidgetCalls {
     private func checkWhileLeaving() async {
         guard pending != nil else { return }
         pending?.cancel()
-        let time = UIApplication.shared.beginBackgroundTask()
-        defer { UIApplication.shared.endBackgroundTask(time) }
-        await check()
+        await UIApplication.finish { await self.check() }
     }
 
     func check(_ attention: Attention?, at now: Date = .now) async {

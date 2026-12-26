@@ -90,14 +90,14 @@ final class PushHandover {
         guard telling == nil else { return }
         telling = Task {
             // iOS may have started the app for this alone.
-            let time = UIApplication.shared.beginBackgroundTask()
-            while isDue {
-                try? await Task.sleep(for: .seconds(1))
-                isDue = false
-                await handOver()
+            await UIApplication.finish {
+                while self.isDue, !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    self.isDue = false
+                    await self.handOver()
+                }
             }
             telling = nil
-            UIApplication.shared.endBackgroundTask(time)
         }
     }
 
