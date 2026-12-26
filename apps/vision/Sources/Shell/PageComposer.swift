@@ -57,9 +57,22 @@ final class PageComposer {
     /// Whether the device stands like a laptop, with the box on its flat half.
     var isFoldedAcross = false
     /// Where in the window the pills above the box are.
-    var pillFrames: [Pill: CGRect] = [:]
+    private(set) var pillFrames: [Pill: CGRect] = [:]
+    /// The row that said so: as one takes another's place, both are there.
+    @ObservationIgnored private var pillRows: [Pill: UUID] = [:]
     /// The same for what tells how full the agent's context is.
     var contextFrame = CGRect.zero
+
+    func place(_ pill: Pill, at frame: CGRect, in row: UUID) {
+        pillFrames[pill] = frame
+        pillRows[pill] = row
+    }
+
+    func remove(_ pill: Pill, of row: UUID) {
+        guard pillRows[pill] == row else { return }
+        pillFrames[pill] = nil
+        pillRows[pill] = nil
+    }
 
     /// Calls a function of composer.js.
     @ObservationIgnored var page: ((_ function: String, _ arguments: [Any]) -> Void)?

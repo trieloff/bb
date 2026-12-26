@@ -35,6 +35,7 @@ struct PillRow<Detail: View>: View {
     let pills: [(pill: Pill, words: PillWords, action: () -> Void)]
     /// The decision with its answer, where there's room for that.
     @ViewBuilder let decision: Detail
+    @State private var id = UUID()
 
     private var hasDecision: Bool { pills.contains { $0.pill == .decisions } }
 
@@ -57,9 +58,9 @@ struct PillRow<Detail: View>: View {
                         .onGeometryChange(for: CGRect.self) {
                             $0.frame(in: .global)
                         } action: {
-                            shell.composer.pillFrames[pill] = $0
+                            shell.composer.place(pill, at: $0, in: id)
                         }
-                        .onDisappear { shell.composer.pillFrames[pill] = nil }
+                        .onDisappear { shell.composer.remove(pill, of: id) }
                 }
             }
             .allowsHitTesting(false)

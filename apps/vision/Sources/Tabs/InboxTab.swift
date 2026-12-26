@@ -181,6 +181,7 @@ struct InboxSheets: ViewModifier {
                 }
             }
             .modifier(ThreadActionPrompts(prompt: $focus.prompt) { _, _ in })
+            .modifier(ActionFailureAlert())
             .alert(
                 "Clear this card?",
                 isPresented: Binding { focus.clearing != nil } set: { if !$0 { focus.clearing = nil } },
