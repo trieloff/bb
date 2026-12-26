@@ -50,6 +50,8 @@ final class WebShell: NSObject {
     let talk = PageTalk()
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
+    /// What's open beside the thread.
+    let side = Side()
     /// The colours and fonts of its theme.
     let look = PageLook()
     /// The thread whose card the person looks at, or wants to once it's there.
@@ -185,6 +187,7 @@ final class WebShell: NSObject {
                 threadID: thread.threadID, projectID: thread.projectID, session: self.session)
             let board = self.model.board
             conversation.readBefore = { [weak board] in board?.thread(thread.threadID)?.readAt }
+            conversation.onTabsChange = { [weak self] in self?.side.tabsDidChange(of: thread.threadID) }
             return conversation
         }
         look.read = { [weak self] names in
@@ -212,6 +215,7 @@ final class WebShell: NSObject {
         menus.onMenu = { [weak self] in self?.composer.follow(.menu, isOpen: $0) }
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
+        side.attach(to: self)
         installScripts()
     }
 
@@ -436,6 +440,8 @@ final class WebShell: NSObject {
         webView.evaluateJavaScript(style.updateScript)
     }
 
+    var pageStyle: PageStyle { style }
+
     private func applyZoom() {
         webView.evaluateJavaScript(
             PageStyle.scaleScript(textScale * (hasLargeTargets ? 1 : Self.enlargedPageScale)))
@@ -470,7 +476,6 @@ final class WebShell: NSObject {
             let box = Self.source("box"),
             let dialogs = Self.source("dialogs"), let notices = Self.source("notices"),
             let home = Self.source("home"), let pictures = Self.source("pictures"),
-            let panel = Self.source("panel"), let signals = Self.source("signals"),
             let talk = Self.source("talk"),
             let script = try? handshake.script(bridge: bridge)
         else {
@@ -485,8 +490,6 @@ final class WebShell: NSObject {
             box + "\ninstallBox();",
             dialogs + "\ninstallDialogs();", notices + "\ninstallNotices();",
             home + "\ninstallHome();", pictures + "\ninstallPictures();",
-            panel + "\ninstallPanel();",
-            signals + "\ninstallSignals();",
             talk + "\ninstallTalk();",
         ]
         #if !os(visionOS)
@@ -585,16 +588,16 @@ final class WebShell: NSObject {
 
     func toggleSections() { tell("__bbVisionPlaces", "toggleSections", []) }
 
-    /// Follows a link of a message the way the page does, such as to a file.
-    /// Answers whether the page has that link.
-    func openLink(_ address: String) async -> Bool {
-        await call("__bbVisionConversation", "openLink", [address]) as? Bool ?? false
-    }
-
-    /// Does with a message what the page has a button for. Answers whether it
-    /// found that.
-    func act(_ label: String, on row: String) async -> Bool {
-        await call("__bbVisionConversation", "act", [row, label]) as? Bool ?? false
+    /// The tab the page has in front in its right panel.
+    func openTab(of threadID: String) async -> SideTab? {
+        let answer = try? await webView.callAsyncJavaScript(
+            """
+            const key = `bb.thread.fixedPanelTabsState-${encodeURIComponent(thread)}-1`;
+            const { tabs, activeTabId } = JSON.parse(localStorage.getItem(key)).secondary;
+            return JSON.stringify(tabs.find((tab) => tab.id === activeTabId));
+            """, arguments: ["thread": threadID], in: nil, contentWorld: .page)
+        guard let json = answer as? String else { return nil }
+        return (try? JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))).flatMap(SideTab.init)
     }
 
     func scrollToTop() { tellToolbar("scrollToTop") }

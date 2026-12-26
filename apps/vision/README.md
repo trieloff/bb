@@ -33,7 +33,7 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
   issues, and files, each in a section of its own. Chips narrow it down to a
   project, a coordinator, this week or unread threads. A message opens its thread
-  at that place, and a file opens in the page's panel. ⌘F and ⌘K lead to the
+  at that place, and a file opens beside its thread. ⌘F and ⌘K lead to the
   field. Pull requests and issues need bb-decisions with `searchWork`; without it,
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
@@ -64,9 +64,9 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On an iPad it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
-  works. Files open in the system's viewer, links to files in the page's right
-  panel. Earlier messages load as you scroll up, and a link to a message
-  (`#msg=42`) leads right to it. What you send shows at once.
+  works. Links to files open beside the thread. Earlier messages load as you scroll
+  up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
+  once.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
   edits, searches and the other tools, all of one size. One that runs shows its
@@ -135,10 +135,14 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
   pictures in it, its machine, model, memory and notifications. Merging asks
-  first. The terminal, files, a side chat, the diff and what plugins know of the
-  thread open from there in the page's right panel. On an iPhone the details are
-  a sheet, on an iPad a sidebar, and on Apple Vision Pro a column beside the thread.
-  Beside it they stay open or closed as you left them.
+  first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
+  a column beside the thread. Beside it they stay open or closed as you left them.
+- **What's open beside a thread** is in its details, the same tabs as in bb's other
+  windows. The app shows changes and files itself: diffs and code with their line
+  numbers, Markdown laid out, pages live, and pictures and PDFs in the system's
+  viewer. `+` opens a terminal, a side chat, the thread's files and what plugins
+  have. The title of a tab leads to the others and closes it; hold one in the
+  details to put them in order.
 - **Model, permissions and memory** are in the menu of the plus button, each with
   what's chosen now. Memory tells how full the agent's context is, what of, what it
   cost, and compacts it.
@@ -150,7 +154,7 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   that a thread is archived or which thread started it, is above the app's, with
   its buttons. The app says there when the server can't be reached.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
-  the title, which opens the thread's menu, and in its details the right panel. A
+  the title, which opens the thread's menu, and the rest is in its details. A
   header with more in it than a bar can show, as in a diff, stays the page's.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
   gear has what's in them: Plugins, the pages of plugins in your order, and
@@ -553,7 +557,17 @@ page when they don't recognise it. When the web app changes, look here first.
   attributes. `Sources/Shell/PageBox.swift` is the app's half.
 - The page's "Thread context" card, `data-thread-context-card`, and its button don't
   show: the app has the details of a thread in its own place. What plugins add to
-  the card is in the page's right panel, under Info.
+  the card is under `+`, Info.
+- `Sources/Side` is the page's right panel. It keeps the thread's tabs at
+  `threads/:id/tabs`, with the names bb's `fixed-panel-tabs-state.ts` gives them. A
+  tab the app can't show itself, such as a terminal or a plugin's, has a web view
+  of its own on the thread's page. That is narrower than 768 points, where bb lays
+  the panel, `[data-testid="secondary-panel-shelf"]`, over all the rest.
+  `Resources/side.js` opens it, hides the tabs above it and has the page begin with
+  the right one, by what the page keeps under `bb.thread.fixedPanelTabsState-…`. Up
+  to four such pages stay for five minutes after they were last seen, and as long as
+  somebody talks with one. If the window's own page opens its panel, the app closes
+  that and shows the same tab in its place.
 - `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,
   switches, choices, lists and buttons. `Sources/Shell/PageDialog.swift` and
   `Sources/Views/DialogViews.swift` are the app's half. A dialog with anything

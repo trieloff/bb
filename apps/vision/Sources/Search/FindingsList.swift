@@ -141,11 +141,7 @@ struct FindingsList: View {
             }
         case .file(let hit):
             guard let thread = open(hit.place.threadID, of: hit.place.projectID, as: finding) else { return }
-            Task {
-                if await !shell.openFile(hit.path, in: thread) {
-                    model.board.actionFailure = "Can’t show this file here."
-                }
-            }
+            shell.side.open(.path(hit.path), in: thread)
         }
     }
 

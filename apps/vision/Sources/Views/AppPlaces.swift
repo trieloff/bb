@@ -103,10 +103,6 @@ final class AppPlaces {
     }
     /// Whether there's room for it beside the thread on show.
     var hasRoomForDetails = false { didSet { if hasRoomForDetails { opensDetails = false } } }
-    /// Whether the page's right panel has the column of the details. There's room
-    /// for one of them: beside both, the page would lay the panel over the messages.
-    private(set) var panelHasColumn = false
-    @ObservationIgnored private var isOpeningPanel = false
     private var keepsDetails: Bool
     private var opensDetails = false
     @ObservationIgnored private let settings: UserDefaults
@@ -176,25 +172,6 @@ final class AppPlaces {
                 holder
             }
         if next != holder { holder = next }
-    }
-
-    // MARK: - The page's right panel
-
-    /// Has the details make way where they're a column, and tells `open` whether
-    /// the page gets wider by that.
-    func openPanel(_ open: (_ isWidening: Bool) async -> Bool) async -> Bool {
-        guard hasRoomForDetails, !panelHasColumn else { return await open(false) }
-        isOpeningPanel = true
-        panelHasColumn = true
-        let isOpen = await open(keepsDetails)
-        isOpeningPanel = false
-        panelHasColumn = isOpen
-        return isOpen
-    }
-
-    /// The page opened or closed it, as for a file that a message links to.
-    func panelDidChange(isOpen: Bool) {
-        if !isOpeningPanel { panelHasColumn = isOpen && hasRoomForDetails }
     }
 
     // MARK: - Sidebars

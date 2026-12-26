@@ -77,16 +77,12 @@
                     places.floatSidebars(beside: room.isBeside)
                 }
             }
-            .onChange(of: isOnShow ? shell.isPanelOpen : nil) { _, isOpen in
-                if let isOpen { places.panelDidChange(isOpen: isOpen) }
-            }
+            .modifier(TakesPanel(shell: shell, isOnShow: isOnShow))
         }
 
         private var isOnShow: Bool { places.isOnShow(in: tab) }
         private var showsList: Bool { Lists.self != EmptyView.self && places.showsList }
-        private var showsDetails: Bool {
-            isOnShow && places.showsDetails && !places.panelHasColumn
-        }
+        private var showsDetails: Bool { isOnShow && places.showsDetails }
 
         /// Closes what lies over the thread with a tap beside it.
         private var veil: some View {
@@ -99,8 +95,9 @@
                 .transition(.opacity)
         }
 
+        @ViewBuilder
         private var details: some View {
-            ScrollView { ThreadDetails(shell: shell) { places.uncoverThread() }.padding(16) }
+            if let thread = places.thread { RightSidebar(shell: shell, thread: thread) } else { Color.clear }
         }
     }
 

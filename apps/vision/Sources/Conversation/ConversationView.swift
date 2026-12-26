@@ -1,4 +1,3 @@
-import QuickLook
 import SwiftUI
 
 /// A thread's messages, with what can be done with them.
@@ -7,8 +6,6 @@ struct ThreadMessages: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
     let conversation: Conversation
-    /// A file a message links to.
-    @State private var file: URL?
 
     var body: some View {
         ConversationView(
@@ -20,11 +17,16 @@ struct ThreadMessages: View {
         .environment(\.messageActions, actions)
         .environment(shell.look)
         .dynamicTypeSize(typeSize.scaled(by: textScale))
-        .quickLookPreview($file)
         .environment(\.openURL, OpenURLAction(handler: open))
         .onChange(of: conversation.phase) { _, phase in
             if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
+    }
+
+    private var thread: ThreadReference {
+        ThreadReference(
+            profileID: shell.profile.id, threadID: conversation.threadID,
+            projectID: conversation.projectID)
     }
 
     /// Only what the page, its server and the agent can do.
@@ -34,12 +36,7 @@ struct ThreadMessages: View {
             actions.quote = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {
-            actions.sideChat = { answer in
-                Task {
-                    guard await !shell.act("Reply in side chat", on: answer.id) else { return }
-                    conversation.say("bb can’t open a side chat for this message.")
-                }
-            }
+            actions.sideChat = { shell.side.open(.sideChat(about: $0), in: thread) }
         }
         if conversation.canFork {
             actions.fork = { answer in
@@ -70,13 +67,8 @@ struct ThreadMessages: View {
             shell.open(path, message: MessageLink.message(url.fragment()))
             return .handled
         }
-        if let scheme = url.scheme, scheme != "file" { return .systemAction }
-        Task {
-            // The page has a panel for files. It only knows the links it drew.
-            if await shell.openLink(url.relativeString) { return }
-            let path = url.path(percentEncoded: false)
-            file = await conversation.file(String(path.prefix { $0 != ":" }))
-        }
+        guard let link = FileLink(url.relativeString) else { return .systemAction }
+        shell.side.open(.link(link), in: thread)
         return .handled
     }
 }

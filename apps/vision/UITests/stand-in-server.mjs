@@ -54,6 +54,13 @@ import { linkAnswers } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
 import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
+import {
+  besideThread,
+  changeTabs,
+  gitAnswers,
+  openElsewhere,
+  restoreSide,
+} from "./stand-in-side.mjs";
 import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
 import {
   aboutThread,
@@ -74,6 +81,7 @@ import {
   shelfSettings,
   threadRoutes,
   withChanges,
+  withPlace,
   withThreads,
 } from "./stand-in-threads.mjs";
 
@@ -103,6 +111,7 @@ function restoreAll() {
   restoreThreads();
   setWaiting();
   restoreSearch();
+  restoreSide();
   setTalk(false);
 }
 
@@ -129,7 +138,7 @@ const CONNECT_HOST = "localhost";
 const PAIRED_HOST = "bee.localhost";
 
 const pluginAnswers = {
-  "bb--git": { status: gitStatus },
+  "bb--git": { status: gitStatus, ...gitAnswers },
   "bb--github-pr-status": pullRequestAnswers,
   "inline-vis": previews,
   "push-notifications": notificationAnswers,
@@ -170,6 +179,11 @@ const voicePlugin = `<script>
 </script>`;
 
 function answer(response, body, status = 200) {
+  if (Buffer.isBuffer(body)) {
+    response.writeHead(status, { "content-type": "application/octet-stream" });
+    response.end(body);
+    return;
+  }
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));
 }
@@ -316,6 +330,14 @@ function controlOf(request, response) {
   if (request.url === "/stand-in/sent") {
     return async () => answer(response, sentMessages());
   }
+  const opened = /^\/stand-in\/open\/(\w+)\/(.+)$/.exec(request.url);
+  if (opened && request.method === "POST") {
+    return async () => {
+      openElsewhere(opened[1], decodeURIComponent(opened[2]));
+      announce(opened[1], ["tabs-changed"]);
+      answer(response, { ok: true });
+    };
+  }
   const latest = /^\/stand-in\/latest\/(\w+)$/.exec(request.url);
   if (latest && request.method === "POST") {
     return async () => {
@@ -367,6 +389,11 @@ async function respond(request, response) {
   }
   if (isApp && hasPlugin() && path === "/api/v1/plugins/decisions/settings") {
     answer(response, shelfSettings);
+    return;
+  }
+  const beside = request.method === "GET" && besideThread(path, searchParams);
+  if (beside) {
+    answer(response, ...beside);
     return;
   }
   if (/^\/api\/v1\/projects\/[^/]+\/commands$/.test(path)) {
@@ -455,6 +482,15 @@ async function respond(request, response) {
     answer(response, notesOf(thread[1]));
     return;
   }
+  if (request.method === "PUT" && thread?.[2] === "tabs") {
+    const [body, status] = changeTabs(
+      thread[1],
+      JSON.parse(await read(request)),
+    );
+    answer(response, body, status);
+    if (status === 200) announce(thread[1], ["tabs-changed"]);
+    return;
+  }
   const about = isApp && aboutThread(path);
   if (about) {
     answer(response, about);
@@ -527,7 +563,8 @@ async function respond(request, response) {
   const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
   const list = isCrowded ? withCrowd : withThreads;
   const change = (about) => {
-    if (!isApp) return withBusy(withArchived(about));
+    if (!isApp)
+      return withBusy(withArchived(isList ? about : withPlace(about)));
     if (isList) return withBusy(withCheckouts(list(about)));
     return withBusy(withChanges(withArchived(about)));
   };

@@ -126,8 +126,7 @@ extension WebShell {
         guard showsThread || beginsThread else { return [] }
         let scale = webView.scrollView.zoomScale
         let own = [box.state?.left].compactMap(\.self) + (box.state?.layers ?? [])
-        return conversation.covers(hasPanel: showsThread && isPanelOpen == true)
-            + own.map { $0.scaled(by: scale) }
+        return conversation.covers + own.map { $0.scaled(by: scale) }
     }
 }
 
