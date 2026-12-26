@@ -45,6 +45,13 @@ private struct SideStack: View {
                     SideStopView(shell: shell, room: room, stop: stop)
                 }
         }
+        #if os(visionOS)
+            // At the end of the bar, but over it: VoiceOver doesn't find what's in there.
+            .overlay(alignment: .topTrailing) {
+                SidePlus(room: room).labelStyle(.iconOnly).menuStyle(.button)
+                    .buttonBorderShape(.circle).frame(height: 60).padding(16)
+            }
+        #endif
         .alert("That didn’t work", isPresented: hasFailed, presenting: failure) { _ in
             Button("OK") {}
         } message: {
@@ -86,17 +93,9 @@ struct SideBar: ViewModifier {
                         Button("Close", systemImage: "xmark") { places.showsDetails = false }
                     }
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    #if os(visionOS)
-                        // As a button of the bar itself, VoiceOver wouldn't find a menu.
-                        HStack(spacing: 0) {
-                            SidePlus(room: room).labelStyle(.iconOnly)
-                                .menuStyle(.button).buttonBorderShape(.circle)
-                        }
-                    #else
-                        SidePlus(room: room)
-                    #endif
-                }
+                #if os(iOS)
+                    ToolbarItem(placement: .topBarTrailing) { SidePlus(room: room) }
+                #endif
             }
     }
 }
@@ -120,7 +119,7 @@ struct SideTitleMenu<Items: View>: ViewModifier {
                                 Image(systemName: "chevron.down").font(.caption.weight(.semibold))
                                     .foregroundStyle(.secondary).accessibilityHidden(true)
                             }
-                            .frame(minHeight: 60)
+                            .frame(maxWidth: 180, minHeight: 60)
                             .contentShape(.rect)
                         }
                         .menuStyle(.button)

@@ -19,6 +19,13 @@ struct SideFilesView: View {
         var id: String { path }
     }
 
+    #if os(visionOS)
+        /// The end of the bar has the plus.
+        private static let searchPlace = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
+    #else
+        private static let searchPlace = SearchFieldPlacement.automatic
+    #endif
+
     var body: some View {
         content
             .modifier(SideBar(room: room, title: folder.map { ($0 as NSString).lastPathComponent } ?? "Files"))
@@ -29,7 +36,7 @@ struct SideFilesView: View {
     private var content: some View {
         if folder == nil {
             list
-                .searchable(text: $words, prompt: "Name or path")
+                .searchable(text: $words, placement: Self.searchPlace, prompt: "Name or path")
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .task(id: words) { await search() }
