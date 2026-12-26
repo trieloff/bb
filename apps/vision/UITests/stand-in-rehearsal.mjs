@@ -1,15 +1,20 @@
 const PATIENCE = 15_000;
 const KEPT = ["bb.largeTouchTargets"];
 
-export const forgetfulPage = `<script>
-  for (const key of Object.keys(localStorage))
-    if (!${JSON.stringify(KEPT)}.includes(key)) localStorage.removeItem(key);
+const RUN = "stand-in-run";
+let run = 0;
+
+export const forgetting = () => `<script>
+  if (localStorage.getItem("${RUN}") !== "${run}") {
+    for (const key of Object.keys(localStorage))
+      if (!${JSON.stringify(KEPT)}.includes(key)) localStorage.removeItem(key);
+    localStorage.setItem("${RUN}", "${run}");
+  }
 </script>`;
 
 let waitingApp = null;
 let order = null;
 let settle = null;
-let isPageOld = false;
 
 function handOver() {
   if (!waitingApp || !order) return;
@@ -29,7 +34,7 @@ export function awaitOrder(response) {
 
 export function startOver(next) {
   settle?.(false);
-  isPageOld = true;
+  run += 1;
   order = next;
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
@@ -46,9 +51,3 @@ export function startOver(next) {
 }
 
 export const reportBegun = () => settle?.(true);
-
-export function takeOldPage() {
-  const wasOld = isPageOld;
-  isPageOld = false;
-  return wasOld;
-}

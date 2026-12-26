@@ -45,10 +45,9 @@ import {
 } from "./stand-in-prompts.mjs";
 import {
   awaitOrder,
-  forgetfulPage,
+  forgetting,
   reportBegun,
   startOver,
-  takeOldPage,
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
@@ -252,9 +251,8 @@ function forward(request, response, change, body) {
       response.writeHead(result.statusCode, result.headers);
       if (isPage) {
         const page = await read(result);
-        const isOld = takeOldPage();
         response.end(
-          (isOld ? page.replace("<head>", `<head>${forgetfulPage}`) : page) +
+          page.replace("<head>", `<head>${forgetting()}`) +
             (talkPlugin() ?? voicePlugin) +
             homeSection,
         );

@@ -147,9 +147,6 @@
         private static func clear(_ window: UIWindow) {
             window.endEditing(true)
             for view in views(in: window) {
-                // The page keeps its draft once more as it closes, when the next one
-                // has already begun.
-                (view as? PageWebView)?.evaluateJavaScript("Storage.prototype.setItem = () => {}; 0")
                 for case let menu as UIContextMenuInteraction in view.interactions {
                     menu.dismissMenu()
                 }
