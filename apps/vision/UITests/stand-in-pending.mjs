@@ -212,7 +212,10 @@ const works = {
     ],
   },
   running: {
-    activeThinking: { id: "thinking", text: "**Running checkout tests**" },
+    activeThinking: {
+      id: "thinking",
+      text: "**Running checkout tests**\n\nWhat they say decides which part comes next.",
+    },
   },
   command: {
     activeBackgroundCommands: [

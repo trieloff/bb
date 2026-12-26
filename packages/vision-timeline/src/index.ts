@@ -67,6 +67,7 @@ import {
   isThought,
   latestThought,
   plainThought,
+  thoughtBody,
   splitAfterPictures,
   type ThoughtRow,
   thoughtLabel,
@@ -474,7 +475,7 @@ class Timeline {
     const known = this.#thinking?.id === id ? this.#thinking.label : null;
     return {
       label: label ?? known ?? (isActive ? "Thinking…" : "Working…"),
-      details: text?.trim() ? plainThought(text) : null,
+      details: text === null ? null : thoughtBody(text, label),
     };
   }
 

@@ -239,6 +239,13 @@ export function plainThought(text: string): string {
   return text.replace(/\*\*(?=\S)([^*\n]+)\*\*/gu, "$1");
 }
 
+export function thoughtBody(text: string, label: string | null): string | null {
+  const plain = plainThought(text).trim();
+  const [first = "", ...rest] = plain.split("\n");
+  const body = first.trim() === label ? rest.join("\n").trim() : plain;
+  return body === "" ? null : body;
+}
+
 export function thoughtLabel(detail: string | null): string | null {
   return extractThinkingStatusLine(detail ?? undefined);
 }

@@ -350,7 +350,13 @@ describe("what the agent did between two texts", () => {
     expect(first.order).toEqual(["row-1"]);
     expect(first.working).toMatchObject({
       label: "Reading the folder",
-      details: "Reading the folder",
+      details: null,
+    });
+    const longer = thought(2, "**Reading the folder**\n\nIt has two files.");
+    timeline.receive(snapshot(2, [question(1, "Look"), longer]));
+    expect(render(timeline).working).toMatchObject({
+      label: "Reading the folder",
+      details: "It has two files.",
     });
 
     const pending = { status: "pending", completedAt: null } as const;
@@ -603,7 +609,7 @@ describe("messages nobody typed", () => {
 
   it.each([
     ["Callback: #12 is green.", "Callback", "#12 is green."],
-    ["Callback (one time): look again.", "Callback", "look again."],
+    ["Callback (one time): look again.", "Callback", "Look again."],
     ["[watch] The review has ended.", "Watch", "The review has ended."],
     [
       "Daily check (automated reminder from the lead, thr_lead). Look around.",

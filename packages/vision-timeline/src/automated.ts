@@ -32,6 +32,6 @@ export function readAutomated(text: string): Reading | null {
   return {
     sort: "automation",
     name: capitalized(name),
-    text: text.slice(lead.length),
+    text: capitalized(text.slice(lead.length)),
   };
 }
