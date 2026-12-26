@@ -55,7 +55,7 @@ struct TimelineEngineTests {
         try await engine.setThread(
             .init(
                 id: "thr_a", status: "idle", displayStatus: "idle", hasPendingInteraction: false,
-                updatedAt: 1, statusChangedAt: nil, lastReadAt: nil, latestAttentionAt: 0, activeTurnDisplay: "rows"))
+                updatedAt: 1, statusChangedAt: nil, lastReadAt: nil, latestAttentionAt: 0))
         #expect(try await engine.receive(Self.timeline(Self.rows, maxSeq: 3)) == .applied)
         return engine
     }
@@ -63,16 +63,17 @@ struct TimelineEngineTests {
     @Test func showsWhatTheServerSays() async throws {
         let engine = try await started()
         let update = try await engine.render()
-        #expect(update.order == ["row-1", "row-2", "row-3"])
-        guard case .message(let question) = update.rows[0], case .activity(let step) = update.rows[1],
+        #expect(update.order == ["row-1", "run:row-2", "row-3"])
+        guard case .message(let question) = update.rows[0], case .run(let run) = update.rows[1],
             case .answer(let answer) = update.rows[2]
         else {
             Issue.record("\(update.rows)")
             return
         }
         #expect(question.text.source.contains("a.ts"))
-        #expect(step.isExpandable && !step.isOpen && step.bodies.isEmpty)
-        #expect(step.title.plain.contains("ls"))
+        #expect(!run.isLive && run.pictures.isEmpty)
+        #expect(run.calls.map(\.title) == ["ls"])
+        #expect(run.calls.map(\.state) == [.done])
         #expect(answer.text.source == "It's **there**.")
         #expect(try await engine.tag() == "tag-3")
     }
@@ -92,8 +93,7 @@ struct TimelineEngineTests {
         try await engine.setThread(
             .init(
                 id: "thr_a", status: "idle", displayStatus: "idle", hasPendingInteraction: false,
-                updatedAt: 1, statusChangedAt: nil, lastReadAt: 3000, latestAttentionAt: 5000,
-                activeTurnDisplay: "rows"))
+                updatedAt: 1, statusChangedAt: nil, lastReadAt: 3000, latestAttentionAt: 5000))
         _ = try await engine.receive(Self.timeline(Self.rows + [letter(4), letter(5)], maxSeq: 5))
         let update = try await engine.render()
         guard case .divider(_, let since) = update.rows[3], case .mail(let mail) = update.rows[4] else {
@@ -228,30 +228,19 @@ struct TimelineEngineTests {
         #expect(try await engine.editing("gone", in: json, to: "Then lint") == nil)
     }
 
-    @Test func opensAStep() async throws {
+    @Test func opensACall() async throws {
         let engine = try await started()
         _ = try await engine.render()
-        try await engine.setOpen("row-2", true)
-        let update = try await engine.render()
-        #expect(update.order == nil)
-        guard case .activity(let step) = try #require(update.rows.first),
-            case .command(let command) = try #require(step.bodies.first)
-        else {
-            Issue.record("\(update.rows)")
-            return
-        }
-        #expect(update.rows.count == 1)
-        #expect(command.output == "a.ts\n")
-        #expect(command.exitCode == 0)
+        let content = try #require(try await engine.call("row-2", isWhole: true))
+        #expect(content.body == .command(.init(command: "ls", output: "a.ts\n", note: nil)))
+        #expect(content.requests.isEmpty && content.thoughts.isEmpty)
+        #expect(try await engine.call("gone", isWhole: true)?.body == nil)
     }
 
     @Test func understandsEveryKindOfContent() throws {
         let bodies = """
-            [{"kind":"command","command":"ls","source":null,"output":"","exitCode":null,"note":null},
-             {"kind":"tool","detail":null,"name":"Read","arguments":[{"name":"path","value":"a"}],
+            [{"kind":"tool","detail":null,"name":"Read","arguments":[{"name":"path","value":"a"}],
               "output":"","note":"Denied"},
-             {"kind":"diff","path":"a.ts","diff":"+a","stderr":null},
-             {"kind":"image","path":"/tmp/a.png","error":null},
              {"kind":"steps","detail":null,"explanation":"Why",
               "steps":[{"text":"One","status":"active"}]},
              {"kind":"answers","items":[{"question":"Which?","answer":null}]},
@@ -261,7 +250,14 @@ struct TimelineEngineTests {
              {"kind":"markdown","text":"*x*","isQuiet":true}]
             """
         let decoded = try JSONDecoder().decode([ActivityBody].self, from: Data(bodies.utf8))
-        #expect(decoded.count == 9)
+        #expect(decoded.count == 6)
+        let ofCalls = """
+            [{"kind":"command","command":"ls","output":"","note":null},
+             {"kind":"diff","diff":"+a","stderr":null},{"kind":"text","text":"x"},
+             {"kind":"tool","detail":null,"name":"Read","arguments":[],"output":"","note":null},
+             {"kind":"steps","detail":null,"explanation":null,"steps":[]}]
+            """
+        #expect(try JSONDecoder().decode([CallBody].self, from: Data(ofCalls.utf8)).count == 5)
         let notes = """
             [{"kind":"text","text":"Failed","isBad":true},{"kind":"since","startedAt":1000},
              {"kind":"diff","added":3,"removed":1}]

@@ -1,0 +1,80 @@
+import { crc32, deflateSync } from "node:zlib";
+
+const colours = {
+  light: { page: 0xf4f5f7, card: 0xffffff, text: 0x30343c, main: 0x4b4edb },
+  dark: { page: 0x15171c, card: 0x23262e, text: 0xd5d8df, main: 0x9a9cf5 },
+};
+
+function shapes(width, height, { card, text, main }) {
+  const unit = Math.min(width, height) / 24;
+  const inner = width - 4 * unit;
+  const across = width > height ? 3 : 1;
+  const side = (inner - (across - 1) * unit) / across;
+  const cards = Array.from({ length: 12 }, (_, index) => {
+    const left = 2 * unit + (index % across) * (side + unit);
+    const top = 7 * unit + Math.floor(index / across) * 7 * unit;
+    return [
+      [left, top, side, 6 * unit, card],
+      [left + unit, top + unit, side * 0.5, unit * 0.8, text],
+      [
+        left + unit,
+        top + 3 * unit,
+        side * (0.3 + (index % 4) / 10),
+        unit,
+        main,
+      ],
+    ];
+  });
+  return [
+    [0, 0, width, 4 * unit, card],
+    [2 * unit, 1.5 * unit, 5 * unit, unit, main],
+    [width - 6 * unit, 1.5 * unit, 4 * unit, unit, text],
+    ...cards.flat(),
+  ];
+}
+
+function chunk(type, data) {
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const size = Buffer.alloc(4);
+  size.writeUInt32BE(data.length);
+  const sum = Buffer.alloc(4);
+  sum.writeUInt32BE(crc32(body));
+  return Buffer.concat([size, body, sum]);
+}
+
+function png(width, height, look) {
+  const stride = width * 3 + 1;
+  const pixels = Buffer.alloc(stride * height);
+  const page = [0, 0, width, height, colours[look].page];
+  for (const [left, top, wide, high, colour] of [
+    page,
+    ...shapes(width, height, colours[look]),
+  ]) {
+    const from = Math.round(left);
+    const to = Math.min(width, Math.round(left + wide));
+    const row = Buffer.alloc((to - from) * 3);
+    for (let at = 0; at < row.length; at += 3) row.writeUIntBE(colour, at, 3);
+    const end = Math.min(height, Math.round(top + high));
+    for (let y = Math.round(top); y < end; y += 1)
+      row.copy(pixels, y * stride + 1 + from * 3);
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const pictures = {
+  "/demo/pictures/home-light.png": () => png(1200, 760, "light"),
+  "/demo/pictures/home-dark.png": () => png(1200, 760, "dark"),
+  "/demo/pictures/phone-light.png": () => png(590, 1280, "light"),
+  "/demo/pictures/phone-dark.png": () => png(590, 1280, "dark"),
+};
+
+export const pictureAt = (path) => pictures[path]?.() ?? null;

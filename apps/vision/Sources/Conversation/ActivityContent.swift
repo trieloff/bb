@@ -6,24 +6,13 @@ struct ActivityContent: View {
 
     var body: some View {
         switch content {
-        case .command(let command): CommandContent(command: command)
         case .tool(let tool): ToolContent(tool: tool)
-        case .diff(let diff): DiffContent(diff: diff)
-        case .picture(let picture): view(of: picture)
         case .steps(let steps): StepsContent(steps: steps)
         case .answers(let answers): AnswersContent(answers: answers)
         case .agents(let agents): AgentsContent(agents: agents)
-        case .code(let text): LongCode(lines: LongCode.lines(of: text))
+        case .code(let text): LongCode(text: text)
         case .markdown(let text, let isQuiet): MessageTextView(text: text, isQuiet: isQuiet)
         }
-    }
-
-    @ViewBuilder
-    private func view(of picture: ActivityBody.Picture) -> some View {
-        if let path = picture.path {
-            ConversationPicture(source: path, label: (path as NSString).lastPathComponent)
-        }
-        if let error = picture.error { FailureText(error) }
     }
 }
 
@@ -41,13 +30,7 @@ private struct SmallNote: View {
 
 /// Lines of code or output. A long one starts out short.
 struct LongCode: View {
-    struct Line: Equatable {
-        enum Kind { case plain, added, removed, place }
-        let text: String
-        var kind = Kind.plain
-    }
-
-    let lines: [Line]
+    let lines: [String]
     @Environment(Conversation.self) private var conversation
     @State private var isWhole = false
 
@@ -55,11 +38,7 @@ struct LongCode: View {
     /// More than anyone reads here, and as much as a view can take.
     private static let most = 2000
 
-    static func lines(of text: String) -> [Line] {
-        text.replacing(/\u{1B}\[[0-9;?]*[A-Za-z]/, with: "")
-            .trimmingCharacters(in: .newlines)
-            .components(separatedBy: .newlines).map { Line(text: $0) }
-    }
+    init(text: String) { lines = TerminalText(output: text).plain.components(separatedBy: "\n") }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -86,40 +65,12 @@ struct LongCode: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.fill.quaternary, in: .rect(cornerRadius: 12))
         .overlay(alignment: .topTrailing) {
-            CopyButton(text: lines.map(\.text).joined(separator: "\n")).padding(2)
+            CopyButton(text: lines.joined(separator: "\n")).padding(2)
         }
     }
 
-    private var shown: AttributedString {
-        let lines = lines.prefix(isWhole ? Self.most : Self.few)
-        return lines.enumerated().reduce(into: AttributedString()) { text, line in
-            if line.offset > 0 { text += AttributedString("\n") }
-            var part = AttributedString(line.element.text.isEmpty ? " " : line.element.text)
-            switch line.element.kind {
-            case .plain: break
-            case .added:
-                part.foregroundColor = .green
-                part.backgroundColor = .green.opacity(0.12)
-            case .removed:
-                part.foregroundColor = .red
-                part.backgroundColor = .red.opacity(0.12)
-            case .place: part.foregroundColor = .secondary
-            }
-            text += part
-        }
-    }
-}
-
-private struct CommandContent: View {
-    let command: ActivityBody.Command
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LongCode(lines: LongCode.lines(of: "$ " + command.command))
-            if !command.output.isEmpty { LongCode(lines: LongCode.lines(of: command.output)) }
-            if let code = command.exitCode, code != 0 { FailureText("Exit code \(code)") }
-            if let note = command.note { SmallNote(note) }
-        }
+    private var shown: String {
+        lines.prefix(isWhole ? Self.most : Self.few).joined(separator: "\n")
     }
 }
 
@@ -133,50 +84,14 @@ private struct ToolContent: View {
                 VStack(alignment: .leading, spacing: 2) {
                     SmallNote(argument.name)
                     if argument.value.count > 200 || argument.value.contains("\n") {
-                        LongCode(lines: LongCode.lines(of: argument.value))
+                        LongCode(text: argument.value)
                     } else {
                         Text(argument.value).font(.footnote.monospaced()).textSelection(.enabled)
                     }
                 }
             }
-            if !tool.output.isEmpty { LongCode(lines: LongCode.lines(of: tool.output)) }
+            if !tool.output.isEmpty { LongCode(text: tool.output) }
             if let note = tool.note { SmallNote(note) }
-        }
-    }
-}
-
-private struct DiffContent: View {
-    let diff: ActivityBody.Diff
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if !diff.diff.isEmpty { LongCode(lines: Self.lines(of: diff.diff)) }
-            if let stderr = diff.stderr, !stderr.isEmpty { FailureText(stderr) }
-        }
-    }
-
-    /// Without the names of the file, which the line above has.
-    static func lines(of diff: String) -> [LongCode.Line] {
-        var isInside = false
-        return LongCode.lines(of: diff).compactMap { line in
-            if line.text.hasPrefix("@@") {
-                defer { isInside = true }
-                return isInside ? .init(text: "⋯", kind: .place) : nil
-            }
-            guard isInside else {
-                // Some agents only send the lines themselves.
-                return line.text.wholeMatch(of: /(diff|index|---|\+\+\+|new file|deleted file) .*/) == nil
-                    ? marked(line) : nil
-            }
-            return marked(line)
-        }
-    }
-
-    private static func marked(_ line: LongCode.Line) -> LongCode.Line {
-        switch line.text.first {
-        case "+": .init(text: line.text, kind: .added)
-        case "-": .init(text: line.text, kind: .removed)
-        default: line
         }
     }
 }

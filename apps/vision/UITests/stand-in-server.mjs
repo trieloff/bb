@@ -25,6 +25,7 @@ import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
 import { answerOf, hasPlugin, setWaiting } from "./stand-in-queue.mjs";
 import {
+  endRun,
   answerPending,
   hasRows,
   hear,
@@ -42,7 +43,8 @@ import {
   startOver,
   takeOldPage,
 } from "./stand-in-rehearsal.mjs";
-import { previews } from "./stand-in-rows.mjs";
+import { pictureAt } from "./stand-in-pictures.mjs";
+import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
 import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
 import {
@@ -392,6 +394,12 @@ async function respond(request, response) {
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   const thread = /^\/api\/v1\/threads\/([^/]+)\/?(.*)$/.exec(path);
+  if (thread?.[2] === "stop" && hasRows(thread[1])) {
+    endRun(thread[1]);
+    answer(response, ...threadRoutes["POST stop"](thread[1]));
+    announce(thread[1], ["status-changed"]);
+    return;
+  }
   if (thread && isPending(thread[1], thread[2])) {
     const body = await read(request);
     const [, id, rest] = thread;
@@ -439,6 +447,20 @@ async function respond(request, response) {
     answer(response, { ok: true });
     return;
   }
+  const file = thread && /^host-files(\/demo\/pictures\/.*)$/.exec(thread[2]);
+  if (file) {
+    const picture = pictureAt(decodeURIComponent(file[1]));
+    if (!picture) answer(response, { code: "not_found" }, 404);
+    else response.writeHead(200, { "content-type": "image/png" }).end(picture);
+    return;
+  }
+  const detail =
+    thread?.[2] === "timeline/turn-summary-details" &&
+    detailOf(searchParams.get("itemId"));
+  if (detail) {
+    answer(response, detail);
+    return;
+  }
   const step =
     isCrowded && thread?.[2] === "timeline" ? stepInCrowd(thread[1]) : null;
   if (step) {
@@ -483,8 +505,8 @@ server.on("upgrade", (request, socket, head) => {
     );
     upstream.write(head);
     upstream.pipe(socket).pipe(upstream);
+    upstream.once("data", () => sockets.add(socket));
   });
-  sockets.add(socket);
   socket.on("close", () => sockets.delete(socket));
   upstream.on("error", () => socket.destroy());
   socket.on("error", () => upstream.destroy());
