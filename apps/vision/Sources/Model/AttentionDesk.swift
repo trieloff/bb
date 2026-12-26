@@ -165,11 +165,13 @@ final class AttentionDesk {
             return
         }
         holds[undoable.number]?.request = nil
-        // It goes out even if the person has just left the app.
-        let time = UIApplication.shared.beginBackgroundTask()
+        // It goes out even if the person has just left the app. The system ends an app
+        // that takes longer than it may.
+        let sending = Task { try await send(request) }
+        let time = UIApplication.shared.beginBackgroundTask { sending.cancel() }
         defer { UIApplication.shared.endBackgroundTask(time) }
         do {
-            let data = try await send(request)
+            let data = try await sending.value
             if let reason = DecisionsAnswer.refusal(data) {
                 giveUp(undoable.number, because: reason)
             } else {
@@ -177,7 +179,8 @@ final class AttentionDesk {
                 answered[hold.entryID] = .arrived(.now)
             }
         } catch {
-            giveUp(undoable.number, because: error.localizedDescription)
+            let reason = sending.isCancelled ? URLError(.timedOut) : error
+            giveUp(undoable.number, because: reason.localizedDescription)
         }
     }
 
