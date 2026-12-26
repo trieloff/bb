@@ -32,6 +32,7 @@ final class AppModel {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let credentials: CredentialStore
     @ObservationIgnored let client: ConnectClient
+    @ObservationIgnored private var widgetCalls: WidgetCalls?
 
     private static let profilesKey = "servers"
     private static let activeKey = "activeServer"
@@ -53,6 +54,7 @@ final class AppModel {
         board.attach(activeProfile.map(session(for:)))
         for profile in profiles where profile.mode == .connect { credentials.share(profile.id) }
         leaveServer()
+        if defaults === UserDefaults.standard { widgetCalls = WidgetCalls(board) }
     }
 
     var activeProfile: ServerProfile? { profile(activeProfileID) }
@@ -168,7 +170,9 @@ final class AppModel {
 
     /// Tells the widgets where the app is. A test's model has settings of its own.
     private func leaveServer() {
-        if defaults === UserDefaults.standard { AppGroup.server = activeProfile }
+        guard defaults === UserDefaults.standard, AppGroup.server != activeProfile else { return }
+        AppGroup.server = activeProfile
+        WidgetCalls.serverHasChanged()
     }
 
     private func save() {
