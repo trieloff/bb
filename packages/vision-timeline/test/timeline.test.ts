@@ -283,7 +283,7 @@ describe("what the agent did between two texts", () => {
   it("is one run, with its calls in their order and its pictures", () => {
     const timeline = started([
       question(1, "Look"),
-      thought(2, "First the folder"),
+      thought(2, "**First** the folder, then **/*.ts"),
       command(3, "cd /demo && ls -la\n"),
       picture(4, "/demo/a.png"),
       command(5, "make", { status: "error", exitCode: 2 }),
@@ -313,7 +313,7 @@ describe("what the agent did between two texts", () => {
         output: "",
         note: null,
       },
-      thoughts: ["First the folder"],
+      thoughts: ["First the folder, then **/*.ts"],
       requests: [],
     });
   });
@@ -324,7 +324,10 @@ describe("what the agent did between two texts", () => {
     const timeline = started(rows, running);
     const first = render(timeline);
     expect(first.order).toEqual(["row-1"]);
-    expect(first.working).toMatchObject({ label: "Reading the folder" });
+    expect(first.working).toMatchObject({
+      label: "Reading the folder",
+      details: "Reading the folder",
+    });
 
     const pending = { status: "pending", completedAt: null } as const;
     timeline.receive(snapshot(3, [...rows, command(3, "ls", pending)]));

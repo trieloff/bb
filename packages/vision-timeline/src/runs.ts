@@ -211,6 +211,10 @@ export function latestThought(rows: readonly TimelineRow[]): ThoughtRow | null {
   return last !== undefined && isThought(last) ? last : null;
 }
 
+export function plainThought(text: string): string {
+  return text.replace(/\*\*(?=\S)([^*\n]+)\*\*/gu, "$1");
+}
+
 export function thoughtLabel(detail: string | null): string | null {
   return extractThinkingStatusLine(detail ?? undefined);
 }

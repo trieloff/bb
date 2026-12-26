@@ -30,7 +30,7 @@ struct RunningRow: View {
                     }
                 }
                 if showsThoughts, let details = conversation.working?.details {
-                    MessageTextView(text: MessageText(details), isQuiet: true)
+                    MessageTextView(text: MessageText(details), isQuiet: true).padding(.leading, 24)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -47,13 +47,20 @@ struct RunningRow: View {
             conversation.willUnfold()
             showsThoughts.toggle()
         } label: {
-            // The time goes along with the last word of a long line.
-            Text("\(Text(working.words).fontWeight(.semibold))\(time(since: working.start))")
-                .monospacedDigit()
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .frame(minHeight: 28)
-                .contentShape(.rect)
+            // Like what's left of its thoughts later, and less than what it says.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "brain").font(.footnote).frame(minWidth: 18)
+                    .accessibilityHidden(true)
+                // The time goes along with the last word of a long line.
+                Text("\(working.words)\(time(since: working.start))")
+                    .monospacedDigit()
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(minHeight: 28)
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .disabled(working.details == nil)
@@ -63,7 +70,7 @@ struct RunningRow: View {
 
     private func time(since start: Date?) -> Text {
         guard let start else { return Text(verbatim: "") }
-        return Text(", \(Text(start, style: .timer))").foregroundStyle(.secondary)
+        return Text(", \(Text(start, style: .timer))")
     }
 
     private func more(_ outline: String) -> some View {

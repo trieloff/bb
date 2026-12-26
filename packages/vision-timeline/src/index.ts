@@ -66,6 +66,7 @@ import {
   isPendingMessage,
   isThought,
   latestThought,
+  plainThought,
   type ThoughtRow,
   thoughtLabel,
 } from "./runs.js";
@@ -474,7 +475,7 @@ class Timeline {
     const known = this.#thinking?.id === id ? this.#thinking.label : null;
     return {
       label: label ?? known ?? (isActive ? "Thinking…" : "Working…"),
-      details: text?.trim() ? text : null,
+      details: text?.trim() ? plainThought(text) : null,
     };
   }
 
@@ -677,7 +678,8 @@ class Timeline {
   ): { text: string | null; load: DisplayRequest | null } {
     const { whole } = this.#whole(row, row.id, source ?? row);
     const load = this.#requests.get(row.id) ?? null;
-    return { text: whole?.kind === "system" ? whole.detail : null, load };
+    const text = whole?.kind === "system" ? whole.detail : null;
+    return { text: text === null ? null : plainThought(text), load };
   }
 
   #wholeCall(

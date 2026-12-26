@@ -21,7 +21,7 @@ import type {
   DisplayTitle,
   DisplayTool,
 } from "./display.js";
-import { type CallRow, wholeCommand } from "./runs.js";
+import { type CallRow, plainThought, wholeCommand } from "./runs.js";
 
 export type ActivityViewRow = Exclude<
   ThreadTimelineViewRow,
@@ -350,6 +350,6 @@ export function displayBodies(row: ActivityViewRow): DisplayBody[] {
   if (row.kind !== "system" || row.detail === null) return [];
   if (row.detail.trim() === "") return [];
   return row.systemKind === "operation" && row.operationKind === "reasoning"
-    ? markdown(row.detail)
+    ? markdown(plainThought(row.detail))
     : [{ kind: "code", text: row.detail }];
 }

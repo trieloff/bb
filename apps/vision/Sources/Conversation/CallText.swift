@@ -24,7 +24,7 @@ extension TerminalText {
     /// All there is, with what the agent thought first.
     static func whole(of call: AgentCall, _ content: CallContent?) -> Self {
         var parts = (content?.thoughts ?? []).map { thought in
-            lines(of: thought.replacing("**", with: ""), .dim).map { line in
+            lines(of: thought, .dim).map { line in
                 var line = line
                 line.pieces.insert(Piece(text: "# ", style: .init(ink: .dim)), at: 0)
                 return line
