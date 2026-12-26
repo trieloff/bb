@@ -134,11 +134,24 @@ extension SmokeTests {
         #endif
     }
 
+    /// Takes it away again.
+    func uncover() {
+        #if os(iOS)
+            guard app.buttons["Close sidebar"].firstMatch.exists else { return }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            let button = app.buttons["Show Sidebar"].firstMatch
+            XCTAssertTrue(button.comes(within: 5), "The list stays over the thread")
+            button.rest()
+        #endif
+    }
+
     func choose(tab: String) {
         showList()
         let button = tabButton(tab)
         expect(button, "There's no tab “\(tab)”")
         button.tap()
+        // What waits is in the middle, not in the list.
+        if tab == "Inbox" { uncover() }
         #if os(iOS)
             // An iPad's list goes to the thread that's open.
             if UIDevice.current.userInterfaceIdiom == .pad { isListAtTop = false }

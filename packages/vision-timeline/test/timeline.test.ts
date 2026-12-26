@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { TimelineRow } from "@bb/server-contract";
 import type {
-  DisplayActivity,
+  DisplayCallContent,
   DisplayRow,
+  DisplayRun,
   DisplayUpdate,
 } from "../src/display.js";
 import {
@@ -133,7 +134,6 @@ function thread(rest: Partial<ThreadState> = {}): string {
     statusChangedAt: START,
     lastReadAt: null,
     latestAttentionAt: START,
-    activeTurnDisplay: null,
     ...rest,
   });
 }
@@ -149,10 +149,40 @@ function started(rows: TimelineRow[], rest: Partial<ThreadState> = {}) {
   return timeline;
 }
 
-function activity(row: DisplayRow | undefined): DisplayActivity {
-  if (row?.kind !== "activity")
-    throw new Error(`Not an activity: ${row?.kind}`);
+function run(row: DisplayRow | undefined): DisplayRun {
+  if (row?.kind !== "run") throw new Error(`Not a run: ${row?.kind}`);
   return row;
+}
+
+function call(timeline: Timeline, id: string, isWhole = false) {
+  return JSON.parse(timeline.call(id, isWhole)) as DisplayCallContent;
+}
+
+function thought(seq: number, detail: string, rest: object = {}): TimelineRow {
+  return {
+    ...base(seq),
+    kind: "system",
+    systemKind: "operation",
+    operationKind: "reasoning",
+    reasoningId: `thought-${seq}`,
+    title: "Thought",
+    detail,
+    status: "completed",
+    completedAt: START + seq * 1000,
+    ...rest,
+  } as TimelineRow;
+}
+
+function picture(seq: number, path: string): TimelineRow {
+  return {
+    ...base(seq),
+    kind: "work",
+    workKind: "image-view",
+    status: "completed",
+    callId: `call-${seq}`,
+    path,
+    completedAt: START + seq * 1000,
+  };
 }
 
 describe("what changed", () => {
@@ -242,51 +272,133 @@ describe("a running thread", () => {
   });
 });
 
-describe("a command", () => {
-  it("shows what it printed once opened", () => {
-    const row = command(2, "ls", { output: "README.md\n" });
-    const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
-    const closed = activity(render(timeline).rows[1]);
-    expect(closed).toMatchObject({
-      isExpandable: true,
-      isOpen: false,
-      bodies: [],
-    });
-
-    timeline.setOpen("row-2", true);
-    const [open] = render(timeline).rows;
-    expect(activity(open).bodies).toMatchObject([
-      { kind: "command", command: "ls", output: "README.md\n", exitCode: 0 },
+describe("what the agent did between two texts", () => {
+  it("is one run, with its calls in their order and its pictures", () => {
+    const timeline = started([
+      question(1, "Look"),
+      thought(2, "First the folder"),
+      command(3, "cd /demo && ls -la\n"),
+      picture(4, "/demo/a.png"),
+      command(5, "make", { status: "error", exitCode: 2 }),
+      answer(6, "Then the rest"),
+      command(7, "ls"),
+      answer(8, "Done"),
     ]);
+    const { order, rows } = render(timeline);
+    expect(order).toEqual([
+      "row-1",
+      "run:row-3",
+      "row-6",
+      "run:row-7",
+      "row-8",
+    ]);
+    const { calls, pictures, isLive } = run(rows[1]);
+    expect(calls).toMatchObject([
+      { id: "row-3", title: "ls -la", state: "done", note: null },
+      { id: "row-5", title: "make", state: "failed", note: "Exit 2" },
+    ]);
+    expect(pictures).toEqual([{ id: "row-4", path: "/demo/a.png" }]);
+    expect(isLive).toBe(false);
+    expect(call(timeline, "row-3", true)).toEqual({
+      body: {
+        kind: "command",
+        command: "cd /demo && ls -la",
+        output: "",
+        note: null,
+      },
+      thoughts: ["First the folder"],
+      requests: [],
+    });
   });
 
-  it("fetches output the server left out, and says when that fails", () => {
+  it("grows while the agent works, and leaves a last thought to the end", () => {
+    const running = { status: "active", displayStatus: "active" } as const;
+    const rows = [question(1, "Look"), thought(2, "**Reading the folder**")];
+    const timeline = started(rows, running);
+    const first = render(timeline);
+    expect(first.order).toEqual(["row-1"]);
+    expect(first.working).toMatchObject({ label: "Reading the folder" });
+
+    const pending = { status: "pending", completedAt: null } as const;
+    timeline.receive(snapshot(3, [...rows, command(3, "ls", pending)]));
+    const begun = run(render(timeline).rows[0]);
+    expect(begun).toMatchObject({
+      isLive: true,
+      calls: [{ state: "running" }],
+    });
+
+    const output = { ...pending, output: "a.ts\n" };
+    timeline.receive(snapshot(4, [...rows, command(3, "ls", output)]));
+    const more = run(render(timeline).rows[0]);
+    expect(more.calls[0]?.version).not.toBe(begun.calls[0]?.version);
+    expect(call(timeline, "row-3").body).toMatchObject({ output: "a.ts\n" });
+  });
+
+  it("fetches output the server left out, once, and again after it failed", () => {
     const row = command(2, "ls", { contentDeferred: true });
     const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
     expect(render(timeline).requests).toEqual([]);
-
-    timeline.setOpen("row-2", true);
-    const asking = render(timeline);
+    const asking = call(timeline, "row-2");
+    expect(asking.body).toBeNull();
     expect(asking.requests).toMatchObject([
       { rowId: "row-2", query: { turnId: "t1", itemId: "call-2" } },
     ]);
-    expect(activity(asking.rows[0]).load).toBe("loading");
+    expect(call(timeline, "row-2").requests).toEqual([]);
     expect(render(timeline).requests).toEqual([]);
 
     timeline.failDetail("row-2");
-    expect(activity(render(timeline).rows[0]).load).toBe("failed");
-
-    timeline.loadDetail("row-2");
-    expect(render(timeline).requests).toHaveLength(1);
+    expect(call(timeline, "row-2").requests).toHaveLength(1);
     const whole = command(2, "ls", { output: "src\n" });
     timeline.addDetail(
       "row-2",
       JSON.stringify({ rows: [whole], olderCursor: null }),
     );
-    expect(activity(render(timeline).rows[0])).toMatchObject({
-      load: null,
-      bodies: [{ kind: "command", output: "src\n" }],
+    expect(call(timeline, "row-2")).toMatchObject({
+      body: { kind: "command", output: "src\n" },
+      requests: [],
     });
+  });
+
+  it("gets by with a part of long output until all of it is wanted", () => {
+    const outputPreview = {
+      experimental_fullOutputAvailability: "available" as const,
+      totalChars: 9000,
+    };
+    const row = command(2, "ls", { output: "a…z", outputPreview });
+    const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
+    render(timeline);
+    expect(call(timeline, "row-2")).toMatchObject({
+      body: { output: "a…z" },
+      requests: [],
+    });
+    expect(call(timeline, "row-2", true).requests).toHaveLength(1);
+  });
+
+  it("names a server's tool without what only programs read", () => {
+    const row = {
+      ...base(2),
+      kind: "work",
+      workKind: "tool",
+      status: "completed",
+      callId: "call-2",
+      toolName: "mcp__browser__open",
+      toolArgs: { url: "http://localhost:4000" },
+      output: "",
+      completedAt: START + 2000,
+      approvalStatus: null,
+    } as TimelineRow;
+    const timeline = started([question(1, "Look"), row, answer(3, "Done")]);
+    expect(run(render(timeline).rows[1]).calls[0]?.title).toMatch(
+      /^browser: open/u,
+    );
+  });
+
+  it("is sent again only when something in it changed", () => {
+    const rows = [question(1, "Look"), command(2, "ls"), answer(3, "Done")];
+    const timeline = started(rows);
+    render(timeline);
+    timeline.receive(snapshot(4, [...rows, answer(4, "Really")]));
+    expect(render(timeline).rows.map(({ id }) => id)).toEqual(["row-4"]);
   });
 });
 

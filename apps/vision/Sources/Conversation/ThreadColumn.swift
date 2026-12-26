@@ -21,9 +21,11 @@ struct ThreadColumn: Equatable, Sendable {
         trail = lead
     }
 
-    /// Where the message box begins: with the words, or on a phone closer to the
-    /// edge, as in Messages.
-    var inset: Double { lead > Self.margin ? lead : 12 }
+    /// Where the message box begins: with the words, or where they have little room
+    /// closer to the edge, as in Messages. It's never wider than the words can be.
+    var inset: Double {
+        lead > Self.margin ? lead : max(12, (width + lead + trail - Self.measure) / 2)
+    }
 
     init() {}
 }

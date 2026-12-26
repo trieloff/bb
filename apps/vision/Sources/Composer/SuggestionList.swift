@@ -25,6 +25,17 @@ struct SuggestionPlace: ViewModifier {
     private static let gap = 8.0
 }
 
+/// What they hang above: the box, whatever stands on it.
+struct HoldsSuggestions: ViewModifier {
+    let composer: Composer
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+            composer.frame = $0
+        }
+    }
+}
+
 /// What could go where the cursor is: the threads, files or commands there are for
 /// what's being written.
 struct SuggestionList: View {

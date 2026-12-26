@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What an agent did, in one line that opens to show more.
+/// What went on, in one line that opens to show more.
 struct ActivityRow: View {
     @Environment(Conversation.self) private var conversation
     let activity: Activity
@@ -57,8 +57,9 @@ struct ActivityRow: View {
                 EmptyView()
             }
         }
-        .padding(.leading, 14)
-        .overlay(alignment: .leading) {
+        .insetColumn(by: 14)
+        // The strips in it go over the line.
+        .background(alignment: .leading) {
             if activity.isGroup { Capsule().fill(.quaternary).frame(width: 2) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

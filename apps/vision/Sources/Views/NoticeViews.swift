@@ -87,6 +87,19 @@ struct NoticeCard: View {
     }
 }
 
+/// All of them, in place of a message box.
+struct NoticeStack: View {
+    let shell: WebShell
+
+    var body: some View {
+        VStack(spacing: 8) {
+            WorkBar(shell: shell)
+            ForEach(shell.notices.state.cards) { NoticeCard(notices: shell.notices, notice: $0) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// The same for a page without a message box.
 struct NoticeLayer: View {
     let shell: WebShell
@@ -96,18 +109,12 @@ struct NoticeLayer: View {
         let scale = shell.webView.scrollView.zoomScale
         if let place = shell.notices.state.frame?.scaled(by: scale) {
             GeometryReader { proxy in
-                VStack(spacing: 8) {
-                    WorkBar(shell: shell)
-                    ForEach(shell.notices.state.cards) {
-                        NoticeCard(notices: shell.notices, notice: $0)
+                NoticeStack(shell: shell)
+                    .frame(width: place.width)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: {
+                        height = $0
+                        shell.notices.setHeight($0 / scale)
                     }
-                }
-                .frame(width: place.width)
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: {
-                    height = $0
-                    shell.notices.setHeight($0 / scale)
-                }
                 .padding(.leading, place.minX)
                 .padding(.top, max(0, place.maxY - height - ShellSurface.inset(proxy)))
             }

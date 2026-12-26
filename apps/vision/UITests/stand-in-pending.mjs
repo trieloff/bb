@@ -333,6 +333,10 @@ export function timelineChange(threadId) {
   };
 }
 
+export const endRun = (threadId) => {
+  waiting.get(threadId).isBusy = false;
+};
+
 export const hasRows = (threadId) => waiting.has(threadId);
 
 export const workOf = (threadId) => waiting.get(threadId)?.work ?? {};

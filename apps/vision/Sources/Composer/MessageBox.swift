@@ -38,11 +38,17 @@ struct MessageBox: View {
             FloatingGroup {
                 VStack(spacing: 8) {
                     if isOnShow { around }
-                    content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                        composer.frame = $0
-                    }
+                    #if os(visionOS)
+                        content
+                    #else
+                        content.modifier(HoldsSuggestions(composer: composer))
+                    #endif
                 }
             }
+            #if os(visionOS)
+                // Two layers above the messages would be one too many to read.
+                .modifier(HoldsSuggestions(composer: composer))
+            #endif
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
         .fixedSize(horizontal: false, vertical: true)

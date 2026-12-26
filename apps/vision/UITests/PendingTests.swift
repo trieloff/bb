@@ -366,7 +366,6 @@ extension SmokeTests {
                     until { messageBox.exists && abs(messageBox.frame.maxY - end) < 4 },
                     "The box isn't back at the end of the page")
             }
-            app.buttons["Hide Sidebar"].firstMatch.tap()
             startWriting()
         }
     #endif

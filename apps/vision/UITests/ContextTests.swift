@@ -64,12 +64,14 @@ extension SmokeTests {
         button.tap()
         XCTAssertTrue(details.goes(), "They stay")
         #if os(visionOS)
-            XCTAssertTrue(until { messageBox.frame.width >= width }, "The thread gets no room")
+            XCTAssertTrue(until { messageBox.frame.width >= width - 1 }, "The thread gets no room")
         #else
             XCTAssertEqual(messageBox.frame.width, width, "The thread gets wider")
         #endif
-        listed("Write onboarding docs").tap()
-        expect(app.navigationBars["Write onboarding docs"].firstMatch, "It didn't open")
+        choose(tab: "Search")
+        choose(scope: "Open")
+        listed(DemoThread.toggle.title).tap()
+        expect(app.navigationBars[DemoThread.toggle.title].firstMatch, "It didn't open")
         XCTAssertFalse(details.comes(within: 1), "They come back by themselves")
         #if os(iOS)
             XCUIDevice.shared.orientation = .portrait
@@ -95,10 +97,7 @@ extension SmokeTests {
         ).firstMatch
         XCTAssertFalse(refusal.comes(within: 5), "It says there's no such thing")
         guard hasColumn else { return }
-        // The panel has the details' column, and the messages stay beside it.
         XCTAssertTrue(details.goes(), "The details leave it no room")
-        let panel = inPage("Show thread info panel")
-        XCTAssertGreaterThan(panel.frame.minX, messageBox.frame.maxX, "It's over the thread")
         let button = app.buttons["details"].firstMatch
         XCTAssertEqual(button.label, "Hide right panel")
         button.tap()

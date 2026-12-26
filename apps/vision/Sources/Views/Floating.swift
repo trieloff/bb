@@ -4,17 +4,17 @@ extension View {
     /// The material of a control of the app's own that lies over the page.
     ///
     /// On iPhone and iPad that is glass. On Apple Vision Pro the window is made
-    /// of it already, so what is for writing is a hollow in it, and what is for
-    /// tapping stands out from it.
+    /// of it already, and what scrolls behind more of it could still be read. So
+    /// there what is for writing is dark, and what is for tapping lighter.
     @ViewBuilder
     func floats(in shape: some InsettableShape, isButton: Bool = false) -> some View {
         #if os(visionOS)
             if isButton {
-                background(.thinMaterial, in: shape)
+                background(Color(white: 0.24), in: shape)
                     .contentShape(.hoverEffect, shape)
                     .hoverEffect()
             } else {
-                background(.black.opacity(0.3), in: shape)
+                background(Color(white: 0.11), in: shape)
                     .overlay { shape.strokeBorder(.white.opacity(0.1)) }
             }
         #else

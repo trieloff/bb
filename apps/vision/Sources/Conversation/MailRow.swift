@@ -45,6 +45,7 @@ struct MailRow: View {
 private struct LetterRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @Environment(\.threadColumn) private var column
     let message: Notice
 
     var body: some View {
@@ -76,6 +77,7 @@ private struct LetterRow: View {
                 Folded(most: 110) { MessageTextView(text: message.text, isQuiet: true) }
                 AttachmentsView(attachments: message.attachments)
             }
+            .environment(\.threadColumn, column.enclosed(by: 62))
             .padding(.leading, 34)
         }
         .padding(.horizontal, 14)

@@ -73,7 +73,7 @@ final class Composer {
     var suggestions: PromptSuggestions?
     /// How high the list of them would like to be.
     var suggestionsHeight = 0.0
-    /// Where in the window the box is, for the list to hang above it.
+    /// Where in the window the list hangs above.
     var frame = CGRect.zero
     @ObservationIgnored var found: SuggestionMatch.Found?
     @ObservationIgnored var declined: SuggestionMatch.Found?
@@ -89,7 +89,9 @@ final class Composer {
     /// What's written now, and where the cursor is.
     @ObservationIgnored private(set) var written = Shown()
     /// Where in the window the pills above the box are.
-    var pillFrames: [Pill: CGRect] = [:]
+    private(set) var pillFrames: [Pill: CGRect] = [:]
+    /// The row that said so: as one takes another's place, both are there.
+    @ObservationIgnored private var pillRows: [Pill: UUID] = [:]
     /// The same for what tells how full the agent's memory is.
     var contextFrame = CGRect.zero
 
@@ -335,6 +337,17 @@ final class Composer {
             if panel == .menu { menuLeft = .now }
             goOn()
         }
+    }
+
+    func place(_ pill: Pill, at frame: CGRect, in row: UUID) {
+        pillFrames[pill] = frame
+        pillRows[pill] = row
+    }
+
+    func remove(_ pill: Pill, of row: UUID) {
+        guard pillRows[pill] == row else { return }
+        pillFrames[pill] = nil
+        pillRows[pill] = nil
     }
 
     /// Whether a menu is open over the box, or was a moment ago. The touch beside it

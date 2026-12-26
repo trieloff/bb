@@ -43,31 +43,25 @@ export interface DisplayAgent {
   detail: string | null;
 }
 
+export interface DisplayTool {
+  kind: "tool";
+  detail: string | null;
+  name: string;
+  arguments: { name: string; value: string }[];
+  output: string;
+  note: string | null;
+}
+
+export interface DisplaySteps {
+  kind: "steps";
+  detail: string | null;
+  explanation: string | null;
+  steps: DisplayStep[];
+}
+
 export type DisplayBody =
-  | {
-      kind: "command";
-      command: string;
-      source: string | null;
-      output: string;
-      exitCode: number | null;
-      note: string | null;
-    }
-  | {
-      kind: "tool";
-      detail: string | null;
-      name: string;
-      arguments: { name: string; value: string }[];
-      output: string;
-      note: string | null;
-    }
-  | { kind: "diff"; path: string; diff: string; stderr: string | null }
-  | { kind: "image"; path: string | null; error: string | null }
-  | {
-      kind: "steps";
-      detail: string | null;
-      explanation: string | null;
-      steps: DisplayStep[];
-    }
+  | DisplayTool
+  | DisplaySteps
   | {
       kind: "answers";
       items: { question: string; answer: string | null }[];
@@ -80,6 +74,24 @@ export type DisplayBody =
       phases: { title: string; agents: DisplayAgent[] }[];
       error: string | null;
     };
+
+export type DisplayCallBody =
+  | {
+      kind: "command";
+      command: string;
+      output: string;
+      note: string | null;
+    }
+  | { kind: "diff"; diff: string; stderr: string | null }
+  | { kind: "text"; text: string }
+  | DisplayTool
+  | DisplaySteps;
+
+export interface DisplayCallContent {
+  body: DisplayCallBody | null;
+  thoughts: string[];
+  requests: DisplayRequest[];
+}
 
 export type DisplayLoad = "loading" | "failed" | "more" | "loadingMore" | null;
 
@@ -147,6 +159,35 @@ export interface DisplayActivity extends DisplayBase {
   load: DisplayLoad;
 }
 
+export interface DisplayCall {
+  id: string;
+  title: string;
+  isCommand: boolean;
+  detail: string | null;
+  glyph: string;
+  tint: { light: string; dark: string } | null;
+  state: "running" | "waiting" | "done" | "failed" | "stopped";
+  note: string | null;
+  startedAt: number;
+  endedAt: number | null;
+  added: number;
+  removed: number;
+  hasContent: boolean;
+  version: string;
+}
+
+export interface DisplayPicture {
+  id: string;
+  path: string;
+}
+
+export interface DisplayRun extends DisplayBase {
+  kind: "run";
+  isLive: boolean;
+  calls: DisplayCall[];
+  pictures: DisplayPicture[];
+}
+
 export interface DisplayDivider extends DisplayBase {
   kind: "divider";
 }
@@ -157,10 +198,11 @@ export type DisplayRow =
   | DisplayNotice
   | DisplayMail
   | DisplayActivity
+  | DisplayRun
   | DisplayDivider;
 
 export interface DisplayWorking {
-  label: string | null;
+  label: string;
   details: string | null;
   startedAt: number | null;
 }
