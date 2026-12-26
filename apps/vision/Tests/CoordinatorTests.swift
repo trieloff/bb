@@ -37,21 +37,38 @@ struct CoordinatorTests {
         #expect(rows["thr_c"]?.difficulty == nil)
     }
 
-    /// Wider than its row, it would push the title out of the list.
-    @Test func wrapsFiguresThatDoNotFit() {
-        let coordinator = Coordinator(
-            id: "c", headline: "Everything at once", openQuestions: 12, openThreads: 13,
-            metrics: .init(open: 60, draft: 10, failing: 19, issues: 630),
-            resolutionHours: [1, 2, 3])
-        let figures = UIHostingController(
-            rootView: WrappingRow(spacing: 12, lineSpacing: 2) {
-                ForEach(CoordinatorFigures(coordinator: coordinator).counts) { CountLabel(count: $0) }
-            })
-        func size(_ width: CGFloat) -> CGSize {
-            figures.sizeThatFits(in: CGSize(width: width, height: 1000))
+    /// Whatever there's to say of them, and none is wider than the list.
+    @Test func allRowsAreAsTall() {
+        let model = AppModel(
+            defaults: UserDefaults(suiteName: "CoordinatorTests")!,
+            credentials: CredentialStore(service: "CoordinatorTests"))
+        func size(
+            _ headline: String?, metrics: Coordinator.Metrics? = nil, hours: [Double?] = [],
+            sign: Attention.Entry.Kind? = nil, members: Int = 0
+        ) -> CGSize {
+            func family(_ id: String) -> ThreadFamily {
+                ThreadFamily(
+                    ThreadSummary(
+                        id: id, projectID: "p", projectName: "Shop", title: "Webshop Coordinator",
+                        state: .idle, isUnread: false, isPinned: false, updatedAt: .distantPast))
+            }
+            var first = family("shop")
+            first.members = (0..<members).map { family("\($0)") }
+            let row = CoordinatorRow(
+                row: ThreadListRow(family: first, depth: 0, isOpen: false),
+                coordinator: Coordinator(
+                    id: "shop", headline: headline, openQuestions: 0, openThreads: 0, metrics: metrics),
+                pace: Pace(id: "shop", hours: hours), sign: sign, onFold: {}
+            )
+            return UIHostingController(rootView: row.environment(model))
+                .sizeThatFits(in: CGSize(width: 280, height: 1000))
         }
-        #expect(size(180).width <= 180)
-        #expect(size(180).height > size(600).height)
+        let crowded = Coordinator.Metrics(open: 60, draft: 10, failing: 19, issues: 630)
+        let least = size(nil)
+        #expect(least.width <= 280)
+        #expect(size("Waits", hours: [1, 2, 3]) == least)
+        #expect(size("Waits for a color, and for the two pull requests that came in", metrics: crowded) == least)
+        #expect(size("Waits", metrics: crowded, hours: [1, 2, 3], sign: .question, members: 3) == least)
     }
 
     @Test func plotsSlowerWorkHigher() {
