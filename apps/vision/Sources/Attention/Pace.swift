@@ -156,6 +156,8 @@ struct PaceLine: View {
     var fill = 0.22
     /// Free to the right of the end.
     var margin = 0.0
+    /// Free below the sign, where one that's taller than others would touch the edge.
+    var foot = 0.0
     /// Whether to say how long it has stood still, where there's room for it.
     var saysTime = true
 
@@ -189,7 +191,7 @@ struct PaceLine: View {
             sign
                 .position(
                     x: right + (mark > 0 ? 5 + mark / 2 : 0),
-                    y: mark > 0 ? min(max(end, mark / 2), height - mark / 2) : end)
+                    y: mark > 0 ? min(max(end, mark / 2), height - mark / 2 - foot) : end)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pace.caption ?? "Nothing closed in 14 days")

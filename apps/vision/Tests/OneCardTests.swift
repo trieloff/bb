@@ -1,0 +1,355 @@
+import Foundation
+import Testing
+
+@testable import BBVision
+
+/// The queue and the coordinators as the server sends them.
+struct OneCardStage {
+    static let now = Calendar.current.date(
+        from: DateComponents(year: 2026, month: 5, day: 20, hour: 14, minute: 32))!
+
+    var entries: [String] = []
+    var held: [String] = []
+    var memory = OneCardMemory()
+
+    static func at(_ minutes: Double) -> Date { now + minutes * 60 }
+    private static func milliseconds(_ date: Date) -> Int { Int(date.timeIntervalSince1970 * 1000) }
+
+    static func entry(
+        _ id: String, _ kind: String, of name: String = "Harbor", text: String = "Which teal?",
+        short: String? = nil, detail: String? = nil, options: [String] = [],
+        recommended: String? = nil, waiting: Int = 0, minutes: Double = -3, more: String = ""
+    ) -> String {
+        func quoted(_ text: String?) -> String {
+            text.map { String(decoding: try! JSONEncoder().encode($0), as: UTF8.self) } ?? "null"
+        }
+        let options = options.map { #"{"value":\#(quoted($0)),"label":\#(quoted($0))}"# }
+        let thread = name.lowercased()
+        return """
+            {"id":"\(id)","kind":"\(kind)","threadId":"\(thread)","projectId":"p",
+             "title":"\(name) Coordinator",
+             "coordinator":{"threadId":"\(thread)","title":"\(name) Coordinator"},
+             "since":\(milliseconds(at(minutes))),"text":\(quoted(text)),"short":\(quoted(short)),
+             "detail":\(quoted(detail)),"options":[\(options.joined(separator: ","))],
+             "recommended":\(quoted(recommended)),"multiSelect":false,"allowsText":true,
+             "waiting":\(waiting),"source":{"type":"card","itemId":"i"}\(more)}
+            """
+    }
+
+    static func answer(_ id: String, to entry: String, of name: String, seconds: Double) -> String {
+        """
+        {"answerId":"\(id)","entryId":"\(entry)","threadId":"\(name.lowercased())",
+         "label":"Pine","sendsAt":\(milliseconds(now + seconds))}
+        """
+    }
+
+    var queue: Data {
+        Data(
+            """
+            {"result":{"entries":[\(entries.joined(separator: ","))],
+             "held":[\(held.joined(separator: ","))],
+             "coordinators":{"total":45,"working":9}}}
+            """.utf8)
+    }
+
+    static let names = ["Harbor", "Lantern", "Orchard", "Cedar", "Fern", "Quill", "Falcon", "Tide"]
+    static var flock: Data {
+        let rows = names.enumerated().map { place, name in
+            let hours = (0..<14).map { day -> String in
+                if (day * 7 + place * 5) % 11 == 0 { return "null" }
+                return "\(Double((day * 5 + place * 3) % 9 + 2) * [1.2, 0.3, 4, 0.1][place % 4])"
+            }
+            return """
+                {"threadId":"\(name.lowercased())","title":"\(name) Coordinator",
+                 "headline":"Dark mode is in review","metrics":{"mttr":[\(hours.joined(separator: ","))]}}
+                """
+        }
+        return Data(#"{"result":{"coordinators":[\#(rows.joined(separator: ","))]}}"#.utf8)
+    }
+
+    /// Read at this many minutes from now.
+    func read(_ minutes: Double = 0) -> OneCardMemory {
+        var memory = memory
+        memory.receive(queue, at: Self.at(minutes))
+        memory.flock = Self.flock
+        memory.flockReadAt = Self.at(minutes)
+        return memory
+    }
+}
+
+struct OneCardPlanTests {
+    private typealias Stage = OneCardStage
+    private let now = OneCardStage.now
+    private static let pine = OneCardMemory.Given(
+        answerID: "h", entryID: "q", threadID: "harbor", name: "Harbor", words: "Pine sent",
+        sendsAt: OneCardStage.now + 4, at: OneCardStage.now - 1)
+
+    private func plan(_ memory: OneCardMemory, only id: String? = nil, at time: Date? = nil) -> OneCardPlan {
+        OneCardPlan(memory, only: id, at: time ?? now)
+    }
+
+    @Test func putsTheMostUrgentInFrontAndSaysHowManyWait() throws {
+        let stage = Stage(entries: [
+            Stage.entry("q", "question"), Stage.entry("s", "stuck", of: "Orchard"),
+            Stage.entry("l1", "loose"), Stage.entry("l2", "loose"),
+        ])
+        let first = try #require(plan(stage.read()).entries.first)
+        guard case .card(let stop, let count, let pace, let asOf) = first.face else {
+            Issue.record("No card")
+            return
+        }
+        #expect(stop.id == "s" && count == 3, "Loose ends are one")
+        #expect(pace?.state == .waiting(.stuck) && asOf == nil)
+    }
+
+    @Test func showsUndoThenTheNextCardWithoutAskingAgain() throws {
+        var stage = Stage(entries: [Stage.entry("r", "ready", of: "Lantern")])
+        stage.held = [Stage.answer("h", to: "q", of: "Harbor", seconds: 4)]
+        stage.memory.given = [Self.pine]
+        let plan = plan(stage.read())
+        #expect(plan.entries.map(\.date) == [now, now + 4, Stage.at(60)])
+        guard case .sent(let given, let next, let left, let pace) = plan.entries[0].face else {
+            Issue.record("No way back")
+            return
+        }
+        #expect(given.words == "Pine sent" && next?.id == "r" && left == 1)
+        #expect(pace?.state == .working)
+        guard case .card(let stop, let count, _, _) = plan.entries[1].face else {
+            Issue.record("No next card")
+            return
+        }
+        #expect(stop.id == "r" && count == 1)
+        #expect(plan.asksAgain > now + 60)
+    }
+
+    @Test func knowsAnswersGivenElsewhere() {
+        var stage = Stage()
+        stage.held = [
+            Stage.answer("a", to: "x", of: "Lantern", seconds: 2),
+            Stage.answer("b", to: "y", of: "Harbor", seconds: 4),
+            Stage.answer("c", to: "z", of: "Harbor", seconds: -1),
+        ]
+        guard case .sent(let given, nil, 0, _) = plan(stage.read()).entries[0].face else {
+            Issue.record("No way back")
+            return
+        }
+        #expect(given.answerID == "b", "The last one that can still be taken back")
+        #expect(given.name == "Harbor" && given.words == "Pine")
+        guard case .calm = plan(stage.read(), only: "fern").entries[0].face else {
+            Issue.record("Another coordinator's answer")
+            return
+        }
+    }
+
+    @Test func countsAnAnswerEvenIfTheServerIsGoneSince() {
+        var memory = Stage(entries: [Stage.entry("q", "question")]).read(-20)
+        memory.given = [Self.pine]
+        memory.fail(URLError(.timedOut))
+        let faces = plan(memory).entries.map(\.face)
+        guard case .sent = faces[0], case .calm = faces[1] else {
+            Issue.record("The question is asked again")
+            return
+        }
+    }
+
+    @Test func neverLetsAClockThatIsAheadKeepUndoLonger() {
+        var stage = Stage()
+        stage.held = [Stage.answer("h", to: "q", of: "Harbor", seconds: 300)]
+        #expect(plan(stage.read()).entries[1].date == now + 5)
+    }
+
+    @Test func saysBrieflyThatAnAnswerDidNotGetThrough() {
+        var memory = Stage(entries: [Stage.entry("q", "question")]).read()
+        let trouble = OneCardMemory.Trouble(
+            name: "Harbor", words: "Not sent", reason: "The server is out of reach", at: now)
+        memory.trouble = trouble
+        let entries = plan(memory).entries
+        #expect(entries[0].face == .trouble(trouble))
+        #expect(entries[1].date == now + OneCardPlan.troubleTime)
+        guard case .card = entries[1].face else {
+            Issue.record("The question is gone")
+            return
+        }
+        guard case .card = plan(memory, at: now + 9).entries[0].face else {
+            Issue.record("It says so for too long")
+            return
+        }
+    }
+
+    @Test func keepsTheLastCardAndItsTimeForAnHour() {
+        var memory = Stage(entries: [Stage.entry("q", "question")]).read(-20)
+        memory.fail(URLError(.notConnectedToInternet))
+        let plan = plan(memory)
+        guard case .card(_, _, _, let asOf) = plan.entries[0].face else {
+            Issue.record("A failed read took the card away")
+            return
+        }
+        #expect(asOf == Stage.at(-20))
+        #expect(plan.entries.last == .init(date: Stage.at(40), face: .silent(since: Stage.at(-20))))
+        #expect(plan.asksAgain == Stage.at(15), "It tries again sooner")
+        let later = self.plan(memory, at: Stage.at(41))
+        #expect(later.entries == [.init(date: Stage.at(41), face: .silent(since: Stage.at(-20)))])
+        #expect(OneCardPlan(OneCardMemory(), only: nil, at: now).entries.map(\.face) == [.silent(since: nil)])
+    }
+
+    @Test func saysWhatItNeeds() {
+        func face(_ error: any Error, on server: Bool = true) -> OneCardFace {
+            var memory = Stage(entries: [Stage.entry("q", "question")]).read()
+            if server {
+                memory.server = ServerProfile(
+                    id: "s", label: "S", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct)
+            }
+            memory.fail(error)
+            return plan(memory).entries[0].face
+        }
+        #expect(face(ServerLink.Failure.needsApp, on: false) == .needs(.server))
+        #expect(face(ServerLink.Failure.needsApp) == .needs(.signIn))
+        #expect(face(ServerLink.Failure.status(401)) == .needs(.signIn))
+        #expect(face(ServerLink.Failure.status(404)) == .needs(.plugin))
+    }
+
+    @Test func asksLessOftenAtNightAndStaysWithinWhatWidgetsGet() {
+        var time = Calendar.current.startOfDay(for: now)
+        let end = time + 24 * 60 * 60
+        var count = 0
+        while time < end {
+            var memory = Stage().read()
+            memory.readAt = time
+            let plan = plan(memory, at: time)
+            #expect(plan.entries.last!.date > plan.asksAgain, "It's old before it asks again")
+            time = plan.asksAgain
+            count += 1
+        }
+        #expect((30...40).contains(count), "\(count) a day")
+    }
+
+    @Test func showsOneCoordinatorsThingsOrHowItIsDoing() {
+        let stage = Stage(entries: [
+            Stage.entry("s", "stuck", of: "Orchard"), Stage.entry("q", "question"),
+        ])
+        guard case .card(let stop, let count, _, _) = plan(stage.read(), only: "harbor").entries[0].face
+        else {
+            Issue.record("No card")
+            return
+        }
+        #expect(stop.id == "q" && count == 1)
+        guard case .calm(let calm) = plan(stage.read(), only: "fern").entries[0].face else {
+            Issue.record("Nothing waits at Fern")
+            return
+        }
+        #expect(calm.name == "Fern" && calm.headline == "Dark mode is in review")
+        #expect(calm.paces.map(\.id) == ["fern"] && calm.at == now)
+    }
+
+    @Test func comparesWhatIsShownAndNothingElse() throws {
+        func gist(_ entries: [String], held: [String] = []) -> String {
+            plan(Stage(entries: entries, held: held).read()).gist
+        }
+        let question = Stage.entry("q", "question", waiting: 2)
+        let held = [Stage.answer("h", to: "x", of: "Fern", seconds: 4)]
+        #expect(gist([question]) == gist([question], held: held), "Undo goes by itself")
+        #expect(gist([question]) != gist([Stage.entry("q", "question", waiting: 3)]))
+        #expect(gist([question]) != gist([]))
+        let attention = try PluginAnswer.result(Attention.self, Stage(entries: [question]).queue)
+        #expect(OneCardPlan.gist(of: attention, only: nil) == gist([question]))
+    }
+}
+
+struct OneCardOfferTests {
+    private typealias Stage = OneCardStage
+
+    private func offers(_ entry: String) throws -> [OneCardOffer] {
+        let attention = try PluginAnswer.result(Attention.self, Stage(entries: [entry]).queue)
+        return OneCardOffer.all(for: try #require(attention.stops.first))
+    }
+
+    private func leadsIntoTheApp(_ offers: [OneCardOffer]) -> Bool {
+        guard offers.count == 1, case .open(let url) = offers[0].way else { return false }
+        return url.query()?.contains("entry=") == true
+    }
+
+    @Test func offersThreeAnswersAndTheSuggestedOneAmongThem() throws {
+        let colors = ["Lagoon #1FA2C9", "Teal #12A594", "Pine #1D7F56", "Sand #D9C39A"]
+        let offers = try offers(
+            Stage.entry("q", "question", options: colors, recommended: "Sand #D9C39A"))
+        #expect(offers.map(\.title) == ["Lagoon", "Teal", "Sand"])
+        #expect(offers.map(\.isMain) == [false, false, true])
+        #expect(offers.last?.swatch == "#D9C39A")
+        #expect(offers.last?.way == .answer(entryID: "q", choiceID: "Sand #D9C39A"))
+    }
+
+    @Test func offersNothingThatCannotBeReadToTheEnd() throws {
+        func small(_ suggested: String) throws -> OneCardOffer {
+            let entry = Stage.entry("q", "question", options: [suggested, "No"], recommended: suggested)
+            let attention = try PluginAnswer.result(Attention.self, Stage(entries: [entry]).queue)
+            return OneCardOffer.one(for: try #require(attention.stops.first))
+        }
+        #expect(try small("Keep them for a year").title == "Keep them for a year")
+        #expect(leadsIntoTheApp([try small("Keep them for a year and warn everybody")]))
+        let long = String(repeating: "word ", count: 14)
+        #expect(leadsIntoTheApp(try offers(
+            Stage.entry("q", "question", options: [long, "No"], recommended: long))))
+    }
+
+    @Test func leadsIntoTheAppForWhatOnlyWorksThere() throws {
+        let secret = try offers(Stage.entry("k", "secret"))
+        #expect(secret.map(\.title) == ["Enter it"] && leadsIntoTheApp(secret))
+        let plan = try offers(Stage.entry("p", "plan", options: ["allow", "deny"]))
+        #expect(plan.map(\.title) == ["Read the plan"] && leadsIntoTheApp(plan))
+        let part = #"{"id":"a","prompt":"A?","multiSelect":false,"allowFreeText":true,"options":[]}"#
+        let several = try offers(
+            Stage.entry("q", "question", more: #","questions":[\#(part),\#(part)]"#))
+        #expect(several.map(\.title) == ["Answer 2 questions"] && leadsIntoTheApp(several))
+        #expect(leadsIntoTheApp(try offers(Stage.entry("q", "question"))), "In one's own words")
+        #expect(leadsIntoTheApp(try offers(Stage.entry("r", "ready"))), "Large steps ask once more")
+        #expect(leadsIntoTheApp(try offers(Stage.entry("l", "loose"))))
+    }
+
+    @Test func allowsACommandOnlyWhereAllOfItShows() throws {
+        func command(_ text: String?) throws -> [OneCardOffer] {
+            try offers(Stage.entry("a", "approval", detail: text, options: ["allow", "deny"]))
+        }
+        #expect(try command("git status --short").map(\.title) == ["Allow once", "Don’t allow"])
+        #expect(try command("git status --short").allSatisfy { !$0.isMain })
+        for hidden in ["ls\nrm -rf build", String(repeating: "x", count: 61), nil] {
+            #expect(leadsIntoTheApp(try command(hidden)))
+        }
+    }
+
+    @Test func asksWhoeverIsStuck() throws {
+        let offers = try offers(Stage.entry("s", "stuck", of: "Orchard"))
+        #expect(offers.map(\.title) == ["Ask Orchard", "Continue"] && offers[0].isMain)
+    }
+}
+
+@MainActor
+struct WidgetCallsTests {
+    private typealias Stage = OneCardStage
+
+    @Test func callsOnlyIfAWidgetWouldShowSomethingElse() async throws {
+        var widgets: [String?] = []
+        var memory = Stage(entries: [Stage.entry("q", "question")]).read()
+        memory.shown = ["all": OneCardPlan(memory, only: nil, at: Stage.now).gist]
+        var count = 0
+        let calls = WidgetCalls(
+            ThreadBoard(),
+            world: .init(widgets: { widgets }, memory: { memory }, call: { count += 1 }))
+        let same = try #require(memory.attention)
+        var other = same
+        other.entries = []
+
+        await calls.check(other, at: Stage.now)
+        #expect(count == 0, "There's no widget")
+        widgets = [nil, nil]
+        await calls.check(same, at: Stage.now)
+        #expect(count == 0, "It shows that already")
+        await calls.check(other, at: Stage.now)
+        await calls.check(other, at: Stage.at(1))
+        #expect(count == 1, "Once for the same news")
+        await calls.check(same, at: Stage.at(61))
+        #expect(count == 2, "By then it says it has no news")
+        widgets = ["fern"]
+        await calls.check(same, at: Stage.now)
+        #expect(count == 3, "One with a coordinator hasn't shown anything yet")
+    }
+}

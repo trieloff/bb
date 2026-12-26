@@ -360,6 +360,38 @@ pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain a
 group of its own. Unpair the iPhone and the watch is out as well. While its app is open
 it asks for the queue every ten seconds, and its widget every half hour.
 
+### The widget
+
+`Widgets/OneCard*.swift` is the front of the queue as one card, small and medium. The
+app compiles these files, too: it compares what a widget shows with what it knows, and
+the tests draw it.
+
+- `OneCardMemory.swift` keeps the server's last answer in the app group, and
+  `OneCardReader` asks for a new one. A failed read keeps the card and says from when it
+  is, for an hour.
+- `OneCardPlan.swift` plans all that a widget shows until it asks again: Undo until the
+  server sends the answer, then the next card, and "No news" once it's all too old. It
+  asks every half hour, and every two hours at night.
+- `OneCardOffer.swift` says what a card has buttons for. Keys, plans, several questions,
+  commands that don't fit on the card, next steps and loose ends lead into the app.
+- `OneCardView.swift` draws it. In StandBy, on the Lock Screen and on an Apple Home
+  display there's only a sign and how many wait.
+- `Sources/Model/WidgetCalls.swift` has the widgets read anew when the queue changes in
+  the app, but only if there is one that would show something else.
+
+The widget's settings let one choose a single coordinator. To see all states as
+pictures, name a folder for them:
+
+```sh
+TEST_RUNNER_BB_PICTURES=/some/folder node Scripts/test.mjs phone --only OneCardPictureTests
+```
+
+Apple's push service can have the widgets read anew. `OneCardPush` leaves this device's
+token in `OneCardPushToken.current`. Whoever sends needs a push key and the topic
+`<bundle identifier>.push-type.widgets`, with `apns-push-type: widgets` and the body
+`{"aps":{"content-changed":true}}`. A build from Xcode gets them from
+`api.sandbox.push.apple.com`, one from TestFlight from `api.push.apple.com`.
+
 ## Links
 
 | Link                             | Opens                                                           |
@@ -367,7 +399,7 @@ it asks for the queue every ten seconds, and its widget every half hour.
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
 | `bbvision://overview`            | the tray of coordinators, on Apple Vision Pro                   |
-| `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front  |
+| `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
 | `bbvision://coordinators`        | the coordinators                                                |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
 
