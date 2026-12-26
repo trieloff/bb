@@ -33,6 +33,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
 
     private struct Extent: Equatable {
         let content, room: Double
+        let margins: EdgeInsets
         let count: Int
     }
 
@@ -57,9 +58,12 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             isAtEnd =
                 geometry.visibleRect.maxX >= geometry.contentSize.width + geometry.contentInsets.trailing - 40
         }
-        // Its width is a guess until all cards were there, and grows with new ones.
+        // Its width is a guess until all cards were there, and grows with new ones. The
+        // text's column finds its place as the thread opens.
         .onScrollGeometryChange(for: Extent.self) {
-            Extent(content: $0.contentSize.width, room: $0.containerSize.width, count: items.count)
+            Extent(
+                content: $0.contentSize.width, room: $0.containerSize.width,
+                margins: $0.contentInsets, count: items.count)
         } action: { old, new in
             guard staysAtEnd, isAtEnd, phase == .idle || phase == .animating else { return }
             let isNew = new.count > old.count
