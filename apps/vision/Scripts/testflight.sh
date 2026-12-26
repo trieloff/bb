@@ -4,7 +4,7 @@
 #
 #   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload] ios|visionos
 #
-# iPhone and iPad get one package, Apple Vision Pro another.
+# iPhone and iPad get one package, with the watch app in it, Apple Vision Pro another.
 # The App Store Connect API key is read from
 # ~/.appstoreconnect/private_keys/AuthKey_<id>.p8, or from ASC_KEY_PATH.
 # BUILD_NUMBER sets the build number (default: the UTC time, so each upload is
@@ -36,17 +36,37 @@ xcodebuild=/usr/bin/xcodebuild
 setting() { sed -nE "s/^$1 *= *(.*[^ ]) *$/\1/p" Config/Local.xcconfig | tail -1; }
 bundle_id="$(setting BB_VISION_BUNDLE_ID)"
 team="$(setting DEVELOPMENT_TEAM)"
-profile="$(setting BB_VISION_PROFILE)"
-[[ -n "$bundle_id" && -n "$team" && -n "$profile" ]] || {
-  print -u2 "Config/Local.xcconfig needs BB_VISION_BUNDLE_ID, DEVELOPMENT_TEAM and BB_VISION_PROFILE."
+[[ -n "$bundle_id" && -n "$team" ]] || {
+  print -u2 "Config/Local.xcconfig needs BB_VISION_BUNDLE_ID and DEVELOPMENT_TEAM."
   exit 1
 }
+
+# What the package holds. Each target signs with a profile of its own.
+parts=(
+  # target, end of its identifier, setting with its profile, place in the package
+  BBVision "" BB_VISION_PROFILE .
+  BBVisionWidgets .widgets BB_VISION_WIDGETS_PROFILE PlugIns/BBVisionWidgets.appex
+)
+[[ "$type" == ios ]] && parts+=(
+  BBVisionWatch .watch BB_VISION_WATCH_PROFILE Watch/BBVisionWatch.app
+)
+typeset -A profiles
+signing=()
+for target suffix key place in "${parts[@]}"; do
+  profiles[$bundle_id$suffix]="$(setting $key)"
+  [[ -n "$profiles[$bundle_id$suffix]" ]] || {
+    print -u2 "Config/Local.xcconfig needs $key, the App Store profile for $bundle_id$suffix."
+    exit 1
+  }
+  signing+=("BB_PROFILE_OF_$target=$profiles[$bundle_id$suffix]")
+done
 
 "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
   -destination "generic/platform=$platform" -derivedDataPath "$work/dd" \
   -archivePath "$work/BBVision.xcarchive" -quiet \
   CURRENT_PROJECT_VERSION="$build_number" CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$profile" archive
+  CODE_SIGN_IDENTITY="Apple Distribution" $signing \
+  PROVISIONING_PROFILE_SPECIFIER='$(BB_PROFILE_OF_$(TARGET_NAME))' archive
 
 plutil -create xml1 "$work/export.plist"
 plutil -insert method -string app-store-connect "$work/export.plist"
@@ -55,8 +75,10 @@ plutil -insert teamID -string "$team" "$work/export.plist"
 plutil -insert signingStyle -string manual "$work/export.plist"
 plutil -insert signingCertificate -string "Apple Distribution" "$work/export.plist"
 plutil -insert manageAppVersionAndBuildNumber -bool false "$work/export.plist"
-/usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" \
-  -c "Add :provisioningProfiles:$bundle_id string $profile" "$work/export.plist"
+/usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$work/export.plist"
+for id in ${(k)profiles}; do
+  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$id string $profiles[$id]" "$work/export.plist"
+done
 "$xcodebuild" -exportArchive -archivePath "$work/BBVision.xcarchive" \
   -exportOptionsPlist "$work/export.plist" -exportPath "$work/export" -quiet
 package="$(print -r -- "$work"/export/*.ipa(N[1]))"
@@ -66,13 +88,19 @@ package="$(print -r -- "$work"/export/*.ipa(N[1]))"
 unzip -q "$package" -d "$work/package"
 app="$(print -r -- "$work"/package/Payload/*.app(N[1]))"
 codesign --verify --deep --strict "$app"
-info() { plutil -extract "$1" raw "$app/Info.plist"; }
-[[ "$(info CFBundleIdentifier)" == "$bundle_id" ]] || { print -u2 "The package isn't $bundle_id."; exit 1; }
-[[ "$(info CFBundleVersion)" == "$build_number" ]] || { print -u2 "The package isn't build $build_number."; exit 1; }
-codesign -d --entitlements - --xml "$app" > "$work/entitlements.plist" 2>/dev/null
-entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist" 2>/dev/null; }
-[[ "$(entitlement beta-reports-active)" == true && "$(entitlement get-task-allow)" != true ]] \
-  || { print -u2 "The package isn't signed for App Store distribution."; exit 1; }
+for target suffix key place in "${parts[@]}"; do
+  part="$app/$place"
+  info() { plutil -extract "$1" raw "$part/Info.plist"; }
+  [[ -d "$part" ]] || { print -u2 "The package has no $target."; exit 1; }
+  [[ "$(info CFBundleIdentifier)" == "$bundle_id$suffix" ]] \
+    || { print -u2 "$target isn't $bundle_id$suffix."; exit 1; }
+  [[ "$(info CFBundleVersion)" == "$build_number" ]] \
+    || { print -u2 "$target isn't build $build_number."; exit 1; }
+  codesign -d --entitlements - --xml "$part" > "$work/entitlements.plist" 2>/dev/null
+  entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist" 2>/dev/null; }
+  [[ "$(entitlement beta-reports-active)" == true && "$(entitlement get-task-allow)" != true ]] \
+    || { print -u2 "$target isn't signed for App Store distribution."; exit 1; }
+done
 
 if ! $upload; then
   mkdir -p build
