@@ -52,21 +52,26 @@ actor ServerLink {
             AttentionReceipt.self, try await call("undoAnswer", ["answerId": answerID]))
     }
 
-    /// Every coordinator's last 14 days, for `Attention.paces`.
-    func lines() async throws -> [(id: String, hours: [Double?])] {
-        struct Rows: Decodable {
-            struct Row: Decodable {
-                struct Work: Decodable { let mttr: [Double?]? }
-                let threadId: String
-                let metrics: Work?
-                let threadStats: Work?
-            }
-            let coordinators: [Row]
-        }
-        let data = try await call("listCoordinators", [String: String]())
-        return try PluginAnswer.result(Rows.self, data).coordinators.map {
-            ($0.threadId, $0.metrics?.mttr ?? $0.threadStats?.mttr ?? [])
-        }
+    /// A coordinator with what it says it's about.
+    struct Coordinator: Equatable, Sendable, Identifiable, Decodable {
+        /// Its thread's.
+        let id: String
+        /// Nil from a server that doesn't say it yet, as is `isWorking`.
+        var title: String?
+        var headline: String?
+        /// Its last 14 days, for `Attention.paces`.
+        var hours: [Double?] = []
+        /// Whether it or one of its threads is at work.
+        var isWorking: Bool?
+    }
+
+    func coordinators() async throws -> [Coordinator] {
+        try Self.coordinators(in: try await call("listCoordinators", [String: String]()))
+    }
+
+    static func coordinators(in answer: Data) throws -> [Coordinator] {
+        struct Rows: Decodable { let coordinators: KnownElements<Coordinator> }
+        return try PluginAnswer.result(Rows.self, answer).coordinators.elements
     }
 
     /// One of the Decisions plugin's methods, with its answer still wrapped.
@@ -107,5 +112,20 @@ actor ServerLink {
         } catch ConnectClient.Failure.unauthorized {
             throw Failure.needsApp
         }
+    }
+}
+
+extension ServerLink.Coordinator {
+    private enum Key: CodingKey { case threadId, title, headline, isWorking, metrics, threadStats }
+    private struct Work: Decodable { let mttr: [Double?]? }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        id = try values.decode(String.self, forKey: .threadId)
+        title = try values.decodeIfPresent(String.self, forKey: .title)
+        headline = try values.decodeIfPresent(String.self, forKey: .headline)
+        isWorking = try values.decodeIfPresent(Bool.self, forKey: .isWorking)
+        hours = try values.decodeIfPresent(Work.self, forKey: .metrics)?.mttr
+            ?? values.decodeIfPresent(Work.self, forKey: .threadStats)?.mttr ?? []
     }
 }
