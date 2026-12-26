@@ -91,10 +91,7 @@ actor ServerLink {
         request.httpShouldHandleCookies = false
         request.timeoutInterval = patience
         if body != nil { request.setValue(type, forHTTPHeaderField: "content-type") }
-        if profile.mode == .connect {
-            let cookie = try await signIn()
-            request.setValue("\(cookie.name)=\(cookie.value)", forHTTPHeaderField: "cookie")
-        }
+        try await authorize(&request)
         let (data, response) = try await client.session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
@@ -102,6 +99,24 @@ actor ServerLink {
             throw Failure.status(status)
         }
         return data
+    }
+
+    /// A socket to the server, signed in as everything else is.
+    func socket(_ path: String) async throws -> URLRequest {
+        var address = URLComponents(
+            url: profile.serverURL.appending(path: "api/v1/\(path)"), resolvingAgainstBaseURL: false)
+        address?.scheme = profile.serverURL.scheme == "http" ? "ws" : "wss"
+        guard let url = address?.url else { throw URLError(.badURL) }
+        var request = URLRequest(url: url)
+        request.httpShouldHandleCookies = false
+        try await authorize(&request)
+        return request
+    }
+
+    private func authorize(_ request: inout URLRequest) async throws {
+        guard profile.mode == .connect else { return }
+        let cookie = try await signIn()
+        request.setValue("\(cookie.name)=\(cookie.value)", forHTTPHeaderField: "cookie")
     }
 
     private func signIn() async throws -> ConnectClient.SessionCookie {
