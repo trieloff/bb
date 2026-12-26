@@ -172,6 +172,7 @@ export function visionPush(
       });
 
     settings.onChange(() => {
+      if (!send) return;
       void signedSend().then(
         (next) => {
           send = next;

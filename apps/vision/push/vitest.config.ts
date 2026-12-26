@@ -1,10 +1,16 @@
-import { defineConfig } from "vitest/config";
+import {
+  defineWorkspaceTestConfig,
+  sharedWorkerProjects,
+} from "../../../vitest.shared.js";
 
-export default defineConfig({
+export default defineWorkspaceTestConfig({
   test: {
     globalSetup: ["@get-bb/plugin-sdk/testing/vitest-global-setup"],
     silent: "passed-only",
-    name: "bb-plugin-vision-push",
-    include: ["test/*.test.ts"],
+    projects: sharedWorkerProjects({
+      pkgDir: import.meta.dirname,
+      name: "bb-plugin-vision-push",
+      include: ["test/*.test.ts"],
+    }),
   },
 });

@@ -130,7 +130,7 @@ describe("the plugin", () => {
   it("uses only what a plugin may use", async () => {
     const found = await experimental_scanPublicSdkOnly(
       fileURLToPath(new URL("..", import.meta.url)),
-      { allow: [/^vitest\/config$/u] },
+      { allow: [/\/vitest\.shared\.js$/u] },
     );
     expect(found.violations).toEqual([]);
     expect(found.privateDependencies).toEqual([]);
