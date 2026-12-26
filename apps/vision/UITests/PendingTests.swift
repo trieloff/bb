@@ -113,19 +113,23 @@ extension SmokeTests {
         XCTAssertTrue(held.goes(within: 10), "It still waits")
     }
 
-    /// A tap still opens the menu, before and after.
+    /// A tap still opens the menu, before and after. XCTest can't tap beside one on
+    /// visionOS.
     func testHoldsThePlusForPhotos() throws {
         try begin(in: .checkout)
         let add = app.buttons["composer-add"].firstMatch
         expect(add, "The message box has no plus")
-        add.tap()
-        expect(menuItem("Photos"), "A tap doesn't open the menu", within: 5)
-        // Until then it takes no taps beside it.
-        menuItem("Photos").rest()
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.12)).tap()
-        XCTAssertTrue(menuItem("Photos").goes() && until { add.isHittable }, "The menu stays")
+        #if os(iOS)
+            add.tap()
+            expect(menuItem("Photos"), "A tap doesn't open the menu", within: 5)
+            // Until then it takes no taps beside it.
+            menuItem("Photos").rest()
+            // Where nothing else is, as what's there may be tapped too.
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.72)).tap()
+            XCTAssertTrue(menuItem("Photos").goes() && until { add.isHittable }, "The menu stays")
+        #endif
         add.press(forDuration: 1.2)
-        let cancel = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close'}")).firstMatch
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN[c] {'Cancel', 'Close'}")).firstMatch
         expect(cancel, "The photos don't open", within: 15)
         XCTAssertFalse(menuItem("Mention").exists, "It opens the menu too")
         // It takes no taps while it comes up.
@@ -280,6 +284,8 @@ extension SmokeTests {
 
     private func openPill(_ name: String) {
         expect(pill(name), "There's no pill for it")
+        // It says more once others go, and takes no taps while it changes.
+        pill(name).rest()
         pill(name).tap()
         expect(app.buttons["Close"].firstMatch, "It doesn't open", within: 5)
     }
