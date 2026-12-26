@@ -114,7 +114,14 @@ struct WideCard: View {
         VStack(alignment: .leading, spacing: 0) {
             if let stop {
                 TimelineView(.everyMinute) { now in
-                    heading(stop.headline, entry.isOld ? entry.readWords : stop.trailing(at: now.date), tone)
+                    let trailing = entry.isOld ? entry.readWords : stop.trailing(at: now.date)
+                    // "Harbor asks", or on a small watch only who.
+                    ViewThatFits(in: .horizontal) {
+                        heading(stop.headline, trailing, tone)
+                        heading(stop.name, trailing, tone)
+                        // At least when that was.
+                        heading(stop.name, entry.isOld ? entry.readAt?.moment(from: entry.date) : nil, tone)
+                    }
                 }
                 Text(stop.fewWords).font(.system(size: 16)).lineLimit(1).privacySensitive()
                 Spacer(minLength: 0)
@@ -123,11 +130,14 @@ struct WideCard: View {
                         .frame(height: 22)
                 }
             } else if let attention = entry.attention {
-                heading("Nothing for you", entry.readWords, tone)
-                if attention.coordinators.total > 0 {
-                    Text(attention.calm).font(.system(size: 16)).lineLimit(1)
-                        .foregroundStyle(tone.softWords)
+                heading("Nothing for you", nil, tone)
+                ViewThatFits(in: .horizontal) {
+                    calm(attention.calm)
+                    // "5 at work", without what was merged.
+                    calm(attention.calm.prefix { $0 != "," })
+                    calm("")
                 }
+                .foregroundStyle(tone.softWords)
                 Spacer(minLength: 0)
                 Flock(paces: entry.paces, strength: 0.5, width: 0.9).frame(height: 22)
             } else {
@@ -144,12 +154,26 @@ struct WideCard: View {
         .accessibilityLabel(entry.spoken)
     }
 
+    /// How it goes, and when that was.
+    private func calm(_ words: some StringProtocol) -> some View {
+        HStack(spacing: 4) {
+            if !words.isEmpty {
+                Text(words)
+                Spacer(minLength: 4)
+            }
+            entry.readWords.map { Text($0) }
+        }
+        .font(.system(size: 16))
+        .lineLimit(1)
+        .monospacedDigit()
+    }
+
     private func heading(_ words: String, _ trailing: String?, _ tone: Tone) -> some View {
         HStack(spacing: 5) {
             Image(systemName: entry.symbol)
                 .foregroundStyle(tone == .plain ? entry.shade : tone.words)
                 .widgetAccentable()
-            Text(words).fontWeight(.bold).privacySensitive()
+            Text(words).fontWeight(.bold).minimumScaleFactor(0.85).privacySensitive()
             Spacer(minLength: 4)
             if let trailing {
                 Text(trailing).font(.system(size: 15)).foregroundStyle(tone.softWords)
