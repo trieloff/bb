@@ -5,14 +5,22 @@ import SwiftUI
 /// of the window moves it.
 struct FloatingRoom: Equatable, Sendable {
     /// How wide a sidebar is, and what's free around it.
-    static let sidebar = 320.0
-    static let margin = 10.0
-    static let corner = 30.0
+    #if targetEnvironment(macCatalyst)
+        static let sidebar = 290.0
+        static let margin = 8.0
+        static let corner = 18.0
+        private static let both = 1040.0
+    #else
+        static let sidebar = 320.0
+        static let margin = 10.0
+        static let corner = 30.0
+        private static let both = 1180.0
+    #endif
 
     /// What's kept free at each side: nothing where they lie over the thread.
     let side: Double
 
-    init(in window: Double) { side = window >= 1180 ? Self.sidebar + 2 * Self.margin : 0 }
+    init(in window: Double) { side = window >= Self.both ? Self.sidebar + 2 * Self.margin : 0 }
 
     /// Whether both have room beside the thread.
     var isBeside: Bool { side > 0 }
@@ -67,6 +75,10 @@ struct KeepsPlace: ViewModifier {
 
             override func didMove(toParent parent: UIViewController?) {
                 super.didMove(toParent: parent)
+                #if targetEnvironment(macCatalyst)
+                    // The system would take it apart for a toolbar of the Mac's.
+                    navigationController?.navigationBar.preferredBehavioralStyle = .pad
+                #endif
                 move()
             }
 

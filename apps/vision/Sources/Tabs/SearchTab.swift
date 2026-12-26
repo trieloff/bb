@@ -180,7 +180,7 @@ private struct TokenChips: View {
                         .buttonBorderShape(.capsule)
                         #if os(iOS)
                             .tint(.accentColor)
-                            .frame(minHeight: 44)
+                            .frame(minHeight: Reach.hand)
                         #else
                             .frame(minHeight: 60)
                         #endif

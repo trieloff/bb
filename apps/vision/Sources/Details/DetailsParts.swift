@@ -86,7 +86,7 @@ struct DetailsRow<Trailing: View>: View {
     #if os(visionOS)
         private static var height: Double { 60 }
     #else
-        private static var height: Double { 48 }
+        private static var height: Double { Reach.hand + 4 }
     #endif
 }
 
@@ -121,7 +121,7 @@ struct DetailsMore: View {
             Text(isOpen ? "Fewer" : "\(count) more")
                 .foregroundStyle(Shade.link)
                 .padding(.horizontal, 14)
-                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                .frame(maxWidth: .infinity, minHeight: Reach.hand + 4, alignment: .leading)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)

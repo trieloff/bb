@@ -187,7 +187,7 @@ private struct SecretForm: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: Reach.hand, alignment: .leading)
     }
 
     private func value(_ field: ThreadAsk.Secrets.Field) -> Binding<String> {

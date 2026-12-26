@@ -10,7 +10,9 @@ struct OneCardView: View {
     @Environment(\.widgetRenderingMode) private var mode
     @Environment(\.showsWidgetContainerBackground) private var hasGround
     @Environment(\.isLuminanceReduced) private var isDim
-    @Environment(\.levelOfDetail) private var detail
+    #if !targetEnvironment(macCatalyst)
+        @Environment(\.levelOfDetail) private var detail
+    #endif
 
     var body: some View {
         OneCardBody(entry: entry, isSmall: family == .systemSmall, look: look, reach: reach)
@@ -27,7 +29,11 @@ struct OneCardView: View {
     private var reach: OneCardBody.Reach {
         // StandBy, an Apple Home display and the Lock Screen stand where others look.
         if isDim || mode == .vibrant || (mode == .fullColor && !hasGround) { return .anyone }
-        return detail == .simplified ? .afar : .near
+        #if targetEnvironment(macCatalyst)
+            return .near
+        #else
+            return detail == .simplified ? .afar : .near
+        #endif
     }
 }
 
@@ -552,7 +558,7 @@ private struct SignAndNumber: View {
         VStack(spacing: 4) {
             Image(systemName: symbol).font(.system(size: 44, weight: .semibold))
             if let count {
-                Text("\(count)").font(.system(size: 54, weight: .bold, design: .rounded))
+                Text("\(count)").font(.system(size: 54, weight: .bold))
                     .monospacedDigit()
             }
         }

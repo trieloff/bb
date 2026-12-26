@@ -64,7 +64,8 @@
                     content.environment(
                         \.barInsets,
                         BarInsets(
-                            leading: showsList ? room.side : 0, trailing: showsDetails ? room.side : 0))
+                            leading: showsList ? room.side : WindowButtons.width,
+                            trailing: showsDetails ? room.side : 0))
                         // It would show around the edges.
                         .opacity(isMaximized ? 0 : 1)
                         .accessibilityHidden(isMaximized)
@@ -134,13 +135,20 @@
                 .overlay { shape.strokeBorder(.quaternary, lineWidth: 0.5).allowsHitTesting(false) }
                 .shadow(color: .black.opacity(isShown ? 0.16 : 0), radius: 18, y: 6)
                 .padding(FloatingRoom.margin)
-                .ignoresSafeArea(.container, edges: .bottom)
+                .ignoresSafeArea(.container, edges: Self.edges)
                 .ignoresSafeArea(.keyboard)
                 .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
                 .offset(x: isShown ? 0 : edge == .leading ? -Self.way : Self.way)
                 .accessibilityHidden(!isShown || isCovered)
                 .environment(\.horizontalSizeClass, .compact)
         }
+
+        /// On the Mac the window's own buttons lie over it.
+        #if targetEnvironment(macCatalyst)
+            private static var edges: Edge.Set { .vertical }
+        #else
+            private static var edges: Edge.Set { .bottom }
+        #endif
 
         private static var way: Double { FloatingRoom.sidebar + 2 * FloatingRoom.margin + 20 }
     }

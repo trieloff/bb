@@ -67,7 +67,7 @@ struct LinkStrip: View {
             .task(id: place == .far ? [] : pages) {
                 if place != .far { await load(pages) }
             }
-            .sheet(item: $opened) { LetterSheet(letter: $0) }
+            .sheet(item: $opened) { LetterSheet(letter: $0).environment(conversation) }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(letters.isEmpty ? Self.count(pages.count, "link") : Self.count(letters.count, "message"))
             .accessibilityIdentifier(letters.isEmpty ? "links" : "mail")
@@ -269,7 +269,7 @@ private struct PullActions: View {
     #if os(visionOS)
         private static let (button, row) = (44.0, 60.0)
     #else
-        private static let (button, row) = (32.0, 44.0)
+        private static let (button, row) = (32.0, Reach.hand)
     #endif
 
     private enum Outcome {

@@ -152,22 +152,26 @@ struct InboxPlace: ViewModifier {
 /// What answering needs more room for, over all of the window.
 struct InboxSheets: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @Bindable var focus: InboxFocus
     let open: (Attention.Entry) -> Void
 
     func body(content: Content) -> some View {
         content
             .sheet(item: $focus.sheet) { sheet in
-                switch sheet {
-                case .pictures(let entry, let index):
-                    PicturesSheet(focus: focus, entry: entry, index: index)
-                case .plan(let entry): PlanSheet(focus: focus, entry: entry)
-                case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
-                case .time(let entry, let withThread):
-                    LaterSheet(focus: focus, entry: entry, withThread: withThread)
-                case .later: PutOffList(focus: focus)
-                case .command(let entry): CommandSheet(entry: entry)
+                Group {
+                    switch sheet {
+                    case .pictures(let entry, let index):
+                        PicturesSheet(focus: focus, entry: entry, index: index)
+                    case .plan(let entry): PlanSheet(focus: focus, entry: entry)
+                    case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
+                    case .time(let entry, let withThread):
+                        LaterSheet(focus: focus, entry: entry, withThread: withThread)
+                    case .later: PutOffList(focus: focus)
+                    case .command(let entry): CommandSheet(entry: entry)
+                    }
                 }
+                .environment(places)
             }
             .modifier(ThreadActionPrompts(prompt: $focus.prompt) { _, _ in })
             .modifier(ActionFailureAlert())

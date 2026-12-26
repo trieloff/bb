@@ -39,9 +39,9 @@ struct TalkStage: ViewModifier {
         @State private var frame = CGRect.zero
 
         /// Whether the app stays in view beside it.
-        @MainActor static var staysOpen: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+        @MainActor static var staysOpen: Bool { UIDevice.current.isRoomy }
 
-        private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+        private var isPad: Bool { UIDevice.current.isRoomy }
         private var hasSheet: Bool { places.page != nil }
         private var isFull: Bool { shell?.talk.isFull == true && hasSheet == isInSheet }
         private var isLaptop: Bool { fold?.direction == .across }

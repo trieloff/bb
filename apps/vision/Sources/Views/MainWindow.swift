@@ -22,6 +22,7 @@ struct MainWindow: View {
         }
         .modifier(TalkStage(shell: shell))
         .environment(places)
+        .focusedSceneValue(places)
         #if os(iOS)
             .preferredColorScheme(shell?.theme)
         #endif

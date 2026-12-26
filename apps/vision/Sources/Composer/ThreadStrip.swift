@@ -446,7 +446,7 @@ struct StripLine<Words: View, Trailing: View>: View {
     #if os(visionOS)
         private static var height: Double { 60 }
     #else
-        private static var height: Double { 44 }
+        private static var height: Double { Reach.hand }
     #endif
 }
 

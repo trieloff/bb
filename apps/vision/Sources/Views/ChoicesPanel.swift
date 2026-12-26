@@ -31,7 +31,7 @@ private struct ChoicesPanel: View {
         private static let rowHeight = 60.0
     #else
         private static let width = 340.0
-        private static let rowHeight = 44.0
+        private static let rowHeight = Reach.hand
     #endif
 
     private var menu: PageMenu { choices.menu }

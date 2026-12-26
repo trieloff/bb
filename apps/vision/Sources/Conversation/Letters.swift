@@ -127,7 +127,7 @@ private struct LetterHead: View {
                     .accessibilityHidden(true)
             }
         }
-        .frame(minHeight: 44)
+        .frame(minHeight: Reach.hand)
         .contentShape(.rect)
     }
 }

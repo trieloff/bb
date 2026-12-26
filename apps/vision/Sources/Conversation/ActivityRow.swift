@@ -76,7 +76,7 @@ struct TitleLine: View {
     var isQuiet = false
 
     #if os(visionOS)
-        private nonisolated static let height = 44.0
+        private nonisolated static let height = Reach.hand
     #else
         private nonisolated static let height = 34.0
     #endif

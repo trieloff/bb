@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) && !targetEnvironment(macCatalyst)
     import AppIntents
     import SwiftUI
     import WidgetKit

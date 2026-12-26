@@ -9,6 +9,11 @@ enum BoxSize {
         static let disc = 50.0
         static let radius = 30.0
         static let icon = 22.0
+    #elseif targetEnvironment(macCatalyst)
+        static let target = 36.0
+        static let disc = 28.0
+        static let radius = 20.0
+        static let icon = 15.0
     #else
         /// What a finger has to meet.
         static let target = 44.0
@@ -132,6 +137,8 @@ final class BoxButton: UIButton {
         self.follow = follow
         super.init(frame: .zero)
         configuration = .plain()
+        // On the Mac it would be one of its own, which shows no menu when held.
+        preferredBehavioralStyle = .pad
         preferredMenuElementOrder = .fixed
         #if os(visionOS)
             hoverStyle = .init(effect: .automatic, shape: .circle)

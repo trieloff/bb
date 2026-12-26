@@ -390,6 +390,6 @@ struct SideTabRows: View {
     #if os(visionOS)
         private static let side = 60.0
     #else
-        private static let side = 44.0
+        private static let side = Reach.hand
     #endif
 }

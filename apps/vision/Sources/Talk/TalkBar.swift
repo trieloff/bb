@@ -21,7 +21,7 @@ struct TalkBar: View {
         private static let side = 60.0
     #else
         static let height = 52.0
-        private static let side = 44.0
+        private static let side = Reach.hand
     #endif
 
     var body: some View {

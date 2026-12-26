@@ -327,7 +327,7 @@ struct ThreadDetails: View {
             action: nil
         ) {
             if facts.isCompacting {
-                ProgressView().frame(minWidth: 44, minHeight: 44)
+                ProgressView().frame(minWidth: Reach.hand, minHeight: Reach.hand)
             } else {
                 Button("Compact") { Task { await facts.compact() } }
                     .buttonStyle(AttentionButtonStyle(tone: .plain))

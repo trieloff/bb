@@ -51,6 +51,7 @@ struct AgentPageView: View {
         .task(id: need) { await dress() }
         .sheet(isPresented: $isLarge) {
             LargePage(title: page.name, content: content, document: dressed?.document, theme: dressed?.theme)
+                .environment(conversation)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent-page")

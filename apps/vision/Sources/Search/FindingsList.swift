@@ -210,7 +210,7 @@ private struct Remark: View {
             Button("Search again", action: onAgain)
                 #if os(iOS)
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: Reach.hand)
                 #else
                     .frame(minHeight: 60)
                 #endif
@@ -232,7 +232,7 @@ private struct AllButton: View {
             .font(.subheadline)
             #if os(iOS)
                 .buttonStyle(.borderless)
-                .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                .frame(minWidth: Reach.hand, minHeight: Reach.hand, alignment: .trailing)
             #else
                 .frame(minHeight: 60)
             #endif

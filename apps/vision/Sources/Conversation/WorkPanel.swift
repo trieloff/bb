@@ -118,7 +118,7 @@ private struct ChildRow: View {
                     .font(.footnote.bold())
                     .foregroundStyle(.tertiary)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: Reach.hand)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

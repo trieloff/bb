@@ -84,7 +84,7 @@ struct RunningRow: View {
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            .frame(minHeight: conversation.working == nil ? 44 : 32, alignment: .leading)
+            .frame(minHeight: conversation.working == nil ? Reach.hand : 32, alignment: .leading)
             .contentShape(.rect.inset(by: -6))
         }
         .buttonStyle(.plain)

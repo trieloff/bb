@@ -180,7 +180,7 @@ private struct WritingBox: View {
                     placeholder: placeholder, maximumHeight: shell.room * 0.36
                 )
                 .padding(.horizontal, 2)
-                .padding(.vertical, (BoxSize.target - 44) / 2)
+                .padding(.vertical, (BoxSize.target - Reach.hand) / 2)
                 SendButton(shell: shell, composer: composer)
             }
             .padding(3)

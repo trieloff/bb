@@ -361,7 +361,7 @@ private struct NoticeRow: View {
                     .truncationMode(.middle)
                 Spacer(minLength: 0)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: Reach.hand)
             .contentShape(.rect)
             .lightsUp(in: .rect(cornerRadius: 14))
         }

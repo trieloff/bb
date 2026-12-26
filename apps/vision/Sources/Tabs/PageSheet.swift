@@ -21,6 +21,8 @@ struct PageSheet: ViewModifier {
                 }
             }
             .modifier(TalkStage(shell: shell, isInSheet: true))
+            // On the Mac a sheet doesn't get what a window gives the views in it.
+            .environment(places)
             .onAppear { places.sheetDidOpen() }
             .presentationSizing(.page)
             #if os(visionOS)

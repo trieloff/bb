@@ -12,10 +12,16 @@ struct CoordinatorRow: View {
 
     @ScaledMetric(relativeTo: .body) private var width = 68.0
     /// With the count below it no more than two lines.
-    @ScaledMetric(relativeTo: .subheadline) private var height = 19.0
+    @ScaledMetric(relativeTo: .subheadline) private var height = Self.lineHeight
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
     @Environment(\.backgroundProminence) private var prominence
+
+    #if targetEnvironment(macCatalyst)
+        private static let lineHeight = 13.0
+    #else
+        private static let lineHeight = 19.0
+    #endif
 
     private var name: String { row.family.thread.title.withoutCoordinator }
 

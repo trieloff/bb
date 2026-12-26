@@ -449,7 +449,7 @@ private struct BranchPicker: View {
                     Image(systemName: "checkmark").bold().foregroundStyle(Shade.link)
                 }
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: Reach.hand)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

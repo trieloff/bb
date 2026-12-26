@@ -1,6 +1,6 @@
 import Foundation
 
-#if os(iOS)
+#if os(iOS) && !targetEnvironment(macCatalyst)
     import ActivityKit
 
     /// What the Live Activity is about, for as long as it's there.

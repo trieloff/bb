@@ -43,7 +43,7 @@ struct AppTabs: View {
     private var isStacked: Bool { sizeClass == .compact }
 
     private var isPad: Bool {
-        UIDevice.current.userInterfaceIdiom == .pad && !Fold.isPretended
+        UIDevice.current.isRoomy && !Fold.isPretended
     }
 
     private var tabs: some View {

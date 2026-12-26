@@ -159,7 +159,7 @@ struct ThreadTitle: View {
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
             }
-            .frame(minHeight: 44)
+            .frame(minHeight: Reach.hand)
             .contentShape(.rect)
         }
         .buttonStyle(.plain)

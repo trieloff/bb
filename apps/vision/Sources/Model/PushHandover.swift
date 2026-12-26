@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-#if os(iOS)
+#if os(iOS) && !targetEnvironment(macCatalyst)
     import ActivityKit
 #endif
 
@@ -168,7 +168,7 @@ final class PushTokens {
                 Task { @MainActor in PushHandover.shared.tell() }
             }
         }
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
             watchActivities()
         #endif
         PushHandover.shared.tell()
@@ -184,7 +184,7 @@ final class PushTokens {
         var registration = PushRegistration(
             device: device, app: app, environment: environment, server: server.id,
             widgets: OneCardPushToken.current)
-        #if os(iOS)
+        #if os(iOS) && !targetEnvironment(macCatalyst)
             if isOn {
                 registration.start = startToken(on: device)
                 registration.activity = newest?.pushToken?.hexadecimal
@@ -193,7 +193,7 @@ final class PushTokens {
         return registration
     }
 
-    #if os(iOS)
+    #if os(iOS) && !targetEnvironment(macCatalyst)
         private typealias Shown = ActivityKit.Activity<FlockAttributes>
 
         private struct StartToken: Codable {

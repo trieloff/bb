@@ -136,7 +136,7 @@ struct ServersView: View {
                 }
                 .labelStyle(.iconOnly)
             }
-            #if os(iOS)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
                 PairingScanButton { code in
                     pairing = ConnectPairing.parse(code)
                     pairingText = pairing?.code ?? ""

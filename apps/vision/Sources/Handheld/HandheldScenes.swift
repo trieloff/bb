@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The windows on iPhone and iPad. An iPad opens threads in windows of their
-/// own; an iPhone has the one.
+/// The windows on iPhone, iPad and Mac. An iPad and a Mac open threads in windows of
+/// their own; an iPhone has the one.
 struct HandheldScenes: Scene {
     let model: AppModel
 
@@ -10,7 +10,11 @@ struct HandheldScenes: Scene {
         // forward instead of making another.
         WindowGroup("bb", id: WindowID.main, for: MainWindowKey.self) { _ in
             MainWindow()
-                .modifier(KeepsFlock())
+                #if targetEnvironment(macCatalyst)
+                    .modifier(MacWindow())
+                #else
+                    .modifier(KeepsFlock())
+                #endif
                 #if DEBUG
                     .modifier(Rehearsed(isMain: true))
                 #endif
@@ -18,8 +22,13 @@ struct HandheldScenes: Scene {
         } defaultValue: {
             .only
         }
+        .commands { AppCommands() }
+        .defaultSize(width: 1280, height: 840)
         WindowGroup("Thread", id: WindowID.thread, for: ThreadReference.self) { reference in
             ThreadWindow(reference: reference.wrappedValue)
+                #if targetEnvironment(macCatalyst)
+                    .modifier(MacWindow())
+                #endif
                 #if DEBUG
                     .modifier(Rehearsed())
                 #endif

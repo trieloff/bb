@@ -140,7 +140,7 @@ struct HeldCaption: View {
             if isWide { Spacer(minLength: 0) }
             if message.canSend {
                 Button("Send now") { Task { await conversation.pending.sendNow(message) } }
-                    .buttonStyle(RoomyButtonStyle(height: 44))
+                    .buttonStyle(RoomyButtonStyle(height: Reach.hand))
                     .padding(.vertical, -12)
                     .foregroundStyle(Shade.link)
             }
@@ -237,7 +237,7 @@ private struct NoticeRow: View {
                     if let link {
                         Button("Open thread", systemImage: "arrow.up.forward") { openURL(link) }
                             .font(.subheadline)
-                            .buttonStyle(RoomyButtonStyle(height: 44))
+                            .buttonStyle(RoomyButtonStyle(height: Reach.hand))
                             .foregroundStyle(Shade.link)
                     }
                 }

@@ -2,9 +2,12 @@
 # Archives DoubbleVision, checks the package and uploads it to App Store Connect,
 # which offers it in TestFlight once processed. README.md has the setup.
 #
-#   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload] ios|visionos
+#   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload] ios|visionos|macos
 #
-# iPhone and iPad get one package, with the watch app in it, Apple Vision Pro another.
+# iPhone and iPad get one package, with the watch app in it, Apple Vision Pro another and
+# the Mac a third, which is signed with a Mac installer certificate as well.
+# MAC_INSTALLER_KEYCHAIN names the keychain that has it (default: any that's in use),
+# MAC_INSTALLER_PASSWORD_FILE a file with that keychain's password, if it needs one.
 # The App Store Connect API key is read from
 # ~/.appstoreconnect/private_keys/AuthKey_<id>.p8, or from ASC_KEY_PATH.
 # BUILD_NUMBER sets the build number (default: the UTC time, so each upload is
@@ -18,7 +21,8 @@ type="${1:-}"
 case "$type" in
   ios) platform=iOS ;;
   visionos) platform=visionOS ;;
-  *) print -u2 "Name the platform: Scripts/testflight.sh [--no-upload] ios|visionos"; exit 1 ;;
+  macos) platform="macOS,variant=Mac Catalyst" ;;
+  *) print -u2 "Name the platform: Scripts/testflight.sh [--no-upload] ios|visionos|macos"; exit 1 ;;
 esac
 [[ -f Config/Local.xcconfig ]] || { print -u2 "Write Config/Local.xcconfig first; see README.md."; exit 1; }
 if $upload; then
@@ -47,6 +51,7 @@ parts=(
   BBVision "" BB_VISION_PROFILE .
   BBVisionWidgets .widgets BB_VISION_WIDGETS_PROFILE PlugIns/BBVisionWidgets.appex
 )
+[[ "$type" == macos ]] && parts=(BBVision "" BB_VISION_MAC_PROFILE Contents)
 [[ "$type" == ios ]] && parts+=(
   BBVisionWatch .watch BB_VISION_WATCH_PROFILE Watch/BBVisionWatch.app
   BBVisionWatchWidgets .watch.widgets BB_VISION_WATCH_WIDGETS_PROFILE Watch/BBVisionWatch.app/PlugIns/BBVisionWatchWidgets.appex
@@ -69,25 +74,30 @@ done
   CODE_SIGN_IDENTITY="Apple Distribution" $signing \
   PROVISIONING_PROFILE_SPECIFIER='$(BB_PROFILE_OF_$(TARGET_NAME))' archive
 
-plutil -create xml1 "$work/export.plist"
-plutil -insert method -string app-store-connect "$work/export.plist"
-plutil -insert destination -string export "$work/export.plist"
-plutil -insert teamID -string "$team" "$work/export.plist"
-plutil -insert signingStyle -string manual "$work/export.plist"
-plutil -insert signingCertificate -string "Apple Distribution" "$work/export.plist"
-plutil -insert manageAppVersionAndBuildNumber -bool false "$work/export.plist"
-/usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$work/export.plist"
-for id in ${(k)profiles}; do
-  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$id string $profiles[$id]" "$work/export.plist"
-done
-"$xcodebuild" -exportArchive -archivePath "$work/BBVision.xcarchive" \
-  -exportOptionsPlist "$work/export.plist" -exportPath "$work/export" -quiet
-package="$(print -r -- "$work"/export/*.ipa(N[1]))"
-[[ -n "$package" ]] || { print -u2 "The export made no package."; exit 1; }
+if [[ "$type" == macos ]]; then
+  app="$(print -r -- "$work"/BBVision.xcarchive/Products/Applications/*.app(N[1]))"
+  package="$work/DoubbleVision.pkg"
+else
+  plutil -create xml1 "$work/export.plist"
+  plutil -insert method -string app-store-connect "$work/export.plist"
+  plutil -insert destination -string export "$work/export.plist"
+  plutil -insert teamID -string "$team" "$work/export.plist"
+  plutil -insert signingStyle -string manual "$work/export.plist"
+  plutil -insert signingCertificate -string "Apple Distribution" "$work/export.plist"
+  plutil -insert manageAppVersionAndBuildNumber -bool false "$work/export.plist"
+  /usr/libexec/PlistBuddy -c "Add :provisioningProfiles dict" "$work/export.plist"
+  for id in ${(k)profiles}; do
+    /usr/libexec/PlistBuddy -c "Add :provisioningProfiles:$id string $profiles[$id]" "$work/export.plist"
+  done
+  "$xcodebuild" -exportArchive -archivePath "$work/BBVision.xcarchive" \
+    -exportOptionsPlist "$work/export.plist" -exportPath "$work/export" -quiet
+  package="$(print -r -- "$work"/export/*.ipa(N[1]))"
+  [[ -n "$package" ]] || { print -u2 "The export made no package."; exit 1; }
 
-# The package must be the one App Store Connect expects.
-unzip -q "$package" -d "$work/package"
-app="$(print -r -- "$work"/package/Payload/*.app(N[1]))"
+  # The package must be the one App Store Connect expects.
+  unzip -q "$package" -d "$work/package"
+  app="$(print -r -- "$work"/package/Payload/*.app(N[1]))"
+fi
 codesign --verify --deep --strict "$app"
 for target suffix key place in "${parts[@]}"; do
   part="$app/$place"
@@ -97,16 +107,36 @@ for target suffix key place in "${parts[@]}"; do
     || { print -u2 "$target isn't $bundle_id$suffix."; exit 1; }
   [[ "$(info CFBundleVersion)" == "$build_number" ]] \
     || { print -u2 "$target isn't build $build_number."; exit 1; }
-  codesign -d --entitlements - --xml "$part" > "$work/entitlements.plist" 2>/dev/null
+  signed="$part"
+  [[ "$type" == macos ]] && signed="$app"
+  codesign -d --entitlements - --xml "$signed" > "$work/entitlements.plist" 2>/dev/null
   entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist" 2>/dev/null; }
-  [[ "$(entitlement beta-reports-active)" == true && "$(entitlement get-task-allow)" != true ]] \
+  # Only packages for a device say that they're for testers.
+  [[ "$type" == macos || "$(entitlement beta-reports-active)" == true ]] \
+    && [[ -n "$(entitlement com.apple.developer.team-identifier)" && "$(entitlement get-task-allow)" != true ]] \
     || { print -u2 "$target isn't signed for App Store distribution."; exit 1; }
 done
 
+if [[ "$type" == macos ]]; then
+  [[ "$(entitlement com.apple.security.app-sandbox)" == true ]] \
+    || { print -u2 "The Mac app has no sandbox."; exit 1; }
+  keychain=()
+  if [[ -n "${MAC_INSTALLER_KEYCHAIN:-}" ]]; then
+    keychain=(--keychain "$MAC_INSTALLER_KEYCHAIN")
+    # Through stdin, so that the password never shows among the processes.
+    [[ -z "${MAC_INSTALLER_PASSWORD_FILE:-}" ]] || print -r -- \
+      "unlock-keychain -p \"$(<"$MAC_INSTALLER_PASSWORD_FILE")\" \"$MAC_INSTALLER_KEYCHAIN\"" \
+      | security -i > /dev/null
+  fi
+  productbuild --component "$app" /Applications \
+    --sign "3rd Party Mac Developer Installer" "${keychain[@]}" "$package" > /dev/null
+  pkgutil --check-signature "$package" > /dev/null
+fi
+
 if ! $upload; then
   mkdir -p build
-  cp "$package" "build/bb-vision-$type-$build_number.ipa"
-  print "Checked build $build_number: apps/vision/build/bb-vision-$type-$build_number.ipa"
+  cp "$package" "build/bb-vision-$type-$build_number.$package:t:e"
+  print "Checked build $build_number: apps/vision/build/bb-vision-$type-$build_number.$package:t:e"
   exit 0
 fi
 key=(--apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID")

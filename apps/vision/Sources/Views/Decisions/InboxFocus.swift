@@ -391,7 +391,7 @@ enum InboxSize {
         static let target = 60.0
         static let gap = 12.0
     #else
-        static let target = 44.0
+        static let target = Reach.hand
         static let gap = 10.0
     #endif
     /// Longer lines are hard to read.

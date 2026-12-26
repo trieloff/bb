@@ -45,7 +45,7 @@ struct DetailsPulls: View {
             action: { openURL(pull.url) }
         ) {
             if facts.merging.contains(entry.environmentID) {
-                ProgressView().frame(minWidth: 44, minHeight: 44)
+                ProgressView().frame(minWidth: Reach.hand, minHeight: Reach.hand)
             } else if pull.canMerge, facts.merged.contains(entry.environmentID) {
                 Text("Merging…").font(.subheadline).foregroundStyle(Shade.softWords)
             } else if pull.canMerge {

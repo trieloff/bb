@@ -32,7 +32,7 @@ struct ThreadTile: View {
 
         var body: some View {
             Text(text)
-                .font(.system(size: side * 0.4, weight: .semibold, design: .rounded))
+                .font(.system(size: side * 0.4, weight: .semibold))
                 .foregroundStyle(ink)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(ground)

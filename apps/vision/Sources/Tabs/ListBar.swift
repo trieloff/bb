@@ -114,7 +114,7 @@ struct SettingsMenu: View {
             }
             Section {
                 AppearanceMenuItems()
-                #if os(iOS)
+                #if os(iOS) && !targetEnvironment(macCatalyst)
                     LiveActivityToggle()
                 #endif
                 ReloadButton(shell: shell)

@@ -285,7 +285,7 @@ enum RowSize {
     #if os(visionOS)
         static let least = 60.0
     #else
-        static let least = 44.0
+        static let least = Reach.hand
     #endif
 }
 

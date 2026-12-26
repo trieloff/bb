@@ -5,6 +5,7 @@ import SwiftUI
 struct RunRow: View {
     @ScaledMetric(relativeTo: .caption) private var scale = 1.0
     @Environment(\.threadColumn) private var column
+    @Environment(Conversation.self) private var conversation
     let run: AgentRun
     @State private var place = Nearness.far
     @State private var opened: Opened?
@@ -28,7 +29,9 @@ struct RunRow: View {
             PictureStrip(pictures: run.pictures.map { .init(source: $0.path, id: $0.id) })
         }
         .sheet(item: $opened) { opened in
-            if let call = run.calls.first(where: { $0.id == opened.id }) { CallSheet(call: call) }
+            if let call = run.calls.first(where: { $0.id == opened.id }) {
+                CallSheet(call: call).environment(conversation)
+            }
         }
     }
 }
