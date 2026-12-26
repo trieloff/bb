@@ -57,7 +57,7 @@ struct SelectionBars: ViewModifier {
                 .monospacedDigit()
             Spacer()
             Button(action: finish) {
-                Text("Done").fontWeight(.semibold).modifier(Reachable(alignment: .trailing))
+                Text("Done").bold().modifier(Reachable(alignment: .trailing))
             }
                 .keyboardShortcut(.cancelAction)
         }

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A coordinator with what its project is at: what it says itself, what's open
-/// there, and how long things have taken lately.
+/// A coordinator with what its project is at: what's open there, what it says itself,
+/// and how long things have taken lately. All rows are as tall, as in Active.
 struct CoordinatorRow: View {
     @Environment(AppModel.self) private var model
     let row: ThreadListRow
@@ -11,7 +11,8 @@ struct CoordinatorRow: View {
     let onFold: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var width = 68.0
-    @ScaledMetric(relativeTo: .body) private var height = 26.0
+    /// With the count below it no more than two lines.
+    @ScaledMetric(relativeTo: .subheadline) private var height = 19.0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorScheme) private var scheme
     @Environment(\.backgroundProminence) private var prominence
@@ -22,46 +23,53 @@ struct CoordinatorRow: View {
         model.board.decisions?.hasNews(row.family.thread, at: model.board.time) ?? false
     }
 
-    /// One with nothing to do has a line only.
-    private var isBrief: Bool {
-        sign == nil && coordinator.isQuiet && !pace.hasLine && row.family.members.isEmpty
-    }
-
     var body: some View {
         // Beside very large words there's no room for the line.
         let layout =
             typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 14))
-        layout {
-            VStack(alignment: .leading, spacing: 3) {
-                title
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
+        VStack(alignment: .leading, spacing: 2) {
+            heading
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isStaticText)
+                .accessibilityLabel(row.family.thread.title)
+                .accessibilityValue(spoken)
+            layout {
                 Text(coordinator.headline ?? row.family.thread.projectName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(isBrief ? 1 : 2)
-                if !counts.isEmpty { figures }
+                    .lineLimit(2, reservesSpace: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityHidden(true)
+                side
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel(row.family.thread.title)
-            .accessibilityValue(spoken)
-            side
         }
-        .padding(.vertical, 2)
-        .frame(minHeight: RowSize.least)
+        .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
+    }
+
+    /// What it's called and waits for, and to the right as many of its project's
+    /// numbers as there's room for.
+    private var heading: some View {
+        let counts = counts
+        return ViewThatFits(in: .horizontal) {
+            ForEach((0...counts.count).reversed(), id: \.self) { some in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    title.frame(minWidth: 0, idealWidth: 110, maxWidth: .infinity, alignment: .leading)
+                    ForEach(counts.prefix(some)) { CountLabel(count: $0) }
+                }
+            }
+        }
     }
 
     private var title: some View {
-        let words = Text(name)
-        return
-            (sign.map {
-                Text(
-                    "\(words)\u{00A0}\(Text(Image(systemName: $0.symbol)).foregroundStyle($0.shade.inRow))")
-            } ?? words)
-            .fontWeight(hasNews ? .semibold : .regular)
-            .lineLimit(2)
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Text(name).lineLimit(1)
+            if let sign {
+                Image(systemName: sign.symbol).imageScale(.small).foregroundStyle(sign.shade.inRow)
+            }
+        }
+        .font(.headline)
     }
 
     private var counts: [CoordinatorFigures.Count] {
@@ -69,17 +77,11 @@ struct CoordinatorRow: View {
         CoordinatorFigures(coordinator: coordinator).counts.filter { $0.label != "open questions" }
     }
 
-    private var figures: some View {
-        WrappingRow(spacing: 12, lineSpacing: 2) {
-            ForEach(counts) { CountLabel(count: $0) }
-        }
-    }
-
     @ViewBuilder
     private var side: some View {
         let hasFold = !row.family.members.isEmpty
         if pace.hasLine || hasFold {
-            VStack(alignment: .trailing, spacing: 6) {
+            VStack(alignment: .trailing, spacing: 0) {
                 if pace.hasLine {
                     PaceLine(pace: pace, shade: shade, width: 1.7, mark: 0, saysTime: false)
                         .environment(\.colorScheme, prominence == .increased ? .dark : scheme)

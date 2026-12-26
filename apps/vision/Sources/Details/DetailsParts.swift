@@ -14,7 +14,7 @@ struct DetailsGroup<Rows: View>: View {
                     Spacer(minLength: 8)
                     if let count { Text(count, format: .number).monospacedDigit() }
                 }
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .foregroundStyle(Shade.softWords)
                 .padding(.horizontal, 14)
                 .accessibilityElement(children: .combine)
@@ -68,7 +68,7 @@ struct DetailsRow<Trailing: View>: View {
                 .frame(width: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).fontWeight(.medium).lineLimit(2)
+                Text(title).lineLimit(2)
                 if let detail {
                     Text(detail).font(.subheadline).foregroundStyle(Shade.softWords).lineLimit(2)
                 }
@@ -105,7 +105,7 @@ extension DetailsRow where Trailing == DetailsChevron {
 struct DetailsChevron: View {
     var body: some View {
         Image(systemName: "chevron.forward")
-            .font(.footnote.weight(.semibold))
+            .font(.footnote.bold())
             .foregroundStyle(.tertiary)
             .accessibilityHidden(true)
     }
@@ -119,7 +119,6 @@ struct DetailsMore: View {
     var body: some View {
         Button { withAnimation { isOpen.toggle() } } label: {
             Text(isOpen ? "Fewer" : "\(count) more")
-                .fontWeight(.semibold)
                 .foregroundStyle(Shade.link)
                 .padding(.horizontal, 14)
                 .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)

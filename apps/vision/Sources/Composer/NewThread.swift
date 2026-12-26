@@ -149,7 +149,7 @@ private struct ProjectTiles: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Project")
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .foregroundStyle(Shade.softWords)
                 .padding(.horizontal, 14)
                 .accessibilityAddTraits(.isHeader)
@@ -218,11 +218,11 @@ private struct ProjectTiles: View {
             Image(systemName: symbol)
                 .foregroundStyle(isChosen ? Shade.link : Shade.softWords)
                 .frame(width: 24)
-            Text(name).fontWeight(.medium).foregroundStyle(Shade.words)
+            Text(name).foregroundStyle(Shade.words)
                 .lineLimit(1).minimumScaleFactor(0.85)
             Spacer(minLength: 0)
             if isChosen {
-                Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Shade.link)
+                Image(systemName: "checkmark").bold().foregroundStyle(Shade.link)
             }
         }
         .padding(.horizontal, 12)
@@ -288,15 +288,15 @@ private struct SettingLabel: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol).font(.system(size: 17)).foregroundStyle(Shade.softWords)
+            Image(systemName: symbol).foregroundStyle(Shade.softWords)
                 .frame(width: 22)
-            Text(title).fontWeight(.medium).foregroundStyle(Shade.words).lineLimit(1)
+            Text(title).foregroundStyle(Shade.words).lineLimit(1)
                 .layoutPriority(1)
             Spacer(minLength: 6)
             if let value {
                 Text(value).foregroundStyle(Shade.softWords).lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote.weight(.semibold))
+                    .font(.footnote.bold())
                     .foregroundStyle(.tertiary)
             }
         }
@@ -359,7 +359,7 @@ private struct BranchPicker: View {
                 Text(name).foregroundStyle(Shade.words)
                 Spacer(minLength: 0)
                 if isChosen {
-                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Shade.link)
+                    Image(systemName: "checkmark").bold().foregroundStyle(Shade.link)
                 }
             }
             .frame(minHeight: 44)

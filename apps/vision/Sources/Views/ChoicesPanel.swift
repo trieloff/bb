@@ -104,7 +104,7 @@ private struct ChoicesPanel: View {
     private func corner(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .fontWeight(.semibold)
+                .bold()
                 .frame(width: BoxSize.target, height: BoxSize.target)
                 .contentShape(.circle)
                 .lightsUp(in: .circle)
@@ -126,7 +126,7 @@ private struct ChoicesPanel: View {
                                 Image(uiImage: logo).resizable().scaledToFit()
                                     .frame(width: 18, height: 18)
                             }
-                            Text(tab.title).fontWeight(tab.checked == true ? .semibold : .regular)
+                            Text(tab.title).bold(tab.checked == true)
                         }
                         .font(.subheadline)
                         .padding(.horizontal, 14)
@@ -174,7 +174,7 @@ private struct ChoicesPanel: View {
                     }
                     if let title = section.title, title != menu.title {
                         Text(title)
-                            .font(.footnote.weight(section.items.isEmpty ? .regular : .semibold))
+                            .font(section.items.isEmpty ? .footnote : .footnote.bold())
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 20)
                             .padding(.top, 10)
@@ -273,9 +273,9 @@ private struct ChoicesPanel: View {
                 if item.submenu {
                     if let value = item.subtitle { Text(value).foregroundStyle(.secondary) }
                     Image(systemName: "chevron.forward")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        .font(.footnote.bold()).foregroundStyle(.tertiary)
                 } else if item.checked == true {
-                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint)
+                    Image(systemName: "checkmark").bold().foregroundStyle(.tint)
                 }
             }
             .padding(.horizontal, 12)

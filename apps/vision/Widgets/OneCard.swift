@@ -3,36 +3,60 @@ import WidgetKit
 
 /// The next thing that waits for the person, on the Home Screen.
 struct OneCard: Widget {
+    nonisolated static let kind = "OneCard"
+
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "OneCard", provider: OneCardTimeline()) { entry in
-            Text(entry.waiting.map { "\($0)" } ?? "–").containerBackground(.fill, for: .widget)
+        AppIntentConfiguration(
+            kind: Self.kind, intent: OneCardChoice.self, provider: OneCardTimeline()
+        ) { entry in
+            OneCardView(entry: entry)
         }
         .configurationDisplayName("Next up")
         .description("What waits for you.")
         .supportedFamilies([.systemSmall, .systemMedium])
+        // The line at the bottom goes from edge to edge.
+        .contentMarginsDisabled()
+        .pushHandler(OneCardPush.self)
     }
 }
 
-struct OneCardEntry: TimelineEntry {
-    let date: Date
-    var waiting: Int?
+struct OneCardTimeline: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> OneCardEntry { .sample }
+
+    func snapshot(for choice: OneCardChoice, in context: Context) async -> OneCardEntry {
+        // The gallery shows what it can be, and at once.
+        if context.isPreview { return .sample }
+        let memory = await OneCardReader.shared.read(watching: choice.coordinatorID != nil)
+        return OneCardPlan(memory, only: choice.coordinatorID, at: .now).entries.first ?? .sample
+    }
+
+    func timeline(for choice: OneCardChoice, in context: Context) async -> Timeline<OneCardEntry> {
+        let memory = await OneCardReader.shared.read(watching: choice.coordinatorID != nil)
+        let plan = OneCardPlan(memory, only: choice.coordinatorID, at: .now)
+        await OneCardReader.shared.shows(plan, for: choice.coordinatorID)
+        return Timeline(entries: plan.entries, policy: .after(plan.asksAgain))
+    }
 }
 
-struct OneCardTimeline: TimelineProvider {
-    func placeholder(in context: Context) -> OneCardEntry { OneCardEntry(date: .now) }
-
-    func getSnapshot(in context: Context, completion: @escaping @Sendable (OneCardEntry) -> Void) {
-        Task { completion(await read()) }
+/// Apple's push service can have the widgets read anew. It wants this device's token
+/// for it, which the app hands to whoever sends.
+struct OneCardPush: WidgetPushHandler {
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
+        // Without a widget there's nobody to tell.
+        OneCardPushToken.current =
+            widgets.isEmpty ? nil : pushInfo.token.map { String(format: "%02x", $0) }.joined()
     }
+}
 
-    func getTimeline(
-        in context: Context, completion: @escaping @Sendable (Timeline<OneCardEntry>) -> Void
-    ) {
-        Task { completion(Timeline(entries: [await read()], policy: .after(.now + 20 * 60))) }
-    }
+/// Where the widgets leave their token for the app.
+enum OneCardPushToken {
+    private static let key = "widgetPushToken"
+    private static var defaults: UserDefaults? { AppGroup.id.flatMap(UserDefaults.init(suiteName:)) }
 
-    private func read() async -> OneCardEntry {
-        let attention = try? await ServerLink.current().attention()
-        return OneCardEntry(date: .now, waiting: attention?.entries.count)
+    /// In hexadecimal, as Apple's push service has it in its address. Nil without a
+    /// widget, or without the right to pushes.
+    static var current: String? {
+        get { defaults?.string(forKey: key) }
+        set { defaults?.set(newValue, forKey: key) }
     }
 }

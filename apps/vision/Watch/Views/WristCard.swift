@@ -51,7 +51,7 @@ struct WristCard<Words: View>: View {
             if let pace, pace.hasLine {
                 PaceLine(
                     pace: pace, tone: tone, shade: tone == .plain ? .going : nil, width: 2.2,
-                    mark: 15, fill: 0.5, margin: 8
+                    mark: 15, fill: 0.5, margin: 8, foot: 4
                 )
                 .wristFont(.small)
                 .frame(height: 24)

@@ -64,7 +64,7 @@ struct ChoiceButton: View {
                 }
                 Text(title).multilineTextAlignment(.leading)
             }
-            .font(.subheadline.weight(.medium))
+            .font(.subheadline)
         }
         .modifier(Style(isProminent: isProminent))
         .buttonBorderShape(.roundedRectangle(radius: 16))

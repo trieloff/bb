@@ -26,6 +26,9 @@ targets:
         destinationFilters: [visionOS]
       - path: Sources/Handheld
         destinationFilters: [iOS]
+      # The app compares what the widget shows with what it knows, and tests draw it.
+      - path: Widgets
+        includes: ["OneCard*.swift"]
       - Resources
       # bb's own code for conversations, built before the project is generated.
       - path: ../../packages/vision-timeline/dist/timeline.js
@@ -75,6 +78,12 @@ targets:
         INFOPLIST_FILE: Widgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
         SKIP_INSTALL: YES
+      # Which of Apple's push services may have the widgets read anew.
+      configs:
+        Debug:
+          BB_PUSH_ENVIRONMENT: development
+        Release:
+          BB_PUSH_ENVIRONMENT: production
   BBVisionWatch:
     type: application
     platform: watchOS

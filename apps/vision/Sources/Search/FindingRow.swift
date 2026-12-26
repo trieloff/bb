@@ -55,7 +55,7 @@ private struct FoundThread: View {
         VStack(alignment: .leading, spacing: 3) {
             Dated(date: thread.archivedAt ?? thread.attentionAt) {
                 Text(title.attributed)
-                    .fontWeight(thread.isUnread && thread.archivedAt == nil ? .semibold : .regular)
+                    .bold(thread.isUnread && thread.archivedAt == nil)
                     .lineLimit(2)
             }
             HStack(spacing: 8) {
@@ -142,7 +142,6 @@ private struct WorkBadge: View {
                     .imageScale(symbol.hasPrefix("arrow") ? .medium : .small)
                 Text(verbatim: "#\(item.number)").monospacedDigit()
             }
-            .fontWeight(.medium)
             .foregroundStyle(shade.inRow)
             if item.checks == .failing {
                 Text("Failing").foregroundStyle(Shade.alarming.inRow)

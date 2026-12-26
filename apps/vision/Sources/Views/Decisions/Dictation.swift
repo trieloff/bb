@@ -152,7 +152,7 @@ struct RoundButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .labelStyle(.iconOnly)
-            .font(.body.weight(.semibold))
+            .font(.body.bold())
             .foregroundStyle(isMain ? Shade(.white) : .link)
             .frame(width: InboxSize.target, height: InboxSize.target)
             .background {

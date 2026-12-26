@@ -53,7 +53,7 @@ struct AskCard: View {
     private var header: some View {
         HStack(spacing: 8) {
             Label(name, systemImage: symbol)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .symbolRenderingMode(.hierarchical)
                 .foregroundStyle(.orange)
             if let count = pending.asks?.count, count > 1 {
@@ -72,7 +72,7 @@ struct AskCard: View {
                 case .approval, .secrets, .page: EmptyView()
                 }
             }
-            .font(.footnote.weight(.medium))
+            .font(.footnote)
             .buttonStyle(.borderless)
             .disabled(pending.isBusy(ask))
         }

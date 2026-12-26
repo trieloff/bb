@@ -76,7 +76,7 @@ struct AgentPageView: View {
     }
 
     private var frame: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = GalleryCard.shape
         return ZStack {
             if let dressed {
                 AgentPageFrame(document: dressed.document, theme: dressed.theme) {
@@ -95,18 +95,18 @@ struct AgentPageView: View {
 
     private func paper(_ text: MessageText) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(page.name, systemImage: "doc.text").font(.subheadline.weight(.semibold))
+            Label(page.name, systemImage: "doc.text").font(.subheadline.bold())
             Folded(most: 240) { MessageTextView(text: text) }
         }
-        .padding(16)
-        .background(Shade.paper, in: .rect(cornerRadius: 18, style: .continuous))
+        .padding(GalleryCard.margin)
+        .background(Shade.paper, in: GalleryCard.shape)
     }
 
     private var enlarge: some View {
         Button { isLarge = true } label: {
             Label("Open large", systemImage: "arrow.up.left.and.arrow.down.right")
                 .labelStyle(.iconOnly)
-                .font(.footnote.weight(.semibold))
+                .font(.footnote.bold())
                 .foregroundStyle(.secondary)
                 .frame(minWidth: ButtonSize.side + 8, minHeight: ButtonSize.side)
                 .contentShape(.rect.inset(by: -4))

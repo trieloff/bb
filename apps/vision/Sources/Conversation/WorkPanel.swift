@@ -49,7 +49,7 @@ struct WorkPanel: View {
 
     private func heading(_ title: String, _ symbol: String) -> some View {
         Label(title, systemImage: symbol)
-            .font(.footnote.weight(.semibold))
+            .font(.footnote.bold())
             .foregroundStyle(.secondary)
             .accessibilityAddTraits(.isHeader)
     }
@@ -64,7 +64,7 @@ private struct WorkItem: View {
             if let title = item.title {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.subheadline.weight(.medium))
+                        Text(title).font(.subheadline)
                         HStack(spacing: 6) {
                             if let detail = item.detail { Text(detail) }
                             if let start = item.start {
@@ -106,7 +106,7 @@ private struct ChildRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(thread.title).font(.subheadline.weight(.medium)).lineLimit(2)
+                    Text(thread.title).font(.subheadline).lineLimit(2)
                     Text(thread.state.label)
                         .font(.footnote)
                         .foregroundStyle(
@@ -115,7 +115,7 @@ private struct ChildRow: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")
-                    .font(.footnote.weight(.semibold))
+                    .font(.footnote.bold())
                     .foregroundStyle(.tertiary)
             }
             .frame(minHeight: 44)

@@ -344,7 +344,7 @@ final class MentionAttachment: NSTextAttachment {
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
     func draw(with traits: UITraitCollection) {
-        let font = UIFont.preferredFont(forTextStyle: .callout, compatibleWith: traits)
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
         let text = NSAttributedString(
             string: label,
             attributes: [.font: font, .foregroundColor: UIColor.label.resolvedColor(with: traits)])

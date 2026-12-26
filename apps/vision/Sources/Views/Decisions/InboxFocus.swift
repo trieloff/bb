@@ -47,6 +47,8 @@ final class InboxFocus {
     /// How long what's done stays in view.
     @ObservationIgnored var pause = Duration.seconds(0.45)
     @ObservationIgnored var tickTime = Duration.seconds(6)
+    @ObservationIgnored private var quest: Quest?
+    @ObservationIgnored var searchTime = Duration.seconds(10)
 
     struct Tick: Equatable, Identifiable {
         let entry: Entry
@@ -129,6 +131,38 @@ final class InboxFocus {
             stops.first { $0.entries.contains { $0.id == entry } }
             ?? stops.first { $0.entries.contains { $0.belongs(to: threadID) } }
         go(to: stop?.id)
+    }
+
+    /// What someone came here for, as from a widget.
+    private struct Quest {
+        let threadID: String
+        let entryID: Entry.ID?
+        /// When it was first looked for, and what was in front then.
+        var attempt: (time: ContinuousClock.Instant, selection: Stop.ID?)?
+        var isOver = false
+    }
+
+    /// Goes to it once it's there. That may be after the first look, unless the person
+    /// went on meanwhile or so much time has passed that someone else answered it.
+    func seek(_ entry: Entry.ID?, of threadID: String?) {
+        guard let threadID else { return quest = nil }
+        var next = quest ?? Quest(threadID: threadID, entryID: entry)
+        if next.threadID != threadID || next.entryID != entry {
+            next = Quest(threadID: threadID, entryID: entry)
+        }
+        defer { quest = next }
+        guard attention != nil, !next.isOver else { return }
+        if let attempt = next.attempt,
+            attempt.selection != selection || .now - attempt.time > searchTime
+        {
+            return next.isOver = true
+        }
+        next.isOver = stops.contains {
+            $0.entries.contains { entry == nil ? $0.belongs(to: threadID) : $0.id == entry }
+        }
+        // Until then, another of the thread's things does.
+        if next.isOver || next.attempt == nil { reveal(entry, of: threadID) }
+        next.attempt = next.attempt ?? (.now, selection)
     }
 
     /// What else the same coordinator wants, and where it is in the pile.

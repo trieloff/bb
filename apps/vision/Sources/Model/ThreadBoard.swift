@@ -35,7 +35,7 @@ final class ThreadBoard {
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
-    @ObservationIgnored private var hasQueue = false
+    @ObservationIgnored private(set) var hasQueue = false
     @ObservationIgnored private var polling: Task<Void, Never>?
     /// How many views show the list, and how many only what waits.
     @ObservationIgnored private var viewers = 0

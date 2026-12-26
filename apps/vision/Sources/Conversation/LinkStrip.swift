@@ -156,7 +156,7 @@ struct LinkCard: View {
             .accessibilityIdentifier("link-card")
             if let pull {
                 PullActions(pull: pull)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, GalleryCard.margin)
                     .padding(.bottom, 8)
             }
         }
@@ -215,7 +215,7 @@ struct LinkCard: View {
             .foregroundStyle(.secondary)
             .lineLimit(1)
             Text(title)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.bold())
                 .lineLimit(hasPicture ? 2 : 3)
             if let description = preview?.description {
                 Text(description)
@@ -224,7 +224,7 @@ struct LinkCard: View {
             }
         }
         .multilineTextAlignment(.leading)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, GalleryCard.margin)
         .padding(.vertical, 10)
     }
 
@@ -293,7 +293,7 @@ private struct PullActions: View {
                 }
             }
         }
-        .font(.footnote.weight(.medium))
+        .font(.footnote)
         .lineLimit(1)
         .frame(minHeight: Self.row)
         .task { await previews.loadState(of: pull, conversation.session) }

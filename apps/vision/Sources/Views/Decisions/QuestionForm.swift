@@ -191,7 +191,7 @@ struct QuestionForm: View {
                 Text(question.prompt).foregroundStyle(Shade.softWords).lineLimit(1)
                 Spacer(minLength: 8)
                 Text(answer.isEmpty ? "Skipped" : answer)
-                    .fontWeight(.semibold)
+                    .bold()
                     .lineLimit(1)
                     .layoutPriority(1)
                 Image(systemName: "pencil").foregroundStyle(Shade.link).accessibilityHidden(true)

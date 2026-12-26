@@ -61,7 +61,7 @@ private struct ActiveRow: View {
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .overlay(alignment: .topLeading) { dot }
+        .overlay(alignment: .topLeading) { NewsDot(isOn: family.isUnread) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(thread.title)
@@ -113,15 +113,6 @@ private struct ActiveRow: View {
             : subject.attentionAt.moment(from: now).capitalizedFirst
     }
 
-    private var dot: some View {
-        Circle()
-            .fill(Shade.suggestion.inRow)
-            .frame(width: 9, height: 9)
-            .opacity(family.isUnread ? 1 : 0)
-            // In the middle of the first line, before all that's in line.
-            .offset(x: -13.5, y: 6)
-    }
-
     // MARK: - How it stands
 
     /// Whether its answer is what the person came for.
@@ -151,6 +142,20 @@ private struct ActiveRow: View {
         ([family.isUnread ? "Unread" : nil, family.isWorking ? "Working" : nil, state?.nonEmpty, place, time]
             + figures.map(\.spoken))
             .compactMap(\.self).joined(separator: ", ")
+    }
+}
+
+/// Says that a row has something new. In the middle of its first line, before all
+/// that's in line.
+struct NewsDot: View {
+    let isOn: Bool
+
+    var body: some View {
+        Circle()
+            .fill(Shade.suggestion.inRow)
+            .frame(width: 9, height: 9)
+            .opacity(isOn ? 1 : 0)
+            .offset(x: -13.5, y: 6)
     }
 }
 
