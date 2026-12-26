@@ -47,6 +47,7 @@ struct PictureStrip: View {
     }
 
     @Environment(Conversation.self) private var conversation
+    @Environment(\.threadColumn) private var column
     let pictures: [Picture]
     var alignment = HorizontalAlignment.leading
     @State private var place = Nearness.far
@@ -72,9 +73,11 @@ struct PictureStrip: View {
         if !left.isEmpty {
             NearGate(height: Self.height, place: $place) {
                 GalleryStrip(items: left, alignment: alignment) { picture in
+                    width(picture)
+                } card: { picture in
                     PictureCard(
                         picture: picture, fate: conversation.pictures[picture.source],
-                        height: Self.height
+                        size: CGSize(width: width(picture), height: Self.height)
                     ) { shown = $0 }
                 }
             }
@@ -86,6 +89,13 @@ struct PictureStrip: View {
             .accessibilityLabel(left.count == 1 ? "1 picture" : "\(left.count) pictures")
             .accessibilityIdentifier("pictures")
         }
+    }
+
+    /// As its own proportions have it, but still to be recognised and tapped.
+    private func width(_ picture: Picture) -> Double {
+        let shape =
+            if case .there(_, let shape) = conversation.pictures[picture.source] { shape } else { 4.0 / 3 }
+        return min(max(Self.height * shape, 96), max(column.width, 96))
     }
 
     private func load() async {
@@ -108,16 +118,12 @@ struct PictureStrip: View {
 }
 
 private struct PictureCard: View {
-    @Environment(\.threadColumn) private var column
     @Environment(\.displayScale) private var displayScale
     let picture: PictureStrip.Picture
     let fate: PictureFates.Fate?
-    let height: Double
+    let size: CGSize
     let open: (URL) -> Void
     @State private var image: UIImage?
-
-    /// Of one that isn't known yet.
-    private static let usual = 4.0 / 3
 
     var body: some View {
         Button { if let file { open(file) } } label: {
@@ -129,7 +135,7 @@ private struct PictureCard: View {
                         Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
                     }
                 }
-                .frame(width: width, height: height)
+                .frame(width: size.width, height: size.height)
                 .clipShape(GalleryCard.shape)
                 .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
                 .contentShape(GalleryCard.shape)
@@ -139,19 +145,13 @@ private struct PictureCard: View {
         .disabled(file == nil)
         .task(id: file) {
             guard let file else { return }
-            image = await PictureReader.image(in: file, fitting: max(width, height) * displayScale)
+            image = await PictureReader.image(in: file, fitting: max(size.width, size.height) * displayScale)
         }
         .accessibilityLabel(picture.label.isEmpty ? "Picture" : picture.label)
         .accessibilityIdentifier("picture")
     }
 
     private var file: URL? { if case .there(let file, _) = fate { file } else { nil } }
-
-    /// As its own proportions have it, but still to be recognised and tapped.
-    private var width: Double {
-        let shape = if case .there(_, let shape) = fate { shape } else { Self.usual }
-        return min(max(height * shape, 96), max(column.width, 96))
-    }
 }
 
 enum PictureReader {

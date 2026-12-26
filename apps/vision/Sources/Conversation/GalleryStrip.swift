@@ -9,8 +9,8 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     var alignment = HorizontalAlignment.leading
     /// Whether to begin at the end, and go along with what's added there.
     var isLive = false
+    let width: (Item) -> Double
     @ViewBuilder let card: (Item) -> Card
-    @State private var position = ScrollPosition(idType: Item.ID.self)
     /// Whether the person left it at its end.
     @State private var isAtEnd = true
     @State private var phase = ScrollPhase.idle
@@ -31,46 +31,87 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
         }
     }
 
+    /// Whether it's one of those that show first.
+    private func isSoon(_ item: Item) -> Bool {
+        (staysAtEnd ? items.suffix(4) : items.prefix(4)).contains { $0.id == item.id }
+    }
+
     private struct Extent: Equatable {
         let content, room: Double
         let margins: EdgeInsets
         let count: Int
+        let isAtEnd: Bool
+
+        init(_ geometry: ScrollGeometry, count: Int) {
+            (content, room) = (geometry.contentSize.width, geometry.containerSize.width)
+            (margins, self.count) = (geometry.contentInsets, count)
+            // It may also stand beyond its end, as the room changes.
+            let end = max(content + margins.trailing, room - margins.leading)
+            isAtEnd = abs(geometry.visibleRect.maxX - end) <= 1
+        }
     }
 
+    /// Every card has its place from the start. A `LazyHStack` guesses at the widths of
+    /// those it hasn't made, and to scroll to its end while another one comes, SwiftUI
+    /// went to and fro between a guess and the real end without ever drawing again.
     private var strip: some View {
-        ScrollView(.horizontal) {
-            LazyHStack(spacing: GalleryCard.gap) {
-                ForEach(items) { card($0) }
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                HStack(spacing: GalleryCard.gap) {
+                    ForEach(items) { item in
+                        CardPlace(width: width(item), isSoon: isSoon(item)) { card(item) }
+                    }
+                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
-        }
-        .scrollTargetBehavior(.viewAligned)
-        .scrollIndicators(.hidden)
-        .contentMargins(.leading, column.lead, for: .scrollContent)
-        .contentMargins(.trailing, column.trail, for: .scrollContent)
-        .defaultScrollAnchor(staysAtEnd ? .trailing : .leading, for: .initialOffset)
-        .scrollPosition($position)
-        .onScrollPhaseChange { old, new, context in
-            phase = new
-            // What moves it otherwise isn't the person.
-            guard new == .idle, old != .animating else { return }
-            let geometry = context.geometry
-            isAtEnd =
-                geometry.visibleRect.maxX >= geometry.contentSize.width + geometry.contentInsets.trailing - 40
-        }
-        // Its width is a guess until all cards were there, and grows with new ones. The
-        // text's column finds its place as the thread opens.
-        .onScrollGeometryChange(for: Extent.self) {
-            Extent(
-                content: $0.contentSize.width, room: $0.containerSize.width,
-                margins: $0.contentInsets, count: items.count)
-        } action: { old, new in
-            guard staysAtEnd, isAtEnd, phase == .idle || phase == .animating else { return }
-            let isNew = new.count > old.count
-            withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) { position.scrollTo(edge: .trailing) }
+            .scrollTargetBehavior(.viewAligned)
+            .scrollIndicators(.hidden)
+            .contentMargins(.leading, column.lead, for: .scrollContent)
+            .contentMargins(.trailing, column.trail, for: .scrollContent)
+            .defaultScrollAnchor(staysAtEnd ? .trailing : .leading, for: .initialOffset)
+            .onScrollPhaseChange { old, new, context in
+                phase = new
+                // What moves it otherwise isn't the person.
+                guard new == .idle, old != .animating else { return }
+                let geometry = context.geometry
+                isAtEnd =
+                    geometry.visibleRect.maxX >= geometry.contentSize.width + geometry.contentInsets.trailing - 40
+            }
+            // It grows with new cards, and the text's column finds its place as the thread
+            // opens.
+            .onScrollGeometryChange(for: Extent.self) {
+                Extent($0, count: items.count)
+            } action: { old, new in
+                guard staysAtEnd, isAtEnd, !new.isAtEnd, phase == .idle || phase == .animating else { return }
+                let isNew = new.count > old.count
+                withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) {
+                    if let last = items.last { reader.scrollTo(last.id, anchor: .trailing) }
+                }
+            }
         }
         .padding(.leading, -column.lead)
         .padding(.trailing, -column.trail)
+    }
+}
+
+/// Leaves the room for a card, and only makes it once it's about to show.
+private struct CardPlace<Card: View>: View {
+    let width: Double
+    let isSoon: Bool
+    @ViewBuilder let card: Card
+    @State private var isNear = false
+
+    var body: some View {
+        ZStack {
+            if isNear || isSoon { card } else { Color.clear }
+        }
+        .frame(width: width)
+        .onGeometryChange(for: Bool.self) { proxy in
+            guard let seen = proxy.bounds(of: .scrollView(axis: .horizontal)) else { return true }
+            return proxy.size.width > seen.minX - seen.width && 0 < seen.maxX + seen.width
+        } action: {
+            if $0 || isSoon { isNear = true }
+        }
     }
 }
 
