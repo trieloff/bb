@@ -3692,6 +3692,9 @@ importers:
       bb-plugin-inline-vis:
         specifier: workspace:*
         version: link:../../plugins/inline-vis
+      highlight.js:
+        specifier: ^11.13.0
+        version: 11.13.0
     devDependencies:
       '@bb/tsconfig':
         specifier: workspace:*
@@ -15070,6 +15073,10 @@ packages:
 
   highlight.js@10.7.3:
     resolution: {integrity: sha512-tzcUFauisWKNHaRkN4Wjl/ZA07gENAjFl3J/c480dprkGTg5EQstgaNFqBfUqCq54kZRIEcreTsAgF/m2quD7A==}
+
+  highlight.js@11.13.0:
+    resolution: {integrity: sha512-eyn4tCkC3kKevzvqd8cCxa2q32BRvWj9unB3+4X+2O1JYYuet+bOcKi5eSmnj/T4efffovvinVoYZa0qO/PgQw==}
+    engines: {node: '>=20.0.0'}
 
   history@5.3.0:
     resolution: {integrity: sha512-ZqaKwjjrAYUYfLG+htGaIIZ4nioX2L70ZUMIFysS3xvBsSG4x/n1V6TXV3N8ZYNuFGlDirFg32T7B6WOUPDYcQ==}
@@ -27717,6 +27724,8 @@ snapshots:
   hex-rgb@4.3.0: {}
 
   highlight.js@10.7.3: {}
+
+  highlight.js@11.13.0: {}
 
   history@5.3.0:
     dependencies:

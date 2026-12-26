@@ -51,13 +51,35 @@ extension SmokeTests {
         expect(side.staticTexts["Dark mode"].firstMatch, "The file doesn't show", within: 5)
         openTitle("dark-mode.md")
         menuItem("Source").tap()
-        expect(line("Line 1: # Dark mode"), "It doesn't show as written")
+        expect(line("Line 6: # Dark mode"), "It doesn't show as written")
         goBack()
         expect(details, "The details don't come back", within: 5)
 
         openRow("12 files")
         openRow("theme.ts")
         expect(line("Line 11, added:   useEffect"), "It doesn't say what changed")
+    }
+
+    func testShowsAPageFromAFile() throws {
+        layDown()
+        try begin(in: .toggle)
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        expect(row("theme.ts"), "The thread's tabs aren't there", within: 5)
+        _ = try ask("open/\(DemoThread.toggle.id)/docs/contrast.html", Data())
+        openRow("contrast.html")
+        let page = side.webViews.firstMatch
+        expect(page.staticTexts["Contrast report"].firstMatch, "The page doesn't show")
+        expect(page.staticTexts["Light 16.1, dark 14.9"].firstMatch, "Its script doesn't run", within: 5)
+        openTitle("contrast.html")
+        menuItem("Source").tap()
+        expect(line("Line 1: <!doctype html>"), "It doesn't show as written")
+        openTitle("contrast.html")
+        menuItem("Source").tap()
+        let link = page.links["Read the guide"].firstMatch
+        expect(link, "The page doesn't come back", within: 5)
+        link.tap()
+        expect(side.staticTexts["Dark mode"].firstMatch, "Its link doesn't open the file", within: 5)
     }
 
     func testOpensAndClosesTabs() throws {

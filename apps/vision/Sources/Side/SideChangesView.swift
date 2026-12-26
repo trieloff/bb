@@ -129,7 +129,7 @@ struct SideChangeView: View {
                 case .lines(let lines, _) where lines.isEmpty:
                     nothing(file.previousPath.map { "Renamed from \($0)" } ?? "Empty")
                 case .lines(let lines, let isCut):
-                    CodeLines(lines: lines)
+                    CodeLines(lines: lines, name: file.name)
                         .safeAreaInset(edge: .bottom) {
                             if isCut {
                                 Text("There’s more to this change.").font(.footnote)

@@ -67,13 +67,27 @@ const css = `:root {
 }
 `;
 
-const guide = `# Dark mode
+const guide = `---
+title: Dark mode
+status: draft
+---
 
-The toggle is in the **settings screen**, under *Appearance*.
+# Dark mode
+
+The toggle is in the **settings screen**, under *Appearance*. See [the tokens](#tokens) and [the report](contrast.html).
+
+![The toggle](toggle.png)
 
 1. Follow the system by default
 2. Remember what was chosen
 3. Change the colors at once
+
+\`\`\`ts
+// Follows the system until someone chooses.
+const [theme, setTheme] = useState<Theme>(() => read() ?? system());
+\`\`\`
+
+## Tokens
 
 | Token | Light | Dark |
 | --- | --- | --- |
@@ -81,6 +95,36 @@ The toggle is in the **settings screen**, under *Appearance*.
 | Words | #1c1c1e | #f2f2f7 |
 
 See [the hook](../src/theme.ts#L10) for how it works.
+`;
+
+const report = `<!doctype html>
+<html lang="en">
+  <head>
+    <title>Contrast report</title>
+    <link rel="stylesheet" href="contrast.css">
+    <script type="module" src="contrast.js"></script>
+  </head>
+  <body>
+    <h1>Contrast report</h1>
+    <p id="result">Not measured yet</p>
+    <img src="toggle.png" alt="The toggle">
+    <p><a href="dark-mode.md">Read the guide</a></p>
+  </body>
+</html>
+`;
+
+const reportStyle = `body {
+  margin: 0;
+  padding: 32px;
+  font: 18px/1.5 ui-rounded, system-ui;
+  color: #1c1c1e;
+  background: linear-gradient(#fdf6e3, #f5e2c0);
+}
+img { width: 96px; border-radius: 24px; image-rendering: pixelated; }
+`;
+
+const reportScript = `const [light, dark] = [16.1, 14.9];
+document.querySelector("#result").textContent = \`Light \${light}, dark \${dark}\`;
 `;
 
 const pdf = (() => {
@@ -115,6 +159,9 @@ const files = {
   "src/theme/dark.css": css,
   "docs/dark-mode.md": guide,
   "docs/contrast.pdf": pdf,
+  "docs/contrast.html": report,
+  "docs/contrast.css": reportStyle,
+  "docs/contrast.js": reportScript,
   "docs/toggle.png": picture,
   "package.json": '{\n  "name": "demo-app",\n  "version": "1.4.0"\n}\n',
 };

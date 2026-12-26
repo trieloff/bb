@@ -75,8 +75,11 @@ struct CodeLine: Identifiable, Equatable, Sendable {
 /// Lines with their numbers, as wide as there's room.
 struct CodeLines: View {
     let lines: [CodeLine]
+    /// The file's, for what it's written in.
+    let name: String
     /// Those a link is about, which it begins with.
     var marked: ClosedRange<Int>?
+    @State private var runs: [CodeLine.ID: [CodeRun]] = [:]
     @ScaledMetric(relativeTo: .footnote) private var digit = 8.5
 
     var body: some View {
@@ -85,11 +88,15 @@ struct CodeLines: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(lines) { line in
                         CodeLineRow(
-                            line: line, width: width,
+                            line: line, runs: runs[line.id] ?? [], width: width,
                             isMarked: line.number.map { marked?.contains($0) == true } ?? false)
                     }
                 }
                 .padding(.vertical, 8)
+            }
+            .task(id: lines) {
+                let runs = await CodeReader.shared.runs(of: lines, name)
+                if !Task.isCancelled { self.runs = runs }
             }
             .task(id: marked) {
                 guard let first = marked?.lowerBound,
@@ -110,6 +117,7 @@ struct CodeLines: View {
 
 private struct CodeLineRow: View {
     let line: CodeLine
+    let runs: [CodeRun]
     let width: Double
     let isMarked: Bool
 
@@ -129,7 +137,7 @@ private struct CodeLineRow: View {
                     .fixedSize()
                     .frame(width: width, alignment: .trailing)
                 Text(sign).foregroundStyle(tint).frame(width: 8)
-                Text(verbatim: line.text.isEmpty ? " " : line.text)
+                Text(line.text.isEmpty ? " " : line.text.coloured(runs))
                     .foregroundStyle(Shade.words)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)

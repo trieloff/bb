@@ -26,7 +26,8 @@
     "@bb/fuzzy-match": "workspace:*",
     "@bb/server-contract": "workspace:*",
     "@bb/thread-view": "workspace:*",
-    "bb-plugin-inline-vis": "workspace:*"
+    "bb-plugin-inline-vis": "workspace:*",
+    "highlight.js": "^11.13.0"
   },
   "devDependencies": {
     "@bb/tsconfig": "workspace:*",

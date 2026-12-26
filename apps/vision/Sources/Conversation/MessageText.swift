@@ -50,7 +50,53 @@ struct MessageText: Equatable, Sendable {
         if source.contains("://") { links = Self.links(in: blocks) }
     }
 
+    /// A whole file, where `picture` says what the address of a picture means.
+    init(file source: String, picture: (String) -> String) {
+        self.source = source
+        blocks = MessageTextParser(keepsBreaks: false).parse(Self.showingHead(source))
+            .map { $0.pictures(picture) }
+    }
+
+    /// What's between two lines of dashes at the start isn't meant as Markdown.
+    private static func showingHead(_ source: String) -> String {
+        guard source.hasPrefix("---") else { return source }
+        let lines = source.split(maxSplits: 200, omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        guard lines.first == "---", let end = lines.dropFirst().firstIndex(of: "---"),
+            lines[1].contains(":")
+        else { return source }
+        let head = ["~~~yaml"] + lines[1..<end] + ["~~~", ""]
+        return (head + lines[(end + 1)...]).joined(separator: "\n")
+    }
+
+    /// Which block a heading is, by the name that GitHub gives it for links.
+    func place(of name: String) -> Int? {
+        var known: [String: Int] = [:]
+        return blocks.firstIndex { block in
+            guard case .heading(_, let text) = block else { return false }
+            let base = String(text.characters).lowercased()
+                .filter { $0.isLetter || $0.isNumber || " -_".contains($0) }
+                .replacing(" ", with: "-")
+            let count = known[base, default: 0]
+            known[base] = count + 1
+            return name.lowercased() == (count == 0 ? base : "\(base)-\(count)")
+        }
+    }
+
     static func == (left: MessageText, right: MessageText) -> Bool { left.source == right.source }
+}
+
+extension MessageText.Block {
+    /// With its pictures where `source` says they are.
+    fileprivate func pictures(_ source: (String) -> String) -> Self {
+        switch self {
+        case .pictures(let pictures):
+            .pictures(pictures.map { .init(source: source($0.source), alt: $0.alt) })
+        case .quote(let blocks): .quote(blocks.map { $0.pictures(source) })
+        case .list(let items):
+            .list(items.map { .init(marker: $0.marker, blocks: $0.blocks.map { $0.pictures(source) }) })
+        default: self
+        }
+    }
 }
 
 extension MessageText: Decodable {
@@ -164,12 +210,39 @@ private struct MessageTextParser {
         guard let text = try? AttributedString(markdown: source, options: options) else {
             return [.paragraph(AttributedString(source))]
         }
-        let runs = text.runs.map { run in
-            Run(
-                text: AttributedString(text[run.range]),
-                path: run.presentationIntent?.components.reversed() ?? [])
+        let runs = text.runs.flatMap { run in
+            let path = run.presentationIntent?.components.reversed() ?? []
+            return Self.showingPictures(AttributedString(text[run.range])).map { Run(text: $0, path: path) }
         }
         return blocks(runs[...], depth: 0)
+    }
+
+    /// Those that HTML has among the text are ones like any other.
+    private static func showingPictures(_ run: AttributedString) -> [AttributedString] {
+        let intent = run.runs.first?.inlinePresentationIntent ?? []
+        guard intent.contains(.inlineHTML) || intent.contains(.blockHTML) else { return [run] }
+        let source = String(run.characters)
+        var parts: [AttributedString] = []
+        var start = source.startIndex
+        for match in source.matches(of: /<img\s[^>]*>/.ignoresCase()) {
+            func value(_ name: String) -> String? {
+                let pattern = "\\s\(name)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))"
+                guard let found = try? Regex(pattern).ignoresCase().firstMatch(in: match.output) else { return nil }
+                let value = found[1].substring ?? found[2].substring ?? found[3].substring
+                return value.map { $0.replacingOccurrences(of: "&amp;", with: "&") }
+            }
+            guard let url = value("src").flatMap({ URL(string: $0) }) else { continue }
+            parts.append(AttributedString(source[start..<match.range.lowerBound], attributes: run.runs.first!.attributes))
+            var picture = AttributedString(value("alt") ?? "")
+            // Without a letter there'd be nothing to have the address.
+            if picture.characters.isEmpty { picture = AttributedString(" ") }
+            picture.imageURL = url
+            parts.append(picture)
+            start = match.range.upperBound
+        }
+        guard !parts.isEmpty else { return [run] }
+        parts.append(AttributedString(source[start...], attributes: run.runs.first!.attributes))
+        return parts.filter { !$0.characters.isEmpty }
     }
 
     /// The runs that share what they stand in at a depth.
@@ -291,7 +364,7 @@ private struct MessageTextParser {
                                 .init(
                                     source: url.relativeString.removingPercentEncoding
                                         ?? url.relativeString,
-                                    alt: String(picture.characters))
+                                    alt: String(picture.characters).trimmingCharacters(in: .whitespaces))
                             ]))
                     }
                 }

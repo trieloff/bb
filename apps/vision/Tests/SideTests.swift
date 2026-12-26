@@ -96,6 +96,25 @@ struct SideTabTests {
         #expect(file.neighbour("./c.md") == "docs/c.md")
         #expect(file.neighbour("../../d.md") == nil)
     }
+
+    @Test(arguments: [
+        ("b.png", "bb-api:environments/e/files/docs/b.png"),
+        ("../b c.png?raw=true", "bb-api:environments/e/files/b c.png"),
+        ("/b.png", "bb-api:environments/e/files/b.png"),
+        ("https://example.com/b.png", "https://example.com/b.png"),
+        ("../../b.png", "../../b.png"),
+    ])
+    func findsAFilesPictures(address: String, source: String) {
+        let file = SideFile(
+            place: .workspace(environmentID: "e", projectID: nil, .current), path: "docs/a.md")
+        #expect(file.picture(address) == source)
+    }
+
+    @Test func findsPicturesBesideAFileOfTheMachine() {
+        let file = SideFile(place: .machine(environmentID: "e", hostID: nil, threadID: "t"), path: "/tmp/a.md")
+        #expect(file.picture("b.png") == "bb-api:threads/t/host-files/tmp/b.png")
+        #expect(file.other("/tmp/b.md").path == "/tmp/b.md")
+    }
 }
 
 struct CodeLineTests {

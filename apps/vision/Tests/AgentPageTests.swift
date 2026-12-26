@@ -26,11 +26,14 @@ struct AgentPageTests {
     private func show(_ page: String) async throws -> WKWebView {
         let engine = try TimelineEngine()
         let look = PageLook.Look(isDark: true).json
-        let document = try await engine.pageDocument(page, base: "http://bb.example.test/", look: look)
-        let theme = try await engine.pageTheme(look)
+        return try await show(
+            engine.pageDocument(page, base: "http://bb.example.test/", look: look), engine.pageTheme(look))
+    }
+
+    private func show(_ document: String, _ theme: String, _ files: PageFiles? = nil) async throws -> WKWebView {
         let heard = heard
         window.rootViewController = UIHostingController(
-            rootView: AgentPageFrame(document: document, theme: theme) { heard.height = $0 })
+            rootView: AgentPageFrame(document: document, theme: theme, files: files) { heard.height = $0 })
         window.isHidden = false
         for _ in 0..<250 where heard.height == nil { try await Task.sleep(for: .milliseconds(20)) }
         var views: [UIView] = [window]
@@ -75,6 +78,55 @@ struct AgentPageTests {
             "document.querySelector('iframe').getAttribute('sandbox')") as? String
         #expect(sandbox == "allow-scripts allow-forms")
         #expect(try await view.evaluateJavaScript("typeof window.__bbVisionAgentPage") as? String == "undefined")
+    }
+
+    /// Its height tells again what it could do, once all of it is known.
+    @Test func handsAPageItsFilesButDoesntLetItReadThem() async throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(size: .init(width: 4, height: 4), format: format).pngData {
+            UIColor.red.setFill()
+            $0.fill(.init(x: 0, y: 0, width: 4, height: 4))
+        }
+        let there: [String: Data] = [
+            "/docs/a b/look.css": Data("#told { width: 77px }".utf8),
+            "/docs/a b/part.js": Data("export const part = 1".utf8),
+            "/docs/toggle.png": picture, "/docs/a b/notes.txt": Data("Secret".utf8),
+            "/other.js": Data("export const part = 1".utf8),
+        ]
+        var asked: [String] = []
+        let files = PageFiles(folder: "docs/a b") { path in
+            asked.append(path)
+            guard let data = there[path] else { throw URLError(.fileDoesNotExist) }
+            return data
+        }
+        let html = """
+            <!doctype html><html><head><link rel="stylesheet" href="look.css"></head><body>
+            <div id="told"></div><img src="../toggle.png">
+            <script type="module">
+            const load = (path) => import(new URL(path, document.baseURI));
+            const can = async (what) => { try { return !!(await what()) } catch { return false } };
+            await new Promise((done) => document.readyState === "complete" ? done() : addEventListener("load", done));
+            const told = document.getElementById("told");
+            const found = [
+              told.offsetWidth === 77,
+              document.querySelector("img").naturalWidth === 4,
+              await can(() => load("part.js")),
+              await can(async () => (await fetch("notes.txt")).ok),
+              await can(async () => (await fetch("../toggle.png")).ok),
+              await can(() => load("../../other.js")),
+            ];
+            const sum = found.reduce((sum, yes, index) => sum + (yes ? 2 ** index : 0), 0);
+            document.body.style.margin = 0;
+            document.body.replaceChildren(told);
+            told.style.height = 1000 + 10 * sum + "px";
+            </script></body></html>
+            """
+        let page = try #require(await CodeReader.shared.page(html, base: files.base, .init(isDark: true)))
+        #expect(page.theme == "null" && files.base == "bb-file://here/docs/a%20b/")
+        _ = try await show(page.document, page.theme, files)
+        for _ in 0..<250 where (heard.height ?? 0) < 1000 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(heard.height == 1070, "\(asked)")
     }
 
     @Test func leavesRoomAsTheWebAppDoes() {

@@ -21,7 +21,7 @@ function installAgentpage() {
   };
 
   var isLink = function (url) {
-    return typeof url === "string" && /^https?:\/\//i.test(url);
+    return typeof url === "string" && /^(https?|bb-file):\/\//i.test(url);
   };
 
   window.addEventListener("message", function (event) {
@@ -53,6 +53,7 @@ function installAgentpage() {
       var page = document.createElement("iframe");
       page.setAttribute("sandbox", "allow-scripts allow-forms");
       page.addEventListener("load", dress);
+      if (!look) page.style.background = "white";
       page.srcdoc = html;
       document.body.replaceChildren(page);
     },

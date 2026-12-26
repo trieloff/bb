@@ -48,8 +48,14 @@ extension Conversation {
         return try await ThreadBoard.send(request(for: source), session)
     }
 
+    /// Begins the address of something the server has by that path.
+    nonisolated static let onServer = "bb-api:"
+
     /// What was attached is kept with the project, by a path of its own.
     private func request(for path: String) -> ThreadBoard.Request {
+        if path.hasPrefix(Self.onServer) {
+            return .init(method: "GET", path: String(path.dropFirst(Self.onServer.count)))
+        }
         if !path.hasPrefix("/"), let projectID {
             return .init(
                 method: "GET", path: "projects/\(projectID)/attachments/content",

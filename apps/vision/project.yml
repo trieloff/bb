@@ -29,6 +29,8 @@ targets:
       # bb's own code for conversations, built before the project is generated.
       - path: ../../packages/vision-timeline/dist/timeline.js
         buildPhase: resources
+      - path: ../../packages/vision-timeline/dist/code.js
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID)

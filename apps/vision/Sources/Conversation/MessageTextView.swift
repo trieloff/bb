@@ -13,6 +13,38 @@ struct MessageTextView: View {
     }
 }
 
+/// The same for a whole file, of which only what's in view is laid out.
+struct MarkdownDocument: View {
+    let text: MessageText
+    /// The name of a heading to go to, as a link in the file has it.
+    @Binding var heading: String?
+    @State private var column = ThreadColumn()
+
+    var body: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(Array(text.blocks.enumerated()), id: \.offset) { index, block in
+                        MessageBlock(block: block)
+                            .padding(.top, index > 0 && block.isHeading ? 8 : 0)
+                    }
+                }
+                .padding(.leading, column.lead)
+                .padding(.trailing, column.trail)
+                .padding(.vertical, 16)
+            }
+            .onChange(of: heading) { _, name in
+                guard let name else { return }
+                heading = nil
+                guard let place = text.place(of: name) else { return }
+                withAnimation { scroll.scrollTo(place, anchor: .top) }
+            }
+        }
+        .environment(\.threadColumn, column)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { column = ThreadColumn(in: $0) }
+    }
+}
+
 private struct MessageBlocks: View {
     let blocks: [MessageText.Block]
     var spacing = 12.0
@@ -181,12 +213,20 @@ private struct MessageTable: View {
 
 /// Code as it is, to push aside where it's too wide.
 struct CodeBlock: View {
+    @Environment(\.isBeingWritten) private var isBeingWritten
     var language: String?
     let code: String
+    @State private var known: (code: String, drawn: AttributedString)?
+
+    /// What's new since it was read has no colours yet.
+    private var drawn: AttributedString {
+        guard let known, code.hasPrefix(known.code) else { return AttributedString(code) }
+        return known.drawn + AttributedString(code.dropFirst(known.code.count))
+    }
 
     var body: some View {
         ScrollView(.horizontal) {
-            Text(verbatim: code)
+            Text(drawn)
                 .font(.callout.monospaced())
                 .textSelection(.enabled)
                 .fixedSize()
@@ -198,6 +238,12 @@ struct CodeBlock: View {
         .background(.fill.quaternary, in: .rect(cornerRadius: 14))
         .overlay(alignment: .topTrailing) { CopyButton(text: code).padding(4) }
         .accessibilityLabel(language.map { "\($0) code" } ?? "Code")
+        .task(id: code) {
+            guard let language = language?.split(separator: " ").first else { return }
+            if isBeingWritten, (try? await Task.sleep(for: .milliseconds(300))) == nil { return }
+            let runs = await CodeReader.shared.runs(of: code, String(language))
+            if !Task.isCancelled { known = (code, code.coloured(runs)) }
+        }
     }
 }
 

@@ -138,11 +138,12 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other
-  windows. The app shows changes and files itself: diffs and code with their line
-  numbers, Markdown laid out, pages live, and pictures and PDFs in the system's
-  viewer. `+` opens a terminal, a side chat, the thread's files and what plugins
-  have. The title of a tab leads to the others and closes it; hold one in the
-  details to put them in order.
+  windows. The app shows changes and files itself: diffs and code in colours, with
+  their line numbers, Markdown laid out with its pictures, HTML as a live page with
+  its own styles, scripts and pictures, and pictures and PDFs in the system's viewer.
+  `+` opens a terminal, a side chat, the thread's files and what plugins have. The
+  title of a tab leads to the others, closes it, and shows Markdown and HTML the way
+  they're written; hold one in the details to put them in order.
 - **Model, permissions and memory** are in the menu of the plus button, each with
   what's chosen now. Memory tells how full the agent's context is, what of, what it
   cost, and compacts it.
@@ -472,6 +473,11 @@ server's answers and live changes, and says which entries changed and how they
 read. `TimelineRow.swift` and `AgentRun.swift` have the same types as the package's
 `src/display.ts`. Change them together.
 
+The same package bundles [highlight.js](https://highlightjs.org) into `code.js`, for
+the colours of code in files, changes and messages. `src/code.ts` tells what a file is
+written in by its name, and `CodeColours.swift` has the colours, GitHub's, for the same
+kinds in the same order.
+
 Everything between two texts of the agent is one run (`src/runs.ts`). The update has
 only what the terminals' title lines say. `RunRow.swift` asks for the rest of a call
 with `call` once the person comes near it, and for what the server left out of a
@@ -568,6 +574,12 @@ page when they don't recognise it. When the web app changes, look here first.
   to four such pages stay for five minutes after they were last seen, and as long as
   somebody talks with one. If the window's own page opens its panel, the app closes
   that and shows the same tab in its place.
+- An HTML file runs in the frame that pages in messages have, without cookies or a way
+  to the app. `Sources/Conversation/PageFiles.swift` hands it the files beside it at
+  `bb-file://`. It can show them all, but its scripts can only read what pages are made
+  of, scripts, styles and fonts, from its own folder. `filePage` in
+  `packages/vision-timeline` leaves a page's looks alone, unless it's a part of one or
+  uses the colours of bb's theme.
 - `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,
   switches, choices, lists and buttons. `Sources/Shell/PageDialog.swift` and
   `Sources/Views/DialogViews.swift` are the app's half. A dialog with anything

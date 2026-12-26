@@ -8,8 +8,11 @@ import WebKit
 struct AgentPageFrame: UIViewRepresentable {
     /// The whole document, as `packages/vision-timeline` puts it together.
     let document: String
-    /// The message that dresses it for light or dark.
+    /// The message that dresses it for light or dark, or "null" for one with a look
+    /// of its own.
     let theme: String
+    /// What's around it, if it's a file itself.
+    var files: PageFiles?
     var onHeight: (Double) -> Void = { _ in }
     @Environment(\.openURL) private var openURL
 
@@ -29,6 +32,7 @@ struct AgentPageFrame: UIViewRepresentable {
                     source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true,
                     in: Self.world))
         }
+        if let files { configuration.setURLSchemeHandler(files, forURLScheme: PageFiles.scheme) }
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = coordinator
         view.uiDelegate = coordinator
@@ -48,7 +52,8 @@ struct AgentPageFrame: UIViewRepresentable {
     func updateUIView(_ view: WKWebView, context: Context) {
         let coordinator = context.coordinator
         coordinator.onHeight = onHeight
-        coordinator.onLink = { openURL($0) }
+        let schemes = ["http", "https"] + (files == nil ? [] : [PageFiles.scheme])
+        coordinator.onLink = { if schemes.contains($0.scheme ?? "") { openURL($0) } }
         coordinator.show(document, theme, in: view)
     }
 
@@ -139,8 +144,7 @@ struct AgentPageFrame: UIViewRepresentable {
             else { return }
             switch report.type {
             case "height": if let height = report.height { onHeight(height) }
-            case "link":
-                if let url = report.url, ["http", "https"].contains(url.scheme) { onLink(url) }
+            case "link": if let url = report.url { onLink(url) }
             default: break
             }
         }

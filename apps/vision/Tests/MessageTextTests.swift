@@ -174,4 +174,48 @@ struct MessageTextTests {
             [.init(start: 4, end: 16, label: "a_b.ts")], in: "Fix @file:a_b.ts 👍")
         #expect(named == "Fix **a\\_b.ts** 👍")
     }
+
+    // MARK: - Files
+
+    private func file(_ source: String) -> MessageText { MessageText(file: source) { "at:" + $0 } }
+
+    @Test(arguments: ["\n", "\r\n"])
+    func showsTheHeadOfAFile(end: String) {
+        let text = file(["---", "title: A", "tags: [b]", "---", "# A", "", "Text"].joined(separator: end))
+        #expect(text.blocks.first == .code(language: "yaml", "title: A\ntags: [b]"))
+        #expect(text.blocks.dropFirst().map(plain) == ["A", "Text"])
+        #expect(file("---\n\nText\n\n---\n").blocks.map(plain) == ["", "Text", ""])
+    }
+
+    @Test func findsPicturesInAFile() {
+        let text = file(
+            """
+            <p align="center">
+              <img width="80" src="logo.png?a=1&amp;b=2" alt="Logo">
+            </p>
+
+            Before <img src='a b.png'> after
+
+            - ![In a list](c.png)
+            """)
+        #expect(
+            text.blocks == [
+                .pictures([.init(source: "at:logo.png?a=1&b=2", alt: "Logo")]),
+                text.blocks[1],
+                .pictures([.init(source: "at:a b.png", alt: "")]),
+                text.blocks[3],
+                .list([
+                    .init(marker: .bullet, blocks: [.pictures([.init(source: "at:c.png", alt: "In a list")])])
+                ]),
+            ])
+        #expect(plain(text.blocks[1]).hasPrefix("Before") && plain(text.blocks[3]).hasSuffix("after"))
+    }
+
+    @Test func findsHeadingsByTheirNames() {
+        let text = file("# What's new?\n\n## Step 1: `run_it`\n\nText\n\n## What's new?\n")
+        #expect(text.place(of: "whats-new") == 0)
+        #expect(text.place(of: "step-1-run_it") == 1)
+        #expect(text.place(of: "whats-new-1") == 3)
+        #expect(text.place(of: "elsewhere") == nil)
+    }
 }

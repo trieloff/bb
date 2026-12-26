@@ -10,17 +10,23 @@ struct SideFileView: View {
     let file: SideFile
     @State private var content: SideFileContent?
     /// Whether it's to show the way it's written.
-    @State private var showsSource = false
+    @State private var showsSource: Bool
+    /// The one a link in the file leads to.
+    @State private var heading: String?
+
+    init(shell: WebShell, room: SideRoom, tab: SideTab, file: SideFile) {
+        (self.shell, self.room, self.tab, self.file) = (shell, room, tab, file)
+        // Only what's written has lines.
+        _showsSource = State(initialValue: file.lines != nil)
+    }
 
     var body: some View {
         Group {
-            switch showsSource ? content?.asSource : content {
+            switch showsSource ? content?.source.map(SideFileContent.text) ?? content : content {
             case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-            case .lines(let lines, _): CodeLines(lines: lines, marked: file.lines)
-            case .markdown(let text):
-                ScrollView { MessageTextView(text: text).padding(16) }
-                    .environment(\.openURL, OpenURLAction { open($0) })
-            case .page(let page): SideAgentPage(page: page)
+            case .text(let text): SideFileText(text: text, file: file)
+            case .markdown(let text): MarkdownDocument(text: text, heading: $heading)
+            case .page(let html): SideFilePage(html: html, file: file, room: room)
             case .picture(let url), .document(let url): SystemPreview(file: url)
             case .failed(let reason):
                 ContentUnavailableView(
@@ -28,37 +34,45 @@ struct SideFileView: View {
                     systemImage: "doc", description: Text(reason))
             }
         }
+        .environment(\.openURL, OpenURLAction { open($0) })
         .modifier(SideBar(room: room, title: file.name))
         .modifier(
             SideTitleMenu(title: file.name) {
                 SideTabMenu(room: room, tab: tab) {
-                    if content?.asSource != nil {
+                    if content?.source != nil {
                         Toggle(
                             "Source", systemImage: "chevron.left.forwardslash.chevron.right",
                             isOn: $showsSource)
                     }
                 }
             })
-        // A page needs the plugin that shows it.
-        .task(id: file.kind == .page && room.plugins.isEmpty) { await load() }
+        .task { await load() }
         .modifier(ReloadsAfterWork { await load() })
         .refreshable { await load() }
         .accessibilityIdentifier("side-file")
     }
 
     private func load() async {
-        let next = await SideFileContent.load(file, room, plugins: Set(room.plugins.keys))
+        let next = await SideFileContent.load(file, room)
         if !Task.isCancelled, next != content { content = next }
     }
 
     /// A link in a file starts from its folder.
     private func open(_ url: URL) -> OpenURLAction.Result {
         if let scheme = url.scheme, ["http", "https", "mailto"].contains(scheme) { return .systemAction }
+        if url.scheme == PageFiles.scheme {
+            room.open(.file(file.other(url.path(percentEncoded: false))))
+            return .handled
+        }
+        if url.scheme == nil, url.path().isEmpty, let name = url.fragment(percentEncoded: false) {
+            heading = name
+            return .handled
+        }
         guard let link = FileLink(url.relativeString) else { return .discarded }
         if link.path.hasPrefix("/") {
             room.open(.link(link))
         } else if let path = file.neighbour(link.path) {
-            room.open(.file(SideFile(place: file.place, path: path, lines: link.lines)))
+            room.open(.file(file.other(path, link.lines)))
         }
         return .handled
     }
@@ -78,23 +92,40 @@ extension SideFile {
         guard !steps.isEmpty else { return nil }
         return (self.path.hasPrefix("/") ? "/" : "") + steps.joined(separator: "/")
     }
+
+    /// Another file of the same place.
+    func other(_ path: String, _ lines: ClosedRange<Int>? = nil) -> SideFile {
+        let path = path.trimmingPrefix("/")
+        return SideFile(
+            place: place, path: (self.path.hasPrefix("/") ? "/" : "") + path, lines: lines)
+    }
+
+    /// Where the conversation finds a picture that's in this file.
+    func picture(_ address: String) -> String {
+        if case .attachment = place { return address }
+        guard !address.contains(/^(?:[A-Za-z][\w+.\-]*:|\/\/)/) else { return address }
+        let path = String(address.prefix { $0 != "?" && $0 != "#" })
+        guard let path = path.hasPrefix("/") ? path : neighbour(path), let request = other(path).request
+        else { return address }
+        return Conversation.onServer + request.path
+    }
 }
 
 /// What there is to show of a file.
 enum SideFileContent: Equatable {
-    case lines([CodeLine], String)
+    case text(String)
     case markdown(MessageText)
-    case page(AgentPage)
+    case page(String)
     case picture(URL)
     case document(URL)
     case failed(String)
 
     /// The text behind something laid out.
-    var asSource: SideFileContent? {
-        if case .markdown(let text) = self {
-            .lines(CodeLine.lines(of: text.source), text.source)
-        } else {
-            nil
+    var source: String? {
+        switch self {
+        case .markdown(let text): text.source
+        case .page(let html): html
+        default: nil
         }
     }
 
@@ -102,8 +133,7 @@ enum SideFileContent: Equatable {
     private static let mostText = 3 << 20
 
     @MainActor
-    static func load(_ file: SideFile, _ room: SideRoom, plugins: Set<String>) async -> Self {
-        if file.kind == .page, plugins.contains("inline-vis"), let page = file.page { return .page(page) }
+    static func load(_ file: SideFile, _ room: SideRoom) async -> Self {
         guard let request = file.request else { return .failed("bb doesn’t say where it is.") }
         do {
             let data = try await room.send(request)
@@ -122,7 +152,11 @@ enum SideFileContent: Equatable {
             !data.prefix(8000).contains(0)
         {
             let text = String(decoding: data, as: UTF8.self)
-            return kind == .markdown ? .markdown(MessageText(text)) : .lines(CodeLine.lines(of: text), text)
+            return switch kind {
+            case .markdown: .markdown(MessageText(file: text, picture: file.picture))
+            case .page: .page(text)
+            default: .text(text)
+            }
         }
         let folder = URL.temporaryDirectory.appending(path: "side/\(UUID().uuidString)")
         guard let copy = try? ThreadBoard.keep(data, as: file.name, in: folder) else {
@@ -132,50 +166,63 @@ enum SideFileContent: Equatable {
     }
 }
 
-extension SideFile {
-    /// The same for the plugin that shows pages.
-    fileprivate var page: AgentPage? {
-        switch place {
-        case .workspace(_?, _, .current): .file(path, source: "workspace", height: nil)
-        case .storage: .file(path, source: "thread-storage", height: nil)
-        default: nil
+/// A file the way it's written.
+private struct SideFileText: View {
+    let text: String
+    let file: SideFile
+    @State private var lines: [CodeLine]?
+
+    var body: some View {
+        ZStack {
+            if let lines { CodeLines(lines: lines, name: file.name, marked: file.lines) } else { Color.clear }
+        }
+        .task(id: text) {
+            let lines = await Self.lines(of: text)
+            if !Task.isCancelled { self.lines = lines }
         }
     }
+
+    @concurrent
+    private static func lines(of text: String) async -> [CodeLine] { CodeLine.lines(of: text) }
 }
 
 /// A page from a file, in all the room there is.
-private struct SideAgentPage: View {
-    @Environment(Conversation.self) private var conversation: Conversation?
+private struct SideFilePage: View {
     @Environment(PageLook.self) private var look: PageLook?
     @Environment(\.colorScheme) private var colorScheme
-    let page: AgentPage
-    @State private var document: String?
-    @State private var theme: String?
-    @State private var failure: String?
+    let html: String
+    @State private var files: PageFiles
+    @State private var page: CodeReader.Page?
+
+    init(html: String, file: SideFile, room: SideRoom) {
+        self.html = html
+        _files = State(
+            initialValue: PageFiles(folder: file.folder ?? "") { path in
+                guard let request = file.other(path).request else { throw URLError(.badURL) }
+                return try await room.send(request)
+            })
+    }
+
+    private struct Need: Equatable {
+        let html: String
+        let isDark: Bool
+    }
 
     var body: some View {
-        Group {
-            if let document, let theme {
-                AgentPageFrame(document: document, theme: theme).ignoresSafeArea(edges: .bottom)
-            } else if let failure {
-                ContentUnavailableView("Can’t show this file", systemImage: "macwindow", description: Text(failure))
+        ZStack {
+            if let page {
+                AgentPageFrame(document: page.document, theme: page.theme, files: files)
+                    .ignoresSafeArea(edges: .bottom)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .task(id: colorScheme) { await load() }
-    }
-
-    private func load() async {
-        guard let conversation else { return failure = "The thread isn’t here yet." }
-        let content = await conversation.content(of: page)
-        if case .failure(let reason) = content { return failure = reason }
-        guard case .page(let html, let base) = content else { return failure = "It isn’t a page." }
-        await look?.refresh(conversation.pageTokens())
-        let look = look?.current ?? .init(isDark: colorScheme == .dark)
-        theme = await conversation.pageTheme(look.json)
-        document = await conversation.pageDocument(html, base: base, look.json)
-        if document == nil { failure = "The thread isn’t here yet." }
+        .task(id: Need(html: html, isDark: colorScheme == .dark)) {
+            await look?.refresh(CodeReader.shared.pageTokens)
+            let look = look?.current ?? .init(isDark: colorScheme == .dark)
+            let page = await CodeReader.shared.page(html, base: files.base, look)
+            if !Task.isCancelled { self.page = page ?? .init(document: html, theme: "null") }
+        }
     }
 }
 

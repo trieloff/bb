@@ -42,3 +42,36 @@ export function pageTheme(look: string): string {
     frameThemeMessage(themeOf(JSON.parse(look) as PageLook)),
   );
 }
+
+const THEME_STYLE = /<style id="bb-theme">[^<]*<\/style>/;
+
+const FOLLOWS_FILES =
+  '<script>document.addEventListener("click",function(e){var l=e.isTrusted?e.composedPath().find(function(t){return t&&t.matches&&t.matches("a[href]");}):null;if(l&&l.protocol==="bb-file:"&&l.getAttribute("href").charAt(0)!=="#")window.parent.postMessage({jsonrpc:"2.0",id:"bb-file",method:"ui/open-link",params:{url:l.href}},"*");},true);</script>';
+
+function isMadeForBB(html: string): boolean {
+  if (!/<(?:!doctype|html|head|body)[\s>]/i.test(html)) return true;
+  return FRAME_THEME_TOKENS.some(
+    ([name]) =>
+      new RegExp(`var\\(\\s*${name}\\s*[,)]`).test(html) &&
+      !new RegExp(`${name}\\s*:`).test(html),
+  );
+}
+
+export function filePage(html: string, baseHref: string, look: string): string {
+  const isDressed = isMadeForBB(html);
+  const asked = JSON.parse(look) as PageLook;
+  const theme = isDressed ? themeOf(asked) : frameTheme("light", () => "");
+  const document = frameDocument(html, {
+    theme,
+    baseHref,
+    ...(isDressed && asked.isClear ? { fontCss: CLEAR } : {}),
+  }).replace(
+    THEME_STYLE,
+    (style) =>
+      (isDressed ? style : '<style id="bb-theme"></style>') + FOLLOWS_FILES,
+  );
+  return JSON.stringify({
+    document,
+    theme: isDressed ? pageTheme(look) : "null",
+  });
+}
