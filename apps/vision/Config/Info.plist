@@ -64,6 +64,8 @@
 	<string>bb records voice input and transcribes it into your prompt.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>bb attaches photos you pick to your prompts.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

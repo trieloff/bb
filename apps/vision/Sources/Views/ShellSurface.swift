@@ -216,6 +216,7 @@ private struct AskPresenter: ViewModifier {
 enum Preference {
     static let glass = "glassBackground"
     static let textScale = "textScale"
+    static let liveActivity = "liveActivity"
     static let textScales: [Double] = [0.85, 1, 1.15, 1.3, 1.5]
 }
 

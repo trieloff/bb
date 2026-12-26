@@ -20,6 +20,8 @@
             let fold: Double
             /// How many seconds something done can be taken back.
             let undoTime: Double
+            /// Nearly all go without, as it would stay on the Lock Screen.
+            let hasLiveActivity: Bool
         }
 
         static let shared = Rehearsal()
@@ -102,6 +104,7 @@
             Rex.standIn = order.server
             defaults.set(order.links, forKey: "openLinks")
             defaults.set(order.fold, forKey: "pretendFold")
+            defaults.set(order.hasLiveActivity, forKey: Preference.liveActivity)
 
             let model = AppModel()
             model.board.undoTime = .seconds(order.undoTime)
