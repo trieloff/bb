@@ -280,13 +280,37 @@ describe("a running thread", () => {
 });
 
 describe("what the agent did between two texts", () => {
+  it("goes on in a run of its own after a picture", () => {
+    const rows = [
+      question(1, "Go"),
+      command(2, "one"),
+      picture(3, "/demo/a.png"),
+      picture(4, "/demo/b.png"),
+      command(5, "two"),
+      command(6, "three"),
+      picture(7, "/demo/c.png"),
+    ];
+    const runs = render(started(rows)).rows.flatMap((row) =>
+      row.kind === "run" ? [row] : [],
+    );
+    expect(
+      runs.map(({ calls, pictures }) => [
+        ...calls.map(({ title }) => title),
+        ...pictures.map(({ path }) => path),
+      ]),
+    ).toEqual([
+      ["one", "/demo/a.png", "/demo/b.png"],
+      ["two", "three", "/demo/c.png"],
+    ]);
+  });
+
   it("is one run, with its calls in their order and its pictures", () => {
     const timeline = started([
       question(1, "Look"),
       thought(2, "**First** the folder, then **/*.ts"),
       command(3, "cd /demo && ls -la\n"),
-      picture(4, "/demo/a.png"),
-      command(5, "make", { status: "error", exitCode: 2 }),
+      command(4, "make", { status: "error", exitCode: 2 }),
+      picture(5, "/demo/a.png"),
       answer(6, "Then the rest"),
       command(7, "ls"),
       answer(8, "Done"),
@@ -302,9 +326,9 @@ describe("what the agent did between two texts", () => {
     const { calls, pictures, isLive } = run(rows[1]);
     expect(calls).toMatchObject([
       { id: "row-3", title: "ls -la", state: "done", note: null },
-      { id: "row-5", title: "make", state: "failed", note: "Exit 2" },
+      { id: "row-4", title: "make", state: "failed", note: "Exit 2" },
     ]);
-    expect(pictures).toEqual([{ id: "row-4", path: "/demo/a.png" }]);
+    expect(pictures).toEqual([{ id: "row-5", path: "/demo/a.png" }]);
     expect(isLive).toBe(false);
     expect(call(timeline, "row-3", true)).toEqual({
       body: {

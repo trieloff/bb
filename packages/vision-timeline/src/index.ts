@@ -67,6 +67,7 @@ import {
   isThought,
   latestThought,
   plainThought,
+  splitAfterPictures,
   type ThoughtRow,
   thoughtLabel,
 } from "./runs.js";
@@ -536,10 +537,22 @@ class Timeline {
     scope: Scope,
     isLive: boolean,
   ): DisplayRow[] {
-    const first = rows.find(isCall);
-    if (first === undefined) {
+    if (!rows.some(isCall)) {
       return isLive ? [] : rows.map((row) => this.#activity(row, scope));
     }
+    const parts = splitAfterPictures(rows);
+    return parts.flatMap((part, index) =>
+      this.#run(part, scope, isLive && index === parts.length - 1),
+    );
+  }
+
+  #run(
+    rows: (CallRow | ThoughtRow)[],
+    scope: Scope,
+    isLive: boolean,
+  ): DisplayRow[] {
+    const first = rows.find(isCall);
+    if (first === undefined) return [];
     const id = `run:${first.id}`;
     const known = this.#runs.get(id);
     if (

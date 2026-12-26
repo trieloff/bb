@@ -493,7 +493,8 @@ the colours of code in files, changes and messages. `src/code.ts` tells what a f
 written in by its name, and `CodeColours.swift` has the colours, GitHub's, for the same
 kinds in the same order.
 
-Everything between two texts of the agent is one run (`src/runs.ts`). The update has
+Everything between two texts of the agent is one run (`src/runs.ts`), and what comes
+after a picture the next, so that both stay in their order. The update has
 only what the terminals' title lines say. `RunRow.swift` asks for the rest of a call
 with `call` once the person comes near it, and for what the server left out of a
 long output then, too. `GalleryStrip.swift` is the strip for anything that goes

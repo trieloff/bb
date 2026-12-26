@@ -172,6 +172,30 @@ export function displayPicture(row: CallRow): DisplayPicture | null {
   return isPicture && row.path !== null ? { id: row.id, path: row.path } : null;
 }
 
+export function splitAfterPictures(
+  rows: readonly (CallRow | ThoughtRow)[],
+): (CallRow | ThoughtRow)[][] {
+  const parts: (CallRow | ThoughtRow)[][] = [];
+  let part: (CallRow | ThoughtRow)[] = [];
+  let thoughts: ThoughtRow[] = [];
+  let hasPicture = false;
+  for (const row of rows) {
+    if (!isCall(row)) {
+      thoughts.push(row);
+      continue;
+    }
+    const isPicture = displayPicture(row) !== null;
+    if (hasPicture && !isPicture) {
+      parts.push(part);
+      part = [];
+    }
+    hasPicture = isPicture;
+    part.push(...thoughts, row);
+    thoughts = [];
+  }
+  return [...parts, [...part, ...thoughts]];
+}
+
 export function displayCall(row: CallRow): DisplayCall {
   const view: TimelineViewWorkRow = row;
   const isEdit = row.workKind === "file-change";
