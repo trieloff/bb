@@ -22,22 +22,24 @@ struct InboxPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            header
-            FittingScroll(limit: max(115, shell.room * 0.45 - 70)) {
+            header.padding(.horizontal, 16)
+            FittingScroll(limit: limit) {
                 VStack(alignment: .leading, spacing: 12) {
                     words
                     answers
                 }
+                .padding(.horizontal, 16)
                 .padding(.bottom, 4)
             }
         }
-        .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 12)
         .foregroundStyle(Shade.words)
         .disabled(isDone)
         .opacity(isDone ? 0.45 : 1)
         .environment(\.isInPanel, true)
+        // The rest is for the question, the names and what's below them.
+        .environment(\.designHeight, min(max(140, limit - 165), 260))
         .frame(maxWidth: .infinity, alignment: .leading)
         // By itself, or all in it had the shadow, too.
         .background { Color.clear.floatsSolidly(in: shape) }
@@ -48,6 +50,9 @@ struct InboxPanel: View {
     }
 
     private var shape: RoundedRectangle { .init(cornerRadius: 24, style: .continuous) }
+
+    /// Designs are there to be looked at, and get more of the room.
+    private var limit: Double { max(115, shell.room * (entry.hasPictures ? 0.6 : 0.45) - 70) }
 
     // MARK: - What it's about
 
@@ -136,7 +141,7 @@ struct InboxPanel: View {
             QuestionForm(focus: focus, entry: entry, questions: form, open: opening)
         } else {
             if entry.hasPictures {
-                pictures
+                DesignGallery(focus: focus, entry: entry, take: take)
             } else if !entry.actsFromMenu {
                 choices
             }
@@ -153,19 +158,6 @@ struct InboxPanel: View {
 
     /// Otherwise the menu goes along with the answers.
     private var hasReplyRow: Bool { hasField || entry.hasPictures || entry.actsFromMenu }
-
-    private var pictures: some View {
-        LazyVGrid(
-            columns: Array(
-                repeating: GridItem(
-                    .flexible(maximum: 176), spacing: InboxSize.gap, alignment: .top),
-                count: min(4, entry.options.count)), alignment: .leading, spacing: InboxSize.gap
-        ) {
-            ForEach(Array(entry.choices.enumerated()), id: \.element.id) { index, choice in
-                PictureChoice(entry: entry, index: index, choice: choice) { take(choice) }
-            }
-        }
-    }
 
     private var choices: some View {
         FlowLayout {

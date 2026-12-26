@@ -24,43 +24,24 @@ extension InboxFocus {
     }
 }
 
-/// The answers below a card, one to a row, or as pictures side by side where
-/// there's room for them.
+/// The answers below a card, one to a row, or the designs to choose from.
 struct Answers: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
     let open: (Attention.Entry) -> Void
-    @State private var width = 0.0
 
     var body: some View {
-        let isWide = entry.hasPictures && width >= 400
-        Group {
-            if isWide {
-                LazyVGrid(
-                    columns: Array(
-                        repeating: GridItem(.flexible(), spacing: InboxSize.gap, alignment: .top),
-                        count: min(3, entry.options.count)),
-                    spacing: InboxSize.gap
-                ) {
-                    ForEach(Array(entry.choices.enumerated()), id: \.element.id) { index, choice in
-                        PictureChoice(entry: entry, index: index, choice: choice) { take(choice) }
-                    }
-                }
-            } else {
-                ForEach(Array(entry.choices.enumerated()), id: \.element.id) { index, choice in
-                    ChoiceRow(choice: choice) {
-                        take(choice)
-                    } picture: {
-                        OptionPicture(entry: entry, index: index)
-                    }
+        if entry.hasPictures {
+            DesignGallery(focus: focus, entry: entry, take: take)
+        } else {
+            ForEach(entry.choices) { choice in
+                ChoiceRow(choice: choice) { take(choice) }
                     .keyboardShortcut(
                         choice.isMain && !focus.isWriting ? .init(.return, modifiers: .command) : nil)
-                }
             }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
     }
 
     private func take(_ choice: AttentionChoice) {
@@ -68,7 +49,7 @@ struct Answers: View {
     }
 }
 
-/// The menu, a closer look at the pictures, and the person's own words.
+/// The menu and the person's own words.
 struct ReplyRow: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
@@ -81,17 +62,10 @@ struct ReplyRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: InboxSize.gap) {
             EntryMenu(focus: focus, entry: entry, open: open)
-            if entry.hasPictures {
-                Button("Look closer", systemImage: "arrow.up.left.and.arrow.down.right") {
-                    let index = entry.options.firstIndex { $0.value == entry.recommended }
-                    focus.sheet = .pictures(entry, index ?? 0)
-                }
-                .buttonStyle(RoundButtonStyle())
-            }
             if hasField, entry.replyAction != nil {
                 WordsField(
                     prompt: entry.replyPrompt, text: focus.words(for: entry), isWriting: $isWriting,
-                    send: send)
+                    canBeEmpty: hasDrawn, send: send)
             } else {
                 Spacer(minLength: 0)
             }
@@ -100,6 +74,9 @@ struct ReplyRow: View {
         .onDisappear { if isWriting { focus.isWriting = false } }
     }
 
+    /// That alone says something.
+    private var hasDrawn: Bool { focus.designs.hasSketches(for: entry) }
+
     private func send() {
         let written = focus.words(for: entry).wrappedValue
         // What was said about single steps goes with it.
@@ -107,7 +84,7 @@ struct ReplyRow: View {
             entry.kind == .plan
             ? PlanText(entry.detail ?? "").words(
                 wishes: focus.draft(of: entry).wishes, more: written) : written
-        guard let answer = words.flatMap(entry.reply) else { return }
+        guard let answer = words.flatMap(entry.reply) ?? (hasDrawn ? entry.act(.answer) : nil) else { return }
         isWriting = false
         focus.give(
             answer, to: entry, saying: answer.action == .ask ? "Sent to \(entry.name)" : "Answer sent",

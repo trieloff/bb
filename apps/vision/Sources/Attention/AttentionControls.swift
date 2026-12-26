@@ -1,20 +1,14 @@
 import SwiftUI
 
-/// One of the answers under a card, with room for a picture and a second line.
-struct ChoiceRow<Picture: View>: View {
+/// One of the answers under a card, with room for a second line.
+struct ChoiceRow: View {
     let choice: AttentionChoice
     let action: () -> Void
-    /// What the option looks like. The picture itself comes from the server.
-    @ViewBuilder var picture: Picture
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                if choice.picture != nil {
-                    picture
-                        .frame(width: 112, height: 68)
-                        .clipShape(.rect(cornerRadius: 9, style: .continuous))
-                } else if choice.swatch == nil {
+                if choice.swatch == nil {
                     Image(systemName: choice.symbol)
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(choice.isMain ? Shade(.white) : .link)
@@ -37,18 +31,12 @@ struct ChoiceRow<Picture: View>: View {
             }
             .font(.body)
             .padding(12)
-            .frame(minHeight: choice.picture != nil ? 92 : choice.subtitle != nil ? 76 : 64)
+            .frame(minHeight: choice.subtitle != nil ? 76 : 64)
             .contentShape(.rect(cornerRadius: 22, style: .continuous))
         }
         .buttonStyle(ChoiceRowStyle(isMain: choice.isMain))
         .accessibilityIdentifier("answer-\(choice.id)")
         .accessibilityHint(choice.isMain ? "Suggested" : "")
-    }
-}
-
-extension ChoiceRow where Picture == EmptyView {
-    init(choice: AttentionChoice, action: @escaping () -> Void) {
-        self.init(choice: choice, action: action) { EmptyView() }
     }
 }
 

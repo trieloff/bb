@@ -123,17 +123,38 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""selected":["Blog","Changelog"]"#))
     }
 
-    func testLooksCloserAtPictures() throws {
+    /// What's drawn on one goes along with the answer.
+    func testDrawsOnADesign() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")
         go(to: "Harbor")
-        press(app.buttons["Look closer"].firstMatch, "The pictures don't open")
-        expect(app.staticTexts["Suggested"].firstMatch, "It doesn't say what's suggested")
-        app.buttons["Mint #5AD8B4"].firstMatch.tap()
+        press(app.buttons["design"].firstMatch, "The design doesn't open")
         let take = app.buttons["take"].firstMatch
+        XCTAssertTrue(until { take.exists && take.label == "Take Teal #14B8A6" }, "Another one opens")
+        app.buttons["Mint #5AD8B4"].firstMatch.tap()
         XCTAssertTrue(until { take.label == "Take Mint #5AD8B4" }, take.label)
-        take.tap()
+        press(app.buttons["draw"].firstMatch, "There's no way to draw")
+        // On Vision Pro the tools have an end and a way back of their own.
+        #if os(visionOS)
+            let done = app.buttons["Done"].firstMatch
+        #else
+            let done = app.buttons["finish-drawing"].firstMatch
+        #endif
+        expect(done, "Drawing doesn't begin", within: 5)
+        let design = app.descendants(matching: .any)["design-1"].firstMatch
+        #if os(iOS)
+            let undo = app.buttons["undo-drawing"].firstMatch
+            XCTAssertFalse(undo.isEnabled, "There's something drawn already")
+            design.swipeRight(velocity: .slow)
+            XCTAssertTrue(until { undo.isEnabled }, "Nothing is drawn")
+        #else
+            design.swipeRight(velocity: .slow)
+        #endif
+        done.tap()
+        press(take, "It can't be taken")
         XCTAssertTrue(try until { try heard().contains(#""values":["Mint #5AD8B4"]"#) }, (try? heard()) ?? "")
+        XCTAssertTrue(try heard().contains(#""text":"I drew on Mint #5AD8B4.""#), (try? heard()) ?? "")
+        XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
     }
 
     /// The key goes to the thread that asked, and never through the queue.

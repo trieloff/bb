@@ -29,6 +29,10 @@ final class AppModel {
     var isOverviewOpen = false
     /// Whether the eye does.
     var isEyeOpen = false
+    #if os(visionOS)
+        /// The design that's open in a window of its own.
+        var openDesign: OpenDesign?
+    #endif
 
     @ObservationIgnored private var sessions: [String: ServerSession] = [:]
     @ObservationIgnored private let defaults: UserDefaults

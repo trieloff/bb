@@ -5,6 +5,7 @@ enum WindowID {
     static let thread = "thread"
     static let overview = "overview"
     static let eye = "eye"
+    static let design = "design"
 }
 
 @main

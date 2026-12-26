@@ -67,6 +67,8 @@ struct WordsField: View {
     let prompt: String
     @Binding var text: String
     var isWriting: FocusState<Bool>.Binding
+    /// Whether there's something to send without words.
+    var canBeEmpty = false
     /// What the button at its end does; without one the words only stay.
     var send: (() -> Void)?
     @State private var dictation = Dictation()
@@ -131,7 +133,7 @@ struct WordsField: View {
                 }
             }
             .buttonStyle(RoundButtonStyle(isMain: true, ground: .clear))
-        case .idle where text.trimmed != nil && send != nil:
+        case .idle where (text.trimmed != nil || canBeEmpty) && send != nil:
             Button("Send", systemImage: "arrow.up") { send?() }
                 .buttonStyle(RoundButtonStyle(isMain: true, ground: .clear))
                 .keyboardShortcut(isWriting.wrappedValue ? .init(.return, modifiers: .command) : nil)

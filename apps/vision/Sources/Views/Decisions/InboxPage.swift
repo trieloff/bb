@@ -67,6 +67,7 @@ private struct StopView: View {
     let pile: PileStrip?
     let open: (Attention.Entry) -> Void
     @State private var position = ScrollPosition()
+    @State private var size = CGSize.zero
 
     private var isDone: Bool { !focus.isWaiting(stop.id) }
 
@@ -98,8 +99,11 @@ private struct StopView: View {
                     .id(stop.id)
                     .disabled(isDone)
                     .opacity(isDone ? 0.45 : 1)
+                    .environment(\.sideRoom, 16 + max(0, size.width - InboxSize.measure) / 2)
+                    .environment(\.designHeight, max(200, size.height * 0.44))
                 }
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .scrollPosition($position)
             .scrollBounceBehavior(.basedOnSize)
             .scrollPutsKeyboardAway()
@@ -581,6 +585,16 @@ extension View {
                 guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
                 let speed = pan.velocity(in: pan.view)
                 return abs(speed.x) > abs(speed.y) * 1.4
+            }
+
+            /// What goes sideways itself, such as a row of designs, comes first.
+            func gestureRecognizer(
+                _ recognizer: UIGestureRecognizer,
+                shouldRequireFailureOf other: UIGestureRecognizer
+            ) -> Bool {
+                guard let strip = other.view as? UIScrollView, other === strip.panGestureRecognizer
+                else { return false }
+                return strip.contentSize.width > strip.bounds.width + 1
             }
         }
     }

@@ -14,12 +14,20 @@ struct AttentionAnswer: Equatable, Sendable {
         var isEmpty: Bool { selected.isEmpty && (freeText ?? "").isEmpty }
     }
 
+    /// One that goes along, where the server keeps it.
+    struct Picture: Equatable, Sendable, Encodable {
+        let path: String
+        var sourceProjectId: String?
+    }
+
     let entryID: Attention.Entry.ID
     let action: Action
     var values: [String] = []
     var text: String?
     /// One for each of several questions, by the question's id.
     var replies: [String: Reply] = [:]
+    /// What the person drew on the designs to choose from.
+    var pictures: [Picture] = []
     /// When what's put off comes back.
     var until: Date?
 
@@ -29,7 +37,7 @@ struct AttentionAnswer: Equatable, Sendable {
 
 extension AttentionAnswer: Encodable {
     private enum Key: String, CodingKey {
-        case entryId, action, values, text, answers, until, holdSeconds
+        case entryId, action, values, text, answers, pictures, until, holdSeconds
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -39,6 +47,7 @@ extension AttentionAnswer: Encodable {
         if !self.values.isEmpty { try values.encode(self.values, forKey: .values) }
         try values.encodeIfPresent(text, forKey: .text)
         if !replies.isEmpty { try values.encode(replies, forKey: .answers) }
+        if !pictures.isEmpty { try values.encode(pictures, forKey: .pictures) }
         try values.encodeIfPresent(
             until.map { Int($0.timeIntervalSince1970 * 1000) }, forKey: .until)
         try values.encode(Int(Self.holdTime), forKey: .holdSeconds)

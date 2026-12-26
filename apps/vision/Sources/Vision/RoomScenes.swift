@@ -32,6 +32,16 @@ struct RoomScenes: Scene {
             return WindowPlacement(.none)
         }
 
+        WindowGroup("Design", id: WindowID.design, for: RoomKey.self) { _ in
+            DesignWindow()
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
+        }
+        .defaultSize(width: 1200, height: 960)
+        .restorationBehavior(.disabled)
+
         // Opened with one fixed value, so there's a single one.
         WindowGroup("Overview", id: WindowID.overview, for: RoomKey.self) { _ in
             OverviewVolume()

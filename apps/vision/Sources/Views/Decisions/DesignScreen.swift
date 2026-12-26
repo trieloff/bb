@@ -1,0 +1,206 @@
+import SwiftUI
+
+/// One design as large as the window, with the others beside it. The person can take it,
+/// look closer, or draw on it.
+struct DesignScreen: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var model
+    let focus: InboxFocus
+    let entry: Attention.Entry
+    @State private var index: Int
+    @State private var shown: Int?
+    @State private var isDrawing = false
+    @State private var pen = DesignPen()
+
+    init(focus: InboxFocus, entry: Attention.Entry, index: Int) {
+        (self.focus, self.entry) = (focus, entry)
+        _index = State(initialValue: index)
+        _shown = State(initialValue: index)
+    }
+
+    private var option: Attention.Entry.Option { entry.options[index] }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                // The next one would show beside it on a folded iPhone Duo.
+                GeometryReader { pages(in: $0.size) }.clipped()
+                // The design stays where it is, and the tools get this room.
+                controls.opacity(isDrawing ? 0 : 1).disabled(isDrawing)
+                    .accessibilityHidden(isDrawing)
+            }
+            .background { Rectangle().fill(Shade.ground).ignoresSafeArea() }
+            .navigationTitle(option.title)
+            .navigationBarTitleDisplayMode(.inline)
+            // On Vision Pro the tools have what ends drawing, and the window what closes it.
+            #if os(iOS)
+                .showsOnlyBarButtons()
+                .toolbar { buttons }
+            #endif
+        }
+        .interactiveDismissDisabled(isDrawing)
+        // Closing the window keeps what's there.
+        .onDisappear { if isDrawing { finish() } }
+    }
+
+    private func pages(in room: CGSize) -> some View {
+        ScrollView(.horizontal) {
+            LazyHStack(spacing: 0) {
+                ForEach(entry.options.indices, id: \.self) { page in
+                    DesignPage(
+                        focus: focus, entry: entry, index: page, isDrawing: isDrawing && page == index,
+                        pen: pen
+                    )
+                    .frame(width: room.width, height: room.height)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.paging)
+        .scrollIndicators(.hidden)
+        .scrollPosition(id: $shown)
+        .scrollDisabled(isDrawing)
+        #if os(iOS)
+            // Nothing goes below the bar.
+            .scrollEdgeEffectHidden(true, for: .all)
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        #endif
+        .onChange(of: shown) { _, page in if let page { index = page } }
+        .task(id: entry.id) { await focus.designs.fetch(entry, from: model.board) }
+    }
+
+    #if os(iOS)
+        @ToolbarContentBuilder
+        private var buttons: some ToolbarContent {
+            if isDrawing {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Undo", systemImage: "arrow.uturn.backward", action: pen.undo)
+                        .disabled(!pen.canUndo)
+                        .accessibilityIdentifier("undo-drawing")
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", systemImage: "checkmark", action: finish)
+                        .accessibilityIdentifier("finish-drawing")
+                }
+            } else {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark", role: .cancel) { dismiss() }
+                }
+                ToolbarItem(placement: .topBarTrailing) { drawButton }
+            }
+        }
+    #endif
+
+    private var drawButton: some View {
+        Button("Draw", systemImage: "pencil.tip.crop.circle") {
+            pen.begin(finish)
+            isDrawing = true
+        }
+        .disabled(focus.designs[entry, index] == nil || focus.designs[entry, index] == .missing)
+        .accessibilityIdentifier("draw")
+    }
+
+    private func finish() {
+        isDrawing = false
+        guard let marks = pen.marks else { return }
+        focus.designs.keep(marks, on: index, of: entry, for: model.board)
+    }
+
+    // MARK: - Below it
+
+    private var controls: some View {
+        VStack(spacing: 14) {
+            if entry.options.count > 1 { picker }
+            if let words = option.description {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Swatch(code: option.title.colorCode)
+                    Text(words).foregroundStyle(Shade.softWords)
+                }
+            }
+            HStack(spacing: 12) {
+                takeButton
+                #if os(visionOS)
+                    drawButton.buttonStyle(RoundButtonStyle())
+                #endif
+            }
+        }
+        .frame(maxWidth: 520)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var takeButton: some View {
+        Button(action: take) {
+            Text(option.title.count > 18 ? "Take this one" : "Take \(option.title)")
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .foregroundStyle(isSuggested ? Shade(.white) : .link)
+                .background(isSuggested ? Shade.suggestion : .linkGround, in: .capsule)
+                .contentShape(.capsule)
+                .lightsUp(in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: .command)
+        .accessibilityHint(isSuggested ? "Suggested" : "")
+        .accessibilityIdentifier("take")
+    }
+
+    private var isSuggested: Bool { option.value == entry.recommended }
+
+    @ViewBuilder
+    private var picker: some View {
+        // From one to the other at once, to see what differs.
+        let picker = Picker("Option", selection: Binding { index } set: { shown = $0 }) {
+            ForEach(entry.options.indices, id: \.self) { Text(entry.options[$0].title).tag($0) }
+        }
+        // More names than that don't fit side by side.
+        if entry.options.count <= 4, entry.options.allSatisfy({ $0.title.count <= 14 }) {
+            picker.pickerStyle(.segmented)
+        } else {
+            picker.pickerStyle(.menu)
+        }
+    }
+
+    private func take() {
+        if let choice = entry.choices.first(where: { $0.id == option.value }) {
+            focus.take(choice, for: entry, on: model.board) { _ in }
+        }
+        dismiss()
+    }
+}
+
+private struct DesignPage: View {
+    let focus: InboxFocus
+    let entry: Attention.Entry
+    let index: Int
+    let isDrawing: Bool
+    let pen: DesignPen
+    @State private var picture: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let picture {
+                DesignCanvas(
+                    picture: picture, marks: focus.designs.sketch(on: index, of: entry)?.marks,
+                    isDrawing: isDrawing, pen: pen)
+            } else if focus.designs[entry, index] == .missing {
+                Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
+                    .accessibilityLabel("Picture unavailable")
+            } else {
+                ProgressView()
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(entry.options[index].title)
+        .accessibilityIdentifier("design-\(index)")
+        .task(id: look) {
+            guard let look else { return }
+            picture = await PictureReader.image(in: look.file, fitting: 2400)
+        }
+    }
+
+    private var look: DesignDesk.Look? {
+        if case .there(let look) = focus.designs[entry, index] { look } else { nil }
+    }
+}

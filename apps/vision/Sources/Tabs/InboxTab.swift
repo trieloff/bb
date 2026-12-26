@@ -158,11 +158,10 @@ struct InboxSheets: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: $focus.sheet) { sheet in
+            .sheet(item: sheet(isLarge: false)) { sheet in
                 Group {
                     switch sheet {
-                    case .pictures(let entry, let index):
-                        PicturesSheet(focus: focus, entry: entry, index: index)
+                    case .pictures: EmptyView()
                     case .plan(let entry): PlanSheet(focus: focus, entry: entry)
                     case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
                     case .time(let entry, let withThread):
@@ -173,6 +172,15 @@ struct InboxSheets: ViewModifier {
                 }
                 .environment(places)
             }
+            #if os(visionOS)
+                .modifier(OpensDesigns(focus: focus))
+            #else
+                .fullScreenCover(item: sheet(isLarge: true)) { sheet in
+                    if case .pictures(let entry, let index) = sheet {
+                        DesignScreen(focus: focus, entry: entry, index: index)
+                    }
+                }
+            #endif
             .modifier(ThreadActionPrompts(prompt: $focus.prompt) { _, _ in })
             .modifier(ActionFailureAlert())
             .alert(
@@ -187,6 +195,15 @@ struct InboxSheets: ViewModifier {
             } message: { _ in
                 Text("Open items go unanswered.")
             }
+    }
+
+    private func sheet(isLarge: Bool) -> Binding<InboxSheet?> {
+        Binding {
+            focus.sheet?.isLarge == isLarge ? focus.sheet : nil
+        } set: { sheet in
+            // One that goes doesn't take the other along.
+            if sheet != nil || focus.sheet?.isLarge == isLarge { focus.sheet = sheet }
+        }
     }
 }
 
