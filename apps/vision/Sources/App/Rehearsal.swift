@@ -2,7 +2,6 @@
     import Observation
     import SwiftUI
     import UIKit
-    import WebKit
 
     /// Lets the UI tests share a launch. Before each, the stand-in server has the
     /// app begin anew: with nothing it remembers, and a model and views of their
@@ -113,9 +112,6 @@
             }
             await rest()
             await otherWindowsClose()
-            // What the test before wrote, the page still has.
-            await WKWebsiteDataStore.default().removeData(
-                ofTypes: [WKWebsiteDataTypeLocalStorage], modifiedSince: .distantPast)
             // As a link does, which goes from the list to the page on a phone.
             if order.path != "/" { model.requestedPage = .init(path: order.path) }
         }

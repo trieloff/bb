@@ -374,6 +374,19 @@ describe("suggestions", () => {
     ]);
   });
 
+  it("lists a file once, from a server that knows no folders", () => {
+    const file = {
+      kind: "file",
+      path: "src/theme.ts",
+      name: "theme.ts",
+      score: 1,
+      positions: [],
+    };
+    const groups = mentions({ paths: [file, file] });
+    const files = groups.find(({ title }) => title === "Folder");
+    expect(files?.items.map(({ text }) => text)).toEqual(["@src/theme.ts"]);
+  });
+
   it("finds only threads for a #", () => {
     const groups = mentions({ trigger: "#" });
     expect(groups.map(({ title }) => title)).toEqual(["Threads"]);

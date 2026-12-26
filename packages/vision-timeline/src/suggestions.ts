@@ -212,6 +212,7 @@ function pathCandidates({
   paths,
   storage,
 }: MentionQuestion): MentionCandidate[] {
+  const seen = new Set<string>();
   const entries = [
     ...paths.map((entry) => ({
       entry,
@@ -225,6 +226,10 @@ function pathCandidates({
     })),
   ];
   return entries
+    .filter(({ path, source }) => {
+      const key = `${source}:${path}`;
+      return !seen.has(key) && seen.add(key);
+    })
     .map((candidate, index) => ({ ...candidate, index }))
     .sort(
       (left, right) =>

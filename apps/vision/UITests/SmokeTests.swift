@@ -174,7 +174,9 @@ final class SmokeTests: XCTestCase {
 
     /// Where there's room, they're open already.
     func openDetails() {
-        if details.exists { return }
+        // Beside a thread they come by themselves, and a tap then closes them.
+        let isWide = app.frame.width > app.frame.height
+        if details.exists || (isWide && details.comes(within: 2)) { return }
         let button = app.buttons["details"].firstMatch
         expect(button, "The thread has no button for its details", within: 5)
         button.tap()
@@ -194,13 +196,11 @@ final class SmokeTests: XCTestCase {
         chooseMenuItem(item)
     }
 
-    /// Apple Vision Pro's menus come forward for a moment, and what's meant for
-    /// them then may go past them.
+    /// Menus come forward for a moment, and what's meant for them then may go past
+    /// them.
     func chooseMenuItem(_ title: String) {
         menuItem(title).tap()
-        #if os(visionOS)
-            if !menuItem(title).goes(within: 2) { menuItem(title).tap() }
-        #endif
+        if !menuItem(title).goes(within: 2) { menuItem(title).tap() }
     }
 
     /// For elements in a page, which XCTest may find but call not hittable.

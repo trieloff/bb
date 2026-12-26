@@ -560,8 +560,14 @@ final class DraftStore {
     private static var stores: [String: DraftStore] = [:]
 
     #if DEBUG
-        /// For the next UI test, which begins with settings as new.
-        static func forgetAll() { stores = [:] }
+        private var isOver = false
+
+        /// For the next UI test, which begins with settings as new. A box of the one
+        /// before may still be about to save.
+        static func forgetAll() {
+            for store in stores.values { store.isOver = true }
+            stores = [:]
+        }
     #endif
 
     /// One for all windows.
@@ -587,6 +593,9 @@ final class DraftStore {
     func isShared(at place: String) -> Bool { kept[place]?.isShared ?? true }
 
     func keep(_ draft: String?, at place: String) {
+        #if DEBUG
+            if isOver { return }
+        #endif
         guard kept[place]?.draft != draft else { return }
         kept[place] = Kept(draft: draft, isShared: false)
         store()
