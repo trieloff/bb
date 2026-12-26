@@ -77,7 +77,7 @@ struct MainWindow: View {
             model.isShowingServers = true
         case .overview:
             #if os(visionOS)
-                openWindow(id: WindowID.overview, value: OverviewKey.only)
+                openWindow(id: WindowID.overview, value: RoomKey.only)
             #else
                 break
             #endif

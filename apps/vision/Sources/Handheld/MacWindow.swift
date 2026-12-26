@@ -6,6 +6,7 @@
     struct MacWindow: ViewModifier {
         func body(content: Content) -> some View {
             content
+                .frame(minWidth: 720, minHeight: 520)
                 .background { TitlebarRemover() }
                 // Here the system would draw a line under each bar.
                 .scrollEdgeEffectStyle(.soft, for: .top)
@@ -28,7 +29,6 @@
                 titlebar.toolbar = toolbar
                 titlebar.toolbarStyle = .unifiedCompact
                 titlebar.separatorStyle = .none
-                scene.sizeRestrictions?.minimumSize = CGSize(width: 720, height: 520)
             }
         }
     }

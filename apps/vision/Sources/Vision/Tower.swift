@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The tower of one coordinator: a base as wide as the project's backlog is
 /// long, its open threads around the rim, a stack with a piece for each pull
-/// request, beads that circle it for each issue closed a day, and a question
-/// mark over it for each question that waits for the person.
+/// request, beads that circle it for each issue closed a day, and an open
+/// eye over it for each question that waits for the person.
 @MainActor
 struct Tower {
     /// Stands on the tray and is what moves when the order changes.
@@ -192,11 +192,8 @@ struct Tower {
         for index in 0..<count {
             let holder = Entity()
             holder.position = [(Float(index) - Float(count - 1) / 2) * 0.026, height + 0.028, 0]
-            let mark = ModelEntity(
-                mesh: Shape.question.mesh, materials: [Finish.glow(.systemOrange).material])
-            mark.position = -Shape.question.mesh.bounds.center
-            holder.addChild(mark)
-            // From the side it would be an exclamation mark.
+            holder.addChild(EyeMark(height: 0.036).root)
+            // From the side it would be a line.
             if animates { holder.components.set(TurnComponent(speed: 1.2, reach: 0.45)) }
             parts.addChild(holder)
         }
@@ -236,7 +233,7 @@ private struct Plaque: View {
 /// The pieces are a meter wide and high, to be scaled, except the round ones.
 @MainActor
 private enum Shape {
-    case disc, ring, square, hollowSquare, peg, bead, question
+    case disc, ring, square, hollowSquare, peg, bead
 
     var mesh: MeshResource { Self.meshes[self]! }
 
@@ -261,11 +258,6 @@ private enum Shape {
         },
         .peg: .generateBox(width: 0.0052, height: 0.012, depth: 0.0052, cornerRadius: 0.0025),
         .bead: .generateSphere(radius: 0.0032),
-        .question: .generateText(
-            "?", extrusionDepth: 0.006,
-            font: UIFont(
-                descriptor: UIFont.systemFont(ofSize: 0.045, weight: .heavy).fontDescriptor
-                    .withDesign(.rounded) ?? .init(), size: 0.045)),
     ]
 
     /// Mirrored, an outline runs the other way round, which cuts it out.

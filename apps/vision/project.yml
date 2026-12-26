@@ -55,7 +55,6 @@ targets:
         PRODUCT_NAME: BBVision
         INFOPLIST_FILE: Config/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        "ASSETCATALOG_COMPILER_APPICON_NAME[sdk=iphone*]": AppIcon-iOS
         SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
         # iPhone, iPad, Mac with its own look instead of an iPad's, Apple Vision Pro.
         TARGETED_DEVICE_FAMILY: "1,2,6,7"
@@ -107,6 +106,7 @@ targets:
       - Watch/Views
       - Watch/Trial
       - Watch/Assets.xcassets
+      - Resources/AppIcon.icon
       - path: Sources/Shell/VoiceRecorder.swift
       - &watchCommon
         path: Watch/Common

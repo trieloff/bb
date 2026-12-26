@@ -45,9 +45,30 @@ private struct OverviewToggle: View {
     private var isOpen: Binding<Bool> {
         Binding { model.isOverviewOpen } set: { isOpen in
             if isOpen {
-                openWindow(id: WindowID.overview, value: OverviewKey.only)
+                openWindow(id: WindowID.overview, value: RoomKey.only)
             } else {
-                dismissWindow(id: WindowID.overview, value: OverviewKey.only)
+                dismissWindow(id: WindowID.overview, value: RoomKey.only)
+            }
+        }
+    }
+}
+
+/// Puts the eye on the table, and takes it away.
+struct EyeToggle: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    var body: some View {
+        Toggle("Eye", systemImage: "eye", isOn: isOpen).accessibilityIdentifier("eye")
+    }
+
+    private var isOpen: Binding<Bool> {
+        Binding { model.isEyeOpen } set: { isOpen in
+            if isOpen {
+                openWindow(id: WindowID.eye, value: RoomKey.only)
+            } else {
+                dismissWindow(id: WindowID.eye, value: RoomKey.only)
             }
         }
     }

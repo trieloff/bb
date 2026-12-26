@@ -27,6 +27,8 @@ final class AppModel {
     var isShowingServers = false
     /// Whether the overview stands in the room, on Apple Vision Pro.
     var isOverviewOpen = false
+    /// Whether the eye does.
+    var isEyeOpen = false
 
     @ObservationIgnored private var sessions: [String: ServerSession] = [:]
     @ObservationIgnored private let defaults: UserDefaults

@@ -41,6 +41,7 @@ struct ListControls: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .showsOnlyBarButtons()
         #if os(iOS)
             .background {
                 Color.clear.onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: {
@@ -114,7 +115,9 @@ struct SettingsMenu: View {
             }
             Section {
                 AppearanceMenuItems()
-                #if os(iOS) && !targetEnvironment(macCatalyst)
+                #if os(visionOS)
+                    EyeToggle()
+                #elseif !targetEnvironment(macCatalyst)
                     LiveActivityToggle()
                 #endif
                 ReloadButton(shell: shell)

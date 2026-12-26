@@ -33,7 +33,7 @@ struct RoomScenes: Scene {
         }
 
         // Opened with one fixed value, so there's a single one.
-        WindowGroup("Overview", id: WindowID.overview, for: OverviewKey.self) { _ in
+        WindowGroup("Overview", id: WindowID.overview, for: RoomKey.self) { _ in
             OverviewVolume()
                 #if DEBUG
                     .modifier(Rehearsed())
@@ -50,8 +50,19 @@ struct RoomScenes: Scene {
             }
             return WindowPlacement(.none)
         }
+
+        WindowGroup("Eye", id: WindowID.eye, for: RoomKey.self) { _ in
+            EyeVolume()
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
+        }
+        .windowStyle(.volumetric)
+        .defaultSize(EyeVolume.size, in: .meters)
+        .defaultWindowPlacement { _, _ in WindowPlacement(.utilityPanel) }
     }
 }
 
-/// The overview's identity as a window.
-enum OverviewKey: String, Codable, Hashable { case only }
+/// The identity of a window that there's one of.
+enum RoomKey: String, Codable, Hashable { case only }

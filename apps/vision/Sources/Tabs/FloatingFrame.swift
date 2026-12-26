@@ -177,6 +177,7 @@
 
         func body(content: Content) -> some View {
             content
+                .showsOnlyBarButtons()
                 .background {
                     Color.clear.onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: {
                         if tab == places.tab { places.barEnd = $0 }

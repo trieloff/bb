@@ -69,6 +69,7 @@ struct ThreadScreen: View {
                 MessageBox(shell: shell, place: .thread(thread))
                     .padding(.horizontal, column.inset)
                     .padding(.vertical, 8)
+                    .fadesWhatIsBehind()
             }
             .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
             .environment(\.threadColumn, column)

@@ -35,7 +35,12 @@ private struct WorkList: View {
             // On glass, the headings of a plain list have grounds of their own.
             .listStyle(.insetGrouped)
         #else
-            .listStyle(.plain)
+            #if targetEnvironment(macCatalyst)
+                // Here as well.
+                .listStyle(.grouped)
+            #else
+                .listStyle(.plain)
+            #endif
             .scrollContentBackground(.hidden)
             .background(Shade.ground)
         #endif

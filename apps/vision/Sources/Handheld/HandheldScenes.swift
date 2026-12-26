@@ -23,7 +23,7 @@ struct HandheldScenes: Scene {
             .only
         }
         .commands { AppCommands() }
-        .defaultSize(width: 1280, height: 840)
+        .windowResizability(.contentMinSize)
         WindowGroup("Thread", id: WindowID.thread, for: ThreadReference.self) { reference in
             ThreadWindow(reference: reference.wrappedValue)
                 #if targetEnvironment(macCatalyst)

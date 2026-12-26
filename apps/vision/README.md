@@ -1,6 +1,6 @@
 # DoubbleVision
 
-A native bb app for Apple Vision Pro, iPhone and iPad: SwiftUI around the web
+A native bb app for Apple Vision Pro, iPhone, iPad and Mac: SwiftUI around the web
 app that your bb server already serves. It is a community prototype, not the
 official bb app, and ships under the bundle identifier you give it.
 
@@ -10,7 +10,7 @@ bridge protocol (`packages/mobile-bridge`) as `apps/mobile`, so the web app
 treats both alike.
 
 `Sources/Vision` has the windows on Apple Vision Pro, `Sources/Handheld` those on
-iPhone and iPad. Both share the rest. `Sources/Tabs` is the frame: the tabs, and
+iPhone, iPad and Mac. Both share the rest. `Sources/Tabs` is the frame: the tabs, and
 who of them has the window's one web page. `ThreadScreen` there is a thread: the
 app's own messages and message box, with the page behind them, unseen. It comes to
 the front only for what the app has nothing of its own for, such as a plugin's form.
@@ -298,10 +298,12 @@ Push notifications aren't supported: bb sends them to its official app only.
   requests: a green disc is open, a thin ring is a draft and a red square has
   failing checks. Purple beads around it are the issues closed on an average
   day, its base is wider the more issues are open, and the pegs on it are
-  threads, blue while they run. An orange question mark waits for your answer.
+  threads, blue while they run. An open eye over it waits for your answer.
   Tap a tower for its figures and for the question itself, which opens the thread
   with its card in front. The button in the main window's toolbar opens and
   closes the tray.
+- **Eye**: the app's mark for the table, from the gear. It's open while something waits
+  in the Inbox, and shut while nothing does. A tap goes there.
 - **Ornaments**: the tabs are at the window's leading edge, and its controls under
   it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
@@ -538,9 +540,21 @@ the talk goes on whatever the app shows.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 
+## On the Mac
+
+- It's the iPad's app, made with Mac Catalyst: the lists and the details float over the
+  window, and stand beside the thread from 1040 points on.
+- Windows have no title bar. Their buttons lie over the sidebar (`MacWindow.swift`), and
+  what's in it is made for a pointer (`Reach.swift`).
+- The menu bar has a new thread (⌘N), a new project (⇧⌘N), the tabs (⌘1 to ⌘4) and the
+  sidebars (`AppCommands.swift`).
+- A sheet there doesn't get the objects a window gives its views. Hand it those it needs
+  with `.environment`, or it crashes.
+- It has no widgets, and pairing takes the code instead of the camera.
+
 ## Building
 
-Needs Xcode 27.1 or later with the iOS and visionOS SDKs,
+Needs Xcode 27.1 or later with the iOS, visionOS and watchOS SDKs,
 [XcodeGen](https://github.com/yonaskolb/XcodeGen), and the repository's own
 packages, whose code for conversations goes into the app.
 
@@ -640,8 +654,8 @@ has no keychain, so it can't pair.
    end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
    `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
    Store profile for each and install them.
-2. In App Store Connect, create the app with that bundle ID, and iOS and
-   visionOS as its platforms.
+2. In App Store Connect, create the app with that bundle ID, and iOS, visionOS and
+   macOS as its platforms.
 3. Write `Config/Local.xcconfig`, which git ignores:
 
    ```
@@ -651,13 +665,18 @@ has no keychain, so it can't pair.
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
+   BB_VISION_MAC_PROFILE = bb Vision Mac App Store
    ```
+
+   The last is of the type Mac Catalyst App Store. The Mac's package also needs a Mac
+   Installer Distribution certificate.
 
 4. Upload with an App Store Connect API key, once for each platform:
 
    ```sh
    ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh ios
    ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh visionos
+   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh macos
    ```
 
 ## The bridge

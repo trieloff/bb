@@ -42,6 +42,7 @@ struct NewThreadScreen: View {
                 MessageBox(shell: shell, place: .newThread)
                     .frame(width: max(0, width))
                     .padding(.vertical, 8)
+                    .fadesWhatIsBehind()
             }
             .modifier(SuggestionPlace(shell: shell, place: .newThread))
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
