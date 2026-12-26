@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A thread's messages, with what can be done with them.
 struct ThreadMessages: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
@@ -21,6 +22,8 @@ struct ThreadMessages: View {
         .onChange(of: conversation.phase) { _, phase in
             if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
+        // What its automations are called.
+        .task(id: conversation.threadID) { await model.board.news.readAppointments(of: conversation.threadID) }
     }
 
     private var thread: ThreadReference {
@@ -114,7 +117,8 @@ struct ConversationView: View {
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()
-                ForEach(conversation.pending.held) { HeldRow(message: $0) }
+                let held = conversation.pending.held
+                ForEach(held) { HeldRow(held: $0, tellsWhy: $0 == held.last) }
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(width: column.width)

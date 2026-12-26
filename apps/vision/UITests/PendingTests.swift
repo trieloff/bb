@@ -113,6 +113,32 @@ extension SmokeTests {
         XCTAssertTrue(held.goes(within: 10), "It still waits")
     }
 
+    /// They look as they will once they're sent, not like the person's own.
+    func testTellsWhoseMessagesWait() throws {
+        try begin(in: .checkout, waitingWith: Pending(queue: ["timer", "held", "timer", "report"]))
+        let held = app.otherElements.matching(identifier: "held")
+        let timer = held.firstMatch
+        expect(timer, "The automation's message isn't in the conversation")
+        expect(timer.staticTexts["Nightly look"].firstMatch, "It doesn't say which automation it is", within: 5)
+        XCTAssertFalse(
+            timer.staticTexts.matching(NSPredicate(format: "label CONTAINS 'auto_demo1'")).firstMatch.exists,
+            "It shows what's only for the agent")
+        XCTAssertEqual(held.count, 3, "Those that come together aren't")
+        let reason = conversation.staticTexts.matching(
+            NSPredicate(format: "label == 'Demo Mac is busy (CPU 96% busy)'"))
+        XCTAssertEqual(reason.count, 1, "It doesn't say once why they wait")
+        let cards = held.element(boundBy: 2).buttons.matching(identifier: "letter-card")
+        expect(cards.firstMatch, "Two in a row aren't cards")
+        XCTAssertEqual(cards.element(boundBy: 1).label, DemoThread.search.title)
+        openPill("queue")
+        let rows = app.otherElements.matching(identifier: "queued-message")
+        expect(rows.firstMatch.staticTexts["Nightly look"].firstMatch, "The queue doesn't say whose it is")
+        let sender = rows.staticTexts[DemoThread.search.title].firstMatch
+        // It may be further down.
+        if !sender.waitForExistence(timeout: 2) { rows.firstMatch.swipeUp() }
+        expect(sender, "It doesn't say who wrote it")
+    }
+
     /// A tap still opens the menu, before and after. XCTest can't tap beside one on
     /// visionOS.
     func testHoldsThePlusForPhotos() throws {

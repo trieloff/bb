@@ -9,9 +9,15 @@ import {
   type ThreadQueuedMessage,
   type ThreadStatus,
 } from "@bb/domain";
-import type { DisplayQueued, DisplayReason } from "./display.js";
+import { fileNameFromPath } from "@bb/thread-view";
+import type {
+  DisplayAttachments,
+  DisplayNotice,
+  DisplayQueued,
+  DisplayReason,
+} from "./display.js";
 import { keptMentions } from "./edits.js";
-import { systemTitle } from "./messages.js";
+import { readNotice, systemTitle } from "./messages.js";
 
 const TIME = "{time}";
 type TextInput = Extract<PromptInput, { type: "text" }>;
@@ -133,6 +139,45 @@ function textOf(content: readonly PromptInput[]): string {
     .join("\n\n");
 }
 
+function attachmentsOf(content: readonly PromptInput[]): DisplayAttachments {
+  const attachments: DisplayAttachments = { images: [], files: [] };
+  for (const part of content) {
+    if (part.visibility === "agent-only") continue;
+    if (part.type === "image") attachments.images.push(part.url);
+    if (part.type === "localImage") attachments.images.push(part.path);
+    if (part.type === "localFile") {
+      attachments.files.push({
+        path: part.path,
+        name: part.name ?? fileNameFromPath(part.path),
+        sizeBytes: part.sizeBytes ?? null,
+      });
+    }
+  }
+  return attachments;
+}
+
+function noticeOf(message: ThreadQueuedMessage): DisplayNotice | null {
+  if (message.payload.kind !== "inline") return null;
+  const { content, createdAt, id, initiator, senderThreadId } = message;
+  const reading = readNotice({
+    initiator,
+    senderThreadId,
+    systemMessageKind: message.systemNotice?.kind ?? "unlabeled",
+    systemMessageSubject: message.systemNotice?.subject ?? null,
+    text: textOf(content),
+  });
+  if (reading === null) return null;
+  return {
+    kind: "notice",
+    id,
+    startedAt: createdAt,
+    messageSeq: null,
+    attachments: attachmentsOf(content),
+    isOpen: false,
+    ...reading,
+  };
+}
+
 function titleOf(message: ThreadQueuedMessage): string {
   if (message.systemNotice !== null) {
     const { kind, subject } = message.systemNotice;
@@ -151,6 +196,7 @@ export function describeQueue(json: string, status: ThreadStatus): string {
   const queue = messages.map((message, index): DisplayQueued => {
     const isMessage =
       message.systemNotice === null && message.payload.kind === "inline";
+    const notice = noticeOf(message);
     return {
       id: message.id,
       reason: reasonOf(message),
@@ -164,8 +210,8 @@ export function describeQueue(json: string, status: ThreadStatus): string {
       isBad:
         message.failureReason !== null ||
         message.waitingOn?.kind === "superseded",
-      isOwn: isMessage && message.initiator === "user",
-      senderThreadId: isMessage ? message.senderThreadId : null,
+      isOwn: isMessage && message.initiator === "user" && notice === null,
+      notice,
       attachments: countQueuedMessageAttachments(message.content),
       canSend: canSend(message),
       canReschedule: isMessage && message.editable,

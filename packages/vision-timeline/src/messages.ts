@@ -125,7 +125,7 @@ const REPORTS: ReadonlySet<TimelineUserConversationRow["systemMessageKind"]> =
   ]);
 
 function reporterOf(
-  { systemMessageKind, systemMessageSubject }: TimelineUserConversationRow,
+  { systemMessageKind, systemMessageSubject }: Message,
   title: DisplayTitle,
 ): DisplaySender | null {
   if (!REPORTS.has(systemMessageKind)) return null;
@@ -141,15 +141,29 @@ const REPORTED =
   /^@thread:\S+ (?:(?:completed|failed)[.:]?\s*|was interrupted (?=because))/u;
 const ADVICE = /\s*Review the thread before deciding next steps\.$/u;
 
-function noticeOf(
-  row: TimelineUserConversationRow,
-): Pick<DisplayNotice, "from" | "sort" | "text" | "title"> | null {
+type Message = Pick<
+  TimelineUserConversationRow,
+  | "initiator"
+  | "senderThreadId"
+  | "systemMessageKind"
+  | "systemMessageSubject"
+  | "text"
+>;
+
+type Reading = Pick<
+  DisplayNotice,
+  "automationId" | "from" | "sort" | "text" | "title"
+>;
+
+export function readNotice(row: Message): Reading | null {
+  const automationId = null;
   if (row.initiator === "user") {
     const due = parseAutomationDueMessage(row.text);
     if (due !== null) {
       return {
         sort: "automation",
         from: null,
+        automationId: due.automationId,
         title: titleOf(segment("Automation")),
         text: row.text.slice(due.bodyOffset),
       };
@@ -157,7 +171,8 @@ function noticeOf(
     const automated = readAutomated(row.text);
     if (automated === null) return null;
     const { sort, name, text } = automated;
-    return { sort, from: null, title: titleOf(segment(name)), text };
+    const title = titleOf(segment(name));
+    return { sort, from: null, automationId, title, text };
   }
   const text = row.text
     .slice(computeMutedPrefixLength(row.initiator, row.text))
@@ -166,10 +181,11 @@ function noticeOf(
     const title = systemTitle(row.systemMessageKind, row.systemMessageSubject);
     const from = reporterOf(row, title);
     return from === null
-      ? { sort: "system", from, title, text }
+      ? { sort: "system", from, automationId, title, text }
       : {
           sort: "letter",
           from,
+          automationId,
           title,
           text: text.replace(REPORTED, "").replace(ADVICE, ""),
         };
@@ -178,6 +194,7 @@ function noticeOf(
   return {
     sort: "letter",
     from: { threadId: row.senderThreadId, name: null, did: null },
+    automationId,
     title: titleOf(
       segment("Message from"),
       segment("Agent", { isStrong: true, threadId: row.senderThreadId }),
@@ -214,7 +231,7 @@ export function displayMessage(
       isLive: options.isLive,
     };
   }
-  const notice = noticeOf(row);
+  const notice = readNotice(row);
   if (notice !== null) {
     return {
       kind: "notice",
@@ -258,6 +275,7 @@ export function sentMessage(
     startedAt,
     messageSeq: null,
     from: null,
+    automationId: null,
     title: titleOf(
       segment("Sent to"),
       segment("Agent", { isStrong: true, threadId: sent.threadId }),

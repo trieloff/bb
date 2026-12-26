@@ -249,6 +249,9 @@ struct ThreadListsTests {
         #expect(
             try ThreadNews.appointments(Data(rows.utf8), after: Self.now).map(\.name)
                 == ["Next", "Late"])
+        #expect(
+            try ThreadNews.names(Data(rows.utf8))
+                == ["a": "Late", "b": "Paused", "c": "Next", "d": "Over"])
     }
 
     @Test func goesOnToTheNextThread() {

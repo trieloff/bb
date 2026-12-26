@@ -269,12 +269,72 @@ describe("the queue", () => {
       isOwn: false,
       text: null,
     });
-    expect(agent).toMatchObject({ isOwn: false, senderThreadId: "thr_other" });
+    expect(agent).toMatchObject({
+      isOwn: false,
+      notice: { sort: "letter", from: { threadId: "thr_other" } },
+    });
     expect(retry).toMatchObject({
       title: "Retry of the failed turn",
       wait: "Rate limited · attempt 2",
       canReschedule: false,
     });
+  });
+
+  it("reads what nobody typed as it will once it's sent", () => {
+    const text = (words: string) => ({
+      content: [{ type: "text" as const, text: words, mentions: [] }],
+    });
+    const child = {
+      kind: "thread" as const,
+      threadId: "thr_child",
+      threadName: "Fix the login",
+    };
+    const messages = queue(
+      queued("timer", text("[bb automation due:auto_1]\n\nLook around.")),
+      queued("done", {
+        initiator: "system",
+        systemNotice: { kind: "child-completed", subject: child },
+        ...text("[bb system]\n\n@thread:thr_child completed:\n\nAll done"),
+      }),
+      queued("file", {
+        initiator: "agent",
+        senderThreadId: "thr_other",
+        content: [
+          { type: "text", text: "Here it is", mentions: [] },
+          { type: "localFile", path: "/demo/a.txt", sizeBytes: 12 },
+          { type: "localImage", path: "/demo/a.png" },
+          { type: "localFile", path: "/b.txt", visibility: "agent-only" },
+        ],
+      }),
+      queued("mine", text("Look around.")),
+    );
+    expect(messages.map(({ isOwn }) => isOwn)).toEqual([
+      false,
+      false,
+      false,
+      true,
+    ]);
+    const [timer, done, file, mine] = messages.map(({ notice }) => notice);
+    expect(timer).toMatchObject({
+      id: "timer",
+      sort: "automation",
+      automationId: "auto_1",
+      text: "Look around.",
+      startedAt: NOW,
+    });
+    expect(done).toMatchObject({
+      sort: "letter",
+      from: { threadId: "thr_child", name: "Fix the login", did: "finished" },
+      text: "All done",
+    });
+    expect(file).toMatchObject({
+      text: "Here it is",
+      attachments: {
+        images: ["/demo/a.png"],
+        files: [{ path: "/demo/a.txt", name: "a.txt", sizeBytes: 12 }],
+      },
+    });
+    expect(mine).toBeNull();
   });
 
   it("keeps mentions, files and hidden parts when a message is edited", () => {

@@ -5,6 +5,7 @@ import SwiftUI
 struct LinkStrip: View {
     @Environment(Conversation.self) private var conversation
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
+    @Environment(\.isWaiting) private var isWaiting
     private let letters: [Notice]
     private let texts: [MessageText]
     private let alignment: HorizontalAlignment
@@ -38,6 +39,7 @@ struct LinkStrip: View {
     private var previews: LinkPreviews { conversation.session.links }
 
     private var cards: [Card] {
+        guard !isWaiting else { return letters.map(Card.letter) }
         var known: Set<URL> = []
         return texts.enumerated().flatMap { index, text in
             let pages = previews.cards(for: text, on: conversation.session.profile.serverURL)
@@ -236,11 +238,19 @@ struct LinkCard: View {
 
 /// How the cards look that have words on them.
 struct PaperCard: ViewModifier {
+    @Environment(\.isWaiting) private var isWaiting
+
     func body(content: Content) -> some View {
         content
-            .background(Shade.paper)
+            .background(isWaiting ? AnyShapeStyle(.clear) : AnyShapeStyle(Shade.paper))
             .clipShape(GalleryCard.shape)
-            .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
+            .overlay {
+                if isWaiting {
+                    WaitingOutline(shape: GalleryCard.shape)
+                } else {
+                    GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5)
+                }
+            }
             .contentShape(GalleryCard.shape)
             .lightsUp(in: GalleryCard.shape)
     }

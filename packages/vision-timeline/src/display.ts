@@ -133,6 +133,7 @@ export interface DisplayNotice extends DisplayBase {
   sort: "automation" | "letter" | "pull" | "sent" | "snooze" | "system";
   messageSeq: number | null;
   from: DisplaySender | null;
+  automationId: string | null;
   title: DisplayTitle;
   text: string;
   attachments: DisplayAttachments;
@@ -308,7 +309,7 @@ export interface DisplayQueued {
   sendAt: number | null;
   isBad: boolean;
   isOwn: boolean;
-  senderThreadId: string | null;
+  notice: DisplayNotice | null;
   attachments: number;
   canSend: boolean;
   canReschedule: boolean;

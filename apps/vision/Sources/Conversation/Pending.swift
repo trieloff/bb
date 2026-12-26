@@ -45,10 +45,35 @@ final class Pending {
     /// Why the thread doesn't take what's sent to it, though it's at rest.
     var cause: String? { isRunning ? nil : queue?.lazy.compactMap(\.cause).first }
 
-    /// The person's own messages held up by that. Nobody expects those to wait, so they
-    /// stay in the conversation.
-    var held: [QueuedMessage] {
-        cause == nil ? [] : (queue ?? []).filter { $0.isOwn && !$0.isBad && $0.date == nil }
+    /// What's held up by that, in the order it goes. Nobody expects it to wait, so it
+    /// stays in the conversation.
+    var held: [Held] {
+        guard cause != nil else { return [] }
+        return (queue ?? []).filter { !$0.isBad && $0.date == nil }.reduce(into: []) { held, message in
+            if message.isOwn {
+                held.append(.own(message))
+            } else if message.notice != nil {
+                if case .letters(let others) = held.last {
+                    held[held.count - 1] = .letters(others + [message])
+                } else {
+                    held.append(.letters([message]))
+                }
+            }
+        }
+    }
+
+    enum Held: Equatable, Identifiable {
+        /// The person wrote it.
+        case own(QueuedMessage)
+        /// Others did, one after the other.
+        case letters([QueuedMessage])
+
+        var id: String {
+            switch self {
+            case .own(let message): message.id
+            case .letters(let messages): messages[0].id
+            }
+        }
     }
 
     func isBusy(_ ask: ThreadAsk) -> Bool { ask.isAnswered || chosen[ask.id] != nil }
