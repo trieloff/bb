@@ -51,6 +51,8 @@ final class AppModel {
         let stored = defaults.string(forKey: Self.activeKey)
         activeProfileID = profiles.first { $0.id == stored }?.id ?? profiles.first?.id
         board.attach(activeProfile.map(session(for:)))
+        for profile in profiles where profile.mode == .connect { credentials.share(profile.id) }
+        leaveServer()
     }
 
     var activeProfile: ServerProfile? { profile(activeProfileID) }
@@ -164,9 +166,15 @@ final class AppModel {
         }
     }
 
+    /// Tells the widgets where the app is. A test's model has settings of its own.
+    private func leaveServer() {
+        if defaults === UserDefaults.standard { AppGroup.server = activeProfile }
+    }
+
     private func save() {
         defaults.set(try? JSONEncoder().encode(profiles), forKey: Self.profilesKey)
         defaults.set(activeProfileID, forKey: Self.activeKey)
+        leaveServer()
     }
 
     /// Whether a bb server answers at the address, before it's saved.
@@ -191,17 +199,29 @@ final class AppModel {
     enum Link: Equatable {
         case pair(ConnectPairing?)
         case overview
+        case visit(AppPlaces.Visit)
         case thread(path: String)
         case page(path: String)
     }
 
-    /// Reads a `bbvision://` link: `pair?code=…`, `overview`, `window/` and a
-    /// thread's path for a window of its own, or a page's path.
-    static func link(_ url: URL) -> Link? {
-        guard url.scheme == "bbvision", let host = url.host() else { return nil }
+    /// Reads a `bbvision://` link: `pair?code=…`, `overview`, `inbox`,
+    /// `coordinators`, `window/` and a thread's path for a window of its own, or a
+    /// page's path.
+    static func link(_ url: URL, on profileID: String? = nil) -> Link? {
+        guard url.scheme == AppLink.scheme, let host = url.host() else { return nil }
         switch host {
         case "pair": return .pair(ConnectPairing.parse(url.absoluteString))
         case "overview": return .overview
+        case "coordinators": return .visit(.tab(.coordinators))
+        case "inbox":
+            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+            func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
+            guard let profileID, let thread = value("thread") else { return .visit(.tab(.inbox)) }
+            return .visit(
+                .inbox(
+                    first: .init(
+                        profileID: profileID, threadID: thread, projectID: value("project")),
+                    entry: value("entry")))
         default: break
         }
         let query = url.query().map { "?\($0)" } ?? ""

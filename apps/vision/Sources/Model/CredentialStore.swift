@@ -24,16 +24,27 @@ struct CredentialStore: Sendable {
     }
 
     func write(_ credential: String, for profileID: String) throws {
-        let values: [String: Any] = [
-            kSecValueData as String: Data(credential.utf8),
-            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-        ]
-        var status = SecItemUpdate(item(profileID) as CFDictionary, values as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(
-                item(profileID).merging(values) { $1 } as CFDictionary, nil)
+        var values = item(profileID)
+        values[kSecValueData as String] = Data(credential.utf8)
+        values[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        // Where the widgets find it as well. Everything else looks in all groups.
+        values[kSecAttrAccessGroup as String] = AppGroup.id
+        remove(profileID)
+        var status = SecItemAdd(values as CFDictionary, nil)
+        if status == errSecMissingEntitlement {
+            values[kSecAttrAccessGroup as String] = nil
+            status = SecItemAdd(values as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw KeychainError(status: status) }
+    }
+
+    /// Moves one that an older version of the app kept to itself to the widgets.
+    func share(_ profileID: String) {
+        guard let group = AppGroup.id, let credential = read(profileID) else { return }
+        var query = item(profileID)
+        query[kSecAttrAccessGroup as String] = group
+        guard SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound else { return }
+        try? write(credential, for: profileID)
     }
 
     func remove(_ profileID: String) {

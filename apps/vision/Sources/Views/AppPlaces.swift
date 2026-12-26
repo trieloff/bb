@@ -145,6 +145,7 @@ final class AppPlaces {
     enum Visit: Equatable {
         case inbox(first: ThreadReference, entry: Attention.Entry.ID?)
         case search(Scope)
+        case tab(AppTab)
     }
     @ObservationIgnored var goesElsewhere: ((Visit) -> Void)?
 
@@ -303,6 +304,7 @@ final class AppPlaces {
         switch visit {
         case .inbox(let thread, let entry): showInbox(first: thread, entry: entry)
         case .search(let scope): search(scope)
+        case .tab(let tab): self.tab = tab
         }
     }
 

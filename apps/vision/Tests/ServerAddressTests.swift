@@ -59,11 +59,25 @@ struct ServerAddressTests {
     }
 
     @MainActor @Test func readsLinks() {
-        func link(_ text: String) -> AppModel.Link? { AppModel.link(URL(string: text)!) }
+        func link(_ text: String) -> AppModel.Link? {
+            AppModel.link(URL(string: text)!, on: "p")
+        }
         #expect(link("bbvision://threads/thr_a?x=1") == .page(path: "/threads/thr_a?x=1"))
         #expect(
             link("bbvision://window/projects/p/threads/t") == .thread(path: "/projects/p/threads/t"))
         #expect(link("bbvision://overview") == .overview)
+        #expect(link(AppLink.coordinators.absoluteString) == .visit(.tab(.coordinators)))
+        #expect(link(AppLink.inbox.absoluteString) == .visit(.tab(.inbox)))
+        #expect(link(AppLink.thread("thr_a").absoluteString) == .page(path: "/threads/thr_a"))
+        let entry = Attention.Entry(
+            id: "card:a&b", kind: .question, threadID: "thr_a", projectID: "proj_a",
+            title: "Harbor", since: .now, text: "Which one?")
+        #expect(
+            link(AppLink.inbox(entry).absoluteString)
+                == .visit(
+                    .inbox(
+                        first: .init(profileID: "p", threadID: "thr_a", projectID: "proj_a"),
+                        entry: "card:a&b")))
         #expect(
             link("bbvision://pair?code=abcd")
                 == .pair(ConnectPairing(code: "ABCD", base: ConnectPairing.defaultBase)))

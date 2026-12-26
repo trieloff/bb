@@ -33,6 +33,9 @@ private final class ConnectStub: URLProtocol, @unchecked Sendable {
                 }()
             case "/api/connect/servers" where isPaired:
                 (200, #"{"servers":[{"handle":"stub","name":"Stub","live":true},{"handle":"other","name":"Other","live":false}]}"#)
+            case "/api/v1/plugins/decisions/rpc/listQueue"
+            where request.value(forHTTPHeaderField: "cookie") == "bbs=v\(Self.sessions)":
+                (200, #"{"ok":true,"result":{"entries":[],"held":[],"coordinators":{"total":3,"working":1}}}"#)
             default: (401, "{}")
             }
         client?.urlProtocol(
@@ -80,9 +83,21 @@ struct SessionTests {
 
         #expect(try await model.accountServers().map(\.handle) == ["other"])
 
+        // The way the widgets take, without a page.
+        let link = ServerLink(
+            profile: profile, credential: credentials.read(profile.id), client: model.client)
+        #expect(try await link.attention().coordinators.total == 3)
+        let signedIn = ConnectStub.sessions
+        _ = try await link.attention()
+        #expect(ConnectStub.sessions == signedIn, "It signs in once")
+
         ConnectStub.isRevoked = true
         await session.prepare(force: true)
         #expect(session.state == .needsPairing)
+        await #expect(throws: ServerLink.Failure.needsApp) {
+            try await ServerLink(profile: profile, credential: "old", client: model.client)
+                .attention()
+        }
 
         model.remove(profile)
         #expect(credentials.read(profile.id) == nil)

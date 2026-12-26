@@ -306,6 +306,19 @@ Device Hub folds it. Without a screen, `xcrun devicectl device appResize start
 launch argument `-pretendFold 475` has a debug build act as if the display were
 folded across at that height.
 
+## Outside the app
+
+Three things show what waits without the app: a Home Screen widget and a Live
+Activity (`Widgets`, the target `BBVisionWidgets`), and an Apple Watch app (`Watch`,
+the target `BBVisionWatch`). They have two folders of the app's code in common:
+`Sources/Attention`, the queue with its order, words and cards, and `Sources/Shared`,
+the way to the server. Neither knows the rest of the app.
+
+The app leaves the server it's at in the app group `group.<bundle identifier>`, and the
+pairing's credential in the keychain under the same group. `ServerLink` signs in with
+them and asks bb-decisions for the queue. In the Simulator that works as it is. A
+package for a device needs an identifier of its own for each target, and the group.
+
 ## Links
 
 | Link                             | Opens                                                           |
@@ -313,6 +326,8 @@ folded across at that height.
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
 | `bbvision://overview`            | the tray of coordinators, on Apple Vision Pro                   |
+| `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front  |
+| `bbvision://coordinators`        | the coordinators                                                |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
 
 ## Buttons from plugins

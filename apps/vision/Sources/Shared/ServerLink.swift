@@ -1,0 +1,111 @@
+import Foundation
+
+/// The way to a bb server for what has no web page to sign in with: the widgets,
+/// the Live Activity's buttons and the watch.
+actor ServerLink {
+    enum Failure: Error, Equatable, LocalizedError {
+        /// The app has no server yet, or this device has lost its pairing.
+        case needsApp
+        case status(Int)
+
+        var errorDescription: String? {
+            switch self {
+            case .needsApp: "Open bb first."
+            case .status(let status): "The server answered HTTP \(status)."
+            }
+        }
+    }
+
+    private static let decisions = "plugins/decisions/rpc"
+    private static let renewalLead: TimeInterval = 60
+
+    let profile: ServerProfile
+    private let credential: String?
+    private let client: ConnectClient
+    private var cookie: ConnectClient.SessionCookie?
+
+    init(profile: ServerProfile, credential: String?, client: ConnectClient = ConnectClient()) {
+        self.profile = profile
+        self.credential = credential
+        self.client = client
+    }
+
+    /// To the server the app is at.
+    static func current() throws -> ServerLink {
+        guard let profile = AppGroup.server else { throw Failure.needsApp }
+        return ServerLink(profile: profile, credential: CredentialStore().read(profile.id))
+    }
+
+    // MARK: - What waits
+
+    func attention() async throws -> Attention {
+        try PluginAnswer.result(Attention.self, try await call("listQueue", [String: String]()))
+    }
+
+    /// The server holds it for a few seconds, in which it can be taken back.
+    func answer(_ answer: AttentionAnswer) async throws -> AttentionReceipt {
+        try PluginAnswer.result(AttentionReceipt.self, try await call("answerQueue", answer))
+    }
+
+    func takeBack(_ answerID: String) async throws -> AttentionReceipt {
+        try PluginAnswer.result(
+            AttentionReceipt.self, try await call("undoAnswer", ["answerId": answerID]))
+    }
+
+    /// Every coordinator's last 14 days, for `Attention.paces`.
+    func lines() async throws -> [(id: String, hours: [Double?])] {
+        struct Rows: Decodable {
+            struct Row: Decodable {
+                struct Work: Decodable { let mttr: [Double?]? }
+                let threadId: String
+                let metrics: Work?
+                let threadStats: Work?
+            }
+            let coordinators: [Row]
+        }
+        let data = try await call("listCoordinators", [String: String]())
+        return try PluginAnswer.result(Rows.self, data).coordinators.map {
+            ($0.threadId, $0.metrics?.mttr ?? $0.threadStats?.mttr ?? [])
+        }
+    }
+
+    /// One of the Decisions plugin's methods, with its answer still wrapped.
+    func call(_ method: String, _ input: some Encodable & Sendable) async throws -> Data {
+        try await send("POST", "\(Self.decisions)/\(method)", try JSONEncoder().encode(input))
+    }
+
+    // MARK: - Requests
+
+    func send(_ method: String, _ path: String, _ body: Data? = nil) async throws -> Data {
+        var request = URLRequest(url: profile.serverURL.appending(path: "api/v1/\(path)"))
+        request.httpMethod = method
+        request.httpBody = body
+        request.httpShouldHandleCookies = false
+        request.timeoutInterval = 15
+        if body != nil { request.setValue("application/json", forHTTPHeaderField: "content-type") }
+        if profile.mode == .connect {
+            let cookie = try await signIn()
+            request.setValue("\(cookie.name)=\(cookie.value)", forHTTPHeaderField: "cookie")
+        }
+        let (data, response) = try await client.session.data(for: request)
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            if status == 401 { cookie = nil }
+            throw Failure.status(status)
+        }
+        return data
+    }
+
+    private func signIn() async throws -> ConnectClient.SessionCookie {
+        if let cookie, cookie.expiresAt.timeIntervalSinceNow > Self.renewalLead { return cookie }
+        guard let credential else { throw Failure.needsApp }
+        do {
+            let cookie = try await client.desktopSession(
+                server: profile.serverURL, credential: credential)
+            self.cookie = cookie
+            return cookie
+        } catch ConnectClient.Failure.unauthorized {
+            throw Failure.needsApp
+        }
+    }
+}

@@ -70,7 +70,7 @@ struct MainWindow: View {
     }
 
     private func follow(_ url: URL) {
-        switch AppModel.link(url) {
+        switch AppModel.link(url, on: model.activeProfileID) {
         case .pair(let pairing):
             model.offeredPairing = pairing
             model.isShowingServers = true
@@ -80,6 +80,8 @@ struct MainWindow: View {
             #else
                 break
             #endif
+        case .visit(let visit):
+            model.requestedVisit = visit
         case .thread(let path):
             guard let id = model.activeProfileID,
                 let thread = ThreadReference(profileID: id, path: path)
