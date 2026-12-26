@@ -94,6 +94,9 @@ struct SettingsMenu: View {
             }
             Section {
                 AppearanceMenuItems()
+                #if os(iOS)
+                    LiveActivityToggle()
+                #endif
                 ReloadButton(shell: shell)
             }
         }

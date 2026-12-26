@@ -319,6 +319,24 @@ pairing's credential in the keychain under the same group. `ServerLink` signs in
 them and asks bb-decisions for the queue. In the Simulator that works as it is. A
 package for a device needs an identifier of its own for each target, and the group.
 
+### The Live Activity
+
+On the Lock Screen and in the Dynamic Island, all coordinators are one flock of lines,
+and in it is the card of the one that asks. Its button answers right there; for five
+seconds nothing is sent and Undo takes it back, then the next one comes. What takes more
+than a tap opens the app. The watch's Smart Stack and CarPlay show the card alone.
+
+The app starts it when it opens and something is going on, renews it each time it opens,
+as iOS ends one after eight hours, and ends it when it's switched off in the gear's menu
+or the server is gone. While the app is in front it passes on what it reads; after 15
+minutes without news the activity says when it last heard something.
+
+What it shows is a `FlockState`, `Sources/Shared/FlockAttributes.swift`: at most 4 KB, as
+that's all Apple passes on. It holds only facts; words, colours and choices come from
+`Sources/Attention`. `Widgets/FlockActivityViews.swift` draws it. iOS keeps these views
+as an archive and draws nothing at all if it doesn't like one part, so look at them in
+the Simulator too, not only at the pictures the tests take.
+
 ## Links
 
 | Link                             | Opens                                                           |
@@ -326,7 +344,7 @@ package for a device needs an identifier of its own for each target, and the gro
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
 | `bbvision://overview`            | the tray of coordinators, on Apple Vision Pro                   |
-| `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front  |
+| `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
 | `bbvision://coordinators`        | the coordinators                                                |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
 

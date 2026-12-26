@@ -10,6 +10,7 @@ struct HandheldScenes: Scene {
         // forward instead of making another.
         WindowGroup("bb", id: WindowID.main, for: MainWindowKey.self) { _ in
             MainWindow()
+                .modifier(KeepsFlock())
                 #if DEBUG
                     .modifier(Rehearsed(isMain: true))
                 #endif
