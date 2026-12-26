@@ -1,0 +1,183 @@
+import ImageIO
+import QuickLook
+import SwiftUI
+
+/// What's known of a thread's pictures, for as long as the app has the thread.
+@MainActor
+@Observable
+final class PictureFates {
+    enum Fate: Equatable {
+        /// Its file here, and how wide it is for its height.
+        case there(URL, shape: Double)
+        case gone
+        /// It may come another time.
+        case unreachable
+    }
+
+    private var fates: [String: Fate] = [:]
+
+    subscript(source: String) -> Fate? {
+        get { fates[source] }
+        set { fates[source] = newValue }
+    }
+}
+
+extension Conversation {
+    fileprivate func fate(of source: String) async -> PictureFates.Fate {
+        do {
+            let file = try await fetchFile(source)
+            guard let shape = await PictureReader.shape(of: file) else { return .gone }
+            return .there(file, shape: shape)
+        } catch let failure as ThreadBoard.RequestFailure where (400..<500).contains(failure.status) {
+            return .gone
+        } catch {
+            return .unreachable
+        }
+    }
+}
+
+/// Pictures side by side, all of one height, that open large. Those whose file is
+/// gone are left out.
+struct PictureStrip: View {
+    struct Picture: Equatable, Identifiable, Sendable {
+        /// An address, or a path on the server.
+        let source: String
+        var label = ""
+        let id: String
+    }
+
+    @Environment(Conversation.self) private var conversation
+    let pictures: [Picture]
+    var alignment = HorizontalAlignment.leading
+    @State private var place = Nearness.far
+    @State private var shown: URL?
+
+    #if os(visionOS)
+        private static let height = 280.0
+    #else
+        private static let height = 220.0
+    #endif
+    /// How many are loaded at a time.
+    private static let few = 4
+
+    private var left: [Picture] { pictures.filter { conversation.pictures[$0.source] != .gone } }
+
+    private var files: [URL] {
+        left.compactMap {
+            if case .there(let file, _) = conversation.pictures[$0.source] { file } else { nil }
+        }
+    }
+
+    var body: some View {
+        if !left.isEmpty {
+            NearGate(height: Self.height, place: $place) {
+                GalleryStrip(items: left, alignment: alignment) { picture in
+                    PictureCard(
+                        picture: picture, fate: conversation.pictures[picture.source],
+                        height: Self.height
+                    ) { shown = $0 }
+                }
+            }
+            .task(id: place == .far ? [] : pictures) {
+                if place != .far { await load() }
+            }
+            .quickLookPreview($shown, in: files)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(left.count == 1 ? "1 picture" : "\(left.count) pictures")
+            .accessibilityIdentifier("pictures")
+        }
+    }
+
+    private func load() async {
+        let known = conversation.pictures
+        let wanted = pictures.map(\.source).filter { known[$0] == nil || known[$0] == .unreachable }
+        await withTaskGroup(of: (String, PictureFates.Fate).self) { group in
+            var next = wanted.makeIterator()
+            func add() {
+                guard let source = next.next() else { return }
+                group.addTask { (source, await conversation.fate(of: source)) }
+            }
+            for _ in 0..<Self.few { add() }
+            for await (source, fate) in group where !Task.isCancelled {
+                known[source] = fate
+                if left.isEmpty, place == .above { conversation.willShrinkAbove() }
+                add()
+            }
+        }
+    }
+}
+
+private struct PictureCard: View {
+    @Environment(\.threadColumn) private var column
+    @Environment(\.displayScale) private var displayScale
+    let picture: PictureStrip.Picture
+    let fate: PictureFates.Fate?
+    let height: Double
+    let open: (URL) -> Void
+    @State private var image: UIImage?
+
+    /// Of one that isn't known yet.
+    private static let usual = 4.0 / 3
+
+    var body: some View {
+        Button { if let file { open(file) } } label: {
+            Rectangle().fill(.fill.quaternary)
+                .overlay {
+                    if let image {
+                        Image(uiImage: image).resizable().scaledToFill()
+                    } else if fate == .unreachable {
+                        Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: width, height: height)
+                .clipShape(GalleryCard.shape)
+                .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
+                .contentShape(GalleryCard.shape)
+                .lightsUp(in: GalleryCard.shape)
+        }
+        .buttonStyle(.plain)
+        .disabled(file == nil)
+        .task(id: file) {
+            guard let file else { return }
+            image = await PictureReader.image(in: file, fitting: max(width, height) * displayScale)
+        }
+        .accessibilityLabel(picture.label.isEmpty ? "Picture" : picture.label)
+        .accessibilityIdentifier("picture")
+    }
+
+    private var file: URL? { if case .there(let file, _) = fate { file } else { nil } }
+
+    /// As its own proportions have it, but still to be recognised and tapped.
+    private var width: Double {
+        let shape = if case .there(_, let shape) = fate { shape } else { Self.usual }
+        return min(max(height * shape, 96), max(column.width, 96))
+    }
+}
+
+private enum PictureReader {
+    /// Its width by its height, the way it's held.
+    @concurrent
+    static func shape(of file: URL) async -> Double? {
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Double,
+            let height = properties[kCGImagePropertyPixelHeight] as? Double, width > 0, height > 0
+        else { return nil }
+        let isTurned = (properties[kCGImagePropertyOrientation] as? Int ?? 1) > 4
+        return isTurned ? height / width : width / height
+    }
+
+    /// No larger than it shows, whatever the size of the file.
+    @concurrent
+    static func image(in file: URL, fitting side: Double) async -> UIImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: side,
+        ]
+        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
+            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { return nil }
+        return UIImage(cgImage: image)
+    }
+}

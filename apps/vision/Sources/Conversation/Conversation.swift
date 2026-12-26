@@ -67,7 +67,10 @@ final class Conversation {
         let text: String
     }
 
+    /// What's known of the pictures in it.
+    let pictures = PictureFates()
     @ObservationIgnored let session: ServerSession
+    @ObservationIgnored private var fetches: [String: Task<Bool, Never>] = [:]
     /// Up to when the person has read the thread, as the list of threads has it.
     /// The page marks a thread read as soon as it opens, so that's asked first.
     @ObservationIgnored var readBefore: () -> Date? = { nil }
@@ -208,15 +211,12 @@ final class Conversation {
             .init(
                 id: thread.id, status: thread.status, displayStatus: thread.runtime.displayStatus,
                 hasPendingInteraction: pending.asks?.isEmpty == false, updatedAt: thread.updatedAt,
-                statusChangedAt: thread.statusChangedAt, lastReadAt: readAt, latestAttentionAt: thread.latestAttentionAt,
-                activeTurnDisplay: provider.map { $0.activeTurnDisplay ?? "rows" }))
+                statusChangedAt: thread.statusChangedAt, lastReadAt: readAt, latestAttentionAt: thread.latestAttentionAt))
     }
 
     private struct Provider: Decodable {
         struct Capabilities: Decodable { let supportsFork: Bool? }
         let id: String
-        /// Whether its running turns show as single steps or as one.
-        let activeTurnDisplay: String?
         let capabilities: Capabilities?
     }
 
@@ -309,16 +309,45 @@ final class Conversation {
 
     private func load(_ request: TimelineEngine.Request, _ engine: TimelineEngine) {
         Task {
-            let path = "threads/\(threadID)/timeline/turn-summary-details"
-            do {
-                try await engine.addDetail(request.rowId, text(path, request.query))
-            } catch {
-                try? await engine.failDetail(request.rowId)
-            }
+            await fetch(request, engine)
             if awaited.remove(request.rowId) != nil { isOpening = true }
             await render()
         }
     }
+
+    @discardableResult
+    private func fetch(_ request: TimelineEngine.Request, _ engine: TimelineEngine) async -> Bool {
+        do {
+            let path = "threads/\(threadID)/timeline/turn-summary-details"
+            try await engine.addDetail(request.rowId, text(path, request.query))
+            return true
+        } catch {
+            try? await engine.failDetail(request.rowId)
+            return false
+        }
+    }
+
+    /// What a call is about. Only the end of a long output, unless it's to be the
+    /// whole.
+    func content(of call: AgentCall, isWhole: Bool = false) async -> CallContent? {
+        guard let engine, let content = try? await engine.call(call.id, isWhole: isWhole) else {
+            return nil
+        }
+        for request in content.requests {
+            fetches[request.rowId] = Task {
+                defer { fetches[request.rowId] = nil }
+                return await fetch(request, engine)
+            }
+        }
+        // Another view may have asked for the same already.
+        let awaited = Set(content.requests.map(\.rowId)).union([call.id]).compactMap { fetches[$0] }
+        var hasMore = false
+        for fetch in awaited where await fetch.value { hasMore = true }
+        return hasMore ? try? await engine.call(call.id, isWhole: isWhole) : content
+    }
+
+    /// Something above what the person looks at went away.
+    func willShrinkAbove() { growth = .atStart }
 
     // MARK: - What the person does
 

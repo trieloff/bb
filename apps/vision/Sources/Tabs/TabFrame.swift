@@ -29,6 +29,9 @@ struct TabFrame<Items: View, Front: View>: View {
                     ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
                     ToolbarItem(placement: .topBarTrailing) { NewThreadButton() }
                 }
+                #if os(iOS)
+                    .background { TabsCurtain(isClosed: !places.showsList) }
+                #endif
             }
         } else {
             columns

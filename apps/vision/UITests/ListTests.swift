@@ -8,7 +8,7 @@ extension SmokeTests {
     func testListsWhatIsPinnedUnreadAndBusy() throws {
         try begin(at: "Active", inACrowd: true)
         expect(thread("Weekly numbers"), "The pinned threads aren't on top")
-        XCTAssertTrue(says("08:00", "Weekly numbers"), "It doesn't say when it's due")
+        XCTAssertTrue(says("8:00", "Weekly numbers"), "It doesn't say when it's due")
         let news = listed("Fix the login redirect")
         XCTAssertTrue(
             says("Done. It was the old cookie name", "Fix the login redirect"),

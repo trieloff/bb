@@ -8,9 +8,7 @@ import UIKit
 final class ComposerHost: UIView {
     /// Whether the app draws the thread itself, its message box included, and the
     /// page is only for what lies over that.
-    var isBehind = false {
-        didSet { if isBehind != oldValue { setNeedsUpdateProperties() } }
-    }
+    var isBehind = false
     private var shell: WebShell?
     private var box: UIView?
     private var suggestions: UIView?
@@ -77,7 +75,7 @@ final class ComposerHost: UIView {
             page.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
             pageBottom,
         ])
-        addBox(for: shell, over: page)
+        if !isBehind { addBox(for: shell, over: page) }
         setNeedsUpdateProperties()
     }
 
@@ -156,7 +154,7 @@ final class ComposerHost: UIView {
 
     private func placeSuggestions() {
         guard let shell, let suggestions, let suggestionsPlace else { return }
-        let content = shell.phase == .ready && !isBehind ? shell.composer.suggestions : nil
+        let content = shell.phase == .ready ? shell.composer.suggestions : nil
         suggestions.isHidden = content == nil
         guard let content else { return }
         suggestionsPlace.height.constant = shell.composer.suggestionsHeight
@@ -172,9 +170,9 @@ final class ComposerHost: UIView {
         super.updateProperties()
         // Once the page is elsewhere, nothing here can be tied to it.
         guard let shell, shell.webView.superview === self, let box, let place else { return }
-        makeRoomForKeyboard(!isBehind && shell.composer.isEditing)
+        makeRoomForKeyboard(shell.composer.isEditing)
         placeSuggestions()
-        guard !isBehind, let state = shell.composer.state, shell.phase == .ready else {
+        guard let state = shell.composer.state, shell.phase == .ready else {
             box.isHidden = true
             return
         }

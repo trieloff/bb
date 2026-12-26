@@ -64,10 +64,17 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On an iPad it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
-  works. Steps such as commands, edits and searches fold and open as in the web
-  app, in the same words. Pictures and files open in the system's viewer, links to
-  files beside the thread. Earlier messages load as you scroll up, and a
-  link to a message (`#msg=42`) leads right to it. What you send shows at once.
+  works. Links to files open beside the thread. Earlier messages load as you scroll
+  up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
+  once.
+- **What an agent did** between two things it said is a strip of little terminals
+  that goes from edge to edge: commands with the end of their output in its colours,
+  edits, searches and the other tools, all of one size. One that runs shows its
+  output and its time as it goes, one that failed its exit code. Touch one to read,
+  select and copy all of it, with what the agent thought before.
+- **Pictures** an agent looked at, made or shows, and those you sent, are strips of
+  their own, in their own proportions. They open in the system's viewer, where a
+  swipe goes to the next. One whose file is gone is left out.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time. A coordinator's status line is below it; in other threads
   the model on your device, if there is one, picks the sentence that matters most
@@ -116,7 +123,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   above it, or delete it. Swiping sends or deletes, and dragging changes the order.
   While you write on an iPhone, theirs is the only pill.
 - **The running step** is at the end of the conversation: what the agent is at,
-  for how long, how far its to-do list is, and a button to stop it.
+  for how long, and how far its to-do list is. The message box has the button that
+  stops it.
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
   pictures in it, its machine, model, memory and notifications. Merging asks
@@ -454,8 +462,15 @@ them. `packages/vision-timeline` bundles bb's own code for it (`@bb/thread-view`
 and `@bb/client-core`) into `timeline.js`, which XcodeGen builds into the app and
 `Sources/Conversation/TimelineEngine.swift` runs in JavaScriptCore. It takes the
 server's answers and live changes, and says which entries changed and how they
-read. `TimelineRow.swift` has the same types as the package's `src/display.ts`.
-Change both together.
+read. `TimelineRow.swift` and `AgentRun.swift` have the same types as the package's
+`src/display.ts`. Change them together.
+
+Everything between two texts of the agent is one run (`src/runs.ts`). The update has
+only what the terminals' title lines say. `RunRow.swift` asks for the rest of a call
+with `call` once the person comes near it, and for what the server left out of a
+long output then, too. `GalleryStrip.swift` is the strip for anything that goes
+from edge to edge. Its height never depends on what's in it, so nothing in a thread
+moves when something arrives.
 
 The page stays, as it does the work behind the app's message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says

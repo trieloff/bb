@@ -132,6 +132,22 @@
         private static var way: Double { FloatingRoom.sidebar + 2 * FloatingRoom.margin + 20 }
     }
 
+    /// Keeps VoiceOver out of the tabs while they're out of sight. The system's own
+    /// views aren't told by SwiftUI.
+    struct TabsCurtain: UIViewControllerRepresentable {
+        let isClosed: Bool
+
+        func makeUIViewController(context: Context) -> UIViewController {
+            let controller = UIViewController()
+            controller.view.isUserInteractionEnabled = false
+            return controller
+        }
+
+        func updateUIViewController(_ controller: UIViewController, context: Context) {
+            Task { controller.tabBarController?.view.accessibilityElementsHidden = isClosed }
+        }
+    }
+
     /// What the bar in the middle has besides the thread's own.
     private struct FloatingControls: ViewModifier {
         @Environment(AppPlaces.self) private var places

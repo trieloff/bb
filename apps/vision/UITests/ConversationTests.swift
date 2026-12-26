@@ -17,24 +17,76 @@ extension SmokeTests {
         element.rest()
     }
 
+    private func call(_ title: String) -> XCUIElement {
+        conversation.buttons.matching(
+            NSPredicate(format: "identifier == 'call' AND label CONTAINS %@", title)
+        ).firstMatch
+    }
+
+    /// The text of the call that's open large.
+    private var output: String {
+        app.textViews["large-call"].firstMatch.value as? String ?? ""
+    }
+
     func testOpensWhatTheAgentDid() throws {
-        try open(.toggle)
-        let step = conversation.buttons.matching(
-            NSPredicate(format: "label CONTAINS %@", "rg -n 'theme' src")
+        try begin(in: .toggle, waitingWith: Pending(rows: ["steps", "news"]))
+        let search = call("#333")
+        expect(search, "What the agent did isn't there")
+        reveal(search)
+        let run = conversation.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'run' AND label == '6 steps'")
         ).firstMatch
-        expect(step, "The conversation has no command")
-        let output = conversation.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS %@", "applyPalette(readTheme())")
+        XCTAssertTrue(run.exists, "They aren't in one strip")
+
+        // The next ones are beside it.
+        let failed = call("pnpm test")
+        for _ in 0..<4 where !(failed.exists && failed.frame.maxX < app.frame.maxX) {
+            run.swipeLeft(velocity: .slow)
+            run.rest()
+        }
+        expect(failed, "They don't scroll", within: 5)
+        failed.rest()
+        XCTAssertEqual(failed.value as? String, "Failed, Exit 1")
+        failed.tap()
+        XCTAssertTrue(until { output.contains("71 passed") }, "It doesn't open: \(output)")
+        XCTAssertTrue(output.contains("$ cd /demo && pnpm test"), output)
+        XCTAssertFalse(output.contains("\u{1B}"), "It has the codes for the colours")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.textViews["large-call"].goes(), "It doesn't close")
+        XCTAssertTrue(failed.isHittable, "The strip went elsewhere")
+    }
+
+    func testShowsHowACommandGoes() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["running"]))
+        let build = call("pnpm build")
+        expect(build, "The command isn't there")
+        XCTAssertEqual(build.value as? String, "Running")
+        try change(.toggle, to: Pending(rows: ["broken"]))
+        XCTAssertTrue(
+            until(within: 10) { build.value as? String == "Failed, Exit 2" }, "Nothing says that it failed")
+    }
+
+    func testShowsPicturesSideBySide() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["pictures", "compared", "gone"]))
+        let strips = conversation.descendants(matching: .any).matching(identifier: "pictures")
+        // One of the five is gone, and so is the only one of the last strip.
+        let labels = { ["4 pictures", "2 pictures"].map { strips[$0].exists } }
+        XCTAssertTrue(
+            until(within: 20) { labels() == [true, true] && strips.count == 2 }, "\(labels()) of \(strips.count)")
+        let light = conversation.buttons.matching(
+            NSPredicate(format: "identifier == 'picture' AND label == 'Light'")
         ).firstMatch
-        XCTAssertFalse(output.exists)
-        reveal(step)
-        let place = step.frame.minY
-        step.tap()
-        expect(output, "The command doesn't open", within: 5)
-        step.rest()
-        XCTAssertEqual(step.frame.minY, place, accuracy: 2, "It moved away when it opened")
-        step.tap()
-        XCTAssertTrue(output.goes(), "The command doesn't close")
+        reach(light, in: conversation, down: false)
+        XCTAssertTrue(until { light.isEnabled }, "It doesn't load")
+        light.rest()
+        light.tap()
+        let done = app.buttons.matching(
+            NSPredicate(format: "identifier BEGINSWITH 'QLOverlayDone' OR label == 'Done'")
+        ).firstMatch
+        expect(done, "It doesn't open large", within: 10)
+        done.rest()
+        done.tap()
+        XCTAssertTrue(done.goes(), "It stays large")
     }
 
     func testOffersWhatToDoWithAMessage() throws {

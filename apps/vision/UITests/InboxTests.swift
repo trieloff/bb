@@ -32,7 +32,9 @@ extension SmokeTests {
         let inPile = any("pile-\(name)")
         // While one writes, the keyboard has the room of the pile.
         #if os(iOS)
-            if !hasPanel, app.keyboards.firstMatch.exists {
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                showList()
+            } else if app.keyboards.firstMatch.exists {
                 let top = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
                 top.press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(
                     withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
@@ -211,6 +213,7 @@ extension SmokeTests {
         XCTAssertTrue(until { ends.count == 2 }, "It's still there")
 
         let line = app.buttons["put-off"].firstMatch
+        showList()
         #if os(visionOS)
             // It's below the pile, where the list leaves it out until it's in view.
             any("pile").swipeUp()

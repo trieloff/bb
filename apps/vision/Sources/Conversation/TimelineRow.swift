@@ -8,6 +8,7 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
     /// Several from other threads, one after the other.
     case mail(Mail)
     case activity(Activity)
+    case run(AgentRun)
     /// Where the person left off, and when.
     case divider(id: String, since: Date)
 
@@ -18,6 +19,7 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
         case .notice(let row): row.id
         case .mail(let row): row.id
         case .activity(let row): row.id
+        case .run(let row): row.id
         case .divider(let id, _): id
         }
     }
@@ -25,7 +27,7 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
 
 extension TimelineRow: Decodable {
     private enum Key: CodingKey { case kind, id, startedAt }
-    private enum Kind: String, Decodable { case user, answer, notice, mail, activity, divider }
+    private enum Kind: String, Decodable { case user, answer, notice, mail, activity, run, divider }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -36,6 +38,7 @@ extension TimelineRow: Decodable {
             case .notice: .notice(try Notice(from: decoder))
             case .mail: .mail(try Mail(from: decoder))
             case .activity: .activity(try Activity(from: decoder))
+            case .run: .run(try AgentRun(from: decoder))
             case .divider:
                 .divider(
                     id: try values.decode(String.self, forKey: .id),
@@ -214,7 +217,8 @@ extension TimelineTitle.Segment {
     }
 }
 
-/// What an agent did: a command, a change, a search, or several of them.
+/// What an agent did besides its calls, such as handing work to another, or a whole
+/// turn that's folded.
 struct Activity: Decodable, Equatable, Sendable {
     struct Tint: Decodable, Equatable, Sendable { let light, dark: String }
     enum Load: String, Decodable, Sendable { case loading, failed, more, loadingMore }
@@ -235,13 +239,6 @@ struct Activity: Decodable, Equatable, Sendable {
 }
 
 enum ActivityBody: Equatable, Sendable {
-    struct Command: Decodable, Equatable, Sendable {
-        let command: String
-        let source: String?
-        let output: String
-        let exitCode: Int?
-        let note: String?
-    }
     struct Tool: Decodable, Equatable, Sendable {
         struct Argument: Decodable, Hashable, Sendable { let name, value: String }
         let detail: String?
@@ -250,11 +247,6 @@ enum ActivityBody: Equatable, Sendable {
         let output: String
         let note: String?
     }
-    struct Diff: Decodable, Equatable, Sendable {
-        let path, diff: String
-        let stderr: String?
-    }
-    struct Picture: Decodable, Equatable, Sendable { let path, error: String? }
     struct Steps: Decodable, Equatable, Sendable {
         struct Step: Decodable, Hashable, Sendable {
             enum Status: String, Decodable, Sendable { case pending, active, completed, failed }
@@ -286,10 +278,7 @@ enum ActivityBody: Equatable, Sendable {
         let error: String?
     }
 
-    case command(Command)
     case tool(Tool)
-    case diff(Diff)
-    case picture(Picture)
     case steps(Steps)
     case answers(Answers)
     case agents(Agents)
@@ -300,17 +289,14 @@ enum ActivityBody: Equatable, Sendable {
 extension ActivityBody: Decodable {
     private enum Key: CodingKey { case kind, text, isQuiet }
     private enum Kind: String, Decodable {
-        case command, tool, diff, image, steps, answers, agents, code, markdown
+        case tool, steps, answers, agents, code, markdown
     }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
         self =
             switch try values.decode(Kind.self, forKey: .kind) {
-            case .command: .command(try Command(from: decoder))
             case .tool: .tool(try Tool(from: decoder))
-            case .diff: .diff(try Diff(from: decoder))
-            case .image: .picture(try Picture(from: decoder))
             case .steps: .steps(try Steps(from: decoder))
             case .answers: .answers(try Answers(from: decoder))
             case .agents: .agents(try Agents(from: decoder))

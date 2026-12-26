@@ -13,9 +13,20 @@ import {
   workRowGlyph,
   workRowPresentation,
 } from "@bb/thread-view";
-import type { DisplayBody, DisplayNote, DisplayTitle } from "./display.js";
+import type {
+  DisplayBody,
+  DisplayCallBody,
+  DisplayNote,
+  DisplaySteps,
+  DisplayTitle,
+  DisplayTool,
+} from "./display.js";
+import { type CallRow, wholeCommand } from "./runs.js";
 
-type ActivityViewRow = Exclude<ThreadTimelineViewRow, { kind: "conversation" }>;
+export type ActivityViewRow = Exclude<
+  ThreadTimelineViewRow,
+  { kind: "conversation" }
+>;
 type WorkflowRow = Extract<TimelineViewWorkRow, { workKind: "workflow" }>;
 
 function displayNote(decoration: TimelineTitleDecoration): DisplayNote | null {
@@ -132,8 +143,7 @@ export function displayTint(
   return row.kind === "work" ? (workRowPresentation(row)?.tint ?? null) : null;
 }
 
-export function isQuiet(row: ActivityViewRow, isActiveGroup: boolean): boolean {
-  if (isActiveGroup) return false;
+export function isQuiet(row: ActivityViewRow): boolean {
   switch (row.kind) {
     case "system":
       return (
@@ -222,48 +232,70 @@ function workflowBodies(row: WorkflowRow): DisplayBody[] {
   ];
 }
 
-function workBodies(
-  row: TimelineViewWorkRow,
+function steps(
+  row: Extract<CallRow, { workKind: "plan-steps" }>,
+): DisplaySteps {
+  return {
+    kind: "steps",
+    detail: row.presentation?.detail ?? null,
+    explanation: row.explanation,
+    steps: row.steps.map(({ step, status }) => ({
+      text: step,
+      status: status ?? "pending",
+    })),
+  };
+}
+
+function argumentsOf(args: Record<string, unknown>): DisplayTool["arguments"] {
+  return Object.entries(args).map(([name, value]) => ({
+    name,
+    value: argumentText(value),
+  }));
+}
+
+export function callBody(
+  row: CallRow,
   outputState: OutputState,
-): DisplayBody[] {
-  const detail = workRowPresentation(row)?.detail ?? null;
+): DisplayCallBody | null {
   switch (row.workKind) {
     case "command":
-      return [
-        {
-          kind: "command",
-          command: row.command,
-          source: row.source,
-          output: row.output,
-          exitCode: row.exitCode,
-          note: outputNote(row.outputPreview, outputState),
-        },
-      ];
+      return {
+        kind: "command",
+        command: wholeCommand(row.command),
+        output: row.output,
+        note: outputNote(row.outputPreview, outputState),
+      };
     case "tool":
-      return [
-        {
-          kind: "tool",
-          detail,
-          name: row.toolName,
-          arguments: Object.entries(row.toolArgs ?? {}).map(
-            ([name, value]) => ({
-              name,
-              value: argumentText(value),
-            }),
-          ),
-          output: row.output,
-          note: outputNote(row.outputPreview, outputState),
-        },
-      ];
+      return {
+        kind: "tool",
+        detail: row.presentation?.detail ?? null,
+        name: row.toolName,
+        arguments: argumentsOf(row.toolArgs ?? {}),
+        output: row.output,
+        note: outputNote(row.outputPreview, outputState),
+      };
     case "file-change":
-      return [
-        {
-          kind: "diff",
-          path: row.change.movePath ?? row.change.path,
-          diff: row.change.diff ?? "",
-          stderr: row.stderr,
-        },
-      ];
+      return {
+        kind: "diff",
+        diff: row.change.diff ?? "",
+        stderr: row.stderr,
+      };
+    case "plan-steps":
+      return steps(row);
+    case "extension":
+      return { kind: "text", text: row.presentation.detail ?? "" };
+    case "file-read":
+    case "image-generation":
+    case "image-view":
+    case "search":
+    case "web-fetch":
+    case "web-search":
+      return null;
+  }
+}
+
+function workBodies(row: TimelineViewWorkRow): DisplayBody[] {
+  switch (row.workKind) {
     case "delegation":
       return [
         ...(row.toolArgs === undefined
@@ -273,9 +305,7 @@ function workBodies(
                 kind: "tool" as const,
                 detail: null,
                 name: row.toolName,
-                arguments: Object.entries(row.toolArgs).map(
-                  ([name, value]) => ({ name, value: argumentText(value) }),
-                ),
+                arguments: argumentsOf(row.toolArgs),
                 output: "",
                 note: null,
               },
@@ -306,41 +336,17 @@ function workBodies(
           }),
         },
       ];
-    case "plan-steps":
-      return [
-        {
-          kind: "steps",
-          detail,
-          explanation: row.explanation,
-          steps: row.steps.map(({ step, status }) => ({
-            text: step,
-            status: status ?? "pending",
-          })),
-        },
-      ];
-    case "image-generation":
-      return [{ kind: "image", path: row.path, error: row.error }];
-    case "image-view":
-      return [{ kind: "image", path: row.path, error: null }];
     case "workflow":
       return workflowBodies(row);
     case "form":
-    case "extension":
-      return markdown(detail);
-    case "approval":
-    case "web-search":
-    case "web-fetch":
-    case "file-read":
-    case "search":
+      return markdown(workRowPresentation(row)?.detail);
+    default:
       return [];
   }
 }
 
-export function displayBodies(
-  row: ActivityViewRow,
-  outputState: OutputState,
-): DisplayBody[] {
-  if (row.kind === "work") return workBodies(row, outputState);
+export function displayBodies(row: ActivityViewRow): DisplayBody[] {
+  if (row.kind === "work") return workBodies(row);
   if (row.kind !== "system" || row.detail === null) return [];
   if (row.detail.trim() === "") return [];
   return row.systemKind === "operation" && row.operationKind === "reasoning"

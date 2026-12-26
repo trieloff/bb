@@ -43,7 +43,26 @@ enum ThreadPrompt: Equatable {
     }
 }
 
-/// The questions, failures and undo that go with the actions.
+/// Says why an action failed. A window has it once: the lists of its other tabs are
+/// there too, and of several alerts for the same thing none may show.
+struct ActionFailureAlert: ViewModifier {
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        @Bindable var board = model.board
+        content.alert(
+            "That didn't work", isPresented: isPresent($board.actionFailure),
+            presenting: board.actionFailure,
+            actions: { _ in Button("OK") {} }, message: { Text($0) }
+        )
+    }
+}
+
+private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
+    Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
+}
+
+/// The questions that go with the actions.
 struct ThreadActionPrompts: ViewModifier {
     @Environment(AppModel.self) private var model
     @Binding var prompt: ThreadPrompt?
@@ -52,25 +71,15 @@ struct ThreadActionPrompts: ViewModifier {
     @State private var title = ""
 
     func body(content: Content) -> some View {
-        @Bindable var board = model.board
         content
             .alert(
                 prompt?.title ?? "", isPresented: isPresent($prompt), presenting: prompt,
                 actions: { buttons($0) },
                 message: { if !$0.message.isEmpty { Text($0.message) } }
             )
-            .alert(
-                "That didn't work", isPresented: isPresent($board.actionFailure),
-                presenting: board.actionFailure,
-                actions: { _ in Button("OK") {} }, message: { Text($0) }
-            )
             .onChange(of: prompt) { _, prompt in
                 if case .rename(let thread) = prompt { title = thread.title }
             }
-    }
-
-    private func isPresent<Value>(_ value: Binding<Value?>) -> Binding<Bool> {
-        Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
     }
 
     @ViewBuilder

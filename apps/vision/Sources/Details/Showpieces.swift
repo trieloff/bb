@@ -33,7 +33,7 @@ extension MessageText {
         blocks.flatMap { block -> [(title: String, symbol: String)] in
             switch block {
             case .page(let page): [(page.name, "macwindow")]
-            case .picture(_, let alt): [(alt.isEmpty ? "Picture" : alt, "photo")]
+            case .pictures(let pictures): pictures.map { ($0.alt.isEmpty ? "Picture" : $0.alt, "photo") }
             case .quote(let blocks): showpieces(in: blocks)
             case .list(let items): items.flatMap { showpieces(in: $0.blocks) }
             default: []

@@ -71,7 +71,12 @@ struct PartsControl: UIViewRepresentable {
             if let count = segment.count { words.append(NSAttributedString(string: "\u{2009} \(count)")) }
             words.addAttribute(.font, value: font, range: NSRange(location: 0, length: words.length))
             let drawn = UIGraphicsImageRenderer(size: words.size()).image { _ in words.draw(at: .zero) }
-            let image = drawn.withRenderingMode(.alwaysTemplate)
+            #if os(visionOS)
+                // On glass the system's own shade can hardly be read.
+                let image = drawn.withTintColor(.white, renderingMode: .alwaysOriginal)
+            #else
+                let image = drawn.withRenderingMode(.alwaysTemplate)
+            #endif
             image.accessibilityLabel = segment.part.spoken(segment.count)
             return image
         }

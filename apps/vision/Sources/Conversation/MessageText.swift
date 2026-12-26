@@ -9,13 +9,16 @@ struct MessageText: Equatable, Sendable {
         case quote([Block])
         case list([Item])
         case table(Table)
-        case picture(String, alt: String)
+        /// One, or several next to each other.
+        case pictures([Picture])
         /// One to show live.
         case page(AgentPage)
         /// The start of one that isn't all there.
         case unfinishedPage(String)
         case rule
     }
+
+    struct Picture: Equatable, Sendable { let source, alt: String }
 
     struct Item: Equatable, Sendable {
         enum Marker: Equatable, Sendable {
@@ -189,7 +192,7 @@ private struct MessageTextParser {
     }
 
     private func blocks(_ runs: ArraySlice<Run>, depth: Int) -> [Block] {
-        groups(runs, depth: depth).flatMap { group -> [Block] in
+        joined(groups(runs, depth: depth).flatMap { group -> [Block] in
             switch kind(group, depth) {
             case .header(let level): [.heading(level, inline(group))]
             case .codeBlock(AgentPageMarks.page): [.page(.source(code(group)))]
@@ -202,6 +205,17 @@ private struct MessageTextParser {
             case .unorderedList: [.list(items(group, depth: depth + 1, isOrdered: false))]
             case .table(let columns): [.table(table(group, depth: depth + 1, columns))]
             default: paragraph(group)
+            }
+        })
+    }
+
+    /// Has pictures that follow one another stand side by side.
+    private func joined(_ blocks: [Block]) -> [Block] {
+        blocks.reduce(into: []) { blocks, block in
+            if case .pictures(let more) = block, case .pictures(let known) = blocks.last {
+                blocks[blocks.count - 1] = .pictures(known + more)
+            } else {
+                blocks.append(block)
             }
         }
     }
@@ -271,9 +285,12 @@ private struct MessageTextParser {
                     let picture = runs[runs.index(before: part.element.startIndex)].text
                     if let url = picture.runs.first?.imageURL {
                         blocks.append(
-                            .picture(
-                                url.relativeString.removingPercentEncoding ?? url.relativeString,
-                                alt: String(picture.characters)))
+                            .pictures([
+                                .init(
+                                    source: url.relativeString.removingPercentEncoding
+                                        ?? url.relativeString,
+                                    alt: String(picture.characters))
+                            ]))
                     }
                 }
                 let text = inline(part.element)

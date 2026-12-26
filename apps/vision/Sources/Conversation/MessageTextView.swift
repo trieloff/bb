@@ -47,7 +47,7 @@ private struct MessageBlock: View {
         case .quote(let blocks):
             MessageBlocks(blocks: blocks)
                 .foregroundStyle(.secondary)
-                .padding(.leading, 14)
+                .insetColumn(by: 14)
                 .overlay(alignment: .leading) {
                     Capsule().fill(.quaternary).frame(width: 3)
                 }
@@ -55,8 +55,9 @@ private struct MessageBlock: View {
             MessageList(items: items)
         case .table(let table):
             MessageTable(table: table)
-        case .picture(let source, let alt):
-            ConversationPicture(source: source, label: alt)
+        case .pictures(let pictures):
+            PictureStrip(
+                pictures: pictures.enumerated().map { .init(source: $1.source, label: $1.alt, id: "\($0)") })
         case .page(let page):
             AgentPageView(page: page).id(page)
         case .unfinishedPage(let source):
@@ -105,6 +106,7 @@ private struct InlineText: View {
 }
 
 private struct MessageList: View {
+    @Environment(\.threadColumn) private var column
     @ScaledMetric(relativeTo: .body) private var indent = 24.0
     let items: [MessageText.Item]
 
@@ -116,6 +118,7 @@ private struct MessageList: View {
                         .foregroundStyle(.secondary)
                         .frame(minWidth: indent - 6, alignment: .trailing)
                     MessageBlocks(blocks: item.blocks, spacing: 6)
+                        .environment(\.threadColumn, column.inset(by: indent))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .accessibilityElement(children: .combine)

@@ -12,6 +12,7 @@ struct TimelineRowView: View {
         case .answer(let answer): AnswerRow(answer: answer, isLast: isLast)
         case .notice(let notice): NoticeRow(notice: notice)
         case .activity(let activity): ActivityRow(activity: activity)
+        case .run(let run): RunRow(run: run)
         case .mail(let mail): MailRow(mail: mail)
         case .divider(_, let since): NewSince(since: since)
         }
@@ -34,6 +35,7 @@ extension TimelineRow {
 
 /// What the person wrote, in a bubble on their side.
 private struct UserMessageRow: View {
+    @Environment(\.threadColumn) private var column
     let message: UserMessage
 
     var body: some View {
@@ -44,18 +46,19 @@ private struct UserMessageRow: View {
                     MessageTextView(text: message.text)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .environment(\.threadColumn, column.enclosed(by: 80))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
                 .background(.fill.tertiary, in: .rect(cornerRadius: 20))
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                 .contextMenu { UserMessageMenuItems(message: message) }
+                .padding(.leading, 48)
             }
             if let label = message.label {
                 Text(label).font(.caption).foregroundStyle(.secondary)
             }
         }
         .opacity(message.isPending ? 0.6 : 1)
-        .padding(.leading, 48)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("You")
@@ -166,7 +169,7 @@ private struct NoticeRow: View {
                             .foregroundStyle(Shade.link)
                     }
                 }
-                .padding(.leading, 14)
+                .insetColumn(by: 14)
                 .overlay(alignment: .leading) { Capsule().fill(.quaternary).frame(width: 2) }
             }
         }

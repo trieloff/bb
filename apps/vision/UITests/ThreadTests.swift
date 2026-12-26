@@ -65,11 +65,13 @@ extension SmokeTests {
     }
 
     func testStopsTheAgent() throws {
-        try begin(in: .search, waitingWith: Pending(work: ["running", "todos"]))
+        try begin(in: .search, waitingWith: Pending(work: ["running", "todos"], isBusy: true))
         let step = app.descendants(matching: .any)["working"].firstMatch
         expect(step, "Nothing says what the agent is at")
         XCTAssertTrue(step.label.hasPrefix("Running checkout tests"), step.label)
-        app.buttons["stop-run"].firstMatch.tap()
+        let stop = app.buttons["send-message"].firstMatch
+        XCTAssertTrue(until(within: 20) { stop.exists && stop.label.hasPrefix("Stop") }, "The box can't stop it")
+        stop.tap()
         XCTAssertTrue(step.goes(), "It still runs")
         XCTAssertTrue(try heard().contains("\"stop\":"), "It wasn't stopped")
     }
