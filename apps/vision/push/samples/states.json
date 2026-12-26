@@ -1,0 +1,1804 @@
+{
+  "now": 1800000000000,
+  "coordinators": [
+    {
+      "id": "thr_flock_harbor",
+      "hours": [9, 14, 5, 8, 3.5, 3, 4.5, 5, 7, 4.2, 5.5, 8, 7.5, 7.6]
+    },
+    {
+      "id": "thr_flock_lantern",
+      "hours": [
+        0.24, 0.27, 0.49, 0.38, 0.36, 0.29, 0.4, 0.47, 0.6, 1.06, 1.33, 1.02,
+        0.83, 0.47
+      ]
+    },
+    {
+      "id": "thr_flock_orchard",
+      "hours": [1.3, 2.5, 1, 2, 0.8, 1.6, 3.2, 2, 5, 8, 10, 16, 20, 22]
+    },
+    {
+      "id": "thr_flock_cedar",
+      "hours": [
+        3.57, 7.38, 1.36, 3.38, 0.88, 0.52, 0.5, 1.13, 1.4, 2.68, 0.47, 0.37,
+        1.37, 1.21
+      ]
+    },
+    {
+      "id": "thr_flock_fern",
+      "hours": [
+        0.25, 0.39, 0.25, 0.15, 0.24, 0.24, 0.34, 0.24, 0.42, 0.59, 0.25, 0.13,
+        0.11, 0.14
+      ]
+    },
+    {
+      "id": "thr_flock_quill",
+      "hours": [2, null, 3]
+    },
+    {
+      "id": "thr_flock_falcon",
+      "hours": []
+    },
+    {
+      "id": "thr_flock_quartz",
+      "hours": [
+        0.11, 0.11, 0.11, 0.18, 0.29, 0.3, 0.41, 0.17, 0.33, 0.22, 0.12, 0.11,
+        0.14, 0.15
+      ]
+    },
+    {
+      "id": "thr_flock_tide",
+      "hours": [
+        4.44, 4.27, 7.95, 3.39, 1.03, 0.36, 0.76, 2.77, 0.98, 2.28, 0.85, 0.37,
+        0.67, 3.3
+      ]
+    },
+    {
+      "id": "thr_flock_maple",
+      "hours": [
+        0.77, 0.84, 1.92, 5.14, 2.65, 2.77, 0.79, 2.67, 1.6, 7.37, 2.68, 2.92,
+        7.44, 15.69
+      ]
+    },
+    {
+      "id": "thr_flock_comet",
+      "hours": [
+        0.51, 0.45, 0.61, 0.71, 0.36, 0.6, 0.96, 0.75, 1.09, 1.16, 1.19, 0.68,
+        0.52, 0.39
+      ]
+    },
+    {
+      "id": "thr_flock_willow",
+      "hours": [
+        0.23, 0.12, 0.51, 0.3, 0.13, 0.11, 0.27, 0.53, 0.53, 0.27, 1.51, 0.26,
+        0.12, 0.11
+      ]
+    },
+    {
+      "id": "thr_flock_anchor",
+      "hours": [
+        0.18, 0.11, 0.69, 2.32, 2.28, 2.45, 1.01, 0.31, 0.2, 0.54, 1.44, 3.57,
+        4.68, 0.87
+      ]
+    },
+    {
+      "id": "thr_flock_saffron",
+      "hours": [
+        0.29,
+        0.29,
+        null,
+        0.18,
+        0.11,
+        0.2,
+        null,
+        null,
+        null,
+        null,
+        0.2,
+        0.11,
+        0.14,
+        null
+      ]
+    },
+    {
+      "id": "thr_flock_juniper",
+      "hours": [
+        3.08, 1.54, 5.69, 10.82, 2.11, 0.69, 1.07, 5.28, 1.43, 6.42, 11.87,
+        3.93, 2.22, 2.09
+      ]
+    },
+    {
+      "id": "thr_flock_heron",
+      "hours": [
+        51.47, 36.54, 49.35, 89.13, 42.04, 86.16, 89.13, 14.97, 35.82, 11.59,
+        6.27, 2.36, 9.37, 24.5
+      ]
+    },
+    {
+      "id": "thr_flock_birch",
+      "hours": [
+        0.3, 0.22, 0.15, 0.4, 0.64, 0.46, 0.28, 0.23, 0.16, 0.2, 0.43, 0.78,
+        0.6, 0.3
+      ]
+    },
+    {
+      "id": "thr_flock_ember",
+      "hours": [
+        5.01, 9.31, 7.71, 13.54, 7.8, 2.11, 7.67, 3.94, 5.58, 1.46, 1.91, 4.23,
+        5.24, 2.53
+      ]
+    },
+    {
+      "id": "thr_flock_flint",
+      "hours": [
+        2.48, 0.46, 0.23, 0.16, 0.68, 0.28, 0.17, 0.66, 1.21, 0.32, 0.37, 0.8,
+        0.87, 2.4
+      ]
+    },
+    {
+      "id": "thr_flock_grove",
+      "hours": [
+        0.11, 0.12, 0.23, 0.35, 0.2, 0.33, 0.49, 0.29, 0.2, 0.33, 0.13, 0.11,
+        0.18, 0.28
+      ]
+    },
+    {
+      "id": "thr_flock_hazel",
+      "hours": [
+        8.93,
+        14.92,
+        26.62,
+        null,
+        2.93,
+        15.72,
+        24.2,
+        10.14,
+        9.27,
+        5.12,
+        null,
+        null,
+        2.4,
+        12.99
+      ]
+    },
+    {
+      "id": "thr_flock_iris",
+      "hours": [
+        0.28, 0.72, 2.55, 5.88, 9.47, 1.3, 0.5, 0.38, 0.11, 0.13, 0.18, 1.21,
+        0.76, 0.68
+      ]
+    },
+    {
+      "id": "thr_flock_jasper",
+      "hours": [
+        0.25, 0.23, 0.14, 0.18, 0.33, 0.15, 0.2, 0.25, 0.22, 0.38, 0.24, 0.18,
+        0.16, 0.18
+      ]
+    },
+    {
+      "id": "thr_flock_kelp",
+      "hours": [
+        0.67, 0.16, 0.51, 0.15, 0.61, 0.24, 0.22, 0.69, 0.23, 0.68, 0.42, 0.13,
+        0.53, 0.21
+      ]
+    },
+    {
+      "id": "thr_flock_lark",
+      "hours": [
+        0.31, 1.55, 2.85, 2.1, 1.26, 0.98, 2.98, 7.28, 8.71, 1.29, 5.4, 0.88,
+        0.27, 0.48
+      ]
+    },
+    {
+      "id": "thr_flock_moss",
+      "hours": [
+        0.34, 0.32, 0.15, 0.11, 0.23, 0.27, 0.26, 0.24, 0.23, 0.16, 0.33, 0.23,
+        0.42, 0.64
+      ]
+    },
+    {
+      "id": "thr_flock_nettle",
+      "hours": [
+        0.25, 0.15, 0.91, 0.47, 0.43, 0.14, 0.11, 0.11, 0.3, 1.09, 0.37, 1.03,
+        0.51, 0.38
+      ]
+    },
+    {
+      "id": "thr_flock_onyx",
+      "hours": [
+        6.94,
+        null,
+        null,
+        null,
+        null,
+        null,
+        1.62,
+        null,
+        1.06,
+        null,
+        null,
+        null,
+        1.14,
+        0.59
+      ]
+    },
+    {
+      "id": "thr_flock_pebble",
+      "hours": [
+        0.5, 0.7, 0.27, 0.18, 0.27, 0.54, 0.32, 0.49, 0.3, 0.55, 0.71, 0.54,
+        0.4, 0.59
+      ]
+    },
+    {
+      "id": "thr_flock_quince",
+      "hours": [
+        3.23, 0.74, 0.33, 1.92, 5.07, 3.34, 0.66, 2.09, 0.64, 0.69, 0.29, 0.42,
+        2.23, 1.93
+      ]
+    },
+    {
+      "id": "thr_flock_reed",
+      "hours": [
+        7.04, 4.47, 4.18, 3.28, 3.48, 1.45, 0.71, 4.1, 3.21, 7.72, 2.89, 3.83,
+        2.92, 4.41
+      ]
+    },
+    {
+      "id": "thr_flock_sage",
+      "hours": [
+        0.44, 0.19, 0.37, 0.28, 0.35, 0.51, 0.43, 0.2, 0.11, 0.12, 0.12, 0.2,
+        0.13, 0.11
+      ]
+    },
+    {
+      "id": "thr_flock_thistle",
+      "hours": [
+        6.85, 16.1, 3.77, 1.64, 0.83, 0.77, 0.7, 3.32, 1.03, 4.95, 1.82, 1.65,
+        0.46, 1.2
+      ]
+    },
+    {
+      "id": "thr_flock_umber",
+      "hours": [
+        0.74, 0.37, 1.43, 1.32, 3.6, 0.98, 1.45, 0.67, 0.96, 0.36, 0.3, 0.37,
+        1.53, 1.93
+      ]
+    },
+    {
+      "id": "thr_flock_violet",
+      "hours": [
+        0.34,
+        0.61,
+        null,
+        null,
+        null,
+        0.53,
+        0.39,
+        null,
+        0.24,
+        null,
+        0.11,
+        0.11,
+        0.21,
+        0.44
+      ]
+    },
+    {
+      "id": "thr_flock_wren",
+      "hours": [
+        9.42, 26.4, 39.03, 89.13, 12.94, 20.54, 65.6, 11.97, 8.72, 3.56, 1.34,
+        11.84, 5.5, 4.77
+      ]
+    },
+    {
+      "id": "thr_flock_yarrow",
+      "hours": [
+        0.83, 0.35, 0.21, 0.11, 0.11, 0.66, 1.44, 3.93, 7.94, 1.45, 0.9, 1.56,
+        0.61, 1.35
+      ]
+    },
+    {
+      "id": "thr_flock_zinnia",
+      "hours": [
+        0.45, 0.26, 0.26, 0.27, 0.48, 0.32, 0.34, 0.23, 0.28, 0.27, 0.29, 0.6,
+        0.4, 0.37
+      ]
+    },
+    {
+      "id": "thr_flock_alder",
+      "hours": [
+        0.83, 0.79, 1.44, 2.39, 4.11, 2.25, 3.31, 6.97, 1.26, 4.78, 1.45, 2.14,
+        5.17, 3.86
+      ]
+    },
+    {
+      "id": "thr_flock_basil",
+      "hours": [
+        4.84, 6.45, 2.55, 4.29, 6.04, 11.62, 4.84, 0.86, 1.37, 0.88, 0.26, 0.3,
+        0.42, 2.93
+      ]
+    },
+    {
+      "id": "thr_flock_clover",
+      "hours": [
+        0.38, 0.17, 0.11, 0.13, 0.31, 0.33, 0.25, 0.14, 0.11, 0.11, 0.22, 0.28,
+        0.31, 0.5
+      ]
+    },
+    {
+      "id": "thr_flock_dune",
+      "hours": [
+        0.9,
+        null,
+        1.34,
+        0.39,
+        null,
+        0.29,
+        null,
+        0.59,
+        0.92,
+        0.6,
+        0.23,
+        0.46,
+        0.27,
+        0.24
+      ]
+    },
+    {
+      "id": "thr_flock_elm",
+      "hours": [
+        1.87, 1.05, 1.55, 0.96, 0.34, 0.29, 0.4, 1.48, 2.03, 0.81, 0.74, 0.47,
+        0.35, 0.53
+      ]
+    },
+    {
+      "id": "thr_flock_fjord",
+      "hours": [
+        0.28, 0.27, 0.14, 0.22, 0.12, 0.11, 0.17, 0.26, 0.17, 0.19, 0.33, 0.41,
+        0.48, 0.38
+      ]
+    },
+    {
+      "id": "thr_flock_ginger",
+      "hours": [
+        1.56, 2.34, 5, 1.64, 0.52, 0.58, 0.21, 0.73, 2.42, 3.16, 2.08, 3.77,
+        1.84, 4.66
+      ]
+    }
+  ],
+  "samples": [
+    {
+      "name": "calm",
+      "queue": {
+        "entries": [],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 9
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [
+        "thr_flock_harbor",
+        "thr_flock_lantern",
+        "thr_flock_orchard",
+        "thr_flock_falcon",
+        "thr_flock_birch",
+        "thr_flock_moss",
+        "thr_flock_umber",
+        "thr_flock_dune",
+        "thr_flock_fjord"
+      ],
+      "state": {
+        "asOf": 1800000000,
+        "waiting": 0,
+        "working": 9,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "qYQBpreRooR+jZGdipSioKBGHwEhJjsyMCg0OkNYYFZPOnGtAV93Vm9NZ4BvkaKqvMTHSSwAhJ9hglE+PFpiejoxYV3VHQAjMyMQISEuITZCIwsFDUvtAAAAAAAAAAAAAAAAbwB+MtgBAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAEpHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgEuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcBSzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAVIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwEnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "question",
+      "queue": {
+        "entries": [
+          {
+            "id": "loose:thr_flock_cedar",
+            "kind": "loose",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799995200000,
+            "text": "Tell the support team about the new fees",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "ready:thr_flock_lantern",
+            "kind": "ready",
+            "threadId": "thr_flock_lantern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Lantern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_lantern",
+              "title": "Lantern Coordinator"
+            },
+            "since": 1799997600000,
+            "text": "Read the guides again and\n publish them",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "question:thr_flock_harbor",
+            "kind": "question",
+            "threadId": "thr_worker",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Dark theme",
+            "coordinator": {
+              "threadId": "thr_flock_harbor",
+              "title": "Harbor Coordinator"
+            },
+            "since": 1799999820000,
+            "text": "Which teal should the dark theme use?",
+            "short": "Which teal?",
+            "detail": null,
+            "options": [
+              {
+                "value": "lagoon",
+                "label": "Lagoon #1FA2C9"
+              },
+              {
+                "value": "teal",
+                "label": "Teal #12A594"
+              },
+              {
+                "value": "pine",
+                "label": "Pine #1C7F57"
+              }
+            ],
+            "recommended": "teal",
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 3,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "loose:thr_flock_fern",
+            "kind": "loose",
+            "threadId": "thr_flock_fern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Fern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799994600000,
+            "text": "Look at the chart labels by eye",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 6
+        },
+        "pulls": {
+          "open": 29,
+          "draft": 25,
+          "failing": 5
+        },
+        "issues": 139,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [
+        "thr_flock_orchard",
+        "thr_flock_falcon",
+        "thr_flock_birch",
+        "thr_flock_moss",
+        "thr_flock_umber",
+        "thr_flock_dune"
+      ],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "question:thr_flock_harbor",
+          "kind": "question",
+          "thread": "thr_worker",
+          "project": "proj_demo",
+          "name": "Harbor",
+          "coordinator": "thr_flock_harbor",
+          "since": 1799999820,
+          "what": "Which teal?",
+          "waiting": 3,
+          "answer": {
+            "value": "teal",
+            "label": "Teal #12A594"
+          }
+        },
+        "waiting": 3,
+        "working": 6,
+        "failing": 5,
+        "open": 29,
+        "draft": 25,
+        "issues": 139,
+        "lines": "qYQEpreRooR+jZGdipSioKBGHwghJjsyMCg0OkNYYFZPOkksCYSfYYJRPjxaYno6MWFd1R0JIzMjECEhLiE2QiMLBQ1xrQFfd1ZvTWeAb5GiqrzEx0vtAAAAAAAAAAAAAAAAbwB+MtgBAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAEpHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgEuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcBSzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAVIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "ready",
+      "queue": {
+        "entries": [
+          {
+            "id": "loose:thr_flock_cedar",
+            "kind": "loose",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799995200000,
+            "text": "Tell the support team about the new fees",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "ready:thr_flock_lantern",
+            "kind": "ready",
+            "threadId": "thr_flock_lantern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Lantern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_lantern",
+              "title": "Lantern Coordinator"
+            },
+            "since": 1799997600000,
+            "text": "Read the guides again and\n publish them",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "loose:thr_flock_fern",
+            "kind": "loose",
+            "threadId": "thr_flock_fern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Fern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799994600000,
+            "text": "Look at the chart labels by eye",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 8
+        },
+        "pulls": {
+          "open": 29,
+          "draft": 25,
+          "failing": 5
+        },
+        "issues": 139,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [
+        "thr_flock_harbor",
+        "thr_flock_orchard",
+        "thr_flock_falcon",
+        "thr_flock_birch",
+        "thr_flock_moss",
+        "thr_flock_umber",
+        "thr_flock_dune",
+        "thr_flock_fjord"
+      ],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "ready:thr_flock_lantern",
+          "kind": "ready",
+          "thread": "thr_flock_lantern",
+          "project": "proj_demo",
+          "name": "Lantern",
+          "coordinator": "thr_flock_lantern",
+          "since": 1799997600,
+          "what": "Read the guides again and publish them"
+        },
+        "waiting": 2,
+        "working": 8,
+        "failing": 5,
+        "open": 29,
+        "draft": 25,
+        "issues": 139,
+        "lines": "Rh8IISY7MjAoNDpDWGBWTzpJLAmEn2GCUT48WmJ6OjFhXdUdCSMzIxAhIS4hNkIjCwUNqYQBpreRooR+jZGdipSioKBxrQFfd1ZvTWeAb5GiqrzEx0vtAAAAAAAAAAAAAAAAbwB+MtgBAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAEpHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgEuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcBSzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAVIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwEnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "stuck",
+      "queue": {
+        "entries": [
+          {
+            "id": "loose:thr_flock_cedar",
+            "kind": "loose",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799995200000,
+            "text": "Tell the support team about the new fees",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "loose:thr_flock_fern",
+            "kind": "loose",
+            "threadId": "thr_flock_fern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Fern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799994600000,
+            "text": "Look at the chart labels by eye",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "stuck:thr_flock_orchard",
+            "kind": "stuck",
+            "threadId": "thr_flock_orchard",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Orchard Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_orchard",
+              "title": "Orchard Coordinator"
+            },
+            "since": 1799997120000,
+            "text": "Main fails, 4 workers have stopped",
+            "short": "Main fails",
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 5
+        },
+        "pulls": {
+          "open": 30,
+          "draft": 24,
+          "failing": 8
+        },
+        "issues": 140,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [
+        "thr_flock_harbor",
+        "thr_flock_lantern",
+        "thr_flock_falcon",
+        "thr_flock_moss",
+        "thr_flock_dune"
+      ],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "stuck:thr_flock_orchard",
+          "kind": "stuck",
+          "thread": "thr_flock_orchard",
+          "project": "proj_demo",
+          "name": "Orchard",
+          "coordinator": "thr_flock_orchard",
+          "since": 1799997120,
+          "what": "Main fails"
+        },
+        "waiting": 2,
+        "working": 5,
+        "failing": 8,
+        "open": 30,
+        "draft": 24,
+        "issues": 140,
+        "lines": "ca0CX3dWb01ngG+Roqq8xMdJLAmEn2GCUT48WmJ6OjFhXdUdCSMzIxAhIS4hNkIjCwUNqYQBpreRooR+jZGdipSioKBGHwEhJjsyMCg0OkNYYFZPOkvtAAAAAAAAAAAAAAAAbwB+MtgBAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgEuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAVIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "small things",
+      "queue": {
+        "entries": [
+          {
+            "id": "loose:thr_flock_cedar",
+            "kind": "loose",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799995200000,
+            "text": "Tell the support team about the new fees",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "loose:thr_flock_fern",
+            "kind": "loose",
+            "threadId": "thr_flock_fern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Fern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799994600000,
+            "text": "Look at the chart labels by eye",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 5
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [
+        "thr_flock_harbor",
+        "thr_flock_lantern",
+        "thr_flock_falcon",
+        "thr_flock_moss",
+        "thr_flock_dune"
+      ],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "loose:thr_flock_fern",
+          "kind": "loose",
+          "thread": "thr_flock_fern",
+          "project": "proj_demo",
+          "name": "Fern",
+          "coordinator": "thr_flock_fern",
+          "since": 1799994600,
+          "what": "Look at the chart labels by eye",
+          "things": 2
+        },
+        "waiting": 1,
+        "working": 5,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "SSwJhJ9hglE+PFpiejoxYV3VHQkjMyMQISEuITZCIwsFDamEAaa3kaKEfo2RnYqUoqCgRh8BISY7MjAoNDpDWGBWTzpxrQBfd1ZvTWeAb5GiqrzEx0vtAAAAAAAAAAAAAAAAbwB+MtgBAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgEuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAVIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "one small thing",
+      "queue": {
+        "entries": [
+          {
+            "id": "loose:thr_flock_cedar",
+            "kind": "loose",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799995200000,
+            "text": "Tell the support team about the new fees",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 5
+        },
+        "pulls": null,
+        "issues": null,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "loose:thr_flock_cedar",
+          "kind": "loose",
+          "thread": "thr_flock_cedar",
+          "project": "proj_demo",
+          "name": "Cedar",
+          "coordinator": "thr_flock_cedar",
+          "since": 1799995200,
+          "what": "Tell the support team about the new fees"
+        },
+        "waiting": 1,
+        "working": 5,
+        "lines": "SSwJhJ9hglE+PFpiejoxYV2phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMfVHQAjMyMQISEuITZCIwsFDUvtAAAAAAAAAAAAAAAAbwB+MtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "long words",
+      "queue": {
+        "entries": [
+          {
+            "id": "question:thr_flock_quill",
+            "kind": "question",
+            "threadId": "thr_flock_quill",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Quill Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_quill",
+              "title": "Quill Coordinator"
+            },
+            "since": 1799998680000,
+            "text": "Should the archive keep every version of a file that was ever written, or only the last one of each day, so that it stays small enough?",
+            "short": null,
+            "detail": null,
+            "options": [
+              {
+                "value": "Keep the last one of each day, and all of this week",
+                "label": "Keep the last one of each day, and all of this week"
+              }
+            ],
+            "recommended": "Keep the last one of each day, and all of this week",
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": ["thr_flock_quill"],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "question:thr_flock_quill",
+          "kind": "question",
+          "thread": "thr_flock_quill",
+          "project": "proj_demo",
+          "name": "Quill",
+          "coordinator": "thr_flock_quill",
+          "since": 1799998680,
+          "what": "Should the archive keep every version of a file that was ever written, or only the last o…"
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "S+0EAAAAAAAAAAAAAABvAH6phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMdJLACEn2GCUT48WmJ6OjFhXdUdACMzIxAhIS4hNkIjCwUNMtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "a long answer that fits",
+      "queue": {
+        "entries": [
+          {
+            "id": "question:thr_flock_quill",
+            "kind": "question",
+            "threadId": "thr_flock_quill",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Quill Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_quill",
+              "title": "Quill Coordinator"
+            },
+            "since": 1799998680000,
+            "text": "Should the cart keep coupons when someone leaves the shop?",
+            "short": null,
+            "detail": null,
+            "options": [
+              {
+                "value": "Keep them for a whole day",
+                "label": "Keep them for a whole day"
+              },
+              {
+                "value": "Forget them",
+                "label": "Forget them"
+              }
+            ],
+            "recommended": "Keep them for a whole day",
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": ["thr_flock_quill"],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "question:thr_flock_quill",
+          "kind": "question",
+          "thread": "thr_flock_quill",
+          "project": "proj_demo",
+          "name": "Quill",
+          "coordinator": "thr_flock_quill",
+          "since": 1799998680,
+          "what": "Should the cart keep coupons when someone leaves the shop?",
+          "answer": {
+            "value": "Keep them for a whole day",
+            "label": "Keep them for a whole day"
+          }
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "S+0EAAAAAAAAAAAAAABvAH6phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMdJLACEn2GCUT48WmJ6OjFhXdUdACMzIxAhIS4hNkIjCwUNMtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "several questions",
+      "queue": {
+        "entries": [
+          {
+            "id": "question:thr_flock_falcon",
+            "kind": "question",
+            "threadId": "thr_flock_falcon",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Falcon Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_falcon",
+              "title": "Falcon Coordinator"
+            },
+            "since": 1799998680000,
+            "text": "When does release 3.2 go out?",
+            "short": null,
+            "detail": null,
+            "options": [
+              {
+                "value": "a",
+                "label": "a"
+              }
+            ],
+            "recommended": "a",
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": [
+              {
+                "id": "a",
+                "prompt": "When?",
+                "multiSelect": false,
+                "allowFreeText": true,
+                "options": []
+              },
+              {
+                "id": "b",
+                "prompt": "Where?",
+                "multiSelect": false,
+                "allowFreeText": true,
+                "options": []
+              }
+            ],
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "question:thr_flock_falcon",
+          "kind": "question",
+          "thread": "thr_flock_falcon",
+          "project": "proj_demo",
+          "name": "Falcon",
+          "coordinator": "thr_flock_falcon",
+          "since": 1799998680,
+          "what": "When does release 3.2 go out?"
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "MtgEAAAAAAAAAAAAAAAAAACphACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMdJLACEn2GCUT48WmJ6OjFhXdUdACMzIxAhIS4hNkIjCwUNS+0AAAAAAAAAAAAAAABvAH72rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "plan",
+      "queue": {
+        "entries": [
+          {
+            "id": "plan:thr_flock_quill",
+            "kind": "plan",
+            "threadId": "thr_flock_quill",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Quill Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_quill",
+              "title": "Quill Coordinator"
+            },
+            "since": 1799999700000,
+            "text": "Split the editor into two packages",
+            "short": null,
+            "detail": null,
+            "options": [
+              {
+                "value": "allow",
+                "label": "Start"
+              },
+              {
+                "value": "deny",
+                "label": "Keep planning"
+              }
+            ],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "plan:thr_flock_quill",
+          "kind": "plan",
+          "thread": "thr_flock_quill",
+          "project": "proj_demo",
+          "name": "Quill",
+          "coordinator": "thr_flock_quill",
+          "since": 1799999700,
+          "what": "Split the editor into two packages",
+          "answer": {
+            "value": "allow",
+            "label": ""
+          }
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "S+0HAAAAAAAAAAAAAABvAH6phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMdJLACEn2GCUT48WmJ6OjFhXdUdACMzIxAhIS4hNkIjCwUNMtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "key",
+      "queue": {
+        "entries": [
+          {
+            "id": "secret:thr_flock_cedar",
+            "kind": "secret",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799998920000,
+            "text": "Lets the shop take test payments.",
+            "short": "PAYMENTS_TOKEN",
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "secret:thr_flock_cedar",
+          "kind": "secret",
+          "thread": "thr_flock_cedar",
+          "project": "proj_demo",
+          "name": "Cedar",
+          "coordinator": "thr_flock_cedar",
+          "since": 1799998920,
+          "what": "PAYMENTS_TOKEN"
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "SSwFhJ9hglE+PFpiejoxYV2phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMfVHQAjMyMQISEuITZCIwsFDUvtAAAAAAAAAAAAAAAAbwB+MtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "command",
+      "queue": {
+        "entries": [
+          {
+            "id": "approval:thr_flock_fern",
+            "kind": "approval",
+            "threadId": "thr_worker",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Clean the cache",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799999640000,
+            "text": "Run this command?",
+            "short": null,
+            "detail": null,
+            "options": [
+              {
+                "value": "allow",
+                "label": "Allow once"
+              },
+              {
+                "value": "deny",
+                "label": "Don't allow"
+              }
+            ],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "approval:thr_flock_fern",
+          "kind": "approval",
+          "thread": "thr_worker",
+          "project": "proj_demo",
+          "name": "Fern",
+          "coordinator": "thr_flock_fern",
+          "since": 1799999640,
+          "what": "Run this command?"
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "1R0GIzMjECEhLiE2QiMLBQ2phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMdJLACEn2GCUT48WmJ6OjFhXUvtAAAAAAAAAAAAAAAAbwB+MtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "failed worker",
+      "queue": {
+        "entries": [
+          {
+            "id": "failed:thr_flock_fern",
+            "kind": "failed",
+            "threadId": "thr_worker",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Clean the cache",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799999640000,
+            "text": "The usage limit was reached",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 1
+        },
+        "pulls": {
+          "open": 28,
+          "draft": 26,
+          "failing": 4
+        },
+        "issues": 138,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "failed:thr_flock_fern",
+          "kind": "failed",
+          "thread": "thr_worker",
+          "project": "proj_demo",
+          "name": "Fern",
+          "coordinator": "thr_flock_fern",
+          "since": 1799999640,
+          "what": "The usage limit was reached"
+        },
+        "waiting": 1,
+        "working": 1,
+        "failing": 4,
+        "open": 28,
+        "draft": 26,
+        "issues": 138,
+        "lines": "1R0DIzMjECEhLiE2QiMLBQ2phACmt5GihH6NkZ2KlKKgoEYfACEmOzIwKDQ6Q1hgVk86ca0AX3dWb01ngG+Roqq8xMdJLACEn2GCUT48WmJ6OjFhXUvtAAAAAAAAAAAAAAAAbwB+MtgAAAAAAAAAAAAAAAAAAAD2rgAFBQUXKCk1FS0eCAUNEONsAIyLooNXMEx7VXRQMUeCqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+My8UACAIPSkLBSY+PiZlJAgFuK8AFwVIdXR3VisaP2OEjlHhFAAoKAAXBRoAAAAAGgUNAM7kAH9mlq1xSFiTY5qxiHNxX0EA59rl+9/6+7nZsJl1qMvyMAApHhA0RTknIBIaN01DKaOdAJGoobWhcaGIlWRti5N4HdgAdzkgEkcnFUZdLDFNUXYiDQAFCCAvGi07KBotCwUXJ9hoAKa5zgB9u8urqJIAAHa0f4YAJ0p4l6hfPDIFCxddTEdpdQAjIA0XLRAaIx4yIRcSFy4cAEcSPRBDIR5IIEc2Cz4crDgAK2Z8cV5Vfp+lX5RRJjsTQgAuLBAFICYkISASLSA2RT6YACMQUjo3DQUFKVkxVz0ygtkAnQAAAAAAZwBYAAAAWkIP/AA8SSYXJj8sOylAST80QjuIAIFLLW6RgkZxRUgoNnNug8MAnY2KgYRjSYqBoX2HfYzDUAA3GTEnLz03GgUICBoLBYFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAFIAYDMAKABCU0MgOSYhIRgAbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    },
+    {
+      "name": "many",
+      "queue": {
+        "entries": [
+          {
+            "id": "stuck:thr_flock_orchard",
+            "kind": "stuck",
+            "threadId": "thr_flock_orchard",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Orchard Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_orchard",
+              "title": "Orchard Coordinator"
+            },
+            "since": 1799997120000,
+            "text": "Main fails, 4 workers have stopped",
+            "short": "Main fails",
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "question:thr_flock_harbor",
+            "kind": "question",
+            "threadId": "thr_worker",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Dark theme",
+            "coordinator": {
+              "threadId": "thr_flock_harbor",
+              "title": "Harbor Coordinator"
+            },
+            "since": 1799999820000,
+            "text": "Which teal should the dark theme use?",
+            "short": "Which teal?",
+            "detail": null,
+            "options": [
+              {
+                "value": "lagoon",
+                "label": "Lagoon #1FA2C9"
+              },
+              {
+                "value": "teal",
+                "label": "Teal #12A594"
+              },
+              {
+                "value": "pine",
+                "label": "Pine #1C7F57"
+              }
+            ],
+            "recommended": "teal",
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 3,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "question:thr_flock_tide",
+            "kind": "question",
+            "threadId": "thr_flock_tide",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Tide Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_tide",
+              "title": "Tide Coordinator"
+            },
+            "since": 1799999460000,
+            "text": "Drop the old API?",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "plan:thr_flock_willow",
+            "kind": "plan",
+            "threadId": "thr_flock_willow",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Willow Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_willow",
+              "title": "Willow Coordinator"
+            },
+            "since": 1799999280000,
+            "text": "Rewrite search",
+            "short": null,
+            "detail": null,
+            "options": [
+              {
+                "value": "allow",
+                "label": "Start"
+              }
+            ],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "failed:thr_flock_heron",
+            "kind": "failed",
+            "threadId": "thr_flock_heron",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Heron Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_heron",
+              "title": "Heron Coordinator"
+            },
+            "since": 1799999100000,
+            "text": "Usage limit",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "ready:thr_flock_lantern",
+            "kind": "ready",
+            "threadId": "thr_flock_lantern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Lantern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_lantern",
+              "title": "Lantern Coordinator"
+            },
+            "since": 1799997600000,
+            "text": "Read the guides again and\n publish them",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "ready:thr_flock_sage",
+            "kind": "ready",
+            "threadId": "thr_flock_sage",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Sage Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_sage",
+              "title": "Sage Coordinator"
+            },
+            "since": 1799997000000,
+            "text": "Write the notes",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "loose:thr_flock_cedar",
+            "kind": "loose",
+            "threadId": "thr_flock_cedar",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Cedar Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_cedar",
+              "title": "Cedar Coordinator"
+            },
+            "since": 1799995200000,
+            "text": "Tell the support team about the new fees",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          },
+          {
+            "id": "loose:thr_flock_fern",
+            "kind": "loose",
+            "threadId": "thr_flock_fern",
+            "projectId": "proj_demo",
+            "projectName": "demo",
+            "title": "Fern Coordinator",
+            "coordinator": {
+              "threadId": "thr_flock_fern",
+              "title": "Fern Coordinator"
+            },
+            "since": 1799994600000,
+            "text": "Look at the chart labels by eye",
+            "short": null,
+            "detail": null,
+            "options": [],
+            "recommended": null,
+            "multiSelect": false,
+            "allowsText": false,
+            "waiting": 0,
+            "questions": null,
+            "source": {
+              "type": "thread"
+            }
+          }
+        ],
+        "held": [],
+        "later": [],
+        "coordinators": {
+          "total": 45,
+          "working": 4
+        },
+        "pulls": {
+          "open": 131,
+          "draft": 26,
+          "failing": 15
+        },
+        "issues": 1140,
+        "mergedLastHour": null,
+        "generatedAt": 1800000000000
+      },
+      "working": [
+        "thr_flock_lark",
+        "thr_flock_moss",
+        "thr_flock_dune",
+        "thr_flock_elm"
+      ],
+      "state": {
+        "asOf": 1800000000,
+        "card": {
+          "id": "stuck:thr_flock_orchard",
+          "kind": "stuck",
+          "thread": "thr_flock_orchard",
+          "project": "proj_demo",
+          "name": "Orchard",
+          "coordinator": "thr_flock_orchard",
+          "since": 1799997120,
+          "what": "Main fails"
+        },
+        "waiting": 8,
+        "working": 4,
+        "failing": 15,
+        "open": 131,
+        "draft": 26,
+        "issues": 1140,
+        "lines": "ca0CX3dWb01ngG+Roqq8xMdfQQPn2uX73/r7udmwmXWoy6mEBKa3kaKEfo2RnYqUoqCg42wEjIuig1cwTHtVdFAxR4IvFAcgCD0pCwUmPj4mZSQIBUYfCCEmOzIwKDQ6Q1hgVk86w1AINxkxJy89NxoFCAgaCwVJLAmEn2GCUT48WmJ6OjFhXdUdCSMzIxAhIS4hNkIjCwUNS+0AAAAAAAAAAAAAAABvAH4y2AAAAAAAAAAAAAAAAAAAAPauAAUFBRcoKTUVLR4IBQ0QqwIATE9uknp7TXpnn3p9n7tntAA9OENJMENUS1lbXEc+M7ivABcFSHV0d1YrGj9jhI5R4RQAKCgAFwUaAAAAABoFDQDO5AB/ZpatcUhYk2OasYhzcfIwACkeEDRFOScgEho3TUMpo50AkaihtaFxoYiVZG2Lk3gd2AB3OSASRycVRl0sMU1RdiINAAUIIC8aLTsoGi0LBRcn2GgAprnOAH27y6uokgAAdrR/hgAnSniXqF88MgULF11MR2l1ACMgDRctEBojHjIhFxIXLhwARxI9EEMhHkggRzYLPhysOAErZnxxXlV+n6VflFEmOxNCAS4sEAUgJiQhIBItIDZFPpgAIxBSOjcNBQUpWTFXPTKC2QCdAAAAAABnAFgAAABaQg/8ADxJJhcmPyw7KUBJPzRCO4gAgUstbpGCRnFFSCg2c26DwwCdjYqBhGNJioGhfYd9jIFjAJy8hmhPTEmCV5BsaDlcNCcASzFjYIVVY0dUMCkxZW6wsgAuQwAAAD4zACEABQUcN0ifAKjO3Pu0xe+xpYRgsZSPyngATy8cBQVGY4iiY1JmQ2GNLwA4JCQmOywuICcmKEM0MTE6AE9NY3aKc4KdXo9jcpKH+L8AkJp4i5iwkFBhUSQpNn1CUAAyFQULKy0jDQUFHicrPKVgAVIAYDMAKABCU0MgOSYhIRgBbVdmVC4oNGRwTks6Lz59cwAnJg0eCAUVJBUZLTU7Mjl6AGZ1kWg+QhxKdoBxhmyO"
+      }
+    }
+  ]
+}

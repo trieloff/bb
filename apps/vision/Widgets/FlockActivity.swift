@@ -3,22 +3,30 @@
     import SwiftUI
     import WidgetKit
 
-    /// All coordinators at work, on the Lock Screen and in the Dynamic Island.
+    /// All coordinators as one flock of lines, and in it the card of the one that
+    /// asks: on the Lock Screen, in the Dynamic Island, in the watch's Smart Stack
+    /// and in CarPlay.
     struct FlockActivity: Widget {
         var body: some WidgetConfiguration {
             ActivityConfiguration(for: FlockAttributes.self) { context in
-                Text("\(context.state.waiting)").padding()
+                FlockPlace(news: FlockNews(context.state, isStale: context.isStale))
             } dynamicIsland: { context in
-                DynamicIsland {
-                    DynamicIslandExpandedRegion(.bottom) { Text("\(context.state.waiting)") }
+                let news = FlockNews(context.state, isStale: context.isStale)
+                return DynamicIsland {
+                    DynamicIslandExpandedRegion(.leading) { IslandSign(news: news) }
+                    DynamicIslandExpandedRegion(.trailing) { IslandCount(news: news) }
+                    DynamicIslandExpandedRegion(.bottom) { IslandCard(news: news) }
                 } compactLeading: {
-                    Image(systemName: "tray.full.fill")
+                    IslandSign(news: news)
                 } compactTrailing: {
-                    Text("\(context.state.waiting)")
+                    IslandCount(news: news)
                 } minimal: {
-                    Text("\(context.state.waiting)")
+                    IslandMinimal(news: news)
                 }
+                .widgetURL(news.link)
+                .keylineTint(news.shade.dark)
             }
+            .supplementalActivityFamilies([.small])
         }
     }
 #endif
