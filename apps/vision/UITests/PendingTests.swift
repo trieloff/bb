@@ -113,6 +113,29 @@ extension SmokeTests {
         XCTAssertTrue(held.goes(within: 10), "It still waits")
     }
 
+    /// A tap still opens the menu, before and after.
+    func testHoldsThePlusForPhotos() throws {
+        try begin(in: .checkout)
+        let add = app.buttons["composer-add"].firstMatch
+        expect(add, "The message box has no plus")
+        add.tap()
+        expect(menuItem("Photos"), "A tap doesn't open the menu", within: 5)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.12)).tap()
+        XCTAssertTrue(menuItem("Photos").goes() && until { add.isHittable }, "The menu stays")
+        add.press(forDuration: 1.2)
+        let cancel = app.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Close'}")).firstMatch
+        expect(cancel, "The photos don't open", within: 15)
+        XCTAssertFalse(menuItem("Mention").exists, "It opens the menu too")
+        // It takes no taps while it comes up.
+        let isClosed = until(within: 15) {
+            if cancel.exists { cancel.tap() }
+            return cancel.goes(within: 2)
+        }
+        XCTAssertTrue(isClosed && until { add.isHittable }, "The photos stay")
+        add.tap()
+        expect(menuItem("Photos"), "The menu doesn't open any more", within: 5)
+    }
+
     func testSendsWaitingMessagesTogether() throws {
         try begin(in: .checkout, waitingWith: Pending(queue: ["next", "later"]))
         openPill("queue")

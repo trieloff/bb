@@ -18,7 +18,8 @@ enum BoxSize {
     #endif
 }
 
-/// Everything that can go into a message, and who answers it how.
+/// Everything that can go into a message, and who answers it how. Held, it goes
+/// straight to the person's photos.
 struct PlusButton: UIViewRepresentable {
     @ScaledMetric(relativeTo: .body) private var icon = BoxSize.icon
     let shell: WebShell
@@ -31,8 +32,12 @@ struct PlusButton: UIViewRepresentable {
         } follow: { [weak composer] in
             composer?.follow(.menu, isOpen: $0)
         }
-        button.showsMenuAsPrimaryAction = true
+        button.opensMenuOnTap { [weak shell, weak composer] frame in
+            guard let shell, let composer else { return }
+            AttachmentPicker.present(.photos, for: composer, in: shell, from: frame)
+        }
         button.accessibilityLabel = "Add"
+        button.accessibilityHint = "Hold for your photos"
         button.accessibilityIdentifier = "composer-add"
         return button
     }
@@ -107,6 +112,7 @@ extension Composer.Way {
 /// stays for it.
 final class BoxButton: UIButton {
     private let follow: (Bool) -> Void
+    private var onHold: ((CGRect) -> Void)?
 
     /// `elements` is given where in the window the button is.
     init(elements: @escaping (CGRect) -> [UIMenuElement], follow: @escaping (Bool) -> Void) {
@@ -126,6 +132,31 @@ final class BoxButton: UIButton {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    /// A tap opens the menu, for holding the button to do something else, which is also
+    /// given where in the window it is.
+    func opensMenuOnTap(onHold: @escaping (CGRect) -> Void) {
+        self.onHold = onHold
+        isContextMenuInteractionEnabled = false
+        addAction(
+            UIAction { [weak self] _ in
+                guard let self else { return }
+                // Only while it opens, or holding would open it too.
+                isContextMenuInteractionEnabled = true
+                showsMenuAsPrimaryAction = true
+                performPrimaryAction()
+                showsMenuAsPrimaryAction = false
+            }, for: .touchUpInside)
+        addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(hold)))
+    }
+
+    @objc private func hold(_ press: UILongPressGestureRecognizer) {
+        guard press.state == .began, isEnabled else { return }
+        #if os(iOS)
+            UIImpactFeedbackGenerator(style: .medium, view: self).impactOccurred()
+        #endif
+        onHold?(convert(bounds, to: nil))
+    }
 
     func show(
         _ symbol: String, size: Double, weight: UIImage.SymbolWeight, colour: UIColor,
@@ -163,6 +194,7 @@ final class BoxButton: UIButton {
         animator: (any UIContextMenuInteractionAnimating)?
     ) {
         super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        if onHold != nil { isContextMenuInteractionEnabled = false }
         let follow = follow
         // The touch that closes it comes a moment before.
         if let animator { animator.addCompletion { follow(false) } } else { follow(false) }

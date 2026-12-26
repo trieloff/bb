@@ -149,6 +149,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   `+` opens a terminal, a side chat, the thread's files and what plugins have. The
   title of a tab leads to the others, closes it, and shows Markdown and HTML the way
   they're written; hold one in the details to put them in order.
+- **The plus button** opens a menu with your photos, the camera, files and ways to
+  begin a message. Hold it to go straight to your photos.
 - **Model, permissions and memory** are in the menu of the plus button, each with
   what's chosen now. Memory tells how full the agent's context is, what of, what it
   cost, and compacts it.
