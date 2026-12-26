@@ -3,6 +3,8 @@ import net from "node:net";
 import { setTimeout } from "node:timers/promises";
 import {
   ARCHIVED,
+  loseEnvironment,
+  lostEnvironment,
   restoreArchive,
   setArchived,
   withArchived,
@@ -321,11 +323,13 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
-  const archive = /^\/stand-in\/archive\/(\w+)$/.exec(request.url);
+  const archive = /^\/stand-in\/(archive|lose)\/(\w+)$/.exec(request.url);
   if (archive && request.method === "POST") {
     return async () => {
-      setArchived(archive[1], true);
-      announce(archive[1], ARCHIVED);
+      const [, change, id] = archive;
+      if (change === "lose") loseEnvironment(id);
+      else setArchived(id, true);
+      announce(id, ARCHIVED);
       answer(response, { ok: true });
     };
   }
@@ -509,7 +513,7 @@ async function respond(request, response) {
     if (status === 200) announce(thread[1], ["tabs-changed"]);
     return;
   }
-  const about = isApp && aboutThread(path);
+  const about = lostEnvironment(path) ?? (isApp && aboutThread(path));
   if (about) {
     answer(response, about);
     return;
@@ -582,9 +586,13 @@ async function respond(request, response) {
   const isList = path === "/api/v1/sidebar-bootstrap";
   const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
   const list = isCrowded ? withCrowd : withThreads;
+  const withParent = (about) =>
+    about.id === CHILD ? { ...about, parentThreadId: PARENT } : about;
   const change = (about) => {
     if (!isApp)
-      return withBusy(withArchived(isList ? about : withPlace(about)));
+      return withBusy(
+        withArchived(isList ? about : withParent(withPlace(about))),
+      );
     if (isList) return withBusy(withCheckouts(list(about)));
     return withBusy(withChanges(withArchived(about)));
   };

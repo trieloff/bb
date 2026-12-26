@@ -43,6 +43,8 @@ final class PageNotices {
         let title: String
         /// Nil for a button that only has a menu.
         let label: String?
+        /// What it's about without what that is, such as a thread's title alone.
+        let brief: String?
         let icon: String?
         let isDisabled, opensMenu: Bool
         /// Whether what it has to tell is open; nil if it does something else.

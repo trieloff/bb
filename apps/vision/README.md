@@ -160,7 +160,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 - **Notices**: bb's short messages, such as "Thread link copied", come in from the
   top. Swipe one up to dismiss it. What bb says above its message box, such as
   that a thread is archived or which thread started it, is above the app's, with
-  its buttons. The app says there when the server can't be reached.
+  its buttons. What takes a few words shares one line. The app says there when the
+  server can't be reached.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, which opens the thread's menu, and the rest is in its details. A
   header with more in it than a bar can show, as in a diff, stays the page's.

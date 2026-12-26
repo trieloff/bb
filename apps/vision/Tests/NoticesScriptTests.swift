@@ -70,6 +70,7 @@ struct NoticesScriptTests {
         #expect(shown.frame != nil)
         let chip = try #require(shown.chips.first)
         #expect(chip.label == "Parent Plan the release" && chip.icon == "UserRound")
+        #expect(chip.brief == "Plan the release")
         #expect(chip.isOpen == false && chip.items.isEmpty)
         let look = "getComputedStyle(document.querySelector('#stack > section'))"
         #expect(try await page.run("result = \(look).opacity + \(look).position") == "0absolute")
@@ -127,6 +128,7 @@ struct NoticesScriptTests {
         #expect(shown.cards.isEmpty)
         #expect(
             shown.chips.map(\.label) == ["Uncommitted · +12 −3", "PR #12", "Merge", nil])
+        #expect(shown.chips.allSatisfy { $0.brief == nil })
         #expect(shown.chips.map(\.isOpen) == [true, nil, nil, nil])
         #expect(shown.chips.map(\.opensMenu) == [false, false, false, true])
         #expect(shown.chips[0].items.map(\.kind) == [.row])

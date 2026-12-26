@@ -7,6 +7,7 @@ function installNotices() {
   var MESSAGE = '[data-testid="app-toast-description"], [data-description]';
   var LEAVE = ["Dismiss notification", "Close toast"];
   var MORE = "Show more";
+  var RELATION = /^(Parent|Forked from) (?=\S)/u;
   var PRIMARY = '[data-app-composer-role="primary"]';
   var NATIVE = "[data-bb-vision-native]";
   var ALONE =
@@ -116,12 +117,14 @@ function installNotices() {
   var readChip = function (control, card, segment) {
     var chip = reader.readControl(control);
     var isToggle = control.matches(TOGGLE);
+    var label = segment
+      ? reader.wordsOf(segment)
+      : chip.value || (chip.opensMenu && chip.isIcon ? null : chip.title);
     return {
       id: chip.id,
       title: segment ? reader.wordsOf(segment) : chip.title,
-      label: segment
-        ? reader.wordsOf(segment)
-        : chip.value || (chip.opensMenu && chip.isIcon ? null : chip.title),
+      label: label,
+      brief: RELATION.test(label) ? label.replace(RELATION, "") : null,
       icon: segment ? reader.iconOf(segment) : chip.icon,
       isDisabled: chip.isDisabled,
       opensMenu: chip.opensMenu,

@@ -46,6 +46,60 @@ extension View {
     }
 }
 
+/// All that the page has above its message box.
+struct PageCards: View {
+    let notices: PageNotices
+    /// Whether there's only room for what can't wait.
+    var isCrowded = false
+
+    var body: some View {
+        ForEach(notices.state.cards.filter { !$0.isShort }) { card in
+            if card.isAlert == true || !isCrowded { NoticeCard(notices: notices, notice: card) }
+        }
+        WorkBar(notices: notices, isCrowded: isCrowded)
+    }
+}
+
+extension PageNotices.Notice {
+    /// Whether a few words say all there is for now, so that it needs no line of
+    /// its own.
+    var isShort: Bool {
+        title.count < 40 && message == nil && actions.isEmpty && dismiss == nil
+            && items?.isEmpty != false && isOpen != true
+    }
+}
+
+/// One of those, which may have more to tell.
+struct NoticePill: View {
+    let notices: PageNotices
+    let notice: PageNotices.Notice
+
+    var body: some View {
+        Group {
+            if let toggle = notice.toggle {
+                Button {
+                    notices.press(toggle)
+                } label: {
+                    words
+                }
+                .buttonStyle(ChipStyle())
+                .accessibilityValue("Collapsed")
+            } else {
+                words.modifier(ChipShape(isButton: false))
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("notice")
+    }
+
+    private var words: some View {
+        HStack(spacing: 6) {
+            NoticeSign(icon: notice.icon)
+            Text(notice.title).lineLimit(1)
+        }
+    }
+}
+
 /// What the page has above its message box, such as that a thread is archived.
 struct NoticeCard: View {
     let notices: PageNotices
@@ -92,11 +146,8 @@ struct NoticeStack: View {
     let shell: WebShell
 
     var body: some View {
-        VStack(spacing: 8) {
-            WorkBar(shell: shell)
-            ForEach(shell.notices.state.cards) { NoticeCard(notices: shell.notices, notice: $0) }
-        }
-        .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 8) { PageCards(notices: shell.notices) }
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -164,7 +215,7 @@ private struct NoticeContent: View {
                 }
             }
             if let items = notice.items, !items.isEmpty {
-                NoticeItems(notices: notices, items: items)
+                NoticeItems(notices: notices, items: items, heading: notice.title)
                     .padding(.leading, Self.indent)
             }
             if !isBrief, !notice.actions.isEmpty {
@@ -174,7 +225,7 @@ private struct NoticeContent: View {
         .padding(.leading, 16)
         .padding(.trailing, notice.dismiss == nil ? 16 : 6)
         .padding(.vertical, 6)
-        .padding(.bottom, isBrief && notice.items?.isEmpty != false ? 0 : 6)
+        .padding(.bottom, hasMore ? 6 : 0)
     }
 
     private static let indent = 32.0
@@ -182,18 +233,14 @@ private struct NoticeContent: View {
     /// Whether there's room for its buttons beside what it says.
     private var isBrief: Bool { notice.message == nil && notice.actions.count == 1 }
 
+    /// Whether anything stands below what it says.
+    private var hasMore: Bool {
+        notice.items?.isEmpty == false || !isBrief && !notice.actions.isEmpty
+    }
+
     private var words: some View {
         HStack(spacing: 10) {
-            Group {
-                if notice.icon == "Loading" || notice.icon == "Spinner" {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: PageMenuIcon.symbol(for: notice.icon) ?? "info.circle")
-                        .symbolVariant(tint == nil ? .none : .fill)
-                        .foregroundStyle(tint ?? .secondary)
-                }
-            }
-            .frame(width: 22)
+            NoticeSign(icon: notice.icon).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(notice.title).font(.subheadline.weight(.medium)).lineLimit(4)
                 if let message = notice.message {
@@ -208,20 +255,35 @@ private struct NoticeContent: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var tint: Color? {
-        switch notice.icon {
-        case "CircleCheck": .green
-        case "AlertTriangle": .orange
-        case "AlertCircle", "CircleX": .red
-        default: nil
-        }
-    }
-
     private var buttons: some View {
         ForEach(notice.actions) { NoticeButton(notices: notices, item: $0) }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .font(.subheadline)
+    }
+}
+
+/// Its icon, which also tells how serious it is.
+private struct NoticeSign: View {
+    let icon: String?
+
+    var body: some View {
+        if icon == "Loading" || icon == "Spinner" {
+            ProgressView().controlSize(.small)
+        } else {
+            Image(systemName: PageMenuIcon.symbol(for: icon) ?? "info.circle")
+                .symbolVariant(tint == nil ? .none : .fill)
+                .foregroundStyle(tint ?? .secondary)
+        }
+    }
+
+    private var tint: Color? {
+        switch icon {
+        case "CircleCheck": .green
+        case "AlertTriangle": .orange
+        case "AlertCircle", "CircleX": .red
+        default: nil
+        }
     }
 }
 
@@ -250,6 +312,8 @@ private struct NoticeButton: View {
 private struct NoticeItems: View {
     let notices: PageNotices
     let items: [PageNotices.Item]
+    /// What stands above them, which needn't be said twice.
+    var heading = ""
     var onPress: () -> Void = {}
 
     var body: some View {
@@ -260,7 +324,7 @@ private struct NoticeItems: View {
                     case .row: row(item)
                     case .button: NoticeButton(notices: notices, item: item)
                     default:
-                        Text(item.title)
+                        Text(item.title.trimmingPrefix("\(heading). "))
                             .font(.footnote)
                             .foregroundStyle(
                                 item.isError == true ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary)
@@ -322,10 +386,10 @@ struct ChipButton: View {
                     Image(systemName: symbol).foregroundStyle(.secondary)
                 }
                 if let label = chip.label {
-                    Text(AttributedString(changes: label))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .monospacedDigit()
+                    ViewThatFits(in: .horizontal) {
+                        words(label).truncationMode(.middle)
+                        if let brief = chip.brief { words(brief) }
+                    }
                 } else {
                     Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
                 }
@@ -341,6 +405,10 @@ struct ChipButton: View {
         }
         .accessibilityLabel(chip.title)
         .accessibilityIdentifier("chip")
+    }
+
+    private func words(_ label: String) -> some View {
+        Text(AttributedString(changes: label)).lineLimit(1).monospacedDigit()
     }
 }
 

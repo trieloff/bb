@@ -76,10 +76,7 @@ struct MessageBox: View {
     private var around: some View {
         if TalkBar.isOn(shell) { TalkBar(shell: shell) }
         if place != .newThread { ThreadStrip(shell: shell, isCrowded: isCrowded) }
-        ForEach(shell.notices.state.cards) { card in
-            if card.isAlert == true || !isCrowded { NoticeCard(notices: shell.notices, notice: card) }
-        }
-        if !isCrowded { WorkBar(shell: shell) }
+        PageCards(notices: shell.notices, isCrowded: isCrowded)
     }
 
     /// On a phone what is being written needs the room above the keyboard.

@@ -25,3 +25,20 @@ struct ThreadPillsTests {
         #expect(size.width == expected && size.height == 44)
     }
 }
+
+/// How the pills above the message box share a line.
+struct ChipRowTests {
+    @Test func cutsTheLongestShort() {
+        #expect(ChipRow.widths([90, 200], whole: [false, false], in: 400) == [90, 200])
+        #expect(ChipRow.widths([90, 200], whole: [false, false], in: 268) == [90, 170])
+        #expect(ChipRow.widths([240, 90, 200], whole: [false, false, false], in: 396) == [145, 90, 145])
+        #expect(ChipRow.widths([], whole: [], in: 300).isEmpty)
+    }
+
+    @Test func leavesWhatMattersWhole() {
+        #expect(ChipRow.widths([208, 225], whole: [true, false], in: 358) == [208, 142])
+        // Nothing gets so short that it says nothing.
+        #expect(ChipRow.widths([208, 225], whole: [true, false], in: 300) == [208, 100])
+        #expect(ChipRow.widths([225, 60], whole: [false, false], in: 100) == [100, 60])
+    }
+}
