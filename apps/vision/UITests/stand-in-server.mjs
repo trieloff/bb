@@ -27,7 +27,12 @@ import {
 } from "./stand-in-decisions.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
-import { answerOf, hasPlugin, setWaiting } from "./stand-in-queue.mjs";
+import {
+  answerOf,
+  hasPlugin,
+  hasVoice,
+  setWaiting,
+} from "./stand-in-queue.mjs";
 import {
   endRun,
   answerPending,
@@ -454,6 +459,12 @@ async function respond(request, response) {
         cascadeThreadIds: cascade(threadId),
       })),
     });
+    return;
+  }
+  if (isApp && path === "/api/v1/system/voice-transcription") {
+    hear({ voice: (await read(request)).includes('name="file"') });
+    if (hasVoice()) answer(response, { text: "Rather the darker one." });
+    else answer(response, { code: "not_configured" }, 501);
     return;
   }
   if (isApp && isPrompt(request.method, path)) {
