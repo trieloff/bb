@@ -5,6 +5,7 @@ function installConversation() {
   var VIEWPORT = "[data-page-scroll-viewport]";
   var FOOTER = "[data-scroll-footer]";
   var BESIDE = "[data-scroll-overlay] [data-thread-rail]";
+  var TO_THE_END = '[aria-label="Scroll to latest event"]';
   var NATIVE = "data-bb-vision-conversation";
   var THREAD = /\/threads\/(thr_[^/?#]+)/;
   var STEPS = [0.04, 0.27, 0.5, 0.73, 0.96];
@@ -163,6 +164,11 @@ function installConversation() {
     "div:not(" +
     FOOTER +
     ") { visibility: hidden !important; } " +
+    inWindow +
+    FOOTER +
+    " " +
+    TO_THE_END +
+    " { visibility: hidden !important; } " +
     root +
     WINDOW +
     " " +

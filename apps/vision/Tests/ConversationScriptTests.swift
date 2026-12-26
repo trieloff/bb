@@ -101,6 +101,23 @@ struct ConversationScriptTests {
         _ = try await page.report(self.state) { $0?.covers.isEmpty == true }
     }
 
+    /// The app has a button of its own that leads to the end. The page's lay over the box
+    /// on low screens, and brought the page to the front.
+    @Test func hidesThePagesWayToTheEnd() async throws {
+        let page = try await ScriptedPage(Self.page, scripts: "conversation")
+        _ = try await page.report(state) { $0 != nil }
+        try await page.run(
+            """
+            document.querySelector("[data-scroll-footer]").insertAdjacentHTML("afterbegin",
+              `<button id="end" aria-label="Scroll to latest event" style="position: absolute;
+                 left: 184px; top: -28px; width: 32px; height: 32px">↓</button>`);
+            document.getElementById("sheet").show();
+            """)
+        let state = try await page.report(self.state) { $0?.covers.isEmpty == false }
+        #expect(state?.covers == [.init(x: 0, y: 100, width: 200, height: 200)])
+        #expect(try await style(page, "#end", "visibility") == "hidden")
+    }
+
     @Test func staysClearOfWhatThePageHasBesideTheMessages() async throws {
         let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0?.frame.width == 400 }
