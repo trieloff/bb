@@ -217,6 +217,24 @@ const everything = () => {
   ];
 };
 
+const longQuestion = () =>
+  entry(
+    "Willow",
+    "question",
+    12,
+    "The export writes one file per month. Some readers want a single file, others open them one by one. Which way should the export go from now on?",
+    {
+      ...onCard("q9"),
+      options: [
+        option("Keep one file per month, as it is"),
+        option("One file for all, with the months as chapters"),
+      ],
+      recommended: "One file for all, with the months as chapters",
+      allowsText: true,
+      waiting: 3,
+    },
+  );
+
 let mode = "lists";
 let entries = [];
 let held = [];
@@ -227,10 +245,11 @@ export function setWaiting(next = "lists") {
   held = [];
   putOff.clear();
   setFlock(hasQueue() ? flock : [], hasQueue() ? workers : []);
-  entries = mode === "queue" ? everything() : [];
+  entries =
+    mode === "queue" ? everything() : mode === "long" ? [longQuestion()] : [];
 }
 
-const hasQueue = () => mode === "queue" || mode === "calm";
+const hasQueue = () => ["queue", "calm", "long"].includes(mode);
 export const hasPlugin = () => mode !== "none";
 
 const isOnHand = ({ id, kind, source, threadId }) => {

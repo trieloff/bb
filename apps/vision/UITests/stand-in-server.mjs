@@ -549,9 +549,22 @@ async function respond(request, response) {
       return;
     }
     noteSent(thread[1], message);
+    if (message.sendAt && thread[1].startsWith("thr_flock")) {
+      hear({ held: message.input[0].text, thread: thread[1] });
+      const queuedMessage = { id: `qmsg_${message.sendAt}` };
+      answer(response, { ok: true, delivery: "queued", queuedMessage });
+      return;
+    }
     if (thread[1].startsWith("thr_demo"))
       forward(request, response, null, body);
     else answer(response, { ok: true, delivery: "sent" });
+    return;
+  }
+  const isTakenBack =
+    request.method === "DELETE" && thread?.[2].startsWith("queued-messages/");
+  if (isApp && isTakenBack && thread[1].startsWith("thr_flock")) {
+    hear({ takenBack: thread[1] });
+    answer(response, { ok: true });
     return;
   }
   const route = thread && threadRoutes[`${request.method} ${thread[2]}`];

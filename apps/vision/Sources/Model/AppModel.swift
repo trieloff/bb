@@ -168,7 +168,9 @@ final class AppModel {
 
     /// Tells the widgets where the app is. A test's model has settings of its own.
     private func leaveServer() {
-        if defaults === UserDefaults.standard { AppGroup.server = activeProfile }
+        guard defaults === UserDefaults.standard else { return }
+        AppGroup.server = activeProfile
+        NotificationCenter.default.post(name: AppGroup.serverWasLeft, object: nil)
     }
 
     private func save() {

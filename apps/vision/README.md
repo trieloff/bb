@@ -344,7 +344,8 @@ folded across at that height.
 
 Three things show what waits without the app: a Home Screen widget and a Live
 Activity (`Widgets`, the target `BBVisionWidgets`), and an Apple Watch app (`Watch`,
-the target `BBVisionWatch`). They have two folders of the app's code in common:
+the target `BBVisionWatch`) with a widget of its own (`Watch/Widgets`, the target
+`BBVisionWatchWidgets`). They have two folders of the app's code in common:
 `Sources/Attention`, the queue with its order, words and cards, and `Sources/Shared`,
 the way to the server. Neither knows the rest of the app.
 
@@ -352,6 +353,12 @@ The app leaves the server it's at in the app group `group.<bundle identifier>`, 
 pairing's credential in the keychain under the same group. `ServerLink` signs in with
 them and asks bb-decisions for the queue. In the Simulator that works as it is. A
 package for a device needs an identifier of its own for each target, and the group.
+
+The watch asks the server itself, also without the iPhone near. It has the iPhone's
+pairing: `WatchHandover` on the iPhone tells the watch by a mark that the server or the
+pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain and an app
+group of its own. Unpair the iPhone and the watch is out as well. While its app is open
+it asks for the queue every ten seconds, and its widget every half hour.
 
 ## Links
 
@@ -431,8 +438,8 @@ node Scripts/test.mjs
 ```
 
 builds the app, runs the unit tests (`Tests/`) and the UI tests (`UITests/`) on an
-iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch and an Apple Vision Pro, one after
-the other, and prints for each what passed, what failed and how long it took. It
+iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch, an Apple Vision Pro and two sizes
+of Apple Watch, one after the other, and prints for each what passed, what failed and how long it took. It
 makes simulators of its own the first time and only ever has one of them running.
 
 All checkouts on a Mac share these simulators and take turns: one build at a time,
@@ -463,10 +470,13 @@ keyboard, windows and the fold. They're listed as `differs` in `Scripts/test.mjs
 test there if what it checks looks or works differently on one of them, and run `--all`
 before a release or after a change to the layout.
 
-- Name some of `phone`, `duo`, `pad` and `vision` to run only those.
+The watch app has tests of its own, in `Watch/Tests` and `Watch/UITests`. They all run on
+the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
+
+- Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra` to run only those.
 - `--all` runs every test on every simulator.
 - `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
-  named. `--no-build` uses the last build again.
+  named; without a name, on all but the watches. `--no-build` uses the last build again.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's builds. The logs and results are in `build/test`
   until then.
@@ -506,10 +516,10 @@ has no keychain, so it can't pair.
 
 ## TestFlight
 
-1. In the Apple Developer portal, register an App ID of your own, and two more that
-   end in `.widgets` and `.watch`. Register the app group `group.<App ID>` and turn
-   App Groups on for the app and the widgets, with that group. Make an App Store
-   profile for each of the three and install them.
+1. In the Apple Developer portal, register an App ID of your own, and three more that
+   end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
+   `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
+   Store profile for each and install them.
 2. In App Store Connect, create the app with that bundle ID, and iOS and
    visionOS as its platforms.
 3. Write `Config/Local.xcconfig`, which git ignores:
@@ -520,6 +530,7 @@ has no keychain, so it can't pair.
    BB_VISION_PROFILE = bb Vision App Store
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
+   BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    ```
 
 4. Upload with an App Store Connect API key, once for each platform:

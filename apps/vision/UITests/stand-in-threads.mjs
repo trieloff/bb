@@ -374,6 +374,8 @@ export const shelfAnswers = {
         const { mttr } = known ?? {};
         return {
           threadId,
+          title: known?.title,
+          isWorking: known?.status === "active",
           headline: known?.headline ?? null,
           openQuestions: known?.openQuestions ?? 0,
           openThreads: 1,
