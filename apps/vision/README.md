@@ -282,6 +282,8 @@ Settings → Mobile, or `bb connect machine-code`.
 - With the toolbar there, a thread has no bar at the top. Its title, which opens
   its menu, floats over the messages instead (`SideTitle` in
   `Sources/Tabs/ThreadPane.swift`).
+- A thread's details open over it, and it keeps its place. As a column they would
+  take the toolbar beside the camera from the thread.
 - Folded like a book, the list and the page keep to a half each.
 - Standing like a laptop, the page is on the upright half and the threads on the
   flat one, with no list beside the page. The keyboard opens in place of the

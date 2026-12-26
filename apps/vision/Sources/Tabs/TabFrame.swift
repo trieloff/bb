@@ -7,7 +7,9 @@ struct TabFrame<Items: View, Front: View>: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
-    @State private var listWidth = 0.0
+    #if os(visionOS)
+        @State private var listWidth = 0.0
+    #endif
     /// What's beside the list while no thread is open, if there is something.
     let front: Front?
     /// The tab's list. It's told whether it's on the flat half of a folded
@@ -71,7 +73,6 @@ struct TabFrame<Items: View, Front: View>: View {
                     .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
             #else
                 list.toolbar(removing: isDesk ? .sidebarToggle : nil)
-                    .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
             #endif
         } detail: {
             NavigationStack(path: path(after: front == nil ? 1 : 0)) {
@@ -89,14 +90,17 @@ struct TabFrame<Items: View, Front: View>: View {
             .onChange(of: isDesk && places.showsList) { _, isInTheWay in
                 if isInTheWay { Task { withAnimation { places.showsList = false } } }
             }
+            .modifier(DetailsPlace(shell: shell, tab: tab))
+        #else
+            .modifier(
+                DetailsPlace(shell: shell, tab: tab, listWidth: places.showsList ? listWidth : 0))
         #endif
-        .modifier(DetailsPlace(shell: shell, tab: tab, listWidth: places.showsList ? listWidth : 0))
     }
 
     @ViewBuilder
     private var detail: some View {
         if let front {
-            onDesk(yieldsToKeyboard: true) { front }
+            onDesk { front }
                 .modifier(ListControls(shell: shell, tab: tab))
         } else {
             FirstThread(tab: tab) { thread in
@@ -115,14 +119,10 @@ struct TabFrame<Items: View, Front: View>: View {
     }
 
     #if os(visionOS)
-        private func onDesk(
-            yieldsToKeyboard: Bool = false, @ViewBuilder _ page: () -> some View
-        ) -> some View { page() }
+        private func onDesk(@ViewBuilder _ page: () -> some View) -> some View { page() }
     #else
-        private func onDesk(
-            yieldsToKeyboard: Bool = false, @ViewBuilder _ page: () -> some View
-        ) -> some View {
-            DeskLayout(yieldsToKeyboard: yieldsToKeyboard, page: page) { items(true) }
+        private func onDesk(@ViewBuilder _ page: () -> some View) -> some View {
+            DeskLayout(page: page) { items(true) }
         }
 
         /// Standing like a laptop, the list has the flat half and needs no

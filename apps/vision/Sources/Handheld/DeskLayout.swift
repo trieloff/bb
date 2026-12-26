@@ -4,17 +4,14 @@ import SwiftUI
 /// upright half, and the flat one holds what's for touching. That is
 /// also where the keyboard opens, so writing leaves the conversation in view.
 struct DeskLayout<Page: View, Desk: View>: View {
-    /// Whether the keyboard takes room from the page, which bb's own page sees to
-    /// itself.
-    var yieldsToKeyboard = false
     @ViewBuilder let page: Page
     @ViewBuilder let desk: Desk
+    @State private var fold: Fold?
     /// In the window.
     @State private var keyboardTop = Double.infinity
 
     var body: some View {
         GeometryReader { proxy in
-            let fold = Fold.dividing(proxy).flatMap { $0.direction == .across ? $0 : nil }
             VStack(spacing: 0) {
                 page.frame(height: fold?.frame.minY)
                 if let fold {
@@ -32,7 +29,9 @@ struct DeskLayout<Page: View, Desk: View>: View {
             }
             .animation(.default, value: fold)
         }
-        .ignoresSafeArea(yieldsToKeyboard ? [] : .keyboard)
+        // The flat half has the keyboard. Without one, the page makes room for it.
+        .ignoresSafeArea(fold == nil ? [] : .keyboard)
+        .onFoldChange { fold = $0?.direction == .across ? $0 : nil }
         .onReceive(
             NotificationCenter.default.publisher(
                 for: UIResponder.keyboardWillChangeFrameNotification)

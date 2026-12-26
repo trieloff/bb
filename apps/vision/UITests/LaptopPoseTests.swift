@@ -37,5 +37,53 @@
             XCTAssertLessThan(messageBox.frame.maxY, middle, "The keyboard moves the box")
             XCTAssertFalse(hasThreadsInView, "The threads show behind the keyboard")
         }
+
+        /// An iPhone Duo that's all the way open, on an iPad that would fold somewhere
+        /// out of sight.
+        func testKeepsTheMessageBoxInViewBesideTheList() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The fold is only pretended on iPads.")
+            layDown()
+            try begin(in: .toggle, fold: 5000)
+            let hide = app.buttons["Hide Sidebar"].firstMatch
+            expect(hide, "The list isn't beside the thread")
+            startWriting()
+            checkKeyboardIsBelowTheBox()
+            hide.tap()
+            expect(app.buttons["Show Sidebar"].firstMatch, "The list stays")
+            if !app.keyboards.firstMatch.exists { startWriting() }
+            checkKeyboardIsBelowTheBox()
+        }
+
+        private func checkKeyboardIsBelowTheBox() {
+            messageBox.rest()
+            let keyboard = app.keyboards.firstMatch.frame
+            XCTAssertLessThan(messageBox.frame.maxY, keyboard.minY, "The keyboard covers the box")
+            XCTAssertLessThan(
+                conversation.frame.minY, messageBox.frame.minY - 100, "The messages have no room")
+        }
+
+        /// As above. With a bar beside its camera, a column for the details would take
+        /// that from the thread, and with it the button that closes them.
+        func testHasTheDetailsOverTheThreadBesideTheList() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The fold is only pretended on iPads.")
+            layDown()
+            try begin(in: .toggle, fold: 5000)
+            expect(messageBox, "The thread has no message box")
+            for name in ["Hide Sidebar", "Show Sidebar"] {
+                messageBox.rest()
+                let place = messageBox.frame
+                XCTAssertFalse(details.exists, "The details show unasked")
+                app.buttons["details"].firstMatch.tap()
+                expect(details, "The details don't open")
+                XCTAssertEqual(messageBox.place, place, "The details move the thread")
+                app.buttons["Close"].firstMatch.tap()
+                XCTAssertTrue(details.goes(), "The details stay")
+                let list = app.buttons[name].firstMatch
+                expect(list, "There's no button for the list")
+                list.tap()
+            }
+        }
     }
 #endif

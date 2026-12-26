@@ -178,15 +178,15 @@ struct AppPlacesFrameTests {
         #expect(places.showsList)
     }
 
-    @Test(arguments: [
-        // A big iPad that lies, beside the list and without it.
-        (CGSize(width: 1010, height: 1000), true), (CGSize(width: 1366, height: 920), true),
-        (CGSize(width: 1024, height: 1240), false), (CGSize(width: 834, height: 1080), false),
-        (CGSize(width: 700, height: 400), false),
-    ])
-    func hasRoomForTheDetailsBesideAThread(size: CGSize, hasRoom: Bool) {
-        #expect(DetailsPlace.hasRoom(in: size) == hasRoom)
-    }
+    #if os(visionOS)
+        @Test(arguments: [
+            (CGSize(width: 1010, height: 1000), true), (CGSize(width: 1366, height: 920), true),
+            (CGSize(width: 1024, height: 1240), false), (CGSize(width: 700, height: 400), false),
+        ])
+        func hasRoomForTheDetailsBesideAThread(size: CGSize, hasRoom: Bool) {
+            #expect(DetailsPlace.hasRoom(in: size) == hasRoom)
+        }
+    #endif
 
     @Test func comesBackAtTheSameServerOnly() {
         let places = AppPlaces(tab: .coordinators)

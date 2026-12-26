@@ -1,16 +1,19 @@
 import SwiftUI
 
-/// Where what there is to know about a thread shows: in a column beside it where
-/// there's room for one, and otherwise over it, for as long as it's needed. The
-/// column has a navigation stack of its own, so it stands beside the thread's and
-/// not in it: one stack in another quits the app.
+/// Where what there is to know about a thread shows: over the thread, which keeps its
+/// place, for as long as it's needed. Apple Vision Pro has a column for it beside the
+/// thread, where there's room for one. The column has a navigation stack of its
+/// own, so it stands beside the thread's and not in it: one stack in another quits
+/// the app.
 struct DetailsPlace: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
-    /// What a list beside the thread takes of the room.
-    var listWidth = 0.0
-    @State private var size = CGSize.zero
+    #if os(visionOS)
+        /// What a list beside the thread takes of the room.
+        var listWidth = 0.0
+        @State private var size = CGSize.zero
+    #endif
 
     func body(content: Content) -> some View {
         Group {
@@ -19,26 +22,14 @@ struct DetailsPlace: ViewModifier {
                     DetailsPanel(shell: shell)
                 }
             } else {
-                let isBeside = isPresented(beside: true).wrappedValue
-                Group {
-                    #if os(visionOS)
-                        HStack(spacing: 0) {
-                            content
-                            if isBeside { edgedColumn }
-                        }
-                    #else
-                        content.safeAreaInset(edge: .trailing, spacing: 0) {
-                            if isBeside { edgedColumn }
-                        }
-                    #endif
-                }
-                .animation(.default, value: isBeside)
+                #if os(visionOS)
+                    beside(content)
+                #else
+                    // `DetailsButton` has them in a popover. A column would take the
+                    // bar beside the camera of an iPhone Duo from the thread.
+                    content
+                #endif
             }
-        }
-        .background {
-            // Not of what a keyboard leaves, or an upright iPad would be a wide one.
-            Color.clear.ignoresSafeArea(.keyboard)
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         }
         .onChange(of: hasRoom, initial: true) { _, hasRoom in
             if let hasRoom { places.hasRoomForDetails = hasRoom }
@@ -46,43 +37,7 @@ struct DetailsPlace: ViewModifier {
         .modifier(TakesPanel(shell: shell, isOnShow: isOnShow))
     }
 
-    private var edgedColumn: some View {
-        HStack(spacing: 0) {
-            Divider().ignoresSafeArea()
-            column
-        }
-        .transition(.move(edge: .trailing))
-    }
-
-    private var column: some View {
-        sidebar
-            #if os(visionOS)
-                .frame(width: 340)
-            #else
-                .frame(width: 320)
-            #endif
-            .background { Ground() }
-    }
-
-    @ViewBuilder
-    private var sidebar: some View {
-        if let thread = places.thread { RightSidebar(shell: shell, thread: thread) }
-    }
-
     private var isOnShow: Bool { places.isOnShow(in: tab) }
-
-    /// Nil while another tab decides.
-    private var hasRoom: Bool? {
-        guard isOnShow, size != .zero else { return nil }
-        return !places.isStacked
-            && Self.hasRoom(in: CGSize(width: size.width - listWidth, height: size.height))
-    }
-
-    /// The messages need some room, too, and on an upright iPad all there is. Beside
-    /// the list, what a big one has left when it lies is about square.
-    static func hasRoom(in size: CGSize) -> Bool {
-        size.width >= 780 && size.width > size.height * 0.9
-    }
 
     private func isPresented(beside isBeside: Bool) -> Binding<Bool> {
         Binding {
@@ -91,6 +46,43 @@ struct DetailsPlace: ViewModifier {
             if isOnShow, places.hasRoomForDetails == isBeside { places.showsDetails = isShown }
         }
     }
+
+    #if os(iOS)
+        private var hasRoom: Bool? { isOnShow ? false : nil }
+    #else
+        private func beside(_ content: Content) -> some View {
+            let isBeside = isPresented(beside: true).wrappedValue
+            return HStack(spacing: 0) {
+                content
+                if isBeside { column.transition(.move(edge: .trailing)) }
+            }
+            .animation(.default, value: isBeside)
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        }
+
+        private var column: some View {
+            HStack(spacing: 0) {
+                Divider().ignoresSafeArea()
+                Group {
+                    if let thread = places.thread { RightSidebar(shell: shell, thread: thread) }
+                }
+                .frame(width: 340)
+                .background { Ground() }
+            }
+        }
+
+        /// Nil while another tab decides.
+        private var hasRoom: Bool? {
+            guard isOnShow, size != .zero else { return nil }
+            return !places.isStacked
+                && Self.hasRoom(in: CGSize(width: size.width - listWidth, height: size.height))
+        }
+
+        /// The messages need some, too.
+        static func hasRoom(in size: CGSize) -> Bool {
+            size.width >= 780 && size.width > size.height * 0.9
+        }
+    #endif
 }
 
 /// Has the app show what the page opens in its own panel.
