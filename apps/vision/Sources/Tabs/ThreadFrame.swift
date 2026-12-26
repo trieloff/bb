@@ -44,5 +44,5 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
 
 extension AppPlaces {
     /// The one the thread of such a window is in, for the lack of tabs.
-    static let tabOfWindow = AppTab.active
+    static let tabOfWindow = AppTab.work
 }

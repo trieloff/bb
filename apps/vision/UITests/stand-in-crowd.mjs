@@ -383,21 +383,24 @@ export const crowdAnswers = {
     },
     undoAnswer: ({ answerId }) => ({ ok: answered.delete(answerId) }),
     listCoordinators: () => ({
-      coordinators: coordinators.map(({ id, headline, metrics, mttr }) => ({
-        threadId: id,
-        headline,
-        openQuestions: 0,
-        openThreads: 1,
-        metrics: {
-          prOpen: metrics[0],
-          prDraft: metrics[1],
-          prFailing: metrics[2],
-          issuesOpen: metrics[3],
-          closedPerDay: 1,
-          drainDays: null,
-          mttr,
-        },
-      })),
+      coordinators: coordinators.map(
+        ({ id, project, headline, metrics, mttr }) => ({
+          threadId: id,
+          projectIds: [projectID(project)],
+          headline,
+          openQuestions: 0,
+          openThreads: 1,
+          metrics: {
+            prOpen: metrics[0],
+            prDraft: metrics[1],
+            prFailing: metrics[2],
+            issuesOpen: metrics[3],
+            closedPerDay: 1,
+            drainDays: null,
+            mttr,
+          },
+        }),
+      ),
     }),
   },
 };

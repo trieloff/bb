@@ -51,6 +51,7 @@ const coordinators = [
     openQuestions: 2,
     metrics: [3, 1, 0, 90, 6.4, 14],
     mttr: week,
+    alsoFor: ["proj_kites"],
   },
   {
     title: "Billing Coordinator",
@@ -374,6 +375,7 @@ export const shelfAnswers = {
         const { mttr } = known ?? {};
         return {
           threadId,
+          projectIds: [(known?.project ?? demo).id, ...(known?.alsoFor ?? [])],
           title: known?.title,
           isWorking: known?.status === "active",
           headline: known?.headline ?? null,

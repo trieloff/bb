@@ -122,9 +122,6 @@ final class PageBox {
         page?("open", [menu.rawValue])
     }
 
-    /// Has the page ask for the folder of a new project.
-    func addProject() { page?("pick", ["project", "New project"]) }
-
     func press(_ button: Button, at frame: CGRect) {
         onOpenMenu?(.init(frame: frame))
         page?("press", [button.id])

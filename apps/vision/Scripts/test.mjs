@@ -65,6 +65,7 @@ const SIMULATORS = {
     model: "iPhone Duo",
     platform: IOS,
     differs: [
+      "SmokeTests/testAddsAProject",
       "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAnswersInOnesOwnWords",
@@ -87,6 +88,7 @@ const SIMULATORS = {
     model: "iPad Pro 11-inch (M5)",
     platform: IOS,
     differs: [
+      "SmokeTests/testAddsAProject",
       "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testActsOnSeveralThreads",
       "SmokeTests/testAllowsACommand",

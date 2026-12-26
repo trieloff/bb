@@ -6,6 +6,7 @@ struct NewThreadScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let shell: WebShell
     @State private var isChoosingBranch = false
+    @State private var isAddingProject = false
 
     private var composer: Composer { shell.composer(at: .newThread) }
 
@@ -19,8 +20,12 @@ struct NewThreadScreen: View {
                             failure(start)
                         } else {
                             ProjectTiles(
-                                start: start, recent: recent, columns: columns(width),
-                                add: addProject)
+                                start: start, recent: recent, columns: columns(width)
+                            ) {
+                                composer.requestFocus(false)
+                                isAddingProject = true
+                            }
+                            if start.canMakeCoordinator { CoordinatorOption(start: start) }
                             rows(start)
                         }
                     }
@@ -42,18 +47,17 @@ struct NewThreadScreen: View {
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
         .task(id: shell.projectToBegin) { await composer.start?.open(shell.projectToBegin) }
-        .onChange(of: shell.dialogs.isOpen) { _, isOpen in
-            if !isOpen { Task { await composer.start?.meetNew() } }
-        }
         .sheet(isPresented: $isChoosingBranch) {
             if let start = composer.start { BranchPicker(start: start) }
         }
-    }
-
-    /// The page has to be there for it.
-    private var addProject: (() -> Void)? {
-        guard shell.phase == .ready else { return nil }
-        return { shell.box.addProject() }
+        .sheet(isPresented: $isAddingProject) {
+            let session = composer.server.session
+            NewProjectSheet {
+                try await ThreadBoard.send($0, session)
+            } onAdd: { project in
+                await composer.start?.open(project, isNew: true)
+            }
+        }
     }
 
     private static let margin = 16.0
@@ -140,8 +144,8 @@ private struct ProjectTiles: View {
     /// Those used last, by id.
     let recent: [String]
     let columns: Int
-    /// Asks for the folder of a new one; nil while that can't be done.
-    let add: (() -> Void)?
+    /// Asks for the folder of a new one.
+    let add: () -> Void
 
     private static let none = ThreadStart.Project(
         id: ThreadReference.personalProjectID, name: "No project")
@@ -176,14 +180,12 @@ private struct ProjectTiles: View {
                                     start.choose(project: project.id)
                                 })
                         }
-                        if let add {
-                            Divider()
-                            Button("New project", systemImage: "folder.badge.plus", action: add)
-                        }
+                        Divider()
+                        Button("New project", systemImage: "folder.badge.plus", action: add)
                     } label: {
                         label("All projects", "ellipsis", isChosen: false)
                     }
-                } else if let add {
+                } else {
                     Button(action: add) {
                         label("New project", "folder.badge.plus", isChosen: false)
                     }
@@ -230,6 +232,76 @@ private struct ProjectTiles: View {
         .background(isChosen ? Shade.linkGround : Shade.paper, in: shape)
         .contentShape(shape)
         .lightsUp(in: shape)
+    }
+}
+
+/// Has the thread look after its project, from a brief that's ready for it.
+private struct CoordinatorOption: View {
+    @Bindable var start: ThreadStart
+    @State private var isReading = false
+
+    var body: some View {
+        DetailsGroup {
+            Toggle(isOn: $start.wantsCoordinator.animation()) {
+                HStack(spacing: 12) {
+                    Image(systemName: Coordinator.symbol).foregroundStyle(Shade.softWords)
+                        .frame(width: 22)
+                    Text("Coordinator").foregroundStyle(Shade.words).lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: BoxSize.target + 4)
+            .accessibilityIdentifier("coordinator")
+            if start.wantsCoordinator {
+                Button { isReading = true } label: {
+                    SettingLabel(
+                        title: "Brief", symbol: "text.page",
+                        value: start.hasOwnBrief ? "Edited" : "Default")
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("brief")
+            }
+        }
+        .sheet(isPresented: $isReading) { BriefPage(start: start) }
+    }
+}
+
+/// What a coordinator is told first, for the person to read and change.
+private struct BriefPage: View {
+    @Environment(\.dismiss) private var dismiss
+    let start: ThreadStart
+    @State private var text = ""
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $text)
+                .scrollContentBackground(.hidden)
+                .padding(.horizontal, 16)
+                .accessibilityIdentifier("brief-text")
+                .navigationTitle("Brief")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close", systemImage: "xmark", role: .cancel) { dismiss() }
+                    }
+                    if let usual = start.setup?.brief, text != usual {
+                        ToolbarItem(placement: .topBarTrailing) {
+                            Button("Reset", systemImage: "arrow.counterclockwise") { text = usual }
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Save", systemImage: "checkmark") {
+                            start.brief = text
+                            dismiss()
+                        }
+                        .disabled(text == start.brief)
+                    }
+                }
+        }
+        .onAppear { text = start.brief }
+        #if os(visionOS)
+            .frame(width: 640, height: 720)
+        #endif
     }
 }
 

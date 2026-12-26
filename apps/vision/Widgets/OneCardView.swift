@@ -635,7 +635,7 @@ extension OneCardFace {
     var link: URL {
         switch self {
         case .card(let stop, _, _, _): stop.entries.first.map(AppLink.inbox) ?? AppLink.inbox
-        case .calm: AppLink.coordinators
+        case .calm: AppLink.projects
         case .sent, .trouble, .silent, .needs: AppLink.inbox
         }
     }

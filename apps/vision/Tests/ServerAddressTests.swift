@@ -66,7 +66,7 @@ struct ServerAddressTests {
         #expect(
             link("bbvision://window/projects/p/threads/t") == .thread(path: "/projects/p/threads/t"))
         #expect(link("bbvision://overview") == .overview)
-        #expect(link(AppLink.coordinators.absoluteString) == .visit(.tab(.coordinators)))
+        #expect(link(AppLink.projects.absoluteString) == .visit(.tab(.projects)))
         #expect(link(AppLink.inbox.absoluteString) == .visit(.tab(.inbox)))
         #expect(link(AppLink.thread("thr_a").absoluteString) == .page(path: "/threads/thr_a"))
         let entry = Attention.Entry(

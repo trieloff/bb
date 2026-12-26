@@ -102,9 +102,11 @@ export function promptAnswer(method, path, searchParams, body) {
   if (method !== "POST") return null;
   if (area === "projects" && rest === "attachments") return [keep(body), 201];
   if (area === "threads" && id === undefined) {
-    const { projectId, environment, input } = JSON.parse(body.toString());
+    const { projectId, environment, input, title } = JSON.parse(
+      body.toString(),
+    );
     const text = input.map((piece) => piece.text ?? "").join("");
-    hear({ began: text, projectId, environment });
+    hear({ began: text, projectId, environment, title });
     return [{ id: "thr_demo00000003", projectId: "proj_demo00000001" }, 201];
   }
   return null;

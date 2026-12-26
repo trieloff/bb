@@ -72,6 +72,24 @@ struct ComposerServerTests {
         {"kind":"path","source":"workspace","entryKind":"file","path":"docs/read.md","label":"read.md"}
         """
 
+    /// What there is to know for a new thread.
+    private static let toBegin = [
+        "GET sidebar-bootstrap": """
+            {"projects":[{"id":"proj_1","name":"Shop","kind":"standard","gitRemoteUrl":null,
+              "threads":[],"sources":[{"id":"s1","type":"local_path","hostId":"h1","path":"/shop"}]}],
+             "personalProject":{"id":"proj_personal","name":"Personal","kind":"personal",
+              "gitRemoteUrl":null,"threads":[],"sources":[]}}
+            """,
+        "GET hosts": #"[{"id":"h1","name":"Bee","type":"persistent","status":"connected"}]"#,
+        "GET system/environment-providers": """
+            {"providers":[{"id":"git-worktree","displayName":"New worktree","machineProviderId":null,
+              "requires":{"projectCheckout":false,"gitCheckout":true,"gitRemote":false,
+              "projectless":false},"inputs":{},"acceptsEmptyInputs":false,"machineAvailability":{}}]}
+            """,
+        "GET projects/proj_1/branches": #"{"branches":["main","dark"]}"#,
+        "POST threads": #"{"id":"thr_2","projectId":"proj_1"}"#,
+    ]
+
     private let settings: UserDefaults
     private let server: PromptServer
 
@@ -190,25 +208,10 @@ struct ComposerServerTests {
     }
 
     @Test func startsAThread() async throws {
-        PromptStub.answers.merge([
-            "GET sidebar-bootstrap": """
-                {"projects":[{"id":"proj_1","name":"Shop","kind":"standard","gitRemoteUrl":null,
-                  "threads":[],"sources":[{"id":"s1","type":"local_path","hostId":"h1","path":"/shop"}]}],
-                 "personalProject":{"id":"proj_personal","name":"Personal","kind":"personal",
-                  "gitRemoteUrl":null,"threads":[],"sources":[]}}
-                """,
-            "GET hosts": #"[{"id":"h1","name":"Bee","type":"persistent","status":"connected"}]"#,
-            "GET system/environment-providers": """
-                {"providers":[{"id":"git-worktree","displayName":"New worktree","machineProviderId":null,
-                  "requires":{"projectCheckout":false,"gitCheckout":true,"gitRemote":false,
-                  "projectless":false},"inputs":{},"acceptsEmptyInputs":false,"machineAvailability":{}}]}
-                """,
-            "GET projects/proj_1/branches": #"{"branches":["main","dark"]}"#,
-            "POST threads": #"{"id":"thr_2","projectId":"proj_1"}"#,
-        ]) { $1 }
+        PromptStub.answers.merge(Self.toBegin) { $1 }
         let composer = composer(at: .newThread)
         var begun: ThreadReference?
-        composer.onStart = { begun = $0 }
+        composer.onStart = { thread, _ in begun = thread }
         let start = try #require(composer.start)
         write("One", in: composer)
         #expect(!composer.isReady)
@@ -226,6 +229,50 @@ struct ComposerServerTests {
         let environment = try #require(body["environment"] as? [String: Any])
         #expect(environment["environmentProviderId"] as? String == "git-worktree")
         #expect(!composer.hasMessage && !composer.isStarting)
+    }
+
+    /// A new thread for a project whose plugin has this ready for a coordinator.
+    private func start(_ setup: String?) async throws -> (Composer, ThreadStart) {
+        PromptStub.answers.merge(Self.toBegin) { $1 }
+        PromptStub.answers["POST plugins/decisions/rpc/coordinatorSetup"] = setup
+        let composer = composer(at: .newThread)
+        let start = try #require(composer.start)
+        await start.open("proj_1")
+        return (composer, start)
+    }
+
+    @Test func startsACoordinator() async throws {
+        PromptStub.answers["POST plugins/decisions/rpc/startCoordinator"] =
+            #"{"ok":true,"result":{"ok":true,"hasCheck":false,"reason":"Automations are off"}}"#
+        let (composer, start) = try await start(
+            #"{"ok":true,"result":{"title":"Demo Coordinator","brief":"Look after Demo.","coordinators":[]}}"#)
+        var end: (ThreadReference, String?)?
+        composer.onStart = { end = ($0, $1) }
+        #expect(start.canMakeCoordinator && !composer.isReady)
+        start.wantsCoordinator = true
+        // The brief is enough to begin with.
+        #expect(composer.isReady)
+        write("Begin with the docs.", in: composer)
+        composer.submit()
+        try await until { end != nil }
+        let body = try PromptStub.sent("POST threads")
+        let text = (body["input"] as? [[String: Any]])?.compactMap { $0["text"] as? String }.joined()
+        #expect(text == "Look after Demo.\n\nBegin with the docs.")
+        #expect(body["title"] as? String == "Demo Coordinator")
+        let started = try PromptStub.sent("POST plugins/decisions/rpc/startCoordinator")
+        #expect(started["threadId"] as? String == "thr_2")
+        #expect(end?.0.threadID == "thr_2" && end?.1 == "Automations are off")
+        #expect(!start.wantsCoordinator)
+    }
+
+    @Test func offersACoordinatorOnlyWhereThereIsNone() async throws {
+        let (_, covered) = try await start(
+            #"{"ok":true,"result":{"title":"A","brief":"B","coordinators":["thr_9"]}}"#)
+        covered.wantsCoordinator = true
+        #expect(!covered.canMakeCoordinator && !covered.makesCoordinator)
+        // Without the plugin.
+        let (composer, start) = try await start(nil)
+        #expect(start.isReady && !start.canMakeCoordinator && !composer.isReady)
     }
 
     @Test func looksBackAtWhatWasSent() async throws {

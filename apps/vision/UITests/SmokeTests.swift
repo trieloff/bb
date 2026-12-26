@@ -74,7 +74,7 @@ final class SmokeTests: XCTestCase {
         return listed(thread(title), title)
     }
 
-    private func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
+    func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
         expect(threads.cells.firstMatch, "The native list didn't load")
         // From the top, unless it's in view already.
         if !row.exists || isUnderTheBar(row) { showTopOfList() }
@@ -302,7 +302,7 @@ final class SmokeTests: XCTestCase {
         try begin()
         let title = "Make the cart remember coupons"
         choose("Coordinator", for: title)
-        choose(tab: "Coordinators")
+        choose(tab: "Projects")
         expect(thread(title), "It isn't a coordinator")
         choose("Coordinator", for: title)
         XCTAssertTrue(thread(title).goes(), "It's still a coordinator")
@@ -645,7 +645,7 @@ final class SmokeTests: XCTestCase {
         }
 
         func testSwipesAThread() throws {
-            try begin(at: "Active")
+            try begin(at: "Work")
             let title = "Write onboarding docs"
             listed(title).swipeLeft()
             expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)

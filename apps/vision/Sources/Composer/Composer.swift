@@ -100,8 +100,8 @@ final class Composer {
     @ObservationIgnored let drafts: DraftStore
     /// Calls a function of box.js. Nil comes back while there's no page.
     @ObservationIgnored private let page: DraftStore.Page
-    /// Leads to a thread that has just begun.
-    @ObservationIgnored var onStart: ((ThreadReference) -> Void)?
+    /// Leads to a thread that has just begun, and says there if something went wrong.
+    @ObservationIgnored var onStart: ((ThreadReference, _ problem: String?) -> Void)?
     /// Gives the page a key that isn't about writing.
     @ObservationIgnored var onShortcut: ((_ key: String, _ modifiers: [String: Bool]) -> Void)?
     /// Gives the page the keyboard, as for what a shortcut opened there.
@@ -379,8 +379,23 @@ final class Composer {
     }
 
     var isReady: Bool {
-        guard hasMessage, uploads.isEmpty, !isStarting else { return false }
-        return start.map { $0.isReady && options?.selection != nil } ?? true
+        guard uploads.isEmpty, !isStarting else { return false }
+        guard let start else { return hasMessage }
+        return hasOpening && start.isReady && options?.selection != nil
+    }
+
+    /// Whether there's something for the agent to begin with. A coordinator has its
+    /// brief.
+    private var hasOpening: Bool {
+        hasMessage || start.map { $0.makesCoordinator && !$0.brief.isEmpty } ?? false
+    }
+
+    /// The first message of a thread, with a coordinator's brief before it.
+    private var opening: MessageDraft {
+        let own = message
+        guard let start, start.makesCoordinator, !start.brief.isEmpty else { return own }
+        let brief = MessageDraft.Part.text(start.brief + (own.parts.hasText ? "\n\n" : ""))
+        return MessageDraft(parts: [brief].joined(with: own.parts), attachments: own.attachments)
     }
 
     /// What reading it all again would take, when it's time to sum it up first.
@@ -393,7 +408,7 @@ final class Composer {
 
     /// What the button does.
     func submit() {
-        if hasMessage {
+        if hasOpening {
             send(usualWay ?? .queue)
         } else if isWorking {
             stop()
@@ -490,26 +505,41 @@ final class Composer {
         struct Begun: Decodable { let id, projectId: String }
         isStarting = true
         defer { isStarting = false }
+        let title = start.makesCoordinator ? start.setup?.title : nil
         do {
             let body = try await TimelineEngine.forPrompts().createBody(
                 .init([
-                    "draft": .of(message.stored ?? ""), "projectId": .of(project),
+                    "draft": .of(opening.stored ?? ""), "projectId": .of(project),
                     "providerId": .of(provider), "execution": .raw(execution),
                     "chosen": .of(chosen), "environment": .raw(environment),
                     "sendAt": .of(date?.milliseconds),
                 ]))
             guard let body else { return nil }
             let thread = try JSONDecoder().decode(
-                Begun.self, from: try await server.post("threads", body))
+                Begun.self, from: try await server.post("threads", Self.titled(body, title)))
+            // The thread is there now, whatever becomes of the rest.
+            let failure = title == nil ? nil : await server.startCoordinator(thread.id)
             clear()
             chosen = PromptChoices()
+            start.forgetCoordinator()
             onStart?(
                 ThreadReference(
-                    profileID: server.id, threadID: thread.id, projectID: thread.projectId))
+                    profileID: server.id, threadID: thread.id, projectID: thread.projectId),
+                failure)
             return nil
         } catch {
             return error.localizedDescription
         }
+    }
+
+    /// Has bb not look for a name itself.
+    nonisolated static func titled(_ body: String, _ title: String?) -> String {
+        guard let title,
+            var fields = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any]
+        else { return body }
+        fields["title"] = title
+        let data = try? JSONSerialization.data(withJSONObject: fields)
+        return data.map { String(decoding: $0, as: UTF8.self) } ?? body
     }
 
     private func clear() {

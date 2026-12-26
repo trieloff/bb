@@ -363,22 +363,22 @@ struct AppPlacesTests {
 
     @Test func goesFromAThreadToItsDecisionsAndBack() {
         let places = AppPlaces()
-        places.choose(.active)
+        places.choose(.work)
         places.open(thread)
         places.showInbox(first: thread, entry: "teal")
         #expect(places.tab == .inbox && places.inboxFirst == thread && places.thread == nil)
         places.goBack()
-        #expect(places.tab == .active && places.thread == thread && places.inboxFirst == nil)
+        #expect(places.tab == .work && places.thread == thread && places.inboxFirst == nil)
     }
 
     @Test func goesBackToTheListWhenItsTabIsChosenAgain() {
         let places = AppPlaces()
-        places.choose(.active)
+        places.choose(.work)
         places.open(thread)
-        places.choose(.coordinators)
-        places.choose(.active)
+        places.choose(.projects)
+        places.choose(.work)
         #expect(places.thread == thread)
-        places.choose(.active)
+        places.choose(.work)
         #expect(places.thread == nil)
     }
 }

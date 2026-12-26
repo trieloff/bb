@@ -38,6 +38,24 @@ struct ThreadSummaryTests {
         #expect(try bootstrap([thread("seen", status: "error")]).first?.state == .idle)
     }
 
+    @Test func knowsWhereAProjectsCodeIs() throws {
+        func project(_ remote: String) throws -> ProjectSummary? {
+            let json = """
+                {"projects":[{"id":"a","name":"App","gitRemoteUrl":\(remote),"createdAt":3000,"threads":[],
+                  "sources":[{"path":"/old"},{"path":"/home/dev/app","isDefault":true}]}],
+                 "personalProject":{"id":"proj_personal","name":"Personal","threads":[]}}
+                """
+            return try JSONDecoder().decode(SidebarBootstrap.self, from: Data(json.utf8))
+                .summaries(at: .now).last
+        }
+        for remote in ["https://github.com/acme/app.git", "git@github.com:acme/app.git", "https://git.acme.test/acme/app"] {
+            #expect(try project("\"\(remote)\"")?.repository == "acme/app")
+        }
+        let own = try project("null")
+        #expect(own?.repository == nil && own?.folder == "/home/dev/app")
+        #expect(own?.usedAt == Date(timeIntervalSince1970: 3))
+    }
+
     @Test func countsWhatRunsInTheBackground() throws {
         func state(_ activity: String, since: Int) throws -> ThreadSummary.State? {
             let more = #""activity":{\#(activity)},"statusChangedAt":\#(since),"#

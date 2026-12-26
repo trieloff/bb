@@ -470,7 +470,7 @@ private struct AtWork: View {
                 let others = paces.count - Self.limit
                 if others > 0 {
                     row(others == 1 ? "1 other" : "\(others) others", nil, nil) {
-                        places.choose(.coordinators)
+                        places.choose(.projects)
                     }
                 }
             }

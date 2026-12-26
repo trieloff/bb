@@ -1,0 +1,105 @@
+import XCTest
+
+/// The projects without a coordinator, and how they come by one.
+extension SmokeTests {
+    private func project(_ name: String) -> XCUIElement {
+        app.buttons.matching(
+            NSPredicate(format: "identifier == 'project-row' AND label BEGINSWITH %@", name)
+        ).firstMatch
+    }
+
+    private func reach(_ row: XCUIElement, _ name: String) {
+        showList()
+        _ = listed(row, name)
+    }
+
+    /// The choice of a project for a new thread.
+    private func choice(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "project")[name].firstMatch
+    }
+
+    func testListsTheProjectsWithoutACoordinator() throws {
+        try begin(at: "Projects")
+        let garden = project("Garden planner")
+        reach(garden, "Garden planner")
+        XCTAssertTrue(garden.label.contains("example/garden"), garden.label)
+        // One that a coordinator looks after along with its own leads to that.
+        let kites = project("Kites")
+        reach(kites, "Kites")
+        XCTAssertTrue(kites.label.contains("Webshop"), kites.label)
+        kites.tap()
+        XCTAssertTrue(
+            until { messageBox.exists && messageBox.label.contains("Webshop") },
+            "Its coordinator doesn't open")
+    }
+
+    func testStartsACoordinator() throws {
+        try begin(at: "Projects")
+        reach(project("Garden planner"), "Garden planner")
+        project("Garden planner").tap()
+        expect(choice("Garden planner"), "It isn't the page for a new thread")
+        XCTAssertTrue(until { choice("Garden planner").isSelected }, "Another project is chosen")
+        let option = app.switches["coordinator"].firstMatch
+        expect(option, "It can't have a coordinator")
+        let send = app.buttons["send-message"].firstMatch
+        XCTAssertFalse(send.isEnabled, "There's nothing to send yet")
+        // The switch itself is within its row.
+        let knob = option.switches.firstMatch
+        (knob.exists ? knob : option).tap()
+
+        let brief = app.buttons["brief"].firstMatch
+        expect(brief, "The brief isn't there to read", within: 5)
+        brief.rest()
+        brief.tap()
+        let text = app.textViews["brief-text"].firstMatch
+        expect(text, "The brief doesn't open", within: 5)
+        XCTAssertEqual(text.value as? String, "You look after Garden planner.")
+        app.navigationBars["Brief"].buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(text.goes(), "The brief stays open")
+
+        XCTAssertTrue(until { send.isEnabled }, "The brief isn't enough to begin with")
+        send.tap()
+        expect(conversation, "The new thread doesn't open")
+        let heard = try heard()
+        XCTAssertTrue(heard.contains(#""began":"You look after Garden planner.""#), heard)
+        XCTAssertTrue(heard.contains(#""title":"Garden planner Coordinator""#), heard)
+        XCTAssertTrue(heard.contains(#""coordinator":"thr_demo00000003""#), heard)
+    }
+
+    func testAddsAProject() throws {
+        try begin(at: "Projects")
+        expect(threads.cells.firstMatch, "The projects don't show up")
+        app.buttons["New project"].firstMatch.tap()
+        let sheet = app.navigationBars["New project"].firstMatch
+        expect(sheet, "It doesn't ask for the folder", within: 5)
+        expect(app.buttons["found-repository"].firstMatch, "No repository is offered", within: 5)
+        app.buttons["Choose a folder"].firstMatch.tap()
+
+        func folder(_ name: String) -> XCUIElement {
+            app.buttons.matching(identifier: "folder")[name].firstMatch
+        }
+        expect(folder("notes"), "The folders don't show up", within: 5)
+        XCTAssertFalse(app.buttons["Add"].firstMatch.exists, "All of the person's files would be one")
+        folder("notes").rest()
+        folder("notes").tap()
+        expect(app.navigationBars["notes"].firstMatch, "The folder doesn't open", within: 5)
+
+        app.buttons["New folder"].firstMatch.tap()
+        let name = app.alerts["New folder"].textFields.firstMatch
+        expect(name, "It doesn't ask for the name", within: 5)
+        name.tap()
+        name.typeText("recipes")
+        app.alerts.buttons["Create"].firstMatch.tap()
+        expect(app.navigationBars["recipes"].firstMatch, "The new folder doesn't open", within: 5)
+        app.buttons["Add"].firstMatch.tap()
+
+        // It goes on to a first thread there.
+        expect(choice("recipes"), "The project isn't there")
+        XCTAssertTrue(until { choice("recipes").isSelected }, "Another project is chosen")
+        let heard = try heard()
+        XCTAssertTrue(heard.contains(#""added":"recipes""#), heard)
+        XCTAssertTrue(heard.contains("notes"), heard)
+        app.buttons["Close"].firstMatch.tap()
+        reach(project("recipes"), "recipes")
+    }
+}

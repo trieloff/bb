@@ -123,7 +123,7 @@ extension SmokeTests {
 
     /// The pretend call breaks off if the page ever leaves the window.
     func testKeepsTheTalkFromTabToTabAndInASheet() throws {
-        try begin(at: "Active", talks: true)
+        try begin(at: "Work", talks: true)
         uncover()
         expect(talkButton, "A list has no button to talk")
         talkButton.tap()

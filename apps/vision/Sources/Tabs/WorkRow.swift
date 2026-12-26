@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The rows of a section in Active.
-struct ActiveRows: View {
+/// The rows of a section in Work.
+struct WorkRows: View {
     @Environment(\.threadHand) private var hand
     @Environment(\.threadOrder) private var order
     let families: [ThreadFamily]
@@ -11,7 +11,7 @@ struct ActiveRows: View {
 
     var body: some View {
         ForEach(families) { family in
-            ActiveRow(
+            WorkRow(
                 family: family, place: places.names[family.id] ?? family.thread.projectName,
                 opened: family.contains(anyOf: opened) ? opened : []
             )
@@ -31,7 +31,7 @@ struct ActiveRows: View {
 /// when it last had news, whom it works for with its key numbers, and two lines of how
 /// it stands. Each has its room whether there's something to say or not, so that all
 /// rows are as tall and none moves another.
-private struct ActiveRow: View {
+private struct WorkRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     let family: ThreadFamily

@@ -3,15 +3,15 @@ import Observation
 
 /// The four places the app is made of.
 enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
-    case inbox, active, coordinators, search
+    case inbox, work, projects, search
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .inbox: "Inbox"
-        case .active: "Active"
-        case .coordinators: "Coordinators"
+        case .work: "Work"
+        case .projects: "Projects"
         case .search: "Search"
         }
     }
@@ -19,8 +19,8 @@ enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
     var symbol: String {
         switch self {
         case .inbox: "tray.fill"
-        case .active: "bubble.left.and.bubble.right.fill"
-        case .coordinators: "point.3.filled.connected.trianglepath.dotted"
+        case .work: "briefcase.fill"
+        case .projects: "folder.fill"
         case .search: "magnifyingglass"
         }
     }
@@ -83,6 +83,8 @@ final class AppPlaces {
             settle()
         }
     }
+    /// Whether a folder is being chosen for a new project.
+    var isAddingProject = false
     private var isSheetOpen = false
     /// The sheet keeps the page until it's out of view.
     private(set) var isSheetClosing = false
@@ -236,7 +238,7 @@ final class AppPlaces {
         page = nil
         guard self.thread?.threadID != thread.threadID else { return }
         origin = nil
-        if tab == .inbox { tab = isCoordinator ? .coordinators : .active }
+        if tab == .inbox { tab = isCoordinator ? .projects : .work }
         open(thread)
     }
 

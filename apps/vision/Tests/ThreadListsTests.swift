@@ -43,6 +43,36 @@ struct ThreadListsTests {
         #expect(projects.recent.map(\.id) == ["new", "old"])
     }
 
+    @Test func listsTheProjectsNoCoordinatorStandsFor() {
+        func project(_ id: String, _ threads: [ThreadSummary] = [], madeAt: Double = 0) -> ProjectSummary {
+            ProjectSummary(
+                id: id, name: id, isPersonal: id == "own",
+                createdAt: Date(timeIntervalSince1970: madeAt), threads: threads)
+        }
+        let projects = [
+            project("own", [thread("both", in: "own"), thread("one", in: "own")]),
+            project("zoo"), project("cart", [thread("old", in: "cart")]), project("docs", madeAt: 30),
+            project("shop"), project("app", [thread("1", in: "app", at: 20)]),
+        ]
+        func items(
+            _ order: CoordinatorOrder, _ looksAfter: [String: [String]?]
+        ) -> [ProjectListItem] {
+            let coordinators = looksAfter.map { id, projects in
+                Coordinator(id: id, projectIDs: projects, headline: nil, openQuestions: 0, openThreads: 0)
+            }
+            return ProjectListItem.items(
+                projects, coordinators: Dictionary(uniqueKeysWithValues: coordinators.map { ($0.id, $0) }),
+                by: order)
+        }
+        // The one of a single project has a row for both.
+        let some = items(.hardest, ["one": ["shop"], "both": ["zoo", "docs"]])
+        #expect(some.map(\.id) == ["docs", "app", "cart", "zoo"])
+        #expect(some.map(\.coordinator?.id) == ["both", nil, nil, "both"])
+        #expect(items(.name, [:]).map(\.id) == ["app", "cart", "docs", "shop", "zoo"])
+        // An older plugin doesn't say which they are.
+        #expect(items(.name, ["old": nil]).map(\.id) == ["app", "docs", "shop", "zoo"])
+    }
+
     private func entry(
         _ thread: String, _ kind: Attention.Entry.Kind, of coordinator: String? = nil
     ) -> Attention.Entry {

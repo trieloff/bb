@@ -23,8 +23,13 @@ struct Coordinator: Identifiable, Hashable, Sendable {
         let closed: Int
     }
 
+    /// What stands for one wherever there's no room for more.
+    static let symbol = "point.3.filled.connected.trianglepath.dotted"
+
     /// The coordinator's thread.
     let id: String
+    /// The projects it looks after; nil from a plugin that doesn't say.
+    var projectIDs: [String]?
     let headline: String?
     let openQuestions: Int
     let openThreads: Int

@@ -36,7 +36,7 @@ extension SmokeTests {
     }
 
     func testFindsThingsOfEveryKind() throws {
-        try begin(at: "Active")
+        try begin(at: "Work")
         // Files open with the latest thread of their project, and of those with a
         // page the stand-in server's are older than the ones only it knows.
         _ = try ask("latest/\(DemoThread.toggle.id)", Data())
@@ -95,7 +95,7 @@ extension SmokeTests {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
             for key in ["f", "k"] {
-                try begin(at: "Active")
+                try begin(at: "Work")
                 app.typeKey(key, modifierFlags: .command)
                 let field = app.searchFields.firstMatch
                 expect(field, "⌘\(key) doesn't lead to the search", within: 5)

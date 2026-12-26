@@ -60,7 +60,7 @@ private struct FoundThread: View {
             }
             HStack(spacing: 8) {
                 if model.board.decisions?.coordinators[thread.id] != nil {
-                    Image(systemName: AppTab.coordinators.symbol)
+                    Image(systemName: Coordinator.symbol)
                         .imageScale(.small)
                         .accessibilityLabel("Coordinator")
                 }

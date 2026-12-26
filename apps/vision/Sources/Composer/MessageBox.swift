@@ -115,7 +115,9 @@ struct MessageBox: View {
     }
 
     private var placeholder: String {
-        guard case .thread(let thread) = place else { return "Ask anything" }
+        guard case .thread(let thread) = place else {
+            return composer.start?.makesCoordinator == true ? "Add to the brief" : "Ask anything"
+        }
         return shell.model.board.title(of: thread).map { "Message \($0)" } ?? "Message"
     }
 }

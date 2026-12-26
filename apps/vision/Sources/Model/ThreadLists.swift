@@ -1,7 +1,7 @@
 import Foundation
 
-/// What the tabs Active and Coordinators list, worked out once for all rows. In
-/// Active, each thread is only in the first of its sections that it fits, and
+/// What the tabs Work and Projects list, worked out once for all rows. In
+/// Work, each thread is only in the first of its sections that it fits, and
 /// coordinators are in none: they have a tab of their own.
 struct ThreadLists: Equatable, Sendable {
     /// What a row has to know about the other threads.

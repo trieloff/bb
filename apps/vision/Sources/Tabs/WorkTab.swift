@@ -1,15 +1,15 @@
 import SwiftUI
 
 /// What's pinned, what's unread and what's busy.
-struct ActiveTab: View {
+struct WorkTab: View {
     let shell: WebShell
 
     var body: some View {
-        TabFrame(shell: shell, tab: .active) { _ in ActiveList() }
+        TabFrame(shell: shell, tab: .work) { _ in WorkList() }
     }
 }
 
-private struct ActiveList: View {
+private struct WorkList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.scenePhase) private var phase
@@ -23,7 +23,7 @@ private struct ActiveList: View {
             threads: board.threads, decisions: board.decisions, attention: board.desk.attention,
             opened: opened, at: board.time)
         let families = lists.pinned + lists.unread + lists.working
-        ThreadList(tab: .active, families: families) {
+        ThreadList(tab: .work, families: families) {
             section("Pinned", lists.pinned, lists.places)
             let news = lists.unread.filter(\.isUnread)
             section("Unread", lists.unread, lists.places, count: news.count) {
@@ -42,26 +42,26 @@ private struct ActiveList: View {
         .overlay {
             if families.isEmpty {
                 ListStatus {
-                    ContentUnavailableView("All quiet", systemImage: AppTab.active.symbol)
+                    ContentUnavailableView("All quiet", systemImage: AppTab.work.symbol)
                 }
             }
         }
-        .onChange(of: places.threads[.active]?.threadID, initial: true) { _, id in
+        .onChange(of: places.threads[.work]?.threadID, initial: true) { _, id in
             guard let id, let family = families.first(where: { $0.contains(id) }) else { return }
             if family.isUnread { opened.insert(family.speaker.id) }
         }
         .onChange(of: places.tab) { _, tab in
-            if tab != .active, places.threads[.active] == nil { opened = [] }
+            if tab != .work, places.threads[.work] == nil { opened = [] }
         }
         .onChange(of: phase) { _, phase in
-            if phase == .background, places.threads[.active] == nil { opened = [] }
+            if phase == .background, places.threads[.work] == nil { opened = [] }
         }
         .onChange(of: busyAgain(in: families)) { _, busy in opened.subtract(busy) }
     }
 
     /// Those the person gave something to do, while a thread covers the list.
     private func busyAgain(in families: [ThreadFamily]) -> Set<String> {
-        guard places.isStacked, places.threads[.active] != nil, !opened.isEmpty else { return [] }
+        guard places.isStacked, places.threads[.work] != nil, !opened.isEmpty else { return [] }
         return opened.intersection(families.filter(\.isWorking).flatMap(\.everyone).map(\.id))
     }
 
@@ -72,7 +72,7 @@ private struct ActiveList: View {
     ) -> some View {
         if !families.isEmpty {
             Section {
-                ActiveRows(families: families, places: places, opened: opened)
+                WorkRows(families: families, places: places, opened: opened)
             } header: {
                 ListHeading(title: title, count: count ?? families.count, trailing: trailing)
             }

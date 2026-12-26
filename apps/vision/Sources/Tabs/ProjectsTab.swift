@@ -1,15 +1,16 @@
 import SwiftUI
 
-/// The coordinators the Decisions plugin knows, with their threads.
-struct CoordinatorsTab: View {
+/// All projects: first the coordinators the Decisions plugin knows, with their
+/// threads, then those without one.
+struct ProjectsTab: View {
     let shell: WebShell
 
     var body: some View {
-        TabFrame(shell: shell, tab: .coordinators) { _ in CoordinatorList() }
+        TabFrame(shell: shell, tab: .projects) { _ in ProjectList() }
     }
 }
 
-private struct CoordinatorList: View {
+private struct ProjectList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
@@ -26,9 +27,11 @@ private struct CoordinatorList: View {
             threads: board.threads, decisions: board.decisions, attention: attention, at: board.time)
         let coordinators = order.sort(
             lists.coordinators, decisions, attention, opened: opened, at: board.time)
+        let others = ProjectListItem.items(
+            board.projects, coordinators: decisions.coordinators, by: order)
         let paces = board.paces
         let byID = Dictionary(paces.map { ($0.id, $0) }) { first, _ in first }
-        ThreadList(tab: .coordinators, families: coordinators) {
+        ThreadList(tab: .projects, families: coordinators) {
             if !lists.coordinators.isEmpty {
                 Section {
                     FlockRow(
@@ -44,27 +47,40 @@ private struct CoordinatorList: View {
                     OrderMenu(order: $order)
                 }
             }
+            if !others.isEmpty {
+                Section {
+                    ForEach(others) { ProjectButton(item: $0, places: places, open: open) }
+                } header: {
+                    if !lists.coordinators.isEmpty {
+                        ListHeading(title: "Other projects", count: others.count)
+                    }
+                }
+            }
         }
         .listStyle(.insetGrouped)
         .onGeometryChange(for: Sides.self) {
             Sides(leading: $0.safeAreaInsets.leading, trailing: $0.safeAreaInsets.trailing)
         } action: { sides = $0 }
-        .onChange(of: places.threads[.coordinators]?.threadID, initial: true) { _, id in
+        .onChange(of: places.threads[.projects]?.threadID, initial: true) { _, id in
             guard let id, let thread = board.threads.first(where: { $0.id == id }) else { return }
             if decisions.hasNews(thread, at: board.time) { opened.insert(id) }
         }
         .onChange(of: places.tab) { _, tab in
-            if tab != .coordinators, places.threads[.coordinators] == nil { opened = [] }
+            if tab != .projects, places.threads[.projects] == nil { opened = [] }
         }
         .overlay {
-            if lists.coordinators.isEmpty {
+            if lists.coordinators.isEmpty, others.isEmpty {
                 ListStatus {
-                    ContentUnavailableView(
-                        "No coordinators", systemImage: AppTab.coordinators.symbol,
-                        description: board.decisions == nil ? Text("Needs the Decisions plugin") : nil)
+                    ContentUnavailableView("No projects", systemImage: AppTab.projects.symbol)
                 }
             }
         }
+    }
+
+    private func open(_ thread: ThreadSummary) {
+        guard let server = model.activeProfileID else { return }
+        places.open(
+            ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID))
     }
 
     private func questions(_ attention: Attention?, of decisions: Decisions) -> Int {
@@ -75,6 +91,31 @@ private struct CoordinatorList: View {
                 }
         }
     }
+}
+
+/// Leads to the coordinator that looks after a project, or to a first thread of it.
+private struct ProjectButton: View {
+    let item: ProjectListItem
+    let places: AppPlaces
+    let open: (ThreadSummary) -> Void
+
+    var body: some View {
+        Button {
+            if let coordinator = item.coordinator { open(coordinator) } else { begin() }
+        } label: {
+            ProjectRow(item: item)
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("New thread", systemImage: "square.and.pencil", action: begin)
+            Button("Show threads", systemImage: "bubble.left.and.bubble.right") {
+                places.search(.project(id: item.id, name: item.project.name))
+            }
+        }
+        .selectionDisabled()
+    }
+
+    private func begin() { places.page = "/projects/\(item.id)" }
 }
 
 /// What a list keeps clear of at its sides.

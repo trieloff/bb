@@ -76,7 +76,7 @@ struct PileStrip: View {
                             if stop.id == lastOfFirst { Divider().frame(height: 44) }
                         }
                         if !others.isEmpty {
-                            Button { places.choose(.coordinators) } label: { FlockChip(paces: others) }
+                            Button { places.choose(.projects) } label: { FlockChip(paces: others) }
                                 .buttonStyle(.plain)
                                 .lightsUp(in: .rect(cornerRadius: 16))
                                 .accessibilityHint("Shows the coordinators")
@@ -175,7 +175,7 @@ struct PileList: View {
             .listRowSeparator(.hidden)
             Section {
                 if !others.isEmpty {
-                    Button { places.choose(.coordinators) } label: { OthersRow(paces: others) }
+                    Button { places.choose(.projects) } label: { OthersRow(paces: others) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("pile-others")
                         .listRowBackground(Color.clear)

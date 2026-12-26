@@ -68,7 +68,15 @@ struct ProjectSummary: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
     var isPersonal = false
+    /// "owner/name", where it has a repository somewhere.
+    var repository: String?
+    /// Where it is on its machine.
+    var folder: String?
+    var createdAt = Date.distantPast
     var threads: [ThreadSummary]
+
+    /// When something was last done in it.
+    var usedAt: Date { threads.map(\.updatedAt).max() ?? createdAt }
 }
 
 extension [ProjectSummary] {
@@ -88,9 +96,29 @@ extension [ProjectSummary] {
 /// fields used here so a newer server's extra ones don't matter.
 struct SidebarBootstrap: Decodable, Sendable {
     struct Project: Decodable, Sendable {
+        struct Source: Decodable, Sendable {
+            let path: String?
+            let isDefault: Bool?
+        }
         let id: String
         let name: String
+        let gitRemoteUrl: String?
+        let sources: [Source]?
+        let createdAt: Double?
         let threads: [Thread]
+
+        /// The end of its repository's address, which is one of many kinds.
+        var repository: String? {
+            let parts = (gitRemoteUrl ?? "").split { "/:".contains($0) }
+            guard parts.count > 2 else { return nil }
+            let name = parts[parts.count - 1]
+            return "\(parts[parts.count - 2])/\(name.hasSuffix(".git") ? name.dropLast(4) : name)"
+        }
+
+        var folder: String? {
+            let sources = sources ?? []
+            return (sources.first { $0.isDefault == true } ?? sources.first)?.path
+        }
     }
 
     struct Thread: Decodable, Sendable {
@@ -188,6 +216,8 @@ struct SidebarBootstrap: Decodable, Sendable {
         ([personalProject] + projects).map { project in
             ProjectSummary(
                 id: project.id, name: project.name, isPersonal: project.id == personalProject.id,
+                repository: project.repository, folder: project.folder,
+                createdAt: Date(milliseconds: project.createdAt ?? 0),
                 threads: project.threads.map { $0.summary(projectName: project.name, at: time) })
         }
     }

@@ -5,7 +5,7 @@ enum AppLink {
     static let scheme = "bbvision"
 
     static let inbox = URL(string: "\(scheme)://inbox")!
-    static let coordinators = URL(string: "\(scheme)://coordinators")!
+    static let projects = URL(string: "\(scheme)://projects")!
 
     /// The Inbox with this in front.
     static func inbox(_ entry: Attention.Entry) -> URL {

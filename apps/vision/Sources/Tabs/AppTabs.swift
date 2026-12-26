@@ -19,6 +19,7 @@ struct AppTabs: View {
             #endif
         }
         .modifier(PageSheet(shell: shell))
+        .modifier(NewProjectPlace())
         .modifier(PageFollower(shell: shell))
         .modifier(SaysAloud())
         .modifier(SearchShortcuts())
@@ -53,15 +54,15 @@ struct AppTabs: View {
                 label(.inbox)
             }
             .badge(model.board.desk.attention?.stops.count ?? 0)
-            Tab(value: AppTab.active) {
-                ActiveTab(shell: shell)
+            Tab(value: AppTab.work) {
+                WorkTab(shell: shell)
             } label: {
-                label(.active)
+                label(.work)
             }
-            Tab(value: AppTab.coordinators) {
-                CoordinatorsTab(shell: shell)
+            Tab(value: AppTab.projects) {
+                ProjectsTab(shell: shell)
             } label: {
-                label(.coordinators)
+                label(.projects)
             }
             .badge(model.board.unreadCoordinators)
             Tab(value: AppTab.search, role: .search) {
@@ -74,6 +75,28 @@ struct AppTabs: View {
     }
 
     private func label(_ tab: AppTab) -> some View { Label(tab.title, systemImage: tab.symbol) }
+}
+
+/// Asks for a new project's folder, and goes on to its first thread.
+private struct NewProjectPlace: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    @State private var added: String?
+
+    func body(content: Content) -> some View {
+        @Bindable var places = places
+        content.sheet(isPresented: $places.isAddingProject) {
+            if let added { places.page = "/projects/\(added)" }
+            added = nil
+        } content: {
+            if let send = model.board.sending {
+                NewProjectSheet(send: send) { project in
+                    added = project
+                    await model.board.refresh()
+                }
+            }
+        }
+    }
 }
 
 /// Has the lists learn what became of the thread in front while it's there, not once

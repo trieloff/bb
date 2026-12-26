@@ -296,7 +296,8 @@ export function besideThread(path, params) {
       }));
     return [{ paths, truncated: false }, 200];
   }
-  if (path === `/api/v1/hosts/${HOST}/directory`) return listing(params);
+  if (path === `/api/v1/hosts/${HOST}/directory`)
+    return params.get("path")?.startsWith(ROOT) ? listing(params) : null;
   return null;
 }
 

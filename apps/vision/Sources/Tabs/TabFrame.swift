@@ -29,7 +29,7 @@ struct TabFrame<Items: View, Front: View>: View {
             NavigationStack {
                 list.toolbar {
                     ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
-                    ToolbarItem(placement: .topBarTrailing) { NewThreadButton() }
+                    ToolbarItem(placement: .topBarTrailing) { NewButton(tab: tab) }
                 }
                 #if os(iOS)
                     .background { TabsCurtain(isClosed: !places.showsList) }

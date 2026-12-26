@@ -20,6 +20,12 @@ struct ListBar: ViewModifier {
                 if let said {
                     ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }
                 }
+                #if os(visionOS)
+                    // The ornament has the rest.
+                    if tab == .projects {
+                        ToolbarItem(placement: .topBarTrailing) { NewButton(tab: tab) }
+                    }
+                #endif
             }
     }
 }
@@ -51,7 +57,7 @@ struct ListControls: ViewModifier {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
                     shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort)
-                ToolbarItem(placement: .topBarTrailing) { NewThreadButton() }
+                ToolbarItem(placement: .topBarTrailing) { NewButton(tab: tab) }
                     .runningDownSide()
             #endif
         }
@@ -60,6 +66,20 @@ struct ListControls: ViewModifier {
     /// What was done needs the room on a phone, for a few seconds.
     private var isShort: Bool {
         places.isStacked && !barsRunDownSide && Said(model.board) != nil
+    }
+}
+
+/// Adds to what the tab lists: a project, or else a thread.
+struct NewButton: View {
+    @Environment(AppPlaces.self) private var places
+    let tab: AppTab
+
+    var body: some View {
+        if tab == .projects {
+            Button("New project", systemImage: "plus") { places.isAddingProject = true }
+        } else {
+            NewThreadButton()
+        }
     }
 }
 

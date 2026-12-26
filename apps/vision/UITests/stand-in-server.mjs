@@ -61,6 +61,13 @@ import {
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers, pageAt } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
+import {
+  isAboutProjects,
+  projectAnswer,
+  projectAnswers,
+  restoreProjects,
+  withProjects,
+} from "./stand-in-projects.mjs";
 import { rexSession, withRex } from "./stand-in-rex.mjs";
 import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
@@ -117,6 +124,7 @@ function restoreAll() {
   restoreArchive();
   restoreDecisions();
   restorePending();
+  restoreProjects();
   restorePrompts();
   restoreThreads();
   setWaiting();
@@ -154,7 +162,12 @@ const pluginAnswers = {
   "push-notifications": notificationAnswers,
   unfurl: linkAnswers,
   rex: { open: rexSession },
-  decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
+  decisions: {
+    ...decisionAnswers,
+    ...shelfAnswers,
+    ...projectAnswers,
+    searchWork,
+  },
   automations: {
     automations_list: ({ targetThreadId }) =>
       targetThreadId === "thr_demo00000002"
@@ -483,6 +496,11 @@ async function respond(request, response) {
     else answer(response, { code: "not_configured" }, 501);
     return;
   }
+  if (isApp && isAboutProjects(request.method, path)) {
+    const body = await read(request);
+    answer(response, ...projectAnswer(request.method, path, body));
+    return;
+  }
   if (isApp && isPrompt(request.method, path)) {
     const body = await readBytes(request);
     answer(response, ...promptAnswer(request.method, path, searchParams, body));
@@ -652,7 +670,7 @@ async function respond(request, response) {
       return withBusy(
         withArchived(isList ? about : withParent(withPlace(about))),
       );
-    if (isList) return withBusy(withCheckouts(list(about)));
+    if (isList) return withBusy(withCheckouts(list(withProjects(about))));
     return withBusy(withChanges(withArchived(about)));
   };
   forward(request, response, isAbout ? change : null);

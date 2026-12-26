@@ -1,6 +1,13 @@
 import Foundation
 import Observation
 
+/// What the Decisions plugin has ready for a project's coordinator.
+struct CoordinatorSetup: Decodable, Equatable, Sendable {
+    let title, brief: String
+    /// The threads that look after the project already.
+    let coordinators: [String]
+}
+
 /// Where a new thread is to run: its project, and the place, machine and branch
 /// for that.
 @MainActor
@@ -19,6 +26,14 @@ final class ThreadStart {
     /// Whether the server couldn't be asked.
     private(set) var hasFailed = false
     var branch: String? { chosen.branch }
+    /// What a coordinator for a project begins with; nil where there can't be one.
+    /// It's the last project's until the server has said so for the next.
+    private(set) var setup: CoordinatorSetup?
+    private var setupProject: String?
+    /// Whether the person wants the thread to be one.
+    var wantsCoordinator = false
+    /// What the person made of its brief.
+    private var ownBrief: String?
     private var chosen = Chosen()
     /// Whether the agent chooses the place itself.
     @ObservationIgnored private var isWithoutPlace = false
@@ -35,20 +50,33 @@ final class ThreadStart {
 
     var isReady: Bool { places?.environment != nil }
 
-    /// Begins anew: with that project, or the one used last.
-    func open(_ project: String?) async {
+    /// One is enough for a project.
+    var canMakeCoordinator: Bool { setup?.coordinators.isEmpty == true }
+    var makesCoordinator: Bool {
+        wantsCoordinator && canMakeCoordinator && setupProject == projectID
+    }
+
+    /// What a coordinator is told before anything else.
+    var brief: String {
+        get { ownBrief ?? setup?.brief ?? "" }
+        set { ownBrief = newValue == setup?.brief ? nil : newValue }
+    }
+    var hasOwnBrief: Bool { ownBrief != nil }
+
+    /// The next one is a thread like any other, unless the person says so again.
+    func forgetCoordinator() {
+        wantsCoordinator = false
+        ownBrief = nil
+    }
+
+    /// Begins anew: with that project, or the one used last. The server has to be
+    /// asked for one that was just added.
+    func open(_ project: String?, isNew: Bool = false) async {
         if let project, project != projectID { chosen = Chosen() }
-        await read(project)
+        await read(project, age: isNew ? .zero : .seconds(10))
     }
 
-    /// Goes on with a project that wasn't there before, if there is one now.
-    func meetNew() async {
-        let known = Set(projects.map(\.id))
-        await read(nil, age: .zero)
-        if let new = projects.first(where: { !known.contains($0.id) }) { choose(project: new.id) }
-    }
-
-    private func read(_ wanted: String?, age: Duration = .seconds(10)) async {
+    private func read(_ wanted: String?, age: Duration) async {
         guard let bootstrap = await server.perhaps("sidebar-bootstrap", age: age),
             let list = try? JSONDecoder().decode(List.self, from: Data(bootstrap.utf8))
         else {
@@ -60,9 +88,11 @@ final class ThreadStart {
         projects = list.projects.map { Project(id: $0.id, name: $0.name) }
         let known = Set(projects.map(\.id)).union([ThreadReference.personalProjectID])
         let last = UserDefaults.standard.string(forKey: Self.projectKey)
+        let before = projectID
         projectID =
             [wanted, projectID, last].compactMap(\.self).first(where: known.contains)
             ?? projects.first?.id ?? ThreadReference.personalProjectID
+        if projectID != before { forgetCoordinator() }
         await describe()
         await onChange?()
     }
@@ -77,6 +107,7 @@ final class ThreadStart {
         projectID = id
         UserDefaults.standard.set(id, forKey: Self.projectKey)
         chosen = Chosen()
+        forgetCoordinator()
         change()
     }
 
@@ -123,8 +154,13 @@ final class ThreadStart {
         async let hosts = server.perhaps("hosts", age: .seconds(10))
         async let providers = server.perhaps(
             "system/environment-providers", ["projectId": projectID], age: .seconds(10))
+        async let setup = server.coordinatorSetup(of: projectID)
         let answers = await (settings, hosts, Self.list(providers))
-        guard read == reads, let engine = try? await TimelineEngine.forPrompts() else { return }
+        let latest = await setup
+        guard read == reads else { return }
+        if latest != self.setup { self.setup = latest }
+        if setupProject != projectID { setupProject = projectID }
+        guard let engine = try? await TimelineEngine.forPrompts() else { return }
         let places = try? await engine.places(
             .init([
                 "projectId": .of(projectID), "bootstrap": .raw(bootstrap),

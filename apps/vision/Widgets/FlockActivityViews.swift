@@ -69,7 +69,7 @@
 
         var link: URL {
             if let entry { return AppLink.inbox(entry) }
-            return state.waiting > 0 ? AppLink.inbox : AppLink.coordinators
+            return state.waiting > 0 ? AppLink.inbox : AppLink.projects
         }
 
         /// The line that stands out, and in which colour.

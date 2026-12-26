@@ -138,7 +138,7 @@ struct ThreadMenu: View {
     private var coordinatorToggle: some View {
         let isOne = decisions?.coordinators[thread.id] != nil
         return Toggle(
-            "Coordinator", systemImage: AppTab.coordinators.symbol,
+            "Coordinator", systemImage: Coordinator.symbol,
             isOn: Binding { isOne } set: { hand.perform(.setCoordinator($0), on: [family]) })
     }
 }

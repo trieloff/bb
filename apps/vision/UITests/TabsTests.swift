@@ -26,7 +26,7 @@ extension SmokeTests {
         listed("Fix the flaky checkout test").tap()
         expectThread("Fix the flaky checkout test", "It doesn't open")
         expect(messageBox, "It has no message box")
-        for tab in ["Coordinators", "Active", "Search"] {
+        for tab in ["Projects", "Work", "Search"] {
             choose(tab: tab)
             expectThread("Fix the flaky checkout test", "“\(tab)” puts it away")
             expect(conversation, "“\(tab)” shows it without its messages")
@@ -45,7 +45,7 @@ extension SmokeTests {
             try begin(in: .toggle)
             expect(messageBox, "The thread didn't open")
             expect(details, "The details aren't beside it")
-            for tab in ["Inbox", "Active", "Coordinators", "Search"] {
+            for tab in ["Inbox", "Work", "Projects", "Search"] {
                 XCTAssertLessThan(
                     tabButton(tab).frame.maxX, threadActions.frame.minX, "“\(tab)” isn't over the list")
             }
@@ -54,10 +54,10 @@ extension SmokeTests {
             XCTAssertTrue(details.goes(), "The details stay")
             XCTAssertEqual(messageBox.frame, place, "The thread moves as the details go")
             app.buttons["Hide Sidebar"].firstMatch.tap()
-            XCTAssertTrue(until { !isInSight(tabButton("Active")) }, "The list stays")
+            XCTAssertTrue(until { !isInSight(tabButton("Work")) }, "The list stays")
             XCTAssertEqual(messageBox.frame, place, "The thread moves as the list goes")
             app.buttons["Show Sidebar"].firstMatch.tap()
-            for tab in ["Inbox", "Active", "Coordinators", "Search"] {
+            for tab in ["Inbox", "Work", "Projects", "Search"] {
                 XCTAssertTrue(until { isInSight(tabButton(tab)) }, "“\(tab)” didn't come back")
             }
         }
@@ -70,15 +70,15 @@ extension SmokeTests {
             try begin()
             listed("Fix the flaky checkout test").tap()
             expectThread("Fix the flaky checkout test", "It doesn't open")
-            XCTAssertTrue(until { !isInSight(tabButton("Active")) }, "The list stays over the thread")
+            XCTAssertTrue(until { !isInSight(tabButton("Work")) }, "The list stays over the thread")
             expect(messageBox, "It has no message box")
             let place = messageBox.frame
 
             app.buttons["Show Sidebar"].firstMatch.tap()
-            XCTAssertTrue(until { isInSight(tabButton("Active")) }, "The list doesn't come")
+            XCTAssertTrue(until { isInSight(tabButton("Work")) }, "The list doesn't come")
             XCTAssertEqual(messageBox.frame, place, "The thread moves for the list")
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)).tap()
-            XCTAssertTrue(until { !isInSight(tabButton("Active")) }, "A tap beside it doesn't close it")
+            XCTAssertTrue(until { !isInSight(tabButton("Work")) }, "A tap beside it doesn't close it")
 
             app.buttons["details"].firstMatch.tap()
             expect(details, "The details don't open", within: 5)

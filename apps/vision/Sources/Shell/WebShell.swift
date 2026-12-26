@@ -290,7 +290,12 @@ final class WebShell: NSObject {
         if case .thread(let thread) = place {
             composer.conversation = { [weak self] in self?.conversation.known(thread.threadID) }
         }
-        composer.onStart = { [weak self] in self?.open($0.path) }
+        composer.onStart = { [weak self] thread, problem in
+            guard let self else { return }
+            open(thread.path)
+            if let problem { self.composer(at: .thread(thread)).problem = problem }
+            if profile.id == model.activeProfileID { Task { await self.model.board.refreshAll() } }
+        }
         composer.onShortcut = { [weak self] key, modifiers in
             self?.tell("__bbVisionBox", "key", [key, modifiers])
         }

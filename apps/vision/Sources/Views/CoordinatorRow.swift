@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A coordinator with what its project is at: what's open there, what it says itself,
-/// and how long things have taken lately. All rows are as tall, as in Active.
+/// and how long things have taken lately. All rows are as tall, as in Work.
 struct CoordinatorRow: View {
     @Environment(AppModel.self) private var model
     let row: ThreadListRow

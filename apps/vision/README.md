@@ -20,12 +20,12 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 The app works with any bb server. These plugins aren't part of bb. Install those you
 want on the server, and the app finds them by itself:
 
-| Plugin                                                   | In the app                                                                                                                          | Without it                                                                                        |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, Coordinators, snooze and settle, search in all pull requests and issues, the towers on Apple Vision Pro | The Inbox has the threads that ask or failed, Coordinators is empty, a tower stands for a project |
-| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                 | No Talk button                                                                                    |
-| [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                     | Links are only in the text                                                                        |
-| Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                        | No terminal                                                                                       |
+| Plugin                                                   | In the app                                                                                                                          | Without it                                                                                               |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues, the towers on Apple Vision Pro | The Inbox has the threads that ask or failed, Projects has no coordinators, a tower stands for a project |
+| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                 | No Talk button                                                                                           |
+| [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                     | Links are only in the text                                                                               |
+| Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                        | No terminal                                                                                              |
 
 ```sh
 bb plugin install git:github.com/ai-ecoverse/bb-decisions
@@ -52,10 +52,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 
 ## What's native everywhere
 
-- **Four tabs**: Inbox has what waits for you, and its badge counts that. Active
-  has the threads that work, have news or are pinned, Coordinators the
-  coordinators with their threads, and Search all of them. The badge of
-  Coordinators counts those with something to read. On a phone each tab
+- **Four tabs**: Inbox has what waits for you, and its badge counts that. Work
+  has the threads that work, have news or are pinned, Projects has all projects,
+  and Search all threads. The badge of Projects counts the coordinators with
+  something to read. On a phone each tab
   remembers the thread open in it, and choosing it again goes back to its list.
   Where the thread is beside the list, it stays when you go to another tab, with
   what you were writing. Only the Inbox shows the thread of what waits instead, and
@@ -73,7 +73,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
   backups, until you clear them.
-- **Active** has three sections: Pinned, Unread and Busy. A thread is only in the
+- **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
   for), its title and when it had news or for how long it has worked, whom it works
@@ -82,8 +82,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   jobs, the next run of an automation, and changed lines, as many as there's room
   for. "Read all" asks first above ten and can be taken back. A thread is read once
   you open it, but its row stays until you leave the list, so nothing moves when you
-  come back. Unread coordinators are in their own tab only. The pictures
+  come back. Unread coordinators are in Projects only. The pictures
   stay on the device, small, and never come from another server than bb's.
+- **Projects** has a row for each: its name, its repository or folder, and how many
+  threads are open, the one used last first. Tap it for a new thread there, or hold
+  it to see its threads. The plus button adds a project: a repository your agents
+  have used, or any folder on one of bb's machines, also a new one. The name of a
+  folder leads to those around it.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
   Elsewhere, threads that belong together are one row with a count, which folds out.
@@ -198,9 +203,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Model, permissions and memory** are in the menu of the plus button, each with
   what's chosen now. Memory tells how full the agent's context is, what of, what it
   cost, and compacts it.
-- **Dialogs**: what bb asks in a dialog, such as a thread's new name, whether to
-  delete it or which folder a new project is in, the app asks with an alert or a
-  sheet.
+- **Dialogs**: what bb asks in a dialog, such as a thread's new name or whether to
+  delete it, the app asks with an alert or a sheet.
 - **Notices**: bb's short messages, such as "Thread link copied", come in from the
   top. Swipe one up to dismiss it. What bb says above its message box, such as
   that a thread is archived or which thread started it, is above the app's, with
@@ -227,7 +231,7 @@ With the [Decisions](#plugins) plugin on the server:
   the most urgent state in it, and folds are the same on every device.
 - **Settle and snooze**: from a thread's menu or with a swipe, both with undo. Snoozing lasts longer each time a thread comes back with
   nothing new. Settling the open thread goes on to the next one.
-- **Coordinators**: all their lines on top, from one edge to the other: yellow where
+- **Coordinators** come first in Projects: all their lines on top, from one edge to the other: yellow where
   things took eight hours or more to close, red from a day on, and stronger for
   those that were slow lately. Then each with what it waits for, its
   project's pull requests and issues in GitHub's colours, two lines of what it says
@@ -236,7 +240,13 @@ With the [Decisions](#plugins) plugin on the server:
   has the dot. They come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. A
-  thread's menu makes it a coordinator, or no longer one.
+  thread's menu makes it a coordinator, or no longer one. The projects without one
+  are below, along with those that a coordinator of several looks after.
+- **A project's first coordinator** starts from the page for a new thread: switch on
+  Coordinator and send. It begins with a brief from the plugin's settings, which you
+  can read and change there, and what you write is added to it. The plugin names the
+  thread and looks after it every hour. This needs bb-decisions with
+  `startCoordinator`.
 - **The Inbox** is a pile of all that waits for you, with one card in front: first
   what's stuck or failed, then what's asked, then what could start, and last the
   small things only you can do. Answer with a tap, or in your own words, typed or
@@ -478,7 +488,7 @@ with a TestFlight build and the plugin installed:
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
 | `bbvision://overview`            | the tray of coordinators, on Apple Vision Pro                   |
 | `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
-| `bbvision://coordinators`        | the coordinators                                                |
+| `bbvision://projects`            | the projects and their coordinators                             |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
 
 ## Buttons from plugins
@@ -806,7 +816,8 @@ page when they don't recognise it. When the web app changes, look here first.
 
 Coordinators and snoozed threads come from the decisions plugin's
 `listCoordinators` and `listLifecycle`, in `Sources/Model/Coordinator.swift`.
-Without the plugin there are none. What waits comes from its `listQueue`, and a
+Without the plugin there are none. A new thread asks it for `coordinatorSetup`, and
+once the thread is there, `startCoordinator` makes it one. What waits comes from its `listQueue`, and a
 thread's card from its `listDecisions`. For a thread on show whose card isn't in
 there, `ThreadBoard` reads the plugin's metadata of that thread, where the plugin
 keeps it.

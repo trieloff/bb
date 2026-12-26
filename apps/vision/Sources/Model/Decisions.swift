@@ -108,6 +108,7 @@ enum DecisionsAnswer {
                 let mttr: [Double?]?
             }
             let threadId: String
+            let projectIds: [String]?
             let headline: String?
             let openThreads: Int?
             let openQuestions: Int?
@@ -121,7 +122,8 @@ enum DecisionsAnswer {
     static func coordinators(_ data: Data) throws -> [String: Coordinator] {
         let rows = try PluginAnswer.result(Coordinators.self, data).coordinators.map { row in
             Coordinator(
-                id: row.threadId, headline: row.headline.flatMap { Excerpt.lines(of: $0).nonEmpty },
+                id: row.threadId, projectIDs: row.projectIds,
+                headline: row.headline.flatMap { Excerpt.lines(of: $0).nonEmpty },
                 openQuestions: row.openQuestions ?? 0,
                 openThreads: row.openThreads ?? 0,
                 metrics: row.metrics.map {

@@ -12,6 +12,12 @@ const files = { [`${HOME}/demo-app`]: ["package.json"] };
 const under = (parent, name) =>
   parent === "/" ? `/${name}` : `${parent}/${name}`;
 
+export function addFolder(path) {
+  const cut = path.lastIndexOf("/");
+  const parent = path.slice(0, cut) || "/";
+  folders[parent] = [...(folders[parent] ?? []), path.slice(cut + 1)];
+}
+
 export function folder(directory) {
   const path = directory ?? HOME;
   const listed = (kind, names = []) =>

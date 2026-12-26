@@ -245,7 +245,7 @@ struct ThreadRow: View {
 
     private var placeSymbol: String? {
         if wakes != nil { return "clock" }
-        return isCoordinator ? AppTab.coordinators.symbol : nil
+        return isCoordinator ? Coordinator.symbol : nil
     }
 
     private var isCoordinator: Bool { model.board.decisions?.coordinators[thread.id] != nil }

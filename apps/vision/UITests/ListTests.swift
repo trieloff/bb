@@ -6,7 +6,7 @@ extension SmokeTests {
     private func pick(_ title: String) { listed(title).tap() }
 
     func testListsWhatIsPinnedUnreadAndBusy() throws {
-        try begin(at: "Active", inACrowd: true)
+        try begin(at: "Work", inACrowd: true)
         expect(thread("Weekly numbers"), "The pinned threads aren't on top")
         XCTAssertTrue(says("8:00", "Weekly numbers"), "It doesn't say when it's due")
         let news = listed("Fix the login redirect")
@@ -27,7 +27,7 @@ extension SmokeTests {
     /// What was read stays as tall as it was, wherever it's listed, so nothing below it
     /// moves on the way back.
     func testKeepsItsRowsWhereTheyWere() throws {
-        try begin(at: "Active", inACrowd: true)
+        try begin(at: "Work", inACrowd: true)
         let titles = ["Weekly numbers", "Release 3.2", "Fix the login redirect", "New cart page"]
         for title in ["Weekly numbers", "Fix the login redirect"] {
             _ = listed(titles[0])
@@ -52,7 +52,7 @@ extension SmokeTests {
 
     /// What goes on in a thread is a number in its row, and the same large in its details.
     func testCountsWhatGoesOnInAThread() throws {
-        try begin(at: "Active", inACrowd: true)
+        try begin(at: "Work", inACrowd: true)
         _ = listed("Release 3.2")
         let numbers = ["1 open decision", "1 working thread", "1 queued message", "1 job"]
         for number in numbers {
@@ -72,7 +72,7 @@ extension SmokeTests {
 
     /// Whatever there's to say of a thread, its row is as tall as the others.
     func testGivesEachRowTheSameRoom() throws {
-        try begin(at: "Active", inACrowd: true)
+        try begin(at: "Work", inACrowd: true)
         _ = listed("Weekly numbers")
         let rows = ["Weekly numbers", "Release 3.2", "Ideas for the shop", "Fix the login redirect"]
         XCTAssertTrue(says("Orders are up", "Weekly numbers"))
@@ -82,7 +82,7 @@ extension SmokeTests {
     }
 
     func testReadsAllAndTakesItBack() throws {
-        try begin(at: "Active", inACrowd: true)
+        try begin(at: "Work", inACrowd: true)
         _ = listed("Fix the login redirect")
         app.buttons["Read all"].firstMatch.tap()
         expect(app.alerts["Mark 12 threads as read?"], "So many are read without asking", within: 5)
@@ -94,7 +94,7 @@ extension SmokeTests {
     }
 
     func testListsCoordinatorsWithTheirProjects() throws {
-        try begin(at: "Coordinators", inACrowd: true)
+        try begin(at: "Projects", inACrowd: true)
         expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
         XCTAssertTrue(
             says(
@@ -108,7 +108,7 @@ extension SmokeTests {
         // Apple Vision Pro shows a tab's badge, but doesn't say what's in it.
         #if os(iOS)
             XCTAssertTrue(
-                until { (tabButton("Coordinators").value as? String)?.hasPrefix("4") == true },
+                until { (tabButton("Projects").value as? String)?.hasPrefix("4") == true },
                 "The tab doesn't count the unread ones")
         #endif
 
@@ -134,7 +134,7 @@ extension SmokeTests {
     }
 
     func testActsOnSeveralThreads() throws {
-        try begin(at: "Active", inACrowd: true)
+        try begin(at: "Work", inACrowd: true)
         choose("Select", for: "Fix the login redirect")
         expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected", within: 5)
         pick("New cart page")

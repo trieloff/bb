@@ -4,7 +4,7 @@ import XCTest
 extension SmokeTests {
     #if os(iOS)
         func testComesBackAfterALongTime() throws {
-            try begin(at: "Active", inACrowd: true, losingItsPage: true)
+            try begin(at: "Work", inACrowd: true, losingItsPage: true)
             expect(thread("Weekly numbers"), "The list didn't load")
             try beAway { _ = try ask("crowd/off", Data()) }
             XCTAssertTrue(

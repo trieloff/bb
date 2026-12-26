@@ -64,6 +64,32 @@ final class PromptServer {
             .init(method: "POST", path: path, body: Data(body.utf8)), session)
     }
 
+    // MARK: - Coordinators, which need the Decisions plugin
+
+    /// Nil also without the plugin, or from an older version of it.
+    func coordinatorSetup(of project: String) async -> CoordinatorSetup? {
+        guard project != ThreadReference.personalProjectID else { return nil }
+        let request = ThreadBoard.rpc("coordinatorSetup", ["projectId": project])
+        guard let data = try? await ThreadBoard.send(request, session) else { return nil }
+        return try? PluginAnswer.result(CoordinatorSetup.self, data)
+    }
+
+    /// Has a thread look after its project from now on. Answers what went wrong.
+    func startCoordinator(_ threadID: String) async -> String? {
+        struct Started: Decodable {
+            let hasCheck: Bool
+            let reason: String?
+        }
+        do {
+            let request = ThreadBoard.rpc("startCoordinator", ["threadId": threadID])
+            let started = try PluginAnswer.result(
+                Started.self, try await ThreadBoard.send(request, session))
+            return started.hasCheck ? nil : started.reason ?? "It has no hourly check."
+        } catch {
+            return "It’s no coordinator yet: \(error.localizedDescription)"
+        }
+    }
+
     // MARK: - Files
 
     func content(of attachment: MessageDraft.Attachment, in project: String?) async -> Data? {

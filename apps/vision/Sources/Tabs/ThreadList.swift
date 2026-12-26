@@ -4,7 +4,7 @@ import SwiftUI
 /// holding, swiping and selecting several work the same everywhere. On Apple
 /// Vision Pro and iPad, a thread opens in a window of its own from its menu.
 ///
-///     ThreadList(tab: .active, families: all) {
+///     ThreadList(tab: .work, families: all) {
 ///         Section("Working") { ThreadRows(families: working, style: .working, places: places) }
 ///     }
 struct ThreadList<Content: View>: View {
