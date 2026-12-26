@@ -148,7 +148,7 @@ struct TalkBarLayer: View {
     var body: some View {
         if !shell.beginsThread {
             // The page may have a box of its own at the bottom.
-            let hasBox = shell.phase == .ready && (shell.thread != nil || shell.usesPageToBegin)
+            let hasBox = shell.phase == .ready && shell.usesPageToBegin
             TalkBar(shell: shell).atBottom
                 .padding(.top, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: hasBox ? .top : .bottom)

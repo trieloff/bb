@@ -17,7 +17,7 @@ extension SmokeTests {
         side.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
 
-    private func line(_ words: String) -> XCUIElement {
+    func line(_ words: String) -> XCUIElement {
         side.descendants(matching: .any)
             .matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
     }

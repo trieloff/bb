@@ -31,7 +31,8 @@ final class PageHost: UIView {
     /// What's meant for the app's own goes through to it.
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         guard super.point(inside: point, with: event), let shell else { return false }
-        guard shell.showsThread || shell.beginsThread else { return true }
+        let isBehind = shell.showsThread && shell.conversation.current != nil
+        guard isBehind || shell.beginsThread else { return true }
         return shell.covers.contains { $0.contains(point) }
     }
 

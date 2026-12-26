@@ -142,6 +142,8 @@ struct FindingsList: View {
         case .file(let hit):
             guard let thread = open(hit.place.threadID, of: hit.place.projectID, as: finding) else { return }
             shell.side.open(.path(hit.path), in: thread)
+            // The sidebar itself only can once a thread was on show.
+            places.showsDetails = true
         }
     }
 

@@ -149,7 +149,9 @@ struct ComposerServerTests {
         let composer = composer()
         write("One", in: composer)
         composer.submit()
-        try await until { !composer.hasMessage }
+        // Before there can be an answer.
+        await Task.yield()
+        #expect(!composer.hasMessage)
         write("Two", in: composer)
         try await until { composer.problem != nil }
         #expect(composer.problem == "The host is offline")

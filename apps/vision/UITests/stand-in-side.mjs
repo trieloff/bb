@@ -112,6 +112,7 @@ const picture = Buffer.from(
 const files = {
   "src/theme.ts": theme,
   "src/theme.css": css,
+  "src/theme/dark.css": css,
   "docs/dark-mode.md": guide,
   "docs/contrast.pdf": pdf,
   "docs/toggle.png": picture,

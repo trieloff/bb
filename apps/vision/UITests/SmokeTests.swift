@@ -609,6 +609,8 @@ final class SmokeTests: XCTestCase {
                 // Left open, it would be what the next test starts with.
                 let button = app.buttons["Show in main window"].firstMatch
                 if button.exists { button.tap() }
+                // A closed one stays for a while, and would be found first.
+                self.quit()
             }
             layDown()
             try begin()

@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A thread: its messages, and below them the box to write in. The app lays out
 /// both. bb's page is behind them, for what only it has, and comes to the front
-/// where something of it lies over the messages.
+/// where something of it lies over the messages. Those the app couldn't load are
+/// for the page to show.
 struct ThreadScreen: View {
     @Environment(\.floatingRoom) private var floatingRoom
     let shell: WebShell
@@ -13,12 +14,12 @@ struct ThreadScreen: View {
     var body: some View {
         ZStack {
             if let conversation = shell.conversation.of(thread) {
-                if isOnShow { page.zIndex(needsPage ? 1 : -1) }
+                if isOnShow { page(shows: needsPage).zIndex(needsPage ? 1 : -1) }
                 messages(conversation)
-                if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
             } else if isOnShow {
-                ShellSurface(shell: shell).modifier(KeepsPlace())
+                pagesMessages
             }
+            if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
         .background { ShellBackdrop(shell: shell) }
         .onChange(of: isOnShow, initial: true) { _, isOnShow in
@@ -31,10 +32,10 @@ struct ThreadScreen: View {
     private var needsPage: Bool { !shell.covers.isEmpty }
 
     @ViewBuilder
-    private var page: some View {
+    private func page(shows: Bool) -> some View {
         let view = ShellWebView(shell: shell)
-            .opacity(needsPage ? 1 : 0)
-            .accessibilityHidden(!needsPage)
+            .opacity(shows ? 1 : 0)
+            .accessibilityHidden(!shows)
             .modifier(PageServices(shell: shell))
         #if os(visionOS)
             view
@@ -44,18 +45,36 @@ struct ThreadScreen: View {
         #endif
     }
 
+    /// The box is the app's all the same, and makes way for what lies over them.
+    private var pagesMessages: some View {
+        GeometryReader { proxy in
+            ZStack {
+                page(shows: shell.phase == .ready)
+                ShellStatus(shell: shell)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                if !needsPage { box(in: ThreadColumn(in: proxy.size.width)) }
+            }
+            .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
+            .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
+        }
+        .modifier(KeepsPlace())
+    }
+
     // MARK: - The app's own
+
+    private func box(in column: ThreadColumn) -> some View {
+        MessageBox(shell: shell, place: .thread(thread))
+            .padding(.horizontal, column.inset)
+            .padding(.vertical, 8)
+    }
 
     private func messages(_ conversation: Conversation) -> some View {
         GeometryReader { proxy in
             let column = ThreadColumn(in: proxy.size.width, beside: floatingRoom)
             ThreadMessages(shell: shell, conversation: conversation)
-                .safeAreaBar(edge: .bottom, spacing: 0) {
-                    MessageBox(shell: shell, place: .thread(thread))
-                        .padding(.leading, column.inset)
-                        .padding(.trailing, column.inset)
-                        .padding(.vertical, 8)
-                }
+                .safeAreaBar(edge: .bottom, spacing: 0) { box(in: column) }
                 .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
                 .environment(\.threadColumn, column)
                 .overlay {

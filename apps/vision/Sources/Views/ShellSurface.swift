@@ -59,7 +59,7 @@ final class ParkingView: UIView {
     }
 }
 
-/// A window's page, or what keeps it from showing.
+/// A page that is no thread, or what keeps it from showing.
 struct ShellSurface: View {
     let shell: WebShell
 
@@ -74,7 +74,6 @@ struct ShellSurface: View {
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
             }
-            PanelLayer(shell: shell).zIndex(2)
             TalkBarLayer(shell: shell).zIndex(3)
             if !begins { ShellStatus(shell: shell) }
         }

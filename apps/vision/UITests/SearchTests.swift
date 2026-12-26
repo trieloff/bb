@@ -59,10 +59,7 @@ extension SmokeTests {
         reach(finding("dark.css"), in: findings)
         finding("dark.css").tap()
         expectThread("Add a dark mode toggle", "The file's thread didn't open")
-        expect(
-            app.webViews.descendants(matching: .any).matching(
-                NSPredicate(format: "label CONTAINS 'dark.css'")
-            ).firstMatch, "The page doesn't show the file")
+        expect(line("Line 1: :root"), "The file doesn't show")
     }
 
     func testShowsWhatIsThereWhileGitHubIsSlow() throws {

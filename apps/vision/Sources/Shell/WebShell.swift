@@ -267,10 +267,11 @@ final class WebShell: NSObject {
 
     // MARK: - Writing
 
-    /// Whether the app shows the page's thread itself, its message box included.
+    /// Whether the page's thread has the app's message box, and its messages as
+    /// well unless only the page could load them.
     var showsThread: Bool {
         guard let thread else { return false }
-        return conversation.current?.threadID == thread.threadID
+        return conversation.current.map { $0.threadID == thread.threadID } ?? true
     }
 
     private var isAtNewThread: Bool {
@@ -318,7 +319,7 @@ final class WebShell: NSObject {
     var boxRole: PageBox.Role {
         PageBox.Role(
             isTaken: showsThread || beginsThread,
-            showsAsks: showsThread && conversation.current?.pending.isForPage == true,
+            showsAsks: showsThread && conversation.current?.pending.isForPage != false,
             begins: beginsThread)
     }
 
