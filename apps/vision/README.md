@@ -89,9 +89,7 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   there. Several that came one after the other are a strip, each in front of the
   pages it leads to. Touch one to read all of it.
 - **New since**: a thread with something new opens where you left off, under a
-  line with the time. A coordinator's status line is below it; in other threads
-  the model on your device, if there is one, picks the sentence that matters most
-  from long news. No text leaves the device for that.
+  line with the time.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
   in the message or as a file, runs right there at its own height, and large in a
   sheet. As in the web app it is kept apart: it gets neither cookies nor a way to
