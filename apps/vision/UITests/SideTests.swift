@@ -78,7 +78,8 @@ extension SmokeTests {
         menuItem("Source").tap()
         let link = page.links["Read the guide"].firstMatch
         expect(link, "The page doesn't come back", within: 5)
-        link.tap()
+        // On Apple Vision Pro, XCTest doesn't find where to tap inside a frame.
+        link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         expect(side.staticTexts["Dark mode"].firstMatch, "Its link doesn't open the file", within: 5)
     }
 
