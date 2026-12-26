@@ -199,6 +199,8 @@ final class SmokeTests: XCTestCase {
     /// Menus come forward for a moment, and what's meant for them then may go past
     /// them.
     func chooseMenuItem(_ title: String) {
+        // A tap on a menu that still opens may only close it.
+        menuItem(title).rest()
         menuItem(title).tap()
         if !menuItem(title).goes(within: 2) { menuItem(title).tap() }
     }
