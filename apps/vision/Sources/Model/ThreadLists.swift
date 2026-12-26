@@ -21,10 +21,10 @@ struct ThreadLists: Equatable, Sendable {
     var coordinators: [ThreadFamily] = []
     var places = Places()
 
-    /// `opened` is the thread the person is reading, which stays where it was.
+    /// `opened` are those the person has just read, which stay where they were.
     init(
         threads: [ThreadSummary], decisions: Decisions?, attention: Attention?,
-        opened: String? = nil, at time: Date
+        opened: Set<String> = [], at time: Date
     ) {
         let known = decisions ?? Decisions()
         let entries = (attention?.entries ?? []).sorted(by: Attention.Entry.comesBefore)
@@ -45,7 +45,7 @@ struct ThreadLists: Equatable, Sendable {
             let isAway =
                 family.shelf.parking != nil || known.isSnoozed(family.thread, at: time)
             if !isAway { pinned += family.pinned }
-            if !isAway, family.isUnread || family.contains(opened) {
+            if !isAway, family.isUnread || family.contains(anyOf: opened) {
                 unread.append(family)
             } else if family.isWorking {
                 working.append(family)
@@ -57,7 +57,10 @@ struct ThreadLists: Equatable, Sendable {
         working.removeAll { listed.contains($0.id) }
         pinned.sort { ($0.thread.pinOrder ?? "~", $0.id) < ($1.thread.pinOrder ?? "~", $1.id) }
         working.sort { ($0.worker.since, $1.id) > ($1.worker.since, $0.id) }
-        unread.sort { ($0.speaker.attentionAt, $1.id) > ($1.speaker.attentionAt, $0.id) }
+        let spoke = Dictionary(
+            unread.map { ($0.id, $0.speaker(insteadOf: opened).attentionAt) }
+        ) { first, _ in first }
+        unread.sort { (spoke[$0.id] ?? .distantPast, $1.id) > (spoke[$1.id] ?? .distantPast, $0.id) }
     }
 }
 
@@ -121,8 +124,19 @@ extension ThreadFamily {
             ?? thread
     }
 
+    /// Once all is read, one of those `opened` still speaks for it.
+    func speaker(insteadOf opened: Set<String>) -> ThreadSummary {
+        guard !isUnread, !opened.isEmpty else { return speaker }
+        return everyone.filter { opened.contains($0.id) }.max { $0.attentionAt < $1.attentionAt }
+            ?? speaker
+    }
+
     func contains(_ id: String?) -> Bool {
         thread.id == id || members.contains { $0.contains(id) }
+    }
+
+    func contains(anyOf ids: Set<String>) -> Bool {
+        !ids.isEmpty && (ids.contains(thread.id) || members.contains { $0.contains(anyOf: ids) })
     }
 
     /// The family of a thread in it.
@@ -159,10 +173,10 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// The hardest first has those at the end where nothing waits or works, and
-    /// there's little to do or to read. `opened` was unread until now.
+    /// there's little to do or to read. Those `opened` were unread until now.
     func sort(
         _ families: [ThreadFamily], _ decisions: Decisions, _ attention: Attention?,
-        opened: String? = nil, at time: Date
+        opened: Set<String> = [], at time: Date
     ) -> [ThreadFamily] {
         func sorted<Key: Comparable>(_ key: (ThreadFamily) -> Key) -> [ThreadFamily] {
             families.map { (key($0), $0) }
@@ -191,7 +205,7 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
                 places[$0.id].map { $0 - 1e6 } ?? -(decisions.coordinators[$0.id]?.difficulty ?? -1)
             }
             let isCalm = { (family: ThreadFamily) in
-                guard places[family.id] == nil, !family.isWorking, family.id != opened,
+                guard places[family.id] == nil, !family.isWorking, !opened.contains(family.id),
                     !decisions.hasNews(family.thread, at: time),
                     let coordinator = decisions.coordinators[family.id]
                 else { return false }

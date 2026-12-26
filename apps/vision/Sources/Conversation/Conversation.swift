@@ -90,7 +90,7 @@ final class Conversation {
     /// What the thread has open in its right panel is another.
     @ObservationIgnored var onTabsChange: () -> Void = {}
     /// The same as the server last said, in an earlier visit.
-    @ObservationIgnored private var lastReadAt: Double?
+    private(set) var lastReadAt: Double?
     /// The time to go by for the first answer of a visit; nil after that.
     @ObservationIgnored private var leftAt: Double?
     /// Whether the person just came, and is to be led to what's new.
@@ -221,7 +221,7 @@ final class Conversation {
         if about != self.about { self.about = about }
         let readAt = [leftAt, thread.lastReadAt].compactMap(\.self).min()
         leftAt = nil
-        lastReadAt = thread.lastReadAt
+        if lastReadAt != thread.lastReadAt { lastReadAt = thread.lastReadAt }
         let provider = await provider(thread.providerId)
         canFork =
             provider?.capabilities?.supportsFork == true && thread.environmentId != nil

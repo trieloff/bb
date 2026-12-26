@@ -52,6 +52,8 @@ struct ThreadRow: View {
     var place: String?
     /// What it waits for.
     var sign: Attention.Entry.Kind?
+    /// Those whose answer it keeps, though that was read.
+    var opened: Set<String> = []
     /// Instead of the thread's own, for one with the words searched for.
     var title: AttributedString?
     /// When something is due in it.
@@ -61,6 +63,10 @@ struct ThreadRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var indent = 12.0
+    /// What it had to ask for once it was on show. An answer shorter than the room for
+    /// it leaves some free, as the rows below would move otherwise.
+    @State private var asked: Following?
+    @State private var keepsRoom = false
 
     private var thread: ThreadSummary { row.family.thread }
 
@@ -68,7 +74,7 @@ struct ThreadRow: View {
     private var shown: Style {
         switch style {
         case .working where row.isOpen ? thread.state == .running : row.family.isWorking: .working
-        case .unread where row.isUnread: .unread
+        case .unread where row.isUnread || !opened.isEmpty: .unread
         default: .plain
         }
     }
@@ -79,7 +85,7 @@ struct ThreadRow: View {
         return switch shown {
         case .plain: thread
         case .working: row.family.worker
-        case .unread: row.family.speaker
+        case .unread: row.family.speaker(insteadOf: opened)
         }
     }
 
@@ -124,28 +130,37 @@ struct ThreadRow: View {
 
     // MARK: - What it's called and when
 
+    @ViewBuilder
     private var heading: some View {
+        if shown == .unread, !row.isUnread {
+            // Read since, it keeps the room it took in bold.
+            heading(.semibold).hidden().overlay(alignment: .top) { heading(.regular) }
+        } else {
+            heading(shown == .working || row.isUnread ? .semibold : .regular)
+        }
+    }
+
+    private func heading(_ weight: Font.Weight) -> some View {
         ViewThatFits(in: .horizontal) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                name.lineLimit(1)
+                name.fontWeight(weight).lineLimit(1)
                 Spacer(minLength: 0)
                 time
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                name.lineLimit(2)
+                name.fontWeight(weight).lineLimit(2)
                 Spacer(minLength: 0)
                 time
             }
         }
     }
 
-    private var name: some View {
+    private var name: Text {
         // The sign before its project says that it's a coordinator.
         let ownName = isCoordinator ? thread.title.withoutCoordinator : thread.title
         let words = Text(title ?? AttributedString(ownName))
         // The sign stays with the last word.
-        return (sign.map { Text("\(words)\u{00A0}\(text(of: $0))") } ?? words)
-            .fontWeight(shown == .plain && !row.isUnread ? .regular : .semibold)
+        return sign.map { Text("\(words)\u{00A0}\(text(of: $0))") } ?? words
     }
 
     private func text(of sign: Attention.Entry.Kind) -> Text {
@@ -178,12 +193,12 @@ struct ThreadRow: View {
         switch shown {
         case .plain: EmptyView()
         case .working:
-            if step != "" {
+            if step != "" || tellsPlaceWithStep {
                 // Whom it works for stays, however much there's to say before it.
                 HStack(spacing: 0) {
                     Text(step ?? " ")
-                    if step != nil, tellsPlaceWithStep, let placeText {
-                        Text(", \(placeText)").layoutPriority(1)
+                    if let step, tellsPlaceWithStep, let placeText {
+                        Text(step.isEmpty ? placeText : ", \(placeText)").layoutPriority(1)
                     }
                 }
                 .font(.subheadline)
@@ -193,11 +208,11 @@ struct ThreadRow: View {
         case .unread:
             let answer = model.board.news.answer(of: subject)
             // Room for it, so that nothing jumps when it comes.
-            if answer != "" {
-                Text(answer ?? " ")
+            if answer != "" || keepsRoom {
+                Text(answer?.nonEmpty ?? " ")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: answer == nil)
+                    .lineLimit(2, reservesSpace: answer == nil || keepsRoom)
             }
         }
     }
@@ -209,9 +224,7 @@ struct ThreadRow: View {
     }
 
     /// Large words need a line each.
-    private var tellsPlaceWithStep: Bool {
-        shown == .working && step != "" && !typeSize.isAccessibilitySize
-    }
+    private var tellsPlaceWithStep: Bool { shown == .working && !typeSize.isAccessibilitySize }
 
     private var pulls: [PullRequest] { model.board.pullRequests(of: thread) }
 
@@ -324,7 +337,13 @@ struct ThreadRow: View {
         case .plain: break
         case .working:
             if subject.id == thread.id { await model.board.news.followStep(of: subject.id) }
-        case .unread: await model.board.news.readAnswer(of: subject)
+        case .unread:
+            // Coming back to the list isn't seeing it for the first time.
+            if asked != task {
+                asked = task
+                keepsRoom = model.board.news.answer(of: subject) == nil
+            }
+            await model.board.news.readAnswer(of: subject)
         }
     }
 }

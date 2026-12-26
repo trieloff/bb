@@ -23,6 +23,7 @@ struct AppTabs: View {
         .modifier(SaysAloud())
         .modifier(SearchShortcuts())
         .modifier(InboxPlace(shell: shell))
+        .modifier(ListsKeepUp(shell: shell))
         .onChange(of: isStacked, initial: true) {
             places.isStacked = isStacked
             if !isPad || isStacked { places.dockSidebars() }
@@ -73,4 +74,29 @@ struct AppTabs: View {
     }
 
     private func label(_ tab: AppTab) -> some View { Label(tab.title, systemImage: tab.symbol) }
+}
+
+/// Has the lists learn what became of the thread in front while it's there, not once
+/// the person is back at them.
+private struct ListsKeepUp: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let shell: WebShell
+
+    private struct Standing: Equatable {
+        let threadID: String
+        let isRunning: Bool
+        let readAt: Double?
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: standing) { _, standing in
+            if standing != nil { Task { await model.board.refresh() } }
+        }
+    }
+
+    private var standing: Standing? {
+        shell.conversation.current.map {
+            Standing(threadID: $0.threadID, isRunning: $0.pending.isRunning, readAt: $0.lastReadAt)
+        }
+    }
 }

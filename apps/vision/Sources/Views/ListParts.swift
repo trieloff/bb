@@ -10,10 +10,12 @@ struct ListHeading<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title).font(.title3.weight(.semibold)).foregroundStyle(Shade.words)
-            Text(count, format: .number)
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(Shade.softWords)
+            if count > 0 {
+                Text(count, format: .number)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Shade.softWords)
+            }
             Spacer(minLength: 8)
             trailing.font(.subheadline.weight(.medium)).foregroundStyle(Shade.link)
         }

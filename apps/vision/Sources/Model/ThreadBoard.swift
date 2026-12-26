@@ -222,6 +222,9 @@ final class ThreadBoard {
             hasLoaded = true
             failure = nil
             receive(queued, asOf: asked)
+            let lists = ThreadLists(
+                threads: self.threads, decisions: decisions, attention: nil, at: time)
+            Task { await news.prepare(lists) }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

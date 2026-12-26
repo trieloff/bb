@@ -54,7 +54,7 @@ struct ThreadListsTests {
 
     private func lists(
         _ threads: [ThreadSummary], _ coordinators: [(String, Coordinator)]? = nil,
-        waiting: [Attention.Entry] = [], snoozed: [String] = [], opened: String? = nil
+        waiting: [Attention.Entry] = [], snoozed: [String] = [], opened: Set<String> = []
     ) -> ThreadLists {
         var decisions = coordinators.map {
             Decisions(coordinators: Dictionary(uniqueKeysWithValues: $0))
@@ -142,7 +142,23 @@ struct ThreadListsTests {
     @Test func keepsTheThreadBeingRead() {
         let threads = [thread("read", at: 2), thread("news", .unread, at: 1), thread("old")]
         #expect(lists(threads).unread.map(\.id) == ["news"])
-        #expect(lists(threads, opened: "read").unread.map(\.id) == ["read", "news"])
+        #expect(lists(threads, opened: ["read"]).unread.map(\.id) == ["read", "news"])
+    }
+
+    /// Where the news of its thread had it, not where the family's first one would.
+    @Test func keepsTheFamiliesOfThreadsJustRead() {
+        let opened: Set = ["late", "early", "read"]
+        let families = lists(
+            [
+                thread("root", at: 1), thread("late", under: "root", at: 5),
+                thread("early", under: "root", at: 2), thread("news", .unread, at: 3),
+                thread("more", .unread, at: 7), thread("read", at: 4), thread("old", at: 6),
+            ], opened: opened
+        ).unread
+        #expect(families.map(\.id) == ["more", "root", "read", "news"])
+        #expect(families[1].speaker(insteadOf: opened).id == "late")
+        #expect(families[1].speaker(insteadOf: []).id == "root")
+        #expect(families[3].speaker(insteadOf: opened).id == "news")
     }
 
     @Test func worksWithoutThePlugin() {
@@ -190,14 +206,14 @@ struct ThreadListsTests {
             threads.filter { decisions.hasNews($0, at: Self.now) }.map(\.id) == ["news", "failed"])
 
         // They're before the calm ones, also while the person reads one.
-        func first(_ count: Int, opened: String? = nil) -> Set<String> {
+        func first(_ count: Int, opened: Set<String> = []) -> Set<String> {
             let families = lists(threads, known).coordinators
             let sorted = CoordinatorOrder.hardest.sort(
                 families, decisions, nil, opened: opened, at: Self.now)
             return Set(sorted.prefix(count).map(\.id))
         }
         #expect(first(3) == ["news", "failed", "works"])
-        #expect(first(4, opened: "read") == ["news", "failed", "works", "read"])
+        #expect(first(4, opened: ["read"]) == ["news", "failed", "works", "read"])
     }
 
     @Test func takesTheWordsFromAnAnswer() {

@@ -12,8 +12,10 @@ struct ActiveTab: View {
 private struct ActiveList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
-    /// An unread thread stays where it is while the person reads it.
-    @State private var opened: String?
+    @Environment(\.scenePhase) private var phase
+    /// Unread threads the person opened. As in Mail, they stay where they were until the
+    /// person leaves the list, for it to be the same when they come back from one.
+    @State private var opened: Set<String> = []
     /// What each row has open below it.
     @State private var parts: [String: ActivePart] = [:]
 
@@ -25,9 +27,9 @@ private struct ActiveList: View {
         let families = lists.pinned + lists.unread + lists.working
         ThreadList(tab: .active, families: families) {
             section("Pinned", lists.pinned, lists.places)
-            section("Unread", lists.unread, lists.places) {
-                let news = lists.unread.filter(\.isUnread)
-                if !news.isEmpty { ReadUnreadButton(families: news) }
+            let news = lists.unread.filter(\.isUnread)
+            section("Unread", lists.unread, lists.places, count: news.count) {
+                if !news.isEmpty { ReadUnreadButton(families: news) { opened = [] } }
             }
             section("Busy", lists.working, lists.places)
         }
@@ -40,25 +42,34 @@ private struct ActiveList: View {
             }
         }
         .onChange(of: places.threads[.active]?.threadID, initial: true) { _, id in
-            opened = id.flatMap { id in lists.unread.contains { $0.contains(id) } ? id : nil }
+            guard let id, let family = families.first(where: { $0.contains(id) }) else { return }
+            if family.isUnread { opened.insert(family.speaker.id) }
         }
-        .task(id: places.threads[.active]?.threadID) {
-            // The page has read the thread by then, or it was left.
-            if places.threads[.active] != nil { try? await Task.sleep(for: .seconds(2)) }
-            if !Task.isCancelled { await board.refresh() }
+        .onChange(of: places.tab) { _, tab in
+            if tab != .active, places.threads[.active] == nil { opened = [] }
         }
+        .onChange(of: phase) { _, phase in
+            if phase == .background, places.threads[.active] == nil { opened = [] }
+        }
+        .onChange(of: busyAgain(in: families)) { _, busy in opened.subtract(busy) }
+    }
+
+    /// Those the person gave something to do, while a thread covers the list.
+    private func busyAgain(in families: [ThreadFamily]) -> Set<String> {
+        guard places.isStacked, places.threads[.active] != nil, !opened.isEmpty else { return [] }
+        return opened.intersection(families.filter(\.isWorking).flatMap(\.everyone).map(\.id))
     }
 
     @ViewBuilder
     private func section(
         _ title: String, _ families: [ThreadFamily], _ places: ThreadLists.Places,
-        @ViewBuilder trailing: () -> some View = { EmptyView() }
+        count: Int? = nil, @ViewBuilder trailing: () -> some View = { EmptyView() }
     ) -> some View {
         if !families.isEmpty {
             Section {
-                ActiveRows(families: families, places: places, parts: $parts)
+                ActiveRows(families: families, places: places, opened: opened, parts: $parts)
             } header: {
-                ListHeading(title: title, count: families.count, trailing: trailing)
+                ListHeading(title: title, count: count ?? families.count, trailing: trailing)
             }
         }
     }
@@ -68,9 +79,11 @@ private struct ActiveList: View {
 private struct ReadUnreadButton: View {
     @Environment(\.threadHand) private var hand
     let families: [ThreadFamily]
+    let onRead: () -> Void
 
     var body: some View {
         Button("Read all") {
+            onRead()
             // So many aren't read by a slip of the finger.
             if families.count > 10 {
                 hand?.ask(.read(families.flatMap(\.unreadThreads)))

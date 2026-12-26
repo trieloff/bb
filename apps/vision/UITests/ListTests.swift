@@ -24,6 +24,32 @@ extension SmokeTests {
         _ = listed("Load test for the sale")
     }
 
+    /// What was read stays as tall as it was, wherever it's listed, so nothing below it
+    /// moves on the way back.
+    func testKeepsItsRowsWhereTheyWere() throws {
+        try begin(at: "Active", inACrowd: true)
+        let titles = ["Weekly numbers", "Release 3.2", "Fix the login redirect", "New cart page"]
+        for title in ["Weekly numbers", "Fix the login redirect"] {
+            _ = listed(titles[0])
+            XCTAssertTrue(says("Unread", title), "\(title) isn't unread")
+            thread(titles[0]).rest()
+            let places = titles.map { thread($0).place?.minY }
+            _ = try ask("slow/900", Data())
+            thread(title).tap()
+            expectThread(title, "\(title) doesn't open")
+            let id = title.lowercased().replacing(" ", with: "_")
+            _ = try ask("read/thr_\(id)", Data())
+            RunLoop.current.run(until: .now.addingTimeInterval(3))
+            let back = app.buttons["BackButton"].firstMatch
+            if back.exists { back.tap() } else { showList() }
+            thread(titles[0]).rest()
+            let hasMoved = until(within: 2.5) { titles.map { thread($0).place?.minY } != places }
+            XCTAssertFalse(hasMoved, "The rows moved when \(title) was read")
+            XCTAssertFalse(says("Unread", title), "\(title) is still unread")
+            _ = try ask("slow/0", Data())
+        }
+    }
+
     /// What goes on around a thread is dealt with in its row.
     func testDealsWithWhatGoesOnAroundAThread() throws {
         try begin(at: "Active", undoTime: 1, inACrowd: true)

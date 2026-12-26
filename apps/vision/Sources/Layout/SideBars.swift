@@ -14,6 +14,22 @@ extension EnvironmentValues {
 extension View {
     /// Tells the views in it where the system lays bars.
     func readsBarDirection() -> some View { modifier(BarDirection()) }
+
+    /// Beside the camera of an iPhone Duo, the bar at the top goes away as one scrolls, and
+    /// is there again on the way back to a list. If what's below it took its room
+    /// meanwhile, all of it would move then.
+    @ViewBuilder
+    func keepsRoomForBar() -> some View {
+        #if os(iOS)
+            if #available(iOS 27.0, *) {
+                toolbarMinimizationSafeAreaAdjustment(.disabled, for: .navigationBar)
+            } else {
+                self
+            }
+        #else
+            self
+        #endif
+    }
 }
 
 private struct BarDirection: ViewModifier {

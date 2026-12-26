@@ -42,7 +42,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   next, Unread, with how the answer begins, and Busy, with the step each thread is
   at, whom it works for and since when. A thread is only in the first of them that
   fits. "Read all" asks first above ten and can be taken back. A thread is read once
-  you open it. Unread coordinators are in their own tab only, in bold.
+  you open it, but as in Mail its row stays until you leave the list, so nothing moves
+  when you come back. Unread coordinators are in their own tab only, in bold.
 - **What goes on around a thread** is in its row there: its open decisions, queued
   messages, jobs and subthreads, each a segment with a number. Tap one to see them
   below, and deal with them right there: give the suggested answer, send a message

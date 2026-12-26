@@ -34,13 +34,15 @@ struct ActiveRows: View {
     @Environment(\.threadOrder) private var order
     let families: [ThreadFamily]
     let places: ThreadLists.Places
+    /// Those that stay as they were, though they were read.
+    let opened: Set<String>
     @Binding var parts: [String: ActivePart]
 
     var body: some View {
         ForEach(families) { family in
             ActiveRow(
                 family: family, place: places.names[family.id], sign: places.signs[family.id],
-                chosen: $parts[family.id]
+                opened: family.contains(anyOf: opened) ? opened : [], chosen: $parts[family.id]
             )
             .tag(family.id)
             .modifier(RowPlace(id: family.id))
@@ -56,6 +58,7 @@ private struct ActiveRow: View {
     let family: ThreadFamily
     let place: String?
     let sign: Attention.Entry.Kind?
+    let opened: Set<String>
     @Binding var chosen: ActivePart?
 
     private var board: ThreadBoard { model.board }
@@ -67,7 +70,7 @@ private struct ActiveRow: View {
         VStack(alignment: .leading, spacing: 0) {
             ThreadRow(
                 row: ThreadListRow(family: family, depth: 0, isOpen: false), style: style,
-                place: place, sign: sign, due: appointments.first?.date, onFold: nil)
+                place: place, sign: sign, opened: opened, due: appointments.first?.date, onFold: nil)
             if !segments.isEmpty {
                 PartsControl(segments: segments, chosen: $chosen)
                     .padding(.top, 6)
@@ -96,7 +99,7 @@ private struct ActiveRow: View {
 
     private var style: ThreadRow.Style {
         if family.isUnread { return .unread }
-        return family.isWorking ? .working : .plain
+        return family.isWorking ? .working : opened.isEmpty ? .plain : .unread
     }
 
     // MARK: - What there is

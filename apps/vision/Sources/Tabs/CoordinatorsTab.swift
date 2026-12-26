@@ -13,8 +13,8 @@ private struct CoordinatorList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
-    /// An unread one keeps its place while the person reads it.
-    @State private var opened: String?
+    /// Unread ones keep their place until the person leaves the list.
+    @State private var opened: Set<String> = []
     /// Beside the list, where an iPhone Duo has its buttons and the time.
     @State private var sides = Sides()
 
@@ -50,8 +50,11 @@ private struct CoordinatorList: View {
             Sides(leading: $0.safeAreaInsets.leading, trailing: $0.safeAreaInsets.trailing)
         } action: { sides = $0 }
         .onChange(of: places.threads[.coordinators]?.threadID, initial: true) { _, id in
-            let thread = board.threads.first { $0.id == id }
-            opened = thread.flatMap { decisions.hasNews($0, at: board.time) ? $0.id : nil }
+            guard let id, let thread = board.threads.first(where: { $0.id == id }) else { return }
+            if decisions.hasNews(thread, at: board.time) { opened.insert(id) }
+        }
+        .onChange(of: places.tab) { _, tab in
+            if tab != .coordinators, places.threads[.coordinators] == nil { opened = [] }
         }
         .overlay {
             if lists.coordinators.isEmpty {

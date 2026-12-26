@@ -1,5 +1,6 @@
 import http from "node:http";
 import net from "node:net";
+import { setTimeout } from "node:timers/promises";
 import {
   ARCHIVED,
   restoreArchive,
@@ -9,6 +10,7 @@ import {
 import {
   beginCrowd,
   crowdAnswers,
+  readInCrowd,
   saidInCrowd,
   stepInCrowd,
   withCrowd,
@@ -151,6 +153,7 @@ const threadLists = {
   "/api/v1/threads/search": foundThreads,
 };
 let isCrowded = false;
+let patience = 0;
 const callOf = (plugin, method) =>
   (isCrowded && crowdAnswers[plugin]?.[method]) ||
   pluginAnswers[plugin]?.[method];
@@ -289,6 +292,7 @@ function controlOf(request, response) {
       const { pending, leftOut, crowded, waiting, talks, ...order } =
         JSON.parse(await read(request));
       restoreAll();
+      patience = 0;
       setTalk(talks);
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
@@ -343,6 +347,21 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  const seen = /^\/stand-in\/read\/(\w+)$/.exec(request.url);
+  if (seen && request.method === "POST") {
+    return async () => {
+      readInCrowd(seen[1]);
+      announce(seen[1], ["read-state-changed"]);
+      answer(response, { ok: true });
+    };
+  }
+  const slow = /^\/stand-in\/slow\/(\d+)$/.exec(request.url);
+  if (slow && request.method === "POST") {
+    return async () => {
+      patience = Number(slow[1]);
+      answer(response, { ok: true });
+    };
+  }
   const queue = /^\/stand-in\/queue\/(\w+)$/.exec(request.url);
   if (queue && request.method === "POST") {
     return async () => {
@@ -365,6 +384,7 @@ async function respond(request, response) {
     return;
   }
   const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
+  if (isApp && patience > 0) await setTimeout(patience);
   const [path] = request.url.split("?");
   const { searchParams } = new URL(request.url, "http://localhost");
   const rpc = /^\/api\/v1\/plugins\/([\w-]+)\/rpc\/([\w.]+)$/.exec(path);

@@ -135,7 +135,12 @@ const news = [
 ];
 
 const pinned = [
-  { title: "Weekly numbers", project: "Reports", due: 3 },
+  {
+    title: "Weekly numbers",
+    project: "Reports",
+    due: 3,
+    said: "Orders are up by a tenth, and so are the visits. Returns stay where they were, but the report for Monday still lacks two shops.",
+  },
   {
     title: "Release 3.2",
     project: "Releases",
@@ -149,6 +154,11 @@ const pinned = [
 ];
 
 let model;
+const seen = new Set();
+
+export function readInCrowd(id) {
+  seen.add(id);
+}
 
 const projectID = (name) =>
   `proj_${name.toLowerCase().replaceAll(/\W/gu, "_")}`;
@@ -172,7 +182,7 @@ function thread(id, title, project, { parent, running, unread, age, pin }) {
       failure: null,
     },
     latestAttentionAt: at,
-    lastReadAt: unread ? 0 : at,
+    lastReadAt: unread && !seen.has(id) ? 0 : at,
     createdAt: at,
     updatedAt: at,
     statusChangedAt: running === undefined ? at : Date.now() - running * MINUTE,
@@ -209,9 +219,11 @@ function threads() {
       );
   }
   for (const [index, one] of pinned.entries()) {
-    const { title, project, members = [] } = one;
+    const { title, project, said, members = [] } = one;
     const id = threadID(title);
-    all.push(thread(id, title, project, { pin: `a${index}`, age: DAY }));
+    const pin = `a${index}`;
+    const unread = said !== undefined;
+    all.push(thread(id, title, project, { pin, age: DAY, unread }));
     for (const [name, state] of members)
       all.push(thread(threadID(name), name, project, { parent: id, ...state }));
   }
@@ -222,6 +234,7 @@ const answered = new Set();
 
 export function beginCrowd() {
   answered.clear();
+  seen.clear();
   for (const { title, pending } of pinned)
     if (pending) setPending(threadID(title), pending);
 }
@@ -362,7 +375,7 @@ export const saidInCrowd = (id) =>
   news.find(
     ([name, title]) =>
       (title ? threadID(title) : coordinatorOf(name).id) === id,
-  )?.[3];
+  )?.[3] ?? pinned.find(({ title }) => threadID(title) === id)?.said;
 
 const doneInCrowd = (id) =>
   work.find(

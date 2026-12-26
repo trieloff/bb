@@ -37,6 +37,7 @@ final class ThreadNews {
 
     @ObservationIgnored private var session: ServerSession?
     @ObservationIgnored private var engine: TimelineEngine?
+    @ObservationIgnored private var isPreparing = false
 
     func attach(_ session: ServerSession?) {
         self.session = session
@@ -186,6 +187,33 @@ final class ThreadNews {
             }
             .filter { $0.date > now }
             .sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+    }
+
+    // MARK: - Before anyone looks
+
+    /// How many rows somebody sees without scrolling far.
+    private static let first = 24
+
+    /// Reads what the first rows of a list will say, for them to have it from the start.
+    func prepare(_ lists: ThreadLists) async {
+        guard !isPreparing else { return }
+        isPreparing = true
+        defer { isPreparing = false }
+        let rows = (lists.pinned + lists.unread + lists.working).prefix(Self.first)
+        var reads: [@MainActor () async -> Void] = []
+        for thread in rows.filter(\.isUnread).map(\.speaker)
+        where answers[thread.id]?.date != thread.attentionAt {
+            reads.append { await self.readAnswer(of: thread) }
+        }
+        for id in rows.map(\.id) where appointments[id] == nil {
+            reads.append { await self.readAppointments(of: id) }
+        }
+        await withTaskGroup(of: Void.self) { group in
+            var next = reads.makeIterator()
+            func add() { if let read = next.next() { group.addTask { await read() } } }
+            for _ in 0..<4 { add() }
+            for await _ in group { add() }
+        }
     }
 
     // MARK: - When it may notify

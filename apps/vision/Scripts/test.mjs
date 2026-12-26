@@ -52,6 +52,7 @@ const SIMULATORS = {
       "SmokeTests/testFindsAThreadByItsName",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
+      "SmokeTests/testKeepsItsRowsWhereTheyWere",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testShowsPageMenusAsSystemMenus",

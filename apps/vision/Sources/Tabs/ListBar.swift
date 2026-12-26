@@ -15,6 +15,7 @@ struct ListBar: ViewModifier {
             #if os(iOS)
                 .toolbarTitleDisplayMode(.inlineLarge)
             #endif
+            .keepsRoomForBar()
             .toolbar {
                 if let said {
                     ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }

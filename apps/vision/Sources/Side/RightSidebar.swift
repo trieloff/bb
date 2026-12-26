@@ -95,6 +95,7 @@ struct SideBar: ViewModifier {
             #if os(iOS)
                 .containerBackground(.clear, for: .navigation)
             #endif
+            .keepsRoomForBar()
             .toolbar {
                 if !places.hasRoomForDetails, room.stops.isEmpty {
                     ToolbarItem(placement: .cancellationAction) {
