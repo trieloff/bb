@@ -3,7 +3,7 @@ packages:
   - "apps/*"
   - "tests/*"
   - "plugins/*"
-  # Sends to bb Vision, and is installed from its folder.
+  # Sends to DoubbleVision, and is installed from its folder.
   - "apps/vision/push"
   - "!**/.bundled-stage-*"
   # Bundled and example plugins are workspace members so their declared

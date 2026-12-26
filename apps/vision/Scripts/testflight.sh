@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Archives bb Vision, checks the package and uploads it to App Store Connect,
+# Archives DoubbleVision, checks the package and uploads it to App Store Connect,
 # which offers it in TestFlight once processed. README.md has the setup.
 #
 #   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload] ios|visionos

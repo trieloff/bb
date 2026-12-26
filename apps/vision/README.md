@@ -1,4 +1,4 @@
-# bb Vision
+# DoubbleVision
 
 A native bb app for Apple Vision Pro, iPhone and iPad: SwiftUI around the web
 app that your bb server already serves. It is a community prototype, not the

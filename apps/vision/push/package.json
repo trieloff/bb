@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Keeps bb Vision's Live Activity and widgets right while the app is closed",
+  "description": "Keeps DoubbleVision's Live Activity and widgets right while the app is closed",
   "engines": {
     "bb": ">=0.51.0",
     "bbPluginSdk": ">=0.6.216"
   },
   "bb": {
-    "name": "bb Vision push",
-    "description": "Keeps bb Vision's Live Activity and widgets right while the app is closed",
+    "name": "DoubbleVision push",
+    "description": "Keeps DoubbleVision's Live Activity and widgets right while the app is closed",
     "branding": {
       "icon": "BellDot"
     },

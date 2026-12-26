@@ -91,7 +91,7 @@ final class AppModel {
 
     func pair(_ pairing: ConnectPairing, label: String) async throws {
         let redeemed = try await client.redeem(
-            pairing, deviceName: "bb Vision on \(UIDevice.current.name)")
+            pairing, deviceName: "DoubbleVision on \(UIDevice.current.name)")
         try addConnected(
             url: redeemed.serverURL, label: label.isEmpty ? redeemed.handle : label,
             credential: redeemed.credential)
