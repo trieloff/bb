@@ -52,6 +52,11 @@ import XCTest
 
         /// The Home Screen in the other looks a person can give it, to look at.
         private func keepOtherLooks() throws {
+            // The next test finds the app where the others leave it.
+            defer {
+                app.activate()
+                _ = app.wait(for: .runningForeground, timeout: 10)
+            }
             XCUIDevice.shared.press(.home)
             for look in ["Dark", "Tinted", "Clear"] {
                 home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
