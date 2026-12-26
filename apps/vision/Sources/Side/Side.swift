@@ -99,7 +99,9 @@ final class SideRoom {
     let tabs: SideTabs
     let changes: SideChanges
     /// The way from the details to what shows.
-    var stops: [Stop] = []
+    var stops: [Stop] = [] { didSet { if stops.isEmpty { isMaximized = false } } }
+    /// Whether what shows has all of the window rather than its side.
+    var isMaximized = false
     private(set) var place = Place()
     private(set) var isOpening = false
     /// The names of the plugins the server has, by id.

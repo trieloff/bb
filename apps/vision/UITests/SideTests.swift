@@ -83,6 +83,36 @@ extension SmokeTests {
         expect(side.staticTexts["Dark mode"].firstMatch, "Its link doesn't open the file", within: 5)
     }
 
+    func testMaximizesWhatIsOpen() throws {
+        #if os(iOS)
+            try XCTSkipIf(
+                UIDevice.current.userInterfaceIdiom == .phone, "A sheet is as wide as the window.")
+        #endif
+        layDown()
+        try begin(in: .toggle)
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        let width = side.frame.width
+        let size = side.buttons["side-maximize"].firstMatch
+        XCTAssertFalse(size.exists, "The details themselves have use for it")
+        openRow("dark-mode.md")
+        expect(size, "It can't be made bigger", within: 5)
+        size.tap()
+        XCTAssertTrue(until { side.frame.width > width * 2.4 }, "It has \(side.frame.width) pt")
+        XCTAssertFalse(messageBox.isHittable, "The thread is over it")
+        side.rest()
+        size.tap()
+        XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "It stays that big")
+        XCTAssertTrue(until { messageBox.isHittable }, "The thread doesn't come back")
+
+        size.tap()
+        XCTAssertTrue(until { side.frame.width > width * 2.4 })
+        side.rest()
+        goBack()
+        expect(details, "The details don't come back", within: 5)
+        XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "The details are that big")
+    }
+
     func testOpensAndClosesTabs() throws {
         layDown()
         try begin(in: .toggle)

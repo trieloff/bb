@@ -23,6 +23,9 @@ struct RightSidebar: View {
             }
         }
         .task(id: thread.threadID) { await room.load() }
+        .onChange(of: places.showsDetails) { _, isShown in
+            if !isShown { room.isMaximized = false }
+        }
         .task(id: places.showsDetails) {
             if !places.showsDetails { try? await Task.sleep(for: .milliseconds(600)) }
             if !Task.isCancelled { isThere = places.showsDetails }
@@ -56,8 +59,11 @@ private struct SideStack: View {
         #if os(visionOS)
             // At the end of the bar, but over it: VoiceOver doesn't find what's in there.
             .overlay(alignment: .topTrailing) {
-                SideMenu(room: room).labelStyle(.iconOnly).menuStyle(.button)
-                    .buttonBorderShape(.circle).frame(height: 60).padding(16)
+                HStack(spacing: 4) {
+                    if !room.stops.isEmpty { MaximizeButton(room: room) }
+                    SideMenu(room: room).menuStyle(.button)
+                }
+                .labelStyle(.iconOnly).buttonBorderShape(.circle).frame(height: 60).padding(16)
             }
         #endif
         .alert("That didn’t work", isPresented: hasFailed, presenting: failure) { _ in
@@ -103,6 +109,10 @@ struct SideBar: ViewModifier {
                     }
                 }
                 #if os(iOS)
+                    // A sheet is made as high as the window by its upper edge.
+                    if !places.isStacked, !room.stops.isEmpty {
+                        ToolbarItem(placement: .topBarTrailing) { MaximizeButton(room: room) }
+                    }
                     ToolbarItem(placement: .topBarTrailing) { SideMenu(room: room) }
                 #endif
             }
@@ -140,6 +150,22 @@ struct SideTitleMenu<Items: View>: ViewModifier {
         #else
             content.toolbarTitleMenu { items }
         #endif
+    }
+}
+
+/// Gives what shows all of the window, or its side again.
+private struct MaximizeButton: View {
+    let room: SideRoom
+
+    var body: some View {
+        Button(
+            room.isMaximized ? "Restore" : "Maximize",
+            systemImage: room.isMaximized
+                ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        ) {
+            withAnimation(.snappy) { room.isMaximized.toggle() }
+        }
+        .accessibilityIdentifier("side-maximize")
     }
 }
 

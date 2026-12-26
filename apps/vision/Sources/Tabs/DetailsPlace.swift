@@ -54,6 +54,12 @@ struct DetailsPlace: ViewModifier {
             let isBeside = isPresented(beside: true).wrappedValue
             return HStack(spacing: 0) {
                 content
+                if isBeside { Color.clear.frame(width: Self.width) }
+            }
+            // The glass of the one would show the other.
+            .opacity(isBeside && isMaximized ? 0 : 1)
+            .accessibilityHidden(isBeside && isMaximized)
+            .overlay(alignment: .trailing) {
                 if isBeside { column.transition(.move(edge: .trailing)) }
             }
             .animation(.default, value: isBeside)
@@ -66,9 +72,14 @@ struct DetailsPlace: ViewModifier {
                 Group {
                     if let thread = places.thread { RightSidebar(shell: shell, thread: thread) }
                 }
-                .frame(width: 340)
+                .frame(maxWidth: isMaximized ? .infinity : Self.width)
                 .background { Ground() }
             }
+        }
+
+        private static var width: Double { 340 }
+        private var isMaximized: Bool {
+            places.thread.map { shell.side.room(for: $0).isMaximized } == true
         }
 
         /// Nil while another tab decides.
@@ -105,12 +116,14 @@ struct DetailsPanel: View {
 
     var body: some View {
         if let thread = places.thread {
+            let isMaximized = shell.side.room(for: thread).isMaximized
             RightSidebar(shell: shell, thread: thread)
                 #if os(visionOS)
-                    .frame(width: 480, height: 780)
+                    .frame(width: isMaximized ? 1000 : 480, height: isMaximized ? 860 : 780)
                 #else
-                    // The size of a popover; a sheet has its own.
-                    .frame(idealWidth: 380, idealHeight: 640)
+                    // The size of a popover, which takes no more than there is. A sheet
+                    // has its own.
+                    .frame(idealWidth: isMaximized ? 1400 : 380, idealHeight: isMaximized ? 1400 : 640)
                     // Its cards are white, and so is a sheet once it's all the way up.
                     .background {
                         Ground()

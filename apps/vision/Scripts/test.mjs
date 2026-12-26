@@ -95,6 +95,7 @@ const SIMULATORS = {
       "SmokeTests/testKeepsTheThreadFromTabToTab",
       "SmokeTests/testKeepsTheThreadInItsPlaceBesideTheSidebars",
       "SmokeTests/testLaysTheListOverAnUprightThread",
+      "SmokeTests/testMaximizesWhatIsOpen",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
       "SmokeTests/testOpensAndClosesTabs",
       "SmokeTests/testOpensTheSettingsOfBB",

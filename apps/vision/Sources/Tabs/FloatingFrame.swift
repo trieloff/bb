@@ -65,9 +65,14 @@
                         \.barInsets,
                         BarInsets(
                             leading: showsList ? room.side : 0, trailing: showsDetails ? room.side : 0))
+                        .accessibilityHidden(isMaximized)
                     if !room.isBeside, showsList || showsDetails { veil }
-                    FloatingCard(edge: .leading, isShown: showsList) { lists }
-                    FloatingCard(edge: .trailing, isShown: showsDetails) { details }
+                    FloatingCard(edge: .leading, isShown: showsList, isCovered: isMaximized) { lists }
+                    FloatingCard(
+                        edge: .trailing, isShown: showsDetails,
+                        width: isMaximized
+                            ? proxy.size.width - 2 * FloatingRoom.margin : FloatingRoom.sidebar
+                    ) { details }
                 }
                 .animation(.snappy, value: showsList)
                 .animation(.snappy, value: showsDetails)
@@ -82,6 +87,9 @@
         private var isOnShow: Bool { places.isOnShow(in: tab) }
         private var showsList: Bool { Lists.self != EmptyView.self && places.showsList }
         private var showsDetails: Bool { isOnShow && places.showsDetails }
+        private var isMaximized: Bool {
+            showsDetails && places.thread.map { shell.side.room(for: $0).isMaximized } == true
+        }
 
         /// Closes what lies over the thread with a tap beside it.
         private var veil: some View {
@@ -108,12 +116,15 @@
     private struct FloatingCard<Content: View>: View {
         let edge: HorizontalEdge
         let isShown: Bool
+        /// Whether the other one is over it.
+        var isCovered = false
+        var width = FloatingRoom.sidebar
         @ViewBuilder let content: Content
 
         var body: some View {
             let shape = RoundedRectangle(cornerRadius: FloatingRoom.corner, style: .continuous)
             content
-                .frame(width: FloatingRoom.sidebar)
+                .frame(width: width)
                 .frame(maxHeight: .infinity)
                 .background(Shade.ground)
                 .clipShape(shape)
@@ -124,7 +135,7 @@
                 .ignoresSafeArea(.keyboard)
                 .frame(maxWidth: .infinity, alignment: edge == .leading ? .leading : .trailing)
                 .offset(x: isShown ? 0 : edge == .leading ? -Self.way : Self.way)
-                .accessibilityHidden(!isShown)
+                .accessibilityHidden(!isShown || isCovered)
                 .environment(\.horizontalSizeClass, .compact)
         }
 
