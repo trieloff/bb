@@ -6,6 +6,7 @@ import SwiftUI
 struct SideFileView: View {
     let shell: WebShell
     let room: SideRoom
+    let tab: SideTab
     let file: SideFile
     @State private var content: SideFileContent?
     /// Whether it's to show the way it's written.
@@ -27,14 +28,15 @@ struct SideFileView: View {
                     systemImage: "doc", description: Text(reason))
             }
         }
+        .modifier(SideBar(room: room, title: file.name))
         .modifier(
-            SideBar(room: room, title: file.name) {
-                if content?.asSource != nil {
-                    Button(
-                        showsSource ? "Read" : "Source",
-                        systemImage: showsSource
-                            ? "doc.text" : "chevron.left.forwardslash.chevron.right"
-                    ) { showsSource.toggle() }
+            SideTitleMenu(title: file.name) {
+                SideTabMenu(room: room, tab: tab) {
+                    if content?.asSource != nil {
+                        Toggle(
+                            "Source", systemImage: "chevron.left.forwardslash.chevron.right",
+                            isOn: $showsSource)
+                    }
                 }
             })
         // A page needs the plugin that shows it.

@@ -135,6 +135,10 @@ private struct CodeLineRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .font(.footnote.monospaced())
+            #if os(visionOS)
+                // Thin letters get lost on glass.
+                .fontWeight(.medium)
+            #endif
             .padding(.leading, 8)
             .padding(.trailing, 12)
             .padding(.vertical, 1)

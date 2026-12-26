@@ -70,6 +70,7 @@ import {
   shelfSettings,
   threadRoutes,
   withChanges,
+  withPlace,
   withThreads,
 } from "./stand-in-threads.mjs";
 
@@ -491,7 +492,8 @@ async function respond(request, response) {
   const isAbout = isList || (request.method === "GET" && thread?.[2] === "");
   const list = isCrowded ? withCrowd : withThreads;
   const change = (about) => {
-    if (!isApp) return withBusy(withArchived(about));
+    if (!isApp)
+      return withBusy(withArchived(isList ? about : withPlace(about)));
     return withBusy(isList ? list(about) : withChanges(about));
   };
   forward(request, response, isAbout ? change : null);

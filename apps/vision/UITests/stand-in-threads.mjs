@@ -327,6 +327,11 @@ export const setAtWork = (id) =>
 
 export const setParent = (id, parentThreadId) => change(id, { parentThreadId });
 
+export const withPlace = (thread) => ({
+  ...thread,
+  workEnvironmentIds: [`env_${thread.id}`],
+});
+
 export const withChanges = (thread) => ({
   ...thread,
   environmentId: thread.environmentId ?? `env_${thread.id}`,

@@ -7,6 +7,12 @@ extension SmokeTests {
         app.descendants(matching: .any)["right-sidebar"].firstMatch
     }
 
+    /// A bar of Apple Vision Pro only has the words of a menu.
+    var plus: XCUIElement {
+        side.buttons.matching(NSPredicate(format: "identifier == 'side-open' OR label == 'Open'"))
+            .firstMatch
+    }
+
     private func row(_ title: String) -> XCUIElement {
         side.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
@@ -29,6 +35,13 @@ extension SmokeTests {
         back.tap()
     }
 
+    /// The menu of a tab's title.
+    private func openTitle(_ title: String) {
+        let button = row(title)
+        expect(button, "Its title isn't there", within: 5)
+        button.tap()
+    }
+
     func testShowsAThreadsFilesAndChanges() throws {
         layDown()
         try begin(in: .toggle)
@@ -36,7 +49,8 @@ extension SmokeTests {
         openDetails()
         openRow("dark-mode.md")
         expect(side.staticTexts["Dark mode"].firstMatch, "The file doesn't show", within: 5)
-        side.buttons["Source"].firstMatch.tap()
+        openTitle("dark-mode.md")
+        menuItem("Source").tap()
         expect(line("Line 1: # Dark mode"), "It doesn't show as written")
         goBack()
         expect(details, "The details don't come back", within: 5)
@@ -59,7 +73,7 @@ extension SmokeTests {
         close.tap()
         XCTAssertTrue(row("package.json").goes(), "It stays open")
 
-        side.buttons["side-open"].firstMatch.tap()
+        plus.tap()
         expect(menuItem("Info"), "There's nothing to open", within: 5)
         chooseMenuItem("Info")
         // The page shows this alone.

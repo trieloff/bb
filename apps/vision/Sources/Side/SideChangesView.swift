@@ -95,22 +95,24 @@ struct SideChangeView: View {
 
     var body: some View {
         let file = room.changes[id]
+        let title = file?.name ?? (id.path as NSString).lastPathComponent
         content(of: file)
             .task(id: file?.key) { if let file { await room.changes.loadPatch(of: file) } }
-            .modifier(SideBar(room: room, title: file?.name ?? (id.path as NSString).lastPathComponent))
-            .toolbarTitleMenu {
-                if let file, file.kind != .deleted {
-                    Button("Open file", systemImage: "doc.text") {
-                        room.open(.file(.init(
-                            place: .workspace(
-                                environmentID: id.environmentID, projectID: nil, .current),
-                            path: id.path)))
+            .modifier(SideBar(room: room, title: title))
+            .modifier(
+                SideTitleMenu(title: title) {
+                    if let file, file.kind != .deleted {
+                        Button("Open file", systemImage: "doc.text") {
+                            room.open(.file(.init(
+                                place: .workspace(
+                                    environmentID: id.environmentID, projectID: nil, .current),
+                                path: id.path)))
+                        }
                     }
-                }
-                Button("Copy path", systemImage: "doc.on.doc") {
-                    UIPasteboard.general.string = id.path
-                }
-            }
+                    Button("Copy path", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = id.path
+                    }
+                })
     }
 
     @ViewBuilder

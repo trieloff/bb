@@ -30,10 +30,16 @@ final class SideTabs {
     @ObservationIgnored private var edits: [Edit] = []
     @ObservationIgnored private var isSending = false
 
+    @ObservationIgnored private let pauses: [Duration]
+
     private static let mostTries = 4
 
-    init(threadID: String, send: @escaping (ThreadBoard.Request) async throws -> Data) {
+    init(
+        threadID: String, pauses: [Duration] = [0, 1, 2, 4, 8].map { .seconds($0) },
+        send: @escaping (ThreadBoard.Request) async throws -> Data
+    ) {
         self.threadID = threadID
+        self.pauses = pauses
         self.send = send
     }
 
@@ -44,14 +50,22 @@ final class SideTabs {
 
     private var path: String { "threads/\(threadID)/tabs" }
 
+    /// Asks again for a while when that fails: an empty list would look like a thread
+    /// with nothing open.
     func load() async {
-        do {
-            let data = try await send(.init(method: "GET", path: path))
-            take(try JSONDecoder().decode(Kept.self, from: data))
-        } catch {
-            // One without them has none to show.
-            hasLoaded = true
+        for pause in pauses {
+            do {
+                try await Task.sleep(for: pause)
+                let data = try await send(.init(method: "GET", path: path))
+                return take(try JSONDecoder().decode(Kept.self, from: data))
+            } catch where Task.isCancelled {
+                return
+            } catch let error as ThreadBoard.RequestFailure where error.isMissing {
+                // An older server has none.
+                break
+            } catch {}
         }
+        hasLoaded = true
     }
 
     private func take(_ answer: Kept) {

@@ -6,16 +6,27 @@ struct RightSidebar: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let thread: ThreadReference
+    /// Where it floats it's only moved out of sight, and stays until it's there.
+    @State private var isThere = false
 
     var body: some View {
         let room = shell.side.room(for: thread)
-        SideStack(shell: shell, room: room) {
-            if !places.hasRoomForDetails { places.showsDetails = false }
+        ZStack {
+            Color.clear
+            if isThere || places.showsDetails {
+                SideStack(shell: shell, room: room) {
+                    if !places.hasRoomForDetails { places.showsDetails = false }
+                }
+                .id(thread.threadID)
+                .environment(shell.conversation.current)
+                .environment(shell.look)
+            }
         }
-        .id(thread.threadID)
-        .environment(shell.conversation.current)
-        .environment(shell.look)
         .task(id: thread.threadID) { await room.load() }
+        .task(id: places.showsDetails) {
+            if !places.showsDetails { try? await Task.sleep(for: .milliseconds(600)) }
+            if !Task.isCancelled { isThere = places.showsDetails }
+        }
     }
 }
 
@@ -57,12 +68,10 @@ private struct SideStack: View {
 
 /// The bar of each of its parts: where one is, what can be opened, and a way out of
 /// what covers the thread.
-struct SideBar<Extra: View>: ViewModifier {
+struct SideBar: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let room: SideRoom
     let title: String
-    /// What only this part has.
-    @ViewBuilder let extra: Extra
 
     func body(content: Content) -> some View {
         content
@@ -77,16 +86,53 @@ struct SideBar<Extra: View>: ViewModifier {
                         Button("Close", systemImage: "xmark") { places.showsDetails = false }
                     }
                 }
-                ToolbarItemGroup(placement: .topBarTrailing) {
-                    extra
-                    SidePlus(room: room)
+                ToolbarItem(placement: .topBarTrailing) {
+                    #if os(visionOS)
+                        // As a button of the bar itself, VoiceOver wouldn't find a menu.
+                        HStack(spacing: 0) {
+                            SidePlus(room: room).labelStyle(.iconOnly)
+                                .menuStyle(.button).buttonBorderShape(.circle)
+                        }
+                    #else
+                        SidePlus(room: room)
+                    #endif
                 }
             }
     }
 }
 
-extension SideBar where Extra == EmptyView {
-    init(room: SideRoom, title: String) { self.init(room: room, title: title) { EmptyView() } }
+/// What the title in the bar opens.
+struct SideTitleMenu<Items: View>: ViewModifier {
+    let title: String
+    @ViewBuilder let items: Items
+
+    func body(content: Content) -> some View {
+        #if os(visionOS)
+            // The system's own would be over the window, away from the sidebar.
+            content.toolbar {
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 0) {
+                        Menu {
+                            items
+                        } label: {
+                            HStack(spacing: 6) {
+                                Text(title).font(.headline).lineLimit(1)
+                                Image(systemName: "chevron.down").font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary).accessibilityHidden(true)
+                            }
+                            .frame(minHeight: 60)
+                            .contentShape(.rect)
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(title)
+                    }
+                }
+            }
+        #else
+            content.toolbarTitleMenu { items }
+        #endif
+    }
 }
 
 /// What can be opened.
@@ -152,7 +198,6 @@ private struct SideTabView: View {
         Group {
             if let tab = room.current, tab.id == id {
                 content(of: tab)
-                    .toolbarTitleMenu { SideTabMenu(room: room, tab: tab) }
             } else {
                 ContentUnavailableView("It isn’t open any more", systemImage: "rectangle.on.rectangle.slash")
                     .modifier(SideBar(room: room, title: ""))
@@ -168,18 +213,24 @@ private struct SideTabView: View {
     private func content(of tab: SideTab) -> some View {
         switch tab.content {
         case .file(let file):
-            SideFileView(shell: shell, room: room, file: file).id(file)
+            SideFileView(shell: shell, room: room, tab: tab, file: file).id(file)
         default:
             SideWebView(shell: shell, room: room, tab: tab).id(tab.id)
                 .modifier(SideBar(room: room, title: room.title(of: tab)))
+                .modifier(
+                    SideTitleMenu(title: room.title(of: tab)) {
+                        SideTabMenu(room: room, tab: tab) { EmptyView() }
+                    })
         }
     }
 }
 
 /// From one tab to the next, and out of it.
-private struct SideTabMenu: View {
+struct SideTabMenu<Extra: View>: View {
     @Bindable var room: SideRoom
     let tab: SideTab
+    /// What only this one has.
+    @ViewBuilder let extra: Extra
 
     var body: some View {
         if room.tabs.listed.count > 1 {
@@ -194,6 +245,7 @@ private struct SideTabMenu: View {
             }
             .pickerStyle(.inline)
         }
+        extra
         if case .page(_, let url?, _) = tab.content {
             Link(destination: url) { Label("Open in Safari", systemImage: "safari") }
         }
@@ -204,7 +256,6 @@ private struct SideTabMenu: View {
 }
 
 private struct SideWebView: View {
-    @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let room: SideRoom
     let tab: SideTab?
@@ -218,10 +269,7 @@ private struct SideWebView: View {
                 Color.clear
             }
         }
-        // A sidebar that floats is only out of sight when it's closed.
-        .onChange(of: places.showsDetails, initial: true) { _, isShown in
-            page = isShown ? shell.side.pages.page(for: tab, in: room) : nil
-        }
+        .onAppear { page = shell.side.pages.page(for: tab, in: room) }
     }
 }
 

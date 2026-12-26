@@ -7,6 +7,7 @@ struct TabFrame<Items: View, Front: View>: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
+    @State private var listWidth = 0.0
     /// What's beside the list while no thread is open, if there is something.
     let front: Front?
     /// The tab's list. It's told whether it's on the flat half of a folded
@@ -64,8 +65,10 @@ struct TabFrame<Items: View, Front: View>: View {
         NavigationSplitView(columnVisibility: visibility) {
             #if os(visionOS)
                 list.navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
             #else
                 list.toolbar(removing: isDesk ? .sidebarToggle : nil)
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
             #endif
         } detail: {
             NavigationStack(path: path(after: front == nil ? 1 : 0)) {
@@ -84,6 +87,7 @@ struct TabFrame<Items: View, Front: View>: View {
                 if isInTheWay { Task { withAnimation { places.showsList = false } } }
             }
         #endif
+        .modifier(DetailsPlace(shell: shell, tab: tab, listWidth: places.showsList ? listWidth : 0))
     }
 
     @ViewBuilder
@@ -105,7 +109,6 @@ struct TabFrame<Items: View, Front: View>: View {
     private func page(_ thread: ThreadReference) -> some View {
         ThreadPane(shell: shell, tab: tab, thread: thread) { page in onDesk { page } }
             .modifier(ListControls(shell: shell, tab: tab))
-            .modifier(DetailsPlace(shell: shell, tab: tab, thread: thread))
     }
 
     #if os(visionOS)

@@ -150,10 +150,10 @@ private final class TabServer {
     var ids: [String?] { tabs.map { $0["id"]?.string } }
 
     func answer(_ request: ThreadBoard.Request) throws -> Data {
+        if isBroken { throw ThreadBoard.RequestFailure(status: 500) }
         if request.method == "PUT" {
             meanwhile?()
             meanwhile = nil
-            if isBroken { throw ThreadBoard.RequestFailure(status: 500) }
             let change = try JSONDecoder().decode(Change.self, from: request.body ?? Data())
             guard change.expectedRevision == revision else {
                 throw ThreadBoard.RequestFailure(status: 409)
@@ -187,6 +187,17 @@ struct SideTabsTests {
         #expect(tabs.all.map(\.id) == ["a", "b", "c"], "It shows at once")
         #expect(await settled { server.ids == ["b", "x", "c"] })
         #expect(await settled { tabs.all.map(\.id) == ["b", "x", "c"] } && tabs.failure == nil)
+    }
+
+    @Test func asksAgainWhenThatFails() async throws {
+        let server = TabServer(["a"])
+        server.isBroken = true
+        let tabs = SideTabs(threadID: "t", pauses: [.zero, .zero]) { request in
+            defer { server.isBroken = false }
+            return try server.answer(request)
+        }
+        await tabs.load()
+        #expect(tabs.all.map(\.id) == ["a"])
     }
 
     @Test func putsThemInOrderAndCloses() async throws {
