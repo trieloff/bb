@@ -8,6 +8,9 @@ enum AppGroup {
     private static var defaults: UserDefaults? { id.flatMap(UserDefaults.init(suiteName:)) }
     private static let serverKey = "server"
 
+    /// The app has just left its server here, or paired with it anew.
+    static let serverWasLeft = Notification.Name("bbvision.serverWasLeft")
+
     /// The server in use, which the app leaves here for its widgets.
     static var server: ServerProfile? {
         get {
