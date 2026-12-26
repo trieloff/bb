@@ -76,13 +76,13 @@ struct TitleLine: View {
     var isQuiet = false
 
     #if os(visionOS)
-        private static let height = 44.0
+        private nonisolated static let height = 44.0
     #else
-        private static let height = 34.0
+        private nonisolated static let height = 34.0
     #endif
 
     /// What's free above and below its words.
-    static let slack = (height - 20) / 2
+    nonisolated static let slack = (height - 20) / 2
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
