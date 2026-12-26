@@ -30,6 +30,10 @@ final class Conversation {
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
     private(set) var working: TimelineEngine.Working?
+    /// What the agent did, if nothing was said since.
+    var lastRun: AgentRun? {
+        if case .run(let run) = entries.last?.row { run } else { nil }
+    }
     /// What the agent has going besides its answers.
     private(set) var work: [ActiveWork] = []
     private(set) var context: ContextUsage?

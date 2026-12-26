@@ -57,11 +57,15 @@ extension SmokeTests {
     }
 
     func testShowsHowACommandGoes() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["running"]))
+        try begin(
+            in: .toggle, waitingWith: Pending(work: ["running"], rows: ["running"], isBusy: true))
         let build = call("pnpm build")
         expect(build, "The command isn't there")
         XCTAssertEqual(build.value as? String, "Running")
-        try change(.toggle, to: Pending(rows: ["broken"]))
+        let step = app.descendants(matching: .any)["working"].firstMatch
+        XCTAssertFalse(step.comes(within: 2), "What runs is said twice")
+        try change(.toggle, to: Pending(work: ["running"], rows: ["broken"], isBusy: true))
+        expect(step, "Nothing says what the agent is at", within: 10)
         XCTAssertTrue(
             until(within: 10) { build.value as? String == "Failed, Exit 2" }, "Nothing says that it failed")
     }

@@ -129,9 +129,9 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   the dots to send one now, edit it, send it later or first, together with those
   above it, or delete it. Swiping sends or deletes, and dragging changes the order.
   While you write on an iPhone, theirs is the only pill.
-- **The running step** is at the end of the conversation: what the agent is at,
-  for how long, and how far its to-do list is. The message box has the button that
-  stops it.
+- **The running step** is at the end of the conversation: how far the agent's to-do
+  list is, what it's at, and for how long. A running command says that itself. The
+  message box has the button that stops it.
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
   pictures in it, its machine, model, memory and notifications. Merging asks

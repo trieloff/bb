@@ -1,27 +1,44 @@
 import SwiftUI
 
-/// What the agent is at right now and for how long, and how far its to-do list is.
-/// What else goes on for it is above the message box.
+/// How far the agent's to-do list is, and what it's at right now and for how long.
+/// While a call runs, that shows it well enough. This then only keeps its room, so
+/// that nothing moves from one call to the next. What else goes on for the agent is
+/// above the message box.
 struct RunningRow: View {
     @Environment(Conversation.self) private var conversation
     @State private var showsThoughts = false
     @State private var showsWork = false
+    /// Whether a call ended only just now. The next one often follows at once.
+    @State private var hasJustRun = false
 
     var body: some View {
         let outline = conversation.work.part(.todos).first?.progress
             .map { "To-do \($0.done) of \($0.total)" }
         if conversation.working != nil || outline != nil {
+            let run = conversation.lastRun
+            let runsCall = run?.calls.contains { $0.state == .running } == true
+            let isQuiet = (runsCall || hasJustRun) && !showsThoughts
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 0) {
-                    if let working = conversation.working { title(working) }
                     if let outline { more(outline) }
+                    if let working = conversation.working {
+                        title(working)
+                            .opacity(isQuiet ? 0 : 1)
+                            .animation(.default, value: isQuiet)
+                            .allowsHitTesting(!isQuiet)
+                            .accessibilityHidden(isQuiet)
+                    }
                 }
                 if showsThoughts, let details = conversation.working?.details {
                     MessageTextView(text: MessageText(details), isQuiet: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, 14)
+            .padding(.top, run == nil ? 14 : 4)
+            .task(id: runsCall) {
+                if !runsCall, (try? await Task.sleep(for: .seconds(1))) == nil { return }
+                hasJustRun = runsCall
+            }
         }
     }
 
