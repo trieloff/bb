@@ -1,0 +1,42 @@
+{
+  "name": "bb-plugin-vision-push",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Keeps bb Vision's Live Activity and widgets right while the app is closed",
+  "engines": {
+    "bb": ">=0.51.0",
+    "bbPluginSdk": ">=0.6.216"
+  },
+  "bb": {
+    "name": "bb Vision push",
+    "description": "Keeps bb Vision's Live Activity and widgets right while the app is closed",
+    "branding": {
+      "icon": "BellDot"
+    },
+    "server": "./server.ts",
+    "skills": []
+  },
+  "keywords": [
+    "bb-plugin"
+  ],
+  "scripts": {
+    "test": "vitest run --config vitest.config.ts",
+    "typecheck": "tsrs --noEmit",
+    "lint": "oxlint --ignore-pattern node_modules --ignore-pattern dist ."
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@get-bb/plugin-sdk": "workspace:*",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.5",
+    "better-sqlite3": "13.0.3",
+    "cron-parser": "^5.10.7",
+    "hono": "4.13.23",
+    "tsrs": "0.18.0-ts7.1.0-dev.20260929",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "vitest": "^5.1.2"
+  }
+}

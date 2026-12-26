@@ -1,0 +1,9 @@
+{
+  "device": "00000000-0000-4000-8000-000000000001",
+  "app": "app.example.bbvision",
+  "environment": "production",
+  "server": "server-one",
+  "start": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "activity": null,
+  "widgets": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}

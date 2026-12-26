@@ -22,6 +22,7 @@ export interface QueueEntry {
 
 export interface Queue {
   entries: QueueEntry[];
+  held: { sendsAt: number }[];
   coordinators: { working: number };
   pulls?: { open: number; draft: number; failing: number } | null;
   issues?: number | null;
@@ -61,8 +62,8 @@ export interface FlockState {
 
 const DAYS = 14;
 const MOST_LINES = 100;
-const LONGEST_TEXT = 90;
-const LONGEST_NAME = 40;
+export const LONGEST_TEXT = 90;
+export const LONGEST_NAME = 40;
 const LONGEST_ANSWER = 26;
 
 const RANKS: Readonly<Record<string, number>> = {
@@ -86,26 +87,26 @@ const KINDS = [
   "loose",
 ];
 
-const rankOf = ({ kind }: QueueEntry) => RANKS[kind] ?? 9;
+export const rankOf = ({ kind }: Pick<QueueEntry, "kind">) => RANKS[kind] ?? 9;
 
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
 const lettersOf = (text: string) =>
   Array.from(graphemes.segment(text), ({ segment }) => segment);
 
-function cut(text: string, length: number): string {
+export function cut(text: string, length: number): string {
   const letters = lettersOf(text);
   return letters.length > length
     ? `${letters.slice(0, length - 1).join("")}…`
     : text;
 }
 
-const inOneLine = (text: string) =>
+export const inOneLine = (text: string) =>
   text
     .split(/\s+/u)
     .filter((word) => word !== "")
     .join(" ");
 
-function withoutCoordinator(title: string): string {
+export function withoutCoordinator(title: string): string {
   const short = title.replace(/\s+[Cc]oordinator$/u, "");
   return short === "" ? title : short;
 }
@@ -117,7 +118,7 @@ function withoutColorCode(label: string): string {
 
 const seconds = (milliseconds: number) => Math.floor(milliseconds / 1000);
 
-function inOrder(entries: readonly QueueEntry[]): QueueEntry[] {
+export function inOrder(entries: readonly QueueEntry[]): QueueEntry[] {
   return entries
     .filter(({ kind }) => kind in RANKS)
     .sort(
