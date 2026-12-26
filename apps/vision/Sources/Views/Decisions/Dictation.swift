@@ -37,9 +37,8 @@ final class Dictation {
         defer { state = .idle }
         do {
             guard let sound = Data(base64Encoded: try recorder.stop()) else { return nil }
-            struct Answer: Decodable { let text: String }
             let data = try await ThreadBoard.send(Self.request(sound), session)
-            return try JSONDecoder().decode(Answer.self, from: data).text.trimmed
+            return try JSONDecoder().decode(VoiceForm.Answer.self, from: data).text.trimmed
         } catch {
             failure = error.localizedDescription
             return nil
@@ -55,19 +54,9 @@ final class Dictation {
     nonisolated static func request(
         _ sound: Data, boundary: String = UUID().uuidString
     ) -> ThreadBoard.Request {
-        var body = Data(
-            """
-            --\(boundary)\r
-            Content-Disposition: form-data; name="file"; filename="voice.m4a"\r
-            Content-Type: audio/mp4\r
-            \r
-
-            """.utf8)
-        body.append(sound)
-        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        let form = VoiceForm(sound, boundary: boundary)
         return .init(
-            method: "POST", path: "system/voice-transcription", body: body,
-            bodyType: "multipart/form-data; boundary=\(boundary)")
+            method: "POST", path: VoiceForm.path, body: form.body, bodyType: form.type)
     }
 }
 

@@ -1,0 +1,163 @@
+import SwiftUI
+
+/// The person's own words. A tap opens a screen that listens; whoever holds it down
+/// is done once they let go. The keyboard is for where nobody can speak.
+struct SayLink: View {
+    @Environment(WristVoice.self) private var voice
+    let name: String
+    var title = "Say it"
+    var symbol = "mic.fill"
+    var isMain = false
+    let say: @MainActor (String) -> Void
+
+    @State private var id = UUID().uuidString
+    @State private var holding: Task<Void, Never>?
+    /// The button is also tapped when the finger goes up.
+    @State private var wasHeld = false
+
+    private static let hold = Duration.milliseconds(350)
+
+    var body: some View {
+        let isHeld = voice.talk?.id == id && voice.talk?.isHeld == true
+        HStack(spacing: 6) {
+            Button {
+                if !wasHeld { begin(isHeld: false) }
+            } label: {
+                // Its shape stays as it is: the system ends the touch on a button that
+                // becomes another.
+                WristLabel(title: title, symbol: symbol)
+                    .opacity(isHeld ? 0 : 1)
+                    .overlay { if isHeld { Listening(height: 28, bars: 13) } }
+            }
+            .buttonStyle(HoldStyle(isMain: isMain || isHeld, press: press))
+            .accessibilityHint("To \(name)")
+            .accessibilityIdentifier("say")
+            WriteLink(name: name, write: say).opacity(isHeld ? 0 : 1).disabled(isHeld)
+        }
+    }
+
+    private func press(_ isDown: Bool) {
+        holding?.cancel()
+        if isDown {
+            wasHeld = false
+            holding = Task {
+                try? await Task.sleep(for: Self.hold)
+                guard !Task.isCancelled else { return }
+                wasHeld = true
+                begin(isHeld: true)
+            }
+        } else if wasHeld {
+            Task { await voice.finish() }
+        }
+    }
+
+    private func begin(isHeld: Bool) {
+        Task { await voice.begin(.init(id: id, name: name, isHeld: isHeld, take: say)) }
+    }
+}
+
+/// Looks like the system's, and says when the finger is down. A gesture of its own
+/// would keep the finger from scrolling.
+private struct HoldStyle: ButtonStyle {
+    let isMain: Bool
+    let press: (Bool) -> Void
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8.5)
+            .foregroundStyle(.white)
+            .background(
+                isMain ? AnyShapeStyle(Shade.suggestion.dark) : AnyShapeStyle(Color(white: 0.25)),
+                in: .rect(cornerRadius: 20))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .contentShape(.rect(cornerRadius: 20))
+            .onChange(of: configuration.isPressed) { press(configuration.isPressed) }
+    }
+}
+
+/// Opens the system's keyboard, scribble and dictation. It says there whom the words
+/// go to.
+private struct WriteLink: View {
+    let name: String
+    let write: @MainActor (String) -> Void
+
+    var body: some View {
+        TextFieldLink(prompt: Text("To \(name)")) {
+            Image(systemName: "keyboard").wristFont(.body).frame(minHeight: 28)
+        } onSubmit: { words in
+            write(words)
+        }
+        .wristButton()
+        .frame(width: 48)
+        .accessibilityLabel("Write")
+        .accessibilityHint("To \(name)")
+        .accessibilityIdentifier("write")
+    }
+}
+
+/// How loud it is, and whether bb still writes it down.
+private struct Listening: View {
+    @Environment(WristVoice.self) private var voice
+    @Environment(\.accessibilityReduceMotion) private var isStill
+    let height: Double
+    var bars = WristVoice.bars
+
+    var body: some View {
+        Group {
+            if voice.stage == .writing {
+                ProgressView()
+            } else if isStill {
+                Image(systemName: "waveform", variableValue: min(1, 0.2 + (voice.levels.last ?? 0) * 2))
+                    .font(.system(size: height * 0.7))
+            } else {
+                HStack(spacing: 3) {
+                    ForEach(0..<bars, id: \.self) { place in
+                        let missing = bars - voice.levels.count
+                        let level = place < missing ? 0 : voice.levels[place - missing]
+                        // Speech lies low between silence and as loud as can be.
+                        Capsule().frame(width: 3, height: max(3, height * min(1, sqrt(level) * 1.3)))
+                    }
+                }
+                .animation(.linear(duration: 0.1), value: voice.levels)
+            }
+        }
+        .foregroundStyle(.white)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(voice.stage == .writing ? "Writing it down" : "Listening")
+    }
+}
+
+/// All there is while the person speaks: to whom, and the button that ends it.
+struct ListeningPage: View {
+    @Environment(WristVoice.self) private var voice
+    let name: String
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("To \(name)").wristFont(.title).lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+            Spacer(minLength: 0)
+            Listening(height: 52).accessibilityIdentifier("listening")
+            Spacer(minLength: 0)
+            Button {
+                Task { await voice.finish() }
+            } label: {
+                WristLabel(title: "Send", symbol: "arrow.up")
+            }
+            .wristButton(isMain: true)
+            .handGestureShortcut(.primaryAction)
+            .disabled(voice.stage == .writing)
+            .accessibilityIdentifier("send-voice")
+        }
+        .foregroundStyle(Shade.words)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+                Button("Cancel", systemImage: "xmark") { voice.cancel() }
+                    .accessibilityIdentifier("cancel-voice")
+            }
+        }
+    }
+}

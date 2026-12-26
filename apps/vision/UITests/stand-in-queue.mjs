@@ -251,6 +251,7 @@ export function setWaiting(next = "lists") {
 
 const hasQueue = () => ["queue", "calm", "long"].includes(mode);
 export const hasPlugin = () => mode !== "none";
+export const hasVoice = () => mode !== "calm";
 
 const isOnHand = ({ id, kind, source, threadId }) => {
   if (held.some((answer) => answer.entryId === id)) return false;

@@ -21,7 +21,8 @@ private actor FakeServer: WristServer {
     func fail(_ error: (any Error)?) { failure = error }
     func wait(_ delay: Duration) { self.delay = delay }
 
-    func queue() throws -> Data {
+    func queue() async throws -> Data {
+        try? await Task.sleep(for: delay)
         if let failure { throw failure }
         let entries = entries.map { entry in
             [
@@ -76,6 +77,8 @@ private actor FakeServer: WristServer {
     }
 
     func unsay(_ messageID: String, to threadID: String) { log.append("unsay \(messageID)") }
+
+    func writeDown(_ sound: Data) -> String { String(decoding: sound, as: UTF8.self) }
 }
 
 @MainActor
@@ -230,6 +233,19 @@ struct WristDeskTests {
         await server.fail(ServerLink.Failure.status(404))
         await next.refresh()
         #expect(next.problem == .noQueue)
+    }
+
+    @Test func asksANewServerWhileTheLastStillAnswers() async throws {
+        let old = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(old)
+        await old.wait(.milliseconds(300))
+        async let last: Void = desk.refresh()
+        try await Task.sleep(for: .milliseconds(50))
+        desk.attach(FakeServer([.init(id: "b", kind: "question")]))
+        await desk.refresh()
+        #expect(desk.stops.map(\.id) == ["b"])
+        await last
+        #expect(desk.stops.map(\.id) == ["b"], "The last one's answer comes too late")
     }
 
     @Test func showsWhatComesWhileNothingWaited() async {

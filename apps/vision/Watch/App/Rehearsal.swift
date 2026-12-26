@@ -39,6 +39,7 @@
         }
 
         private static func begin(_ order: Order, _ wrist: Wrist) async {
+            wrist.voice.cancel()
             wrist.desk.holdTime = min(order.undoTime, AttentionAnswer.holdTime)
             let handover = Handover(
                 server: order.server.map {

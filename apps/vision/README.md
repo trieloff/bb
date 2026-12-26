@@ -360,6 +360,16 @@ pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain a
 group of its own. Unpair the iPhone and the watch is out as well. While its app is open
 it asks for the queue every ten seconds, and its widget every half hour.
 
+What's said to the watch is recorded and written down by the server
+(`system/voice-transcription`), as in the iPhone's Inbox: watchOS recognizes no speech
+for apps. In the Simulator nothing is recorded, played or felt.
+
+`Watch/Trial` is only in debug builds and TestFlight: a conversation with the Audio
+plugin over a line that stays open (Open line, below the coordinators). watchOS lets an
+app have a socket only while it streams sound or has a call of the system's, so it can
+be tried as either. It counts how often the line broke, also with the wrist down. The
+Simulator allows any socket, so only a real watch tells.
+
 ### The widget
 
 `Widgets/OneCard*.swift` is the front of the queue as one card, small and medium. The

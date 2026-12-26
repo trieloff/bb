@@ -3,6 +3,7 @@ import SwiftUI
 /// All of the app: the card that's first, those after it, and the coordinators.
 struct WristView: View {
     @Environment(WristDesk.self) private var desk
+    @Environment(WristVoice.self) private var voice
     @Environment(\.scenePhase) private var phase
 
     /// How often to ask what waits, only while someone looks.
@@ -21,10 +22,14 @@ struct WristView: View {
                             switch place {
                             case .mates: MatesPage()
                             case .mate(let id): MatePage(id: id)
+                            case .line: LinePage()
                             }
                         }
                 }
             }
+        }
+        .fullScreenCover(item: .init { voice.open } set: { if $0 == nil { voice.cancel() } }) { talk in
+            NavigationStack { ListeningPage(name: talk.name) }
         }
         .alert(
             "That didn’t work", isPresented: .init { desk.failure != nil } set: { _ in desk.failure = nil }
@@ -38,6 +43,8 @@ struct WristView: View {
         }
         .task(id: phase) {
             desk.isSeen(phase == .active)
+            // The system ends the recording there, and nobody would see it go out.
+            if phase == .background { voice.cancel() }
             while phase == .active, !Task.isCancelled {
                 await desk.refresh()
                 try? await Task.sleep(for: Self.pause)
