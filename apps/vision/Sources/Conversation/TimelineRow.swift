@@ -149,6 +149,8 @@ struct Notice: Decodable, Equatable, Identifiable, Sendable {
     let id: String
     let sort: Sort
     let startedAt: Double
+    /// Its number in the thread; nil for what the agent wrote to another itself.
+    let messageSeq: Int?
     /// The thread it came from; nil for those of bb and of automations.
     let from: Sender?
     let title: TimelineTitle

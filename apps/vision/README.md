@@ -93,10 +93,10 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   in the message or as a file, runs right there at its own height, and large in a
   sheet. As in the web app it is kept apart: it gets neither cookies nor a way to
   the app, and only a link you tap leads out of it.
-- **A message's menu**: long-press an answer to quote it, copy it, take a part of
-  its text, share it, ask about it in a side chat, or go on from there in a new
-  thread. Your own you can also edit and send again. Each is only there where the
-  server and the agent can do it.
+- **A message's menu**: long-press a message to reply, which quotes it, to copy it,
+  take a part of its text or share it. From an answer you can also ask about it in a
+  side chat, or go on from there in a new thread, and your own you can edit and send
+  again. Each is only there where the server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. It's one row, also while you write, and grows by a few lines
   before it scrolls. You can write at once, before bb's page is there. What you

@@ -66,7 +66,7 @@ extension SmokeTests {
         XCTAssertTrue(close.goes(), "It stays large")
     }
 
-    func testQuotesAnAnswer() throws {
+    func testRepliesToAMessage() throws {
         try begin(in: .search, waitingWith: Pending(rows: ["news"]))
         let answer = conversation.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH 'One thing is left for you'")
@@ -74,8 +74,8 @@ extension SmokeTests {
         expect(answer, "The answer is missing")
         answer.rest()
         answer.press(forDuration: 0.8)
-        expect(menuItem("Quote"), "The answer has no menu", within: 5)
-        chooseMenuItem("Quote")
+        expect(menuItem("Reply"), "The answer has no menu", within: 5)
+        chooseMenuItem("Reply")
         let quote = app.descendants(matching: .any).matching(
             NSPredicate(
                 format: "label BEGINSWITH 'Quote:' AND label CONTAINS 'One thing is left'")

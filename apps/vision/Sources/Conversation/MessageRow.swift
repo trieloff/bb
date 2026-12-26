@@ -3,13 +3,11 @@ import SwiftUI
 /// One entry of a conversation.
 struct TimelineRowView: View {
     let row: TimelineRow
-    /// Whether it ends what the agent had to say.
-    var isLast = false
 
     var body: some View {
         switch row {
         case .message(let message): UserMessageRow(message: message)
-        case .answer(let answer): AnswerRow(answer: answer, isLast: isLast)
+        case .answer(let answer): AnswerRow(answer: answer)
         case .notice(let notice):
             if notice.isLetter { LetterRow(letter: notice) } else { NoticeRow(notice: notice) }
         case .activity(let activity): ActivityRow(activity: activity)
@@ -145,7 +143,6 @@ private struct SentRow<Caption: View>: View {
 
 private struct AnswerRow: View {
     let answer: Answer
-    let isLast: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -156,24 +153,6 @@ private struct AnswerRow: View {
             AttachmentsView(attachments: answer.attachments)
             // Its links are only certain once it's written.
             if !answer.isLive { LinkStrip(text: answer.text) }
-            if isLast, !answer.isLive {
-                HStack(spacing: 4) {
-                    CopyButton(text: answer.text.source)
-                    Menu {
-                        AnswerMenuItems(answer: answer)
-                    } label: {
-                        Label("Message actions", systemImage: "ellipsis")
-                            .labelStyle(.iconOnly)
-                            .font(.footnote)
-                            .frame(minWidth: 36, minHeight: 36)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.secondary)
-                    .hoverEffect()
-                }
-                .padding(.leading, -10)
-            }
         }
     }
 }

@@ -46,14 +46,6 @@ struct LetterRow: View {
     }
 }
 
-private struct LetterMenuItems: View {
-    let letter: Notice
-
-    var body: some View {
-        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = letter.text.source }
-    }
-}
-
 /// Who it's from. It can lead there.
 private struct LetterHead: View {
     @Environment(AppModel.self) private var model

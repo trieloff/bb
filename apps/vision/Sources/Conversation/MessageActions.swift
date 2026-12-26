@@ -3,8 +3,8 @@ import SwiftUI
 /// What can be done with a message besides reading it. Nil for what this
 /// thread, its server or its agent can't do.
 struct MessageActions {
-    /// Puts it in the message box, to write about it.
-    var quote: ((_ text: String) -> Void)?
+    /// Quotes it in the message box, to write below it.
+    var reply: ((_ text: String) -> Void)?
     var sideChat: ((Answer) -> Void)?
     /// Goes on from there in a thread of its own.
     var fork: ((Answer) -> Void)?
@@ -24,9 +24,7 @@ struct AnswerMenuItems: View {
 
     var body: some View {
         MessageMenuSection(date: answer.startedAt) {
-            if let quote = actions.quote {
-                Button("Quote", systemImage: "text.quote") { quote(answer.text.source) }
-            }
+            ReplyItem(text: answer.text.source)
             CopyItems(text: answer.text.source, message: answer.messageSeq)
         }
         if !answer.isLive, actions.sideChat != nil || actions.fork != nil {
@@ -54,11 +52,9 @@ struct UserMessageMenuItems: View {
 
     var body: some View {
         MessageMenuSection(date: message.startedAt) {
+            ReplyItem(text: message.text.source)
             if message.isEditable, !message.isPending, let edit = actions.edit {
                 Button("Edit…", systemImage: "pencil") { edit(message) }
-            }
-            if let quote = actions.quote {
-                Button("Quote", systemImage: "text.quote") { quote(message.text.source) }
             }
             CopyItems(text: message.text.source, message: message.messageSeq)
         }
@@ -66,16 +62,40 @@ struct UserMessageMenuItems: View {
     }
 }
 
+/// The menu of what another thread, an automation or a pull request wrote.
+struct LetterMenuItems: View {
+    let letter: Notice
+
+    var body: some View {
+        MessageMenuSection(date: letter.startedAt) {
+            ReplyItem(text: letter.text.source)
+            CopyItems(text: letter.text.source, message: letter.messageSeq)
+        }
+        ShareLink(item: letter.text.source)
+    }
+}
+
+private struct ReplyItem: View {
+    @Environment(\.messageActions) private var actions
+    let text: String
+
+    var body: some View {
+        if let reply = actions.reply {
+            Button("Reply", systemImage: "arrowshape.turn.up.left") { reply(text) }
+        }
+    }
+}
+
 private struct CopyItems: View {
     @Environment(\.messageActions) private var actions
     @Environment(\.selectText) private var selectText
     let text: String
-    let message: Int
+    let message: Int?
 
     var body: some View {
         Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
         Button("Select text…", systemImage: "text.cursor") { selectText(text) }
-        if let url = actions.link?(message) {
+        if let message, let url = actions.link?(message) {
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = url }
         }
     }

@@ -33,7 +33,7 @@ struct ThreadMessages: View {
     private var actions: MessageActions {
         var actions = MessageActions()
         if conversation.about?.isArchived == false {
-            actions.quote = { shell.composer.quote($0) }
+            actions.reply = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {
             actions.sideChat = { shell.side.open(.sideChat(about: $0), in: thread) }
@@ -209,31 +209,20 @@ private struct TimelineRows: View {
     var body: some View {
         let entries = conversation.entries
         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-            EntryView(
-                entry: entry,
-                isLast: isLast(entry, before: index + 1 < entries.count ? entries[index + 1] : nil)
-            )
-            .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
-            .accessibilityFocused($focus, equals: entry.id)
-            .padding(.top, index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0)
+            EntryView(entry: entry)
+                .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
+                .accessibilityFocused($focus, equals: entry.id)
+                .padding(.top, index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0)
         }
         .onChange(of: conversation.aim) { _, aim in focus = aim?.id }
-    }
-
-    /// Whether an answer ends what the agent had to say.
-    private func isLast(_ entry: Conversation.Entry, before next: Conversation.Entry?) -> Bool {
-        guard case .answer = entry.row else { return false }
-        guard let next else { return conversation.working == nil }
-        return if case .message = next.row { true } else { false }
     }
 }
 
 /// Reads its entry by itself, so that a change draws only this one again.
 private struct EntryView: View {
     let entry: Conversation.Entry
-    let isLast: Bool
 
-    var body: some View { TimelineRowView(row: entry.row, isLast: isLast) }
+    var body: some View { TimelineRowView(row: entry.row) }
 }
 
 /// Loads the entries before the first one while it can be seen.
