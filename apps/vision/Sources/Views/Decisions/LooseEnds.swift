@@ -8,38 +8,40 @@ struct LooseEnds<Card: View>: View {
     let focus: InboxFocus
     let entries: [Attention.Entry]
     let part: InboxPage.Part
+    let isDone: Bool
+    let pile: PileStrip?
     @ViewBuilder let card: Card
 
     var body: some View {
         List {
-            if part != .answers {
-                Section { card }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+            if let pile {
+                Section { pile }
+                    // It goes from one edge to the other.
+                    .listSectionMargins([.top, .horizontal], 0)
+                    .listSectionSpacing(6)
+                    .modifier(BareRow())
             }
+            if part != .answers { Section { card }.modifier(BareRow()).modifier(dimming) }
             if part != .card {
                 Section {
                     ForEach(entries) { row($0) }
                 } footer: {
                     if !focus.ticks.isEmpty { clear }
                 }
+                .modifier(dimming)
             }
-            if part == .all, places.isStacked {
-                SnoozedLine(focus: focus)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
-            }
+            if part == .all, places.isStacked { SnoozedLine(focus: focus).modifier(BareRow()) }
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(InboxSize.gap)
-        .contentMargins(.top, 6, for: .scrollContent)
+        .contentMargins(.top, pile == nil ? 6 : 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .frame(maxWidth: InboxSize.measure + 40)
         .animation(.default, value: entries.map(\.id))
         .accessibilityIdentifier("loose-ends")
     }
+
+    private var dimming: Dimming { Dimming(isDone: isDone) }
 
     private func isTicked(_ entry: Attention.Entry) -> Bool {
         focus.ticks.contains { $0.id == entry.id }
@@ -126,5 +128,23 @@ struct LooseEnds<Card: View>: View {
             .foregroundStyle(Shade.link)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityHint("Takes what's ticked off out of view")
+    }
+}
+
+/// Something in the list that's no row of it.
+private struct BareRow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+    }
+}
+
+private struct Dimming: ViewModifier {
+    let isDone: Bool
+
+    func body(content: Content) -> some View {
+        content.disabled(isDone).opacity(isDone ? 0.45 : 1)
     }
 }

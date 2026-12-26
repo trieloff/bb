@@ -30,7 +30,7 @@ extension SmokeTests {
     /// Takes someone's card from the pile, over the card or at its side.
     private func go(to name: String) {
         let inPile = any("pile-\(name)")
-        // While one writes, the keyboard has the room of the pile.
+        // While one writes, the keyboard may leave the pile no room.
         #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad {
                 showList()

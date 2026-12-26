@@ -1,7 +1,8 @@
 import Foundation
 
 /// What the tabs Active and Coordinators list, worked out once for all rows. In
-/// Active, each thread is only in the first of its sections that it fits.
+/// Active, each thread is only in the first of its sections that it fits, and
+/// coordinators are in none: they have a tab of their own.
 struct ThreadLists: Equatable, Sendable {
     /// What a row has to know about the other threads.
     struct Places: Equatable, Sendable {
@@ -13,7 +14,7 @@ struct ThreadLists: Equatable, Sendable {
 
     /// The person's order.
     var pinned: [ThreadFamily] = []
-    /// The latest answer first. Coordinators have a tab that counts theirs.
+    /// The latest answer first.
     var unread: [ThreadFamily] = []
     /// Began last first.
     var working: [ThreadFamily] = []
@@ -36,28 +37,24 @@ struct ThreadLists: Equatable, Sendable {
             },
             since: \.attentionAt)
         // What a coordinator started is work of its own, and its row says for whom.
-        let pieces = families.flatMap { family in
-            guard known.coordinators[family.id] != nil else { return [family] }
-            coordinators.append(family)
-            return [ThreadFamily(family.thread, on: .coordinators)] + family.members
+        func pieces(_ family: ThreadFamily) -> [ThreadFamily] {
+            known.coordinators[family.id] == nil ? [family] : family.members.flatMap(pieces)
         }
-        for family in pieces {
+        coordinators = families.filter { known.coordinators[$0.id] != nil }
+        for family in families.flatMap(pieces) {
             let isAway =
                 family.shelf.parking != nil || known.isSnoozed(family.thread, at: time)
             if !isAway { pinned += family.pinned }
-            if !isAway, known.coordinators[family.id] == nil,
-                family.isUnread || family.contains(opened)
-            {
+            if !isAway, family.isUnread || family.contains(opened) {
                 unread.append(family)
             } else if family.isWorking {
                 working.append(family)
             }
         }
+        pinned.removeAll { known.coordinators[$0.id] != nil }
         let listed = Set(pinned.map(\.id))
         unread.removeAll { listed.contains($0.id) }
         working.removeAll { listed.contains($0.id) }
-        // Pinned, a coordinator has its threads with it.
-        pinned = pinned.map { family in coordinators.first { $0.id == family.id } ?? family }
         pinned.sort { ($0.thread.pinOrder ?? "~", $0.id) < ($1.thread.pinOrder ?? "~", $1.id) }
         working.sort { ($0.worker.since, $1.id) > ($1.worker.since, $0.id) }
         unread.sort { ($0.speaker.attentionAt, $1.id) > ($1.speaker.attentionAt, $0.id) }

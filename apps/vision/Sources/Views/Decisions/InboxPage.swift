@@ -12,6 +12,7 @@ struct InboxPage: View {
     var part = Part.all
     var hasPile = false
     let open: (Attention.Entry) -> Void
+    @State private var place = PilePlace()
 
     private var board: ThreadBoard { model.board }
 
@@ -19,8 +20,11 @@ struct InboxPage: View {
         let paces = board.paces
         Group {
             if let stop = focus.shown {
-                StopView(focus: focus, stop: stop, paces: paces, part: part, open: open)
-                    .id(stop.id)
+                StopView(
+                    focus: focus, stop: stop, paces: paces, part: part,
+                    pile: hasPile && !focus.stops.isEmpty
+                        ? PileStrip(focus: focus, paces: paces, place: place, open: open) : nil,
+                    open: open)
             } else if board.desk.attention != nil {
                 if part != .answers { CalmView(focus: focus, paces: paces) }
             } else if part != .answers {
@@ -29,12 +33,6 @@ struct InboxPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { ground }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            // The keyboard leaves room for the card and what's written about it.
-            if hasPile, !focus.stops.isEmpty, !focus.isWriting {
-                PileStrip(focus: focus, paces: paces, open: open).background { ground }
-            }
-        }
         #if os(visionOS)
             // There's no bar above it to keep it off the window's edge.
             .safeAreaPadding(.top, 20)
@@ -64,25 +62,23 @@ struct InboxPage: View {
     }
 }
 
-/// One stop: its card, and below it all that can be done about it.
+/// One stop: its card, and below it all that can be done about it. The pile above
+/// goes out of view with them.
 private struct StopView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let focus: InboxFocus
     let stop: Attention.Stop
     let paces: [Pace]
     let part: InboxPage.Part
+    let pile: PileStrip?
     let open: (Attention.Entry) -> Void
-    @State private var offset = 0.0
+    @State private var position = ScrollPosition()
 
     private var isDone: Bool { !focus.isWaiting(stop.id) }
 
     var body: some View {
-        content
-            .disabled(isDone)
-            .opacity(isDone ? 0.45 : 1)
-            .refreshable { await model.board.refreshAll() }
+        content.refreshable { await model.board.refreshAll() }
     }
 
     @ViewBuilder
@@ -90,29 +86,37 @@ private struct StopView: View {
         switch stop {
         case .one(let entry):
             ScrollView {
-                VStack(alignment: .leading, spacing: InboxSize.gap) {
-                    if part != .answers { card(entry) }
-                    if part != .card { answers(entry) }
-                    if part != .answers, !places.isStacked, !places.answersInThreads {
-                        LatestWords(entry: entry) { open(entry) }
+                VStack(spacing: 0) {
+                    pile
+                    Swiped(focus: focus) {
+                        VStack(alignment: .leading, spacing: InboxSize.gap) {
+                            if part != .answers { card(entry) }
+                            if part != .card { answers(entry) }
+                            if part != .answers, !places.isStacked, !places.answersInThreads {
+                                LatestWords(entry: entry) { open(entry) }
+                            }
+                            if part == .all { after }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: InboxSize.measure)
+                        .frame(maxWidth: .infinity)
                     }
-                    if part == .all { after }
+                    .id(stop.id)
+                    .disabled(isDone)
+                    .opacity(isDone ? 0.45 : 1)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 6)
-                .frame(maxWidth: InboxSize.measure)
-                .frame(maxWidth: .infinity)
-                .offset(x: offset)
-                .swipesSideways(moved: drag, ended: letGo)
             }
+            .scrollPosition($position)
             .scrollBounceBehavior(.basedOnSize)
             .scrollPutsKeyboardAway()
+            .onChange(of: stop.id) { position.scrollTo(edge: .top) }
             .accessibilityIdentifier("inbox")
         case .loose(let entries):
-            LooseEnds(focus: focus, entries: entries, part: part) {
-                CardView(focus: focus, stop: stop, paces: paces, open: open)
-                    .offset(x: offset)
-                    .swipesSideways(moved: drag, ended: letGo)
+            LooseEnds(focus: focus, entries: entries, part: part, isDone: isDone, pile: pile) {
+                Swiped(focus: focus) {
+                    CardView(focus: focus, stop: stop, paces: paces, open: open)
+                }
             }
         }
     }
@@ -157,8 +161,18 @@ private struct StopView: View {
             }
         }
     }
+}
 
-    // MARK: - Going on with a swipe
+/// What a swipe to the side goes on from.
+private struct Swiped<Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    let focus: InboxFocus
+    @ViewBuilder let content: Content
+    @State private var offset = 0.0
+
+    var body: some View {
+        content.offset(x: offset).swipesSideways(moved: drag, ended: letGo)
+    }
 
     private func drag(_ distance: Double) {
         // It gives way less where there's nothing on that side.

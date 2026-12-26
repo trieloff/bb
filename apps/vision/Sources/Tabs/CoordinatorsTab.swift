@@ -15,6 +15,8 @@ private struct CoordinatorList: View {
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
     /// An unread one keeps its place while the person reads it.
     @State private var opened: String?
+    /// Beside the list, where an iPhone Duo has its buttons and the time.
+    @State private var sides = Sides()
 
     var body: some View {
         let board = model.board
@@ -31,7 +33,7 @@ private struct CoordinatorList: View {
                 Section {
                     FlockRow(
                         paces: paces, working: lists.coordinators.count(where: \.isWorking),
-                        questions: questions(attention, of: decisions))
+                        questions: questions(attention, of: decisions), sides: sides)
                 }
                 // The lines go from one edge to the other.
                 .listSectionMargins([.top, .horizontal], 0)
@@ -44,6 +46,9 @@ private struct CoordinatorList: View {
             }
         }
         .listStyle(.insetGrouped)
+        .onGeometryChange(for: Sides.self) {
+            Sides(leading: $0.safeAreaInsets.leading, trailing: $0.safeAreaInsets.trailing)
+        } action: { sides = $0 }
         .onChange(of: places.threads[.coordinators]?.threadID, initial: true) { _, id in
             let thread = board.threads.first { $0.id == id }
             opened = thread.flatMap { decisions.hasNews($0, at: board.time) ? $0.id : nil }
@@ -69,6 +74,12 @@ private struct CoordinatorList: View {
     }
 }
 
+/// What a list keeps clear of at its sides.
+private struct Sides: Equatable, Sendable {
+    var leading = 0.0
+    var trailing = 0.0
+}
+
 /// All coordinators' lines together, with how many there are.
 private struct FlockRow: View {
     @Environment(AppPlaces.self) private var places
@@ -76,6 +87,7 @@ private struct FlockRow: View {
     /// Also those that wait for the person while others go on.
     let working: Int
     let questions: Int
+    let sides: Sides
     @ScaledMetric(relativeTo: .body) private var height = 92.0
 
     var body: some View {
@@ -90,7 +102,11 @@ private struct FlockRow: View {
             .padding(.horizontal, 20)
             .frame(minHeight: RowSize.least)
             if paces.contains(where: \.hasLine) {
-                Flock(paces: paces).frame(height: height).accessibilityHidden(true)
+                Flock(paces: paces)
+                    .frame(height: height)
+                    .padding(.leading, -sides.leading)
+                    .padding(.trailing, -sides.trailing)
+                    .accessibilityHidden(true)
             }
         }
         .listRowInsets(EdgeInsets())

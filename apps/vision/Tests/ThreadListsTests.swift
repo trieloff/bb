@@ -82,14 +82,13 @@ struct ThreadListsTests {
     @Test func listsWhatACoordinatorStartedByItself() {
         let lists = lists(
             [
-                thread("Harbor Coordinator", .unread, at: 1),
+                thread("Harbor Coordinator", .running, at: 1),
                 thread("worker", .running, under: "Harbor Coordinator", at: 2),
                 thread("helper", .running, under: "worker", at: 3),
                 thread("report", .unread, under: "Harbor Coordinator", at: 4),
                 thread("other", .running, in: "b", at: 5),
             ], [coordinator("Harbor Coordinator")])
         #expect(lists.working.map(\.id) == ["other", "worker"])
-        // The coordinator's own news is for the tab that has them.
         #expect(lists.unread.map(\.id) == ["report"])
         #expect(lists.coordinators.map(\.count) == [3])
         #expect(lists.places.names["helper"] == "Harbor")
@@ -133,10 +132,10 @@ struct ThreadListsTests {
                 thread("pinned", .running, isPinned: true), thread("busy", .running),
                 thread("news", .unread, at: 3), thread("helper", .running, under: "news"),
             ], [coordinator("Harbor Coordinator")])
-        #expect(lists.pinned.map(\.id) == ["Harbor Coordinator", "pinned"])
-        #expect(lists.pinned.first?.members.map(\.id) == ["worker"])
+        // A coordinator is only in the tab that has them, pinned or not.
+        #expect(lists.pinned.map(\.id) == ["pinned"])
+        #expect(lists.coordinators.map(\.id) == ["Harbor Coordinator"])
         #expect(lists.unread.map(\.id) == ["news"])
-        // Its own work, and that of a coordinator's threads.
         #expect(Set(lists.working.map(\.id)) == ["busy", "worker"])
     }
 

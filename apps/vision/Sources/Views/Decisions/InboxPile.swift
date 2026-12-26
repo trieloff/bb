@@ -26,19 +26,39 @@ extension [Pace] {
     }
 }
 
+/// How far a strip was moved sideways, for the next one to go on from there: small
+/// things are in a list, and everything else isn't.
+final class PilePlace {
+    var x = 0.0
+    var selection: Attention.Stop.ID?
+}
+
 /// What waits, side by side over the card.
 struct PileStrip: View {
     @Environment(AppPlaces.self) private var places
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let focus: InboxFocus
     let paces: [Pace]
-    var margin = 16.0
+    let place: PilePlace
     let open: (Attention.Entry) -> Void
+    @State private var position: ScrollPosition
+
+    private static let margin = 16.0
+
+    init(
+        focus: InboxFocus, paces: [Pace], place: PilePlace, open: @escaping (Attention.Entry) -> Void
+    ) {
+        self.focus = focus
+        self.paces = paces
+        self.place = place
+        self.open = open
+        _position = State(initialValue: ScrollPosition(x: place.x))
+    }
 
     var body: some View {
         let others = paces.others(than: focus.stops)
         VStack(alignment: .leading, spacing: 6) {
-            FirstToken().padding(.horizontal, margin)
+            FirstToken().padding(.horizontal, Self.margin)
             ScrollViewReader { strip in
                 ScrollView(.horizontal) {
                     HStack(spacing: 8) {
@@ -63,16 +83,21 @@ struct PileStrip: View {
                                 .accessibilityIdentifier("pile-others")
                         }
                     }
-                    .padding(.horizontal, margin)
+                    .padding(.horizontal, Self.margin)
                 }
+                .scrollPosition($position)
                 .scrollIndicators(.hidden)
                 // An iPhone Duo has the time and its buttons at the side.
                 .clipped()
-                .onChange(of: focus.selection, initial: true) { before, id in
-                    guard let id else { return }
-                    withAnimation(before == id || reducesMotion ? nil : .smooth) {
+                .onScrollGeometryChange(for: Double.self) {
+                    $0.contentOffset.x + $0.contentInsets.leading
+                } action: { _, x in place.x = x }
+                .onChange(of: focus.selection, initial: true) { _, id in
+                    guard let id, id != place.selection else { return }
+                    withAnimation(place.selection == nil || reducesMotion ? nil : .smooth) {
                         strip.scrollTo(id, anchor: .center)
                     }
+                    place.selection = id
                 }
             }
         }
