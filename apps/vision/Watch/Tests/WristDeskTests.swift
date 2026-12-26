@@ -76,6 +76,8 @@ private actor FakeServer: WristServer {
     }
 
     func unsay(_ messageID: String, to threadID: String) { log.append("unsay \(messageID)") }
+
+    func writeDown(_ sound: Data) -> String { String(decoding: sound, as: UTF8.self) }
 }
 
 @MainActor

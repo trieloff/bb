@@ -105,6 +105,7 @@ extension View {
                 .offset(y: -WristTitle.rise)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityRemoveTraits(.isButton)
                 .accessibilityIdentifier("title")
             }
         }
@@ -157,26 +158,5 @@ struct WristLabel: View {
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, minHeight: 28)
-    }
-}
-
-/// Opens the system's dictation, scribble and keyboard. It says there whom the words
-/// go to.
-struct SayLink: View {
-    let name: String
-    var title = "Say it"
-    var symbol = "mic.fill"
-    var isMain = false
-    let say: (String) -> Void
-
-    var body: some View {
-        TextFieldLink(prompt: Text("To \(name)")) {
-            WristLabel(title: title, symbol: symbol)
-        } onSubmit: {
-            say($0)
-        }
-        .wristButton(isMain: isMain)
-        .accessibilityHint("To \(name)")
-        .accessibilityIdentifier("say")
     }
 }

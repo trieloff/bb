@@ -11,6 +11,8 @@ protocol WristServer: AnyObject, Sendable {
     /// Returns what it's called while it waits; nil if it's out already.
     func say(_ words: String, to threadID: String, at time: Date) async throws -> String?
     func unsay(_ messageID: String, to threadID: String) async throws
+    /// What was said in a recording.
+    func writeDown(_ sound: Data) async throws -> String
 }
 
 extension ServerLink: WristServer {
@@ -41,6 +43,13 @@ extension ServerLink: WristServer {
         let data = try await send(
             "POST", "threads/\(threadID)/send", try JSONEncoder().encode(message))
         return try JSONDecoder().decode(Answer.self, from: data).queuedMessage?.id
+    }
+
+    func writeDown(_ sound: Data) async throws -> String {
+        let form = VoiceForm(sound)
+        let data = try await send(
+            "POST", VoiceForm.path, form.body, type: form.type, patience: 60)
+        return try JSONDecoder().decode(VoiceForm.Answer.self, from: data).text
     }
 
     func unsay(_ messageID: String, to threadID: String) async throws {

@@ -269,6 +269,11 @@ final class WristDesk {
         }
     }
 
+    func writeDown(_ sound: Data) async throws -> String {
+        guard let server else { throw ServerLink.Failure.needsApp }
+        return try await server.writeDown(sound)
+    }
+
     func say(_ words: String, to threadID: String, called name: String) async {
         guard let words = words.trimmed, let server, sent == nil else { return }
         let number = begin(nil, as: "To \(name)", words: words, pace: pace(threadID))

@@ -173,8 +173,8 @@ final class SmokeTests: XCTestCase {
         let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch
         reach(mate, "Harbor isn't in the list")
         mate.tap()
-        expect(button("say"), "Nothing can be said to one")
-        button("say").tap()
+        expect(button("write"), "Nothing can be written to one")
+        button("write").tap()
         let field = app.textViews.matching(NSPredicate(format: "placeholderValue == 'To Harbor'"))
             .firstMatch
         expect(field, "The system doesn't ask for words")
@@ -183,6 +183,53 @@ final class SmokeTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         expect(app.staticTexts["Undo"].firstMatch, "It can't be taken back")
         XCTAssertTrue(try until { try heard().contains("Good night") })
+    }
+
+    func testAnswersByVoice() throws {
+        try begin(having: "long", undoTime: 2)
+        reach(button("say"), "Nothing can be said")
+        button("say").tap()
+        expect(app.staticTexts["To Willow"], "It doesn't say whom it's for")
+        // The bars fill the screen after a while.
+        RunLoop.current.run(until: .now.addingTimeInterval(2))
+        picture("listening")
+        button("send-voice").tap()
+        expect(app.staticTexts["Rather the darker one."], "It doesn't show what was understood")
+        picture("understood")
+        button("undo-answer").tap()
+        expect(card("The export"), "The card isn't back")
+        XCTAssertTrue(try until { try heard().contains("undone") })
+        // It's done as soon as the finger is up.
+        reach(button("say"), "Nothing can be said")
+        button("say").press(forDuration: 1.5)
+        expect(app.staticTexts["Rather the darker one."], "Holding it down says nothing")
+        XCTAssertTrue(try until { try heard().contains("\"text\":\"Rather the darker one.\"") })
+    }
+
+    func testSaysWhyNothingWasWrittenDown() throws {
+        try begin(having: "calm")
+        reach(button("coordinators"), "There's no way to the coordinators")
+        button("coordinators").tap()
+        let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch
+        reach(mate, "Harbor isn't in the list")
+        mate.tap()
+        expect(button("say"), "Nothing can be said to one")
+        button("say").tap()
+        expect(button("send-voice"), "It doesn't listen")
+        RunLoop.current.run(until: .now.addingTimeInterval(0.6))
+        button("send-voice").tap()
+        expect(app.staticTexts["bb isn’t set up for voice."], "It doesn't say why")
+        picture("no-voice")
+    }
+
+    func testLeavesUnsaidWhatIsCancelled() throws {
+        try begin(having: "long")
+        reach(button("say"), "Nothing can be said")
+        button("say").tap()
+        expect(button("send-voice"), "It doesn't listen")
+        button("cancel-voice").tap()
+        expect(button("say"), "The card isn't back")
+        XCTAssertFalse(try heard().contains("voice"))
     }
 
     func testNeedsTheIPhoneAndTakesWhatItHandsOver() throws {

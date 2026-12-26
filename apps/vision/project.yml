@@ -83,6 +83,7 @@ targets:
       - Watch/Model
       - Watch/Views
       - Watch/Assets.xcassets
+      - path: Sources/Shell/VoiceRecorder.swift
       - &watchCommon
         path: Watch/Common
       - *attention

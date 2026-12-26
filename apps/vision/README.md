@@ -326,6 +326,10 @@ pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain a
 group of its own. Unpair the iPhone and the watch is out as well. While its app is open
 it asks for the queue every ten seconds, and its widget every half hour.
 
+What's said to the watch is recorded and written down by the server
+(`system/voice-transcription`), as in the iPhone's Inbox: watchOS recognizes no speech
+for apps. In the Simulator nothing is recorded, played or felt.
+
 ## Links
 
 | Link                             | Opens                                                           |
