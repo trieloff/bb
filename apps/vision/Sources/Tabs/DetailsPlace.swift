@@ -109,6 +109,7 @@ struct TakesPanel: ViewModifier {
 struct DetailsPanel: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
+    @State private var detent = PresentationDetent.medium
 
     var body: some View {
         if let thread = places.thread {
@@ -118,7 +119,13 @@ struct DetailsPanel: View {
                 #else
                     // The size of a popover; a sheet has its own.
                     .frame(idealWidth: 380, idealHeight: 640)
-                    .presentationDetents([.medium, .large])
+                    // Its cards are white, and so is a sheet once it's all the way up.
+                    .background {
+                        Rectangle().fill(Shade.ground).ignoresSafeArea()
+                            .opacity(detent == .large ? 1 : 0)
+                            .animation(.default, value: detent)
+                    }
+                    .presentationDetents([.medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                 #endif
         }
