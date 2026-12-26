@@ -123,6 +123,21 @@ extension ThreadBoard {
             default: detail ?? "The server answered HTTP \(status)."
             }
         }
+
+        init(status: Int, detail: String? = nil) {
+            self.status = status
+            self.detail = detail
+        }
+
+        /// bb says what's wrong at the top of its answer, a plugin one level down.
+        init(status: Int, answer: Data) {
+            struct Reason: Decodable { let message: String? }
+            struct Wrapped: Decodable { let error: Reason }
+            let decoder = JSONDecoder()
+            let reason = try? decoder.decode(Reason.self, from: answer).message
+            let wrapped = try? decoder.decode(Wrapped.self, from: answer).error.message
+            self.init(status: status, detail: reason ?? wrapped)
+        }
     }
 
     static func fetch(_ session: ServerSession) async throws -> SidebarBootstrap {
@@ -155,10 +170,7 @@ extension ThreadBoard {
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
-            struct Answer: Decodable { let message: String? }
-            throw RequestFailure(
-                status: status,
-                detail: (try? JSONDecoder().decode(Answer.self, from: data))?.message)
+            throw RequestFailure(status: status, answer: data)
         }
         return data
     }
