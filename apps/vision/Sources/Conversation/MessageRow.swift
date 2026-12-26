@@ -49,7 +49,7 @@ private struct UserMessageRow: View {
                 .environment(\.threadColumn, column.enclosed(by: 80))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
-                .background(.fill.tertiary, in: .rect(cornerRadius: 20))
+                .background(Shade.paper, in: .rect(cornerRadius: 20))
                 .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                 .contextMenu { UserMessageMenuItems(message: message) }
                 .padding(.leading, 48)
@@ -78,7 +78,7 @@ struct EchoRow: View {
                 .lineLimit(12)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
-                .background { if !waits { shape.fill(.fill.tertiary) } }
+                .background { if !waits { shape.fill(Shade.paper) } }
                 .overlay {
                     if waits {
                         shape.strokeBorder(

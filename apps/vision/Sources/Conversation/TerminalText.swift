@@ -160,10 +160,10 @@ extension TerminalText {
     /// The same in light and dark, as a terminal is.
     enum Paper {
         #if os(visionOS)
-            static let color = Color(hex: 0x101114).opacity(0.72)
+            static let color = Color(hex: 0x111111).opacity(0.72)
             static let bar = Color.white.opacity(0.07)
         #else
-            static let color = Color(hex: 0x1C1D21)
+            static let color = Color(hex: 0x1C1C1E)
             static let bar = Color.white.opacity(0.05)
         #endif
         static let edge = Color.white.opacity(0.12)

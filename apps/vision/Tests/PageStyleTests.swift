@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 import WebKit
@@ -45,4 +46,33 @@ struct PageStyleTests {
             }
         }
     }
+
+    #if os(iOS)
+        /// Whatever theme is chosen in bb, its pages look like the app's lists.
+        @Test(arguments: [false, true])
+        func putsPagesOnTheGroundOfTheLists(isDark: Bool) async throws {
+            let page = try await ScriptedPage(
+                """
+                <style>
+                :root, .light { --canvas: #eff1f5; --ink: #4c4f69; --card: var(--canvas) }
+                .dark { --canvas: #1e1e2e; --ink: #cdd6f4 }
+                body { background: var(--canvas) }
+                #card { background: var(--card) }
+                </style>
+                <div id="card">Card</div>
+                """, earlier: PageStyle(usesGlass: false).script)
+            try await page.run("document.documentElement.classList.toggle('dark', \(isDark))")
+            let traits = UITraitCollection(userInterfaceStyle: isDark ? .dark : .light)
+            for (element, shade) in [("body", Shade.ground), ("#card", .paper)] {
+                let painted = try await page.run(
+                    "window.result = getComputedStyle(document.querySelector('\(element)'))"
+                        + ".backgroundColor")
+                var (red, green, blue) = (CGFloat.zero, CGFloat.zero, CGFloat.zero)
+                UIColor(shade.resolve(in: EnvironmentValues())).resolvedColor(with: traits)
+                    .getRed(&red, green: &green, blue: &blue, alpha: nil)
+                let parts = [red, green, blue].map { String(Int(($0 * 255).rounded())) }
+                #expect(painted == "rgb(\(parts.joined(separator: ", ")))")
+            }
+        }
+    #endif
 }

@@ -78,7 +78,7 @@ struct ShellSurface: View {
             if !begins { ShellStatus(shell: shell) }
         }
         .modifier(PageServices(shell: shell))
-        .background { ShellBackdrop(shell: shell) }
+        .background { Ground() }
     }
 
     /// The app needs no page for a new thread, which may still load meanwhile.
@@ -160,39 +160,6 @@ struct PageServices: ViewModifier {
     private func apply() {
         shell.apply(style: PageStyle(usesGlass: usesGlass), textScale: textScale)
     }
-}
-
-/// What's behind a page, or behind a thread's messages.
-struct ShellBackdrop: View {
-    @AppStorage(Preference.glass) private var usesGlass = true
-    let shell: WebShell
-
-    var body: some View { color.ignoresSafeArea(edges: Self.edges) }
-
-    #if os(visionOS)
-        /// The list has lighter glass of its own.
-        private static let edges: Edge.Set = [.vertical, .trailing]
-    #else
-        private static let edges: Edge.Set = .all
-    #endif
-
-    private var color: Color {
-        #if os(visionOS)
-            // Text on plain glass is hard to read in a bright room.
-            if usesGlass { return Color(red: 0.06, green: 0.06, blue: 0.08).opacity(0.55) }
-            return shell.conversation.color ?? Color(white: 0.08)
-        #else
-            return Self.color(of: shell)
-        #endif
-    }
-
-    #if os(iOS)
-        /// What the page would paint itself.
-        static func color(of shell: WebShell) -> Color {
-            (shell.conversation.current == nil ? nil : shell.conversation.color)
-                ?? shell.pageColor ?? Color(uiColor: .systemBackground)
-        }
-    #endif
 }
 
 /// Why there's no page yet, and what can be done about it.

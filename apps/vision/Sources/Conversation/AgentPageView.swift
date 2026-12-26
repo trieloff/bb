@@ -85,7 +85,7 @@ struct AgentPageView: View {
                 }
                 .transition(.opacity)
             } else {
-                shape.fill(.fill.quaternary)
+                shape.fill(Shade.paper)
             }
         }
         .frame(height: PageHeights.height(of: page, reported: height))
@@ -99,7 +99,7 @@ struct AgentPageView: View {
             Folded(most: 240) { MessageTextView(text: text) }
         }
         .padding(16)
-        .background(.fill.quaternary, in: .rect(cornerRadius: 18, style: .continuous))
+        .background(Shade.paper, in: .rect(cornerRadius: 18, style: .continuous))
     }
 
     private var enlarge: some View {

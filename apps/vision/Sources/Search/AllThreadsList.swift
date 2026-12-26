@@ -157,7 +157,7 @@ struct ListGround: ViewModifier {
         content.frame(maxWidth: .infinity, maxHeight: .infinity)
             #if os(iOS)
                 .background {
-                    if places.isStacked { Color(.systemGroupedBackground).ignoresSafeArea() }
+                    if places.isStacked { Ground() }
                 }
             #endif
     }

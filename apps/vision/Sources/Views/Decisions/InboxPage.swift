@@ -32,17 +32,10 @@ struct InboxPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { ground }
+        .background { Ground() }
         #if os(visionOS)
             // There's no bar above it to keep it off the window's edge.
             .safeAreaPadding(.top, 20)
-        #endif
-    }
-
-    @ViewBuilder
-    private var ground: some View {
-        #if os(iOS)
-            Rectangle().fill(Shade.ground).ignoresSafeArea()
         #endif
     }
 

@@ -51,9 +51,15 @@ extension Shade {
         .black.opacity(0.12), dark: .white.opacity(0.16), glass: .white.opacity(0.2))
     static let hollow = Shade(
         .black.opacity(0.07), dark: .white.opacity(0.14), glass: .white.opacity(0.16))
-    /// Behind cards, and cards themselves.
-    static let ground = Shade(Color(hex: 0xF2F2F7), dark: .black, glass: .clear)
-    static let paper = Shade(.white, dark: Color(hex: 0x1C1C1E), glass: .white.opacity(0.085))
+    /// Behind cards, and cards themselves, in the colours the system's lists have.
+    #if os(iOS)
+        static let ground = Shade(Color(uiColor: .systemGroupedBackground))
+        static let paper = Shade(Color(uiColor: .secondarySystemGroupedBackground))
+    #else
+        static let ground = Shade(Color(hex: 0xF2F2F7), dark: .black, glass: .clear)
+        static let paper = Shade(
+            .white, dark: Color(hex: 0x1C1C1E), glass: .white.opacity(0.085))
+    #endif
 
     static let asking = Shade(
         Color(hex: 0xB85500), dark: Color(hex: 0xFFB340), glass: Color(hex: 0xFFC970))

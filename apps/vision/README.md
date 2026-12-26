@@ -242,8 +242,8 @@ Push notifications aren't supported: bb sends them to its official app only.
 - **Ornaments**: the tabs are at the window's leading edge, and its controls under
   it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
-  system's, and always dark, as windows are there. The gear turns it off and changes the text
-  size.
+  system's, and always dark, as windows are there. One tint is behind all of it, as text
+  on plain glass is hard to read. The gear turns the glass off and changes the text size.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.

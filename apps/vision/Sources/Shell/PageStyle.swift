@@ -33,6 +33,9 @@ struct PageStyle: Equatable, Sendable {
               attributes: true, attributeFilter: ["class"],
             });
           }
+          var neutral = document.createElement("style");
+          neutral.textContent = \(Self.quoted(Self.neutral));
+          document.documentElement.appendChild(neutral);
           var glass = document.createElement("style");
           glass.id = "bb-vision-glass";
           glass.media = "\(usesGlass ? "all" : "not all")";
@@ -75,8 +78,32 @@ struct PageStyle: Equatable, Sendable {
         """
     }
 
+    /// Puts the page on the same ground as the app's own lists, whatever theme is
+    /// chosen in bb: `Shade.ground` and `.paper`. bb mixes its other surfaces and
+    /// lines from the first two.
+    private static let neutral = """
+        :root, .light {
+          --canvas: #f2f2f7 !important;
+          --ink: #1c1c1e !important;
+          --card: #ffffff !important;
+          --popover: #ffffff !important;
+          --primary: var(--ink) !important;
+          --primary-foreground: #ffffff !important;
+          --muted-foreground: color-mix(in oklab, var(--ink) 76%, var(--canvas)) !important;
+          --readback-foreground: color-mix(in oklab, var(--ink) 72%, var(--canvas)) !important;
+          --subtle-foreground: color-mix(in oklab, var(--ink) 68%, var(--canvas)) !important;
+        }
+        .dark {
+          --canvas: \(isRoomSized ? "#171717" : "#000000") !important;
+          --ink: #ebebeb !important;
+          --card: #1c1c1e !important;
+          --popover: #1c1c1e !important;
+          --primary-foreground: #1c1c1e !important;
+        }
+        """
+
     /// Clears the few surfaces that paint the page's backdrop, for the window's
-    /// to show; see ShellSurface. They're named rather than changing
+    /// to show; see `Ground`. They're named rather than changing
     /// --background, which dialogs, sticky headers and icons need opaque; a
     /// server whose web app names them differently stays opaque there. Text and
     /// lines are lightened because bb's dark theme picks them for a near-black

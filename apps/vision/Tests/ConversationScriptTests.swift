@@ -46,7 +46,6 @@ struct ConversationScriptTests {
         #expect(state?.threadID == "thr_abcdefghjk")
         #expect(state?.frame == .init(x: 0, y: 50, width: 400, height: 400))
         #expect(state?.covers == [])
-        #expect(state?.color == [10, 20, 30])
     }
 
     @Test func hidesThePagesMessagesOnlyWhileTheAppShowsThem() async throws {

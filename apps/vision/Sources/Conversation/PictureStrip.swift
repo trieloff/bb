@@ -121,7 +121,7 @@ private struct PictureCard: View {
 
     var body: some View {
         Button { if let file { open(file) } } label: {
-            Rectangle().fill(.fill.quaternary)
+            Rectangle().fill(Shade.paper)
                 .overlay {
                     if let image {
                         Image(uiImage: image).resizable().scaledToFill()

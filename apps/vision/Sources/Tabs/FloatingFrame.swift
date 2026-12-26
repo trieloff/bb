@@ -25,7 +25,6 @@
                         pane(thread)
                     } else {
                         NoThread().modifier(TalkBelow(shell: shell)).modifier(KeepsPlace())
-                            .background { Rectangle().fill(Shade.ground).ignoresSafeArea() }
                     }
                 }
                 .modifier(FloatingControls(shell: shell, tab: places.tab))

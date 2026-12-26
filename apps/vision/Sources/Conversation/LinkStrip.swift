@@ -105,7 +105,7 @@ private struct LinkCard: View {
             }
         }
         .frame(width: min(Self.size.width * min(max(scale, 1), 1.4), column.width), height: Self.height(scale))
-        .background(.fill.quaternary)
+        .background(Shade.paper)
         .clipShape(GalleryCard.shape)
         .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
         .contentShape(GalleryCard.shape)

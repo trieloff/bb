@@ -41,7 +41,6 @@ struct NewThreadScreen: View {
             .modifier(SuggestionPlace(shell: shell, place: .newThread))
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
-        .background { ShellBackdrop(shell: shell) }
         .task(id: shell.projectToBegin) { await composer.start?.open(shell.projectToBegin) }
         .onChange(of: shell.dialogs.isOpen) { _, isOpen in
             if !isOpen { Task { await composer.start?.meetNew() } }
@@ -80,7 +79,7 @@ struct NewThreadScreen: View {
     // MARK: - What there is to choose
 
     private func rows(_ start: ThreadStart) -> some View {
-        DetailsGroup(ground: .hollow) {
+        DetailsGroup {
             if let places = start.places {
                 if places.environment == nil {
                     SettingLabel(
@@ -228,7 +227,7 @@ private struct ProjectTiles: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: BoxSize.target + 4)
-        .background(isChosen ? Shade.linkGround : Shade.hollow, in: shape)
+        .background(isChosen ? Shade.linkGround : Shade.paper, in: shape)
         .contentShape(shape)
         .lightsUp(in: shape)
     }

@@ -27,7 +27,7 @@ struct MailRow: View {
                         LetterRow(message: message)
                     }
                 }
-                .background(.fill.quaternary, in: .rect(cornerRadius: 20))
+                .background(Shade.paper, in: .rect(cornerRadius: 20))
             }
         }
     }

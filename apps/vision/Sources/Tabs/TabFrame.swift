@@ -122,10 +122,7 @@ struct TabFrame<Items: View, Front: View>: View {
         private func onDesk(
             yieldsToKeyboard: Bool = false, @ViewBuilder _ page: () -> some View
         ) -> some View {
-            DeskLayout(
-                backdrop: ShellBackdrop.color(of: shell), yieldsToKeyboard: yieldsToKeyboard,
-                page: page
-            ) { items(true) }
+            DeskLayout(yieldsToKeyboard: yieldsToKeyboard, page: page) { items(true) }
         }
 
         /// Standing like a laptop, the list has the flat half and needs no
@@ -170,6 +167,7 @@ struct NoThread: View {
     var body: some View {
         ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { Ground() }
     }
 }
 

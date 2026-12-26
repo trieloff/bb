@@ -27,8 +27,6 @@ final class WebShell: NSObject {
 
     /// The theme chosen in bb's settings, or nil while it follows the system.
     private(set) var theme: ColorScheme?
-    /// What the page paints behind itself, for the parts of the window beside it.
-    private(set) var pageColor: Color?
     /// The buttons the page would have in a bar.
     let toolbar = PageToolbar()
     /// Where the page can go besides its threads.
@@ -162,15 +160,6 @@ final class WebShell: NSObject {
         }
         webView.configuration.userContentController.addScriptMessageHandler(
             PictureRelay(), contentWorld: .page, name: PictureRelay.name)
-        #if !os(visionOS)
-            observations.append(
-                webView.observe(\.underPageBackgroundColor) { [weak self] _, _ in
-                    Task { @MainActor in
-                        guard let self else { return }
-                        self.pageColor = Color(uiColor: self.webView.underPageBackgroundColor)
-                    }
-                })
-        #endif
         box.page = { [weak self] function, arguments in
             self?.tell("__bbVisionBox", function, arguments)
         }

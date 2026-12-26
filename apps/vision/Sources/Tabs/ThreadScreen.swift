@@ -21,7 +21,7 @@ struct ThreadScreen: View {
             front(conversation)
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
-        .background { ShellBackdrop(shell: shell) }
+        .background { Ground() }
         .onChange(of: isOnShow, initial: true) { _, isOnShow in
             if isOnShow { shell.conversation.show(thread) }
         }
@@ -86,7 +86,7 @@ struct ThreadScreen: View {
         if conversation == nil {
             ShellStatus(shell: shell)
         } else if conversation?.phase == .loading, shell.phase.isStuck {
-            ShellStatus(shell: shell).background { ShellBackdrop(shell: shell) }
+            ShellStatus(shell: shell).background { Ground() }
         }
     }
 }

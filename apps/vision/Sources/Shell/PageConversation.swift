@@ -21,8 +21,6 @@ final class PageConversation {
         let frame: Frame
         /// What of the page's lies over the messages, such as a dialog.
         let covers: [Frame]
-        /// What the page paints behind it all, in 0...255.
-        let color: [Double]?
     }
 
     /// Where the page has its own messages, and what lies over them there.
@@ -33,7 +31,6 @@ final class PageConversation {
 
     /// Nil while the page isn't at a thread.
     private(set) var place: Place?
-    private(set) var color: Color?
     /// The conversation on show; nil if the page has to show it.
     private(set) var current: Conversation?
     /// The threads the app couldn't load, which the page may be able to show.
@@ -58,11 +55,6 @@ final class PageConversation {
         let place = Place(
             frame: state.frame.scaled(by: scale), covers: state.covers.map { $0.scaled(by: scale) })
         if place != self.place { self.place = place }
-        let color = state.color.flatMap { parts in
-            parts.count == 3
-                ? Color(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255) : nil
-        }
-        if color != self.color { self.color = color }
     }
 
     /// The thread's conversation, unless it's one for the page to show.

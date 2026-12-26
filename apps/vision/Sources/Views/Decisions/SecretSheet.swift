@@ -139,7 +139,7 @@ private struct SecretForm: View {
     @ViewBuilder
     private var ground: some View {
         #if os(iOS)
-            Rectangle().fill(Shade.ground).ignoresSafeArea()
+            Ground()
         #endif
     }
 

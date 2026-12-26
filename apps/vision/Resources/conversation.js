@@ -14,7 +14,6 @@ function installConversation() {
   var last = "null";
   var isDue = false;
   var lastFrame = "";
-  var colors = new Map();
 
   var post = function (message) {
     window.webkit.messageHandlers.bbPage.postMessage(JSON.stringify(message));
@@ -94,25 +93,6 @@ function installConversation() {
     return Array.from(covers).map(rectOf);
   };
 
-  var probe = document.createElement("div");
-  probe.className = "bg-background";
-  probe.hidden = true;
-
-  var colorOf = function () {
-    if (!probe.isConnected) document.body.appendChild(probe);
-    var color = getComputedStyle(probe).backgroundColor;
-    if (colors.has(color)) return colors.get(color);
-    var context = document.createElement("canvas").getContext("2d");
-    context.fillStyle = color;
-    context.fillRect(0, 0, 1, 1);
-    var painted = context.getImageData(0, 0, 1, 1).data;
-    colors.set(
-      color,
-      painted[3] === 255 ? Array.from(painted).slice(0, 3) : null,
-    );
-    return colors.get(color);
-  };
-
   var placeOf = function (found) {
     return found ? JSON.stringify(frameOf(found.viewport)) : "";
   };
@@ -123,7 +103,6 @@ function installConversation() {
       threadID: found.id,
       frame: frameOf(found.viewport),
       covers: coversOf(found.viewport, footer),
-      color: colorOf(),
     };
   };
 

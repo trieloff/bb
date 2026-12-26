@@ -61,7 +61,7 @@ struct PageConversationTests {
     @Test func knowsWhatOfThePageLiesOverItsMessages() {
         let state = PageConversation.State(
             threadID: "thr_a", frame: .init(x: 10, y: 20, width: 100, height: 200),
-            covers: [.init(x: 60, y: 20, width: 50, height: 50)], color: nil)
+            covers: [.init(x: 60, y: 20, width: 50, height: 50)])
         conversation.receive(state, scale: 2)
         #expect(conversation.covers.isEmpty)
         show("thr_a")

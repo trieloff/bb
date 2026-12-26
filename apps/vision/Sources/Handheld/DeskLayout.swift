@@ -4,8 +4,6 @@ import SwiftUI
 /// upright half, and the flat one holds what's for touching. That is
 /// also where the keyboard opens, so writing leaves the conversation in view.
 struct DeskLayout<Page: View, Desk: View>: View {
-    /// What the flat half has while the keyboard is on it.
-    let backdrop: Color
     /// Whether the keyboard takes room from the page, which bb's own page sees to
     /// itself.
     var yieldsToKeyboard = false
@@ -27,7 +25,7 @@ struct DeskLayout<Page: View, Desk: View>: View {
                         .accessibilityHidden(isTyping)
                         .animation(.default, value: isTyping)
                         .padding(.top, fold.frame.height)
-                        .background(backdrop)
+                        .background(Shade.ground)
                         .ignoresSafeArea(.keyboard)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }

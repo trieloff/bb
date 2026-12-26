@@ -4,7 +4,6 @@ import SwiftUI
 struct DetailsGroup<Rows: View>: View {
     var title: String?
     var count: Int?
-    var ground = Shade.paper
     @ViewBuilder let rows: Rows
 
     var body: some View {
@@ -31,7 +30,7 @@ struct DetailsGroup<Rows: View>: View {
                     }
                 }
             }
-            .background(ground, in: Self.shape)
+            .background(Shade.paper, in: Self.shape)
             .clipShape(Self.shape)
         }
     }

@@ -60,8 +60,8 @@ struct DetailsPlace: ViewModifier {
                 .frame(width: 340)
             #else
                 .frame(width: 320)
-                .background { Rectangle().fill(Shade.ground).ignoresSafeArea() }
             #endif
+            .background { Ground() }
     }
 
     @ViewBuilder
@@ -121,7 +121,7 @@ struct DetailsPanel: View {
                     .frame(idealWidth: 380, idealHeight: 640)
                     // Its cards are white, and so is a sheet once it's all the way up.
                     .background {
-                        Rectangle().fill(Shade.ground).ignoresSafeArea()
+                        Ground()
                             .opacity(detent == .large ? 1 : 0)
                             .animation(.default, value: detent)
                     }
