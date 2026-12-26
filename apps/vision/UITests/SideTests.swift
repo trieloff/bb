@@ -8,7 +8,7 @@ extension SmokeTests {
     }
 
     /// A bar of Apple Vision Pro only has the words of a menu.
-    var plus: XCUIElement {
+    var opener: XCUIElement {
         side.buttons.matching(NSPredicate(format: "identifier == 'side-open' OR label == 'Open'"))
             .firstMatch
     }
@@ -96,7 +96,7 @@ extension SmokeTests {
         close.tap()
         XCTAssertTrue(row("package.json").goes(), "It stays open")
 
-        plus.tap()
+        opener.tap()
         expect(menuItem("Info"), "There's nothing to open", within: 5)
         chooseMenuItem("Info")
         // The page shows this alone.

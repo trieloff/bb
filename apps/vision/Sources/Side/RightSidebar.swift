@@ -56,7 +56,7 @@ private struct SideStack: View {
         #if os(visionOS)
             // At the end of the bar, but over it: VoiceOver doesn't find what's in there.
             .overlay(alignment: .topTrailing) {
-                SidePlus(room: room).labelStyle(.iconOnly).menuStyle(.button)
+                SideMenu(room: room).labelStyle(.iconOnly).menuStyle(.button)
                     .buttonBorderShape(.circle).frame(height: 60).padding(16)
             }
         #endif
@@ -103,7 +103,7 @@ struct SideBar: ViewModifier {
                     }
                 }
                 #if os(iOS)
-                    ToolbarItem(placement: .topBarTrailing) { SidePlus(room: room) }
+                    ToolbarItem(placement: .topBarTrailing) { SideMenu(room: room) }
                 #endif
             }
     }
@@ -144,7 +144,7 @@ struct SideTitleMenu<Items: View>: ViewModifier {
 }
 
 /// What can be opened.
-private struct SidePlus: View {
+private struct SideMenu: View {
     let room: SideRoom
 
     var body: some View {
@@ -163,7 +163,7 @@ private struct SidePlus: View {
             if room.isOpening {
                 ProgressView()
             } else {
-                Label("Open", systemImage: "plus")
+                Label("Open", systemImage: "ellipsis")
             }
         }
         .disabled(room.isOpening)
