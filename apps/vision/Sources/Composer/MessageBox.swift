@@ -52,7 +52,7 @@ struct MessageBox: View {
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .task(id: conversation?.about) { await composer.readOptions() }
+        .task(id: Subject(place: place, about: conversation?.about)) { await composer.readOptions() }
         .task(id: sharing) { if shell.phase == .ready { await composer.meetPage() } }
         .onChange(of: isOnShow && shell.box.state?.layers.isEmpty == false) { _, isCovered in
             composer.follow(.page, isOpen: isCovered)
@@ -61,13 +61,21 @@ struct MessageBox: View {
 
     private var conversation: Conversation? { composer.conversation() }
 
-    private struct Sharing: Equatable {
-        let isReady: Bool
+    /// Threads of one project may have all that's known about them in common.
+    private struct Subject: Equatable {
+        let place: Place
         let about: Conversation.About?
     }
 
+    private struct Sharing: Equatable {
+        let isReady: Bool
+        let subject: Subject
+    }
+
     private var sharing: Sharing {
-        Sharing(isReady: shell.phase == .ready, about: conversation?.about)
+        Sharing(
+            isReady: shell.phase == .ready,
+            subject: Subject(place: place, about: conversation?.about))
     }
 
     // MARK: - Above it
@@ -99,7 +107,10 @@ struct MessageBox: View {
                 .environment(shell.model)
                 .environment(conversation)
         } else {
+            // The place may change below it, as from one thread to the next. The
+            // system's views in it stay with the composer they were made for.
             WritingBox(shell: shell, composer: composer, placeholder: placeholder)
+                .id(ObjectIdentifier(composer))
         }
     }
 

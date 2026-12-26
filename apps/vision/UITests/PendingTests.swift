@@ -120,6 +120,8 @@ extension SmokeTests {
         expect(add, "The message box has no plus")
         add.tap()
         expect(menuItem("Photos"), "A tap doesn't open the menu", within: 5)
+        // Until then it takes no taps beside it.
+        menuItem("Photos").rest()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.12)).tap()
         XCTAssertTrue(menuItem("Photos").goes() && until { add.isHittable }, "The menu stays")
         add.press(forDuration: 1.2)
@@ -380,6 +382,43 @@ extension SmokeTests {
                 XCTAssertTrue(
                     until { messageBox.label.contains(next.title) }, messageBox.label)
             }
+        }
+
+        /// The box stays as the thread below it changes, and what's written in it goes
+        /// to the one that's there now.
+        func testWritesToTheThreadInFront() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
+            try begin()
+            let send = app.buttons["send-message"].firstMatch
+            func open(_ thread: DemoThread) {
+                listed(thread.title).tap()
+                // The list goes to its selection as the keyboard comes.
+                isListAtTop = false
+                XCTAssertTrue(
+                    until { messageBox.exists && messageBox.label.contains(thread.title) },
+                    "“\(thread.title)” doesn't open")
+            }
+            func words(for thread: DemoThread) -> String { "For \(thread.title)" }
+            for thread in [DemoThread.toggle, .checkout] {
+                open(thread)
+                XCTAssertEqual(message, "", "It has the words of the one before")
+                startWriting()
+                app.typeText(words(for: thread))
+                XCTAssertTrue(until { send.isEnabled }, "It can't be sent to “\(thread.title)”")
+            }
+            for thread in [DemoThread.toggle, .checkout] {
+                open(thread)
+                XCTAssertTrue(until { message == words(for: thread) }, message)
+            }
+
+            send.tap()
+            XCTAssertTrue(until(within: 10) { message == "" }, "It stays")
+            expect(
+                conversation.staticTexts[words(for: .checkout)].firstMatch,
+                "It isn't in the thread that was in front")
+            open(.toggle)
+            XCTAssertTrue(until { message == words(for: .toggle) }, "Its draft is gone: \(message)")
         }
 
         func testChangesTheThreadWhileWriting() throws {

@@ -105,6 +105,7 @@ const SIMULATORS = {
       "SmokeTests/testTicksOffSmallThings",
       "SmokeTests/testUnfoldsWhatAThreadWaitsFor",
       "SmokeTests/testWritesInTheAppsMessageBox",
+      "SmokeTests/testWritesToTheThreadInFront",
     ],
   },
   vision: { model: "Apple Vision Pro", platform: VISIONOS },
