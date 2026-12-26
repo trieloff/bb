@@ -4,6 +4,7 @@ import type {
   ThreadContextWindowUsage,
   TimelineConversationAttachments,
 } from "@bb/server-contract";
+import type { Sign } from "./signs.js";
 
 export interface DisplaySegment {
   text: string;
@@ -163,6 +164,7 @@ export interface DisplayCall {
   isCommand: boolean;
   detail: string | null;
   glyph: string;
+  sign: Sign | null;
   tint: { light: string; dark: string } | null;
   state: "running" | "waiting" | "done" | "failed" | "stopped";
   note: string | null;

@@ -9,6 +9,7 @@ import {
   workRowPresentation,
 } from "@bb/thread-view";
 import type { DisplayCall, DisplayPicture } from "./display.js";
+import { type Sign, signOfCommand, signOfTool } from "./signs.js";
 
 const CALL_KINDS = [
   "command",
@@ -32,6 +33,7 @@ export type ThoughtRow = Extract<
 > & { operationKind: "reasoning"; reasoningId?: string };
 
 const LONGEST_TITLE = 300;
+const COMMON_GLYPHS = new Set(["Puzzle", "Terminal", "Toolbox"]);
 const ENTERS_FOLDER =
   /^\s*cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|"']+)\s*(?:&&|;|\n)\s*(?=\S)/u;
 
@@ -196,8 +198,21 @@ export function splitAfterPictures(
   return [...parts, [...part, ...thoughts]];
 }
 
+function signOf(row: CallRow, glyph: string): Sign | null {
+  if (row.workKind === "command") {
+    return glyph === "Zap" ? null : signOfCommand(wholeCommand(row.command));
+  }
+  return row.workKind === "tool" && COMMON_GLYPHS.has(glyph)
+    ? signOfTool(row.toolName)
+    : null;
+}
+
 export function displayCall(row: CallRow): DisplayCall {
   const view: TimelineViewWorkRow = row;
+  const glyph = workRowGlyph(
+    view,
+    (glyph): glyph is string => glyph.length > 0,
+  );
   const isEdit = row.workKind === "file-change";
   const steps =
     row.workKind === "plan-steps"
@@ -209,7 +224,8 @@ export function displayCall(row: CallRow): DisplayCall {
       row.workKind === "command" ? shortCommand(row.command) : shortTitle(row),
     isCommand: row.workKind === "command",
     detail: detailOf(row),
-    glyph: workRowGlyph(view, (glyph): glyph is string => glyph.length > 0),
+    glyph,
+    sign: signOf(row, glyph),
     tint: workRowPresentation(view)?.tint ?? null,
     ...stateOf(row),
     startedAt: row.startedAt,

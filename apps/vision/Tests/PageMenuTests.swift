@@ -501,7 +501,7 @@ struct PageMenuTests {
     }
 
     @Test func namesOnlySymbolsTheSystemHas() {
-        for (icon, symbol) in PageMenuIcon.symbols {
+        for (icon, symbol) in Array(PageMenuIcon.symbols) + Array(CallSign.symbols) {
             #expect(UIImage(systemName: symbol) != nil, "\(icon) → \(symbol)")
         }
     }

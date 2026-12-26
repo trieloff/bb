@@ -24,6 +24,8 @@ struct AgentCall: Decodable, Equatable, Identifiable, Sendable {
     /// What there is to say of it without its content, such as a file's whole path.
     let detail: String?
     let glyph: String
+    /// What kind of program or tool it is, if that's known: "branch" for git.
+    var sign: String?
     let tint: Activity.Tint?
     let state: State
     /// How it ended if not well, such as "Exit 1".

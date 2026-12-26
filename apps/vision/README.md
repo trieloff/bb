@@ -71,7 +71,10 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   once.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
-  edits, searches and the other tools, all of one size. One that runs shows its
+  edits, searches and the other tools, all of one size. The sign of each tells what
+  kind of program it was: git, a pull request, Python, a search, tests. Of several in
+  one line it's the one that does something (`packages/vision-timeline/src/signs.ts`,
+  made from what agents call most). One that runs shows its
   output and its time as it goes, one that failed its exit code. Touch one to read,
   select and copy all of it, with what the agent thought before.
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of

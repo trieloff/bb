@@ -155,7 +155,7 @@ struct CallTitle: View {
         case .failed: Image(systemName: "xmark.octagon.fill").foregroundStyle(ink(.red))
         case .stopped: Image(systemName: "stop.circle").foregroundStyle(.secondary)
         case .done:
-            Image(systemName: PageMenuIcon.symbol(for: call.glyph) ?? "terminal")
+            Image(systemName: call.symbol)
                 .foregroundStyle(call.tint?.color ?? .secondary)
         }
     }
