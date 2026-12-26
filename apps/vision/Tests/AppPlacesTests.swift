@@ -51,6 +51,26 @@ struct AppPlacesFrameTests {
         #expect(places.thread == thread("x"))
     }
 
+    @Test func keepsTheThreadBesideTheOnesFound() {
+        let places = AppPlaces(tab: .search)
+        places.isStacked = false
+        places.open(thread("a"))
+        places.putBesideInbox(thread("x"))
+        places.choose(.inbox)
+        places.search(.snoozed)
+        #expect(places.tab == .search && places.scope == .snoozed && places.thread == thread("a"))
+        places.choose(.active)
+        places.open(thread("b"))
+        places.choose(.inbox)
+        places.search(.open)
+        #expect(places.thread == thread("b"), "Another list was the last")
+
+        // On a phone they'd be behind it.
+        places.isStacked = true
+        places.search(.snoozed)
+        #expect(places.thread == nil)
+    }
+
     @Test func aSheetLeavesTheThreadWhereItWas() {
         let places = AppPlaces(tab: .active)
         places.open(thread("a"))

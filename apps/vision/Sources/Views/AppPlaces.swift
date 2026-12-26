@@ -284,7 +284,8 @@ final class AppPlaces {
     func search(_ scope: Scope) {
         if let goesElsewhere { return goesElsewhere(.search(scope)) }
         self.scope = scope
-        threads[.search] = nil
+        // The threads found are in its place, unless they're beside it.
+        if isStacked { threads[.search] = nil }
         tab = .search
         showsList = true
     }
