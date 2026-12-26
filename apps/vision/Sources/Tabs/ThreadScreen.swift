@@ -72,12 +72,18 @@ struct ThreadScreen: View {
         .modifier(KeepsPlace(isWide: true))
     }
 
-    /// Above the box itself, whatever stands on it.
+    /// Above the box itself, over whatever stands on it. On Apple Vision Pro one would
+    /// see that through it.
     @ViewBuilder
     private func suggestions(in height: Double, _ column: ThreadColumn) -> some View {
         let composer = shell.composer
         if composer.suggestions != nil {
-            let below = composer.height - composer.lead + ThreadBox.margin + 8
+            #if os(visionOS)
+                let box = composer.height
+            #else
+                let box = composer.height - composer.lead
+            #endif
+            let below = box + ThreadBox.margin + 8
             SuggestionList(composer: composer)
                 .frame(height: max(0, min(composer.suggestionsHeight, height - below - 8)))
                 .padding(.horizontal, column.inset)
