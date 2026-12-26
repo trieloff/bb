@@ -3,7 +3,7 @@ import Observation
 
 /// What opens beside a thread.
 enum SideItem: Equatable {
-    case details, changes, files, info, terminal
+    case details, changes, files, info
     /// A chat on the side, about an answer if there is one.
     case sideChat(about: Answer?)
     case file(SideFile)
@@ -65,6 +65,7 @@ final class Side {
         shell.togglePanel()
         guard let tab else { return }
         let room = room(for: thread)
+        if tab.content == .terminal { return await room.openRex() }
         if tab.isListed, room.tabs[tab.id] == nil { room.tabs.open(tab) }
         room.open(tab)
         onOpen?()
@@ -177,13 +178,9 @@ final class SideRoom {
     }
 
     func close(_ ids: Set<SideTab.ID>) {
-        let terminals = ids.compactMap { id in
-            if case .terminal(let terminal)? = tabs[id]?.content { terminal } else { nil }
-        }
         tabs.close(ids)
         stops.removeAll { if case .tab(let id) = $0 { ids.contains(id) } else { false } }
         for id in ids { pages?.close(id) }
-        for terminal in terminals { Task { await end(terminal) } }
     }
 
     /// A page's tab went on to be another.
@@ -213,7 +210,6 @@ final class SideRoom {
         case .tab(let id): if let tab = tabs[id] { open(tab) }
         case .file(let file): add(file.tab)
         case .page(let url): add(.page(url))
-        case .terminal: make { try await self.newTerminal() }
         case .sideChat(let answer): make { try await self.newSideChat(about: answer) }
         case .link, .path:
             if place == Place() {
@@ -275,30 +271,24 @@ final class SideRoom {
             path: steps.joined(separator: "/"), lines: lines)
     }
 
-    private func newTerminal() async throws -> SideTab? {
-        struct Input: Encodable {
-            struct Target: Encodable {
-                let kind = "thread"
-                let threadId: String
-                let environmentId: String?
-            }
-            // It gets its size from the page that shows it.
-            let cols = 80
-            let rows = 24
-            let target: Target
-        }
-        struct Answer: Decodable { let id: String }
-        if place == Place() { await readPlace() }
-        let input = Input(
-            target: .init(threadId: thread.threadID, environmentId: place.environmentIDs.first))
-        let data = try await send(
-            .init(method: "POST", path: "terminals", body: try JSONEncoder().encode(input)))
-        return .terminal(try JSONDecoder().decode(Answer.self, from: data).id)
-    }
+    /// Whether the thread can have a session there.
+    var hasRex: Bool { plugins[Rex.plugin] != nil && Rex.isHere }
 
-    private func end(_ terminal: String) async {
-        let body = Data(#"{"mode":"force","reason":"user"}"#.utf8)
-        _ = try? await send(.init(method: "POST", path: "terminals/\(terminal)/close", body: body))
+    /// Goes to the thread's session, which begins with the first time.
+    func openRex() async {
+        struct Input: Encodable { let threadId: String }
+        struct Session: Decodable { let link: URL }
+        await readPlugins()
+        guard hasRex, !isOpening else { return }
+        isOpening = true
+        defer { isOpening = false }
+        do {
+            let input = try JSONEncoder().encode(Input(threadId: thread.threadID))
+            let data = try await send(
+                .init(method: "POST", path: "plugins/\(Rex.plugin)/rpc/open", body: input))
+            let session = try PluginAnswer.result(Session.self, data)
+            if await !Rex.open(session.link) { failure = "Rex didn’t open." }
+        } catch { failure = error.localizedDescription }
     }
 
     private func newSideChat(about answer: Answer?) async throws -> SideTab? {

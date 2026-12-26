@@ -59,11 +59,8 @@ private struct SideStack: View {
         #if os(visionOS)
             // At the end of the bar, but over it: VoiceOver doesn't find what's in there.
             .overlay(alignment: .topTrailing) {
-                HStack(spacing: 4) {
-                    if !room.stops.isEmpty { MaximizeButton(room: room) }
-                    SideMenu(room: room).menuStyle(.button)
-                }
-                .labelStyle(.iconOnly).buttonBorderShape(.circle).frame(height: 60).padding(16)
+                SideButton(room: room).menuStyle(.button).labelStyle(.iconOnly)
+                    .buttonBorderShape(.circle).frame(height: 60).padding(16)
             }
         #endif
         .alert("That didn’t work", isPresented: hasFailed, presenting: failure) { _ in
@@ -109,11 +106,7 @@ struct SideBar: ViewModifier {
                     }
                 }
                 #if os(iOS)
-                    // A sheet is made as high as the window by its upper edge.
-                    if !places.isStacked, !room.stops.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) { MaximizeButton(room: room) }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) { SideMenu(room: room) }
+                    ToolbarItem(placement: .topBarTrailing) { SideButton(room: room) }
                 #endif
             }
     }
@@ -153,6 +146,21 @@ struct SideTitleMenu<Items: View>: ViewModifier {
     }
 }
 
+/// The one at the end of the bar, which has no room for both beside a title.
+private struct SideButton: View {
+    @Environment(AppPlaces.self) private var places
+    let room: SideRoom
+
+    var body: some View {
+        // A sheet is made as high as the window by its upper edge.
+        if !room.stops.isEmpty, !places.isStacked {
+            MaximizeButton(room: room)
+        } else {
+            SideMenu(room: room)
+        }
+    }
+}
+
 /// Gives what shows all of the window, or its side again.
 private struct MaximizeButton: View {
     let room: SideRoom
@@ -175,7 +183,9 @@ private struct SideMenu: View {
 
     var body: some View {
         Menu {
-            Button("Terminal", systemImage: "apple.terminal") { room.open(.terminal) }
+            if room.hasRex {
+                Button("Terminal", systemImage: "apple.terminal") { Task { await room.openRex() } }
+            }
             if room.plugins["side-chat"] != nil {
                 Button("Side chat", systemImage: "bubble.left.and.text.bubble.right") {
                     room.open(.sideChat(about: nil))

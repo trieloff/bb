@@ -55,6 +55,7 @@ import {
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers, pageAt } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
+import { rexSession, withRex } from "./stand-in-rex.mjs";
 import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
 import {
@@ -146,6 +147,7 @@ const pluginAnswers = {
   "inline-vis": previews,
   "push-notifications": notificationAnswers,
   unfurl: linkAnswers,
+  rex: { open: rexSession },
   decisions: { ...decisionAnswers, ...shelfAnswers, searchWork },
 };
 
@@ -380,6 +382,12 @@ function controlOf(request, response) {
       answer(response, decide(JSON.parse(await read(request))));
     };
   }
+  if (request.url === "/stand-in/opened" && request.method === "POST") {
+    return async () => {
+      hear({ opened: await read(request) });
+      answer(response, { ok: true });
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -418,6 +426,10 @@ async function respond(request, response) {
   }
   if (isApp && hasPlugin() && path === "/api/v1/plugins/decisions/settings") {
     answer(response, shelfSettings);
+    return;
+  }
+  if (isApp && path === "/api/v1/plugins/shell-summary") {
+    forward(request, response, withRex);
     return;
   }
   const beside = request.method === "GET" && besideThread(path, searchParams);

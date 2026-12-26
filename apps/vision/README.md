@@ -151,9 +151,11 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   their line numbers, Markdown laid out with its pictures, HTML as a live page with
   its own styles, scripts and pictures, and pictures and PDFs in the system's viewer.
   The three dots open a terminal, a side chat, the thread's files and what plugins
-  have. Beside the dots, a button gives what's open all of the window. The title of a
-  tab leads to the others, closes it, and shows Markdown and HTML the way they're
-  written; hold one in the details to put them in order.
+  have. The terminal is the thread's own session in
+  [Rex](https://www.superlogical.com/rex), if you have that app and bb has its plugin.
+  What's open has a button in the place of the dots that gives it all of the window.
+  The title of a tab leads to the others, closes it, and shows Markdown and HTML the
+  way they're written; hold one in the details to put them in order.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
 - **Model, permissions and memory** are in the menu of the plus button, each with
@@ -589,14 +591,18 @@ page when they don't recognise it. When the web app changes, look here first.
   the card is under `+`, Info.
 - `Sources/Side` is the page's right panel. It keeps the thread's tabs at
   `threads/:id/tabs`, with the names bb's `fixed-panel-tabs-state.ts` gives them. A
-  tab the app can't show itself, such as a terminal or a plugin's, has a web view
-  of its own on the thread's page. That is narrower than 768 points, where bb lays
-  the panel, `[data-testid="secondary-panel-shelf"]`, over all the rest.
-  `Resources/side.js` opens it, hides the tabs above it and has the page begin with
-  the right one, by what the page keeps under `bb.thread.fixedPanelTabsState-…`. Up
-  to four such pages stay for five minutes after they were last seen, and as long as
-  somebody talks with one. If the window's own page opens its panel, the app closes
-  that and shows the same tab in its place.
+  tab the app can't show itself, such as a plugin's, has a web view of its own on the
+  thread's page. That is narrower than 768 points, where bb lays the panel,
+  `[data-testid="secondary-panel-shelf"]`, over all the rest. `Resources/side.js`
+  opens it, hides the tabs above it and has the page begin with the right one, by what
+  the page keeps under `bb.thread.fixedPanelTabsState-…`. Up to four such pages stay
+  for five minutes after they were last seen, and as long as somebody talks with one.
+  If the window's own page opens its panel, the app closes that and shows the same tab
+  in its place.
+- `Sources/Side/Rex.swift` leads to Rex. A plugin with the id `rex` answers
+  `plugins/rex/rpc/open` with a `link` to the thread's session, which it makes in the
+  thread's folder the first time. Without the plugin, or the app on the device, the
+  menu has no terminal. The app leaves out the terminals of bb's other windows.
 - An HTML file runs in the frame that pages in messages have, without cookies or a way
   to the app. `Sources/Conversation/PageFiles.swift` hands it the files beside it at
   `bb-file://`. It can show them all, but its scripts can only read what pages are made

@@ -9,7 +9,8 @@ struct SideTab: Identifiable, Equatable, Sendable {
         case file(SideFile)
         /// A web page, and whether it's in a browser on some desktop.
         case page(title: String?, url: URL?, isElsewhere: Bool)
-        case terminal(String)
+        /// One of bb's own, for which this app has Rex.
+        case terminal
         case panel(plugin: String, title: String)
         /// One that a plugin always has there.
         case fixed(plugin: String)
@@ -47,7 +48,7 @@ struct SideTab: Identifiable, Equatable, Sendable {
                 .page(
                     title: json["title"]?.string, url: json["url"]?.string.flatMap(URL.init(string:)),
                     isElsewhere: json["desktopTarget"] != nil)
-            case "terminal": .terminal(json["terminalId"]?.string ?? "")
+            case "terminal": .terminal
             default: SideFile(tab: json).map(Content.file) ?? .other(kind)
             }
     }
@@ -55,7 +56,7 @@ struct SideTab: Identifiable, Equatable, Sendable {
     /// Whether it's one of its own in the list, which can be closed and moved.
     var isListed: Bool {
         switch content {
-        case .info, .changes: false
+        case .info, .changes, .terminal: false
         case .other(let kind): kind != "new-tab"
         default: true
         }
@@ -111,12 +112,6 @@ struct SideTab: Identifiable, Equatable, Sendable {
     }
     private static let unreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
-
-    static func terminal(_ id: String) -> SideTab? {
-        SideTab([
-            "id": .string(Self.id("terminal", id)), "kind": "terminal", "terminalId": .string(id),
-        ])
-    }
 
     static func page(_ url: URL) -> SideTab? {
         SideTab([

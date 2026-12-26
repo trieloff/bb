@@ -19,6 +19,11 @@ struct SideTabTests {
                 == #"{"depth":3,"id":"x:1:none","kind":"hologram","parts":[true,null],"tilt":0.5}"#)
     }
 
+    @Test func leavesTerminalsToRex() throws {
+        let tab = try tab(#"{"id":"terminal:a:none","kind":"terminal","terminalId":"a"}"#)
+        #expect(tab.content == .terminal && !tab.isListed)
+    }
+
     @Test(arguments: [
         #"{"message":"The lamp is out."}"#,
         #"{"ok":false,"error":{"code":"handler_error","message":"The lamp is out."}}"#,
@@ -34,7 +39,6 @@ struct SideTabTests {
             lines: 3...5)
         #expect(file.tab?.id == "workspace-file-preview:src%2Fa%20b.ts:env_a")
         #expect(SideTab.info?.id == "plugin-fixed:bb--core:info")
-        #expect(SideTab.terminal("term_1")?.id == "terminal:term_1:none")
         let onMachine = SideFile(
             place: .machine(environmentID: "env_a", hostID: nil, threadID: "thr_b"), path: "/tmp/a.md")
         #expect(onMachine.tab?.id == "host-file-preview:%2Ftmp%2Fa.md:thread%3Athr_b%3Aenvironment%3Aenv_a")

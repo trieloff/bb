@@ -243,7 +243,7 @@ final class SidePage: NSObject {
         case "tab":
             if let id = report.id { onTab?(id) }
         case "keyboard":
-            // For what a script focuses, as the terminal does on a tap, WebKit
+            // For what a script focuses, as an editor does on a tap, WebKit
             // doesn't take it by itself.
             guard webView.becomeFirstResponder() else { return }
             webView.evaluateJavaScript("window.__bbVisionSide.refocus()")

@@ -99,6 +99,7 @@
                 defaults.set(try JSONEncoder().encode([profile]), forKey: "servers")
             }
             PageCamera.standIn = order.server
+            Rex.standIn = order.server
             defaults.set(order.links, forKey: "openLinks")
             defaults.set(order.fold, forKey: "pretendFold")
 

@@ -99,7 +99,10 @@ extension SmokeTests {
         expect(size, "It can't be made bigger", within: 5)
         size.tap()
         XCTAssertTrue(until { side.frame.width > width * 2.4 }, "It has \(side.frame.width) pt")
-        XCTAssertFalse(messageBox.isHittable, "The thread is over it")
+        #if os(iOS)
+            // XCTest finds it on Apple Vision Pro, where it's as clear as glass.
+            XCTAssertFalse(messageBox.isHittable, "The thread is over it")
+        #endif
         side.rest()
         size.tap()
         XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "It stays that big")
@@ -111,6 +114,19 @@ extension SmokeTests {
         goBack()
         expect(details, "The details don't come back", within: 5)
         XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "The details are that big")
+    }
+
+    func testOpensItsSessionInRex() throws {
+        layDown()
+        try begin(in: .toggle)
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        expect(opener, "There's nothing to open", within: 5)
+        opener.tap()
+        chooseMenuItem("Terminal")
+        let link = #""opened":"rex://session/session:\#(DemoThread.toggle.id)""#
+        XCTAssertTrue(until { (try? heard().contains(link)) == true }, "Rex doesn't open")
+        XCTAssertTrue(details.exists, "Something else opens too")
     }
 
     func testOpensAndClosesTabs() throws {

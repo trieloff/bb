@@ -65,6 +65,8 @@
                         \.barInsets,
                         BarInsets(
                             leading: showsList ? room.side : 0, trailing: showsDetails ? room.side : 0))
+                        // It would show around the edges.
+                        .opacity(isMaximized ? 0 : 1)
                         .accessibilityHidden(isMaximized)
                     if !room.isBeside, showsList || showsDetails { veil }
                     FloatingCard(edge: .leading, isShown: showsList, isCovered: isMaximized) { lists }
@@ -74,6 +76,7 @@
                             ? proxy.size.width - 2 * FloatingRoom.margin : FloatingRoom.sidebar
                     ) { details }
                 }
+                .background { Ground() }
                 .animation(.snappy, value: showsList)
                 .animation(.snappy, value: showsDetails)
                 .environment(\.floatingRoom, room)
