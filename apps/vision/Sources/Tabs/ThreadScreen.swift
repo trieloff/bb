@@ -11,14 +11,14 @@ struct ThreadScreen: View {
     /// Whether it's the one in view, which has the page.
     let isOnShow: Bool
 
+    /// How much of the end the box takes, with what's below it.
+    @State private var boxRoom = 0.0
+
     var body: some View {
+        let conversation = shell.conversation.of(thread)
         ZStack {
-            if let conversation = shell.conversation.of(thread) {
-                if isOnShow { page(shows: needsPage).zIndex(needsPage ? 1 : -1) }
-                messages(conversation)
-            } else if isOnShow {
-                pagesMessages
-            }
+            if isOnShow { page(isAlone: conversation == nil).zIndex(needsPage ? 1 : -1) }
+            front(conversation)
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
         .background { ShellBackdrop(shell: shell) }
@@ -31,9 +31,13 @@ struct ThreadScreen: View {
 
     private var needsPage: Bool { !shell.covers.isEmpty }
 
+    /// Alone it has the messages, beside the sidebars and above the box.
     @ViewBuilder
-    private func page(shows: Bool) -> some View {
+    private func page(isAlone: Bool) -> some View {
+        let shows = needsPage || isAlone && shell.phase == .ready
         let view = ShellWebView(shell: shell)
+            .padding(.bottom, isAlone && !needsPage ? boxRoom : 0)
+            .padding(.horizontal, isAlone ? floatingRoom?.side ?? 0 : 0)
             .opacity(shows ? 1 : 0)
             .accessibilityHidden(!shows)
             .modifier(PageServices(shell: shell))
@@ -45,48 +49,45 @@ struct ThreadScreen: View {
         #endif
     }
 
-    /// The box is the app's all the same, and makes way for what lies over them.
-    private var pagesMessages: some View {
-        GeometryReader { proxy in
-            ZStack {
-                page(shows: shell.phase == .ready)
-                ShellStatus(shell: shell)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .safeAreaBar(edge: .bottom, spacing: 0) {
-                if !needsPage { box(in: ThreadColumn(in: proxy.size.width)) }
-            }
-            .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
-            .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
-        }
-        .modifier(KeepsPlace())
-    }
-
     // MARK: - The app's own
 
-    private func box(in column: ThreadColumn) -> some View {
-        MessageBox(shell: shell, place: .thread(thread))
-            .padding(.horizontal, column.inset)
-            .padding(.vertical, 8)
-    }
-
-    private func messages(_ conversation: Conversation) -> some View {
+    /// The box stays as it is if it turns out that only the page has the messages.
+    private func front(_ conversation: Conversation?) -> some View {
         GeometryReader { proxy in
             let column = ThreadColumn(in: proxy.size.width, beside: floatingRoom)
-            ThreadMessages(shell: shell, conversation: conversation)
-                .safeAreaBar(edge: .bottom, spacing: 0) { box(in: column) }
-                .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
-                .environment(\.threadColumn, column)
-                .overlay {
-                    if conversation.phase == .loading, isOnShow, shell.phase.isStuck {
-                        ShellStatus(shell: shell).background { ShellBackdrop(shell: shell) }
-                    }
+            ZStack {
+                if let conversation {
+                    ThreadMessages(shell: shell, conversation: conversation)
+                } else {
+                    Color.clear.allowsHitTesting(false)
+                        .onGeometryChange(for: Double.self) { $0.safeAreaInsets.bottom } action: {
+                            boxRoom = $0
+                        }
                 }
-                .onChange(of: proxy.size.height, initial: true) { _, height in
-                    if isOnShow { shell.room = height }
-                }
+            }
+            .safeAreaBar(edge: .bottom, spacing: 0) {
+                MessageBox(shell: shell, place: .thread(thread))
+                    .padding(.horizontal, column.inset)
+                    .padding(.vertical, 8)
+            }
+            .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
+            .environment(\.threadColumn, column)
+            .overlay { if isOnShow { status(conversation) } }
+            .onChange(of: proxy.size.height, initial: true) { _, height in
+                if isOnShow { shell.room = height }
+            }
         }
         .modifier(KeepsPlace(isWide: true))
+    }
+
+    /// Why there are no messages.
+    @ViewBuilder
+    private func status(_ conversation: Conversation?) -> some View {
+        if conversation == nil {
+            ShellStatus(shell: shell)
+        } else if conversation?.phase == .loading, shell.phase.isStuck {
+            ShellStatus(shell: shell).background { ShellBackdrop(shell: shell) }
+        }
     }
 }
 

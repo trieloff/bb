@@ -23,7 +23,7 @@ private final class PromptStub: URLProtocol, @unchecked Sendable {
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
-                url: url, statusCode: answer == nil ? 503 : 200, httpVersion: nil,
+                url: url, statusCode: answer == nil ? 500 : 200, httpVersion: nil,
                 headerFields: ["content-type": "application/json"])!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data((answer ?? #"{"message":"The host is offline"}"#).utf8))
         client?.urlProtocolDidFinishLoading(self)
