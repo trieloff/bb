@@ -851,6 +851,7 @@ export {
   mergeUnsent,
   sendBody,
 } from "./prompt.js";
+export { describePictures } from "./pictures.js";
 export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
 export { describeStep } from "./step.js";
@@ -859,5 +860,4 @@ export {
   suggestCommands,
   suggestMentions,
 } from "./suggestions.js";
-export { describeThreadWork } from "./work.js";
 export type { Timeline };

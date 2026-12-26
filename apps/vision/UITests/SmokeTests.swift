@@ -56,6 +56,14 @@ final class SmokeTests: XCTestCase {
         until { ((try? thread(title).snapshot())?.value as? String)?.contains(words) == true }
     }
 
+    /// Whether it stops to. A list beside the thread asks for news every few seconds.
+    func stopsSaying(_ words: String, _ title: String) -> Bool {
+        until(within: 15) {
+            guard let value = (try? thread(title).snapshot())?.value as? String else { return false }
+            return !value.contains(words)
+        }
+    }
+
     /// The app's own view of a thread's messages.
     var conversation: XCUIElement { app.scrollViews["conversation"].firstMatch }
 

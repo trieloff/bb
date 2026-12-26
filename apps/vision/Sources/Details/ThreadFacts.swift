@@ -114,15 +114,19 @@ final class ThreadFacts {
     }
 
     private static func changes(_ environmentIDs: [String], _ session: ServerSession) async -> Changes? {
-        guard !environmentIDs.isEmpty,
-            let data = try? await ThreadBoard.send(
-                rpc("bb--git", "status", ["keys": environmentIDs]), session)
-        else { return nil }
-        return try? changes(data)
+        try? Changes(await folders(environmentIDs, session).values)
     }
 
-    /// Over all the thread's folders; nil if none of them has any to tell of.
-    nonisolated static func changes(_ data: Data) throws -> Changes? {
+    /// The changes in some folders, without those that have none to tell of.
+    static func folders(_ environmentIDs: [String], _ session: ServerSession) async throws
+        -> [String: Changes]
+    {
+        guard !environmentIDs.isEmpty else { return [:] }
+        return try changes(
+            await ThreadBoard.send(rpc("bb--git", "status", ["keys": environmentIDs]), session))
+    }
+
+    nonisolated static func changes(_ data: Data) throws -> [String: Changes] {
         struct Row: Decodable {
             struct Workspace: Decodable {
                 struct Totals: Decodable { let insertions, deletions, fileCount: Int }
@@ -130,13 +134,13 @@ final class ThreadFacts {
             }
             let workspace: Workspace?
         }
-        let rows = try PluginAnswer.result([String: Row].self, data).values.compactMap(\.workspace)
-        guard !rows.isEmpty else { return nil }
-        return rows.reduce(into: Changes()) { sum, row in
-            sum.files += row.allChanges.fileCount
-            sum.insertions += row.allChanges.insertions
-            sum.deletions += row.allChanges.deletions
-        }
+        return try PluginAnswer.result([String: Row].self, data)
+            .compactMapValues { row in
+                (row.workspace?.allChanges).map {
+                    Changes(
+                        files: $0.fileCount, insertions: $0.insertions, deletions: $0.deletions)
+                }
+            }
     }
 
     private struct Own: Decodable { let own: Loudness }
@@ -196,5 +200,16 @@ final class ThreadFacts {
             failure = error.localizedDescription
             return false
         }
+    }
+}
+
+extension ThreadFacts.Changes {
+    /// Those of all a thread's folders; nil if there are none to tell of.
+    init?(_ folders: some Collection<Self>) {
+        guard !folders.isEmpty else { return nil }
+        self.init(
+            files: folders.reduce(0) { $0 + $1.files },
+            insertions: folders.reduce(0) { $0 + $1.insertions },
+            deletions: folders.reduce(0) { $0 + $1.deletions })
     }
 }

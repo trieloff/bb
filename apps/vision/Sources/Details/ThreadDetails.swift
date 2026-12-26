@@ -29,7 +29,7 @@ struct ThreadDetails: View {
     var body: some View {
         let thread = thread
         VStack(alignment: .leading, spacing: 20) {
-            DetailsSummary(figures: figures(of: thread), onChoose: onChoose).padding(.vertical, -8)
+            DetailsSummary(figures: figures, onChoose: onChoose).padding(.vertical, -4)
             if let thread {
                 line(of: thread)
                 waiting
@@ -51,6 +51,7 @@ struct ThreadDetails: View {
         .task(id: Need(threadID: shell.thread?.threadID, environmentIDs: environmentIDs)) {
             guard let id = shell.thread?.threadID else { return }
             await facts.load(id, environmentIDs, model.session(for: shell.profile))
+            if let thread, let changes = facts.changes { board.news.learn(changes, of: thread) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("thread-details")
@@ -63,14 +64,15 @@ struct ThreadDetails: View {
 
     private var environmentIDs: [String] { thread?.environmentIDs ?? [] }
 
-    private func figures(of thread: ThreadSummary?) -> [DetailsSummary.Figure] {
-        [
-            thread == nil ? nil : .decisions(shell.waiting),
-            thread.flatMap { .pulls(board.familyPulls(of: $0).map(\.pull)) },
-            thread.flatMap { .threads(board.descendants(of: $0.id).map(\.state)) },
-            facts.changes.flatMap { .changes($0) },
-            shell.conversation.current?.context.map { .memory($0) },
-        ].compactMap { $0 }
+    private var figures: [ThreadFigure] {
+        let conversation = shell.conversation.current
+        guard let thread else {
+            return [facts.changes.flatMap { .changes($0) }, conversation?.context.map { .memory($0) }]
+                .compactMap(\.self)
+        }
+        return board.figures(
+            of: thread, queue: conversation?.pending.queue?.count, changes: facts.changes,
+            memory: conversation?.context)
     }
 
     // MARK: - Its place among the others

@@ -13,7 +13,7 @@ extension SmokeTests {
         XCTAssertTrue(
             says("Done. It was the old cookie name", "Fix the login redirect"),
             "The row doesn't say what the answer is")
-        XCTAssertTrue(says("Pull request 118, open, Ready", "Fix the login redirect"))
+        XCTAssertTrue(says("1 open pull request", "Fix the login redirect"))
         let working = thread("Search index, second pass")
         XCTAssertTrue(
             !working.exists || working.frame.minY > news.frame.maxY, "What works is above the news")
@@ -45,42 +45,40 @@ extension SmokeTests {
             thread(titles[0]).rest()
             let hasMoved = until(within: 2.5) { titles.map { thread($0).place?.minY } != places }
             XCTAssertFalse(hasMoved, "The rows moved when \(title) was read")
-            XCTAssertFalse(says("Unread", title), "\(title) is still unread")
+            XCTAssertTrue(stopsSaying("Unread", title), "\(title) is still unread")
             _ = try ask("slow/0", Data())
         }
     }
 
-    /// What goes on around a thread is dealt with in its row.
-    func testDealsWithWhatGoesOnAroundAThread() throws {
-        try begin(at: "Active", undoTime: 1, inACrowd: true)
-        let row = threads.cells.containing(.staticText, identifier: "Release 3.2").firstMatch
-        expect(row, "The thread isn't pinned")
-        let parts = row.segmentedControls["parts"].firstMatch
-        expect(parts, "The row has no parts")
-        XCTAssertFalse(app.staticTexts["Try the installer"].exists, "One is open before anyone asks")
+    /// What goes on in a thread is a number in its row, and the same large in its details.
+    func testCountsWhatGoesOnInAThread() throws {
+        try begin(at: "Active", inACrowd: true)
+        _ = listed("Release 3.2")
+        let numbers = ["1 open decision", "1 working thread", "1 queued message", "1 job"]
+        for number in numbers {
+            XCTAssertTrue(says(number, "Release 3.2"), "The row doesn't say \(number)")
+        }
+        thread("Release 3.2").tap()
+        expectThread("Release 3.2", "It doesn't open")
+        openDetails()
+        let sum = app.descendants(matching: .any)["details-summary"].firstMatch
+        expect(sum, "The details have no numbers")
+        for number in numbers {
+            expect(
+                sum.descendants(matching: .any)[number].firstMatch, "The details don't say \(number)",
+                within: 5)
+        }
+    }
 
-        parts.buttons["1 decision"].tap()
-        expect(row.buttons["Done"].firstMatch, "The decision doesn't show", within: 5)
-        parts.buttons["1 decision"].tap()
-        XCTAssertTrue(row.buttons["Done"].firstMatch.goes(), "A second tap doesn't close it")
-
-        parts.buttons["1 job"].tap()
-        let stop = row.buttons["Stop Serve the preview"].firstMatch
-        expect(stop, "The job can't be stopped", within: 5)
-        stop.tap()
-        XCTAssertTrue(parts.buttons["1 job"].goes(within: 15), "The job goes on")
-
-        parts.buttons["1 queued message"].tap()
-        let send = row.buttons["Send now"].firstMatch
-        expect(send, "The message can't be sent now", within: 5)
-        send.tap()
-        XCTAssertTrue(parts.buttons["1 queued message"].goes(within: 15), "The message still waits")
-
-        parts.buttons["2 subthreads"].tap()
-        let member = row.buttons["Sign the packages"].firstMatch
-        expect(member, "Its threads don't show", within: 5)
-        member.tap()
-        expectThread("Sign the packages", "It doesn't open")
+    /// Whatever there's to say of a thread, its row is as tall as the others.
+    func testGivesEachRowTheSameRoom() throws {
+        try begin(at: "Active", inACrowd: true)
+        _ = listed("Weekly numbers")
+        let rows = ["Weekly numbers", "Release 3.2", "Ideas for the shop", "Fix the login redirect"]
+        XCTAssertTrue(says("Orders are up", "Weekly numbers"))
+        let heights = rows.map { ((thread($0).place?.height ?? 0) * 2).rounded() / 2 }
+        XCTAssertGreaterThan(heights[0], 0)
+        XCTAssertEqual(Set(heights).count, 1, "The rows differ: \(heights)")
     }
 
     func testReadsAllAndTakesItBack() throws {

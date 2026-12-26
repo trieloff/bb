@@ -30,11 +30,6 @@ extension Conversation {
     }
 
     private func content(_ source: String) async throws -> Data {
-        if source.hasPrefix("data:"), let comma = source.firstIndex(of: ","),
-            let data = Data(base64Encoded: String(source[source.index(after: comma)...]))
-        {
-            return data
-        }
         if let address = URL(string: source), ["http", "https"].contains(address.scheme?.lowercased()) {
             // Someone else's server gets nothing of the session's.
             var request = URLRequest(url: address)
@@ -45,16 +40,33 @@ extension Conversation {
             }
             return data
         }
-        return try await ThreadBoard.send(request(for: source), session)
+        return try await ThreadBoard.content(
+            of: source, threadID: threadID, projectID: projectID, session)
     }
 
     /// Begins the address of something the server has by that path.
     nonisolated static let onServer = "bb-api:"
+}
+
+extension ThreadBoard {
+    /// A file a message has, or the server for one of its threads.
+    static func content(
+        of source: String, threadID: String, projectID: String?, _ session: ServerSession
+    ) async throws -> Data {
+        if source.hasPrefix("data:"), let comma = source.firstIndex(of: ","),
+            let data = Data(base64Encoded: String(source[source.index(after: comma)...]))
+        {
+            return data
+        }
+        return try await send(request(for: source, threadID, projectID), session)
+    }
 
     /// What was attached is kept with the project, by a path of its own.
-    private func request(for path: String) -> ThreadBoard.Request {
-        if path.hasPrefix(Self.onServer) {
-            return .init(method: "GET", path: String(path.dropFirst(Self.onServer.count)))
+    private static func request(
+        for path: String, _ threadID: String, _ projectID: String?
+    ) -> Request {
+        if path.hasPrefix(Conversation.onServer) {
+            return .init(method: "GET", path: String(path.dropFirst(Conversation.onServer.count)))
         }
         if !path.hasPrefix("/"), let projectID {
             return .init(

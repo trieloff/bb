@@ -565,7 +565,9 @@ async function respond(request, response) {
     return;
   }
   const step =
-    isCrowded && thread?.[2] === "timeline" ? stepInCrowd(thread[1]) : null;
+    isCrowded && thread?.[2] === "timeline"
+      ? stepInCrowd(thread[1], Number(searchParams.get("segmentLimit")))
+      : null;
   if (step) {
     answer(response, step);
     return;

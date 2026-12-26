@@ -1,0 +1,83 @@
+import { describe, expect, it } from "vitest";
+import { describePictures } from "../src/pictures.js";
+
+const base = {
+  threadId: "thr_demo",
+  turnId: null,
+  sourceSeqStart: 1,
+  sourceSeqEnd: 1,
+  startedAt: 1000,
+  createdAt: 1000,
+};
+
+function picture(id: string, path: string | null) {
+  return { ...base, id, kind: "work", workKind: "image-view", path };
+}
+
+function message(
+  role: "user" | "assistant",
+  text: string,
+  imageUrls: string[] = [],
+  localImagePaths: string[] = [],
+) {
+  return {
+    ...base,
+    id: text,
+    kind: "conversation",
+    role,
+    text,
+    attachments: {
+      imageUrls,
+      localImagePaths,
+      localFilePaths: [],
+      localFileDetails: [],
+    },
+  };
+}
+
+function pictures(...rows: object[]): unknown {
+  return JSON.parse(describePictures(JSON.stringify({ rows })));
+}
+
+describe("describePictures", () => {
+  it("has the latest first, each once", () => {
+    expect(
+      pictures(
+        picture("a", "/shop/one.png"),
+        message("user", "Like this", ["data:image/png;base64,AA"], ["two.png"]),
+        picture("b", "/shop/three.png"),
+        picture("c", "/shop/one.png"),
+      ),
+    ).toEqual([
+      "/shop/one.png",
+      "/shop/three.png",
+      "two.png",
+      "data:image/png;base64,AA",
+    ]);
+  });
+
+  it("finds those inside of a turn and in an answer's text", () => {
+    expect(
+      pictures(
+        {
+          ...base,
+          id: "turn",
+          kind: "turn",
+          children: [picture("a", "/shop/one.png"), picture("b", null)],
+        },
+        message("assistant", 'Done: ![The page](/shop/two.png "Two").'),
+      ),
+    ).toEqual(["/shop/two.png", "/shop/one.png"]);
+  });
+
+  it("leaves those of other servers alone", () => {
+    expect(
+      pictures(
+        message("assistant", "![A](https://example.com/a.png)", [
+          "https://example.com/b.png",
+        ]),
+        message("user", "Write ![A](/not/shown.png)"),
+      ),
+    ).toEqual([]);
+  });
+});

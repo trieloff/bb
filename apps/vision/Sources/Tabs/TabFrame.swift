@@ -67,7 +67,7 @@ struct TabFrame<Items: View, Front: View>: View {
     private var columns: some View {
         NavigationSplitView(columnVisibility: visibility) {
             #if os(visionOS)
-                list.navigationSplitViewColumnWidth(min: 320, ideal: 360, max: 460)
+                list.navigationSplitViewColumnWidth(min: 390, ideal: 400, max: 480)
                     .onGeometryChange(for: Double.self) { $0.size.width } action: { listWidth = $0 }
             #else
                 list.toolbar(removing: isDesk ? .sidebarToggle : nil)

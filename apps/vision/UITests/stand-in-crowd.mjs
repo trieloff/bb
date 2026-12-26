@@ -281,6 +281,24 @@ const entry = (name, kind, minutes, text, waiting = 0, thread = null) => {
   };
 };
 
+const changed = {
+  "Fix the login redirect": [48, 12],
+  "New cart page": [1240, 86],
+  "Release 3.2": [18, 4],
+  "Search index, second pass": [310, 95],
+};
+const pictures = {
+  "New cart page": "phone-light",
+  "Release 3.2": "home-dark",
+  "Show pictures while they load": "home-light",
+};
+const byThread = (of) =>
+  Object.fromEntries(
+    Object.entries(of).map(([title, value]) => [threadID(title), value]),
+  );
+const changesInCrowd = byThread(changed);
+const picturesInCrowd = byThread(pictures);
+
 const pullsOf = Object.fromEntries(
   news.flatMap(([name, title, , , pull]) =>
     pull ? [[title ? threadID(title) : coordinatorOf(name).id, pull]] : [],
@@ -288,6 +306,19 @@ const pullsOf = Object.fromEntries(
 );
 
 export const crowdAnswers = {
+  "bb--git": {
+    status: ({ keys }) =>
+      Object.fromEntries(
+        keys.map((key) => {
+          const [insertions, deletions] = changesInCrowd[
+            key.replace("env_", "")
+          ] ?? [0, 0];
+          const fileCount = Math.ceil(insertions / 40);
+          const allChanges = { insertions, deletions, fileCount };
+          return [key, { outcome: "available", workspace: { allChanges } }];
+        }),
+      ),
+  },
   "bb--github-pr-status": {
     pullRequests: ({ keys }) =>
       Object.fromEntries(
@@ -383,29 +414,40 @@ const doneInCrowd = (id) =>
       (title ? threadID(title) : coordinatorOf(name).id) === id,
   )?.[3];
 
-export function stepInCrowd(id) {
-  const step = doneInCrowd(id) ?? (hasRows(id) ? {} : null);
+const row = (id, rest) => ({
+  id: rest.callId,
+  threadId: id,
+  turnId: null,
+  sourceSeqStart: 1,
+  sourceSeqEnd: 1,
+  startedAt: Date.now(),
+  createdAt: Date.now(),
+  kind: "work",
+  completedAt: null,
+  approvalStatus: null,
+  activityIntents: [],
+  ...rest,
+});
+
+export function stepInCrowd(id, segments) {
+  const picture = segments > 1 ? picturesInCrowd[id] : undefined;
+  const step = doneInCrowd(id) ?? (hasRows(id) || picture ? {} : null);
   if (!step) return null;
-  const command = {
-    id: "step",
-    threadId: id,
-    turnId: null,
-    sourceSeqStart: 1,
-    sourceSeqEnd: 1,
-    startedAt: Date.now(),
-    createdAt: Date.now(),
-    kind: "work",
+  const view = row(id, {
+    workKind: "image-view",
+    status: "completed",
+    callId: "call-view",
+    path: `/demo/pictures/${picture}.png`,
+  });
+  const command = row(id, {
     workKind: "command",
     status: "pending",
     callId: "call-step",
     command: "make",
     description: step.command,
-    completedAt: null,
-    approvalStatus: null,
-    activityIntents: [],
-  };
+  });
   return {
-    rows: step.command ? [command] : [],
+    rows: [...(picture ? [view] : []), ...(step.command ? [command] : [])],
     activeThinking: null,
     pendingTodos: step.todo
       ? {

@@ -16,8 +16,6 @@ private struct ActiveList: View {
     /// Unread threads the person opened. As in Mail, they stay where they were until the
     /// person leaves the list, for it to be the same when they come back from one.
     @State private var opened: Set<String> = []
-    /// What each row has open below it.
-    @State private var parts: [String: ActivePart] = [:]
 
     var body: some View {
         let board = model.board
@@ -33,7 +31,14 @@ private struct ActiveList: View {
             }
             section("Busy", lists.working, lists.places)
         }
-        .listStyle(.insetGrouped)
+        #if os(visionOS)
+            // On glass, the headings of a plain list have grounds of their own.
+            .listStyle(.insetGrouped)
+        #else
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .background(Shade.ground)
+        #endif
         .overlay {
             if families.isEmpty {
                 ListStatus {
@@ -67,7 +72,7 @@ private struct ActiveList: View {
     ) -> some View {
         if !families.isEmpty {
             Section {
-                ActiveRows(families: families, places: places, opened: opened, parts: $parts)
+                ActiveRows(families: families, places: places, opened: opened)
             } header: {
                 ListHeading(title: title, count: count ?? families.count, trailing: trailing)
             }

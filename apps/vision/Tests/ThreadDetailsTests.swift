@@ -36,7 +36,8 @@ struct ThreadDetailsTests {
     @Test func addsUpTheChangesOfAllFolders() throws {
         let row = #"{"outcome":"available","workspace":{"allChanges":{"insertions":3,"deletions":1,"fileCount":2}}}"#
         func changes(_ rows: String) throws -> ThreadFacts.Changes? {
-            try ThreadFacts.changes(Data(#"{"ok":true,"result":{\#(rows)}}"#.utf8))
+            try ThreadFacts.Changes(
+                ThreadFacts.changes(Data(#"{"ok":true,"result":{\#(rows)}}"#.utf8)).values)
         }
         #expect(
             try changes(#""a":\#(row),"b":\#(row),"c":{"outcome":"failed","message":"No"}"#)
@@ -48,7 +49,7 @@ struct ThreadDetailsTests {
         let merged = try pull("merged", "merged", "passing")
         let ready = try pull("open", "ready_to_merge", "passing")
         let broken = try pull("open", "checks_failed", "failing", failed: 2)
-        func figure(_ pulls: PullRequest...) -> DetailsSummary.Figure? { .pulls(pulls) }
+        func figure(_ pulls: PullRequest...) -> ThreadFigure? { .pulls(pulls) }
         #expect(figure() == nil)
         #expect(figure(ready, merged)?.spoken == "1 open pull request")
         #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests")
@@ -57,13 +58,18 @@ struct ThreadDetailsTests {
     }
 
     @Test func sumsUpThreadsAndChanges() {
-        #expect(DetailsSummary.Figure.threads([]) == nil)
-        #expect(DetailsSummary.Figure.threads([.running, .idle, .running])?.spoken == "2 working threads")
-        #expect(DetailsSummary.Figure.threads([.unread, .idle])?.spoken == "2 threads")
-        #expect(DetailsSummary.Figure.changes(.init()) == nil)
+        #expect(ThreadFigure.threads([]) == nil)
+        #expect(ThreadFigure.threads([.running, .idle, .running])?.spoken == "2 working threads")
+        #expect(ThreadFigure.threads([.running, .needsYou])?.spoken == "1 waiting thread")
+        #expect(ThreadFigure.threads([.unread, .idle])?.spoken == "2 threads")
+        #expect(ThreadFigure.jobs(0) == nil && ThreadFigure.queue(1)?.spoken == "1 queued message")
+        #expect(ThreadFigure.changes(.init()) == nil)
         #expect(
-            DetailsSummary.Figure.changes(.init(files: 1, insertions: 6, deletions: 2))?.pieces.map(\.text)
+            ThreadFigure.changes(.init(files: 1, insertions: 6, deletions: 2))?.pieces.map(\.text)
                 == ["+6", "−2"])
+        let many = ThreadFigure.changes(.init(files: 9, insertions: 12_400, deletions: 0))
+        #expect(many?.spoken == "12400 lines added, 0 removed")
+        #expect((many?.pieces.first?.text.count ?? 9) <= 5)
     }
 }
 

@@ -157,10 +157,10 @@ actor TimelineEngine {
         return step.isString ? step.toString() : nil
     }
 
-    /// What goes on for a thread besides its answers, from the same.
-    func work(_ json: String) throws -> [ActiveWork] {
-        let work = try call("describeThreadWork", json, on: code).toString() ?? ""
-        return try JSONDecoder().decode([ActiveWork].self, from: Data(work.utf8))
+    /// Where the last pictures of a thread are, the latest first, from the same.
+    func pictures(_ json: String) throws -> [String] {
+        let pictures = try call("describePictures", json, on: code).toString() ?? ""
+        return try JSONDecoder().decode([String].self, from: Data(pictures.utf8))
     }
 
     /// The messages still to be sent, from the server's list.

@@ -1,0 +1,156 @@
+import SwiftUI
+
+/// What the details have, in the order they have it.
+enum DetailsPart: Hashable, Sendable { case decisions, pulls, threads, changes, memory }
+
+/// A number that tells how a thread stands: the same in its row and, large, above its
+/// details.
+struct ThreadFigure: Identifiable, Equatable {
+    /// The first matter most where there isn't room for all.
+    enum Kind: String { case decisions, pulls, threads, queue, jobs, due, changes, memory }
+
+    struct Piece: Equatable {
+        let text: String
+        var shade: Shade?
+    }
+
+    let kind: Kind
+    var symbol: String?
+    var shade = Shade.softWords
+    let pieces: [Piece]
+    /// What it's a number of.
+    let caption: String
+    let spoken: String
+
+    /// Not the part, for which the details would lead to the figure itself.
+    var id: String { kind.rawValue }
+
+    /// Where the details say more.
+    var part: DetailsPart? {
+        switch kind {
+        case .decisions: .decisions
+        case .pulls: .pulls
+        case .threads: .threads
+        case .changes: .changes
+        case .memory: .memory
+        case .queue, .jobs, .due: nil
+        }
+    }
+}
+
+extension ThreadBoard {
+    /// What waits in a thread and in those that belong to it, the most urgent first.
+    func waiting(in threadID: String) -> [Attention.Entry] {
+        (desk.attention?.entries ?? []).filter { $0.belongs(to: threadID) }
+            .sorted(by: Attention.Entry.comesBefore)
+    }
+
+    /// What there is to count in a thread. Who shows the thread itself knows some of
+    /// it sooner.
+    func figures(
+        of thread: ThreadSummary, queue: Int? = nil, changes: ThreadFacts.Changes? = nil,
+        memory: ContextUsage? = nil
+    ) -> [ThreadFigure] {
+        [
+            .decisions(waiting(in: thread.id)),
+            .pulls(familyPulls(of: thread).map(\.pull)),
+            .threads(descendants(of: thread.id).map(\.state)),
+            .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
+            .jobs(thread.jobCount + thread.agentCount),
+            news.appointments[thread.id]?.first.map { .due($0.date, from: time) },
+            (changes ?? news.changes[thread.id]).flatMap { .changes($0) },
+            memory.map { .memory($0) },
+        ].compactMap(\.self)
+    }
+}
+
+extension ThreadFigure {
+    static func decisions(_ entries: [Attention.Entry]) -> Self? {
+        guard let first = entries.first else { return nil }
+        return .init(
+            kind: .decisions, symbol: first.kind.symbol, shade: first.kind.shade,
+            count: entries.count, "open decision", "Decision")
+    }
+
+    /// Those that are open, or if there are none, what became of the others.
+    static func pulls(_ pulls: [PullRequest]) -> Self? {
+        let open = pulls.filter { !$0.isDone }
+        let shown = open.isEmpty ? pulls : open
+        guard let first = shown.first else { return nil }
+        let isBroken = open.contains { $0.state == .open && $0.status?.tone == .problem }
+        return .init(
+            kind: .pulls, symbol: first.symbol, shade: isBroken ? .alarming : first.shade,
+            count: shown.count, (open.isEmpty ? "" : "open ") + "pull request",
+            open.isEmpty ? "PR" : "Open PR")
+    }
+
+    /// Those that need the person, or else those at work, or else all.
+    static func threads(_ states: [ThreadSummary.State]) -> Self? {
+        guard !states.isEmpty else { return nil }
+        let asking = states.count { $0 == .needsYou }
+        if asking > 0 {
+            return .init(
+                kind: .threads, symbol: Attention.Entry.Kind.question.symbol, shade: .asking,
+                count: asking, "waiting thread", "Waiting", several: "Waiting")
+        }
+        let working = states.count { $0 == .running }
+        if working > 0 {
+            return .init(
+                kind: .threads, symbol: "circle.dotted", shade: .going, count: working,
+                "working thread", "Working", several: "Working")
+        }
+        return .init(
+            kind: .threads, symbol: "arrow.triangle.branch", shade: .softWords,
+            count: states.count, "thread", "Thread")
+    }
+
+    static func queue(_ count: Int) -> Self? {
+        guard count > 0 else { return nil }
+        return .init(
+            kind: .queue, symbol: "text.append", shade: .softWords, count: count,
+            "queued message", "Queued", several: "Queued")
+    }
+
+    static func jobs(_ count: Int) -> Self? {
+        guard count > 0 else { return nil }
+        return .init(
+            kind: .jobs, symbol: "gearshape.2", shade: .softWords, count: count, "job", "Job")
+    }
+
+    static func due(_ date: Date, from now: Date) -> Self {
+        let text = date.appointment(from: now)
+        return .init(
+            kind: .due, symbol: "clock", pieces: [.init(text: text)], caption: "Next run",
+            spoken: text)
+    }
+
+    static func changes(_ changes: ThreadFacts.Changes) -> Self? {
+        guard changes.files > 0 else { return nil }
+        let short = IntegerFormatStyle<Int>().notation(.compactName)
+        return .init(
+            kind: .changes,
+            pieces: [
+                .init(text: "+\(changes.insertions.formatted(short))", shade: .pullOpen),
+                .init(text: "−\(changes.deletions.formatted(short))", shade: .alarming),
+            ],
+            caption: "Changes",
+            spoken: "\(changes.insertions) lines added, \(changes.deletions) removed")
+    }
+
+    static func memory(_ usage: ContextUsage) -> Self {
+        let share = usage.share.formatted(.percent.precision(.fractionLength(0)))
+        return .init(
+            kind: .memory, symbol: "gauge.with.dots.needle.50percent",
+            pieces: [.init(text: share)], caption: "Memory", spoken: "Memory \(share) full")
+    }
+
+    private init(
+        kind: Kind, symbol: String, shade: Shade, count: Int, _ name: String, _ caption: String,
+        several: String? = nil
+    ) {
+        self.init(
+            kind: kind, symbol: symbol, shade: shade, pieces: [.init(text: count.formatted())],
+            caption: count == 1 ? caption : several ?? caption + "s",
+            spoken: "\(count) \(name)\(count == 1 ? "" : "s")")
+    }
+}

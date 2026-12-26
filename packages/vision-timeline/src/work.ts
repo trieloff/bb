@@ -158,9 +158,3 @@ export function describeWork(timeline: ThreadTimelineResponse): DisplayWork[] {
     background(rows.filter(isAgent)),
   ].filter((work) => work !== null);
 }
-
-export function describeThreadWork(json: string): string {
-  return JSON.stringify(
-    describeWork(JSON.parse(json) as ThreadTimelineResponse),
-  );
-}

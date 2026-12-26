@@ -148,6 +148,7 @@ final class AppModel {
         if activeProfileID == profile.id { activeProfileID = profiles.first?.id }
         save()
         board.attach(activeProfile.map(session(for:)))
+        ThreadPictures.forget(profile.id)
         guard let host = profile.serverURL.host() else { return }
         PageCookies.shared.forget(host: host)
         Task {

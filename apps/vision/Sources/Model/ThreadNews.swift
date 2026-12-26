@@ -9,14 +9,12 @@ import Observation
 final class ThreadNews {
     /// Empty for a thread there's nothing to say of yet.
     private(set) var steps: [String: String] = [:]
-    /// What runs for a thread in the background.
-    private(set) var work: [String: [ActiveWork]] = [:]
-    /// What somebody just stopped, until it's over.
-    private(set) var stopping: Set<String> = []
-    /// Why that didn't work, by thread.
-    private(set) var stopFailures: [String: String] = [:]
-    /// The messages that wait in a thread.
-    private(set) var queues: [String: Pending] = [:]
+    /// How many messages wait in a thread.
+    private(set) var queues: [String: Int] = [:]
+    /// What changed in a thread's folders.
+    private(set) var changes: [String: ThreadFacts.Changes] = [:]
+    /// The last picture each has.
+    let pictures = ThreadPictures()
     /// What automations have ahead for a thread, the next one first.
     private(set) var appointments: [String: [Appointment]] = [:]
     /// Empty for a server without the plugin that notifies.
@@ -38,14 +36,16 @@ final class ThreadNews {
     @ObservationIgnored private var session: ServerSession?
     @ObservationIgnored private var engine: TimelineEngine?
     @ObservationIgnored private var isPreparing = false
+    /// As of when the changes in a thread's folders were asked for.
+    @ObservationIgnored private var changesAsked: [String: Date] = [:]
 
     func attach(_ session: ServerSession?) {
         self.session = session
+        pictures.attach(session?.profile.id)
         steps = [:]
-        work = [:]
-        stopping = []
-        stopFailures = [:]
         queues = [:]
+        changes = [:]
+        changesAsked = [:]
         appointments = [:]
         levels = [:]
         canSetLevels = false
@@ -80,14 +80,8 @@ final class ThreadNews {
             let engine = try engineOrNew()
             let json = String(decoding: data, as: UTF8.self)
             let step = try await engine.step(json) ?? ""
-            let work = try await engine.work(json)
             guard session === self.session, !Task.isCancelled else { return data.count }
             if step != steps[threadID] { steps[threadID] = step }
-            if work != self.work[threadID] {
-                self.work[threadID] = work
-                let running = Set(self.work.values.joined().flatMap(\.items).compactMap(\.stopId))
-                stopping.formIntersection(running)
-            }
         } catch {
             // The row says the rest without it.
         }
@@ -100,38 +94,61 @@ final class ThreadNews {
         return engine
     }
 
-    func stop(_ job: String, of threadID: String) async {
-        guard let session else { return }
-        stopping.insert(job)
-        stopFailures[threadID] = nil
-        do {
-            _ = try await ThreadBoard.send(
-                .init(method: "POST", path: "threads/\(threadID)/background-tasks/\(job)/stop"),
-                session)
-            _ = await readStep(of: threadID)
-        } catch {
-            stopping.remove(job)
-            stopFailures[threadID] = error.localizedDescription
-        }
-    }
-
     // MARK: - What waits to be sent
 
     /// Keeps up with a thread's queue for as long as the row's task lasts.
-    func followQueue(of thread: ThreadSummary) async {
-        guard let session else { return }
-        let pending = queues[thread.id] ?? Pending(threadID: thread.id, session: session)
-        queues[thread.id] = pending
-        let status = thread.state == .running ? "active" : "idle"
-        pending.reload = { [weak self, weak pending] in
-            guard let self, let pending, let engine = try? engineOrNew() else { return }
-            await pending.show(
-                pending.fetch(), status: status, displayStatus: status, with: engine)
-        }
+    func followQueue(of threadID: String) async {
         while !Task.isCancelled {
-            await pending.reload?()
+            await readQueue(of: threadID)
             try? await Task.sleep(for: .seconds(15))
         }
+    }
+
+    private func readQueue(of threadID: String) async {
+        guard let session,
+            let data = try? await ThreadBoard.send(
+                .init(method: "GET", path: "threads/\(threadID)/queued-messages"), session),
+            let queue = try? await engineOrNew()
+                .queue(String(decoding: data, as: UTF8.self), status: "idle"),
+            session === self.session, !Task.isCancelled
+        else { return }
+        if queues[threadID] != queue.count { queues[threadID] = queue.count }
+    }
+
+    // MARK: - What it changed
+
+    /// Reads it again only once a thread has had news since, or began or stopped to work.
+    func readChanges(of threads: [ThreadSummary]) async {
+        guard let session else { return }
+        let due = threads.filter {
+            !$0.environmentIDs.isEmpty && changesAsked[$0.id] != max($0.attentionAt, $0.since)
+        }
+        guard !due.isEmpty else { return }
+        for thread in due { changesAsked[thread.id] = max(thread.attentionAt, thread.since) }
+        guard
+            let folders = try? await ThreadFacts.folders(
+                Array(Set(due.flatMap(\.environmentIDs))), session)
+        else {
+            for thread in due { changesAsked[thread.id] = nil }
+            return
+        }
+        guard session === self.session else { return }
+        for thread in due {
+            if let all = ThreadFacts.Changes(thread.environmentIDs.compactMap { folders[$0] }) {
+                learn(all, of: thread)
+            }
+        }
+    }
+
+    func learn(_ changes: ThreadFacts.Changes, of thread: ThreadSummary) {
+        if self.changes[thread.id] != changes { self.changes[thread.id] = changes }
+    }
+
+    // MARK: - Its last picture
+
+    func readPicture(of thread: ThreadSummary) async {
+        guard let session, let engine = try? engineOrNew() else { return }
+        await pictures.read(of: thread, session, engine)
     }
 
     // MARK: - What it answered
@@ -200,8 +217,10 @@ final class ThreadNews {
         isPreparing = true
         defer { isPreparing = false }
         let rows = (lists.pinned + lists.unread + lists.working).prefix(Self.first)
-        var reads: [@MainActor () async -> Void] = []
-        for thread in rows.filter(\.isUnread).map(\.speaker)
+        var reads: [@MainActor () async -> Void] = [
+            { await self.readChanges(of: rows.map(\.thread)) }
+        ]
+        for thread in rows.map({ $0.isUnread ? $0.speaker : $0.thread })
         where answers[thread.id]?.date != thread.attentionAt {
             reads.append { await self.readAnswer(of: thread) }
         }

@@ -287,12 +287,28 @@ extension EnvironmentValues {
 struct RowPlace: ViewModifier {
     @Environment(\.threadBeside) private var threadBeside
     let id: String
+    /// Whether the rows have no cards below them.
+    var isOnGround = false
 
     func body(content: Content) -> some View {
         let isOpen = threadBeside == id
         content
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .listRowInsets(.vertical, 9)
-            .listRowBackground(isOpen ? Rectangle().fill(Shade.hollow).background(Shade.paper) : nil)
+            .listRowBackground(hasOwnGround || isOpen ? ground(isOpen) : nil)
+    }
+
+    private var hasOwnGround: Bool {
+        #if os(visionOS)
+            // The window's glass, which the system lights up below the one that's open.
+            false
+        #else
+            isOnGround
+        #endif
+    }
+
+    private func ground(_ isOpen: Bool) -> some View {
+        Rectangle().fill(Shade.hollow).opacity(isOpen ? 1 : 0)
+            .background(isOnGround ? AnyShapeStyle(.clear) : AnyShapeStyle(Shade.paper))
     }
 }

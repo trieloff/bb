@@ -50,6 +50,7 @@ const SIMULATORS = {
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAnswersInOnesOwnWords",
       "SmokeTests/testFindsAThreadByItsName",
+      "SmokeTests/testGivesEachRowTheSameRoom",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testKeepsItsRowsWhereTheyWere",

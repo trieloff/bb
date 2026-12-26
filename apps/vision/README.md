@@ -38,16 +38,17 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
   backups, until you clear them.
-- **Active** has three sections: Pinned, each with when an automation writes to it
-  next, Unread, with how the answer begins, and Busy, with the step each thread is
-  at, whom it works for and since when. A thread is only in the first of them that
-  fits. "Read all" asks first above ten and can be taken back. A thread is read once
-  you open it, but as in Mail its row stays until you leave the list, so nothing moves
-  when you come back. Unread coordinators are in their own tab only, in bold.
-- **What goes on around a thread** is in its row there: its open decisions, queued
-  messages, jobs and subthreads, each a segment with a number. Tap one to see them
-  below, and deal with them right there: give the suggested answer, send a message
-  now, stop a job or open a subthread. Tap it again to close it.
+- **Active** has three sections: Pinned, Unread and Busy. A thread is only in the
+  first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
+  a dot for news, the last picture in the thread (or the letters of whom it works
+  for), its title and when it had news or for how long it has worked, whom it works
+  for with its key numbers, and two lines of what it asks, does or answered. The
+  numbers are open decisions, pull requests, threads it started, queued messages,
+  jobs, the next run of an automation, and changed lines, as many as there's room
+  for. "Read all" asks first above ten and can be taken back. A thread is read once
+  you open it, but its row stays until you leave the list, so nothing moves when you
+  come back. Unread coordinators are in their own tab only, in bold. The pictures
+  stay on the device, small, and never come from another server than bb's.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
   Elsewhere, threads that belong together are one row with a count, which folds out.
@@ -135,8 +136,8 @@ the front only for what the app has nothing of its own for, such as a plugin's f
   message box has the button that stops it.
 - **Details**: how long a coordinator's things take to close, open decisions, pull
   requests in words, the threads a thread started, its changes, the pages and
-  pictures in it, its machine, model, memory and notifications. A line at the top
-  sums them up in signs and numbers, and each leads to its part. Merging asks
+  pictures in it, its machine, model, memory and notifications. The numbers of its
+  row in Active stand at the top, large, and most lead to their part. Merging asks
   first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other
