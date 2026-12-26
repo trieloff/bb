@@ -420,6 +420,56 @@ that's all Apple passes on. It holds only facts; words, colours and choices come
 as an archive and draws nothing at all if it doesn't like one part, so look at them in
 the Simulator too, not only at the pictures the tests take.
 
+### While the app is closed
+
+`push/` is a plugin for the bb the app is connected to. It keeps the Live Activity and
+the widgets right through Apple's push service, which it talks to itself. Install it
+from its folder and give it a push key, as a file or pasted as a secret:
+
+```sh
+bb plugin install apps/vision/push
+bb plugin config vision-push set keyId <key id>
+bb plugin config vision-push set teamId <team id>
+bb plugin config vision-push set keyFile <path of the .p8 file>
+bb plugin rpc call vision-push status
+```
+
+Save the file last: the plugin starts once it has all three. A key can be limited to one
+of Apple's two push services. Debug builds belong to `development`, TestFlight and App
+Store builds to `production`.
+
+The app hands its tokens to the plugin when it opens, when one changes, and once a day
+(`Sources/Model/PushHandover.swift`). Without the plugin the server turns them down and
+nothing else changes. Switching the Live Activity off, or leaving the server, takes them
+back. `push/samples` is what both sides read in their tests.
+
+While a device is registered, the plugin looks at the Decisions plugin every 30 seconds,
+and sends only what would look different:
+
+| What changed                                                 | Sent                            |
+| ------------------------------------------------------------ | ------------------------------- |
+| a new question that holds up workers, or a coordinator stuck | with a sound, once each         |
+| the card, how many wait, how many pull requests fail         | silently, at most once a minute |
+| lines, dots and the other numbers                            | silently, every 5 minutes       |
+| nothing                                                      | silently, every 10 minutes      |
+| what the widgets show                                        | every 20 minutes, urgent sooner |
+
+What waited already when the app was open makes no sound later. If no activity shows, only
+something with a sound starts one, at most every eight hours. While an answer can still be
+taken back, nothing is sent. When the Mac sleeps nothing is sent either, and after 15
+minutes the activity says how old it is.
+
+Neither the Simulator nor the tests can show that Apple delivers. To try on an iPhone,
+with a TestFlight build and the plugin installed:
+
+- `status` lists the iPhone with `hasActivity`, and with `hasWidgets` once there's a widget.
+- With the app closed, the Lock Screen follows an answer given on the Mac in about a
+  minute, without a sound.
+- A question that holds up workers makes one sound, and no second one for the same.
+- Swiped away, the activity comes back with the next such question, and follows on.
+- Switched off in the gear's menu, it stays away.
+- After a night with the Mac asleep it says how old it is, and catches up in the morning.
+
 ## Links
 
 | Link                             | Opens                                                           |

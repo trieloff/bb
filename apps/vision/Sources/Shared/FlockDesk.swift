@@ -40,7 +40,13 @@
 
         func begin(_ attributes: FlockAttributes, _ state: FlockState) async throws {
             let old = Shown.activities
-            _ = try Shown.request(attributes: attributes, content: state.content)
+            do {
+                _ = try Shown.request(
+                    attributes: attributes, content: state.content, pushType: .token)
+            } catch {
+                // A build without the right to pushes still shows one.
+                _ = try Shown.request(attributes: attributes, content: state.content)
+            }
             // The new one first, so that its place is never empty.
             for activity in old { await activity.end(nil, dismissalPolicy: .immediate) }
         }

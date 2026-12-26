@@ -145,5 +145,6 @@ struct LiveActivityToggle: View {
 
     var body: some View {
         Toggle("Live Activity", systemImage: "platter.filled.top.iphone", isOn: $isOn)
+            .onChange(of: isOn) { PushHandover.shared.tell() }
     }
 }

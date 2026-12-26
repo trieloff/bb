@@ -10,9 +10,12 @@ enum WindowID {
 struct BBVisionApp: App {
     @State private var model = AppModel()
 
-    #if os(iOS)
-        init() { WatchHandover.shared.start() }
-    #endif
+    init() {
+        #if os(iOS)
+            WatchHandover.shared.start()
+        #endif
+        PushTokens.shared.start()
+    }
 
     var body: some Scene {
         #if os(visionOS)
