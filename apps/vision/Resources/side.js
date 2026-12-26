@@ -5,6 +5,7 @@ function installSide(seed) {
     "bb.thread.fixedPanelTabsState-" + encodeURIComponent(seed.thread) + "-1";
   var SHELF = '[data-testid="secondary-panel-shelf"]';
   var CHROME = '[data-testid="thread-secondary-panel-top-chrome"]';
+  var FADE = SHELF + ' [class*="bg-gradient-to-"]';
   var OPEN = 'button[aria-label^="Show right panel"]';
   var NEW = "[data-panel-new-tab]";
 
@@ -64,8 +65,26 @@ function installSide(seed) {
       SHELF + " .bg-sidebar",
       SHELF + " .bg-background",
     ].join() +
-    " { background-color: transparent !important; } ";
+    " { background-color: transparent !important; } " +
+    [FADE, FADE + "::before"].join() +
+    " { background-image: none !important; } ";
   root.appendChild(style);
+
+  var typedIn = function () {
+    var at = document.activeElement;
+    return at && at.matches("input, textarea, [contenteditable]") ? at : null;
+  };
+  ["touchend", "mouseup"].forEach(function (name) {
+    window.addEventListener(
+      name,
+      function () {
+        setTimeout(function () {
+          if (typedIn() && !document.hasFocus()) post({ type: "keyboard" });
+        });
+      },
+      true,
+    );
+  });
 
   var threadOf = function (path) {
     var match = /\/threads\/([^/?#]+)/.exec(path);
@@ -123,6 +142,12 @@ function installSide(seed) {
   window.__bbVisionSide = {
     tab: function () {
       return active;
+    },
+    refocus: function () {
+      var at = typedIn();
+      if (!at) return;
+      at.blur();
+      at.focus({ preventScroll: true });
     },
   };
 }

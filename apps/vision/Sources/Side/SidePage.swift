@@ -120,8 +120,11 @@ final class SidePage: NSObject {
         configuration.websiteDataStore = isOutside ? .init(forIdentifier: Self.outside) : .default()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = isPanel ? [] : .all
-        webView = WKWebView(
-            frame: CGRect(x: 0, y: 0, width: 320, height: 640), configuration: configuration)
+        let frame = CGRect(x: 0, y: 0, width: 320, height: 640)
+        webView =
+            isPanel
+            ? PageWebView(frame: frame, configuration: configuration)
+            : WKWebView(frame: frame, configuration: configuration)
         super.init()
         if isPanel { install(tab, room, shell) }
         webView.navigationDelegate = self
@@ -205,6 +208,7 @@ final class SidePage: NSObject {
 
     /// Keeps it in the window, unseen: outside of one WebKit cuts off a call.
     fileprivate func park() {
+        webView.endEditing(true)
         guard let parking = shell?.parkings.allObjects.first(where: { $0.window != nil }) else {
             return
         }
@@ -238,6 +242,11 @@ final class SidePage: NSObject {
         case "gone": phase = .failed("It isn’t there any more.")
         case "tab":
             if let id = report.id { onTab?(id) }
+        case "keyboard":
+            // For what a script focuses, as the terminal does on a tap, WebKit
+            // doesn't take it by itself.
+            guard webView.becomeFirstResponder() else { return }
+            webView.evaluateJavaScript("window.__bbVisionSide.refocus()")
         case "go":
             if let path = report.path { shell?.open(path) }
         default: break

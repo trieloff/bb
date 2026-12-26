@@ -19,6 +19,15 @@ struct SideTabTests {
                 == #"{"depth":3,"id":"x:1:none","kind":"hologram","parts":[true,null],"tilt":0.5}"#)
     }
 
+    @Test(arguments: [
+        #"{"message":"The lamp is out."}"#,
+        #"{"ok":false,"error":{"code":"handler_error","message":"The lamp is out."}}"#,
+    ])
+    func saysWhatWentWrong(answer: String) {
+        let failure = ThreadBoard.RequestFailure(status: 500, answer: Data(answer.utf8))
+        #expect(failure.localizedDescription == "The lamp is out.")
+    }
+
     @Test func namesTabsAsTheWebAppDoes() throws {
         let file = SideFile(
             place: .workspace(environmentID: "env_a", projectID: nil, .current), path: "src/a b.ts",
@@ -304,6 +313,27 @@ struct SideScriptTests {
             """)
         try await page.wait { page.sideMessages.count == 3 }
         #expect(page.sideMessages.dropFirst() == [#"{"type":"tab","id":"c"}"#, #"{"type":"gone"}"#])
+    }
+
+    /// WebKit has none by itself for what a script focused.
+    @Test func asksForTheKeyboardAfterATap() async throws {
+        let page = try await ScriptedPage(
+            Self.page + "<textarea></textarea>", scripts: Self.seed)
+        try await page.wait { page.sideMessages.count == 1 }
+        let blurs = try await page.run(
+            """
+            var box = document.querySelector("textarea");
+            var tap = () => box.dispatchEvent(new Event("touchend", { bubbles: true }));
+            var blurs = 0;
+            box.blur = () => { blurs++; HTMLElement.prototype.blur.call(box); };
+            tap();
+            box.focus();
+            window.__bbVisionSide.refocus();
+            tap();
+            window.result = [blurs, document.activeElement === box].join();
+            """)
+        #expect(blurs == "1,true")
+        try await page.wait { page.sideMessages.last == #"{"type":"keyboard"}"# }
     }
 
     @Test func opensThePageForANewTab() async throws {
