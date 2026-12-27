@@ -63,17 +63,14 @@ private struct UserMessageRow: View {
         VStack(alignment: .trailing, spacing: 8) {
             AttachmentsView(attachments: message.attachments, alignment: .trailing)
             if !message.text.source.isEmpty {
-                Folded {
-                    MessageTextView(text: message.text, isBubble: true)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .environment(\.threadColumn, column.enclosed(by: 80))
-                .padding(.horizontal, 16)
-                .padding(.vertical, 11)
-                .background(Shade.paper, in: .rect(cornerRadius: 20))
-                .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
-                .contextMenu { UserMessageMenuItems(message: message) }
-                .padding(.leading, 48)
+                Folded { MessageTextView(text: message.text, isBubble: true) }
+                    .environment(\.threadColumn, column.enclosed(by: 80))
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 11)
+                    .background(Shade.paper, in: .rect(cornerRadius: 20))
+                    .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
+                    .contextMenu { UserMessageMenuItems(message: message) }
+                    .padding(.leading, 48)
             }
             LinkStrip(text: message.text, alignment: .trailing)
             if let label = message.label {
@@ -317,6 +314,9 @@ struct Folded<Content: View>: View {
         let isLong = height > most * 1.25
         VStack(alignment: .leading, spacing: 6) {
             content
+                // All of its height, whatever shows of it. Text would shorten itself to
+                // what's there, no longer be long, unfold, and so on without end.
+                .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                 .frame(maxHeight: isLong && !isOpen ? most : nil, alignment: .top)
                 .clipped()
