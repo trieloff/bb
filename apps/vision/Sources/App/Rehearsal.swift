@@ -25,6 +25,8 @@
             /// Whether the system ends the page while the app is in the background, as
             /// it does when others need the memory.
             let losesPage: Bool
+            /// How the person has their device: "dark", "large" and "contrast".
+            let looks: Set<String>
         }
 
         static let shared = Rehearsal()
@@ -42,6 +44,7 @@
 
         private(set) var isHurried = false
         @ObservationIgnored private var losesPage = false
+        @ObservationIgnored private var looks: Set<String> = []
 
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
@@ -107,6 +110,12 @@
 
         private func begin(_ order: Order) async throws {
             Self.windows.forEach(Self.clear)
+            if order.looks != looks {
+                looks = order.looks
+                Self.windows.forEach { Self.show(looks, in: $0) }
+                // SwiftUI's list ends the app if it's emptied before it has them all.
+                await rest()
+            }
             model?.board.attach(nil)
 
             DraftStore.forgetAll()
@@ -165,6 +174,17 @@
         private static var windows: [UIWindow] {
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 .flatMap(\.windows)
+        }
+
+        /// Of the simulator's own settings, a test can't change these while the app runs.
+        private static func show(_ looks: Set<String>, in window: UIWindow) {
+            window.overrideUserInterfaceStyle = looks.contains("dark") ? .dark : .unspecified
+            window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+            window.traitOverrides.remove(UITraitAccessibilityContrast.self)
+            if looks.contains("large") {
+                window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraLarge
+            }
+            if looks.contains("contrast") { window.traitOverrides.accessibilityContrast = .high }
         }
 
         /// Puts away what a test left open over a window: the keyboard, menus,

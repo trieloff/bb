@@ -133,6 +133,181 @@ extension SmokeTests {
         expect(app.navigationBars["Inbox"].firstMatch, "The questions don't lead to the Inbox")
     }
 
+    // MARK: - Pinned coordinators
+
+    private func coordinators(_ names: [String]) -> [String] {
+        names.map { "thr_coord_\($0.lowercased())" }
+    }
+
+    /// The cards' names, in their order.
+    private var cards: [String] {
+        threads.buttons.matching(identifier: "pinned").allElementsBoundByIndex.compactMap(\.placedName)
+            .sorted { ($0.place.minY.rounded(), $0.place.minX) < ($1.place.minY.rounded(), $1.place.minX) }
+            .map(\.name)
+    }
+
+    private func card(_ name: String) -> XCUIElement {
+        threads.buttons.matching(identifier: "pinned")["\(name) Coordinator"].firstMatch
+    }
+
+    func testPinsCoordinatorsAsCards() throws {
+        try begin(at: "Projects", inACrowd: true)
+        expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
+        choose("Pin", for: "Harbor Coordinator")
+        expect(card("Harbor"), "It isn't a card", within: 5)
+        XCTAssertTrue(thread("Harbor Coordinator").goes(), "It's in the list as well")
+        XCTAssertTrue(
+            until {
+                (card("Harbor").value as? String)?.hasPrefix(
+                    "Question, Working, Dark theme waits for a color, Web shop") == true
+            }, "The card doesn't say what the row did")
+        choose("Pin", for: "Cedar Coordinator")
+        XCTAssertTrue(until { cards == ["Cedar", "Harbor"] }, "\(cards)")
+
+        card("Harbor").press(forDuration: 0.8)
+        chooseMenuItem("Unpin")
+        XCTAssertTrue(card("Harbor").goes(), "It stays a card")
+        _ = listed("Harbor Coordinator")
+        card("Cedar").tap()
+        expectThread("Cedar Coordinator", "Its card doesn't open it")
+    }
+
+    func testPutsTheCardsInOrder() throws {
+        let names = coordinators(["Harbor", "Cedar", "Moss", "Quill", "Birch"])
+        try begin(at: "Projects", inACrowd: true, pinning: names)
+        expect(card("Harbor"), "There are no cards")
+        XCTAssertEqual(cards, ["Harbor", "Cedar", "Moss", "Quill", "Birch"])
+        XCTAssertEqual(card("Harbor").frame.width, card("Quill").frame.width, accuracy: 1)
+        XCTAssertGreaterThan(card("Birch").frame.width, card("Quill").frame.width * 2)
+
+        if Self.canDrag {
+            drag(card("Harbor"), to: card("Quill"))
+        } else {
+            for _ in 1...3 {
+                card("Harbor").press(forDuration: 0.8)
+                chooseMenuItem("Move right")
+            }
+        }
+        XCTAssertTrue(
+            until { cards == ["Cedar", "Moss", "Quill", "Harbor", "Birch"] }, "\(cards)")
+        XCTAssertTrue(
+            try until {
+                let heard = try heard()
+                return heard.contains(#""after":"thr_coord_quill""#)
+                    && heard.contains(#""before":"thr_coord_birch""#)
+            }, "The server didn't hear of it")
+
+        // The same without dragging.
+        card("Moss").press(forDuration: 0.8)
+        chooseMenuItem("Move left")
+        XCTAssertTrue(
+            until { cards == ["Moss", "Cedar", "Quill", "Harbor", "Birch"] }, "\(cards)")
+
+        _ = try ask("refuse-pins", Data())
+        card("Moss").press(forDuration: 0.8)
+        chooseMenuItem("Move right")
+        let alert = app.alerts["That didn't work"].firstMatch
+        expect(alert, "It doesn't say that it was refused", within: 5)
+        alert.buttons["OK"].firstMatch.tap()
+        XCTAssertTrue(
+            until { cards == ["Moss", "Cedar", "Quill", "Harbor", "Birch"] }, "It didn't go back")
+    }
+
+    func testPinsACoordinatorDraggedUp() throws {
+        try XCTSkipIf(!Self.canDrag, "A test can't drag there.")
+        try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Cedar"]))
+        expect(card("Harbor"), "There are no cards")
+        let row = thread("Quill Coordinator")
+        expect(row, "It isn't in the list")
+        drag(row, to: card("Cedar"))
+        XCTAssertTrue(until { cards == ["Harbor", "Quill", "Cedar"] }, "\(cards)")
+        XCTAssertTrue(thread("Quill Coordinator").goes(), "It's in the list as well")
+    }
+
+    /// Something is new every few seconds, also while a finger is on a card.
+    func testHoldsAndDragsACardWhileThereIsNews() throws {
+        try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Cedar"]))
+        expect(card("Harbor"), "There are no cards")
+        try ask("read/thr_coord_harbor", after: 0.4)
+        card("Harbor").press(forDuration: 1)
+        expect(menuItem("Unpin"), "No menu opens", within: 5)
+        try ask("read/thr_coord_quill", after: 0)
+        try ask("read/thr_coord_cedar", after: 0.5)
+        XCTAssertFalse(menuItem("Unpin").goes(within: 2), "What's new closes the menu")
+        chooseMenuItem("Move right")
+        XCTAssertTrue(until { cards == ["Cedar", "Harbor"] }, "\(cards)")
+
+        guard Self.canDrag else { return }
+        for delay in [0.3, 1, 1.4] { try ask("read/thr_coord_fern", after: delay) }
+        drag(card("Harbor"), to: card("Cedar"))
+        XCTAssertTrue(until { cards == ["Harbor", "Cedar"] }, "\(cards)")
+    }
+
+    /// Asks the stand-in server while the test goes on.
+    func ask(_ place: String, after delay: Double) throws {
+        let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/" + place))
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+            var request = URLRequest(url: url)
+            request.httpMethod = "POST"
+            URLSession.shared.dataTask(with: request).resume()
+        }
+    }
+
+    /// Not with the hands of Apple Vision Pro. `PinOrderTests` has what a drop does.
+    private static var canDrag: Bool {
+        #if os(visionOS)
+            false
+        #else
+            true
+        #endif
+    }
+
+    private func drag(_ element: XCUIElement, to other: XCUIElement) {
+        element.press(
+            forDuration: 0.6, thenDragTo: other, withVelocity: .slow, thenHoldForDuration: 0.6)
+    }
+
+    private func keepGrid(_ name: String) throws {
+        // What changes may still fade.
+        RunLoop.current.run(until: .now + 1)
+        guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else { return }
+        try XCUIScreen.main.screenshot().pngRepresentation.write(
+            to: URL(filePath: folder).appending(path: "grid \(name).png"))
+    }
+
+    /// For a person to look at, too.
+    func testShowsTheCards() throws {
+        // Their colours are far from each other, as bb-decisions gives them.
+        let five = ["Harbor", "Lantern", "Birch", "Hazel", "Poppy"]
+        let isForLooks = ProcessInfo.processInfo.environment["BB_PICTURES"] != nil
+        for names in [["Birch", "Harbor"], five] {
+            for looks in isForLooks ? [[], ["dark"], ["large"], ["contrast"]] : [[]] {
+                try begin(
+                    at: "Projects", inACrowd: true,
+                    pinning: coordinators(names), looking: looks)
+                expect(card(names[0]), "There are no cards")
+                if looks != ["large"] { XCTAssertEqual(cards, names) }
+                try keepGrid("\(names.count) \(looks.first ?? "light")")
+            }
+        }
+        #if os(iOS)
+            // Beside the list, the card of the thread that's open says so.
+            guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+            for looks in isForLooks ? [[], ["dark"]] : [[]] {
+                try begin(at: "Projects", inACrowd: true, pinning: coordinators(five), looking: looks)
+                expect(card(five[1]), "There are no cards")
+                card(five[1]).tap()
+                expectThread("\(five[1]) Coordinator", "Its card doesn't open it")
+                expect(card(five[1]), "The list isn't beside it")
+                XCTAssertTrue(until { card(five[1]).isSelected }, "It isn't marked as open")
+                XCTAssertFalse(card(five[0]).isSelected, "Another one is marked as well")
+                try keepGrid("open \(looks.first ?? "light")")
+            }
+        #endif
+    }
+
     func testActsOnSeveralThreads() throws {
         try begin(at: "Work", inACrowd: true)
         choose("Select", for: "Fix the login redirect")
@@ -169,5 +344,13 @@ extension SmokeTests {
         XCTAssertFalse(app.staticTexts["2 selected"].exists, "It goes on selecting")
         app.buttons["Undo"].firstMatch.tap()
         _ = listed("New cart page")
+    }
+}
+
+extension XCUIElement {
+    /// A coordinator's name on its card, and where that is.
+    fileprivate var placedName: (name: String, place: CGRect)? {
+        guard let card = try? snapshot() else { return nil }
+        return (card.label.replacing(" Coordinator", with: ""), card.frame)
     }
 }

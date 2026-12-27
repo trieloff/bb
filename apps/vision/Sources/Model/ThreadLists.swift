@@ -19,6 +19,8 @@ struct ThreadLists: Equatable, Sendable {
     /// Began last first.
     var working: [ThreadFamily] = []
     var coordinators: [ThreadFamily] = []
+    /// Those of them that the person has in front, in their order.
+    var pinnedCoordinators: [ThreadFamily] = []
     var places = Places()
 
     /// `opened` are those the person has just read, which stay where they were.
@@ -55,7 +57,11 @@ struct ThreadLists: Equatable, Sendable {
         let listed = Set(pinned.map(\.id))
         unread.removeAll { listed.contains($0.id) }
         working.removeAll { listed.contains($0.id) }
-        pinned.sort { ($0.thread.pinOrder ?? "~", $0.id) < ($1.thread.pinOrder ?? "~", $1.id) }
+        let byPin = { (one: ThreadFamily, other: ThreadFamily) in
+            (one.thread.pinOrder ?? "~", one.id) < (other.thread.pinOrder ?? "~", other.id)
+        }
+        pinned.sort(by: byPin)
+        pinnedCoordinators = coordinators.filter(\.thread.isPinned).sorted(by: byPin)
         working.sort { ($0.worker.since, $1.id) > ($1.worker.since, $0.id) }
         let spoke = Dictionary(
             unread.map { ($0.id, $0.speaker(insteadOf: opened).attentionAt) }

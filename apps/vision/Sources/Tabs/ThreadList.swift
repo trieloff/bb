@@ -14,6 +14,8 @@ struct ThreadList<Content: View>: View {
     let tab: AppTab
     /// All it lists, in order, folded away or not.
     let families: [ThreadFamily]
+    /// Those it has as cards above the rows.
+    let cards: [ThreadFamily]
     /// Reads what it has besides the board's threads.
     let onRefresh: () async -> Void
     /// Threads left it by the person's own doing.
@@ -27,11 +29,13 @@ struct ThreadList<Content: View>: View {
     @State private var prompt: ThreadPrompt?
 
     init(
-        tab: AppTab, families: [ThreadFamily], onRefresh: @escaping () async -> Void = {},
+        tab: AppTab, families: [ThreadFamily], cards: [ThreadFamily] = [],
+        onRefresh: @escaping () async -> Void = {},
         onLeave: @escaping ([ThreadSummary]) -> Void = { _ in }, @ViewBuilder content: () -> Content
     ) {
         self.tab = tab
         self.families = families
+        self.cards = cards
         self.onRefresh = onRefresh
         self.onLeave = onLeave
         self.content = content()
@@ -67,13 +71,13 @@ struct ThreadList<Content: View>: View {
                 guard !picked.isEmpty else { return }
                 picked = picked.filter { id in families.contains { $0.contains(id) } }
             }
-            .task(id: families.map(\.id)) {
-                await model.board.news.readLevels(of: families.flatMap(\.ids))
+            .task(id: (cards + families).map(\.id)) {
+                await model.board.news.readLevels(of: (cards + families).flatMap(\.ids))
             }
     }
 
     private var order: ThreadOrder {
-        ThreadOrder(families: families, open: model.board.openFamilies)
+        ThreadOrder(families: cards + families, open: model.board.openFamilies)
     }
 
     private var links: ThreadLinks {
@@ -158,7 +162,7 @@ struct ThreadList<Content: View>: View {
     }
 
     private func family(_ id: String) -> ThreadFamily? {
-        for family in families { if let found = family.family(of: id) { return found } }
+        for family in cards + families { if let found = family.family(of: id) { return found } }
         return nil
     }
 
@@ -230,6 +234,7 @@ struct ThreadRows: View {
             }
             .tag(row.id)
             .modifier(RowPlace(id: row.id))
+            .modifier(PinDraggable(id: paces[row.id] == nil ? nil : row.id))
             .modifier(
                 ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
         }

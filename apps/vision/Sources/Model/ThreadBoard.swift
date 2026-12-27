@@ -50,6 +50,9 @@ final class ThreadBoard {
     /// answer from before the latest is out of date.
     @ObservationIgnored private var foldsUnderWay = 0
     @ObservationIgnored private var foldsMade = 0
+    @ObservationIgnored private var pinning: Task<Void, Never>?
+    @ObservationIgnored private var pinsUnderWay = 0
+    @ObservationIgnored private var pinsMade = 0
 
     /// When to ask the plugin again.
     @ObservationIgnored private var nextDecisions = ContinuousClock.now
@@ -193,6 +196,7 @@ final class ThreadBoard {
             let isDue = isDecisionsDue
             let arePullsDue = ContinuousClock.now >= nextPullRequests
             let folds = foldsMade
+            let pins = pinsMade
             async let plugin = isDue ? Self.decisions(session) : nil
             async let inbox = isInboxDue ? Self.inbox(session) : nil
             let asked = ContinuousClock.now
@@ -215,8 +219,11 @@ final class ThreadBoard {
             if let nowOpen, nowOpen != openFamilies, foldsUnderWay == 0, foldsMade == folds {
                 openFamilies = nowOpen
             }
+            // What was asked before the person moved a card has it in its old place.
+            let isPinLate = pinsUnderWay > 0 || pinsMade != pins
+            let placed = isPinLate ? projects.with(self.projects.pins) : projects
             // The list is drawn anew for each of these, so only for a change.
-            if projects != self.projects { self.projects = projects }
+            if placed != self.projects { self.projects = placed }
             if time.timeIntervalSince(self.time) > 30 { self.time = time }
             if let decisions {
                 var arrivals = arrivals
@@ -660,7 +667,12 @@ final class ThreadBoard {
                 $0.isUnread = true
                 if $0.state == .idle { $0.state = .unread }
             }
-        case .pin: edit = { $0.isPinned = true }
+        case .pin:
+            // The last one pinned comes first.
+            edit = {
+                if !$0.isPinned { $0.pinOrder = "" }
+                $0.isPinned = true
+            }
         case .unpin:
             edit = {
                 $0.isPinned = false
@@ -673,6 +685,43 @@ final class ThreadBoard {
             where projects[project].threads[index].id == change.thread.id {
                 edit(&projects[project].threads[index])
             }
+        }
+    }
+
+    // MARK: - The order of the pinned ones
+
+    /// Gives a thread its place among the pinned ones it's shown with, and pins it if it isn't.
+    /// It's there at once, and goes back if the server refuses.
+    func pin(_ id: String, in shown: [String]) {
+        guard let session, let thread = threads.first(where: { $0.id == id }) else { return }
+        let pinned = threads.filter { $0.isPinned && $0.archivedAt == nil }
+            .sorted { ($0.pinOrder ?? "~", $0.id) < ($1.pinOrder ?? "~", $1.id) }.map(\.id)
+        let order = PinOrder(of: id, in: shown, among: pinned)
+        guard order.all != pinned else { return }
+        let before = projects.pins
+        projects = projects.with(
+            Dictionary(
+                uniqueKeysWithValues: order.all.enumerated().map {
+                    ($1, ThreadSummary.Pin(isPinned: true, order: String(format: "%06d", $0)))
+                }))
+        let earlier = pinning
+        pinsUnderWay += 1
+        pinning = Task {
+            // Each names its neighbours, so they have to be there.
+            await earlier?.value
+            var requests = [Self.request(.place(after: order.after, before: order.before), threadID: id)]
+            if !thread.isPinned { requests.insert(Self.request(.pin, threadID: id), at: 0) }
+            do {
+                for request in requests { _ = try await Self.send(request, session) }
+            } catch {
+                if session === self.session {
+                    projects = projects.with(before)
+                    actionFailure = error.localizedDescription
+                }
+            }
+            pinsUnderWay -= 1
+            pinsMade += 1
+            if session === self.session, pinsUnderWay == 0 { await reload() }
         }
     }
 

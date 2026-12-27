@@ -264,6 +264,15 @@ With the [Decisions](#plugins) plugin on the server:
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, along with those that a coordinator of several looks after.
+- **Pinned coordinators** are cards above the others, two a row, each in a colour of
+  its own. A card's line is its last 14 days: the higher, the longer things took, amber
+  from eight hours on and lighter red from a day on, with dots for days on which nothing
+  was closed. The name rides on it. On the right are an amber sign for what it asks, a
+  red one if it stands still, a white dot for news, and a green one at the line's end
+  while it works. Hold a row to pin it, and once there are cards, drag it up to them.
+  Dragging changes their order, as does a card's menu, and it's the same in bb.
+  `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and
+  `CoverHue` which colour a card has.
 - **A project's first coordinator** starts from the page for a new thread: switch on
   Coordinator and send. It begins with a brief from the plugin's settings, which you
   can read and change there, and what you write is added to it. The plugin names the

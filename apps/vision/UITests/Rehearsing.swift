@@ -41,10 +41,13 @@ private struct Beginning: Encodable {
     var leftOut: [String] = []
     /// Whether the server has as many threads as someone who has used bb for long.
     var crowded = false
+    /// Threads that are pinned, in their order.
+    var pinned: [String] = []
     var waiting: Waiting
     var talks = false
     var hasLiveActivity = false
     var losesPage = false
+    var looks: [String] = []
 }
 
 /// What the server's Decisions plugin has, by the names stand-in-queue.mjs gives.
@@ -104,8 +107,10 @@ extension SmokeTests {
         in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
         fold: Double = 0, undoTime: Double = 10, inACrowd isCrowded: Bool = false,
+        pinning pinned: [String] = [],
         having waiting: Waiting = .lists, talks: Bool = false,
-        hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false
+        hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false,
+        looking looks: [String] = []
     ) throws {
         let server = try address("BB_SERVER")
         if Self.isLaunched {
@@ -117,8 +122,8 @@ extension SmokeTests {
         let beginning = Beginning(
             server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
             undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
-            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, waiting: waiting,
-            talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage)
+            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, pinned: pinned,
+            waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))

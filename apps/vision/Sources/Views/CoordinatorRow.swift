@@ -57,7 +57,7 @@ struct CoordinatorRow: View {
     /// What it's called and waits for, and to the right as many of its project's
     /// numbers as there's room for.
     private var heading: some View {
-        let counts = counts
+        let counts = CoordinatorFigures(coordinator: coordinator).others
         return ViewThatFits(in: .horizontal) {
             ForEach((0...counts.count).reversed(), id: \.self) { some in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -76,11 +76,6 @@ struct CoordinatorRow: View {
             }
         }
         .font(.headline)
-    }
-
-    private var counts: [CoordinatorFigures.Count] {
-        // The sign says that something is asked.
-        CoordinatorFigures(coordinator: coordinator).counts.filter { $0.label != "open questions" }
     }
 
     @ViewBuilder
@@ -109,11 +104,21 @@ struct CoordinatorRow: View {
     }
 
     private var spoken: String {
+        coordinator.spoken(
+            sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
+            project: row.family.thread.projectName, pace: pace)
+    }
+}
+
+extension Coordinator {
+    /// What its row says, and its card as well, for who can't see them.
+    func spoken(
+        sign: Attention.Entry.Kind?, hasNews: Bool, isWorking: Bool, project: String, pace: Pace
+    ) -> String {
         ([
-            sign?.spoken, hasNews ? "Unread" : nil,
-            row.family.isWorking ? "Working" : nil, coordinator.headline,
-            row.family.thread.projectName,
-        ] + counts.map { "\($0.value) \($0.label)" } + [pace.hasLine ? pace.caption : nil])
+            sign?.spoken, hasNews ? "Unread" : nil, isWorking ? "Working" : nil, headline, project,
+        ] + CoordinatorFigures(coordinator: self).others.map { "\($0.value) \($0.label)" }
+            + [pace.hasLine ? pace.caption : nil])
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

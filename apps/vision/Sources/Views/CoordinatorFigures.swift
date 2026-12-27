@@ -53,6 +53,11 @@ struct CoordinatorFigures {
     }
 }
 
+extension CoordinatorFigures {
+    /// Without the open questions, where a sign says that something is asked.
+    var others: [Count] { counts.filter { $0.label != "open questions" } }
+}
+
 struct CountLabel: View {
     let count: CoordinatorFigures.Count
 

@@ -6,6 +6,8 @@ extension ThreadBoard {
     enum Action: Equatable, Sendable {
         case markRead, markUnread, pin, unpin, regenerateTitle, archive, unarchive
         case rename(String)
+        /// A pinned one, right behind one and right before another.
+        case place(after: String?, before: String?)
         /// Under another thread, or under none.
         case move(under: String?)
         case send(String)
@@ -20,7 +22,7 @@ extension ThreadBoard {
         /// Whether the plugin has to be asked where the thread belongs now.
         var movesThread: Bool {
             switch self {
-            case .markRead, .markUnread, .pin, .unpin, .regenerateTitle, .rename, .send: false
+            case .markRead, .markUnread, .pin, .unpin, .place, .regenerateTitle, .rename, .send: false
             case .move, .archive, .unarchive, .delete, .snooze, .quickSnooze, .wake, .setCoordinator: true
             }
         }
@@ -77,6 +79,10 @@ extension ThreadBoard {
         case .markUnread: Request(method: "POST", path: "\(thread)/unread")
         case .pin: Request(method: "POST", path: "\(thread)/pin")
         case .unpin: Request(method: "POST", path: "\(thread)/unpin")
+        case .place(let previous, let next):
+            Request(
+                method: "PATCH", path: "\(thread)/pin-order",
+                body: try? JSONEncoder().encode(["previousThreadId": previous, "nextThreadId": next]))
         case .regenerateTitle: Request(method: "POST", path: "\(thread)/title/regenerate")
         case .archive: Request(method: "POST", path: "\(thread)/archive-all")
         case .unarchive: Request(method: "POST", path: "\(thread)/unarchive")

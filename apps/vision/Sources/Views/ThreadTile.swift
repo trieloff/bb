@@ -59,7 +59,7 @@ struct ThreadTile: View {
     }
 
     /// The same for a name each time, on every device.
-    static func hue(of name: String) -> Double {
+    nonisolated static func hue(of name: String) -> Double {
         let sum = name.unicodeScalars.reduce(UInt32(2_166_136_261)) { ($0 ^ $1.value) &* 16_777_619 }
         // Near ones can't be told apart.
         return Double(sum % 12) / 12

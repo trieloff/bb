@@ -97,6 +97,8 @@ import {
   sentMessages,
   shelfAnswers,
   shelfSettings,
+  pin,
+  refusePins,
   threadRoutes,
   withChanges,
   withPlace,
@@ -321,7 +323,7 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, crowded, waiting, talks, ...order } =
+      const { pending, leftOut, crowded, pinned, waiting, talks, ...order } =
         JSON.parse(await read(request));
       restoreAll();
       restoreLine(talks);
@@ -337,6 +339,7 @@ function controlOf(request, response) {
         setPending(id, names);
       }
       for (const id of leftOut) leaveCardOut(id);
+      for (const id of pinned.toReversed()) pin(id);
       answer(response, { hasBegun: await startOver(order) });
     };
   }
@@ -345,6 +348,12 @@ function controlOf(request, response) {
     return async () => {
       isCrowded = crowd[1] === "on";
       if (isCrowded) beginCrowd();
+      answer(response, { ok: true });
+    };
+  }
+  if (request.url === "/stand-in/refuse-pins" && request.method === "POST") {
+    return async () => {
+      refusePins();
       answer(response, { ok: true });
     };
   }

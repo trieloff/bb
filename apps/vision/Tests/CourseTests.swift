@@ -61,6 +61,31 @@ struct CourseTests {
         }
     }
 
+    @Test func endsInTheDotWhileItWorks() throws {
+        for hours in [[3, 9, nil, 40], [40, 2, 1], [1, 9, nil, nil]] as [[Double?]] {
+            let pace = Pace(id: "p", hours: hours, state: .working)
+            let course = Course(pace, in: size, endsAtWork: true)
+            let dot = try #require(course.workPlace)
+            #expect(abs(course.end.x - dot.x) < 0.01 && abs(course.end.y - dot.y) < 0.01)
+            #expect(course.line.boundingRect.maxX < dot.x + 0.01)
+            #expect(course.dots(every: 5).allSatisfy { $0.x < dot.x + 0.01 })
+            // The two depths still part up to the edge, and level.
+            #expect(abs(course.below.boundingRect.maxX - size.width) < 0.01)
+            #expect(abs(course.height(at: size.width) - course.end.y) < 0.01)
+        }
+        let atRest = Course(Pace(id: "p", hours: [1, 2]), in: size, endsAtWork: true)
+        #expect(abs(atRest.today - size.width) < 0.01)
+    }
+
+    @Test func knowsWhereASignLiesOnIt() throws {
+        let level = course([3, 3, 3])
+        let place = CGRect(x: 50, y: level.end.y, width: 10, height: 0)
+        let near = try #require(level.stretch(near: place, within: 6))
+        #expect(abs(near.lowerBound - 44) <= 1 && abs(near.upperBound - 66) <= 1)
+        #expect(level.stretch(near: place.offsetBy(dx: 0, dy: 7), within: 6) == nil)
+        #expect(course([nil, nil]).stretch(near: place, within: 6) == nil)
+    }
+
     @Test func keepsTheDotWhileItWorksWhole() throws {
         for hours in [0.01, 1, 5000] {
             let place = try #require(course([hours, hours], .working).workPlace)

@@ -9,18 +9,27 @@ struct Course: Equatable, Sendable {
     enum Stretch: Sendable { case known, between, edge }
 
     let size: CGSize
-    /// Where today is: at the edge, or before it if the coordinator stands still.
+    /// Where today is: at the edge, or before it if the coordinator stands still or the line
+    /// ends in the dot of its work.
     let today: Double
     let state: Pace.State
     private let points: [CGPoint]
     private let turns: [Double]
     private let stretches: [Stretch]
 
-    /// - Parameter still: the share of the width the days get if it stands still.
-    init(_ pace: Pace, in size: CGSize, still: Double = 0.72) {
+    /// - Parameters:
+    ///   - still: the share of the width the days get if it stands still.
+    ///   - endsAtWork: whether nothing comes after the dot it has while it works.
+    init(_ pace: Pace, in size: CGSize, still: Double = 0.72, endsAtWork: Bool = false) {
         self.size = size
         state = pace.state
-        today = size.width * (pace.state == .waiting(.stuck) ? still : 1)
+        let end = size.width - Self.workMargin
+        today =
+            switch pace.state {
+            case .waiting(.stuck): size.width * still
+            case .working where endsAtWork && end > Self.workMargin: end
+            default: size.width
+            }
         var points: [CGPoint] = []
         var stretches: [Stretch] = []
         if pace.hours.count > 1, size.width > 0, size.width.isFinite, size.height.isFinite {
@@ -65,6 +74,19 @@ struct Course: Equatable, Sendable {
         }
         let width = points[index].x - points[index - 1].x
         return point(in: index, at: (x - points[index - 1].x) / width).y
+    }
+
+    /// Along which the line is that close to a place.
+    func stretch(near place: CGRect, within distance: Double) -> ClosedRange<Double>? {
+        guard !isEmpty else { return nil }
+        let near = stride(from: max(0, place.minX - distance), through: place.maxX + distance, by: 0.5)
+            .filter { x in
+                let y = height(at: x)
+                return hypot(
+                    max(place.minX - x, 0, x - place.maxX), max(place.minY - y, 0, y - place.maxY))
+                    < distance
+            }
+        return near.first.flatMap { first in near.last.map { first...$0 } }
     }
 
     /// All of it in one, up to today.
@@ -224,8 +246,10 @@ extension Course {
 
         /// On a deep colour, as a card has it.
         static let onColor = Tint(
-            quiet: Shade(.white), slow: Shade(Color(hex: 0xFFD489), dark: Color(hex: 0xFFC970)),
-            slowest: Shade(Color(hex: 0xFFC0B8), dark: Color(hex: 0xFFA79F)),
+            quiet: Shade(.white),
+            slow: Shade(Color(hex: 0xFFD489), dark: Color(hex: 0xFFC970), glass: Color(hex: 0xFFD489)),
+            slowest: Shade(
+                Color(hex: 0xFFC0B8), dark: Color(hex: 0xFFA79F), glass: Color(hex: 0xFFC0B8)),
             work: Shade(Color(hex: 0x00936F), dark: Color(hex: 0x5AD8B4)),
             ring: Shade(.white, dark: .black))
 
@@ -246,11 +270,13 @@ extension Course {
 
 extension GraphicsContext {
     /// The days themselves. If the coordinator stands still, dots follow up to the edge.
+    /// - Parameter covered: where something lies on the line, so that no dot is there.
     func draw(
         _ course: Course, with shading: Shading, width: Double, gaps: Course.Gaps = .dotted,
-        still: Shading? = nil, hasStill: Bool = true
+        still: Shading? = nil, hasStill: Bool = true, covered: ClosedRange<Double>? = nil
     ) {
         guard !course.isEmpty else { return }
+        let isFree = { (dot: CGPoint) in covered.map { !$0.contains(dot.x) } ?? true }
         let style = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
         if gaps == .drawn {
             stroke(course.line, with: shading, style: style)
@@ -261,17 +287,20 @@ extension GraphicsContext {
                 let thin = StrokeStyle(lineWidth: width * 0.6, lineCap: .round, lineJoin: .round)
                 for part in course.parts(.between) { faint.stroke(part, with: shading, style: thin) }
             } else {
-                fill(Path(around: course.dots(every: width * 2.3), width * 0.46), with: shading)
+                fill(Path(around: course.dots(every: width * 2.3).filter(isFree), width * 0.46), with: shading)
             }
             for part in course.parts(.known) { stroke(part, with: shading, style: style) }
-            fill(Path(around: course.loneDays, width * (gaps == .faint ? 0.5 : 0.95)), with: shading)
+            fill(
+                Path(around: course.loneDays.filter(isFree), width * (gaps == .faint ? 0.5 : 0.95)),
+                with: shading)
         }
-        guard hasStill, course.standsStill, course.today < course.size.width else { return }
+        let end = min(course.size.width, covered?.lowerBound ?? .infinity)
+        guard hasStill, course.standsStill, course.today + width * 2.6 < end else { return }
         let y = course.end.y
         stroke(
             Path {
                 $0.addLines([
-                    .init(x: course.today + width * 2.6, y: y), .init(x: course.size.width, y: y),
+                    .init(x: course.today + width * 2.6, y: y), .init(x: end, y: y),
                 ])
             },
             with: still ?? shading,
@@ -280,7 +309,8 @@ extension GraphicsContext {
 
     /// The same in its colours. If nothing was closed at all, a row of dots says so.
     func draw(
-        _ course: Course, in tint: Course.Tint, width: Double, scheme: ColorScheme
+        _ course: Course, in tint: Course.Tint, width: Double, scheme: ColorScheme,
+        covered: ClosedRange<Double>? = nil
     ) {
         guard !course.isEmpty else {
             var faint = self
@@ -294,7 +324,7 @@ extension GraphicsContext {
             with: .linearGradient(
                 tint.gradient(in: scheme), startPoint: .zero,
                 endPoint: CGPoint(x: 0, y: course.size.height)),
-            width: width, still: .color(tint.slowest.color(in: scheme)))
+            width: width, still: .color(tint.slowest.color(in: scheme)), covered: covered)
     }
 
     /// A dot where today is while the coordinator works. At rest there's none.
@@ -307,6 +337,7 @@ extension GraphicsContext {
 
 extension Course {
     static let dot = 5.0
+    private static let workMargin = dot + 8
 
     /// Two weeks in which nothing was closed: a dot for each day, at the bottom.
     var quietDays: [CGPoint] {
@@ -321,7 +352,7 @@ extension Course {
 
     /// The dot's middle: on the line, and whole.
     var workPlace: CGPoint? {
-        let margin = Self.dot + 8
+        let margin = Self.workMargin
         guard size.width > 2 * margin, size.height > 2 * margin else { return nil }
         let x = size.width - margin
         let y = isEmpty ? size.height : height(at: x)

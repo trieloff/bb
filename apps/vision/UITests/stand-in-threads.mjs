@@ -104,6 +104,32 @@ const coordinating = new Map();
 const merged = new Set();
 const levels = new Map();
 
+let refusesPins = false;
+export const refusePins = () => (refusesPins = true);
+
+const pinKey = (number) => number.toFixed(12);
+const placeOf = (id, otherwise) => {
+  const key = changes.get(id)?.pinSortKey;
+  return key?.startsWith("0.") ? Number(key) : otherwise;
+};
+
+function placePin(id, { previousThreadId, nextThreadId }) {
+  hear({ placed: id, after: previousThreadId, before: nextThreadId });
+  if (refusesPins)
+    return [{ code: "conflict", message: "Another one is there now." }, 409];
+  const [above, below] = [
+    placeOf(previousThreadId, 0),
+    placeOf(nextThreadId, 1),
+  ];
+  return change(id, { pinSortKey: pinKey((above + below) / 2) });
+}
+
+export function pin(id) {
+  const places = [...changes.keys()].map((other) => placeOf(other, 1));
+  const pinSortKey = pinKey(Math.min(1, ...places) / 2);
+  return change(id, { pinnedAt: Date.now(), pinSortKey });
+}
+
 let model;
 let flock = [];
 let flockWorkers = [];
@@ -127,6 +153,7 @@ export function restoreThreads() {
   ])
     kept.clear();
   sent.length = 0;
+  refusesPins = false;
   for (const { id, snoozedFor } of others) {
     if (snoozedFor)
       snoozes.set(id, {
@@ -457,7 +484,8 @@ export const threadRoutes = {
     });
   },
   "POST unread": (id) => change(id, { lastReadAt: 0 }),
-  "POST pin": (id) => change(id, { pinnedAt: Date.now(), pinSortKey: "a" }),
+  "POST pin": pin,
+  "PATCH pin-order": placePin,
   "POST unpin": (id) => change(id, { pinnedAt: null, pinSortKey: null }),
   "POST title/regenerate": () => [
     { code: "unavailable", message: "No title service is available." },

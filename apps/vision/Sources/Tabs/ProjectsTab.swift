@@ -19,6 +19,7 @@ private struct ProjectList: View {
     @State private var opened: Set<String> = []
     /// Beside the list, where an iPhone Duo has its buttons and the time.
     @State private var sides = Sides()
+    @State private var pinDrag = PinDrag()
 
     var body: some View {
         let board = model.board
@@ -26,21 +27,41 @@ private struct ProjectList: View {
         let attention = board.desk.attention
         let lists = ThreadLists(
             threads: board.threads, decisions: board.decisions, attention: attention, at: board.time)
+        let pinned = lists.pinnedCoordinators
         let coordinators = order.sort(
-            lists.coordinators, decisions, attention, opened: opened, at: board.time)
+            lists.coordinators.filter { !$0.thread.isPinned }, decisions, attention, opened: opened,
+            at: board.time)
         let others = ProjectListItem.items(
             board.projects, coordinators: decisions.coordinators, by: order)
         let paces = board.paces
         let byID = Dictionary(paces.map { ($0.id, $0) }) { first, _ in first }
-        ThreadList(tab: .projects, families: coordinators) {
-            if !lists.coordinators.isEmpty {
+        ThreadList(tab: .projects, families: coordinators, cards: pinned) {
+            if !pinned.isEmpty {
+                Section {
+                } header: {
+                    PinGrid(
+                        families: pinned, all: lists.coordinators, paces: byID,
+                        opened: places.isStacked ? nil : places.path(in: .projects).first?.threadID,
+                        drag: pinDrag
+                    )
+                    .padding(.top, 12)
+                    .textCase(nil)
+                    .listRowInsets(EdgeInsets())
+                }
+                .listSectionMargins(.top, 0)
+            }
+            let flock = pinned.isEmpty ? paces : lines(paces, without: pinned)
+            if !coordinators.isEmpty, pinned.isEmpty || flock.contains(where: \.hasLine) {
                 Section {
                     FlockRow(
-                        paces: paces, working: lists.coordinators.count(where: \.isWorking),
+                        paces: flock,
+                        isQuiet: !pinned.isEmpty, working: lists.coordinators.count(where: \.isWorking),
                         questions: questions(attention, of: decisions), sides: sides)
                 }
                 // The lines go from one edge to the other.
                 .listSectionMargins([.top, .horizontal], 0)
+            }
+            if !coordinators.isEmpty {
                 Section {
                     ThreadRows(
                         families: coordinators, style: .working, places: lists.places, paces: byID)
@@ -62,6 +83,7 @@ private struct ProjectList: View {
                 }
             }
         }
+        .environment(\.pinDrag, pinned.isEmpty ? nil : pinDrag)
         #if targetEnvironment(macCatalyst)
             .listStyle(.sidebar)
         #else
@@ -84,6 +106,12 @@ private struct ProjectList: View {
                 }
             }
         }
+    }
+
+    /// Those that are cards have their lines there.
+    private func lines(_ paces: [Pace], without pinned: [ThreadFamily]) -> [Pace] {
+        let ids = Set(pinned.map(\.id))
+        return paces.filter { !ids.contains($0.id) }
     }
 
     private func open(_ thread: ThreadSummary) {
@@ -142,26 +170,31 @@ private struct Sides: Equatable, Sendable {
 private struct FlockRow: View {
     @Environment(AppPlaces.self) private var places
     let paces: [Pace]
+    /// Below cards it's only the lines.
+    let isQuiet: Bool
     /// Also those that wait for the person while others go on.
     let working: Int
     let questions: Int
     let sides: Sides
     @ScaledMetric(relativeTo: .body) private var height = 92.0
+    @ScaledMetric(relativeTo: .body) private var quietHeight = 56.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                let total = Text(paces.count == 1 ? "1 coordinator" : "\(paces.count) coordinators")
-                    .bold().foregroundStyle(Shade.words)
-                Text("\(total), \(working) at work").foregroundStyle(Shade.softWords)
-                Spacer(minLength: 0)
-                if questions > 0 { questionButton }
+            if !isQuiet {
+                HStack(spacing: 8) {
+                    let total = Text(paces.count == 1 ? "1 coordinator" : "\(paces.count) coordinators")
+                        .bold().foregroundStyle(Shade.words)
+                    Text("\(total), \(working) at work").foregroundStyle(Shade.softWords)
+                    Spacer(minLength: 0)
+                    if questions > 0 { questionButton }
+                }
+                .padding(.horizontal, 20)
+                .frame(minHeight: RowSize.least)
             }
-            .padding(.horizontal, 20)
-            .frame(minHeight: RowSize.least)
             if paces.contains(where: \.hasLine) {
                 Flock(paces: paces)
-                    .frame(height: height)
+                    .frame(height: isQuiet ? quietHeight : height)
                     .padding(.leading, -sides.leading)
                     .padding(.trailing, -sides.trailing)
                     .accessibilityHidden(true)
