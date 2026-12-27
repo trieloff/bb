@@ -829,7 +829,10 @@ for it with the page's box.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
 - A coordinator's last 14 days (`CourseLine`) are the lower edge of its band, and the end
-  of its open header. `RoomForLine` keeps the first message clear of them.
+  of its open header. `RoomForSky` keeps the first message clear of them.
+- Between an iPad's floating sidebars, the open header is a card.
+- Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
+  button (`SkyBand.strip`).
 - `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box

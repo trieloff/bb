@@ -168,9 +168,10 @@ final class ThreadCovers {
     }
 
     /// The part of a picture a band shows, with all that lies over it.
-    func band(_ hash: String, size: CGSize, scale: Double) async -> UIImage? {
+    /// - Parameter isBare: whether nothing lies over it.
+    func band(_ hash: String, size: CGSize, scale: Double, isBare: Bool = false) async -> UIImage? {
         await made(Self.bandName(hash, size)) { data in
-            await SkyArt.band(data, size: size, scale: scale)
+            await SkyArt.band(data, size: size, scale: scale, isBare: isBare)
         } from: {
             hash
         }

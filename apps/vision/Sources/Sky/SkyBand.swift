@@ -19,6 +19,13 @@ struct SkyBand: View {
 
     /// The band ends a little below the bar.
     static let below = 4.0
+    /// A Mac's toolbar has a ground nothing shows through. So the band lies below it, with
+    /// nothing on it, and this is how high it is.
+    #if targetEnvironment(macCatalyst)
+        static let strip = 56.0
+    #else
+        static let strip = 0.0
+    #endif
     private static let fade = 16.0
 
     /// How far a line may go down from there.
@@ -122,7 +129,8 @@ struct SkyBand: View {
             .task(id: Need(hash: hash, size: size)) {
                 // Before the window is laid out it's not known how much the bars take.
                 guard top > 0, width > 0,
-                    let image = await model.board.covers.band(hash, size: size, scale: scale),
+                    let image = await model.board.covers.band(
+                        hash, size: size, scale: scale, isBare: Self.strip > 0),
                     !Task.isCancelled
                 else { return }
                 drawn = Drawn(hash: hash, size: size, image: image)
@@ -165,7 +173,7 @@ struct ThreadGround: View {
                         endPoint: .bottom
                     )
                     .frame(height: Self.glow)
-                    .padding(.top, proxy.safeAreaInsets.top + SkyBand.below)
+                    .padding(.top, proxy.safeAreaInsets.top + SkyBand.strip + SkyBand.below)
                 }
                 .ignoresSafeArea()
             }
@@ -188,18 +196,15 @@ struct ThreadSky: View {
     var body: some View {
         let colours = SkyColours(hue: cover.hue)
         GeometryReader { proxy in
-            let insets = proxy.safeAreaInsets
+            let insets = room(proxy.safeAreaInsets)
             let width = proxy.size.width + insets.leading + insets.trailing
             ZStack(alignment: .top) {
-                SkyBand(
-                    cover: cover, colours: colours, top: insets.top, width: width,
-                    pace: model.board.pace(of: thread.threadID), sides: floatingRoom?.side ?? 0
-                )
-                    .onTapGesture { look.isOpen = true }
-                    .gesture(
-                        DragGesture(minimumDistance: 12).onChanged {
-                            if $0.translation.height > 24 { look.isOpen = true }
-                        })
+                #if targetEnvironment(macCatalyst)
+                    // The messages would come out from under the band again, in the toolbar.
+                    Rectangle().fill(colours.tint).frame(height: proxy.safeAreaInsets.top)
+                        .offset(y: -proxy.safeAreaInsets.top)
+                #endif
+                band(colours, top: insets.top, width: width)
                 if look.isOpen {
                     Dimmed { look.isOpen = false }.transition(.opacity)
                     ThreadHeader(
@@ -216,22 +221,71 @@ struct ThreadSky: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea(.container)
+            .ignoresSafeArea(.container, edges: Self.edges)
             .animation(reducesMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.34), value: look.isOpen)
         }
         .environment(\.sky, colours)
     }
+
+    #if targetEnvironment(macCatalyst)
+        private static let edges = Edge.Set.bottom
+
+        private func room(_ insets: EdgeInsets) -> EdgeInsets {
+            var insets = insets
+            insets.top = SkyBand.strip - SkyBand.below
+            // Between the sidebars, which show what lies below them.
+            (insets.leading, insets.trailing) = (0, 0)
+            return insets
+        }
+
+        /// It's all there is to open the header with.
+        private func band(_ colours: SkyColours, top: Double, width: Double) -> some View {
+            Button { look.isOpen = true } label: {
+                skyBand(colours, top: top, width: width)
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: "chevron.down").font(.caption.bold())
+                            .frame(width: 26, height: 26)
+                            .background(.regularMaterial, in: .circle)
+                            .padding(8)
+                    }
+            }
+            .buttonStyle(.plain)
+            .help("Pictures and actions")
+            .accessibilityLabel("Pictures and actions")
+            .accessibilityIdentifier("thread-band")
+        }
+    #else
+        private static let edges = Edge.Set.all
+
+        private func room(_ insets: EdgeInsets) -> EdgeInsets { insets }
+
+        /// VoiceOver has the title for the same.
+        private func band(_ colours: SkyColours, top: Double, width: Double) -> some View {
+            skyBand(colours, top: top, width: width)
+                .onTapGesture { look.isOpen = true }
+                .gesture(
+                    DragGesture(minimumDistance: 12).onChanged {
+                        if $0.translation.height > 24 { look.isOpen = true }
+                    })
+        }
+    #endif
+
+    private func skyBand(_ colours: SkyColours, top: Double, width: Double) -> SkyBand {
+        SkyBand(
+            cover: cover, colours: colours, top: top, width: width,
+            pace: model.board.pace(of: thread.threadID), sides: floatingRoom?.side ?? 0)
+    }
 }
 
-/// At the start of a coordinator's messages, for its line not to lie over the first.
-struct RoomForLine: View {
+/// At the start of the messages, for the first not to lie below a coordinator's line, or
+/// the band of a Mac.
+struct RoomForSky: View {
     @Environment(AppModel.self) private var model
     let threadID: String
 
     var body: some View {
-        if model.board.pace(of: threadID)?.isKnown == true {
-            Color.clear.frame(height: SkyBand.rise)
-        }
+        let line = model.board.pace(of: threadID)?.isKnown == true ? SkyBand.rise : 0
+        if line + SkyBand.strip > 0 { Color.clear.frame(height: line + SkyBand.strip) }
     }
 }
 
@@ -245,6 +299,7 @@ private struct Dimmed: View {
             Color.black.opacity(scheme == .dark ? 0.45 : 0.22).contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .keyboardShortcut(.cancelAction)
         .accessibilityLabel("Close")
         .accessibilityIdentifier("close-header")
     }

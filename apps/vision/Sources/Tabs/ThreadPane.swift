@@ -51,6 +51,7 @@ extension ThreadPane where Page == ThreadScreen {
 /// The bar over a thread: its title, which opens its header, and its details.
 private struct ThreadBar: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
@@ -65,19 +66,23 @@ private struct ThreadBar: ViewModifier {
         content
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            #if os(iOS)
+            #if os(iOS) && !targetEnvironment(macCatalyst)
                 .modifier(SideTitle { pill })
                 // The clock is only as light as the bar's signs over a ground of the bar's.
                 .toolbarBackground(.clear, for: .navigationBar)
                 .toolbarBackgroundVisibility(
                     isOnPicture ? .visible : shell.conversation.current == nil ? .automatic : .hidden,
                     for: .navigationBar)
-                .toolbarColorScheme(isOnPicture && !isBesidePictures ? .dark : nil, for: .navigationBar)
+                // With nil in between, it would stay as it was then.
+                .toolbarColorScheme(
+                    isOnPicture ? (isBesidePictures ? colorScheme : .dark) : nil, for: .navigationBar)
                 // Below the messages there's the box to write in.
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
             #if targetEnvironment(macCatalyst)
                 .background { WindowSubtitle(text: subtitle) }
+                .toolbarBackgroundVisibility(
+                    shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
                 .toolbar {
                     ThreadControls(shell: shell, tab: tab)
                     ToolbarItem(placement: .topBarTrailing) { ThreadMenuItem(shell: shell, thread: thread) }

@@ -9,6 +9,8 @@ struct ThreadHeader: View {
     @Environment(\.sky) private var sky
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.floatingRoom) private var floatingRoom
     let shell: WebShell
     let thread: ThreadReference
     /// What the band behind it has.
@@ -31,14 +33,18 @@ struct ThreadHeader: View {
     private var cover: Cover { opened ?? board.covers.covers[thread.threadID] ?? held }
     private var colours: SkyColours { SkyColours(hue: held.hue) }
     /// Beside each other, as on a phone on its side.
-    private var isWide: Bool { room.width > room.height }
+    private var isWide: Bool { verticalSizeClass == .compact }
+    /// What the sidebars keep free, where it hangs between them.
+    private var side: Double { floatingRoom?.side ?? 0 }
+    private var trailing: Double { floatingRoom == nil ? insets.trailing : 0 }
 
     var body: some View {
         let summary = board.thread(thread.threadID)
         Group {
             if isWide { wide(summary) } else { tall(summary) }
         }
-        .background { Rectangle().fill(colours.tint).shadow(color: .black.opacity(0.28), radius: 20, y: 12) }
+        .clipShape(shape)
+        .background { shape.fill(colours.tint).shadow(color: .black.opacity(0.28), radius: 20, y: 12) }
         .modifier(MergePrompt(facts: facts, asked: $asked))
         .modifier(ThreadActionPrompts(prompt: $prompt) { _, _ in leave() })
         .sheet(isPresented: $isChoosing) {
@@ -61,6 +67,11 @@ struct ThreadHeader: View {
         .accessibilityAddTraits(.isModal)
     }
 
+    private var shape: UnevenRoundedRectangle {
+        let radius = side > 0 ? FloatingRoom.corner : 0
+        return .init(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
+    }
+
     private func close() { look.isOpen = false }
 
     private func leave() {
@@ -72,10 +83,15 @@ struct ThreadHeader: View {
 
     private func tall(_ summary: ThreadSummary?) -> some View {
         let most = room.height - insets.bottom - 60
+        let width = room.width - 2 * side
+        let height = min(
+            Tiles.height(cover.pictures.count, width: width), room.height * Self.mostPictures)
         let whole = VStack(spacing: 0) {
-            pictures(width: room.width, height: Tiles.height(cover.pictures.count, width: room.width))
+            pictures(width: width, height: height)
             words(summary)
-                .padding(.horizontal, Self.margin)
+                .frame(maxWidth: ThreadColumn.measure)
+                .padding(.leading, Self.margin)
+                .padding(.trailing, Self.margin + trailing)
                 .padding(.top, 16)
                 .padding(.bottom, 12)
             if let pace { line(pace, height: 50).padding(.bottom, 8) } else { grip }
@@ -89,8 +105,11 @@ struct ThreadHeader: View {
         }
         .frame(maxHeight: most, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
-        .frame(width: room.width)
+        .frame(width: width)
     }
+
+    /// As a share of the window's height: a square on a phone.
+    private static let mostPictures = 0.465
 
     /// Where it scrolls, that comes first.
     private var closing: some Gesture {
@@ -111,7 +130,7 @@ struct ThreadHeader: View {
                     if let pace { line(pace, height: 42) }
                 }
                 .padding(.leading, Self.margin)
-                .padding(.trailing, Self.margin + insets.trailing)
+                .padding(.trailing, Self.margin + trailing)
                 .padding(.bottom, 16)
             }
             .contentMargins(.top, insets.top + 8, for: .scrollContent)
@@ -145,21 +164,23 @@ struct ThreadHeader: View {
                 Hills(turns: cover.turns, colours: colours)
             } else {
                 HeaderTiles(
-                    pictures: cover.pictures, colours: colours, width: width,
-                    open: open
+                    pictures: cover.pictures, colours: colours,
+                    size: CGSize(width: width, height: height), open: open
                 ) { picture in
                     chooseAsCover(picture)
                 }
-                // For the clock and the bar over them.
-                LinearGradient(
-                    stops: [
-                        .init(color: .black.opacity(0.58), location: 0.1),
-                        .init(color: .black.opacity(0.2), location: 0.65),
-                        .init(color: .clear, location: 1),
-                    ], startPoint: .top, endPoint: .bottom
-                )
-                .frame(height: insets.top + 20)
-                .allowsHitTesting(false)
+                if SkyBand.strip == 0 {
+                    // For the clock and the bar over them.
+                    LinearGradient(
+                        stops: [
+                            .init(color: .black.opacity(0.58), location: 0.1),
+                            .init(color: .black.opacity(0.2), location: 0.65),
+                            .init(color: .clear, location: 1),
+                        ], startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: insets.top + 20)
+                    .allowsHitTesting(false)
+                }
             }
         }
         .frame(width: width, height: height)
@@ -215,6 +236,12 @@ struct ThreadHeader: View {
                     .foregroundStyle(Shade.softWords)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                     .padding(.top, 2)
+                    .tint(colours.ink)
+                    .environment(\.openURL, OpenURLAction { _ in
+                        close()
+                        shell.side.openPictures(in: thread)
+                        return .handled
+                    })
                     .accessibilityIdentifier("thread-facts")
             }
             buttons(summary).padding(.top, 15)
@@ -229,6 +256,7 @@ struct ThreadHeader: View {
             issues: board.decisions?.coordinators[summary.id]?.metrics?.issues ?? 0,
             pace: pace?.caption,
             pictures: cover.total ?? cover.pictures.count,
+            listed: shell.conversation.current?.showpieces.count { $0.isPicture } ?? 0,
             from: summary.createdAt, to: summary.updatedAt
         ).line
     }
@@ -236,12 +264,6 @@ struct ThreadHeader: View {
     // MARK: - Buttons
 
     private func buttons(_ summary: ThreadSummary?) -> some View {
-                    .tint(colours.ink)
-                    .environment(\.openURL, OpenURLAction { _ in
-                        close()
-                        shell.side.openPictures(in: thread)
-                        return .handled
-                    })
         let family = board.family(of: thread.threadID)
         let step = summary.flatMap(step)
         // Large words need all of the width.
@@ -256,7 +278,6 @@ struct ThreadHeader: View {
                 .buttonStyle(HeaderButtonStyle(ground: colours.main, words: colours.onMain))
                 .accessibilityIdentifier("header-step")
             }
-            listed: shell.conversation.current?.showpieces.count { $0.isPicture } ?? 0,
             others(family, besides: step)
         }
     }
@@ -386,6 +407,8 @@ struct HeaderFacts {
     var issues = 0
     var pace: String?
     var pictures = 0
+    /// How many of them the details have.
+    var listed = 0
     var from = Date.distantPast
     var to = Date.distantPast
 
@@ -407,13 +430,20 @@ struct HeaderFacts {
             let numbers = figure.pieces.map { Text($0.text).foregroundStyle($0.shade ?? .words) }
             parts.append(Text("\(numbers[0]) \(numbers[1])"))
         }
-    /// How many of them the details have.
-    var listed = 0
         if issues > 0 { parts.append(Text("\(issues) issue\(issues == 1 ? "" : "s")")) }
         if let pace { parts.append(Text(pace)) }
         if pictures > 0 { parts.append(count) }
         if from > .distantPast { parts.append(Text(dates)) }
         return parts
+    }
+
+    /// Leads to them in the details if all of them are there.
+    var leadsToPictures: Bool { pictures > 0 && listed >= pictures }
+
+    private var count: Text {
+        var words = AttributedString("\(pictures) picture\(pictures == 1 ? "" : "s")")
+        if leadsToPictures { words.link = URL(string: "details:pictures") }
+        return Text(words)
     }
 
     /// "19–26 Nov", or the one day.
@@ -437,15 +467,6 @@ private struct HeaderParking: View {
         case .settled: UnsettleButton(family: family, hand: hand)
         case .snoozed: WakeButton(family: family, hand: hand)
         case nil:
-    /// Leads to them in the details if all of them are there.
-    var leadsToPictures: Bool { pictures > 0 && listed >= pictures }
-
-    private var count: Text {
-        var words = AttributedString("\(pictures) picture\(pictures == 1 ? "" : "s")")
-        if leadsToPictures { words.link = URL(string: "details:pictures") }
-        return Text(words)
-    }
-
             if isCoordinator {
                 SnoozeButton(family: family, hand: hand)
             } else {
@@ -500,13 +521,13 @@ private struct HeaderTiles: View {
 
     let pictures: [Cover.Picture]
     let colours: SkyColours
-    let width: Double
+    let size: CGSize
     let open: (Cover.Picture, UIImage?) -> Void
     /// Nil if it can't be chosen.
     let choose: (Cover.Picture) -> (() -> Void)?
 
     var body: some View {
-        let frames = Tiles.frames(pictures.count, width: width)
+        let frames = Tiles.frames(pictures.count, in: size)
         ZStack(alignment: .topLeading) {
             ForEach(Array(zip(pictures, frames).enumerated()), id: \.element.0.id) { index, tile in
                 let (picture, frame) = tile
@@ -525,7 +546,7 @@ private struct HeaderTiles: View {
                 .offset(x: frame.minX, y: frame.minY)
             }
         }
-        .frame(width: width, height: Tiles.height(pictures.count, width: width), alignment: .topLeading)
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(pictures.count == 1 ? "1 picture" : "\(pictures.count) pictures")
     }

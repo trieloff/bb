@@ -16,7 +16,7 @@ enum SkyArt {
     ])
 
     @concurrent
-    static func band(_ data: Data, size: CGSize, scale: Double) async -> UIImage? {
+    static func band(_ data: Data, size: CGSize, scale: Double, isBare: Bool = false) async -> UIImage? {
         guard size.width >= 1, size.height >= 1,
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let picture = CGImageSourceCreateThumbnailAtIndex(
@@ -34,6 +34,10 @@ enum SkyArt {
             height: (size.height * scale).rounded())
         guard let part = part(of: picture, in: place, margin: margin) else { return nil }
         let whole = CIImage(cgImage: part)
+        if isBare {
+            return context.createCGImage(whole.cropped(to: place), from: place)
+                .map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
+        }
         func blurred(_ radius: Double) -> CIImage {
             let filter = CIFilter.gaussianBlur()
             filter.inputImage = whole

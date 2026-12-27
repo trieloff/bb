@@ -58,6 +58,7 @@ struct ThreadScreen: View {
         let shows = needsPage || isAlone && shell.phase == .ready
         let view = ShellWebView(shell: shell)
             .padding(.bottom, isAlone && !needsPage ? boxRoom : 0)
+            .padding(.top, isAlone ? SkyBand.strip : 0)
             .padding(.horizontal, isAlone ? floatingRoom?.side ?? 0 : 0)
             .opacity(shows ? 1 : 0)
             .accessibilityHidden(!shows)

@@ -66,9 +66,15 @@ struct SkyTests {
 
     @Test("Pictures fill the header without lying over each other", arguments: 1...6)
     func tilesFit(count: Int) {
-        let width = 402.0
-        let whole = CGRect(x: 0, y: 0, width: width, height: Tiles.height(count, width: width))
-        let frames = Tiles.frames(count, width: width)
+        fit(count, in: CGSize(width: 402, height: Tiles.height(count, width: 402)))
+        // Between an iPad's sidebars, and in a wide window.
+        fit(count, in: CGSize(width: 530, height: 388))
+        fit(count, in: CGSize(width: 1100, height: 370))
+    }
+
+    private func fit(_ count: Int, in size: CGSize) {
+        let whole = CGRect(origin: .zero, size: size)
+        let frames = Tiles.frames(count, in: size)
         #expect(frames.count == count)
         for (index, frame) in frames.enumerated() {
             #expect(whole.insetBy(dx: -0.01, dy: -0.01).contains(frame))
@@ -144,18 +150,18 @@ struct SkyTests {
         #expect(HeaderFacts().line == nil)
     }
 
-    @Test("Reads what the plugin says") func readsCovers() throws {
-        struct Answer: Decodable { let covers: [Cover] }
-        let json = """
-            {"covers":[{"threadId":"thr_a","hue":52,"hueFrom":"picture","total":14,
-              "pictures":[{"hash":"ab12","width":900,"height":600,"from":"user"}],
-              "turns":{"from":1,"step":2.5,"counts":[1,0,3]},"later":true},
     @Test("Its pictures lead to the details if all are there") func leadsToPictures() {
         #expect(HeaderFacts(pictures: 3, listed: 3).leadsToPictures)
         #expect(!HeaderFacts(pictures: 14, listed: 3).leadsToPictures)
         #expect(!HeaderFacts().leadsToPictures)
     }
 
+    @Test("Reads what the plugin says") func readsCovers() throws {
+        struct Answer: Decodable { let covers: [Cover] }
+        let json = """
+            {"covers":[{"threadId":"thr_a","hue":52,"hueFrom":"picture","total":14,
+              "pictures":[{"hash":"ab12","width":900,"height":600,"from":"user"}],
+              "turns":{"from":1,"step":2.5,"counts":[1,0,3]},"later":true},
              {"threadId":"thr_b","hue":7,"hueFrom":"name","pictures":[],"total":null,"turns":null}]}
             """
         let covers = try JSONDecoder().decode(Answer.self, from: Data(json.utf8)).covers
