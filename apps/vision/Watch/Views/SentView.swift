@@ -9,32 +9,37 @@ struct SentView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 8) {
-                    WristCard(pace: sent.pace) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(sent.title).wristFont(.title)
-                            if let words = sent.words {
-                                Text(words).wristFont(.body).lineLimit(4)
-                            }
-                            if let next = sent.next {
-                                Text("\(next) is next").wristFont(.small)
-                                    .foregroundStyle(Shade.softWords)
-                            }
+                WristCard(pace: sent.pace) {
+                    VStack(spacing: 4) {
+                        Text(sent.title).wristFont(.question)
+                        if let words = sent.words {
+                            Text(words).wristFont(.body).lineLimit(4)
+                        }
+                        if let next = sent.next {
+                            Text("\(next) is next").wristFont(.small)
+                                .foregroundStyle(Shade.softWords)
                         }
                     }
+                }
+            }
+            .defaultScrollAnchor(.center, for: .alignment)
+            .containerBackground(Shade.going.dark.gradient.opacity(0.25), for: .navigation)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    PlaceSign(symbol: "checkmark", shade: .going, spoken: "Sent")
+                }
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Spacer()
                     Button {
                         Task { await desk.undo() }
                     } label: {
-                        WristLabel(title: "Undo", symbol: "arrow.uturn.backward")
+                        Text("Undo").wristFont(.body)
                     }
-                    .wristButton()
+                    .controlSize(.large)
                     .accessibilityIdentifier("undo-answer")
+                    Spacer()
                 }
-                .belowWristTitle()
             }
-            .wristTitle(
-                WristTitle(
-                    name: "bb", symbol: AttentionSymbol.calm, shade: .going, spoken: "Sent"))
         }
         .background(.black)
         .onAppear { AccessibilityNotification.Announcement("\(sent.title). Undo?").post() }

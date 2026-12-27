@@ -15,6 +15,8 @@
             /// What the iPhone hands over comes to an app that already runs.
             let isHandedOver: Bool?
             let undoTime: Double
+            /// As with the wrist down.
+            let isLowered: Bool?
         }
 
         static func follow(_ wrist: Wrist) async {
@@ -43,6 +45,7 @@
             wrist.line.hangUp()
             wrist.line.forget()
             wrist.desk.holdTime = min(order.undoTime, AttentionAnswer.holdTime)
+            wrist.desk.isLowered = order.isLowered == true
             let handover = Handover(
                 server: order.server.map {
                     ServerProfile(
@@ -65,6 +68,9 @@
         func body(content: Content) -> some View {
             content
                 .id(wrist.desk.beginsAnew)
+                .transformEnvironment(\.redactionReasons) {
+                    if wrist.desk.isLowered { $0.insert(.privacy) }
+                }
                 .task { await Rehearsal.follow(wrist) }
         }
     }

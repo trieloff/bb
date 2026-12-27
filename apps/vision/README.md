@@ -417,6 +417,15 @@ In a form, an answer can be said as well. It's recorded and written down by the 
 (`system/voice-transcription`), as in the iPhone's Inbox: watchOS recognizes no speech
 for apps. In the Simulator nothing is recorded, played or felt.
 
+The watch app leaves words, names and buttons to the system's own places: the name stands
+under the time, and what one can do is in the corners at the bottom, the main thing in
+the middle. `Dial.swift` is the ring of all coordinators, a mark for each: those that
+stand still, those that ask, those at work, the others. The app opens with it, and the
+widget has it, too. On a card, the ring around the sign says how far one is through all
+that waits. An answer is in the bar only if its words fit there; if not, or if none is
+suggested, all of them stand under the card. With the wrist down everything stays in its
+place, without the words of a talk.
+
 [tn3135]: https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos
 
 ### The widget

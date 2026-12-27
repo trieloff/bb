@@ -93,17 +93,18 @@ private struct NeedsPhone: View {
 }
 
 /// The talk, then one card per page. The Crown reads a long one to its end and then
-/// goes on.
+/// goes on. What's in the corners belongs to the page in front.
 private struct Pages: View {
     @Environment(WristDesk.self) private var desk
     @Environment(OpenLine.self) private var line
+    @WristDown private var isDim
 
     var body: some View {
         @Bindable var desk = desk
         let stops = desk.stops
         let paces = desk.paces
         TabView(selection: $desk.page) {
-            TalkPage().tag(WristDesk.Page.talk)
+            TalkPage(paces: paces).tag(WristDesk.Page.talk)
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                 StopPage(
                     stop: stop, place: stops.count > 1 ? "\(index + 1) of \(stops.count)" : nil,
@@ -114,29 +115,45 @@ private struct Pages: View {
             FlockPage(paces: paces).tag(WristDesk.Page.flock)
         }
         .tabViewStyle(.verticalPage)
-        .wristTitle(title)
-    }
-
-    private var title: WristTitle {
-        if case .stop(let id) = desk.page, let stop = desk.stops.first(where: { $0.id == id }) {
-            return WristTitle(stop)
-        }
-        if desk.page == .talk { return talk }
-        let isCalm = desk.stops.isEmpty
-        return WristTitle(
-            name: "bb", symbol: isCalm ? AttentionSymbol.calm : AttentionSymbol.queue,
-            shade: isCalm ? .going : .softWords, spoken: isCalm ? "All done" : "All")
-    }
-
-    private var talk: WristTitle {
-        if line.isLive {
-            if let stop = desk.stop(about: line.subject) { return WristTitle(stop) }
-            if let mate = desk.mate(about: line.subject) {
-                return WristTitle(
-                    name: mate.name, symbol: "waveform", shade: .talkRing, spoken: "Talking about")
+        .navigationTitle(title)
+        .toolbar {
+            if let index = front {
+                let kind = stops[index].kind
+                ToolbarItem(placement: .topBarLeading) {
+                    PlaceSign(
+                        symbol: kind.bareSymbol, shade: kind.shade,
+                        spoken: "\(kind.spoken), \(index + 1) of \(stops.count)",
+                        share: Double(index + 1) / Double(stops.count))
+                }
             }
+            ToolbarItemGroup(placement: .bottomBar) { bar }
         }
-        return WristTitle(name: "bb", symbol: "waveform", shade: .talkRing, spoken: "Talk")
+    }
+
+    /// Where the card in front is among all.
+    private var front: Int? {
+        guard case .stop(let id) = desk.page else { return nil }
+        return desk.stops.firstIndex { $0.id == id }
+    }
+
+    private var title: String {
+        if let front { return desk.stops[front].name }
+        if desk.page == .flock { return desk.stops.isEmpty ? "All done" : "All" }
+        guard line.isLive else { return "" }
+        return desk.stop(about: line.subject)?.name ?? desk.mate(about: line.subject)?.name ?? "bb"
+    }
+
+    @ViewBuilder
+    private var bar: some View {
+        if let front {
+            if case .one(let entry) = desk.stops[front] { StopBar(entry: entry).id(entry.id) }
+        } else if desk.page == .flock {
+            FlockBar()
+        } else if line.isLive {
+            TalkBar(isDim: isDim)
+        } else {
+            StartBar()
+        }
     }
 }
 

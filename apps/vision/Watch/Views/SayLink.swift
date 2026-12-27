@@ -35,7 +35,8 @@ struct SayLink: View {
             .disabled(line.isLive)
             .accessibilityHint("To \(name)")
             .accessibilityIdentifier("say")
-            WriteLink(name: name, write: say).opacity(isHeld ? 0 : 1).disabled(isHeld)
+            WriteLink(name: name, write: say).wristButton().frame(width: 48)
+                .opacity(isHeld ? 0 : 1).disabled(isHeld)
         }
     }
 
@@ -72,9 +73,9 @@ private struct HoldStyle: ButtonStyle {
             .foregroundStyle(.white)
             .background(
                 isMain ? AnyShapeStyle(Shade.suggestion.dark) : AnyShapeStyle(Color(white: 0.25)),
-                in: .rect(cornerRadius: 20))
+                in: .rect(cornerRadius: 22))
             .opacity(configuration.isPressed ? 0.8 : 1)
-            .contentShape(.rect(cornerRadius: 20))
+            .contentShape(.rect(cornerRadius: 22))
             .onChange(of: configuration.isPressed) { press(configuration.isPressed) }
     }
 }
@@ -91,8 +92,6 @@ struct WriteLink: View {
         } onSubmit: { words in
             write(words)
         }
-        .wristButton()
-        .frame(width: 48)
         .accessibilityLabel("Write")
         .accessibilityHint("To \(name)")
         .accessibilityIdentifier("write")
@@ -135,31 +134,47 @@ private struct Listening: View {
 /// All there is while the person speaks: to whom, and the button that ends it.
 struct ListeningPage: View {
     @Environment(WristVoice.self) private var voice
+    @Environment(\.accessibilityReduceMotion) private var isStill
     let name: String
 
     var body: some View {
-        VStack(spacing: 6) {
-            Text("To \(name)").wristFont(.title).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
-            Spacer(minLength: 0)
-            Listening(height: 52).accessibilityIdentifier("listening")
-            Spacer(minLength: 0)
-            Button {
-                Task { await voice.finish() }
-            } label: {
-                WristLabel(title: "Send", symbol: "arrow.up")
-            }
-            .wristButton(isMain: true)
-            .handGestureShortcut(.primaryAction)
-            .disabled(voice.stage == .writing)
-            .accessibilityIdentifier("send-voice")
+        let level = isStill ? 0.7 : 0.35 + 0.65 * min(1, sqrt(voice.levels.last ?? 0) * 1.3)
+        VStack(spacing: 4) {
+            Text("To \(name)").wristFont(.title).lineLimit(1).scenePadding(.horizontal)
+            Pulse(level: voice.stage == .writing ? 0.3 : level, shade: Shade(.white.opacity(0.8)))
+                .animation(isStill ? nil : .easeOut(duration: 0.15), value: level)
+                .overlay {
+                    if voice.stage == .writing {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "mic.fill").font(.title3)
+                    }
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(voice.stage == .writing ? "Writing it down" : "Listening")
+                .accessibilityIdentifier("listening")
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, 12)
         .foregroundStyle(Shade.words)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel", systemImage: "xmark") { voice.cancel() }
                     .accessibilityIdentifier("cancel-voice")
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Spacer()
+                Button {
+                    Task { await voice.finish() }
+                } label: {
+                    Image(systemName: "arrow.up")
+                }
+                .mainBarButton()
+                .handGestureShortcut(.primaryAction)
+                .disabled(voice.stage == .writing)
+                .accessibilityLabel("Send")
+                .accessibilityIdentifier("send-voice")
+                Spacer()
             }
         }
     }

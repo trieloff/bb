@@ -18,6 +18,7 @@ final class SmokeTests: XCTestCase {
         var pending: [String: [String]] = [:]
         var leftOut: [String] = []
         var talks: String?
+        var isLowered = false
     }
 
     override func setUp() async throws { continueAfterFailure = false }
@@ -59,17 +60,17 @@ final class SmokeTests: XCTestCase {
         having waiting: String = "queue", isConnected: Bool = true, undoTime: Double = 5
     ) throws {
         let server = try address("BB_SERVER")
-        if !Self.isLaunched {
-            app.launchArguments = ["-rehearse", server]
-            app.launch()
-            Self.isLaunched = true
-        }
         try begin(
             Beginning(server: isConnected ? server : nil, undoTime: undoTime, waiting: waiting))
     }
 
     private func begin(_ beginning: Beginning) throws {
         struct Answer: Decodable { let hasBegun: Bool }
+        if !Self.isLaunched {
+            app.launchArguments = ["-rehearse", try address("BB_SERVER")]
+            app.launch()
+            Self.isLaunched = true
+        }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
         XCTAssertTrue(answer.hasBegun, "The app doesn't begin anew")
@@ -108,16 +109,21 @@ final class SmokeTests: XCTestCase {
 
     private func isInView(_ element: XCUIElement) -> Bool { element.exists && element.isHittable }
 
-    /// Down to what's below the edge. It goes by more than half the screen, which is
-    /// what the next card takes, and stops where the finger does.
+    /// Down to what's below the edge, from above the buttons at the bottom. It goes by
+    /// more than half the screen, which is what the next card takes, and stops where the
+    /// finger does.
     private func reach(_ element: XCUIElement, _ message: String) {
-        for _ in 0..<40 where !isInView(element) {
-            let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.92))
-            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-            bottom.press(
-                forDuration: 0.02, thenDragTo: top, withVelocity: 400, thenHoldForDuration: 0.1)
-        }
+        // It may be on its way by itself.
+        _ = until(within: 1) { isInView(element) }
+        for _ in 0..<40 where !isInView(element) { pull(from: 0.72, to: 0.1) }
         XCTAssertTrue(isInView(element), "\(message)\n\(app.debugDescription)")
+    }
+
+    private func pull(from bottom: Double, to top: Double, isSlow: Bool = false) {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: bottom)).press(
+            forDuration: 0.02,
+            thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: top)),
+            withVelocity: isSlow ? 80 : 400, thenHoldForDuration: isSlow ? 0.4 : 0.1)
     }
 
     /// From the talk, which the app opens with, to the first card.
@@ -133,9 +139,11 @@ final class SmokeTests: XCTestCase {
         openCards()
         expect(card("Main fails"), "What's stuck comes first")
         XCTAssertTrue(card("Main fails").label.contains("1 of 9"))
-        // Past the answers below it, and on.
         XCUIDevice.shared.rotateDigitalCrown(delta: 2)
         XCTAssertTrue(until { !isInView(card("Main fails")) }, "The Crown leads nowhere")
+        // It goes past several.
+        try begin()
+        openCards()
         reach(card("When does release"), "The third card doesn't come")
         XCTAssertTrue(card("When does release").label.contains("3 of 9"))
     }
@@ -145,9 +153,23 @@ final class SmokeTests: XCTestCase {
         openCards()
         expect(button("answer-ask"), "Nothing is suggested")
         button("answer-ask").tap()
-        expect(app.staticTexts["Undo"].firstMatch, "It can't be taken back")
+        expect(button("undo-answer"), "It can't be taken back")
         expect(card("Which teal"), "The next card doesn't come")
         XCTAssertTrue(try heard().contains("\"action\":\"ask\""))
+    }
+
+    /// What isn't suggested is a page further.
+    func testGivesAnotherAnswer() throws {
+        try begin(undoTime: 1)
+        openCards()
+        reach(card("Which teal"), "The question isn't there")
+        expect(button("more-answers"), "The other answers have gone")
+        button("more-answers").tap()
+        reach(button("answer-Mint #5AD8B4"), "There's only the suggestion")
+        picture("more-answers")
+        button("answer-Mint #5AD8B4").tap()
+        expect(button("undo-answer"), "It can't be taken back")
+        XCTAssertTrue(try until { try heard().contains("Mint #5AD8B4") }, "It isn't sent")
     }
 
     func testTakesAnAnswerBack() throws {
@@ -167,6 +189,7 @@ final class SmokeTests: XCTestCase {
         expect(button("talk-start"), "It doesn't offer to talk")
         XCTAssertFalse(button("what-waits").exists, "Something waits")
         picture("calm-talk")
+        XCTAssertTrue(isInView(button("all-coordinators")), "The coordinators are far")
         reach(app.descendants(matching: .any)["nothing-waits"], "Something waits")
         picture("calm")
         reach(button("coordinators"), "There's no way to the coordinators")
@@ -187,6 +210,8 @@ final class SmokeTests: XCTestCase {
         reach(mate, "Harbor isn't in the list")
         mate.tap()
         expect(button("write"), "Nothing can be written to one")
+        // The page may still be coming in.
+        RunLoop.current.run(until: .now.addingTimeInterval(0.6))
         button("write").tap()
         let field = app.textViews.matching(NSPredicate(format: "placeholderValue == 'To Harbor'"))
             .firstMatch
@@ -194,7 +219,7 @@ final class SmokeTests: XCTestCase {
         picture("writing")
         field.typeText("Good night")
         app.buttons["Done"].firstMatch.tap()
-        expect(app.staticTexts["Undo"].firstMatch, "It can't be taken back")
+        expect(button("undo-answer"), "It can't be taken back")
         XCTAssertTrue(try until { try heard().contains("Good night") })
     }
 
@@ -220,6 +245,14 @@ final class SmokeTests: XCTestCase {
             until { button("say").label.contains("Rather the darker one.") },
             "It doesn't show what was understood")
         picture("understood")
+        // A finger is held on the middle of it, which on a large watch is still below the edge.
+        let free = app.frame.maxY * 0.35...app.frame.maxY * 0.85
+        for _ in 0..<8 where !free.contains(button("say").frame.midY) {
+            let isBelow = button("say").frame.midY > free.upperBound
+            pull(from: isBelow ? 0.7 : 0.5, to: isBelow ? 0.5 : 0.7, isSlow: true)
+        }
+        XCTAssertTrue(free.contains(button("say").frame.midY), "\(button("say").frame)")
+        picture("before-holding")
         // It's done as soon as the finger is up.
         button("say").press(forDuration: 1.5)
         XCTAssertTrue(try until { try heard().components(separatedBy: "\"voice\"").count > 2 })
@@ -258,6 +291,28 @@ final class SmokeTests: XCTestCase {
         expect(button("talk-start"), "It can't be hung up")
         let log = try heard()
         XCTAssertTrue(log.contains("\"line\":\"stop\",\"sound\":true"), log)
+    }
+
+    /// The buttons stay where they are, and nobody else reads what's said.
+    func testTalksWithTheWristDown() throws {
+        try begin(Beginning(server: try address("BB_SERVER"), isLowered: true))
+        expect(button("talk-start"), "The way to talk has gone")
+        picture("dim-start")
+        button("talk-start").tap()
+        let words = app.descendants(matching: .any)["talk-words"].firstMatch
+        XCTAssertTrue(
+            until {
+                XCTAssertFalse(words.exists && words.label.contains("Harbor"), "It shows what's said")
+                return words.exists && words.label.contains("Reconnecting")
+            }, "It doesn't say that it broke")
+        XCTAssertTrue(until { !words.exists || !words.label.contains("Reconnecting") })
+        XCTAssertFalse(words.exists && words.label.contains("Harbor"), "It shows what's said")
+        XCTAssertTrue(button("talk-mute").exists && button("hang-up").exists, "The buttons go")
+        picture("dim-talk")
+        button("hang-up").tap()
+        openCards()
+        reach(card("Main fails"), "There's no card")
+        picture("dim-card")
     }
 
     func testTalksAboutACard() throws {
@@ -332,6 +387,9 @@ final class SmokeTests: XCTestCase {
             reach(card(words), "\(words) isn't there")
             RunLoop.current.run(until: .now.addingTimeInterval(0.6))
             picture("card-\(number + 2)")
+            guard words == "Should the cart" else { continue }
+            reach(button("answer-Keep them for a day"), "A long suggestion isn't there")
+            picture("card-\(number + 2)-answers")
         }
     }
 }

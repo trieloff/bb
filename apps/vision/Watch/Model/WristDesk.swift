@@ -82,6 +82,8 @@ final class WristDesk {
     #if DEBUG
         /// One more for each UI test; see `Rehearsal`.
         var beginsAnew = 0
+        /// Whether the wrist is down, for a test.
+        var isLowered = false
     #endif
 
     @ObservationIgnored var holdTime = AttentionAnswer.holdTime

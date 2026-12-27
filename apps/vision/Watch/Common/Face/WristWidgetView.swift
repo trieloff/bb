@@ -51,24 +51,44 @@ extension WristWidgetEntry {
     }
 }
 
-/// Sign and number only.
+/// All coordinators once around, and in the middle the sign and number of what waits.
+private struct SignedDial: View {
+    let entry: WristWidgetEntry
+    let width: Double
+    /// In place of all colours.
+    var only: Shade?
+
+    var body: some View {
+        ZStack {
+            if entry.attention != nil {
+                Dial(paces: entry.paces, width: width, only: only).widgetAccentable()
+            }
+            VStack(spacing: -1) {
+                Image(systemName: entry.symbol)
+                    .font(.system(size: entry.count > 0 ? 11 : 18, weight: .bold))
+                    .foregroundStyle(only ?? entry.shade)
+                    .widgetAccentable()
+                if entry.count > 0 {
+                    Text("\(entry.count)").font(.system(size: 17, weight: .bold)).monospacedDigit()
+                        .minimumScaleFactor(0.7)
+                }
+            }
+            .padding(width + 2)
+        }
+        // What it says may have changed since.
+        .opacity(entry.isOld ? 0.55 : 1)
+    }
+}
+
 struct Round: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let entry: WristWidgetEntry
 
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Image(systemName: entry.symbol)
-                    .font(.system(size: entry.count > 0 ? 16 : 24, weight: .semibold))
-                    .foregroundStyle(entry.shade)
-                    .widgetAccentable()
-                if entry.count > 0 {
-                    Text("\(entry.count)").font(.system(size: 18, weight: .bold)).monospacedDigit()
-                }
-            }
-            // What it says may have changed since.
-            .opacity(entry.isOld ? 0.55 : 1)
+            SignedDial(entry: entry, width: 4, only: mode == .fullColor ? nil : Shade(.white))
+                .padding(1)
         }
         .containerBackground(.clear, for: .widget)
         .accessibilityElement(children: .ignore)
@@ -111,78 +131,88 @@ struct WideCard: View {
     var body: some View {
         let stop = entry.attention?.stops.first
         let tone = (hasGround || drawsGround) && mode == .fullColor ? stop?.kind.tone ?? .plain : .plain
-        VStack(alignment: .leading, spacing: 0) {
-            if let stop {
-                TimelineView(.everyMinute) { now in
-                    let trailing = entry.isOld ? entry.readWords : stop.trailing(at: now.date)
-                    // "Harbor asks", or on a small watch only who.
-                    ViewThatFits(in: .horizontal) {
-                        heading(stop.headline, trailing, tone)
-                        heading(stop.name, trailing, tone)
-                        // At least when that was.
-                        heading(stop.name, entry.isOld ? entry.readAt?.moment(from: entry.date) : nil, tone)
-                    }
+        HStack(spacing: 7) {
+            SignedDial(
+                entry: entry, width: 4,
+                only: tone != .plain ? tone.words : mode == .fullColor ? nil : Shade(.white)
+            )
+            .frame(width: 40)
+            VStack(alignment: .leading, spacing: 0) {
+                words(stop, tone)
+                if entry.isOld, let time = entry.readWords {
+                    Text(time).font(.system(size: 14)).foregroundStyle(tone.softWords)
                 }
-                Text(stop.fewWords).font(.system(size: 16)).lineLimit(1).privacySensitive()
-                Spacer(minLength: 0)
-                if let pace = entry.pace, pace.hasLine {
-                    PaceLine(pace: pace, tone: tone, width: 2, mark: 13, fill: 0.4, saysTime: false)
-                        .frame(height: 22)
-                }
-            } else if let attention = entry.attention {
-                heading("Nothing for you", nil, tone)
-                ViewThatFits(in: .horizontal) {
-                    calm(attention.calm)
-                    // "5 at work", without what was merged.
-                    calm(attention.calm.prefix { $0 != "," })
-                    calm("")
-                }
-                .foregroundStyle(tone.softWords)
-                Spacer(minLength: 0)
-                Flock(paces: entry.paces, strength: 0.5, width: 0.9).frame(height: 22)
-            } else {
-                heading("bb", nil, tone)
-                Text("Open bb on your iPhone").font(.system(size: 16)).lineLimit(2)
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(tone.words)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { if drawsGround { Rectangle().fill(tone.ground).padding(-10) } }
         .containerBackground(for: .widget) { Rectangle().fill(tone.ground) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(entry.spoken)
     }
 
-    /// How it goes, and when that was.
-    private func calm(_ words: some StringProtocol) -> some View {
-        HStack(spacing: 4) {
-            if !words.isEmpty {
-                Text(words)
-                Spacer(minLength: 4)
+    @ViewBuilder
+    private func words(_ stop: Attention.Stop?, _ tone: Tone) -> some View {
+        if let stop {
+            // "Harbor asks", or on a small watch only who.
+            ViewThatFits(in: .horizontal) {
+                heading(stop.headline)
+                heading(stop.name)
             }
-            entry.readWords.map { Text($0) }
+            Text(stop.fewWords).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.85)
+                .privacySensitive()
+            if !entry.isOld, stop.kind != .loose {
+                TimelineView(.everyMinute) { now in
+                    foot(stop.trailing(at: now.date), tone) {
+                        if let pace = entry.pace, pace.hasLine {
+                            PaceLine(
+                                pace: pace, tone: tone, width: 2, mark: 0, fill: 0.4, saysTime: false)
+                        }
+                    }
+                }
+            }
+        } else if let attention = entry.attention {
+            heading("All done")
+            ViewThatFits(in: .horizontal) {
+                Text(attention.calm)
+                // "5 at work", without what was merged.
+                Text(attention.calm.prefix { $0 != "," })
+            }
+            .font(.system(size: 16))
+            .lineLimit(1)
+            .monospacedDigit()
+            .foregroundStyle(tone.softWords)
+            if !entry.isOld {
+                foot(entry.readAt?.moment(from: entry.date), tone) {
+                    Flock(paces: entry.paces, strength: 0.5, width: 0.9)
+                }
+            }
+        } else {
+            heading("bb")
+            Text("Open bb on your iPhone").font(.system(size: 16)).lineLimit(2)
         }
-        .font(.system(size: 16))
-        .lineLimit(1)
-        .monospacedDigit()
     }
 
-    private func heading(_ words: String, _ trailing: String?, _ tone: Tone) -> some View {
+    private func heading(_ words: String) -> some View {
+        Text(words).font(.system(size: 16, weight: .bold)).lineLimit(1).minimumScaleFactor(0.85)
+            .privacySensitive()
+    }
+
+    /// The days, and beside them who waits, for how long, or from when it is.
+    private func foot(
+        _ words: String?, _ tone: Tone, @ViewBuilder days: () -> some View
+    ) -> some View {
         HStack(spacing: 5) {
-            Image(systemName: entry.symbol)
-                .foregroundStyle(tone == .plain ? entry.shade : tone.words)
-                .widgetAccentable()
-            Text(words).fontWeight(.bold).minimumScaleFactor(0.85).privacySensitive()
-            Spacer(minLength: 4)
-            if let trailing {
-                Text(trailing).font(.system(size: 15)).foregroundStyle(tone.softWords)
+            days()
+            if let words {
+                Text(words).font(.system(size: 13)).monospacedDigit().foregroundStyle(tone.softWords)
                     .fixedSize()
             }
         }
-        .font(.system(size: 16))
-        .lineLimit(1)
-        .monospacedDigit()
+        .frame(height: 16)
+        .padding(.top, 3)
     }
 }
 

@@ -1,114 +1,134 @@
 import SwiftUI
 
-/// The sizes of words on the wrist. None is smaller than 15 points, unless the
-/// person wants all text smaller.
-enum WristFont {
-    case title, body, small
+/// Whether the wrist is down, or a test says so.
+@propertyWrapper
+struct WristDown: DynamicProperty {
+    @Environment(\.isLuminanceReduced) private var isDim
+    @Environment(WristDesk.self) private var desk
 
-    fileprivate var size: Double {
-        switch self {
-        case .title, .body: 16
-        case .small: 15
-        }
-    }
-
-    fileprivate var weight: Font.Weight {
-        switch self {
-        case .title: .bold
-        case .body: .semibold
-        case .small: .regular
-        }
-    }
+    @MainActor var wrappedValue: Bool { isDim || desk.isLowered }
 }
 
-private struct WristFontModifier: ViewModifier {
-    @ScaledMetric(relativeTo: .body) private var scale = 1.0
-    let font: WristFont
+/// The system's own sizes of words, which grow with the watch and as the person wants.
+enum WristFont {
+    /// What a page is about.
+    case question
+    case title, body, small
 
-    func body(content: Content) -> some View {
-        content.font(.system(size: font.size * scale, weight: font.weight))
+    fileprivate var font: Font {
+        switch self {
+        case .question: .title3.weight(.semibold)
+        case .title: .headline
+        case .body: .body.weight(.medium)
+        case .small: .caption
+        }
     }
 }
 
 extension View {
-    func wristFont(_ font: WristFont) -> some View { modifier(WristFontModifier(font: font)) }
+    func wristFont(_ font: WristFont) -> some View { self.font(font.font) }
+
+    /// Has what scrolls fade out before the buttons at the bottom, rather than be read
+    /// between them.
+    func endsAboveBar(_ hasBar: Bool = true) -> some View {
+        mask {
+            GeometryReader { page in
+                VStack(spacing: 0) {
+                    Color.black
+                    if hasBar {
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 16)
+                        // The one in the middle is higher than the bar.
+                        Color.clear.frame(height: page.safeAreaInsets.bottom + 3)
+                    }
+                }
+                .ignoresSafeArea()
+            }
+        }
+    }
 }
 
-/// The card on the wrist: what, what's at stake, and the line. The name is in the
-/// title above it.
+/// What a page is about, in its middle: words, and below them the coordinator's days.
 struct WristCard<Words: View>: View {
-    var tone = Tone.plain
     var pace: Pace?
     @ViewBuilder var words: Words
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 6) {
             words
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 10)
-                .padding(.top, 7)
             if let pace, pace.hasLine {
-                PaceLine(
-                    pace: pace, tone: tone, shade: tone == .plain ? .going : nil, width: 2.2,
-                    mark: 15, fill: 0.5, margin: 8, foot: 4
-                )
-                .wristFont(.small)
-                .frame(height: 24)
-            } else {
-                Color.clear.frame(height: 3)
+                PaceLine(pace: pace, width: 1.8, mark: 0, fill: 0.2, saysTime: false)
+                    .frame(width: 96, height: 16)
             }
         }
-        .foregroundStyle(tone.words)
-        .background(tone.ground)
-        .clipShape(.rect(cornerRadius: 16, style: .continuous))
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .scenePadding(.horizontal)
+        .foregroundStyle(Shade.words)
         .accessibilityElement(children: .combine)
     }
 }
 
-/// The sign and who it is, beside the time. The system would put a title below the
-/// time, where the card should be.
-struct WristTitle: Equatable {
-    let name: String
+/// What kind of thing it is, in the corner beside the time, and how far one is through
+/// all of them.
+struct PlaceSign: View {
     let symbol: String
     let shade: Shade
     let spoken: String
+    /// From 0 to 1.
+    var share = 1.0
 
-    /// The system centres what's in the bar below the time, as for a round button. A
-    /// line of text goes up beside the time, and the card follows.
-    static let rise = 9.0
-}
-
-extension WristTitle {
-    init(_ stop: Attention.Stop) {
-        self.init(
-            name: stop.name, symbol: stop.kind.symbol, shade: stop.kind.shade,
-            spoken: stop.kind.spoken)
+    var body: some View {
+        ZStack {
+            Circle().stroke(shade.opacity(0.32), lineWidth: 3)
+            Circle().trim(from: 0, to: share)
+                .stroke(shade, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Image(systemName: symbol).font(.system(size: 13, weight: .bold))
+        }
+        .padding(1.5)
+        .frame(width: 32, height: 32)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("sign")
     }
 }
 
-extension View {
-    /// On what scrolls below a `wristTitle`.
-    func belowWristTitle() -> some View { padding(.top, -WristTitle.rise) }
+extension Attention.Entry.Kind {
+    /// Without a circle of its own, for inside of one.
+    var bareSymbol: String {
+        switch self {
+        case .question: "questionmark"
+        case .ready: "play.fill"
+        case .loose: "checklist"
+        default: symbol
+        }
+    }
+}
 
-    func wristTitle(_ title: WristTitle) -> some View {
-        toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: 5) {
-                    Image(systemName: title.symbol).foregroundStyle(title.shade)
-                        .accessibilityLabel(title.spoken)
-                    Text(title.name).foregroundStyle(Shade.words)
+/// Someone's voice: circles that grow with it. Words may lie over them.
+struct Pulse: View {
+    /// From 0 to 1.
+    let level: Double
+    let shade: Shade
+    /// With the wrist down there's only an outline.
+    var isOutline = false
+
+    var body: some View {
+        ZStack {
+            if isOutline {
+                Circle().stroke(Shade.softWords.opacity(0.5), lineWidth: 1.5).scaleEffect(0.5)
+            } else {
+                ForEach(0..<3, id: \.self) { ring in
+                    Circle().fill(shade.opacity(0.14 + Double(ring) * 0.09))
+                        .scaleEffect(0.4 + (0.6 - Double(ring) * 0.13) * level)
                 }
-                .font(.system(size: 16, weight: .semibold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .offset(y: -WristTitle.rise)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityRemoveTraits(.isButton)
-                .accessibilityIdentifier("title")
             }
         }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
     }
 }
 
@@ -124,7 +144,7 @@ struct WristButtonLook: ViewModifier {
                 content.buttonStyle(.bordered)
             }
         }
-        .buttonBorderShape(.roundedRectangle(radius: 20))
+        .buttonBorderShape(.roundedRectangle(radius: 22))
         .foregroundStyle(.white)
     }
 }
@@ -132,6 +152,15 @@ struct WristButtonLook: ViewModifier {
 extension View {
     func wristButton(isMain: Bool = false) -> some View {
         modifier(WristButtonLook(isMain: isMain))
+    }
+
+    /// The one in the middle of the bar at the bottom.
+    func mainBarButton(_ shade: Shade = .suggestion, isRound: Bool = true) -> some View {
+        controlSize(.large)
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(isRound ? .circle : .capsule)
+            .tint(shade.dark)
+            .foregroundStyle(.white)
     }
 }
 

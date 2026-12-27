@@ -9,15 +9,12 @@ struct StopPage: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 6) {
-                WristCard(tone: stop.kind.tone, pace: pace) {
-                    CardWords(stop: stop, place: place)
-                }
-                .accessibilityIdentifier("card")
+            VStack(spacing: 8) {
+                WristCard(pace: pace) { CardWords(stop: stop, place: place) }
+                    .accessibilityIdentifier("card")
                 ReadAt()
                 switch stop {
-                case .one(let entry):
-                    Choices(entry: entry, isShown: desk.page == .stop(stop.id))
+                case .one(let entry): under(entry)
                 case .loose(let entries):
                     ForEach(entries) { entry in
                         NavigationLink {
@@ -33,46 +30,167 @@ struct StopPage: View {
                     }
                 }
             }
-            .belowWristTitle()
+        }
+        .defaultScrollAnchor(.center, for: .alignment)
+        .endsAboveBar(stop.kind != .loose)
+        .containerBackground(stop.kind.shade.dark.gradient.opacity(0.3), for: .tabView)
+    }
+
+    /// What the bar at the bottom has no room for.
+    @ViewBuilder
+    private func under(_ entry: Attention.Entry) -> some View {
+        if entry.barChoice != nil {
+            if entry.choices.contains(where: { $0.effect == .readPlan }) {
+                NavigationLink {
+                    PlanPage(entry: entry)
+                } label: {
+                    WristLabel(title: "Read the plan", symbol: "text.alignleft")
+                }
+                .wristButton()
+            }
+        } else {
+            Choices(entry: entry, isShown: desk.page == .stop(stop.id))
         }
     }
 }
 
-/// What the card says, on its own ground.
+/// What the card says.
 private struct CardWords: View {
     let stop: Attention.Stop
     var place: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(stop.title).wristFont(.title).privacySensitive()
+        VStack(spacing: 4) {
+            Text(stop.title).wristFont(.question).privacySensitive()
             if case .one(let entry) = stop {
+                if entry.needsPhone { Label("On your iPhone", systemImage: "iphone").wristFont(.body) }
                 if entry.kind == .approval, let command = entry.detail {
                     // All of it: nobody should allow what they haven't seen.
-                    Text(command).font(.code(size: 15)).privacySensitive()
+                    Text(command).font(.code(size: 15)).multilineTextAlignment(.leading)
+                        .privacySensitive()
                 }
                 TimelineView(.everyMinute) { now in
+                    let standing = entry.standing(at: now.date)
                     // In one row if there's room for it.
                     ViewThatFits(in: .horizontal) {
-                        HStack {
-                            Text(entry.standing(at: now.date))
-                            Spacer(minLength: 8)
+                        Text([standing, place].compactMap(\.self).joined(separator: " · ")).lineLimit(1)
+                        VStack(spacing: 0) {
+                            Text(standing).lineLimit(1)
                             place.map { Text($0) }
                         }
-                        HStack(alignment: .lastTextBaseline) {
-                            Text(entry.standing(at: now.date)).lineLimit(2)
-                            Spacer(minLength: 8)
-                            place.map { Text($0).fixedSize() }
+                        VStack(spacing: 0) {
+                            Text(standing).font(.caption2)
+                            place.map { Text($0) }
                         }
                     }
                 }
                 .wristFont(.small)
-                .foregroundStyle(stop.kind.tone.softWords)
+                .foregroundStyle(Shade.softWords)
             } else if let place {
-                Text(place).wristFont(.small).foregroundStyle(stop.kind.tone.softWords)
+                Text(place).wristFont(.small).foregroundStyle(Shade.softWords)
             }
         }
         .monospacedDigit()
+    }
+}
+
+extension Attention.Entry {
+    /// Whether only the iPhone can do it.
+    fileprivate var needsPhone: Bool { !isAnswerable || kind == .secret || saysOnlyInThread }
+
+    /// Whether one can talk or write about it. Where words turn a plan down, they're
+    /// among its answers.
+    fileprivate var takesWords: Bool { writtenAction != .deny }
+
+    /// The suggestion, if the watch can give it and its words fit into the bar. If not, it
+    /// stands under the card with the others: nobody should answer with what's cut off.
+    fileprivate var barChoice: AttentionChoice? {
+        guard let main = mainChoice else { return nil }
+        return switch main.effect {
+        case .answer, .answerQuestions:
+            barTitle(of: main).count <= (main.swatch == nil ? 10 : 6) ? main : nil
+        case .enterSecret, .openThread, .readPlan, .write: nil
+        }
+    }
+
+    /// Without a colour's code, which the colour itself stands for, and without the name,
+    /// which is the page's title.
+    fileprivate func barTitle(of choice: AttentionChoice) -> String {
+        [choice.swatch, " \(name)"].compactMap(\.self)
+            .reduce(choice.short ?? choice.title) { $0.replacing($1, with: "") }
+            .trimmingCharacters(in: .whitespaces)
+    }
+}
+
+/// The suggestion in the middle, the talk about it on the left, all answers on the right.
+struct StopBar: View {
+    @Environment(WristDesk.self) private var desk
+    let entry: Attention.Entry
+
+    var body: some View {
+        if entry.takesWords {
+            TalkButton(
+                name: entry.name, subject: .init(threadID: entry.threadID, entryID: entry.id)
+            ) { Image(systemName: "waveform") }
+        } else {
+            Spacer()
+        }
+        if let main = entry.barChoice { suggestion(main) } else { Spacer() }
+        if entry.barChoice != nil, entry.choices.count > 1 || entry.takesWords {
+            NavigationLink {
+                ChoicesPage(entry: entry)
+            } label: {
+                Image(systemName: "ellipsis")
+            }
+            .accessibilityLabel("All answers")
+            .accessibilityIdentifier("more-answers")
+        } else if entry.takesWords {
+            WriteLink(name: entry.name) { words in Task { await desk.say(words, about: entry) } }
+        }
+    }
+
+    @ViewBuilder
+    private func suggestion(_ choice: AttentionChoice) -> some View {
+        Group {
+            if case .answer(let answer) = choice.effect {
+                Button {
+                    Task { await desk.give(answer, to: entry, saying: choice.receipt) }
+                } label: {
+                    label(choice)
+                }
+                .handGestureShortcut(
+                    .primaryAction, isEnabled: choice.suitsDoubleTap && desk.sent == nil)
+            } else {
+                NavigationLink {
+                    QuestionsPage(entry: entry)
+                } label: {
+                    label(choice)
+                }
+            }
+        }
+        .mainBarButton(isRound: false)
+        .accessibilityLabel(choice.title)
+        .accessibilityHint("Suggested")
+        .accessibilityIdentifier("answer-\(choice.id)")
+    }
+
+    private func label(_ choice: AttentionChoice) -> some View {
+        HStack(spacing: 5) {
+            Swatch(code: choice.swatch)
+            Text(entry.barTitle(of: choice)).wristFont(.body).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(minWidth: 40)
+    }
+}
+
+/// All answers to one thing, the suggested one first.
+private struct ChoicesPage: View {
+    @Environment(\.dismiss) private var dismiss
+    let entry: Attention.Entry
+
+    var body: some View {
+        ScrollView { Choices(entry: entry, hasWords: entry.takesWords) { dismiss() } }
+            .navigationTitle(entry.name)
     }
 }
 
@@ -92,6 +210,8 @@ extension AttentionChoice {
 struct Choices: View {
     @Environment(WristDesk.self) private var desk
     let entry: Attention.Entry
+    /// Whether one's own words are among them.
+    var hasWords = false
     /// Whether it's in front, so that a double tap means this one.
     var isShown = true
     /// Closes a page of its own.
@@ -99,22 +219,16 @@ struct Choices: View {
 
     var body: some View {
         let all = entry.choices
-        let choices = all.filter(\.isMain) + all.filter { !$0.isMain }
-        let needsPhone = !entry.isAnswerable || entry.kind == .secret || entry.saysOnlyInThread
-        if needsPhone {
-            Label("On your iPhone", systemImage: "iphone")
-                .wristFont(.body)
-                .foregroundStyle(Shade.softWords)
-                .frame(maxWidth: .infinity, minHeight: 36)
-        }
-        ForEach(choices) { button($0) }
-        if entry.writtenAction != .deny {
-            TalkLink(
-                name: entry.name, subject: .init(threadID: entry.threadID, entryID: entry.id),
-                done: done
-            ) { words in
-                Task { await desk.say(words, about: entry) }
-                done()
+        VStack(spacing: 6) {
+            ForEach(all.filter(\.isMain) + all.filter { !$0.isMain }) { button($0) }
+            if hasWords {
+                TalkLink(
+                    name: entry.name, subject: .init(threadID: entry.threadID, entryID: entry.id),
+                    done: done
+                ) { words in
+                    Task { await desk.say(words, about: entry) }
+                    done()
+                }
             }
         }
     }
@@ -176,9 +290,9 @@ private struct LoosePage: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 6) {
-                WristCard { Text(entry.text).wristFont(.title) }
-                Choices(entry: entry) { dismiss() }
+            VStack(spacing: 10) {
+                WristCard { Text(entry.text).wristFont(.question) }
+                Choices(entry: entry, hasWords: true) { dismiss() }
             }
         }
         .navigationTitle(entry.name)
