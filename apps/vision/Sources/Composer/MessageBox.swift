@@ -115,9 +115,10 @@ struct MessageBox: View {
 
     // MARK: - What's in it
 
-    /// On a phone what is being written needs the room above the keyboard.
+    /// On a phone what is being written needs the room above the keyboard, for as long as
+    /// there's a place to write.
     private var isCrowded: Bool {
-        composer.isEditing && widthClass == .compact && !shell.inbox.unfolds
+        content.isWriting && composer.isEditing && widthClass == .compact && !shell.inbox.unfolds
     }
 
     private var hairline: some View {
