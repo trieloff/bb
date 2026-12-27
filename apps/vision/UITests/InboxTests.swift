@@ -231,8 +231,9 @@ extension SmokeTests {
         XCTAssertFalse(answer("run").exists, "It starts at a tap")
         press(any("actions"), "There's nothing to do about it")
         expect(app.buttons["Run it"].firstMatch, "It can't be started", within: 5)
-        let way = NSPredicate(format: "label BEGINSWITH 'Dismiss'")
-        app.buttons.matching(way).firstMatch.tap()
+        let way = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dismiss'")).firstMatch
+        way.rest()
+        way.tap()
         XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
         XCTAssertTrue(try heard().contains(#""action":"handBack""#))
     }

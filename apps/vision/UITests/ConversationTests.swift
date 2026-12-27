@@ -96,6 +96,8 @@ extension SmokeTests {
         // Two taps go closer, where a move only looks around, and two more go back.
         let dark = self.large("Dark")
         dark.rest()
+        // Pages that have only just come may still glide, and a touch then only stops them.
+        sleep(1)
         dark.doubleTap()
         dark.rest()
         dark.swipeRight(velocity: .slow)
