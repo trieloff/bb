@@ -4,6 +4,10 @@ import XCTest
 extension SmokeTests {
     private var talkButton: XCUIElement { app.buttons["Talk to bb"].firstMatch }
     private var openTalk: XCUIElement { app.buttons["open-talk"].firstMatch }
+    /// Its line, or its sign in a message box that has a question unfolded.
+    private var wayToTalk: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier IN {'open-talk', 'pill-talk'}")).firstMatch
+    }
     private var microphone: XCUIElement { app.buttons["talk-mute"].firstMatch }
     private var smaller: XCUIElement {
         app.buttons.matching(
@@ -27,7 +31,7 @@ extension SmokeTests {
     }
 
     private func openAll() {
-        if openTalk.exists { openTalk.tap() }
+        if wayToTalk.exists { wayToTalk.tap() }
         expect(smaller, "The full view doesn't open")
     }
 
@@ -113,7 +117,7 @@ extension SmokeTests {
             if UIDevice.current.userInterfaceIdiom == .pad {
                 listed("Write onboarding docs").tap()
                 XCTAssertTrue(until { threadActions.label == "Write onboarding docs" }, "The thread didn't open")
-                expect(openTalk, "The bar didn't come along")
+                expect(wayToTalk, "The bar didn't come along")
             }
         #endif
         microphone.press(forDuration: 1.2)
@@ -131,7 +135,7 @@ extension SmokeTests {
         smaller.tap()
         expect(openTalk, "The talk broke off, or has no bar over the tabs")
         choose(tab: "Inbox")
-        expect(openTalk, "The bar didn't come along")
+        expect(wayToTalk, "The bar didn't come along")
         openAll()
         expect(app.buttons["answer-Teal"].firstMatch, "The card isn't there")
         smaller.tap()
@@ -157,7 +161,10 @@ extension SmokeTests {
             close.rest()
         #endif
         close.tap()
-        expect(openTalk, "The bar is gone after the sheet")
+        expect(wayToTalk, "The bar is gone after the sheet")
+        let fold = app.buttons["fold"].firstMatch
+        if fold.exists { fold.tap() }
+        expect(openTalk, "There's no line for the talk")
         XCTAssertTrue(openTalk.label.contains("Harbor asks"), openTalk.label)
         microphone.press(forDuration: 1.2)
         XCTAssertTrue(openTalk.goes(), "Holding the microphone doesn't hang up")
