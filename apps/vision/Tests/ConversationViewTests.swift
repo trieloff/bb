@@ -156,8 +156,8 @@ struct ConversationViewTests {
     @Test func letsGoOfWhatIsFar() async throws {
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
-        let (height, layers) = try (scroll.contentSize.height, Self.count(scroll.layer))
-        try await comes { try Self.count(scroll.layer) < layers / 2 }
+        try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
+        let height = try scroll.contentSize.height
         #expect(try abs(scroll.contentSize.height - height) < 1)
         #expect(try abs(below) < 2)
 
@@ -166,7 +166,7 @@ struct ConversationViewTests {
             let place = CGPoint(x: 0, y: height * part)
             try scroll.setContentOffset(place, animated: false)
             try await Task.sleep(for: .milliseconds(60))
-            #expect(try showsWords, "Nothing shows at \(part)")
+            #expect(try draws(in: scroll.bounds), "Nothing shows at \(part)")
             try await settle()
             #expect(try abs(scroll.contentOffset.y - place.y) < 1, "It moves at \(part)")
             #expect(try abs(scroll.contentSize.height - height) < 1)
@@ -177,8 +177,7 @@ struct ConversationViewTests {
     @Test func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows() async throws {
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0, lines: 3, words: 40) })
-        let layers = try Self.count(scroll.layer)
-        try await comes { try Self.count(scroll.layer) < layers / 2 }
+        try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
         try await scrollUp(by: 4000)
         window.frame.size.width = 700
         try await settle()
@@ -189,20 +188,22 @@ struct ConversationViewTests {
         #expect(try abs(below - rest - 3000) < 2)
     }
 
-    private static func count(_ layer: CALayer) -> Int {
-        (layer.sublayers ?? []).reduce(1) { $0 + count($1) }
+    /// More than eight screens above what shows.
+    private var far: CGRect {
+        get throws {
+            let seen = try scroll.bounds
+            return CGRect(x: 0, y: 0, width: seen.width, height: max(1, seen.minY - 8 * seen.height))
+        }
     }
 
-    /// Whether something is drawn where the person looks.
-    private var showsWords: Bool {
-        get throws {
-            let scroll = try scroll
-            func isDrawn(_ layer: CALayer) -> Bool {
-                layer.contents != nil && layer.convert(layer.bounds, to: scroll.layer).intersects(scroll.bounds)
-                    || (layer.sublayers ?? []).contains(where: isDrawn)
-            }
-            return isDrawn(scroll.layer)
+    /// Whether there are words in this part of the conversation.
+    private func draws(in part: CGRect) throws -> Bool {
+        let scroll = try scroll
+        func isDrawn(_ layer: CALayer) -> Bool {
+            layer.contents != nil && layer.convert(layer.bounds, to: scroll.layer).intersects(part)
+                || (layer.sublayers ?? []).contains(where: isDrawn)
         }
+        return isDrawn(scroll.layer)
     }
 
     private func comes(_ isSo: () throws -> Bool) async throws {

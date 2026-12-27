@@ -62,12 +62,14 @@ struct PageStyleTests {
             <body style="margin:0">page</body>
             """, baseURL: shell.profile.serverURL)
         #expect(await settles(shell.webView, at: 1000))
-        for (size, least) in [
-            (UIContentSizeCategory.extraExtraLarge, 1.2), (.accessibilityExtraLarge, 1.5), (.large, 1),
+        // On Vision Pro they lie closer together.
+        for (size, range) in [
+            (UIContentSizeCategory.extraExtraLarge, 1.08...1.3), (.accessibilityExtraLarge, 1.3...1.5),
+            (.large, 1...1),
         ] {
             window.traitOverrides.preferredContentSizeCategory = size
             let scale = PageStyle.scale(for: window.traitCollection)
-            #expect((least...1.5).contains(scale))
+            #expect(range.contains(scale), "\(scale) at \(size)")
             #expect(await settles(shell.webView, at: 1000 / scale), "It stays as it was at \(size)")
         }
     }
