@@ -410,6 +410,15 @@ async function forgetLastRun(udid, testRun, { unitTests }) {
   await simctl("keychain", udid, "reset");
 }
 
+async function stopScreenTime(udid) {
+  const domain = `user/${os.userInfo().uid}`;
+  const agent = "com.apple.ScreenTimeSettingsAgent";
+  const stop = ["launchctl", "bootout", `${domain}/${agent}`];
+  await run(XCRUN, ["simctl", "spawn", udid, ...stop], {
+    patience: 30 * SECOND,
+  });
+}
+
 async function deleteSimulators() {
   await putAwayAll();
   for (const { name, udid } of await ownSimulators()) {
@@ -620,6 +629,7 @@ async function test(name, port) {
         patience: 3 * MINUTE,
       }),
     );
+    await stopScreenTime(udid);
     await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>
       run(
