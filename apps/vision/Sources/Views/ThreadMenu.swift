@@ -204,19 +204,36 @@ private struct ParkingButtons: View {
     var body: some View {
         switch family.shelf.parking {
         case .settled:
-            Button(
-                model.board.decisions == nil ? "Unarchive" : "Un-settle",
-                systemImage: "arrow.uturn.backward"
-            ) {
-                hand.perform(.unarchive, on: [family])
-            }
+            UnsettleButton(family: family, hand: hand)
         case .snoozed:
-            Button("Wake now", systemImage: "alarm") { hand.perform(.wake, on: [family]) }
+            WakeButton(family: family, hand: hand)
             SettleButton(family: family, hand: hand, next: next)
         case nil:
             if model.board.decisions != nil { SnoozeButton(family: family, hand: hand) }
             SettleButton(family: family, hand: hand, next: next)
         }
+    }
+}
+
+struct UnsettleButton: View {
+    @Environment(AppModel.self) private var model
+    let family: ThreadFamily
+    let hand: ThreadHand
+
+    var body: some View {
+        Button(
+            model.board.decisions == nil ? "Unarchive" : "Un-settle",
+            systemImage: "arrow.uturn.backward"
+        ) { hand.perform(.unarchive, on: [family]) }
+    }
+}
+
+struct WakeButton: View {
+    let family: ThreadFamily
+    let hand: ThreadHand
+
+    var body: some View {
+        Button("Wake now", systemImage: "alarm") { hand.perform(.wake, on: [family]) }
     }
 }
 

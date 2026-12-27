@@ -10,6 +10,9 @@ struct ThreadScreen: View {
     let thread: ThreadReference
     /// Whether it's the one in view, which has the page.
     let isOnShow: Bool
+    /// Nil for a thread that isn't known yet.
+    let cover: Cover?
+    let look: SkyLook
 
     /// How much of the end the box takes, with what's below it.
     @State private var boxRoom = 0.0
@@ -18,10 +21,15 @@ struct ThreadScreen: View {
         let conversation = shell.conversation.of(thread)
         ZStack {
             if isOnShow { page(isAlone: conversation == nil).zIndex(needsPage ? 1 : -1) }
-            front(conversation)
+            front(conversation).accessibilityHidden(look.isOpen)
+            if let cover {
+                // Something of the page's over the messages is over this as well.
+                ThreadSky(shell: shell, thread: thread, cover: cover, look: look)
+                    .zIndex(look.isOpen ? 3 : 0.5)
+            }
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
-        .background { Ground() }
+        .background { ThreadGround() }
         // Another thread may take the place of this one, which stays on show.
         .onChange(of: isOnShow ? thread : nil, initial: true) { _, thread in
             if let thread { shell.conversation.show(thread) }
@@ -94,7 +102,7 @@ struct ThreadScreen: View {
         if conversation == nil {
             ShellStatus(shell: shell)
         } else if conversation?.phase == .loading, shell.phase.isStuck {
-            ShellStatus(shell: shell).background { Ground() }
+            ShellStatus(shell: shell).background { ThreadGround() }
         }
     }
 }

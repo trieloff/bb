@@ -1,0 +1,193 @@
+import SwiftUI
+
+/// What lies behind the bar over a thread: its picture, or its hills. What scrolls goes
+/// away under it.
+struct SkyBand: View {
+    @Environment(AppModel.self) private var model
+    let cover: Cover
+    let colours: SkyColours
+    /// How much of the window's top the bars take.
+    let top: Double
+    let width: Double
+    @State private var drawn: Drawn?
+
+    private struct Drawn { let hash: String, size: CGSize, image: UIImage }
+
+    /// The band ends a little below the bar.
+    static let below = 4.0
+    private static let fade = 16.0
+
+    private var size: CGSize { CGSize(width: width, height: top + Self.below) }
+
+    var body: some View {
+        art
+            .frame(width: size.width, height: size.height)
+            .clipped()
+            .overlay(alignment: .bottom) { Rectangle().fill(Shade.hairline).frame(height: 0.5) }
+            .background(alignment: .bottom) {
+                LinearGradient(
+                    colors: [mist, mist.opacity(0)], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: Self.fade)
+                .offset(y: Self.fade)
+                .allowsHitTesting(false)
+            }
+            .accessibilityHidden(true)
+    }
+
+    @Environment(\.self) private var environment
+    @Environment(\.displayScale) private var scale
+
+    private var mist: Color { colours.tint.resolve(in: environment) }
+
+    @ViewBuilder
+    private var art: some View {
+        if let hash = cover.pictures.first?.hash {
+            let image = image(hash)
+            ZStack {
+                // As dark as a picture is there, so that the bar looks the same on it.
+                Rectangle().fill(colours.hills[2].dark)
+                if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
+            }
+            .animation(.easeOut(duration: 0.15), value: image == nil)
+            .task(id: Need(hash: hash, size: size)) {
+                // Before the window is laid out it's not known how much the bars take.
+                guard top > 0, width > 0,
+                    let image = await model.board.covers.band(hash, size: size, scale: scale),
+                    !Task.isCancelled
+                else { return }
+                drawn = Drawn(hash: hash, size: size, image: image)
+            }
+        } else {
+            Hills(turns: cover.turns, colours: colours)
+        }
+    }
+
+    private struct Need: Equatable { let hash: String, size: CGSize }
+
+    /// While the window is turned, the one from before will do.
+    private func image(_ hash: String) -> UIImage? {
+        if let drawn, drawn.hash == hash { return drawn.image }
+        return model.board.covers.knownBand(hash, size: size)
+    }
+}
+
+/// What a thread stands on: its colour, as if the band shone on it.
+struct ThreadGround: View {
+    @Environment(\.sky) private var sky
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.self) private var environment
+
+    private static let glow = 110.0
+
+    var body: some View {
+        if let sky, contrast != .increased {
+            GeometryReader { proxy in
+                ZStack(alignment: .top) {
+                    #if os(visionOS)
+                        Ground()
+                    #else
+                        Rectangle().fill(sky.ground)
+                    #endif
+                    let bubble = sky.bubble.resolve(in: environment)
+                    LinearGradient(
+                        colors: [bubble.opacity(0.75), bubble.opacity(0)], startPoint: .top,
+                        endPoint: .bottom
+                    )
+                    .frame(height: Self.glow)
+                    .padding(.top, proxy.safeAreaInsets.top + SkyBand.below)
+                }
+                .ignoresSafeArea()
+            }
+        } else {
+            Ground()
+        }
+    }
+}
+
+/// The band over a thread, and the header it opens to.
+struct ThreadSky: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    let shell: WebShell
+    let thread: ThreadReference
+    let cover: Cover
+    let look: SkyLook
+
+    var body: some View {
+        let colours = SkyColours(hue: cover.hue)
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            let width = proxy.size.width + insets.leading + insets.trailing
+            ZStack(alignment: .top) {
+                SkyBand(cover: cover, colours: colours, top: insets.top, width: width)
+                    .contentShape(.rect)
+                    .onTapGesture { look.isOpen = true }
+                    .gesture(
+                        DragGesture(minimumDistance: 12).onChanged {
+                            if $0.translation.height > 24 { look.isOpen = true }
+                        })
+                if look.isOpen {
+                    Dimmed { look.isOpen = false }.transition(.opacity)
+                    ThreadHeader(
+                        shell: shell, thread: thread, held: cover, look: look,
+                        room: CGSize(width: width, height: proxy.size.height + insets.top),
+                        insets: insets
+                    )
+                    .transition(
+                        reducesMotion
+                            ? .opacity
+                            : .modifier(
+                                active: Unfolding(share: 0, least: insets.top + SkyBand.below),
+                                identity: Unfolding(share: 1, least: insets.top + SkyBand.below)))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(.container)
+            .animation(reducesMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.34), value: look.isOpen)
+        }
+        .environment(\.sky, colours)
+    }
+}
+
+/// Over the thread while its header is open. A touch closes that.
+private struct Dimmed: View {
+    @Environment(\.colorScheme) private var scheme
+    let close: () -> Void
+
+    var body: some View {
+        Button(action: close) {
+            Color.black.opacity(scheme == .dark ? 0.45 : 0.22).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
+        .accessibilityIdentifier("close-header")
+    }
+}
+
+/// Lets go of the header from the band down.
+private struct Unfolding: ViewModifier {
+    let share: Double
+    let least: Double
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(share)
+            .mask(alignment: .top) { Curtain(share: share, least: least).padding(.bottom, -60) }
+    }
+
+    private struct Curtain: Shape {
+        var share: Double
+        let least: Double
+        var animatableData: Double {
+            get { share }
+            set { share = newValue }
+        }
+
+        func path(in rect: CGRect) -> Path {
+            Path(
+                CGRect(
+                    x: rect.minX, y: rect.minY, width: rect.width,
+                    height: least + (rect.height - least) * share))
+        }
+    }
+}

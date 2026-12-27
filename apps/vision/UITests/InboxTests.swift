@@ -351,6 +351,6 @@ extension SmokeTests {
         try begin(at: "Inbox", having: .none)
         expectCard("Upgrade the iOS build", "A thread that failed isn't there")
         if !hasPanel { press(answer("thread"), "It doesn't lead to the thread") }
-        expect(threadActions, "The thread doesn't open")
+        expect(threadTitle, "The thread doesn't open")
     }
 }

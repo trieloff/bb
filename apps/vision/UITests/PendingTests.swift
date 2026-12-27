@@ -516,7 +516,7 @@ extension SmokeTests {
                 isListAtTop = false
                 listed(next.title).tap()
                 XCTAssertTrue(
-                    until { threadActions.exists && threadActions.label == next.title },
+                    until { threadTitle.exists && threadTitle.label == next.title },
                     "“\(next.title)” doesn't open")
                 XCTAssertTrue(
                     until { messageBox.exists && abs(messageBox.frame.maxY - end) < 4 },

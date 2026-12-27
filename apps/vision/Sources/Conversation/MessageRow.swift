@@ -57,6 +57,7 @@ extension TimelineRow {
 /// What the person wrote, in a bubble on their side.
 private struct UserMessageRow: View {
     @Environment(\.threadColumn) private var column
+    @Environment(\.sky) private var sky
     let message: UserMessage
 
     var body: some View {
@@ -67,7 +68,7 @@ private struct UserMessageRow: View {
                     .environment(\.threadColumn, column.enclosed(by: 80))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 11)
-                    .background(Shade.paper, in: .rect(cornerRadius: 20))
+                    .background(sky?.bubble ?? .paper, in: .rect(cornerRadius: 20))
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                     .contextMenu { UserMessageMenuItems(message: message) }
                     .padding(.leading, 48)
@@ -87,6 +88,7 @@ private struct UserMessageRow: View {
 /// What the person just sent, before the server says that it has it: fainter than
 /// what arrived.
 struct EchoRow: View {
+    @Environment(\.sky) private var sky
     let echo: Conversation.Echo
 
     var body: some View {
@@ -95,7 +97,7 @@ struct EchoRow: View {
                 .lineLimit(12)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
-                .background(Shade.paper, in: .rect(cornerRadius: 20))
+                .background(sky?.bubble ?? .paper, in: .rect(cornerRadius: 20))
                 .opacity(0.7)
             Text("Sending…").font(.subheadline).foregroundStyle(.secondary)
         }

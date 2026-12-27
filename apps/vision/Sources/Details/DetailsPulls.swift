@@ -3,7 +3,6 @@ import SwiftUI
 /// The pull requests of a thread and of those it started, each with how it
 /// stands. Merging asks first.
 struct DetailsPulls: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
     let facts: ThreadFacts
     let pulls: [FamilyPull]
@@ -23,18 +22,7 @@ struct DetailsPulls: View {
                 DetailsMore(count: pulls.count - Self.most, isOpen: $isOpen)
             }
         }
-        .confirmationDialog(
-            asked.map { "Merge #\($0.pull.number)?" } ?? "",
-            isPresented: Binding { asked != nil } set: { if !$0 { asked = nil } },
-            titleVisibility: .visible, presenting: asked
-        ) { pull in
-            ForEach(ThreadFacts.MergeMethod.allCases) { method in
-                Button(method.title) { merge(pull, by: method) }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { pull in
-            Text("\(pull.pull.title)\n\(pull.pull.standing). This can’t be undone.")
-        }
+        .modifier(MergePrompt(facts: facts, asked: $asked))
     }
 
     private func row(_ entry: FamilyPull) -> some View {
@@ -64,6 +52,28 @@ struct DetailsPulls: View {
         .contextMenu {
             Button("Open on GitHub", systemImage: "arrow.up.forward.square") { openURL(pull.url) }
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = pull.url }
+        }
+    }
+}
+
+/// Asks before a pull request is merged, and how.
+struct MergePrompt: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let facts: ThreadFacts
+    @Binding var asked: FamilyPull?
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            asked.map { "Merge #\($0.pull.number)?" } ?? "",
+            isPresented: Binding { asked != nil } set: { if !$0 { asked = nil } },
+            titleVisibility: .visible, presenting: asked
+        ) { pull in
+            ForEach(ThreadFacts.MergeMethod.allCases) { method in
+                Button(method.title) { merge(pull, by: method) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { pull in
+            Text("\(pull.pull.title)\n\(pull.pull.standing). This can’t be undone.")
         }
     }
 

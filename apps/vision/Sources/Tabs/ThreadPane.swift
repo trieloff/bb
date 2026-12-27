@@ -3,18 +3,41 @@ import SwiftUI
 /// A thread in a tab, with its bar. The window's one page is behind it while it's
 /// the one on show; see `AppPlaces.holder`.
 struct ThreadPane<Page: View>: View {
+    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let tab: AppTab
     let thread: ThreadReference
     /// Lays out what's below the bar.
     @ViewBuilder let layout: (ThreadScreen) -> Page
+    @State private var look = SkyLook()
 
     var body: some View {
-        layout(ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow))
-            .onFoldChange { shell.isFoldedAcross = $0?.direction == .across }
-            .modifier(ThreadBar(shell: shell, tab: tab, thread: thread, isOnShow: isOnShow))
+        let cover = look.cover(of: thread, on: model.board)
+        layout(
+            ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow, cover: cover, look: look)
+        )
+        .environment(\.sky, cover.map { SkyColours(hue: $0.hue) })
+        .onFoldChange { shell.isFoldedAcross = $0?.direction == .across }
+        .modifier(
+            ThreadBar(
+                shell: shell, tab: tab, thread: thread, isOnShow: isOnShow, look: look,
+                isOnPicture: cover?.pictures.isEmpty == false)
+        )
+        .onChange(of: thread) { look.isOpen = false }
+        .onChange(of: look.isOpen) { _, isOpen in if isOpen { UIApplication.stopWriting() } }
+        .task(id: Reading(threadID: thread.threadID, date: turnedAt)) {
+            await model.board.covers.read(of: thread.threadID)
+        }
     }
+
+    /// Its pictures are read as it opens, and once it has answered.
+    private struct Reading: Equatable {
+        let threadID: String
+        let date: Date?
+    }
+
+    private var turnedAt: Date? { model.board.thread(thread.threadID)?.attentionAt }
 
     private var isOnShow: Bool { places.holder == .thread(tab, thread) }
 }
@@ -25,8 +48,9 @@ extension ThreadPane where Page == ThreadScreen {
     }
 }
 
-/// The bar over a thread: its title with its menu, and its details.
+/// The bar over a thread: its title, which opens its header, and its details.
 private struct ThreadBar: ViewModifier {
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
@@ -34,6 +58,8 @@ private struct ThreadBar: ViewModifier {
     let tab: AppTab
     let thread: ThreadReference
     let isOnShow: Bool
+    let look: SkyLook
+    let isOnPicture: Bool
 
     func body(content: Content) -> some View {
         content
@@ -41,8 +67,12 @@ private struct ThreadBar: ViewModifier {
             .navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
                 .modifier(SideTitle { pill })
+                // The clock is only as light as the bar's signs over a ground of the bar's.
+                .toolbarBackground(.clear, for: .navigationBar)
                 .toolbarBackgroundVisibility(
-                    shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
+                    isOnPicture ? .visible : shell.conversation.current == nil ? .automatic : .hidden,
+                    for: .navigationBar)
+                .toolbarColorScheme(isOnPicture && !isBesidePictures ? .dark : nil, for: .navigationBar)
                 // Below the messages there's the box to write in.
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
@@ -76,13 +106,20 @@ private struct ThreadBar: ViewModifier {
         }
     #endif
 
+    /// On a phone on its side the open header has its words below the bar's buttons.
+    private var isBesidePictures: Bool { look.isOpen && verticalSizeClass == .compact }
+
     private var pill: some View {
         TitlePlace(says: places.isStacked || !places.showsList || barsRunDownSide) {
-            ThreadTitle(shell: shell, thread: thread)
+            ThreadTitle(shell: shell, thread: thread, look: look)
                 #if os(iOS)
                     .padding(.horizontal, 14)
                     .glassEffect(.regular.interactive(), in: .capsule)
                 #endif
+                // The open header says the same.
+                .opacity(look.isOpen ? 0 : 1)
+                .allowsHitTesting(!look.isOpen)
+                .accessibilityHidden(look.isOpen)
         }
     }
 

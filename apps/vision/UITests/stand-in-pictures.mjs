@@ -42,12 +42,12 @@ function chunk(type, data) {
   return Buffer.concat([size, body, sum]);
 }
 
-function png(width, height, look) {
+function page(width, height, look) {
   const stride = width * 3 + 1;
   const pixels = Buffer.alloc(stride * height);
-  const page = [0, 0, width, height, colours[look].page];
+  const ground = [0, 0, width, height, colours[look].page];
   for (const [left, top, wide, high, colour] of [
-    page,
+    ground,
     ...shapes(width, height, colours[look]),
   ]) {
     const from = Math.round(left);
@@ -58,6 +58,10 @@ function png(width, height, look) {
     for (let y = Math.round(top); y < end; y += 1)
       row.copy(pixels, y * stride + 1 + from * 3);
   }
+  return encoded(width, height, pixels);
+}
+
+export function encoded(width, height, pixels) {
   const header = Buffer.alloc(13);
   header.writeUInt32BE(width, 0);
   header.writeUInt32BE(height, 4);
@@ -71,10 +75,10 @@ function png(width, height, look) {
 }
 
 const pictures = {
-  "/demo/pictures/home-light.png": () => png(1200, 760, "light"),
-  "/demo/pictures/home-dark.png": () => png(1200, 760, "dark"),
-  "/demo/pictures/phone-light.png": () => png(590, 1280, "light"),
-  "/demo/pictures/phone-dark.png": () => png(590, 1280, "dark"),
+  "/demo/pictures/home-light.png": () => page(1200, 760, "light"),
+  "/demo/pictures/home-dark.png": () => page(1200, 760, "dark"),
+  "/demo/pictures/phone-light.png": () => page(590, 1280, "light"),
+  "/demo/pictures/phone-dark.png": () => page(590, 1280, "dark"),
 };
 
 export const pictureAt = (path) => pictures[path]?.() ?? null;

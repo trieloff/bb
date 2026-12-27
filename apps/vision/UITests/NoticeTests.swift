@@ -13,17 +13,15 @@ extension SmokeTests {
         XCTAssertTrue(notice.goes(within: 10), "It stays")
     }
 
-    /// The title says which one it is, and its menu leads there.
+    /// The title says which one it is, and the open header leads there.
     func testGoesToTheThreadThatStartedThisOne() throws {
         try begin(in: .search)
-        let title = app.buttons["thread-actions"].firstMatch
+        let title = threadTitle
         expect(title, "There's no title")
         let parent = "Fix the flaky checkout test"
         XCTAssertTrue(until { title.value as? String == "Parent, \(parent)" }, "\(title.value ?? "")")
-        title.tap()
-        let item = app.buttons.matching(.init(format: "label BEGINSWITH %@", parent)).firstMatch
-        expect(item, "The menu doesn't lead there", within: 5)
-        item.tap()
+        openHeader()
+        app.buttons["header-origin"].firstMatch.tap()
         let message = "The checkout test fails about one run in five. Find out why."
         expect(conversation.staticTexts[message].firstMatch, "It doesn't open")
         XCTAssertNotEqual(title.value as? String, "Parent, \(parent)", "It belongs to itself")
