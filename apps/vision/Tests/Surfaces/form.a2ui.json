@@ -1,0 +1,198 @@
+{
+ "createSurface": {
+  "surfaceId": "cleanup",
+  "dataModel": {
+   "banner": [
+    "drop"
+   ],
+   "search": [
+    "keep"
+   ],
+   "tips": [
+    "drop"
+   ],
+   "note": ""
+  },
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "banner",
+     "banner-line",
+     "search",
+     "search-line",
+     "tips",
+     "tips-line",
+     "note",
+     "send"
+    ]
+   },
+   {
+    "id": "banner",
+    "component": "Column",
+    "children": [
+     "banner-title",
+     "banner-why",
+     "banner-choice"
+    ]
+   },
+   {
+    "id": "banner-title",
+    "component": "Text",
+    "text": "**Welcome banner**"
+   },
+   {
+    "id": "banner-why",
+    "component": "Text",
+    "variant": "caption",
+    "text": "Shown once, then it takes up a row."
+   },
+   {
+    "id": "banner-choice",
+    "component": "ChoicePicker",
+    "variant": "mutuallyExclusive",
+    "displayStyle": "chips",
+    "options": [
+     {
+      "label": "Keep",
+      "value": "keep"
+     },
+     {
+      "label": "Drop",
+      "value": "drop"
+     },
+     {
+      "label": "Change",
+      "value": "change"
+     }
+    ],
+    "value": { "@path": "/banner" }
+   },
+   {
+    "id": "banner-line",
+    "component": "Divider"
+   },
+   {
+    "id": "search",
+    "component": "Column",
+    "children": [
+     "search-title",
+     "search-why",
+     "search-choice"
+    ]
+   },
+   {
+    "id": "search-title",
+    "component": "Text",
+    "text": "**Search in the sidebar**"
+   },
+   {
+    "id": "search-why",
+    "component": "Text",
+    "variant": "caption",
+    "text": "Used every day."
+   },
+   {
+    "id": "search-choice",
+    "component": "ChoicePicker",
+    "variant": "mutuallyExclusive",
+    "displayStyle": "chips",
+    "options": [
+     {
+      "label": "Keep",
+      "value": "keep"
+     },
+     {
+      "label": "Drop",
+      "value": "drop"
+     },
+     {
+      "label": "Change",
+      "value": "change"
+     }
+    ],
+    "value": { "@path": "/search" }
+   },
+   {
+    "id": "search-line",
+    "component": "Divider"
+   },
+   {
+    "id": "tips",
+    "component": "Column",
+    "children": [
+     "tips-title",
+     "tips-why",
+     "tips-choice"
+    ]
+   },
+   {
+    "id": "tips-title",
+    "component": "Text",
+    "text": "**Daily tip**"
+   },
+   {
+    "id": "tips-why",
+    "component": "Text",
+    "variant": "caption",
+    "text": "Nobody opened it last month."
+   },
+   {
+    "id": "tips-choice",
+    "component": "ChoicePicker",
+    "variant": "mutuallyExclusive",
+    "displayStyle": "chips",
+    "options": [
+     {
+      "label": "Keep",
+      "value": "keep"
+     },
+     {
+      "label": "Drop",
+      "value": "drop"
+     },
+     {
+      "label": "Change",
+      "value": "change"
+     }
+    ],
+    "value": { "@path": "/tips" }
+   },
+   {
+    "id": "tips-line",
+    "component": "Divider"
+   },
+   {
+    "id": "note",
+    "component": "TextField",
+    "variant": "longText",
+    "label": "Anything else?",
+    "value": { "@path": "/note" }
+   },
+   {
+    "id": "send",
+    "component": "Button",
+    "variant": "primary",
+    "child": "send-text",
+    "action": {
+     "event": {
+      "name": "cleanup",
+      "userMessage": "My choices for the start page",
+      "context": {
+       "banner": { "@path": "/banner" },
+       "search": { "@path": "/search" },
+       "tips": { "@path": "/tips" },
+       "note": { "@path": "/note" }
+      }
+     }
+    }
+   },
+   {
+    "id": "send-text",
+    "component": "Text",
+    "text": "Send choices"
+   }
+  ]
+ }
+}

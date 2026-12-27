@@ -1,0 +1,43 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "save-it",
+     "save_it"
+    ]
+   },
+   {
+    "id": "save-it",
+    "component": "Button",
+    "child": "save-text",
+    "action": {
+     "event": {
+      "name": "save-it",
+      "context": {
+       "id": "save-it"
+      }
+     }
+    }
+   },
+   {
+    "id": "save_it",
+    "component": "Text",
+    "text": "save-it"
+   },
+   {
+    "id": "save-text",
+    "component": "Text",
+    "text": {
+     "@path": "/save-it"
+    }
+   }
+  ],
+  "dataModel": {
+   "save-it": "Save"
+  }
+ }
+}

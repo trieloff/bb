@@ -1,0 +1,23 @@
+{
+ "messages": [
+  {
+   "createSurface": {
+    "surfaceId": "s",
+    "components": [
+     {
+      "id": "root",
+      "component": "Text",
+      "text": "In a messages object"
+     }
+    ]
+   }
+  },
+  {
+   "updateDataModel": {
+    "surfaceId": "s",
+    "path": "/a",
+    "value": 1
+   }
+  }
+ ]
+}

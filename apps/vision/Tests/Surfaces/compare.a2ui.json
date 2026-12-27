@@ -1,0 +1,76 @@
+{
+ "createSurface": {
+  "surfaceId": "settings-page",
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "pictures",
+     "note",
+     "buttons"
+    ]
+   },
+   {
+    "id": "pictures",
+    "component": "Compare",
+    "before": {
+     "url": "thread-storage:shots/before.png",
+     "label": "Before"
+    },
+    "after": {
+     "url": "thread-storage:shots/after.png",
+     "label": "After"
+    },
+    "description": "Settings page, before and after"
+   },
+   {
+    "id": "note",
+    "component": "Text",
+    "variant": "caption",
+    "text": "Settings, 390 points wide"
+   },
+   {
+    "id": "buttons",
+    "component": "Row",
+    "children": [
+     "take",
+     "keep"
+    ]
+   },
+   {
+    "id": "take",
+    "component": "Button",
+    "variant": "primary",
+    "child": "take-text",
+    "action": {
+     "event": {
+      "name": "take_new",
+      "userMessage": "Take the new one"
+     }
+    }
+   },
+   {
+    "id": "take-text",
+    "component": "Text",
+    "text": "Take the new one"
+   },
+   {
+    "id": "keep",
+    "component": "Button",
+    "child": "keep-text",
+    "action": {
+     "event": {
+      "name": "keep_old",
+      "userMessage": "Keep the old one"
+     }
+    }
+   },
+   {
+    "id": "keep-text",
+    "component": "Text",
+    "text": "Keep the old one"
+   }
+  ]
+ }
+}

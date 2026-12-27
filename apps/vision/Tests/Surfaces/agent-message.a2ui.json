@@ -1,0 +1,24 @@
+[
+ {
+  "createSurface": {
+   "surfaceId": "s",
+   "components": [
+    {
+     "id": "root",
+     "component": "Text",
+     "text": "Hi"
+    }
+   ]
+  }
+ },
+ {
+  "callRendererFunction": {
+   "surfaceId": "s",
+   "functionCallId": "1",
+   "call": "openUrl",
+   "args": {
+    "url": "https://example.com"
+   }
+  }
+ }
+]

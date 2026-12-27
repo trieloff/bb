@@ -1,0 +1,26 @@
+[
+ {
+  "createSurface": {
+   "surfaceId": "s",
+   "components": [
+    {
+     "id": "root",
+     "component": "Text",
+     "text": "One"
+    }
+   ]
+  }
+ },
+ {
+  "createSurface": {
+   "surfaceId": "t",
+   "components": [
+    {
+     "id": "root",
+     "component": "Text",
+     "text": "Two"
+    }
+   ]
+  }
+ }
+]

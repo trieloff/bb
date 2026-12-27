@@ -1,0 +1,675 @@
+{
+ "limits": {
+  "fenceBytes": 131072,
+  "fileBytes": 1048576,
+  "messages": 200,
+  "components": 400,
+  "depth": 24
+ },
+ "surfaces": [
+  {
+   "file": "compare.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Button",
+    "Column",
+    "Compare",
+    "Row",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": true
+  },
+  {
+   "file": "report.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Badge",
+    "Chart",
+    "Column",
+    "Row",
+    "Table",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": false
+  },
+  {
+   "file": "form.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Button",
+    "ChoicePicker",
+    "Column",
+    "Divider",
+    "Text",
+    "TextField"
+   ],
+   "hasMissing": false,
+   "hasActions": true
+  },
+  {
+   "file": "options.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Badge",
+    "Button",
+    "Card",
+    "Column",
+    "Row",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": true
+  },
+  {
+   "file": "hyphens.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Button",
+    "Column",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": true,
+   "ids": [
+    "root",
+    "save_it_",
+    "save_it",
+    "save_text"
+   ]
+  },
+  {
+   "file": "updated.a2ui.jsonl",
+   "ok": true,
+   "kinds": [
+    "Badge",
+    "Column",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": false,
+   "messages": 3
+  },
+  {
+   "file": "wrapped.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": false,
+   "messages": 2
+  },
+  {
+   "file": "template.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Card",
+    "List",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": false
+  },
+  {
+   "file": "extra-property.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Table"
+   ],
+   "hasMissing": false,
+   "hasActions": false
+  },
+  {
+   "file": "in-part.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Column",
+    "Text"
+   ],
+   "hasMissing": true,
+   "hasActions": false,
+   "ids": [
+    "root",
+    "fine",
+    "extra"
+   ]
+  },
+  {
+   "file": "not-json.a2ui.json",
+   "ok": false,
+   "reason": "not-json"
+  },
+  {
+   "file": "two-surfaces.a2ui.json",
+   "ok": false,
+   "reason": "several-surfaces"
+  },
+  {
+   "file": "no-create.a2ui.json",
+   "ok": false,
+   "reason": "no-create"
+  },
+  {
+   "file": "no-root.a2ui.json",
+   "ok": false,
+   "reason": "no-root"
+  },
+  {
+   "file": "faulty-root.a2ui.json",
+   "ok": false,
+   "reason": "no-root"
+  },
+  {
+   "file": "endless.a2ui.json",
+   "ok": false,
+   "reason": "endless"
+  },
+  {
+   "file": "agent-message.a2ui.json",
+   "ok": false,
+   "reason": "not-a-message"
+  }
+ ],
+ "components": [
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Table",
+    "columns": [
+     {
+      "label": "A"
+     },
+     {
+      "label": "B",
+      "align": "end"
+     }
+    ],
+    "rows": [
+     [
+      "x",
+      1
+     ]
+    ]
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Table",
+    "columns": [
+     {
+      "label": "A"
+     }
+    ],
+    "rows": {
+     "@path": "/rows"
+    },
+    "weight": 2
+   }
+  },
+  {
+   "valid": false,
+   "why": "no columns",
+   "component": {
+    "id": "a",
+    "component": "Table",
+    "columns": [],
+    "rows": []
+   }
+  },
+  {
+   "valid": false,
+   "why": "columns are objects",
+   "component": {
+    "id": "a",
+    "component": "Table",
+    "columns": [
+     "A"
+    ],
+    "rows": []
+   }
+  },
+  {
+   "valid": false,
+   "why": "right is not a side",
+   "component": {
+    "id": "a",
+    "component": "Table",
+    "columns": [
+     {
+      "label": "A",
+      "align": "right"
+     }
+    ],
+    "rows": []
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Chart",
+    "kind": "bar",
+    "data": {
+     "@path": "/d"
+    },
+    "x": "day",
+    "y": "n"
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Chart",
+    "kind": "line",
+    "data": [
+     {
+      "day": "Mon",
+      "n": 1
+     }
+    ],
+    "x": "day",
+    "y": "n",
+    "series": "who",
+    "title": {
+     "@path": "/t"
+    },
+    "unit": "min",
+    "horizontal": false,
+    "height": 300
+   }
+  },
+  {
+   "valid": false,
+   "why": "no such kind",
+   "component": {
+    "id": "a",
+    "component": "Chart",
+    "kind": "pie",
+    "data": [],
+    "x": "a",
+    "y": "b"
+   }
+  },
+  {
+   "valid": false,
+   "why": "too high",
+   "component": {
+    "id": "a",
+    "component": "Chart",
+    "kind": "bar",
+    "data": [],
+    "x": "a",
+    "y": "b",
+    "height": 900
+   }
+  },
+  {
+   "valid": false,
+   "why": "y is missing",
+   "component": {
+    "id": "a",
+    "component": "Chart",
+    "kind": "bar",
+    "data": [],
+    "x": "a"
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Compare",
+    "before": {
+     "url": "thread-storage:a.png",
+     "label": "Before"
+    },
+    "after": {
+     "url": "https://example.com/b.png",
+     "label": "After"
+    },
+    "description": "The start page"
+   }
+  },
+  {
+   "valid": false,
+   "why": "a picture has a label",
+   "component": {
+    "id": "a",
+    "component": "Compare",
+    "before": {
+     "url": "a"
+    },
+    "after": {
+     "url": "b",
+     "label": "After"
+    }
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Badge",
+    "text": "Done",
+    "tone": "good"
+   }
+  },
+  {
+   "valid": false,
+   "why": "no such tone",
+   "component": {
+    "id": "a",
+    "component": "Badge",
+    "text": "Done",
+    "tone": "green"
+   }
+  }
+ ],
+ "charts": [
+  {
+   "name": "two series with a gap",
+   "data": [
+    {
+     "d": "Mon",
+     "v": 1,
+     "w": "A"
+    },
+    {
+     "d": "Mon",
+     "v": "2.5",
+     "w": "B"
+    },
+    {
+     "d": "Tue",
+     "v": null,
+     "w": "A"
+    },
+    {
+     "d": "Tue",
+     "v": -3,
+     "w": "B"
+    },
+    "nothing",
+    {
+     "v": 4
+    }
+   ],
+   "x": "d",
+   "y": "v",
+   "series": "w",
+   "xs": [
+    "Mon",
+    "Tue"
+   ],
+   "names": [
+    "A",
+    "B"
+   ],
+   "values": [
+    [
+     1,
+     null
+    ],
+    [
+     2.5,
+     -3
+    ]
+   ],
+   "low": -3,
+   "high": 2.5
+  },
+  {
+   "name": "one series, numbers as categories",
+   "data": [
+    {
+     "y": 2024,
+     "n": 5
+    },
+    {
+     "y": 2025,
+     "n": 9
+    }
+   ],
+   "x": "y",
+   "y": "n",
+   "xs": [
+    "2024",
+    "2025"
+   ],
+   "names": [
+    ""
+   ],
+   "values": [
+    [
+     5,
+     9
+    ]
+   ],
+   "low": 0,
+   "high": 9
+  },
+  {
+   "name": "no more than six series",
+   "data": [
+    {
+     "x": "a",
+     "y": 0,
+     "s": "s0"
+    },
+    {
+     "x": "a",
+     "y": 1,
+     "s": "s1"
+    },
+    {
+     "x": "a",
+     "y": 2,
+     "s": "s2"
+    },
+    {
+     "x": "a",
+     "y": 3,
+     "s": "s3"
+    },
+    {
+     "x": "a",
+     "y": 4,
+     "s": "s4"
+    },
+    {
+     "x": "a",
+     "y": 5,
+     "s": "s5"
+    },
+    {
+     "x": "a",
+     "y": 6,
+     "s": "s6"
+    },
+    {
+     "x": "a",
+     "y": 7,
+     "s": "s7"
+    }
+   ],
+   "x": "x",
+   "y": "y",
+   "series": "s",
+   "xs": [
+    "a"
+   ],
+   "names": [
+    "s0",
+    "s1",
+    "s2",
+    "s3",
+    "s4",
+    "s5"
+   ],
+   "values": [
+    [
+     0
+    ],
+    [
+     1
+    ],
+    [
+     2
+    ],
+    [
+     3
+    ],
+    [
+     4
+    ],
+    [
+     5
+    ]
+   ],
+   "low": 0,
+   "high": 5
+  },
+  {
+   "name": "not a list",
+   "data": "text",
+   "x": "x",
+   "y": "y",
+   "xs": [],
+   "names": [],
+   "values": [],
+   "low": 0,
+   "high": 0
+  }
+ ],
+ "numbers": [
+  [
+   5.9,
+   "min",
+   "5.9 min"
+  ],
+  [
+   1234.5,
+   "$",
+   "$1,234.5"
+  ],
+  [
+   60,
+   "%",
+   "60%"
+  ],
+  [
+   3.14159,
+   "",
+   "3.14"
+  ],
+  [
+   1250000,
+   "",
+   "1.3M"
+  ],
+  [
+   12000,
+   "€",
+   "€12K"
+  ],
+  [
+   -8,
+   "°C",
+   "-8 °C"
+  ]
+ ],
+ "addresses": [
+  {
+   "text": "thread-storage:shots/a.png",
+   "source": "thread-storage",
+   "path": "shots/a.png"
+  },
+  {
+   "text": "workspace:docs/b.png",
+   "source": "workspace",
+   "path": "docs/b.png"
+  },
+  {
+   "text": "workspace:../b.png",
+   "refused": true
+  },
+  {
+   "text": "thread-storage:/etc/b.png",
+   "refused": true
+  },
+  {
+   "text": "workspace:a/../../b.png",
+   "refused": true
+  },
+  {
+   "text": "https://example.com/a.png"
+  },
+  {
+   "text": "workspace: two words"
+  },
+  {
+   "text": "Take workspace:a.png"
+  }
+ ],
+ "actions": [
+  {
+   "label": "Take this",
+   "action": {
+    "name": "choose",
+    "userMessage": "Take the table",
+    "surfaceId": "s",
+    "sourceComponentId": "take",
+    "timestamp": "2026-01-01T00:00:00Z",
+    "context": {
+     "choice": "table"
+    }
+   },
+   "words": "Take the table"
+  },
+  {
+   "label": " Take this ",
+   "action": {
+    "name": "choose",
+    "surfaceId": "s",
+    "sourceComponentId": "take",
+    "timestamp": "2026-01-01T00:00:00Z",
+    "context": {}
+   },
+   "words": "Take this"
+  },
+  {
+   "label": "",
+   "action": {
+    "name": "choose",
+    "surfaceId": "s",
+    "sourceComponentId": "take",
+    "timestamp": "2026-01-01T00:00:00Z",
+    "context": {}
+   },
+   "words": "choose"
+  }
+ ],
+ "places": [
+  {
+   "path": "reports/builds.a2ui.json",
+   "text": "",
+   "place": "file:reports/builds.a2ui.json:45h"
+  },
+  {
+   "path": "reports/builds.a2ui.json",
+   "text": "{\"createSurface\":{}}",
+   "place": "file:reports/builds.a2ui.json:1k4bntc"
+  },
+  {
+   "path": "reports/builds.a2ui.json",
+   "text": "Größe 🚀",
+   "place": "file:reports/builds.a2ui.json:15zh2k5"
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "title",
+    "component": "Text",
+    "text": "Nobody shows me"
+   }
+  ]
+ }
+}
