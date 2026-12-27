@@ -31,6 +31,7 @@ struct MainWindow: View {
         #endif
         .readsBarDirection()
         .sheet(isPresented: $model.isShowingServers) { ServersView() }
+        .sheet(isPresented: $model.isShowingOpenSource) { OpenSourceView() }
         .onOpenURL { follow($0) }
         #if DEBUG
             // The Simulator asks before it opens a link, so scripts pass theirs

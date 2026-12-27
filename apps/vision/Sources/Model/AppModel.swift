@@ -25,6 +25,7 @@ final class AppModel {
     /// A pairing link waiting for the person to confirm it.
     var offeredPairing: ConnectPairing?
     var isShowingServers = false
+    var isShowingOpenSource = false
     /// Whether the overview stands in the room, on Apple Vision Pro.
     var isOverviewOpen = false
     /// Whether the eye does.
