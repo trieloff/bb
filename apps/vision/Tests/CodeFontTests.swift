@@ -47,6 +47,10 @@ struct CodeFontTests {
             widths = try await page.evaluateJavaScript(read) as? [Double] ?? []
         }
         try #require(widths.count == 3)
+        // The page drew with another font until it had read this one.
+        _ = try await page.callAsyncJavaScript("await document.fonts.ready", contentWorld: .page)
+        widths = try await page.evaluateJavaScript(read) as? [Double] ?? []
+        try #require(widths.count == 3)
         #expect(abs(widths[0] - widths[1]) < 1 && abs(widths[0] - widths[2]) < 1, "\(widths)")
         #expect(abs(widths[0] - 8 * 40 * 0.6154) < 2, "\(widths)")
     }
