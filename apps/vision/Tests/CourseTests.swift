@@ -57,13 +57,29 @@ struct CourseTests {
         #expect(empty.quietDays.allSatisfy { CGRect(origin: .zero, size: size).contains($0) })
         for size in [CGSize.zero, CGSize(width: 1, height: 1), CGSize(width: Double.infinity, height: 9)] {
             let odd = Course(Pace(id: "p", hours: [1, 2], state: .working), in: size)
-            #expect(odd.workPlace() == nil && odd.quietDays.isEmpty)
+            #expect(odd.workPlace == nil && odd.quietDays.isEmpty)
         }
+    }
+
+    @Test func endsInTheDotWhileItWorks() throws {
+        for hours in [[3, 9, nil, 40], [40, 2, 1], [1, 9, nil, nil]] as [[Double?]] {
+            let pace = Pace(id: "p", hours: hours, state: .working)
+            let course = Course(pace, in: size, endsAtWork: true)
+            let dot = try #require(course.workPlace)
+            #expect(abs(course.end.x - dot.x) < 0.01 && abs(course.end.y - dot.y) < 0.01)
+            #expect(course.line.boundingRect.maxX < dot.x + 0.01)
+            #expect(course.dots(every: 5).allSatisfy { $0.x < dot.x + 0.01 })
+            // The two depths still part up to the edge, and level.
+            #expect(abs(course.below.boundingRect.maxX - size.width) < 0.01)
+            #expect(abs(course.height(at: size.width) - course.end.y) < 0.01)
+        }
+        let atRest = Course(Pace(id: "p", hours: [1, 2]), in: size, endsAtWork: true)
+        #expect(abs(atRest.today - size.width) < 0.01)
     }
 
     @Test func keepsTheDotWhileItWorksWhole() throws {
         for hours in [0.01, 1, 5000] {
-            let place = try #require(course([hours, hours], .working).workPlace())
+            let place = try #require(course([hours, hours], .working).workPlace)
             #expect(CGRect(origin: .zero, size: size).insetBy(dx: 8, dy: 8).contains(place))
         }
     }

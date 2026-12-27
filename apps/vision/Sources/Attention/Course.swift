@@ -9,18 +9,27 @@ struct Course: Equatable, Sendable {
     enum Stretch: Sendable { case known, between, edge }
 
     let size: CGSize
-    /// Where today is: at the edge, or before it if the coordinator stands still.
+    /// Where today is: at the edge, or before it if the coordinator stands still or the line
+    /// ends in the dot of its work.
     let today: Double
     let state: Pace.State
     private let points: [CGPoint]
     private let turns: [Double]
     private let stretches: [Stretch]
 
-    /// - Parameter still: the share of the width the days get if it stands still.
-    init(_ pace: Pace, in size: CGSize, still: Double = 0.72) {
+    /// - Parameters:
+    ///   - still: the share of the width the days get if it stands still.
+    ///   - endsAtWork: whether nothing comes after the dot it has while it works.
+    init(_ pace: Pace, in size: CGSize, still: Double = 0.72, endsAtWork: Bool = false) {
         self.size = size
         state = pace.state
-        today = size.width * (pace.state == .waiting(.stuck) ? still : 1)
+        let end = size.width - Self.workMargin
+        today =
+            switch pace.state {
+            case .waiting(.stuck): size.width * still
+            case .working where endsAtWork && end > Self.workMargin: end
+            default: size.width
+            }
         var points: [CGPoint] = []
         var stretches: [Stretch] = []
         if pace.hours.count > 1, size.width > 0, size.width.isFinite, size.height.isFinite {
@@ -307,6 +316,7 @@ extension GraphicsContext {
 
 extension Course {
     static let dot = 5.0
+    private static let workMargin = dot + 8
 
     /// Two weeks in which nothing was closed: a dot for each day, at the bottom.
     var quietDays: [CGPoint] {
@@ -320,9 +330,11 @@ extension Course {
     }
 
     /// The dot's middle: on the line, and whole.
+    var workPlace: CGPoint? { workPlace(spare: 0) }
+
     /// - Parameter spare: how much there's to draw on above and below the size.
-    func workPlace(spare: Double = 0) -> CGPoint? {
-        let margin = Self.dot + 8
+    func workPlace(spare: Double) -> CGPoint? {
+        let margin = Self.workMargin
         let least = margin - spare
         guard size.width > 2 * margin, size.height > 2 * least else { return nil }
         let x = size.width - margin
@@ -332,7 +344,8 @@ extension Course {
 }
 
 /// A coordinator's line by itself, from edge to edge of whatever it lies on: dots for days
-/// without a value, dots up to the edge if it stands still, and a green one while it works.
+/// without a value, dots up to the edge if it stands still, and a green one where it ends
+/// while it works.
 struct CourseLine: View {
     let pace: Pace
     var tint = Course.Tint.onColor
@@ -344,7 +357,8 @@ struct CourseLine: View {
 
     var body: some View {
         Canvas { context, size in
-            let course = Course(pace, in: CGSize(width: size.width, height: size.height - 2 * spare))
+            let course = Course(
+                pace, in: CGSize(width: size.width, height: size.height - 2 * spare), endsAtWork: true)
             context.translateBy(x: 0, y: spare)
             context.draw(course, in: tint, width: width, scheme: scheme)
             context.drawWork(on: course, in: tint, spare: spare, scheme: scheme)
@@ -363,7 +377,7 @@ struct CourseShape: Shape {
     let side: Side
 
     func path(in rect: CGRect) -> Path {
-        let course = Course(pace, in: rect.size)
+        let course = Course(pace, in: rect.size, endsAtWork: true)
         let path =
             switch side {
             case .above: course.isEmpty ? Path(CGRect(origin: .zero, size: rect.size)) : course.above

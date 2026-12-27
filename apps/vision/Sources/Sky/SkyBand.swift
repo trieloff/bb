@@ -94,7 +94,7 @@ struct SkyBand: View {
             let place = CGRect(
                 x: rect.minX + sides, y: rect.maxY - rise, width: max(1, rect.width - 2 * sides),
                 height: rise)
-            let course = Course(pace, in: place.size)
+            let course = Course(pace, in: place.size, endsAtWork: true)
             var path = Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: place.minY - rect.minY))
             path.addPath(CourseShape(pace: pace, side: .above).path(in: place))
             for (x, height) in [(rect.minX, course.height(at: 0)), (place.maxX, course.end.y)] where sides > 0 {
