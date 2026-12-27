@@ -348,6 +348,23 @@ enum SurfaceJSON {
     }
 }
 
+/// A path an agent wrote for one of the thread's files.
+enum SurfacePath {
+    /// The same without percent-encoding. Nil for one that leads out of its folder, also once
+    /// it's decoded a second time: whoever gets the request may take `%2e%2e` for `..`.
+    static func read(_ written: String) -> String? {
+        guard let path = written.removingPercentEncoding, !path.isEmpty, !path.hasPrefix("/"),
+            !path.contains(/(?i)%(?:2e|2f|5c)/), !path.contains(where: { $0 == "\\" || $0.isControl }),
+            !path.split(separator: "/").contains("..")
+        else { return nil }
+        return path
+    }
+}
+
+extension Character {
+    fileprivate var isControl: Bool { unicodeScalars.contains { $0.properties.generalCategory == .control } }
+}
+
 /// Where a picture of a surface is.
 enum SurfaceAddress: Equatable {
     /// One of the thread's own files.
@@ -358,8 +375,7 @@ enum SurfaceAddress: Equatable {
     /// Nil for one that leads out of its folder, or to anywhere else.
     init?(_ text: String) {
         if let match = text.wholeMatch(of: /(workspace|thread-storage):(?!\/\/)([^\s?#]+)/) {
-            let path = String(match.2)
-            guard !path.hasPrefix("/"), !path.split(separator: "/").contains("..") else { return nil }
+            guard let path = SurfacePath.read(String(match.2)) else { return nil }
             self = match.1 == "workspace" ? .workspace(path) : .storage(path)
         } else if let url = URL(string: text), ["http", "https"].contains(url.scheme?.lowercased()), url.host() != nil {
             self = .web(url)

@@ -178,8 +178,7 @@ struct SurfaceLink: Equatable {
 
     /// Nil for a path that leads out of its folder.
     init?(path: String, isInWorkspace: Bool) {
-        let steps = path.split(separator: "/")
-        guard !steps.isEmpty, !steps.contains("..") else { return nil }
+        guard let path = SurfacePath.read(path) else { return nil }
         (self.path, self.isInWorkspace) = (path, isInWorkspace)
     }
 
@@ -194,7 +193,8 @@ struct SurfaceLink: Equatable {
         var address = URLComponents()
         address.scheme = Self.scheme
         address.host = isInWorkspace ? "workspace" : "storage"
-        address.queryItems = [.init(name: "path", value: path)]
+        // It's read as one that an agent wrote, as an agent can write such a link too.
+        address.queryItems = [.init(name: "path", value: path.replacing("%", with: "%25"))]
         return address.url
     }
 }

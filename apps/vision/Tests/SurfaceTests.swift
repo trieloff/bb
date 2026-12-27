@@ -189,6 +189,13 @@ struct SurfaceTests {
         let link = try #require(SurfaceLink(path: "a b/ü.a2ui.json", isInWorkspace: false))
         #expect(link.url.flatMap(SurfaceLink.init) == link)
         #expect(SurfaceLink(path: "../a.a2ui.json", isInWorkspace: true) == nil)
+        let odd = try #require(SurfaceLink(path: "100%25%20done.a2ui.json", isInWorkspace: true))
+        #expect(odd.path == "100% done.a2ui.json" && odd.url.flatMap(SurfaceLink.init) == odd)
+        for sample in try Self.samples.get().addresses where sample.refused == true {
+            let path = try #require(sample.text.split(separator: ":", maxSplits: 1).last.map(String.init))
+            #expect(SurfaceLink(path: path, isInWorkspace: true) == nil, "\(path)")
+        }
+        #expect(URL(string: "bb-surface://storage?path=%252e%252e/a.a2ui.json").flatMap(SurfaceLink.init) == nil)
         #expect(SideFile(place: .storage(environmentID: nil, threadID: "t"), path: "a.A2UI.json").kind == .surface)
         #expect(SideFile(place: .storage(environmentID: nil, threadID: "t"), path: "a.json").kind == .code)
     }
