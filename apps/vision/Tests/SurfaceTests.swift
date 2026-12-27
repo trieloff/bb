@@ -315,14 +315,21 @@ struct SurfaceTapTests {
         #expect(try part("note", of: surface).string(for: "value") == "Before")
     }
 
-    @Test func keepsASecretToItself() async throws {
-        let server = Server()
-        server.answers[Self.sendPath] = #"{"delivery":"sent","sent":null}"#
-        let surface = try surface(
-            server, Self.form.replacing(#""label":"Note""#, with: #""label":"Note","variant":"obscured""#))
-        surface.tap(try part("go", of: surface))
-        try await settle(surface)
-        #expect(server.asked.first?.body["data"] == nil)
+    @Test func hasNoFieldForASecret() throws {
+        let source = Self.form.replacing(#""label":"Note""#, with: #""label":"Note","variant":"obscured""#)
+        let text = try SurfaceText(source, check: SurfaceCatalog.check)
+        #expect(text.hasMissing && !text.kinds.contains("TextField"))
+        let surface = try surface(Server(), source)
+        #expect(surface.root?.children(for: "children").contains { $0.id == "note" && $0.state == .resolved } == false)
+    }
+
+    @Test func forgetsOldHeights() {
+        func place(_ index: Int) -> SurfacePlace { .init(threadID: "t", messageID: "m", index: index) }
+        var heights = SurfaceHeights()
+        for index in 0...SurfaceHeights.most { heights[place(index)] = Double(index) }
+        heights[place(1)] = 5
+        #expect(heights[place(0)] == nil && heights[place(1)] == 5)
+        #expect(heights[place(SurfaceHeights.most)] == Double(SurfaceHeights.most) && heights[nil] == nil)
     }
 
     @Test func findsOnlyItsOwnPictures() throws {

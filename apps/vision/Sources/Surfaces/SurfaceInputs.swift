@@ -73,7 +73,6 @@ struct SurfaceTextField: View {
     private var field: some View {
         let prompt = node.string(for: "placeholder") ?? ""
         switch node.string(for: "variant") {
-        case "obscured": SecureField(prompt, text: text)
         case "longText": TextField(prompt, text: text, axis: .vertical).lineLimit(3...10)
         case "number": TextField(prompt, text: text).keyboardType(.numbersAndPunctuation)
         default: TextField(prompt, text: text)

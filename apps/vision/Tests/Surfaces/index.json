@@ -137,6 +137,26 @@
    ]
   },
   {
+   "file": "secret.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Button",
+    "Column",
+    "Text",
+    "TextField"
+   ],
+   "hasMissing": true,
+   "hasActions": true,
+   "ids": [
+    "root",
+    "name",
+    "more",
+    "send",
+    "send_text"
+   ],
+   "messages": 1
+  },
+  {
    "file": "not-json.a2ui.json",
    "ok": false,
    "reason": "not-json"

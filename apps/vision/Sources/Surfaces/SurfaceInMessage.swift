@@ -77,14 +77,22 @@ final class SurfaceReading {
 }
 
 /// How high surfaces were, for a thread that opens again to have its room right away.
-@MainActor
-private enum SurfaceHeights {
-    private static var known: [String: Double] = [:]
+struct SurfaceHeights {
     static let first = 220.0
+    static let most = 200
+    @MainActor static var shared = Self()
 
-    static subscript(source: String) -> Double? {
-        get { known[source] }
-        set { known[source] = newValue }
+    private var known: [SurfacePlace: Double] = [:]
+    /// Which came first, and is forgotten first.
+    private var order: [SurfacePlace] = []
+
+    subscript(place: SurfacePlace?) -> Double? {
+        get { place.flatMap { known[$0] } }
+        set {
+            guard let place, let newValue else { return }
+            if known.updateValue(newValue, forKey: place) == nil { order.append(place) }
+            if order.count > Self.most { known[order.removeFirst()] = nil }
+        }
     }
 }
 
@@ -97,15 +105,20 @@ struct SurfaceInMessage: View {
     @State private var reading = SurfaceReading()
     @State private var nearness = Nearness.far
 
+    private var place: SurfacePlace? {
+        message.map { .init(threadID: conversation.threadID, messageID: $0, index: index) }
+    }
+
     var body: some View {
+        let place = place
         Group {
             switch reading.state {
             case .made(let surface):
                 SurfaceView(surface: surface)
                     .id(ObjectIdentifier(surface))
-                    .onGeometryChange(for: Double.self) { $0.size.height } action: { SurfaceHeights[source] = $0 }
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: { SurfaceHeights.shared[place] = $0 }
             case .broken: SurfaceNote(words: "This surface can’t be shown.")
-            case nil: Color.clear.frame(height: SurfaceHeights[source] ?? SurfaceHeights.first)
+            case nil: Color.clear.frame(height: SurfaceHeights.shared[place] ?? SurfaceHeights.first)
             }
         }
         .onGeometryChange(for: Nearness.self, of: Nearness.init) { nearness = $0 }
@@ -113,9 +126,7 @@ struct SurfaceInMessage: View {
             guard nearness != .far else { return }
             let session = conversation.session
             await reading.read(
-                source,
-                place: message.map { .init(threadID: conversation.threadID, messageID: $0, index: index) },
-                environmentID: conversation.about?.environmentID
+                source, place: place, environmentID: conversation.about?.environmentID
             ) { try await ThreadBoard.send($0, session) }
             // It's seldom as high as the room it had.
             if nearness == .above { conversation.willShrinkAbove() }
