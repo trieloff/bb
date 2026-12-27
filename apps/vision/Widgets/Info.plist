@@ -7,6 +7,8 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
+	<string>$(BB_VISION_ICON_NAME)</string>
+	<key>CFBundleDisplayName~ipad</key>
 	<string>$(BB_VISION_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>

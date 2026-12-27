@@ -3,6 +3,11 @@
 // Put your own values in Config/Local.xcconfig, which git ignores.
 BB_VISION_BUNDLE_ID = app.example.bbvision
 BB_VISION_DISPLAY_NAME = DoubbleVision
+// Where there's little room under an icon: on iPhone and Apple Watch.
+BB_VISION_SHORT_NAME = DoubbleV
+BB_VISION_ICON_NAME = $(BB_VISION_DISPLAY_NAME)
+BB_VISION_ICON_NAME[sdk=iphone*] = $(BB_VISION_SHORT_NAME)
+BB_VISION_ICON_NAME[sdk=watch*] = $(BB_VISION_SHORT_NAME)
 DEVELOPMENT_TEAM =
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1

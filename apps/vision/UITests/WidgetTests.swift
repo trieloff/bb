@@ -156,9 +156,9 @@ import XCTest
             let search = home.searchFields.firstMatch
             XCTAssertTrue(search.comes(within: 15), home.debugDescription)
             search.tap()
-            search.typeText("DoubbleVision")
+            search.typeText("DoubbleV")
             let found = home.collectionViews.cells
-                .containing(NSPredicate(format: "label CONTAINS 'DoubbleVision'")).firstMatch
+                .containing(NSPredicate(format: "label CONTAINS 'DoubbleV'")).firstMatch
             XCTAssertTrue(found.comes(within: 15), home.debugDescription)
             found.tap()
             let take = home.buttons.matching(NSPredicate(format: "label CONTAINS 'Add Widget'")).firstMatch
