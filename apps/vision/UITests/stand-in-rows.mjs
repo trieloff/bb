@@ -1,4 +1,5 @@
 import { calls } from "./stand-in-calls.mjs";
+import { surfaceAnswers } from "./stand-in-surfaces.mjs";
 
 const page = `<main style="padding: 20px; display: grid; gap: 14px">
   <h2 style="margin: 0; font-size: 20px">Contrast before and after</h2>
@@ -20,6 +21,7 @@ const page = `<main style="padding: 20px; display: grid; gap: 14px">
 </main>`;
 
 const answers = {
+  ...surfaceAnswers,
   news: `The dark theme is on every page now, and all the checks pass. I went through the pages one by one and compared the contrast before and after: links, chart labels and buttons are all above what the guidelines ask for.
 
 The charts took the longest. Their labels were drawn with a fixed colour, so I moved them to the same tokens as the text, and they follow the theme from now on.

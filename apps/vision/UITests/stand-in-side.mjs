@@ -1,3 +1,5 @@
+import { surfaceFiles } from "./stand-in-surfaces.mjs";
+
 const ROOT = "/home/dev/demo-app";
 const HOST = "host_studio";
 
@@ -279,7 +281,8 @@ export function besideThread(path, params) {
       path,
     );
   if (file) {
-    const content = (file[1] ? stored : files)[decodeURIComponent(file[2])];
+    const place = file[1] ? { ...stored, ...surfaceFiles } : files;
+    const content = place[decodeURIComponent(file[2])];
     return content === undefined ? missing : [Buffer.from(content), 200];
   }
   if (/^\/api\/v1\/environments\/[^/]+\/paths$/.test(path)) {
