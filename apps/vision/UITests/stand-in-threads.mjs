@@ -2,6 +2,7 @@ import { drop } from "./stand-in-decisions.mjs";
 import { hear } from "./stand-in-pending.mjs";
 import { oldThreads, searchThreads } from "./stand-in-search.mjs";
 import { place } from "./stand-in-side.mjs";
+import { answerWork } from "./stand-in-water.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -384,6 +385,11 @@ const lifecycle = () => ({
 });
 
 export const shelfAnswers = {
+  listWork: (input) =>
+    answerWork(
+      [...coordinators, ...flock].filter(({ id }) => coordinating.get(id)),
+      260,
+    )(input),
   listCoordinators: () => ({
     coordinators: [...coordinating]
       .filter(([, isOne]) => isOne)

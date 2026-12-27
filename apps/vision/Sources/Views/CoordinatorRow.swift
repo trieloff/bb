@@ -1,27 +1,24 @@
 import SwiftUI
 
 /// A coordinator with what its project is at: what's open there, what it says itself,
-/// and how long things have taken lately. All rows are as tall, as in Work.
+/// and at the foot its water of the last week. All rows are as tall, as in Work.
 struct CoordinatorRow: View {
     @Environment(AppModel.self) private var model
     let row: ThreadListRow
     let coordinator: Coordinator
-    let pace: Pace
+    /// Nil for a server that doesn't say what was open.
+    let water: WaterPictures.Row?
     var sign: Attention.Entry.Kind?
+    /// Whether the list's card ends with it.
+    var isLast = false
     let onFold: () -> Void
 
-    @ScaledMetric(relativeTo: .body) private var width = 68.0
-    /// With the count below it no more than two lines.
-    @ScaledMetric(relativeTo: .subheadline) private var height = Self.lineHeight
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.backgroundProminence) private var prominence
 
-    #if targetEnvironment(macCatalyst)
-        private static let lineHeight = 13.0
-    #else
-        private static let lineHeight = 19.0
-    #endif
+    /// What's between the words and the card's edges.
+    private static let insets = EdgeInsets(top: 9, leading: 20, bottom: 9, trailing: 20)
+    /// How round the card's corners are.
+    private static let corner = 26.0
 
     private var name: String { row.family.thread.title.withoutCoordinator }
 
@@ -30,28 +27,36 @@ struct CoordinatorRow: View {
     }
 
     var body: some View {
-        // Beside very large words there's no room for the line.
-        let layout =
-            typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 14))
-        VStack(alignment: .leading, spacing: 2) {
-            heading
-                .accessibilityElement(children: .ignore)
-                .accessibilityAddTraits(.isStaticText)
-                .accessibilityLabel(row.family.thread.title)
-                .accessibilityValue(spoken)
-            layout {
+        HStack(alignment: .top, spacing: 12) {
+            // Large words need all the room.
+            if !typeSize.isAccessibilitySize {
+                ThreadTile(image: nil, place: name).padding(.top, 1)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    heading
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityAddTraits(.isStaticText)
+                        .accessibilityLabel(row.family.thread.title)
+                        .accessibilityValue(spoken)
+                    if !row.family.members.isEmpty {
+                        FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) {
+                            FoldLabel(count: row.family.count, isOpen: row.isOpen)
+                        }
+                    }
+                }
                 Text(coordinator.headline ?? row.family.thread.projectName)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2, reservesSpace: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityHidden(true)
-                side
             }
+            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
         .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
+        .modifier(WaterRow(row: water, insets: Self.insets, corner: isLast ? Self.corner : 0))
+        .listRowInsets(.horizontal, Self.insets.leading)
     }
 
     /// What it's called and waits for, and to the right as many of its project's
@@ -78,47 +83,22 @@ struct CoordinatorRow: View {
         .font(.headline)
     }
 
-    @ViewBuilder
-    private var side: some View {
-        let hasFold = !row.family.members.isEmpty
-        if pace.hasLine || hasFold {
-            VStack(alignment: .trailing, spacing: 0) {
-                if pace.hasLine {
-                    PaceLine(pace: pace, shade: shade, width: 1.7, mark: 0, saysTime: false)
-                        .environment(\.colorScheme, prominence == .increased ? .dark : scheme)
-                        .frame(width: width, height: height)
-                        .accessibilityHidden(true)
-                }
-                if hasFold {
-                    FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) {
-                        FoldLabel(count: row.family.count, isOpen: row.isOpen)
-                    }
-                }
-            }
-        }
-    }
-
-    /// A day or longer is slow, whatever the project.
-    private var shade: Shade {
-        (pace.hours.last { $0 != nil }?.map(\.self) ?? 0) >= 24 ? .alarming : .quietLine
-    }
-
     private var spoken: String {
         coordinator.spoken(
             sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
-            project: row.family.thread.projectName, pace: pace)
+            project: row.family.thread.projectName, water: water?.spoken)
     }
 }
 
 extension Coordinator {
     /// What its row says, and its card as well, for who can't see them.
     func spoken(
-        sign: Attention.Entry.Kind?, hasNews: Bool, isWorking: Bool, project: String, pace: Pace
+        sign: Attention.Entry.Kind?, hasNews: Bool, isWorking: Bool, project: String, water: String?
     ) -> String {
         ([
             sign?.spoken, hasNews ? "Unread" : nil, isWorking ? "Working" : nil, headline, project,
         ] + CoordinatorFigures(coordinator: self).others.map { "\($0.value) \($0.label)" }
-            + [pace.hasLine ? pace.caption : nil])
+            + [water])
             .compactMap { $0 }.joined(separator: ", ")
     }
 }

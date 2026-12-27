@@ -43,7 +43,7 @@ struct CoordinatorTests {
             defaults: UserDefaults(suiteName: "CoordinatorTests")!,
             credentials: CredentialStore(service: "CoordinatorTests"))
         func size(
-            _ headline: String?, metrics: Coordinator.Metrics? = nil, hours: [Double?] = [],
+            _ headline: String?, metrics: Coordinator.Metrics? = nil, water: Double = 0,
             sign: Attention.Entry.Kind? = nil, members: Int = 0
         ) -> CGSize {
             func family(_ id: String) -> ThreadFamily {
@@ -58,7 +58,7 @@ struct CoordinatorTests {
                 row: ThreadListRow(family: first, depth: 0, isOpen: false),
                 coordinator: Coordinator(
                     id: "shop", headline: headline, openQuestions: 0, openThreads: 0, metrics: metrics),
-                pace: Pace(id: "shop", hours: hours), sign: sign, onFold: {}
+                water: WaterPictures.Row(image: nil, height: water, spoken: nil), sign: sign, onFold: {}
             )
             return UIHostingController(rootView: row.environment(model))
                 .sizeThatFits(in: CGSize(width: 280, height: 1000))
@@ -66,9 +66,9 @@ struct CoordinatorTests {
         let crowded = Coordinator.Metrics(open: 60, draft: 10, failing: 19, issues: 630)
         let least = size(nil)
         #expect(least.width <= 280)
-        #expect(size("Waits", hours: [1, 2, 3]) == least)
+        #expect(size("Waits", water: 25) == least)
         #expect(size("Waits for a color, and for the two pull requests that came in", metrics: crowded) == least)
-        #expect(size("Waits", metrics: crowded, hours: [1, 2, 3], sign: .question, members: 3) == least)
+        #expect(size("Waits", metrics: crowded, water: 25, sign: .question, members: 3) == least)
     }
 
     @Test func plotsSlowerWorkHigher() {

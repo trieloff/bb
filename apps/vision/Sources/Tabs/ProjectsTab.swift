@@ -20,6 +20,15 @@ private struct ProjectList: View {
     /// Beside the list, where an iPhone Duo has its buttons and the time.
     @State private var sides = Sides()
     @State private var pinDrag = PinDrag()
+    @State private var pictures = WaterPictures()
+    @State private var ruler = ListRuler()
+    /// Without the room at the sides.
+    @State private var width = 0.0
+    /// When the water came while the list was on show already, which it would move.
+    @State private var isHoldingBack = false
+    @ScaledMetric(relativeTo: .body) private var unit = 1.0
+    @Environment(\.displayScale) private var displayScale
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let board = model.board
@@ -33,6 +42,7 @@ private struct ProjectList: View {
             at: board.time)
         let others = ProjectListItem.items(
             board.projects, coordinators: decisions.coordinators, by: order)
+        let water = board.water.water
         let paces = board.paces
         let byID = Dictionary(paces.map { ($0.id, $0) }) { first, _ in first }
         ThreadList(tab: .projects, families: coordinators, cards: pinned) {
@@ -54,21 +64,22 @@ private struct ProjectList: View {
                 }
                 .listSectionMargins(.top, 0)
             }
-            let flock = pinned.isEmpty ? paces : lines(paces, without: pinned)
-            if !coordinators.isEmpty, pinned.isEmpty || flock.contains(where: \.hasLine) {
+            if !coordinators.isEmpty, pinned.isEmpty || water != nil {
                 Section {
-                    FlockRow(
-                        paces: flock,
-                        isQuiet: !pinned.isEmpty, working: lists.coordinators.count(where: \.isWorking),
-                        questions: questions(attention, of: decisions), sides: sides)
+                    BandRow(
+                        water: water, count: lists.coordinators.count,
+                        working: lists.coordinators.count(where: \.isWorking),
+                        questions: questions(attention, of: decisions), pictures: pictures,
+                        above: pinned.count, hasBand: hasBand, measures: measures, ruler: ruler,
+                        sides: sides)
                 }
-                // The lines go from one edge to the other.
+                // The water goes from one edge to the other.
                 .listSectionMargins([.top, .horizontal], 0)
             }
             if !coordinators.isEmpty {
                 Section {
                     ThreadRows(
-                        families: coordinators, style: .working, places: lists.places, paces: byID)
+                        families: coordinators, style: .working, places: lists.places, water: pictures)
                 } header: {
                     OrderMenu(order: $order)
                 }
@@ -96,6 +107,22 @@ private struct ProjectList: View {
         .onGeometryChange(for: Sides.self) {
             Sides(leading: $0.safeAreaInsets.leading, trailing: $0.safeAreaInsets.trailing)
         } action: { sides = $0 }
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+        .modifier(
+            WaterProgress(
+                pictures: pictures, ruler: ruler, measures: measures,
+                owners: hasBand && !coordinators.isEmpty ? owners(of: coordinators) : nil,
+                above: pinned.count)
+        )
+        .task(id: WaterNeed(subject: subject, order: (pinned + coordinators).map(\.id))) {
+            guard let water else { return pictures.clear() }
+            await pictures.make(of: water, subject, order: (pinned + coordinators).map(\.id))
+        }
+        .onChange(of: water == nil) { _, isGone in
+            isHoldingBack = !isGone && places.tab == .projects && !lists.coordinators.isEmpty
+        }
+        .onChange(of: places.tab) { isHoldingBack = false }
+        .onDisappear { isHoldingBack = false }
         .onChange(of: places.threads[.projects]?.threadID, initial: true) { _, id in
             guard let id, let thread = board.threads.first(where: { $0.id == id }) else { return }
             if decisions.hasNews(thread, at: board.time) { opened.insert(id) }
@@ -112,10 +139,30 @@ private struct ProjectList: View {
         }
     }
 
-    /// Those that are cards have their lines there.
-    private func lines(_ paces: [Pace], without pinned: [ThreadFamily]) -> [Pace] {
-        let ids = Set(pinned.map(\.id))
-        return paces.filter { !ids.contains($0.id) }
+    private var hasBand: Bool { model.board.water.water != nil && !isHoldingBack }
+
+    private var measures: WaterMeasures { WaterMeasures(scaledBy: min(1.6, unit)) }
+
+    private var subject: WaterPictures.Subject {
+        // What's open goes on past now, so nobody sees a few minutes.
+        let step = 15.0 * 60
+        let date = (model.board.time.timeIntervalSinceReferenceDate / step).rounded(.down) * step
+        let measures = measures
+        return WaterPictures.Subject(
+            count: model.board.water.count,
+            date: max(Date(timeIntervalSinceReferenceDate: date), model.board.water.readAt),
+            width: width + sides.leading + sides.trailing, scale: displayScale,
+            tint: WaterTint(in: scheme), band: measures.water, bars: measures.bars,
+            row: 22 * min(1.6, unit), names: measures.names)
+    }
+
+    /// Which coordinator each row is, or belongs to.
+    private func owners(of families: [ThreadFamily]) -> [Int] {
+        var owner = -1
+        return ThreadListRow.rows(of: families) { model.board.openFamilies.contains($0.id) }.map {
+            if $0.depth == 0 { owner += 1 }
+            return owner
+        }
     }
 
     private func open(_ thread: ThreadSummary) {
@@ -170,44 +217,64 @@ private struct Sides: Equatable, Sendable {
     var trailing = 0.0
 }
 
-/// All coordinators' lines together, with how many there are.
-private struct FlockRow: View {
+/// What the pictures of the water are made from.
+private struct WaterNeed: Equatable {
+    let subject: WaterPictures.Subject
+    let order: [String]
+}
+
+/// All that's open, and the water of the last week below it.
+private struct BandRow: View {
     @Environment(AppPlaces.self) private var places
-    let paces: [Pace]
-    /// Below cards it's only the lines.
-    let isQuiet: Bool
+    let water: Water?
+    let count: Int
     /// Also those that wait for the person while others go on.
     let working: Int
     let questions: Int
+    let pictures: WaterPictures
+    let above: Int
+    let hasBand: Bool
+    let measures: WaterMeasures
+    let ruler: ListRuler
     let sides: Sides
-    @ScaledMetric(relativeTo: .body) private var height = 92.0
-    @ScaledMetric(relativeTo: .body) private var quietHeight = 56.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !isQuiet {
-                HStack(spacing: 8) {
-                    let total = Text(paces.count == 1 ? "1 coordinator" : "\(paces.count) coordinators")
-                        .bold().foregroundStyle(Shade.words)
-                    Text("\(total), \(working) at work").foregroundStyle(Shade.softWords)
-                    Spacer(minLength: 0)
-                    if questions > 0 { questionButton }
-                }
-                .padding(.horizontal, 20)
-                .frame(minHeight: RowSize.least)
+            HStack(spacing: 8) {
+                words
+                Spacer(minLength: 0)
+                if questions > 0 { questionButton }
             }
-            if paces.contains(where: \.hasLine) {
-                Flock(paces: paces)
-                    .frame(height: isQuiet ? quietHeight : height)
+            .padding(.horizontal, 20)
+            .frame(minHeight: RowSize.least)
+            if hasBand {
+                WaterBand(band: pictures.band, strip: pictures.strip, measures: measures, above: above,
+                    top: ruler.top)
                     .padding(.leading, -sides.leading)
                     .padding(.trailing, -sides.trailing)
-                    .accessibilityHidden(true)
+                    .background { ListRuler.Mark(ruler: ruler) }
             }
         }
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
         .selectionDisabled()
+    }
+
+    private var words: Text {
+        let first: String
+        let rest: String
+        if let water {
+            let now = pictures.band?.date ?? .now
+            first = "\(water.open(at: now)) open"
+            rest = water.change(at: now)
+        } else {
+            first = count == 1 ? "1 coordinator" : "\(count) coordinators"
+            rest = "\(working) at work"
+        }
+        return Text(
+            "\(Text(first).bold().foregroundStyle(Shade.words)), \(rest)"
+        ).foregroundStyle(Shade.softWords)
     }
 
     private var questionButton: some View {

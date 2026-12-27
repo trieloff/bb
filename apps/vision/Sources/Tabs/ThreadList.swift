@@ -208,8 +208,8 @@ struct ThreadRows: View {
     let places: ThreadLists.Places
     /// The names with what was searched for in them, by thread.
     var titles: [String: AttributedString] = [:]
-    /// The lines of the coordinators that show what their projects are at.
-    var paces: [String: Pace] = [:]
+    /// The coordinators' water, where they show what their projects are at.
+    var water: WaterPictures?
     /// Whether the families show their threads, whatever the person folded.
     var opensAll = false
 
@@ -220,9 +220,10 @@ struct ThreadRows: View {
         }
         ForEach(rows) { row in
             Group {
-                if let pace = paces[row.id], let coordinator = board.decisions?.coordinators[row.id] {
+                if let water, let coordinator = board.decisions?.coordinators[row.id] {
                     CoordinatorRow(
-                        row: row, coordinator: coordinator, pace: pace, sign: places.signs[row.id],
+                        row: row, coordinator: coordinator, water: water.rows[row.id],
+                        sign: places.signs[row.id], isLast: row.id == rows.last?.id,
                         onFold: { fold(row) })
                 } else {
                     ThreadRow(
@@ -234,7 +235,7 @@ struct ThreadRows: View {
             }
             .tag(row.id)
             .modifier(RowPlace(id: row.id))
-            .modifier(PinDraggable(id: paces[row.id] == nil ? nil : row.id))
+            .modifier(PinDraggable(id: water == nil || row.depth > 0 ? nil : row.id))
             .modifier(
                 ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
         }

@@ -85,6 +85,7 @@ import {
   restoreSide,
 } from "./stand-in-side.mjs";
 import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
+import { hasWater, restoreWater, setWater } from "./stand-in-water.mjs";
 import {
   aboutThread,
   archivedThreads,
@@ -140,6 +141,7 @@ function restoreAll() {
   restoreSearch();
   restoreSide();
   restoreSurfaces();
+  restoreWater();
   setTalk(false);
 }
 
@@ -195,9 +197,13 @@ const threadLists = {
 };
 let isCrowded = false;
 let patience = 0;
-const callOf = (plugin, method) =>
-  (isCrowded && crowdAnswers[plugin]?.[method]) ||
-  pluginAnswers[plugin]?.[method];
+const callOf = (plugin, method) => {
+  if (method === "listWork" && !hasWater()) return undefined;
+  return (
+    (isCrowded && crowdAnswers[plugin]?.[method]) ||
+    pluginAnswers[plugin]?.[method]
+  );
+};
 
 const voicePlugin = `<script>
   addEventListener("DOMContentLoaded", function () {
@@ -334,6 +340,7 @@ function controlOf(request, response) {
         pending,
         leftOut,
         crowded,
+        dry,
         pinned = [],
         waiting,
         talks,
@@ -345,6 +352,7 @@ function controlOf(request, response) {
       setTalk(talks === true);
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
+      setWater(dry !== true);
       if (isCrowded) beginCrowd();
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);

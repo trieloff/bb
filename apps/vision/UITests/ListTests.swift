@@ -88,14 +88,53 @@ extension SmokeTests {
         _ = listed("Fix the login redirect")
     }
 
+    private var openThisWeek: XCUIElement {
+        app.staticTexts.matching(
+            NSPredicate(format: "label MATCHES %@", "\\d+ open, .* a week ago")
+        ).firstMatch
+    }
+
+    /// The band becomes a strip, which fills up on the way down and is gone at the top.
+    func testFillsTheStripOnTheWayDown() throws {
+        try begin(at: "Projects", inACrowd: true)
+        expect(openThisWeek, "It isn't said how much is open")
+        let all = openThisWeek.label.prefix { $0 != " " }
+        let strip = app.descendants(matching: .any)["water-strip"].firstMatch
+        XCTAssertFalse(strip.exists)
+        threads.firstMatch.swipeUp()
+        expect(strip, "No strip stays", within: 5)
+        let first = strip.label
+        threads.firstMatch.swipeUp()
+        XCTAssertTrue(until { strip.label != first }, "It doesn't fill up: \(first)")
+        _ = until(within: 40) {
+            threads.firstMatch.swipeUp(velocity: .fast)
+            return strip.label == "\(all) of \(all)"
+        }
+        XCTAssertEqual(strip.label, "\(all) of \(all)")
+        _ = listed("Harbor Coordinator")
+        _ = until(within: 20) {
+            threads.firstMatch.swipeDown(velocity: .fast)
+            return !strip.exists
+        }
+        XCTAssertFalse(strip.exists, "The strip stays at the top")
+    }
+
+    /// A server with an older plugin says nothing of the week.
+    func testListsCoordinatorsWithoutWater() throws {
+        try begin(at: "Projects", inACrowd: true, isDry: true)
+        expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
+        threads.firstMatch.swipeUp()
+        XCTAssertFalse(app.descendants(matching: .any)["water-strip"].firstMatch.exists)
+    }
+
     func testListsCoordinatorsWithTheirProjects() throws {
         try begin(at: "Projects", inACrowd: true)
-        expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
+        expect(openThisWeek, "It isn't said how much is open")
         XCTAssertTrue(
             says(
                 "Question, Working, Dark theme waits for a color, Web shop, 5 open pull requests",
                 "Harbor Coordinator"))
-        XCTAssertTrue(says("Closed after", "Harbor Coordinator"))
+        XCTAssertTrue(says("open, most for", "Harbor Coordinator"))
         XCTAssertLessThan(
             thread("Harbor Coordinator").frame.minY, thread("Cedar Coordinator").frame.minY,
             "What waits for longest isn't first")
@@ -147,7 +186,7 @@ extension SmokeTests {
 
     func testPinsCoordinatorsAsCards() throws {
         try begin(at: "Projects", inACrowd: true)
-        expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
+        expect(openThisWeek, "It isn't said how much is open")
         choose("Pin", for: "Harbor Coordinator")
         expect(card("Harbor"), "It isn't a card", within: 5)
         XCTAssertTrue(thread("Harbor Coordinator").goes(), "It's in the list as well")

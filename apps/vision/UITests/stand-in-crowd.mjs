@@ -6,6 +6,7 @@ import {
   workOf,
 } from "./stand-in-pending.mjs";
 import { changesOf } from "./stand-in-threads.mjs";
+import { answerWork } from "./stand-in-water.mjs";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -359,6 +360,7 @@ export const crowdAnswers = {
         }),
   },
   decisions: {
+    listWork: (input) => answerWork(coordinators, 3300)(input),
     listQueue: () => ({
       entries: [
         entry("Harbor", "question", 3, "Which teal should it use?", 3),

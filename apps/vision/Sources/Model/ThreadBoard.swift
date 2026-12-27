@@ -37,6 +37,8 @@ final class ThreadBoard {
     let news = ThreadNews()
     /// What threads are known by.
     let covers = ThreadCovers()
+    /// All that was open in the last week.
+    let water = ThreadWater()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -114,6 +116,7 @@ final class ThreadBoard {
         }
         news.attach(session)
         covers.attach(session)
+        water.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -202,12 +205,14 @@ final class ThreadBoard {
             let pins = pinsMade
             async let plugin = isDue ? Self.decisions(session) : nil
             async let inbox = isInboxDue ? Self.inbox(session) : nil
+            // The list waits for the first, so that it doesn't move when that comes.
+            async let first: Void? = water.water == nil ? water.read() : nil
             let asked = ContinuousClock.now
             async let queue = asked >= nextQueue ? Self.queue(session) : nil
             let bootstrap = try await Self.fetch(session)
             let time = Date.now
             let projects = bootstrap.summaries(at: time)
-            let (state, waiting, queued) = await (plugin, inbox, queue)
+            let (state, waiting, queued, _) = await (plugin, inbox, queue, first)
             let answer = state.map { $0.map { complete($0, projects) } }
             let latest = (try? answer?.get()) ?? decisions
             let threads = projects.flatMap(\.threads) + (latest?.settled ?? [])
@@ -240,6 +245,7 @@ final class ThreadBoard {
                 threads: self.threads, decisions: decisions, attention: nil, at: time)
             Task { await news.prepare(lists) }
             Task { await covers.readAll() }
+            Task { await water.read() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }
