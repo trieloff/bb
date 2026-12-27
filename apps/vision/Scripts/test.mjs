@@ -21,6 +21,7 @@ const APP = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const REPO = path.resolve(APP, "../..");
 const BUILD = path.join(APP, "build/test");
 const LOGS = path.join(BUILD, "logs");
+const SERVER_DATA = path.join(BUILD, `demo-server-${process.pid}`);
 const QUEUE = path.join(os.homedir(), "Library/Caches/bb-vision-tests");
 const DEVICES = path.join(
   os.homedir(),
@@ -501,7 +502,16 @@ async function startServers() {
   const demo = await freePort();
   start(
     "pnpm",
-    ["exec", "wrangler", "dev", "--local", "--port", String(demo)],
+    [
+      "exec",
+      "wrangler",
+      "dev",
+      "--local",
+      "--persist-to",
+      SERVER_DATA,
+      "--port",
+      String(demo),
+    ],
     {
       cwd: path.join(REPO, "apps/demo-server"),
       log: "demo-server.log",
@@ -719,6 +729,10 @@ function summarize(outcome) {
 function stopAll() {
   for (const child of running) stop(child);
 }
+
+process.on("exit", () => {
+  rmSync(SERVER_DATA, { recursive: true, force: true, maxRetries: 3 });
+});
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
