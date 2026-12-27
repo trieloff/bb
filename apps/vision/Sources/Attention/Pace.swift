@@ -2,8 +2,8 @@ import SwiftUI
 
 /// How long a coordinator's issues or threads took until they were closed: one
 /// value for each of the last 14 days, the median of what was closed that day.
-struct Pace: Equatable, Sendable, Identifiable {
-    enum State: Equatable, Sendable {
+struct Pace: Hashable, Sendable, Identifiable {
+    enum State: Hashable, Sendable {
         case resting, working
         /// The most urgent thing it wants.
         case waiting(Attention.Entry.Kind)
@@ -49,26 +49,10 @@ struct Pace: Equatable, Sendable, Identifiable {
         0.93 - (log10(min(100, max(0.1, hours))) + 1) / 3 * 0.86
     }
 
-    /// The days in a row that have a value, each as a line of its own.
-    func runs(in size: CGSize) -> [[CGPoint]] {
-        guard hours.count > 1 else { return [] }
-        let step = size.width / Double(hours.count - 1)
-        var runs: [[CGPoint]] = [[]]
-        for (day, value) in hours.enumerated() {
-            if let value {
-                runs[runs.count - 1].append(
-                    CGPoint(x: Double(day) * step, y: Self.height(of: value) * size.height))
-            } else if !runs[runs.count - 1].isEmpty {
-                runs.append([])
-            }
-        }
-        return runs.filter { !$0.isEmpty }
-    }
-
     /// One curve through all days that have a value, and what's before the first and
     /// after the last of them, where it's only assumed to go on as it was.
     func curve(in size: CGSize) -> (known: Path, assumed: Path) {
-        let points = runs(in: size).flatMap(\.self)
+        let points = points(in: size)
         var assumed = Path()
         guard let first = points.first, let last = points.last else { return (Path(), assumed) }
         if first.x > 0 { assumed.addLines([CGPoint(x: 0, y: first.y), first]) }
@@ -76,14 +60,12 @@ struct Pace: Equatable, Sendable, Identifiable {
         return (Path(through: points), assumed)
     }
 
-    /// One curve from edge to edge, as if it had always been as on the first day known and
-    /// went on as on the last.
-    func course(in size: CGSize) -> Path {
-        var points = runs(in: size).flatMap(\.self)
-        guard let first = points.first, let last = points.last else { return Path() }
-        if first.x > 0 { points.insert(CGPoint(x: 0, y: first.y), at: 0) }
-        if last.x < size.width { points.append(CGPoint(x: size.width, y: last.y)) }
-        return Path(through: points)
+    private func points(in size: CGSize) -> [CGPoint] {
+        guard hours.count > 1 else { return [] }
+        let step = size.width / Double(hours.count - 1)
+        return hours.enumerated().compactMap { day, value in
+            value.map { CGPoint(x: Double(day) * step, y: Self.height(of: $0) * size.height) }
+        }
     }
 
     /// Every two days as one, for where there's no room for all.
@@ -128,73 +110,6 @@ extension [Double?] {
     }
 }
 
-extension Path {
-    /// What lies under a curve, down to there.
-    func closed(at floor: Double) -> Path {
-        guard let end = currentPoint else { return self }
-        var area = self
-        area.addLine(to: CGPoint(x: end.x, y: floor))
-        area.addLine(to: CGPoint(x: boundingRect.minX, y: floor))
-        area.closeSubpath()
-        return area
-    }
-
-    /// A smooth curve through points from left to right. It never swings past them,
-    /// so between two days it's never slower than on either.
-    init(through points: [CGPoint]) {
-        self.init()
-        guard let first = points.first else { return }
-        move(to: first)
-        let slopes = zip(points, points.dropFirst()).map { ($1.y - $0.y) / ($1.x - $0.x) }
-        // At a peak or a hollow it's level.
-        let turns = [slopes.first ?? 0]
-            + zip(slopes, slopes.dropFirst()).map { $0 * $1 > 0 ? 2 * $0 * $1 / ($0 + $1) : 0 }
-            + [slopes.last ?? 0]
-        for index in points.indices.dropFirst() {
-            let from = points[index - 1]
-            let to = points[index]
-            let third = (to.x - from.x) / 3
-            addCurve(
-                to: to,
-                control1: CGPoint(x: from.x + third, y: from.y + turns[index - 1] * third),
-                control2: CGPoint(x: to.x - third, y: to.y - turns[index] * third))
-        }
-    }
-}
-
-extension GraphicsContext {
-    /// The days without a value stay faint: the line only passes over them.
-    fileprivate func draw(
-        _ runs: [[CGPoint]], to floor: Double, _ color: Color, width: Double, fill opacity: Double
-    ) {
-        let bridges = zip(runs, runs.dropFirst()).compactMap { before, after in
-            before.last.flatMap { from in after.first.map { [from, $0] } }
-        }
-        fill(bridges, to: floor, color, opacity * 0.35)
-        stroke(bridges, color.opacity(0.4), width: width * 0.6)
-        fill(runs, to: floor, color, opacity)
-        stroke(runs, color, width: width)
-    }
-
-    fileprivate func fill(_ runs: [[CGPoint]], to floor: Double, _ color: Color, _ opacity: Double) {
-        let shading = Shading.linearGradient(
-            Gradient(colors: [color.opacity(min(1, opacity * 1.5)), color.opacity(opacity * 0.12)]),
-            startPoint: .zero, endPoint: CGPoint(x: 0, y: floor))
-        for run in runs where run.count > 1 {
-            fill(Path(through: run).closed(at: floor), with: shading)
-        }
-    }
-
-    fileprivate func stroke(_ runs: [[CGPoint]], _ color: Color, width: Double) {
-        let style = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-        for run in runs {
-            // A day alone is a dot.
-            let points = run.count == 1 ? [run[0], CGPoint(x: run[0].x + 0.1, y: run[0].y)] : run
-            stroke(Path(through: points), with: .color(color), style: style)
-        }
-    }
-}
-
 /// One coordinator's line. It ends in a green dot while it works, in a sign when
 /// it waits for the person, and in dots when it stands still.
 struct PaceLine: View {
@@ -213,22 +128,28 @@ struct PaceLine: View {
     /// Whether to say how long it has stood still, where there's room for it.
     var saysTime = true
 
-    @Environment(\.self) private var environment
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         GeometryReader { geometry in
             let height = geometry.size.height
             let right = max(0, geometry.size.width - margin - (mark > 0 ? mark + 5 : 4))
             // The 14 days make room for the time since.
-            let days = CGSize(width: stands ? right * 0.6 : right, height: height - 3)
-            let end = pace.end(in: days.height)
-            let color = (shade ?? tone.line).resolve(in: environment)
+            let days = stands ? right * 0.6 : right
+            let end = pace.end(in: height - 3)
+            let color = (shade ?? tone.line).color(in: scheme)
             Canvas { context, _ in
-                let runs = pace.runs(in: days)
-                context.draw(runs, to: height, color, width: width, fill: fill)
-                if stands, !saysTime || pace.stillFor == nil {
-                    context.dots(from: days.width + 8, to: right - 2, at: end, color, width: width)
+                let course = Course(pace, in: CGSize(width: right, height: height - 3), still: 0.6)
+                for (kind, share) in [(Course.Stretch.between, 0.35), (.known, 1)] {
+                    let shading = GraphicsContext.Shading.linearGradient(
+                        Gradient(colors: [
+                            color.opacity(min(1, fill * share * 1.5)), color.opacity(fill * share * 0.12),
+                        ]), startPoint: .zero, endPoint: CGPoint(x: 0, y: height))
+                    for part in course.parts(kind) { context.fill(part.closed(at: height), with: shading) }
                 }
+                context.draw(
+                    course, with: .color(color), width: width, gaps: .faint,
+                    hasStill: !saysTime || pace.stillFor == nil)
             }
             if stands, saysTime, let time = pace.stillFor {
                 HStack(spacing: 5) {
@@ -237,8 +158,8 @@ struct PaceLine: View {
                     dots
                 }
                 .foregroundStyle(signShade)
-                .frame(width: max(0, right - days.width - 10))
-                .position(x: days.width + 8 + (right - days.width - 10) / 2, y: max(end, 9))
+                .frame(width: max(0, right - days - 10))
+                .position(x: days + 8 + (right - days - 10) / 2, y: max(end, 9))
             }
             sign
                 .position(
@@ -286,18 +207,6 @@ struct PaceLine: View {
     }
 }
 
-extension GraphicsContext {
-    fileprivate func dots(from start: Double, to end: Double, at y: Double, _ color: Color, width: Double) {
-        guard end > start else { return }
-        var path = Path()
-        path.move(to: CGPoint(x: start, y: y))
-        path.addLine(to: CGPoint(x: end, y: y))
-        stroke(
-            path, with: .color(color),
-            style: StrokeStyle(lineWidth: width + 0.6, lineCap: .round, dash: [0.1, width * 2.7]))
-    }
-}
-
 /// All coordinators' lines together, one curve each. A curve is as yellow and red as
 /// it's high, and those that took long lately stand out from the rest.
 struct Flock: View {
@@ -310,12 +219,12 @@ struct Flock: View {
     /// Whether every line goes from edge to edge, also where that's only assumed.
     var isWhole = false
 
-    @Environment(\.self) private var environment
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Canvas { context, size in
             let shading = GraphicsContext.Shading.linearGradient(
-                gradient, startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))
+                tint.gradient(in: scheme), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height))
             let lines = paces.filter(\.hasLine).map { ($0, late: $0.lately ?? 0) }
                 .sorted { $0.late < $1.late }
             for (pace, late) in lines {
@@ -324,7 +233,7 @@ struct Flock: View {
                     lineWidth: isLate ? width * 1.6 : width, lineCap: .round, lineJoin: .round)
                 context.opacity = isLate ? self.late : strength
                 if isWhole {
-                    context.stroke(pace.course(in: size), with: shading, style: style)
+                    context.stroke(Course(pace, in: size, still: 1).line, with: shading, style: style)
                     continue
                 }
                 let curve = pace.curve(in: size)
@@ -337,18 +246,8 @@ struct Flock: View {
         .accessibilityLabel(spoken)
     }
 
-    /// From the top, where it takes longest. The colours flow into each other.
-    private var gradient: Gradient {
-        let slow = Pace.height(of: Pace.slow)
-        let slowest = Pace.height(of: Pace.slowest)
-        let colors = [Shade.slowestLine, .slowLine, .quietLine].map { $0.resolve(in: environment) }
-        return Gradient(stops: [
-            .init(color: colors[0], location: slowest - 0.03),
-            .init(color: colors[1], location: slowest + 0.05),
-            .init(color: colors[1], location: slow - 0.03),
-            .init(color: colors[2], location: slow + 0.09),
-        ])
-    }
+    private let tint = Course.Tint(
+        quiet: .quietLine, slow: .slowLine, slowest: .slowestLine, work: .going, ring: .paper)
 
     private var spoken: String {
         let working = paces.count { $0.state == .working }

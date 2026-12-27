@@ -452,7 +452,8 @@ minutes without news the activity says when it last heard something.
 What it shows is a `FlockState`, `Sources/Shared/FlockAttributes.swift`: at most 4 KB,
 as that's all Apple passes on. It holds only facts; words, colours and choices come from
 `Sources/Attention`. `Widgets/FlockActivityViews.swift` shows it, and
-`Widgets/FlockCourse.swift` draws the lines. iOS keeps these views as an archive and
+`Widgets/FlockCourse.swift` draws the lines, with the days themselves from
+`Sources/Attention/Course.swift`, as everywhere else in the app. iOS keeps these views as an archive and
 draws nothing at all if it doesn't like one part, so look at them in the Simulator too,
 not only at the pictures the tests take.
 

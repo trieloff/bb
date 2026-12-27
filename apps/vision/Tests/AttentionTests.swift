@@ -168,17 +168,9 @@ struct PaceTests {
 
     @Test func goesFromEdgeToEdge() {
         let size = CGSize(width: 60, height: 100)
-        let box = Pace(id: "p", hours: [nil, 1, 90, nil, 2, nil, nil]).course(in: size).boundingRect
+        let box = Course(Pace(id: "p", hours: [nil, 1, 90, nil, 2, nil, nil]), in: size).line.boundingRect
         #expect(box.minX == 0 && box.maxX == 60 && box.minY >= 0 && box.maxY <= 100)
-        #expect(Pace(id: "p", hours: [nil]).course(in: size).isEmpty)
-    }
-
-    @Test func leavesAGapForADayWithoutAValue() {
-        let pace = Pace(id: "p", hours: [1, 2, nil, nil, 10])
-        let runs = pace.runs(in: CGSize(width: 40, height: 100))
-        #expect(runs.map(\.count) == [2, 1])
-        #expect(runs.last?.first?.x == 40)
-        #expect(runs[0][0].y > runs[1][0].y, "Higher means things take longer")
+        #expect(Course(Pace(id: "p", hours: [nil]), in: size).line.isEmpty)
         #expect(!Pace(id: "p", hours: [nil, 3, nil]).hasLine)
     }
 

@@ -89,8 +89,8 @@
                 // Both close far below, as a hair of where they meet would show.
                 lines.clip(to: Path(CGRect(origin: .zero, size: size)))
                 lines.translateBy(x: 0, y: top)
-                var band = high.course(in: days).closed(at: scale * 3)
-                band.addPath(low.course(in: days).closed(at: scale * 3))
+                var band = Course(high, in: days).line.closed(at: scale * 3)
+                band.addPath(Course(low, in: days).line.closed(at: scale * 3))
                 lines.fill(
                     band, with: .color(.white.opacity(isSign ? 0.26 : 0.16)), style: .init(eoFill: true))
                 guard let lead else { return }
@@ -119,55 +119,34 @@
         }
     }
 
-    extension Path {
-        fileprivate init(around center: CGPoint, _ radius: Double) {
-            self.init(
-                ellipseIn: CGRect(
-                    x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius))
-        }
-    }
-
     extension GraphicsContext {
         /// One coordinator's days. Those of one that stands still end early, and dots follow.
         func draw(_ pace: Pace, in days: CGSize, _ color: Color, width: Double, fill: Double = 0) {
             guard pace.hasLine else { return }
-            let known = known(pace, days)
-            let course = pace.course(in: known)
+            let course = course(of: pace, in: days)
             if fill > 0 {
                 self.fill(
-                    course.closed(at: days.height),
+                    course.line.closed(at: days.height),
                     with: .linearGradient(
                         Gradient(colors: [color.opacity(fill), color.opacity(fill * 0.1)]),
                         startPoint: .zero, endPoint: CGPoint(x: 0, y: days.height)))
             }
-            stroke(
-                course, with: .color(color),
-                style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            guard known.width < days.width else { return }
-            let y = pace.end(in: days.height)
-            stroke(
-                Path {
-                    $0.addLines([.init(x: known.width + width * 2.6, y: y), .init(x: days.width, y: y)])
-                },
-                with: .color(color),
-                style: StrokeStyle(lineWidth: width + 0.4, lineCap: .round, dash: [0.1, width * 2.4]))
+            draw(course, with: .color(color), width: width, gaps: .drawn)
         }
 
         fileprivate func glow(_ pace: Pace, in days: CGSize, _ color: Color) {
-            let course = pace.course(in: known(pace, days))
+            let line = course(of: pace, in: days).line
             // Blurred, iOS would have to keep it as a picture.
             for (width, opacity) in [(14.0, 0.06), (10, 0.1), (6.5, 0.16)] {
                 stroke(
-                    course, with: .color(color.opacity(opacity)),
+                    line, with: .color(color.opacity(opacity)),
                     style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
             draw(pace, in: days, color, width: 3)
         }
 
-        private func known(_ pace: Pace, _ days: CGSize) -> CGSize {
-            let isStuck = pace.state == .waiting(.stuck)
-            return CGSize(
-                width: days.width * (isStuck ? days.width < 60 ? 0.55 : 0.72 : 1), height: days.height)
+        private func course(of pace: Pace, in days: CGSize) -> Course {
+            Course(pace, in: days, still: days.width < 60 ? 0.55 : 0.72)
         }
     }
 #endif
