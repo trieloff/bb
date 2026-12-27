@@ -63,7 +63,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
-- **The gear** has bb's other pages, the servers, the text size and Reload.
+- **The gear** has bb's other pages, the servers, the text size, Reload, and the open
+  source software in the app. Add what you build in to `OpenSourceView.swift`.
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
@@ -148,7 +149,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   compare, and forms. No web page and no script is part of it. A larger one lies in a
   file, and its row in the message opens it beside the thread. Only a button you tap
   sends something, and what you sent stays marked. A part that isn't right is left out,
-  with a word about it. `Resources/surface-catalog.json` and `Tests/Surfaces` are copies
+  with a word about it, and so is a field for a secret: what's typed goes into the
+  thread. `Resources/surface-catalog.json` and `Tests/Surfaces` are copies
   from the plugin's `spec` folder.
 - **A message's menu**: long-press a message to reply, which quotes it, to copy it,
   take a part of its text or share it. From an answer you can also ask about it in a

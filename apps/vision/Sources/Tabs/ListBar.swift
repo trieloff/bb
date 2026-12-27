@@ -133,6 +133,9 @@ struct SettingsMenu: View {
                 #endif
                 ReloadButton(shell: shell)
             }
+            Section {
+                Button("Open source", systemImage: "doc.text") { model.isShowingOpenSource = true }
+            }
         }
         .accessibilityIdentifier("settings")
     }
