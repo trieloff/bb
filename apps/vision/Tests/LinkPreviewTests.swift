@@ -91,6 +91,50 @@ struct LinkPreviewTests {
 }
 
 @MainActor
+struct PostShotTests {
+    private static let photo = "<img src='\(drawn("red"))' width='300' height='150'>"
+
+    private static func drawn(_ colour: String) -> String {
+        "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22150%22>"
+            + "<rect width=%22300%22 height=%22150%22/>"
+            + "<rect width=%22150%22 height=%22150%22 fill=%22\(colour)%22/></svg>"
+    }
+
+    private static func face(_ name: String) -> String {
+        "<b data-testid='UserAvatar-Container-\(name)'><img src='\(drawn("blue"))' width='48' height='48'></b>"
+    }
+
+    private func shot(_ html: String) async throws -> PageCamera.PostShot? {
+        let page = try await ScriptedPage(html)
+        return await PageCamera.postShot(of: page.webView, width: 200, atMost: .seconds(3))
+    }
+
+    @Test func cutsOutThePhotoAndTheFace() async throws {
+        let words = "<p data-testid='tweetText'>Done.</p>"
+        let taken = try await shot("<article>\(Self.face("mira"))\(words)\(Self.photo)</article>")
+        let shot = try #require(taken)
+        #expect(abs(shot.photo.size.width / shot.photo.size.height - 298.0 / 148) < 0.05, "\(shot.photo.size)")
+        #expect(shot.face != nil)
+    }
+
+    @Test func leavesThePhotoOfAQuotedPost() async throws {
+        let quoted = "<div role='link'>\(Self.face("jon"))\(Self.photo)</div>"
+        #expect(try await shot("<article>\(Self.face("mira"))<p>Look</p>\(quoted)</article>") == nil)
+    }
+
+    @Test func hasNoneOfAPostThatIsGone() async throws {
+        #expect(try await shot("<p>Not found</p>") == nil)
+    }
+
+    @Test func knowsWhereXShowsAPost() throws {
+        let post = try #require(URL(string: "https://x.com/mira/status/1002?s=20"))
+        let page = "https://platform.twitter.com/embed/Tweet.html?id=1002&dnt=true&theme=dark"
+        #expect(PageCamera.embed(of: post, isDark: true)?.absoluteString == page)
+        #expect(PageCamera.embed(of: try #require(URL(string: "https://x.com/mira"))) == nil)
+    }
+}
+
+@MainActor
 struct PageLookTests {
     nonisolated private static let words = "<h1>Contrast, measured</h1><p>All 38 pages in both themes, and how they compare.</p>"
 

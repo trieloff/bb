@@ -64,19 +64,18 @@ const kinds = [
       text: "How long can it take to turn a page dark?",
     },
   }),
-  post(
-    "jon_sample/status/1002",
-    {
-      name: "Jon Sample",
-      handle: "@jon_sample",
-      text: "The new settings, side by side.",
-      media: "photo",
-    },
-    {
-      image: { src: image("/demo/pictures/home-light.png"), alt: null },
-      largeImage: true,
-    },
-  ),
+  post("jon_sample/status/1002", {
+    name: "Jon Sample",
+    handle: "@jon_sample",
+    text: "The new settings, side by side.",
+    media: "photo",
+  }),
+  post("jon_sample/status/1003", {
+    name: "Jon Sample",
+    handle: "@jon_sample",
+    text: "And the old ones, for comparison.",
+    media: "photo",
+  }),
   github(
     "shop/pull/215",
     "pull",
@@ -265,7 +264,34 @@ const bars = Array.from(
   () => '<p style="height: 26px; background: #8883; border-radius: 8px"></p>',
 ).join("");
 
+const drawn = (width, height, ground, inside) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${ground}"/>${inside}</svg>`,
+  )}`;
+
+const photo = drawn(
+  1028,
+  580,
+  "#15171c",
+  colours
+    .map(
+      (colour, index) =>
+        `<rect x="${80 + index * 150}" y="${380 - index * 50}" width="110" height="${120 + index * 50}" rx="10" fill="${colour}"/>`,
+    )
+    .join(""),
+);
+const portrait = drawn(
+  96,
+  96,
+  "#2d7dd2",
+  '<circle cx="48" cy="38" r="17" fill="white"/><circle cx="48" cy="92" r="32" fill="white"/>',
+);
+
 const documents = {
+  "platform.twitter.com/embed/Tweet.html?id=1002": document(
+    "Post",
+    `<article style="padding: 12px 17px"><b data-testid="UserAvatar-Container-jon"><img src="${portrait}" width="48" height="48"></b><p data-testid="tweetText">The new settings, side by side.</p><img src="${photo}" width="514" height="290"></article>`,
+  ),
   "example.com/account/orders": document(
     "Sign in",
     '<header>Example</header><main><h1>Sign in to see your orders</h1><input type="email"> <input type="password"></main>',
@@ -287,7 +313,9 @@ const documents = {
 };
 
 export function pageAt(address) {
-  return documents[address] ?? null;
+  const { host, pathname, searchParams } = new URL(`https://${address}`);
+  const id = searchParams.get("id");
+  return documents[`${host}${pathname}${id ? `?id=${id}` : ""}`] ?? null;
 }
 
 export const linkAnswers = {

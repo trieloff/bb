@@ -10,6 +10,12 @@ final class PageCamera {
         let title: String?
     }
 
+    /// What a post shows besides its words.
+    struct PostShot: Sendable {
+        let photo: UIImage
+        let face: UIImage?
+    }
+
     #if DEBUG
         /// What stands in for all other servers in the UI tests.
         static var standIn: URL?
@@ -18,14 +24,35 @@ final class PageCamera {
     /// As wide as a page needs for its usual look, and as high as a card shows of it.
     private static let size = CGSize(width: 780, height: 780 * LinkCard.pictureShape)
     private static let limit = Duration.seconds(12)
+    /// As wide as X makes one at most, and high enough for a tall photo below its words.
+    private static let postSize = CGSize(width: 550, height: 1200)
 
     private var last: Task<Void, Never>?
 
     func shoot(_ url: URL, width: Double) async -> Shot? {
+        await inTurn { await self.take(url, width: width) }
+    }
+
+    /// The photo of a post on X, from the page X has for showing it elsewhere.
+    func shootPost(_ url: URL, width: Double) async -> PostShot? {
+        await inTurn {
+            let isDark = Self.window?.traitCollection.userInterfaceStyle == .dark
+            guard let page = Self.embed(of: url, isDark: isDark) else { return nil }
+            return await self.open(page, size: Self.postSize) { await Self.postShot(of: $0, width: width) }
+        }
+    }
+
+    nonisolated static func embed(of url: URL, isDark: Bool = false) -> URL? {
+        guard let id = url.path().firstMatch(of: /\/status(?:es)?\/(\d+)/)?.1 else { return nil }
+        let theme = isDark ? "dark" : "light"
+        return URL(string: "https://platform.twitter.com/embed/Tweet.html?id=\(id)&dnt=true&theme=\(theme)")
+    }
+
+    private func inTurn<Result: Sendable>(_ work: @escaping @MainActor () async -> Result?) async -> Result? {
         let before = last
-        let task = Task { () -> Shot? in
+        let task = Task { () -> Result? in
             await before?.value
-            return Task.isCancelled ? nil : await take(url, width: width)
+            return Task.isCancelled ? nil : await work()
         }
         last = Task { _ = await task.value }
         return await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
@@ -39,15 +66,18 @@ final class PageCamera {
         return !names.contains { $0.contains(isOnce) }
     }
 
-    private func take(_ url: URL, width: Double) async -> Shot? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let window = scenes.first(where: { $0.activationState == .foregroundActive })?.keyWindow
-        else { return nil }
+    private static var window: UIWindow? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }?.keyWindow
+    }
+
+    private func open<Result>(_ url: URL, size: CGSize, _ look: (WKWebView) async -> Result?) async -> Result? {
+        guard let window = Self.window else { return nil }
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = .all
-        let view = WKWebView(frame: .init(origin: .zero, size: Self.size), configuration: configuration)
+        let view = WKWebView(frame: .init(origin: .zero, size: size), configuration: configuration)
         view.scrollView.contentInsetAdjustmentBehavior = .never
         // A page is only drawn in a window.
         let dark = UIView()
@@ -63,13 +93,62 @@ final class PageCamera {
         let visit = Visit()
         view.navigationDelegate = visit
         guard await visit.go(to: url, in: view, atMost: Self.limit) else { return nil }
-        guard await Self.isWorthShowing(view) else { return nil }
+        return await look(view)
+    }
+
+    private func take(_ url: URL, width: Double) async -> Shot? {
+        await open(url, size: Self.size) { view in
+            guard await Self.isWorthShowing(view),
+                let image = await Self.image(of: view.bounds, in: view, width: width), !Self.isBlank(image)
+            else { return nil }
+            return Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 })
+        }
+    }
+
+    private static func image(of part: CGRect, in view: WKWebView, width: Double) async -> UIImage? {
         let snapshot = WKSnapshotConfiguration()
-        snapshot.rect = view.bounds
+        snapshot.rect = part
         snapshot.snapshotWidth = NSNumber(value: width)
-        guard let image = try? await view.takeSnapshot(configuration: snapshot), !Self.isBlank(image)
-        else { return nil }
-        return Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 })
+        return try? await view.takeSnapshot(configuration: snapshot)
+    }
+
+    /// Where a post has its photo, and the picture of who wrote it.
+    private struct PostLook: Decodable, Equatable, Sendable {
+        let photo: [Double]
+        let face: [Double]?
+
+        /// Without the line around it, and only what's in view.
+        static func part(_ frame: [Double], of view: WKWebView) -> CGRect? {
+            guard frame.count == 4 else { return nil }
+            let part = CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])
+                .insetBy(dx: 1, dy: 1).intersection(view.bounds)
+            return part.width >= 20 && part.height >= 20 ? part : nil
+        }
+    }
+
+    /// Waits for both to be there, and to stay where they are. One that's gone, or that X
+    /// doesn't show to everyone, has none.
+    static func postShot(
+        of view: WKWebView, width: Double, atMost limit: Duration = .seconds(12)
+    ) async -> PostShot? {
+        let end = ContinuousClock.now + limit
+        var last: PostLook?
+        while .now < end {
+            let look = await ask(postScript, view, PostLook.self)
+            if let look, look == last {
+                guard let part = PostLook.part(look.photo, of: view),
+                    let photo = await image(of: part, in: view, width: width), !isBlank(photo)
+                else { return nil }
+                guard let face = look.face.flatMap({ PostLook.part($0, of: view) }) else {
+                    return PostShot(photo: photo, face: nil)
+                }
+                return PostShot(photo: photo, face: await image(of: face, in: view, width: face.width))
+            }
+            last = look
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return nil }
+        }
+        return nil
     }
 
     /// What there is to see of a page right now.
@@ -86,17 +165,26 @@ final class PageCamera {
         var isGood: Bool { !isLoading && !isWall && !isPoor }
     }
 
-    private static let script = Bundle.main.url(forResource: "pagelook", withExtension: "js")
-        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-        .map { $0 + "\nlookAtPage();" }
+    private static let pageScript = script("pagelook", "lookAtPage")
+    private static let postScript = script("postlook", "lookAtPost")
 
-    static func look(at view: WKWebView) async -> Look? {
+    private static func script(_ name: String, _ function: String) -> String? {
+        Bundle.main.url(forResource: name, withExtension: "js")
+            .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            .map { "\($0)\n\(function)();" }
+    }
+
+    private static func ask<Answer: Decodable>(
+        _ script: String?, _ view: WKWebView, _ type: Answer.Type
+    ) async -> Answer? {
         guard let script,
             let answer = try? await view.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient),
             let json = answer as? String
         else { return nil }
-        return try? JSONDecoder().decode(Look.self, from: Data(json.utf8))
+        return try? JSONDecoder().decode(Answer.self, from: Data(json.utf8))
     }
+
+    static func look(at view: WKWebView) async -> Look? { await ask(pageScript, view, Look.self) }
 
     /// Waits until nothing on it changes any more. No picture is better than one of a page
     /// that's still coming, or that shows a wall.
@@ -162,6 +250,7 @@ private final class Visit: NSObject, WKNavigationDelegate {
         #if DEBUG
             if let server = PageCamera.standIn, let host = url.host() {
                 return server.appending(path: "stand-in/pages/\(host)\(url.path())")
+                    .appending(queryItems: URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [])
             }
         #endif
         return url

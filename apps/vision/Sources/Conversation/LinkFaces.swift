@@ -215,6 +215,8 @@ struct PostFace: View {
     let preview: LinkPreviews.Preview
     let post: LinkPreviews.Post
     let face, sign, picture: UIImage?
+    /// Whether it has a place for one, and whether there's none after all.
+    let hasPhoto, isMissing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -235,10 +237,10 @@ struct PostFace: View {
                 // Room is short, so paragraphs only begin a new line.
                 Text(post.text.replacing(/\n\s*\n/, with: "\n"))
                     .font(.subheadline)
-                    .lineLimit(preview.image == nil ? nil : 2)
-                    .frame(maxHeight: preview.image == nil ? .infinity : nil, alignment: .topLeading)
+                    .lineLimit(hasPhoto ? 2 : nil)
+                    .frame(maxHeight: hasPhoto ? nil : .infinity, alignment: .topLeading)
             }
-            if let quote = post.quote, preview.image == nil {
+            if let quote = post.quote, !hasPhoto {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(quote.name).fontWeight(.semibold).lineLimit(1)
                     Text(quote.text).foregroundStyle(.secondary).lineLimit(2)
@@ -249,9 +251,16 @@ struct PostFace: View {
                 .padding(.vertical, 6)
                 .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(.separator, lineWidth: 0.5) }
             }
-            if preview.image != nil {
+            if hasPhoto {
                 Rectangle().fill(.fill.tertiary)
-                    .overlay { if let picture { Image(uiImage: picture).resizable().scaledToFill() } }
+                    .overlay {
+                        if let picture {
+                            Image(uiImage: picture).resizable().scaledToFill()
+                        } else if isMissing {
+                            Image(systemName: post.media == "video" ? "video" : "photo")
+                                .font(.title).fontWeight(.light).foregroundStyle(.tertiary)
+                        }
+                    }
                     .clipShape(.rect(cornerRadius: 9))
                     .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.separator, lineWidth: 0.5) }
             } else if !footnote.isEmpty {

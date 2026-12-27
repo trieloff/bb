@@ -143,6 +143,7 @@ struct LinkCard: View {
     private var hasPicture: Bool {
         guard let preview, pull == nil, preview.github == nil else { return false }
         return preview.image != nil || isHeld || previews.isPictured(preview, url)
+            || previews.hasPhoto(preview, url)
     }
 
     var body: some View {
@@ -150,7 +151,9 @@ struct LinkCard: View {
             Button { openURL(url) } label: {
                 Group {
                     if let preview, let post = preview.post {
-                        PostFace(preview: preview, post: post, face: face, sign: sign, picture: picture)
+                        PostFace(
+                            preview: preview, post: post, face: face, sign: sign, picture: picture,
+                            hasPhoto: hasPicture, isMissing: previews.blanks.contains(url))
                     } else if let preview, let github = preview.github {
                         GitHubFace(preview: preview, github: github, hasActions: pull != nil, face: face)
                     } else {
@@ -185,15 +188,24 @@ struct LinkCard: View {
             let side = Self.size.width * scale * displayScale
             async let sign = preview.github == nil ? image(preview.favicon, fitting: 32 * displayScale) : nil
             async let face = image(preview.avatar, fitting: 34 * displayScale)
-            if hasPicture {
-                isHeld = true
-                picture =
-                    preview.isPage
-                    ? await previews.picture(ofPage: url) : await image(preview.image?.src, fitting: side)
-            }
+            if hasPicture { isHeld = true }
+            async let pictures = hasPicture ? pictures(of: preview, fitting: side) : (nil, nil)
             self.sign = await sign
             self.face = await face
+            let (picture, face) = await pictures
+            self.picture = picture
+            if let face { self.face = face }
         }
+    }
+
+    /// The one it shows, and that of who wrote it if it comes along.
+    private func pictures(
+        of preview: LinkPreviews.Preview, fitting side: Double
+    ) async -> (picture: UIImage?, face: UIImage?) {
+        if preview.image != nil { return (await image(preview.image?.src, fitting: side), nil) }
+        if preview.post == nil { return (await previews.picture(ofPage: url), nil) }
+        let shot = await previews.pictures(ofPost: url)
+        return (shot?.photo, shot?.face)
     }
 
     private func image(_ source: String?, fitting side: Double) async -> UIImage? {

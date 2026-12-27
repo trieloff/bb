@@ -69,6 +69,7 @@ I followed [the guide on contrast](https://example.com/guides/contrast) and took
 
 - https://x.com/mira_example/status/1001
 - https://x.com/jon_sample/status/1002
+- https://x.com/jon_sample/status/1003
 - https://github.com/example/shop/pull/215
 - https://github.com/example/shop/issues/198
 - https://github.com/example/shop/issues/198#issuecomment-77

@@ -173,6 +173,11 @@ final class LinkPreviews {
         preview.isPage && !blanks.contains(url) && !Self.isBetterRead(url) && PageCamera.mayOpen(url)
     }
 
+    /// Whether it's a post whose photo the plugin only knows of. X shows it to this device.
+    func hasPhoto(_ preview: Preview, _ url: URL) -> Bool {
+        preview.post?.media != nil && preview.image == nil && !blanks.contains(url) && PageCamera.embed(of: url) != nil
+    }
+
     private func look(at url: URL) async -> Preview? {
         guard await picture(ofPage: url) != nil else { return nil }
         let host = url.host()?.replacing(/^www\./, with: "") ?? ""
@@ -199,6 +204,19 @@ final class LinkPreviews {
         titles[url] = shot.title
         images.setObject(shot.image, forKey: key)
         return shot.image
+    }
+
+    func pictures(ofPost url: URL) async -> PageCamera.PostShot? {
+        let (photo, face) = ("photo \(url.absoluteString)" as NSString, "face \(url.absoluteString)" as NSString)
+        if let image = images.object(forKey: photo) { return .init(photo: image, face: images.object(forKey: face)) }
+        guard !blanks.contains(url) else { return nil }
+        guard let shot = await camera.shootPost(url, width: LinkCard.widest) else {
+            if !Task.isCancelled { blanks.insert(url) }
+            return nil
+        }
+        images.setObject(shot.photo, forKey: photo)
+        if let image = shot.face { images.setObject(image, forKey: face) }
+        return shot
     }
 
     /// Asks again for one that may have changed since.

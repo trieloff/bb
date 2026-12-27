@@ -170,7 +170,7 @@ extension SmokeTests {
     func testShowsWhatEachLinkIs() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["kinds"]))
         let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch
-        XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "12 links" }, strip.exists ? strip.label : "")
+        XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "13 links" }, strip.exists ? strip.label : "")
         let height = strip.frame.height
         for start in [
             "Mira Example on X: Dark mode is done.", "Jon Sample on X: The new settings, side by side., with a photo",
