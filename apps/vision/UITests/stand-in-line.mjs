@@ -22,10 +22,17 @@ const SPEECH = Array.from({ length: 40 }, (_, piece) => {
   return sound;
 });
 
+const WORDS = [
+  ["Harbor asks ", "which teal."],
+  ["You said the bright one. ", "Harbor has it now."],
+];
+
 let breaksLeft = 1;
+let said = 0;
 let isMissing = false;
 export const restoreLine = (talks) => {
   breaksLeft = 1;
+  said = 0;
   isMissing = talks === "none";
 };
 
@@ -87,10 +94,12 @@ export function holdLine(request, socket, head, hear) {
       hear({ line: "start", about: view.threadId });
       tell({ type: "ready", provider: "Stand-in", providerId: "openai" });
       tell({ type: "subject", subject: SUBJECT });
-      tell({ type: "item", itemId: "item_1" });
-      const line = { type: "transcript", role: "agent", itemId: "item_1" };
-      tell({ ...line, text: "Harbor asks ", final: false });
-      tell({ ...line, text: "which teal.", final: false });
+      const words = WORDS[Math.min(said, WORDS.length - 1)];
+      said += 1;
+      const itemId = `item_${said}`;
+      tell({ type: "item", itemId });
+      for (const text of words)
+        tell({ type: "transcript", role: "agent", itemId, text, final: false });
       for (const sound of SPEECH) socket.write(frame(BINARY, sound));
       if (breaksLeft > 0) {
         breaksLeft -= 1;
