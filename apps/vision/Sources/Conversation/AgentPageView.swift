@@ -53,6 +53,7 @@ struct AgentPageView: View {
             LargePage(title: page.name, content: content, document: dressed?.document, theme: dressed?.theme)
                 .environment(conversation)
         }
+        .holdsRow(isAlive || isLarge)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent-page")
     }

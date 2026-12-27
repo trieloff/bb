@@ -66,6 +66,7 @@ struct LinkStrip: View {
                 if place != .far { await load(pages) }
             }
             .sheet(item: $opened) { LetterSheet(letter: $0).environment(conversation) }
+            .holdsRow(opened != nil || !plain.isEmpty)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(letters.isEmpty ? Self.count(pages.count, "link") : Self.count(letters.count, "message"))
             .accessibilityIdentifier(letters.isEmpty ? "links" : "mail")
@@ -96,7 +97,6 @@ struct LinkStrip: View {
         guard !wasKnown, previews.answers[url] == LinkPreviews.Answer.none else { return }
         // Nothing moves under someone's eyes, so it stays as it is.
         if place == .near, .now - start > .milliseconds(400) { plain.insert(url) }
-        if cards.isEmpty, place == .above { conversation.willShrinkAbove() }
     }
 }
 
@@ -299,6 +299,7 @@ private struct PullActions: View {
         .font(.footnote)
         .lineLimit(1)
         .frame(minHeight: Self.row)
+        .holdsRow(asked != nil || outcome != nil)
         .task { await previews.loadState(of: pull, conversation.session) }
         .confirmationDialog(
             asked.map { "\($0.title) \(pull.name)?" } ?? "",

@@ -124,7 +124,6 @@ struct PictureStrip: View {
             for _ in 0..<Self.few { add() }
             for await (source, fate) in group where !Task.isCancelled {
                 known[source] = fate
-                if left.isEmpty, place == .above { conversation.willShrinkAbove() }
                 add()
             }
         }

@@ -34,8 +34,9 @@ struct ConversationViewTests {
                 .environment(conversation).environment(model))
     }
 
-    private static func answer(_ id: String, lines: Int = 9) -> String {
-        let text = Array(repeating: "A line of \(id).", count: lines).joined(separator: "\\n\\n")
+    private static func answer(_ id: String, lines: Int = 9, words: Int = 1) -> String {
+        let line = Array(repeating: "A line of \(id).", count: words).joined(separator: " ")
+        let text = Array(repeating: line, count: lines).joined(separator: "\\n\\n")
         return """
             {"kind":"answer","id":"\(id)","startedAt":1,"text":"\(text)",
              "attachments":{"images":[],"files":[]},"isLive":false,"messageSeq":1,"seqEnd":1}
@@ -149,6 +150,64 @@ struct ConversationViewTests {
         try await show(["x", "y", "a", "b", "c", "d", "e"], [Self.answer("x"), Self.answer("y")])
         #expect(try abs(below - distance) < 2)
         #expect(try scroll.contentOffset.y > offset + 100)
+    }
+
+    /// Of a long thread only what's near is made, and the rest has the room it needs.
+    @Test func letsGoOfWhatIsFar() async throws {
+        let order = (0..<40).map { "row-\($0)" }
+        try await show(order, order.map { Self.answer($0) })
+        let (height, layers) = try (scroll.contentSize.height, Self.count(scroll.layer))
+        try await comes { try Self.count(scroll.layer) < layers / 2 }
+        #expect(try abs(scroll.contentSize.height - height) < 1)
+        #expect(try abs(below) < 2)
+
+        // Wherever the person goes, it's there right away, and nothing moves.
+        for part in [0.6, 0.2, 0, 0.9] {
+            let place = CGPoint(x: 0, y: height * part)
+            try scroll.setContentOffset(place, animated: false)
+            try await Task.sleep(for: .milliseconds(60))
+            #expect(try showsWords, "Nothing shows at \(part)")
+            try await settle()
+            #expect(try abs(scroll.contentOffset.y - place.y) < 1, "It moves at \(part)")
+            #expect(try abs(scroll.contentSize.height - height) < 1)
+        }
+    }
+
+    /// In another width everything has another height, also what's only room by now.
+    @Test func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows() async throws {
+        let order = (0..<40).map { "row-\($0)" }
+        try await show(order, order.map { Self.answer($0, lines: 3, words: 40) })
+        let layers = try Self.count(scroll.layer)
+        try await comes { try Self.count(scroll.layer) < layers / 2 }
+        try await scrollUp(by: 4000)
+        window.frame.size.width = 700
+        try await settle()
+        let rest = try below
+        for _ in 0..<6 {
+            try await scrollUp(by: 500)
+        }
+        #expect(try abs(below - rest - 3000) < 2)
+    }
+
+    private static func count(_ layer: CALayer) -> Int {
+        (layer.sublayers ?? []).reduce(1) { $0 + count($1) }
+    }
+
+    /// Whether something is drawn where the person looks.
+    private var showsWords: Bool {
+        get throws {
+            let scroll = try scroll
+            func isDrawn(_ layer: CALayer) -> Bool {
+                layer.contents != nil && layer.convert(layer.bounds, to: scroll.layer).intersects(scroll.bounds)
+                    || (layer.sublayers ?? []).contains(where: isDrawn)
+            }
+            return isDrawn(scroll.layer)
+        }
+    }
+
+    private func comes(_ isSo: () throws -> Bool) async throws {
+        for _ in 0..<50 where try !isSo() { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(try isSo())
     }
 
     @Test func opensWhereItIs() async throws {

@@ -254,6 +254,7 @@ struct Folded<Content: View>: View {
                     .foregroundStyle(Shade.link)
             }
         }
+        .holdsRow(isOpen)
     }
 }
 

@@ -380,9 +380,6 @@ final class Conversation {
         return hasMore ? try? await engine.call(call.id, isWhole: isWhole) : content
     }
 
-    /// Something above what the person looks at went away.
-    func willShrinkAbove() { growth = .atStart }
-
     // MARK: - What the person does
 
     /// Something in an entry folds or unfolds by the view's own doing.

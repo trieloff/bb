@@ -1,0 +1,229 @@
+import Observation
+import SwiftUI
+import UIKit
+
+/// Which entries of a conversation are made. What's far from view is no more than the room
+/// it had.
+///
+/// With every step of a scroll SwiftUI goes through all that's in the scroll view, seen or
+/// not, and in a long thread that takes longer than a frame. A `LazyVStack` guesses at the
+/// room of what it hasn't made, and moves what one reads as it finds out.
+@MainActor
+final class RowSight {
+    @MainActor
+    @Observable
+    final class Place {
+        fileprivate(set) var isMade: Bool
+        /// Its height when it was last laid out, or a guess.
+        @ObservationIgnored fileprivate(set) var height: Double?
+        @ObservationIgnored private var holders: Set<UUID> = []
+
+        fileprivate init(guess: Double?) {
+            isMade = guess == nil
+            height = guess
+        }
+
+        fileprivate var isHeld: Bool { !holders.isEmpty }
+
+        /// Has it stay, for what in it would be lost.
+        func hold(_ holder: UUID, _ isHeld: Bool) {
+            if isHeld { holders.insert(holder) } else { holders.remove(holder) }
+        }
+    }
+
+    /// How far from view things happen, in screens. An entry takes longer to make than a
+    /// frame lasts, so most of them are made ahead, while nothing moves.
+    private enum Reach {
+        static let now = 0.5
+        static let moving = 1.0
+        static let resting = 4.0
+        static let far = 7.0
+        /// To let go of something takes its time, too.
+        static let farMoving = 14.0
+    }
+
+    /// The room above the first entry: the edge of the content, and the sign for older ones.
+    static let edge = 16.0
+    static let older = 32.0
+    private static let frame = 0.008
+    /// How long it stands still before it counts as resting.
+    private static let calm = 0.15
+
+    weak var conversation: Conversation?
+    /// Something above what the person looks at is higher than it was, or less high.
+    var onGrowthAbove: (Double) -> Void = { _ in }
+    private var places: [Conversation.Entry.ID: Place] = [:]
+    private weak var scroll: UIScrollView?
+    private var lastMove = 0.0
+    private var next: (time: Double, task: Task<Void, Never>)?
+
+    /// What came in as an older entry has a guess for its height, and what's new is made at
+    /// once.
+    func place(of entry: Conversation.Entry, isOlder: Bool = false) -> Place {
+        if let place = places[entry.id] { return place }
+        let place = Place(guess: isOlder ? entry.row.guessedHeight : nil)
+        places[entry.id] = place
+        return place
+    }
+
+    func knows(_ entry: Conversation.Entry) -> Bool { places[entry.id] != nil }
+
+    /// To learn where it is, wherever that is.
+    func make(_ id: Conversation.Entry.ID) { places[id]?.isMade = true }
+
+    /// The entries that are left of those it knows.
+    func forget(but entries: [Conversation.Entry]) {
+        let kept = Set(entries.map(\.id))
+        places = places.filter { kept.contains($0.key) }
+    }
+
+    private struct Row {
+        let id: Conversation.Entry.ID
+        let place: Place
+        let top, bottom: Double
+
+        /// How many screens away it is.
+        func distance(from seen: CGRect) -> Double {
+            max(0, top - seen.maxY, seen.minY - bottom) / seen.height
+        }
+    }
+
+    /// Where the entries are, by how high they are.
+    private var rows: [Row] {
+        guard let conversation else { return [] }
+        var y = Self.edge + (conversation.hasOlder ? Self.older : 0)
+        var previous: TimelineRow?
+        return conversation.entries.compactMap { entry in
+            let row = entry.row
+            guard let place = places[entry.id] else { return nil }
+            let top = y + (previous.map(row.gap(after:)) ?? 0)
+            previous = row
+            y = top + (place.height ?? 0)
+            return Row(id: entry.id, place: place, top: top, bottom: y)
+        }
+    }
+
+    /// An entry was laid out.
+    func note(_ entry: Conversation.Entry, height: Double) {
+        let place = place(of: entry)
+        let before = place.height
+        guard before != height else { return }
+        let bottom = before == nil ? nil : rows.first { $0.id == entry.id }?.bottom
+        place.height = height
+        if let before, let bottom, let scroll, bottom <= scroll.bounds.minY + 1 {
+            onGrowthAbove(height - before)
+        }
+        look(in: Self.frame)
+    }
+
+    /// The person moves, or what they look at does.
+    func moved(_ scroll: UIScrollView) {
+        lastMove = CACurrentMediaTime()
+        look(at: scroll)
+    }
+
+    /// Makes what comes into view, and lets go of what's far. All but what shows is done bit
+    /// by bit, for no step of a scroll to wait for it.
+    func look(at scroll: UIScrollView) {
+        self.scroll = scroll
+        let seen = scroll.bounds
+        guard seen.height > 0 else { return }
+        let isMoving = scroll.isTracking || CACurrentMediaTime() - lastMove < Self.calm
+        let (soon, far) = isMoving ? (Reach.moving, Reach.farMoving) : (Reach.resting, Reach.far)
+        var nearest: (distance: Double, place: Place)?
+        var farthest: (distance: Double, place: Place)?
+        for row in rows {
+            let distance = row.distance(from: seen)
+            if row.place.isMade {
+                if distance > far, distance > farthest?.distance ?? 0, row.place.height != nil, !row.place.isHeld {
+                    farthest = (distance, row.place)
+                }
+            } else if distance <= Reach.now {
+                row.place.isMade = true
+            } else if distance <= soon, distance < nearest?.distance ?? .infinity {
+                nearest = (distance, row.place)
+            }
+        }
+        nearest?.place.isMade = true
+        farthest?.place.isMade = false
+        if nearest != nil || farthest != nil {
+            look(in: Self.frame)
+        } else if isMoving {
+            look(in: Self.calm)
+        }
+    }
+
+    private func look(in time: Double) {
+        let due = CACurrentMediaTime() + time
+        if let next, next.time <= due { return }
+        next?.task.cancel()
+        let task = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(time))) != nil, let self else { return }
+            next = nil
+            if let scroll { look(at: scroll) }
+        }
+        next = (due, task)
+    }
+}
+
+extension TimelineRow {
+    /// About how high it is, in a thread as wide as most are.
+    fileprivate var guessedHeight: Double {
+        func words(_ text: MessageText) -> Double {
+            Double(text.source.count) / 80 * 23 + Double(text.blocks.count) * 11
+        }
+        return switch self {
+        case .message(let message): min(words(message.text), 320) + 40
+        case .answer(let answer): words(answer.text)
+        case .notice(let notice): notice.isLetter ? min(words(notice.text), 170) + 80 : 30
+        case .activity: 30
+        case .run(let run):
+            (run.calls.isEmpty ? 0 : CallCard.height(1)) + (run.pictures.isEmpty ? 0 : 230)
+        case .mail: LinkCard.height(1)
+        case .divider: 40
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The entry something is in.
+    @Entry var rowPlace: RowSight.Place?
+}
+
+extension View {
+    /// Has the entry this is in stay made while it's so, however far it is.
+    func holdsRow(_ isOn: Bool) -> some View { modifier(HoldsRow(isOn: isOn)) }
+}
+
+private struct HoldsRow: ViewModifier {
+    @Environment(\.rowPlace) private var place
+    let isOn: Bool
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isOn, initial: true) { _, isOn in place?.hold(id, isOn) }
+            .onDisappear { place?.hold(id, false) }
+    }
+}
+
+/// The room for something that isn't there, or as much as it takes itself. A clear colour in
+/// its place would have to be told of every step of a scroll.
+struct Room: Layout {
+    var width: Double?
+    /// Nil for what's in it to say.
+    var height: Double?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let own = subviews.first?.sizeThatFits(within(proposal)) ?? .zero
+        return CGSize(width: width ?? own.width, height: height ?? own.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: within(proposal))
+    }
+
+    private func within(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        .init(width: width.map { CGFloat($0) } ?? proposal.width, height: proposal.height)
+    }
+}

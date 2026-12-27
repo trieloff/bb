@@ -14,6 +14,8 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     /// Whether the person left it at its end.
     @State private var isAtEnd = true
     @State private var phase = ScrollPhase.idle
+    /// The cards that showed, or nearly.
+    @State private var made: Set<Item.ID> = []
 
     private var staysAtEnd: Bool { isLive || alignment == .trailing }
 
@@ -34,6 +36,18 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     /// Whether it's one of those that show first.
     private func isSoon(_ item: Item) -> Bool {
         (staysAtEnd ? items.suffix(4) : items.prefix(4)).contains { $0.id == item.id }
+    }
+
+    /// Those in view and a strip's width beside it. The strip looks for all of them, as every
+    /// card would do that anew with each step of the messages' scroll.
+    private func near(_ seen: CGRect) -> [Item.ID] {
+        var start = 0.0
+        return items.compactMap { item in
+            let left = start
+            let right = left + width(item)
+            start = right + GalleryCard.gap
+            return right > seen.minX - seen.width && left < seen.maxX + seen.width ? item.id : nil
+        }
     }
 
     private struct Extent: Equatable {
@@ -59,12 +73,17 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             ScrollView(.horizontal) {
                 HStack(spacing: GalleryCard.gap) {
                     ForEach(items) { item in
-                        CardPlace(width: width(item), isSoon: isSoon(item)) { card(item) }
+                        Room(width: width(item)) {
+                            if made.contains(item.id) || isSoon(item) { card(item) }
+                        }
                     }
                 }
                 .scrollTargetLayout()
             }
             .scrollTargetBehavior(.viewAligned)
+            .onScrollGeometryChange(for: [Item.ID].self) { near($0.visibleRect) } action: { _, near in
+                made.formUnion(near)
+            }
             .scrollIndicators(.hidden)
             .contentMargins(.leading, column.lead, for: .scrollContent)
             .contentMargins(.trailing, column.trail, for: .scrollContent)
@@ -91,27 +110,6 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
         }
         .padding(.leading, -column.lead)
         .padding(.trailing, -column.trail)
-    }
-}
-
-/// Leaves the room for a card, and only makes it once it's about to show.
-private struct CardPlace<Card: View>: View {
-    let width: Double
-    let isSoon: Bool
-    @ViewBuilder let card: Card
-    @State private var isNear = false
-
-    var body: some View {
-        ZStack {
-            if isNear || isSoon { card } else { Color.clear }
-        }
-        .frame(width: width)
-        .onGeometryChange(for: Bool.self) { proxy in
-            guard let seen = proxy.bounds(of: .scrollView(axis: .horizontal)) else { return true }
-            return proxy.size.width > seen.minX - seen.width && 0 < seen.maxX + seen.width
-        } action: {
-            if $0 || isSoon { isNear = true }
-        }
     }
 }
 

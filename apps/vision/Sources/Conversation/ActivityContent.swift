@@ -67,6 +67,7 @@ struct LongCode: View {
         .overlay(alignment: .topTrailing) {
             CopyButton(text: lines.joined(separator: "\n")).padding(2)
         }
+        .holdsRow(isWhole)
     }
 
     private var shown: String {

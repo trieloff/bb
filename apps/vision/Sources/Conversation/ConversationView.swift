@@ -122,7 +122,7 @@ struct ConversationView: View {
             .frame(width: column.width)
             .padding(.leading, column.lead)
             .padding(.trailing, column.trail)
-            .padding(.vertical, 16)
+            .padding(.vertical, RowSight.edge)
             .background { ScrollKeeperPlace(keeper: keeper) }
             .coordinateSpace(.named(Self.space))
         }
@@ -189,6 +189,7 @@ struct ConversationView: View {
         }
         .task {
             keeper.takeGrowth = conversation.takeGrowth
+            keeper.sight.conversation = conversation
             let conversation = conversation
             keeper.takeAim = { [weak conversation] in conversation?.aim }
             await conversation.follow()
@@ -210,13 +211,45 @@ private struct TimelineRows: View {
 
     var body: some View {
         let entries = conversation.entries
+        let known = entries.firstIndex(where: keeper.sight.knows) ?? 0
         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-            EntryView(entry: entry)
-                .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
-                .accessibilityFocused($focus, equals: entry.id)
-                .padding(.top, index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0)
+            EntryPlace(
+                entry: entry, place: keeper.sight.place(of: entry, isOlder: index < known),
+                gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
+                conversation: conversation, keeper: keeper, focus: $focus)
         }
-        .onChange(of: conversation.aim) { _, aim in focus = aim?.id }
+        .onChange(of: conversation.aim, initial: true) { _, aim in
+            guard let aim else { return focus = nil }
+            keeper.sight.make(aim.id)
+            focus = aim.id
+        }
+        .onChange(of: entries.count) { keeper.sight.forget(but: conversation.entries) }
+    }
+}
+
+/// An entry, or only the room for it while it's far from view.
+private struct EntryPlace: View {
+    let entry: Conversation.Entry
+    let place: RowSight.Place
+    let gap: Double
+    let conversation: Conversation
+    let keeper: ScrollKeeper
+    let focus: AccessibilityFocusState<Conversation.Entry.ID?>.Binding
+
+    var body: some View {
+        Room(height: place.isMade ? nil : (place.height ?? 0) + gap) {
+            if place.isMade {
+                EntryView(entry: entry)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: {
+                        keeper.sight.note(entry, height: $0)
+                    }
+                    .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
+                    .accessibilityFocused(focus, equals: entry.id)
+                    .environment(\.rowPlace, place)
+                    .padding(.top, gap)
+                    .transition(.identity)
+            }
+        }
     }
 }
 
@@ -241,7 +274,7 @@ private struct OlderEntries: View {
         ProgressView()
             .controlSize(.small)
             .opacity(conversation.isLoadingOlder ? 1 : 0)
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: RowSight.older)
             .onScrollVisibilityChange(threshold: 0.1) { isVisible = $0 }
             .task(id: Need(isVisible: isVisible, first: conversation.entries.first?.id)) {
                 guard isVisible else { return }

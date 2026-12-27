@@ -15,6 +15,8 @@ final class ScrollKeeper {
         case inside
     }
 
+    /// Which entries are made, by where the person is.
+    let sight = RowSight()
     /// Says where what changed the size is.
     var takeGrowth: () -> Growth = { .atEnd }
     /// The entry to keep at the top, whatever comes in around it, until the
@@ -64,6 +66,8 @@ final class ScrollKeeper {
     private var room: Room?
     private var observations: [NSKeyValueObservation] = []
     private var isAtEnd = true
+    /// The same before the content got its size.
+    private var wasAtEnd = true
     /// On the way there, which takes a moment.
     private var isGoingToEnd = false
     /// Where it was until it went along with the end just now.
@@ -71,12 +75,17 @@ final class ScrollKeeper {
 
     /// How close to the end still counts as being there.
     static let slack = 40.0
+    /// How many screens it runs at most to get there.
+    private static let run = 2.0
 
     func goToEnd() {
         guard let scroll else { return }
         letGo()
         isGoingToEnd = true
-        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: Room(scroll).end), animated: true)
+        let end = Room(scroll).end
+        // What's further away would only be made to rush past.
+        move(scroll, to: max(scroll.bounds.minY, end - Self.run * scroll.bounds.height))
+        scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: end), animated: true)
     }
 
     /// The scroll view got another size or less room in it, which UIKit doesn't tell
@@ -90,6 +99,7 @@ final class ScrollKeeper {
         observations = []
         self.scroll = scroll
         guard let scroll else { return }
+        sight.onGrowthAbove = { [weak self] in self?.grewAbove(by: $0) }
         observations = [
             scroll.observe(\.contentSize, options: [.old, .new]) { [weak self] scroll, change in
                 MainActor.assumeIsolated {
@@ -104,7 +114,9 @@ final class ScrollKeeper {
             },
             scroll.observe(\.bounds, options: [.old, .new]) { [weak self] scroll, change in
                 MainActor.assumeIsolated {
-                    if change.newValue?.origin != change.oldValue?.origin { self?.note(scroll) }
+                    guard change.newValue?.origin != change.oldValue?.origin else { return }
+                    self?.note(scroll)
+                    self?.sight.moved(scroll)
                 }
             },
         ]
@@ -112,6 +124,7 @@ final class ScrollKeeper {
     }
 
     private func contentGrew(by growth: Double, in scroll: UIScrollView) {
+        wasAtEnd = isAtEnd
         let place = takeGrowth()
         // Opening something is a move as well.
         if place == .inside { letGo() }
@@ -126,6 +139,13 @@ final class ScrollKeeper {
         default:
             keepEnd(of: scroll)
         }
+        settle(scroll)
+    }
+
+    /// What the person looks at stays where it is.
+    private func grewAbove(by growth: Double) {
+        guard let scroll, !wasAtEnd, held == nil else { return }
+        move(scroll, to: scroll.bounds.minY + growth)
         settle(scroll)
     }
 
@@ -153,6 +173,7 @@ final class ScrollKeeper {
     private func settle(_ scroll: UIScrollView) {
         room = Room(scroll)
         note(scroll)
+        sight.look(at: scroll)
     }
 
     /// The offset may change along with the room before that is announced. Then

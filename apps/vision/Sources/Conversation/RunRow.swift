@@ -33,6 +33,7 @@ struct RunRow: View {
                 CallSheet(call: call).environment(conversation)
             }
         }
+        .holdsRow(opened != nil)
     }
 }
 
