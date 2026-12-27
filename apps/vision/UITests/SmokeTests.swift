@@ -80,10 +80,11 @@ final class SmokeTests: XCTestCase {
         var wasInView = row.exists && !isUnderTheBar(row)
         if !wasInView { showTopOfList() }
         var last = CGFloat.infinity
+        let floor = min(app.frame.maxY - 90, fieldBelow ?? .infinity)
         for _ in 0..<10 {
             if let bottom = row.place?.maxY {
                 // It stops moving where the list ends, clear of the field.
-                if bottom < app.frame.maxY - 90 || bottom == last { return row }
+                if bottom < floor || bottom == last { return row }
                 last = bottom
             } else if wasInView {
                 // What's new in a thread can take it to another place meanwhile.
@@ -96,6 +97,12 @@ final class SmokeTests: XCTestCase {
         }
         XCTFail("“\(title)” isn't in the list\n\(app.debugDescription)")
         return row
+    }
+
+    /// Where an iPhone's field to search in begins, which is over the end of the list.
+    private var fieldBelow: CGFloat? {
+        guard let top = app.searchFields.firstMatch.place?.minY, top > app.frame.midY else { return nil }
+        return top
     }
 
     /// Whether it's above the list, or what's over the list would take a tap on it.
@@ -133,9 +140,10 @@ final class SmokeTests: XCTestCase {
     /// Scrolls until it's clear of the lower edge. XCTest would tap what has only
     /// its first line in view, and miss.
     func reach(_ element: XCUIElement, in view: XCUIElement, down isDown: Bool = true) {
+        let floor = fieldBelow ?? .infinity
         for _ in 0..<8 {
             if element.exists, element.isHittable,
-                element.frame.maxY < min(view.frame.maxY, app.frame.maxY) - 40
+                element.frame.maxY < min(view.frame.maxY - 40, app.frame.maxY - 40, floor)
             {
                 return
             }
@@ -287,6 +295,8 @@ final class SmokeTests: XCTestCase {
     /// Which threads the search tab lists.
     func choose(scope: String) {
         let button = app.segmentedControls["scope"].buttons[scope].firstMatch
+        // It scrolls away with the list.
+        if !button.exists { showTopOfList() }
         // If the plugin didn't answer at first, it's asked again after 30 seconds.
         expect(button, "There's no choice of “\(scope)”", within: 40)
         button.tap()

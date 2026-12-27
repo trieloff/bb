@@ -12,7 +12,8 @@
 
         func body(content: Content) -> some View {
             ZStack {
-                content.opacity(showsRecents ? 0 : 1).accessibilityHidden(showsRecents)
+                content.scrollEdgeEffectStyle(.soft, for: .bottom)
+                    .opacity(showsRecents ? 0 : 1).accessibilityHidden(showsRecents)
                 if showsRecents { RecentSearchList(state: state, recents: recents, onChoose: finish) }
             }
             .safeAreaBar(edge: .bottom, spacing: 0) {
@@ -46,7 +47,7 @@
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.tint.quaternary, in: .capsule)
                     }
-                    .accessibilityHint("Takes it away")
+                    .accessibilityLabel("Without “\(token.title)”")
                 }
                 TextField("Threads, PRs, files", text: $state.text)
                     .focused(isFocused)
