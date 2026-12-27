@@ -124,6 +124,10 @@ struct ConversationView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                RoomForSky(threadID: conversation.threadID)
+                    .onGeometryChange(for: Double.self) { $0.size.height } action: {
+                        keeper.sight.note(room: $0)
+                    }
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()

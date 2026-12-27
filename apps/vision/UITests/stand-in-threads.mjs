@@ -419,6 +419,9 @@ export const shelfAnswers = {
                 mttr,
               }
             : null,
+          threadStats: known
+            ? null
+            : { scope: "workers", resolved: 7, mttr: week },
         };
       }),
   }),

@@ -47,7 +47,7 @@ extension SmokeTests {
             expect(details, "The details aren't beside it")
             for tab in ["Inbox", "Work", "Projects", "Search"] {
                 XCTAssertLessThan(
-                    tabButton(tab).frame.maxX, threadActions.frame.minX, "“\(tab)” isn't over the list")
+                    tabButton(tab).frame.maxX, threadTitle.frame.minX, "“\(tab)” isn't over the list")
             }
             let place = messageBox.frame
             app.buttons["details"].firstMatch.tap()

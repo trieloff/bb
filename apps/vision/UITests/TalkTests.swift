@@ -116,7 +116,7 @@ extension SmokeTests {
         #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad {
                 listed("Write onboarding docs").tap()
-                XCTAssertTrue(until { threadActions.label == "Write onboarding docs" }, "The thread didn't open")
+                XCTAssertTrue(until { threadTitle.label == "Write onboarding docs" }, "The thread didn't open")
                 expect(wayToTalk, "The bar didn't come along")
             }
         #endif

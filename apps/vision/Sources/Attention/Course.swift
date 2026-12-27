@@ -328,8 +328,8 @@ extension GraphicsContext {
     }
 
     /// A dot where today is while the coordinator works. At rest there's none.
-    func drawWork(on course: Course, in tint: Course.Tint, scheme: ColorScheme) {
-        guard course.state == .working, let place = course.workPlace else { return }
+    func drawWork(on course: Course, in tint: Course.Tint, spare: Double = 0, scheme: ColorScheme) {
+        guard course.state == .working, let place = course.workPlace(spare: spare) else { return }
         fill(Path(around: place, Course.dot + 2.6), with: .color(tint.ring.color(in: scheme)))
         fill(Path(around: place, Course.dot), with: .color(tint.work.color(in: scheme)))
     }
@@ -351,30 +351,40 @@ extension Course {
     }
 
     /// The dot's middle: on the line, and whole.
-    var workPlace: CGPoint? {
+    var workPlace: CGPoint? { workPlace(spare: 0) }
+
+    /// - Parameter spare: how much there's to draw on above and below the size.
+    func workPlace(spare: Double) -> CGPoint? {
         let margin = Self.workMargin
-        guard size.width > 2 * margin, size.height > 2 * margin else { return nil }
+        let least = margin - spare
+        guard size.width > 2 * margin, size.height > 2 * least else { return nil }
         let x = size.width - margin
         let y = isEmpty ? size.height : height(at: x)
-        return CGPoint(x: x, y: min(max(y, margin), size.height - margin))
+        return CGPoint(x: x, y: min(max(y, least), size.height - least))
     }
 }
 
 /// A coordinator's line by itself, from edge to edge of whatever it lies on: dots for days
-/// without a value, dots up to the edge if it stands still, and a green one while it works.
+/// without a value, dots up to the edge if it stands still, and a green one where it ends
+/// while it works.
 struct CourseLine: View {
     let pace: Pace
     var tint = Course.Tint.onColor
     var width = 2.6
+    /// How much it may draw above and below its place, for the dot to stay on a low line.
+    var spare = 0.0
 
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Canvas { context, size in
-            let course = Course(pace, in: size)
+            let course = Course(
+                pace, in: CGSize(width: size.width, height: size.height - 2 * spare), endsAtWork: true)
+            context.translateBy(x: 0, y: spare)
             context.draw(course, in: tint, width: width, scheme: scheme)
-            context.drawWork(on: course, in: tint, scheme: scheme)
+            context.drawWork(on: course, in: tint, spare: spare, scheme: scheme)
         }
+        .padding(.vertical, -spare)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pace.caption ?? "Nothing closed in 14 days")
     }
@@ -388,7 +398,7 @@ struct CourseShape: Shape {
     let side: Side
 
     func path(in rect: CGRect) -> Path {
-        let course = Course(pace, in: rect.size)
+        let course = Course(pace, in: rect.size, endsAtWork: true)
         let path =
             switch side {
             case .above: course.isEmpty ? Path(CGRect(origin: .zero, size: rect.size)) : course.above

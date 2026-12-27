@@ -142,13 +142,13 @@ struct CardGroundTests {
     }
 
     @Test func isLegibleInEveryHue() {
-        for degrees in stride(from: 0.0, to: 360, by: 3) {
+        for hue in stride(from: 0, to: 360, by: 3) {
             for isDarker in [false, true] {
-                let ground = CardGround(CoverHue(degrees: degrees), isDarker: isDarker)
+                let ground = CardGround(hue: hue, isDarker: isDarker)
                 for scheme in [ColorScheme.light, .dark] {
                     for shade in [ground.above, ground.below] {
                         let color = shade.color(in: scheme)
-                        let what: Comment = "\(degrees) \(scheme) \(isDarker)"
+                        let what: Comment = "\(hue) \(scheme) \(isDarker)"
                         #expect(contrast(.white, color) >= (isDarker ? 7 : 4.8), what)
                         let tint = Course.Tint.onColor
                         #expect(contrast(tint.slow.color(in: scheme), color) >= 3.4, what)
@@ -160,13 +160,6 @@ struct CardGroundTests {
                 }
             }
         }
-    }
-
-    @Test func findsTheHueOfTheUsualWheel() {
-        #expect(abs(CoverHue(turn: 0).degrees - 29.2) < 0.5)
-        #expect(abs(CoverHue(turn: 1.0 / 3).degrees - 142.5) < 0.5)
-        #expect(abs(CoverHue(turn: 0.5).degrees - 194.8) < 0.5)
-        #expect(abs(CoverHue(turn: 2.0 / 3).degrees - 264.1) < 0.5)
     }
 }
 
@@ -299,7 +292,7 @@ struct PinSignTests {
                                 PinCard(
                                     face: PinFace(
                                         name: names[(row + column) % (names.count - 1)],
-                                        hue: CoverHue(degrees: Double(index * 47 % 360)),
+                                        hue: index * 47 % 360,
                                         pace: Pace(
                                             id: "p", hours: days[(row + column * 2) % 9], state: state),
                                         sign: sign, isWorking: index % 3 == 1),

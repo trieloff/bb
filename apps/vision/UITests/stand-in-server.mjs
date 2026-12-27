@@ -10,6 +10,11 @@ import {
   withArchived,
 } from "./stand-in-archive.mjs";
 import {
+  coverAnswers,
+  coverPicture,
+  restoreCovers,
+} from "./stand-in-covers.mjs";
+import {
   beginCrowd,
   crowdAnswers,
   readInCrowd,
@@ -125,6 +130,7 @@ const DEMO = {
 function restoreAll() {
   DEMO["cf-connecting-ip"] = newVisitor();
   restoreArchive();
+  restoreCovers();
   restoreDecisions();
   restorePending();
   restoreProjects();
@@ -170,6 +176,7 @@ const pluginAnswers = {
   decisions: {
     ...decisionAnswers,
     ...shelfAnswers,
+    ...coverAnswers,
     ...projectAnswers,
     searchWork,
   },
@@ -544,6 +551,11 @@ async function respond(request, response) {
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
     request.url = decisionImage(Number(searchParams.get("index")));
+  }
+  if (isApp && path === "/api/v1/plugins/decisions/http/cover-picture") {
+    const picture = coverPicture(searchParams.get("hash"));
+    response.writeHead(200, { "content-type": "image/png" }).end(picture);
+    return;
   }
   if (path === "/api/v1/plugins/unfurl/http/img") {
     const picture = pictureAt(searchParams.get("u"));

@@ -1,0 +1,34 @@
+import SwiftUI
+import Testing
+
+@testable import BBVision
+
+@Suite("The colours of what waits and of who works")
+struct ToneTests {
+    @Test("are legible on both grounds of a list")
+    func areLegible() {
+        let shades: [(String, Shade)] = [
+            ("asking", .asking), ("alarming", .alarming), ("going", .going), ("link", .link),
+            ("inWords", .inWords),
+        ]
+        for (name, shade) in shades {
+            for ground in [0xF2F2F7, 0xFFFFFF] as [UInt32] {
+                #expect(Self.contrast(shade.light, Color(hex: ground)) >= 5.4, "\(name) in light")
+            }
+            for ground in [0x000000, 0x1C1C1E] as [UInt32] {
+                #expect(Self.contrast(shade.dark, Color(hex: ground)) >= 5.4, "\(name) in dark")
+            }
+        }
+    }
+
+    static func contrast(_ one: Color, _ other: Color) -> Double {
+        let lights = [one, other].map(light).sorted()
+        return (lights[1] + 0.05) / (lights[0] + 0.05)
+    }
+
+    private static func light(_ color: Color) -> Double {
+        let parts = color.resolve(in: EnvironmentValues())
+        return 0.2126 * Double(parts.linearRed) + 0.7152 * Double(parts.linearGreen) + 0.0722
+            * Double(parts.linearBlue)
+    }
+}

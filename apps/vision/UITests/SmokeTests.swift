@@ -173,10 +173,37 @@ final class SmokeTests: XCTestCase {
     /// goes, only to come back a moment later and move everything twice.
     private func settle() { sleep(2) }
 
+    /// In the bar over a thread. It opens the thread's header.
+    var threadTitle: XCUIElement { app.buttons["thread-title"].firstMatch }
+    /// In that header.
     var threadActions: XCUIElement { app.buttons["thread-actions"].firstMatch }
+    var threadHeader: XCUIElement {
+        app.descendants(matching: .any)["thread-header"].firstMatch
+    }
+
+    func openHeader() {
+        guard !threadActions.exists else { return }
+        expect(threadTitle, "The thread has no title")
+        threadTitle.rest()
+        center(threadTitle).tap()
+        expect(threadActions, "The header doesn't open", within: 5)
+        threadActions.rest()
+    }
+
+    /// By a touch beside it.
+    func closeHeader() {
+        #if os(visionOS)
+            let place = CGVector(dx: 0, dy: 0.15)
+        #else
+            let place = CGVector(dx: 0.5, dy: 0.97)
+        #endif
+        app.buttons["close-header"].firstMatch.coordinate(withNormalizedOffset: place).tap()
+        XCTAssertTrue(threadHeader.goes(), "A touch beside the header doesn't close it")
+    }
 
     /// It's the page's menu, which has to be there.
     func openThreadActions() {
+        openHeader()
         XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
         #if os(visionOS)
             threadActions.tap()
@@ -192,7 +219,7 @@ final class SmokeTests: XCTestCase {
         #if os(visionOS)
             expect(app.navigationBars[title].firstMatch, message)
         #else
-            expect(threadActions, message)
+            expect(threadTitle, message)
         #endif
     }
 

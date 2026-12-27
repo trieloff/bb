@@ -99,23 +99,23 @@ extension ThreadHand {
         ) { archive([family], next: next()) }
     }
 
+    func unsettle(_ family: ThreadFamily) -> Deed {
+        Deed(title: isSettling ? "Un-settle" : "Unarchive", symbol: "arrow.uturn.backward") {
+            perform(.unarchive, on: [family])
+        }
+    }
+
+    func wake(_ family: ThreadFamily) -> Deed {
+        Deed(title: "Wake now", symbol: "alarm") { perform(.wake, on: [family]) }
+    }
+
     /// Putting a thread away with the Decisions plugin, for a while or for good, and
     /// taking it out again. Without the plugin there's only bb's archive.
     func park(_ family: ThreadFamily, next: @escaping () -> String?) -> [Deed] {
         switch family.shelf.parking {
-        case .settled:
-            [
-                Deed(
-                    title: isSettling ? "Un-settle" : "Unarchive", symbol: "arrow.uturn.backward"
-                ) { perform(.unarchive, on: [family]) }
-            ]
-        case .snoozed:
-            [
-                Deed(title: "Wake now", symbol: "alarm") { perform(.wake, on: [family]) },
-                settle(family, next: next),
-            ]
-        case nil:
-            (isSettling ? [snooze(family)] : []) + [settle(family, next: next)]
+        case .settled: [unsettle(family)]
+        case .snoozed: [wake(family), settle(family, next: next)]
+        case nil: (isSettling ? [snooze(family)] : []) + [settle(family, next: next)]
         }
     }
 

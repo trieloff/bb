@@ -1,18 +1,16 @@
 import SwiftUI
 
-/// The thread's name, with the one it belongs to or its project. They open its menu.
+/// The thread's name, with the one it belongs to or its project. They open its header.
 struct ThreadTitle: View {
     @Environment(AppModel.self) private var model
-    @Environment(AppPlaces.self) private var places
     let shell: WebShell
     let thread: ThreadReference
+    let look: SkyLook
 
     var body: some View {
         let title = model.board.title(of: thread) ?? shell.toolbar.header?.title ?? ""
         let origin = shell.origin(of: thread)
-        ThreadMenuButton(
-            shell: shell, first: origin.map { [shell.way(to: $0, from: thread, in: places)] } ?? []
-        ) {
+        Button { look.isOpen = true } label: {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.headline)
@@ -36,9 +34,15 @@ struct ThreadTitle: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 12).onChanged {
+                if $0.translation.height > 24 { look.isOpen = true }
+            }
+        )
         .accessibilityLabel(title)
         .accessibilityValue(origin.map { "\($0.role), \($0.title)" } ?? project ?? "")
-        .accessibilityHint("Shows what can be done with the thread")
+        .accessibilityHint("Shows its pictures and what can be done with it")
+        .accessibilityIdentifier("thread-title")
     }
 
     private struct Below: ViewModifier {
@@ -56,19 +60,21 @@ extension WebShell {
     }
 
     /// Goes to the thread this one belongs to.
+    func follow(_ origin: ThreadOrigin, from thread: ThreadReference, in places: AppPlaces) {
+        if let id = origin.threadID, let other = model.board.thread(id) {
+            places.follow(
+                ThreadReference(
+                    profileID: thread.profileID, threadID: id, projectID: other.projectID))
+        } else if let chip = notices.parent {
+            // One that's put away is only known to the page.
+            notices.press(chip)
+        }
+    }
+
     func way(to origin: ThreadOrigin, from thread: ThreadReference, in places: AppPlaces) -> UIAction {
         UIAction(
             title: origin.title, subtitle: origin.role, image: UIImage(systemName: ThreadOrigin.symbol)
-        ) { [self] _ in
-            if let id = origin.threadID, let other = model.board.thread(id) {
-                places.follow(
-                    ThreadReference(
-                        profileID: thread.profileID, threadID: id, projectID: other.projectID))
-            } else if let chip = notices.parent {
-                // One that's put away is only known to the page.
-                notices.press(chip)
-            }
-        }
+        ) { [self] _ in follow(origin, from: thread, in: places) }
     }
 }
 

@@ -11,12 +11,12 @@ struct PinFace: Hashable {
     }
 
     let name: String
-    let hue: CoverHue
+    let hue: Int
     let pace: Pace
     var sign: Sign?
     var isWorking = false
 
-    init(name: String, hue: CoverHue, pace: Pace, sign: Sign?, isWorking: Bool) {
+    init(name: String, hue: Int, pace: Pace, sign: Sign?, isWorking: Bool) {
         self.name = name
         self.hue = hue
         // How long it has stood still isn't on the card, and needn't draw it again.
@@ -70,7 +70,7 @@ struct PinCard: View {
         ZStack {
             #if !os(visionOS)
                 // Below both while one drawing fades into the next.
-                Rectangle().fill(CardGround(face.hue).above)
+                Rectangle().fill(CardGround(hue: face.hue).above)
             #endif
             PinDrawing(face: face).id(face).transition(.opacity)
         }
@@ -107,7 +107,7 @@ private struct PinDrawing: View {
     private var isPlain: Bool { contrast == .increased }
 
     var body: some View {
-        let ground = CardGround(face.hue, isDarker: isPlain || reducesTransparency)
+        let ground = CardGround(hue: face.hue, isDarker: isPlain || reducesTransparency)
         ZStack {
             Canvas { context, size in
                 let course = Course(face.pace, in: size, endsAtWork: true)

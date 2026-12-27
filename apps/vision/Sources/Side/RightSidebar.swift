@@ -42,13 +42,16 @@ private struct SideStack: View {
 
     var body: some View {
         NavigationStack(path: $room.stops) {
-            ScrollViewReader { scroll in
+            ScrollViewReader { place in
                 ScrollView {
-                    ThreadDetails(
-                        shell: shell, room: room, onLeave: onLeave,
-                        onChoose: { part in withAnimation { scroll.scrollTo(part, anchor: .top) } }
-                    )
-                    .padding(16)
+                    ThreadDetails(shell: shell, room: room, onLeave: onLeave).padding(16)
+                }
+                .task(id: room.seeksPages) {
+                    guard room.seeksPages else { return }
+                    // The facts above them come in first.
+                    try? await Task.sleep(for: .milliseconds(500))
+                    withAnimation { place.scrollTo(ThreadDetails.pages, anchor: .top) }
+                    room.seeksPages = false
                 }
             }
             .modifier(SideBar(room: room, title: Self.title))

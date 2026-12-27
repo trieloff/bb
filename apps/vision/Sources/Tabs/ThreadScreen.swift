@@ -10,18 +10,32 @@ struct ThreadScreen: View {
     let thread: ThreadReference
     /// Whether it's the one in view, which has the page.
     let isOnShow: Bool
+    /// Nil for a thread that isn't known yet.
+    let cover: Cover?
+    let look: SkyLook
 
     /// How much of the end the box takes, with what's below it.
     @State private var boxRoom = 0.0
+    /// Whether the page has something over the bar, and not just while it loads.
+    @State private var isBelowPage = false
 
     var body: some View {
         let conversation = shell.conversation.of(thread)
         ZStack {
             if isOnShow { page(isAlone: conversation == nil).zIndex(needsPage ? 1 : -1) }
-            front(conversation)
+            front(conversation).accessibilityHidden(look.isOpen)
+            if let cover {
+                // A dialog of the page's lies over this as well.
+                ThreadSky(shell: shell, thread: thread, cover: cover, look: look)
+                    .zIndex(look.isOpen ? 3 : isBelowPage ? 0.5 : 1.5)
+            }
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
-        .background { Ground() }
+        .background { ThreadGround() }
+        .task(id: shell.coversBar) {
+            if shell.coversBar { try? await Task.sleep(for: .seconds(0.6)) }
+            if !Task.isCancelled { isBelowPage = shell.coversBar }
+        }
         // Another thread may take the place of this one, which stays on show.
         .onChange(of: isOnShow ? thread : nil, initial: true) { _, thread in
             if let thread { shell.conversation.show(thread) }
@@ -44,6 +58,7 @@ struct ThreadScreen: View {
         let shows = needsPage || isAlone && shell.phase == .ready
         let view = ShellWebView(shell: shell)
             .padding(.bottom, isAlone && !needsPage ? boxRoom : 0)
+            .padding(.top, isAlone ? SkyBand.strip : 0)
             .padding(.horizontal, isAlone ? floatingRoom?.side ?? 0 : 0)
             .opacity(shows ? 1 : 0)
             .accessibilityHidden(!shows)
@@ -94,7 +109,7 @@ struct ThreadScreen: View {
         if conversation == nil {
             ShellStatus(shell: shell)
         } else if conversation?.phase == .loading, shell.phase.isStuck {
-            ShellStatus(shell: shell).background { Ground() }
+            ShellStatus(shell: shell).background { ThreadGround() }
         }
     }
 }

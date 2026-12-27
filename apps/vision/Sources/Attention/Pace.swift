@@ -29,6 +29,9 @@ struct Pace: Hashable, Sendable, Identifiable {
         return last.isEmpty ? nil : last[last.count / 2]
     }
 
+    /// Whether anything was closed at all.
+    var isKnown: Bool { hours.contains { $0 != nil } }
+
     /// Two days make a line.
     var hasLine: Bool { hours.count { $0 != nil } > 1 }
 

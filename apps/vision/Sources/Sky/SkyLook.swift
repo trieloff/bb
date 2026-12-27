@@ -1,0 +1,60 @@
+import Observation
+import SwiftUI
+
+/// How a thread on show looks, and whether its header is open. What it looks like is
+/// settled when it's opened: news of it only shows the next time, or if the person
+/// chose it.
+@MainActor
+@Observable
+final class SkyLook {
+    var isOpen = false
+    /// How often the person chose.
+    private var choices = 0
+    @ObservationIgnored private var held: Cover?
+
+    func cover(of thread: ThreadReference, on board: ThreadBoard) -> Cover? {
+        _ = choices
+        if let held, held.threadId == thread.threadID { return held }
+        held = board.cover(of: thread)
+        return held
+    }
+
+    func take(_ cover: Cover?) {
+        guard let cover, cover.threadId == held?.threadId else { return }
+        held = cover
+        choices += 1
+    }
+}
+
+extension ThreadBoard {
+    /// Nil for a thread that isn't known here.
+    func cover(of reference: ThreadReference) -> Cover? {
+        guard reference.profileID == session?.profile.id else { return nil }
+        return covers.covers[reference.threadID] ?? thread(reference.threadID).map(cover)
+    }
+
+    func cover(of thread: ThreadSummary) -> Cover {
+        if let cover = covers.covers[thread.id] { return cover }
+        let isPersonal = thread.projectID == ThreadReference.personalProjectID
+            || projects.contains { $0.id == thread.projectID && $0.isPersonal }
+        let isNamed = !isPersonal && !thread.projectName.isEmpty
+        return Cover(
+            threadID: thread.id, name: isNamed ? thread.projectName : thread.title,
+            isAlone: !isNamed || decisions?.coordinators[thread.id] != nil)
+    }
+
+    /// A thread with those that belong to it, as the lists have them.
+    func family(of threadID: String) -> ThreadFamily? {
+        guard let thread = thread(threadID) else { return nil }
+        let known = decisions ?? Decisions()
+        let threads = threads.contains { $0.id == threadID } ? threads : threads + [thread]
+        let families = ThreadFamily.families(
+            of: threads, coordinators: Set(known.coordinators.keys),
+            on: {
+                known.coordinators[$0.id] != nil
+                    ? .coordinators : ThreadShelves.shelf(of: $0, known, at: time)
+            },
+            since: \.attentionAt)
+        return families.lazy.compactMap { $0.family(of: threadID) }.first
+    }
+}

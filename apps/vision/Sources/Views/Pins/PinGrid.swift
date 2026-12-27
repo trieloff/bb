@@ -306,7 +306,7 @@ private struct PinButtonCard: View {
         } label: {
             PinCard(
                 face: PinFace(
-                    name: thread.title.withoutCoordinator, hue: CoverHue(of: thread), pace: pace,
+                    name: thread.title.withoutCoordinator, hue: board.cover(of: thread).hue, pace: pace,
                     sign: sign, isWorking: family.isWorking),
                 isSelected: isSelected)
         }

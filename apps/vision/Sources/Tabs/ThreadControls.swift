@@ -7,6 +7,8 @@ struct ThreadControls: ToolbarContent {
     @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
     let tab: AppTab
+    /// Of the bar's signs, where the bar doesn't see to it.
+    var tint: Color?
 
     var body: some ToolbarContent {
         #if os(iOS)
@@ -19,8 +21,10 @@ struct ThreadControls: ToolbarContent {
                         && Said(model.board) != nil)
             }
             #if !targetEnvironment(macCatalyst)
-                ToolbarItem(placement: .topBarTrailing) { DetailsButton(shell: shell, tab: tab) }
-                    .runningDownSide()
+                ToolbarItem(placement: .topBarTrailing) {
+                    DetailsButton(shell: shell, tab: tab).tint(tint)
+                }
+                .runningDownSide()
             #endif
         #else
             ToolbarItem(placement: .bottomOrnament) { DetailsButton(shell: shell, tab: tab) }

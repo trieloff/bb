@@ -184,6 +184,8 @@ extension WebShell {
         let own = [box.state?.left].compactMap(\.self) + (box.state?.layers ?? [])
         return conversation.covers + own.map { $0.scaled(by: scale) }
     }
+    /// Whether something of it is where the bar and the picture behind it are.
+    var coversBar: Bool { covers.contains { $0.minY < 100 } }
 }
 
 /// Where the message is written: one row, whether someone writes or not. It only

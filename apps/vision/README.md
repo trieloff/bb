@@ -193,8 +193,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   The rest are signs before the arrow, with how many there are if there's room:
   background jobs, sub-agents, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
-- **The title** says which thread this one belongs to, or else its project. The
-  first item of its menu goes to that thread.
+- **The title** says which thread this one belongs to, or else its project. Behind it
+  is the thread's picture, or without one, hills that are high where it worked much.
+  The thread has its colour from there. Touch the title or pull it down for the rest:
+  all its pictures, how it stands, the thread it belongs to, a button for what's next,
+  such as Merge or its changes, one that settles it, and its menu. The text below
+  doesn't move. Its look comes from the Decisions plugin and stays the same while you
+  read; "Cover…" in the menu, or holding a picture, changes it.
 - **Queued messages** are in the order they go, each with what it waits for. Touch
   the dots to send one now, edit it, send it later or first, together with those
   above it, or delete it. Swiping sends or deletes, and dragging changes the order.
@@ -204,11 +209,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **The running step** is at the end of the conversation: how far the agent's to-do
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
-- **Details**: how long a coordinator's things take to close, open decisions, pull
-  requests in words, the threads a thread started, its changes, the pages and
-  pictures in it, its machine, model, memory and notifications. The numbers of its
-  row in Active stand at the top, large, and most lead to their part. Merging asks
-  first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
+- **Details**: open decisions, pull requests in words, the threads a thread started,
+  its changes, the pages and pictures in it, its machine, model, memory and
+  notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other
   windows. The app shows changes and files itself: diffs and code in colours, with
@@ -233,7 +236,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   that a thread is archived, is in the app's, with its buttons. The app says there
   when the server can't be reached.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
-  the title, which opens the thread's menu, and the rest is in its details. A
+  the title, which opens the thread's header, and the rest is in its details. A
   header with more in it than a bar can show, as in a diff, stays the page's.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
   gear has what's in them: Plugins, the pages of plugins in your order, and
@@ -264,15 +267,15 @@ With the [Decisions](#plugins) plugin on the server:
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, along with those that a coordinator of several looks after.
-- **Pinned coordinators** are cards above the others, two a row, each in a colour of
-  its own. A card's line is its last 14 days: the higher, the longer things took, amber
+- **Pinned coordinators** are cards above the others, two a row, each in the
+  colour its thread has. A card's line is its last 14 days: the higher, the longer things took, amber
   from eight hours on and lighter red from a day on, with dots for days on which nothing
   was closed. The name rides on it. On the right are an amber sign for what it asks, a
   red one if it stands still, a white dot for news, and a green one at the line's end
   while it works. Hold a row to pin it, and once there are cards, drag it up to them.
   Dragging changes their order, as does a card's menu, and it's the same in bb.
   `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and
-  `CoverHue` which colour a card has.
+  `CardGround` makes the two depths of a card from the thread's hue.
 - **A project's first coordinator** starts from the page for a new thread: switch on
   Coordinator and send. It begins with a brief from the plugin's settings, which you
   can read and change there, and what you write is added to it. The plugin names the
@@ -358,7 +361,7 @@ Settings → Mobile, or `bb connect machine-code`.
   size of the window moves it. Lying down there's room for both beside the thread.
   Upright there's one at a time, over the thread, until you choose something or tap
   beside it.
-- The thread's menu, under its title, has Reload too.
+- The thread's menu, in its header, has Reload too.
 - On iPad, a thread opens in a window of its own from its menu in a list. The
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.
@@ -369,7 +372,7 @@ Settings → Mobile, or `bb connect machine-code`.
   the list and the page show side by side, and the toolbar stays beside the
   camera, whichever way it's held.
 - With the toolbar there, a thread has no bar at the top. Its title, which opens
-  its menu, floats over the messages instead (`SideTitle` in
+  its header, floats over the messages instead (`SideTitle` in
   `Sources/Tabs/ThreadPane.swift`).
 - A thread's details open over it, and it keeps its place. As a column they would
   take the toolbar beside the camera from the thread.
@@ -820,6 +823,28 @@ for a plugin's request, which only the page can show.
 The work under way comes with the messages, in words from `src/work.ts`, and
 the signs in the message box show it. `box.js` hides the page's cards
 for it with the page's box.
+
+## The header
+
+`Sources/Sky` has what a thread looks like.
+
+- A `Cover` is what the Decisions plugin keeps of a thread: a hue, up to six pictures and
+  when it was asked things. `ThreadCovers` reads them all every 15 minutes, and one when
+  its thread opens or has answered. They and their pictures stay in the caches folder, so
+  a thread is drawn with the last ones at once. Without the plugin there's the hue of the
+  name, which is worked out the same way in both.
+- `SkyLook` keeps the look a thread opened with. News of it shows the next time.
+- `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
+  `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
+  the ground stays neutral.
+- `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
+  `SkyArt` draws the band's picture once, off the main thread.
+- A coordinator's last 14 days (`CourseLine`) are the lower edge of its band, and the end
+  of its open header. `RoomForSky` keeps the first message clear of them.
+- Between an iPad's floating sidebars, the open header is a card.
+- Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
+  button (`SkyBand.strip`).
+- `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box
 

@@ -22,28 +22,6 @@
         }
     }
 
-    /// See `windowTheme`.
-    struct WindowTheme: UIViewRepresentable {
-        let theme: ColorScheme?
-
-        func makeUIView(context: Context) -> Dresser { Dresser() }
-
-        func updateUIView(_ dresser: Dresser, context: Context) {
-            dresser.style = theme.map(UIUserInterfaceStyle.init) ?? .unspecified
-        }
-
-        final class Dresser: UIView {
-            var style = UIUserInterfaceStyle.unspecified { didSet { if style != oldValue { dress() } } }
-
-            override func didMoveToWindow() {
-                super.didMoveToWindow()
-                dress()
-            }
-
-            private func dress() { window?.overrideUserInterfaceStyle = style }
-        }
-    }
-
     /// The second line of the window's title, as long as this is there. SwiftUI leaves its
     /// own out on the Mac.
     struct WindowSubtitle: UIViewRepresentable {

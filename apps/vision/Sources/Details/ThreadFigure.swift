@@ -1,10 +1,6 @@
 import SwiftUI
 
-/// What the details have, in the order they have it.
-enum DetailsPart: Hashable, Sendable { case decisions, pulls, threads, changes, memory }
-
-/// A number that tells how a thread stands: the same in its row and, large, above its
-/// details.
+/// A number that tells how a thread stands, for its row and its header.
 struct ThreadFigure: Identifiable, Equatable {
     /// The first matter most where there isn't room for all.
     enum Kind: String { case decisions, pulls, threads, queue, jobs, due, changes, memory }
@@ -22,20 +18,7 @@ struct ThreadFigure: Identifiable, Equatable {
     let caption: String
     let spoken: String
 
-    /// Not the part, for which the details would lead to the figure itself.
     var id: String { kind.rawValue }
-
-    /// Where the details say more.
-    var part: DetailsPart? {
-        switch kind {
-        case .decisions: .decisions
-        case .pulls: .pulls
-        case .threads: .threads
-        case .changes: .changes
-        case .memory: .memory
-        case .queue, .jobs, .due: nil
-        }
-    }
 }
 
 extension ThreadBoard {

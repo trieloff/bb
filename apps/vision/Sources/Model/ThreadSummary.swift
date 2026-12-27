@@ -70,6 +70,8 @@ struct ProjectSummary: Identifiable, Hashable, Sendable {
     var isPersonal = false
     /// "owner/name", where it has a repository somewhere.
     var repository: String?
+    /// That repository's page.
+    var page: URL?
     /// Where it is on its machine.
     var folder: String?
     var createdAt = Date.distantPast
@@ -113,6 +115,14 @@ struct SidebarBootstrap: Decodable, Sendable {
             guard parts.count > 2 else { return nil }
             let name = parts[parts.count - 1]
             return "\(parts[parts.count - 2])/\(name.hasSuffix(".git") ? name.dropLast(4) : name)"
+        }
+
+        var page: URL? {
+            let parts = (gitRemoteUrl ?? "").split { "/:".contains($0) }
+            guard parts.count > 2, let repository,
+                let host = parts[parts.count - 3].split(separator: "@").last, host.contains(".")
+            else { return nil }
+            return URL(string: "https://\(host)/\(repository)")
         }
 
         var folder: String? {
@@ -216,7 +226,7 @@ struct SidebarBootstrap: Decodable, Sendable {
         ([personalProject] + projects).map { project in
             ProjectSummary(
                 id: project.id, name: project.name, isPersonal: project.id == personalProject.id,
-                repository: project.repository, folder: project.folder,
+                repository: project.repository, page: project.page, folder: project.folder,
                 createdAt: Date(milliseconds: project.createdAt ?? 0),
                 threads: project.threads.map { $0.summary(projectName: project.name, at: time) })
         }

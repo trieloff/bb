@@ -35,6 +35,8 @@ final class ThreadBoard {
     let designs = DesignDesk()
     /// What rows say besides.
     let news = ThreadNews()
+    /// What threads are known by.
+    let covers = ThreadCovers()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -111,6 +113,7 @@ final class ThreadBoard {
             desk.attach(nil)
         }
         news.attach(session)
+        covers.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -236,6 +239,7 @@ final class ThreadBoard {
             let lists = ThreadLists(
                 threads: self.threads, decisions: decisions, attention: nil, at: time)
             Task { await news.prepare(lists) }
+            Task { await covers.readAll() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }
@@ -366,6 +370,15 @@ final class ThreadBoard {
             .map { (id: $0.id, hours: $0.resolutionHours) }
         return (desk.attention ?? Attention()).paces(
             lines, working: Attention.working(threads, among: Set(decisions.coordinators.keys)))
+    }
+
+    /// Its 14 days; nil if it's no coordinator.
+    func pace(of threadID: String) -> Pace? {
+        guard let coordinator = decisions?.coordinators[threadID] else { return nil }
+        return (desk.attention ?? Attention()).paces(
+            [(id: threadID, hours: coordinator.resolutionHours)],
+            working: Attention.working(threads, among: [threadID])
+        ).first
     }
 
     private static func inbox(_ session: ServerSession) async -> Result<DecisionInbox, any Error> {

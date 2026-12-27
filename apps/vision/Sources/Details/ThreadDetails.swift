@@ -9,13 +9,11 @@ struct ThreadDetails: View {
     let room: SideRoom
     /// Something in it led elsewhere, and what covers the thread may go.
     var onLeave: () -> Void = {}
-    /// Goes to one of its parts.
-    var onChoose: (DetailsPart) -> Void = { _ in }
     @State private var facts = ThreadFacts()
     @State private var showsAllWaiting = false
     @State private var showsAllThreads = false
-    @State private var showsAllPages = false
-    @State private var explainsLine = false
+    /// What `SideRoom.seeksPages` goes to.
+    static let pages = "pages"
 
     private static let most = 4
 
@@ -29,9 +27,7 @@ struct ThreadDetails: View {
     var body: some View {
         let thread = thread
         VStack(alignment: .leading, spacing: 20) {
-            DetailsSummary(figures: figures, onChoose: onChoose).padding(.vertical, -4)
             if let thread {
-                line(of: thread)
                 waiting
                 pulls(of: thread)
                 family(of: thread)
@@ -64,65 +60,7 @@ struct ThreadDetails: View {
 
     private var environmentIDs: [String] { thread?.environmentIDs ?? [] }
 
-    private var figures: [ThreadFigure] {
-        let conversation = shell.conversation.current
-        guard let thread else {
-            return [facts.changes.flatMap { .changes($0) }, conversation?.context.map { .memory($0) }]
-                .compactMap(\.self)
-        }
-        return board.figures(
-            of: thread, queue: conversation?.pending.queue?.count, changes: facts.changes,
-            memory: conversation?.context)
-    }
-
-    // MARK: - Its place among the others
-
-    @ViewBuilder
-    private func line(of thread: ThreadSummary) -> some View {
-        if let pace = board.paces.first(where: { $0.id == thread.id }) {
-            if pace.hasLine { card(pace) }
-        } else if let origin = board.origin(of: thread.id), let id = origin.threadID {
-            let pace = board.paces.first { $0.id == id }
-            DetailsGroup {
-                DetailsRow(
-                    symbol: pace == nil
-                        ? ThreadOrigin.symbol : "point.3.filled.connected.trianglepath.dotted",
-                    title: origin.title, detail: origin.role, action: { go(to: id) }
-                ) {
-                    if let pace, pace.hasLine {
-                        PaceLine(pace: pace, width: 1.8, mark: 0, saysTime: false)
-                            .frame(width: 70, height: 24)
-                    } else {
-                        DetailsChevron()
-                    }
-                }
-            }
-        }
-    }
-
-    private func card(_ pace: Pace) -> some View {
-        Button { withAnimation { explainsLine.toggle() } } label: {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text(pace.caption ?? "Nothing closed").bold()
-                    Spacer(minLength: 8)
-                    Text("14 days").foregroundStyle(Shade.softWords)
-                }
-                PaceLine(pace: pace, width: 2.2, margin: 10).frame(height: 46)
-                    .accessibilityHidden(true)
-                if explainsLine {
-                    Text(Pace.explanation).font(.footnote).foregroundStyle(Shade.softWords)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .padding(14)
-            .background(Shade.paper, in: .rect(cornerRadius: DetailsShape.radius, style: .continuous))
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .lightsUp(in: .rect(cornerRadius: DetailsShape.radius))
-        .accessibilityHint(Pace.explanation)
-    }
+    // MARK: - What belongs to it
 
     @ViewBuilder
     private var waiting: some View {
@@ -143,7 +81,6 @@ struct ThreadDetails: View {
                     DetailsMore(count: entries.count - Self.most, isOpen: $showsAllWaiting)
                 }
             }
-            .id(DetailsPart.decisions)
         }
     }
 
@@ -162,7 +99,6 @@ struct ThreadDetails: View {
                             : "Fix the failing checks of pull request #\(pull.number).")
                 }, threadID: thread.id
             )
-            .id(DetailsPart.pulls)
         }
     }
 
@@ -186,7 +122,6 @@ struct ThreadDetails: View {
                     DetailsMore(count: threads.count - Self.most, isOpen: $showsAllThreads)
                 }
             }
-            .id(DetailsPart.threads)
         }
     }
 
@@ -229,16 +164,17 @@ struct ThreadDetails: View {
                 if !pages.isEmpty {
                     DetailsRow(
                         symbol: "photo.on.rectangle.angled", title: "Pages and pictures",
-                        action: { withAnimation { showsAllPages.toggle() } }
+                        action: { withAnimation { room.showsPages.toggle() } }
                     ) {
                         HStack(spacing: 8) {
                             Text(pages.count, format: .number).monospacedDigit()
                                 .foregroundStyle(Shade.softWords)
-                            DetailsChevron().rotationEffect(.degrees(showsAllPages ? 90 : 0))
+                            DetailsChevron().rotationEffect(.degrees(room.showsPages ? 90 : 0))
                         }
                     }
-                    .accessibilityValue(showsAllPages ? "Expanded" : "Collapsed")
-                    if showsAllPages {
+                    .accessibilityValue(room.showsPages ? "Expanded" : "Collapsed")
+                    .id(Self.pages)
+                    if room.showsPages {
                         ForEach(pages) { page in
                             DetailsRow(symbol: page.symbol, title: page.title) {
                                 onLeave()
@@ -248,7 +184,6 @@ struct ThreadDetails: View {
                     }
                 }
             }
-            .id(DetailsPart.changes)
         }
     }
 
@@ -294,7 +229,7 @@ struct ThreadDetails: View {
                 if let modelName {
                     DetailsRow(symbol: "brain", title: modelName, action: nil) { EmptyView() }
                 }
-                if let context { memory(context).id(DetailsPart.memory) }
+                if let context { memory(context) }
                 if let loudness = facts.loudness {
                     DetailsRow(
                         symbol: loudness == .muted ? "bell.slash" : "bell", title: "Notifications",
