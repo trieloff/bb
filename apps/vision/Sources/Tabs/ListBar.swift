@@ -23,7 +23,7 @@ struct ListBar: ViewModifier {
                 #if os(visionOS)
                     // The ornament has the rest.
                     if tab == .projects {
-                        ToolbarItem(placement: .topBarTrailing) { NewButton(tab: tab) }
+                        ToolbarItem(placement: .topBarTrailing) { NewButton(shell: shell, tab: tab) }
                     }
                 #endif
             }
@@ -58,7 +58,7 @@ struct ListControls: ViewModifier {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
                     shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort)
-                ToolbarItem(placement: .topBarTrailing) { NewButton(tab: tab) }
+                ToolbarItem(placement: .topBarTrailing) { NewButton(shell: shell, tab: tab) }
                     .runningDownSide()
             #endif
         }
@@ -70,26 +70,37 @@ struct ListControls: ViewModifier {
     }
 }
 
-/// Adds to what the tab lists: a project, or else a thread.
+/// Adds to what the tab lists as long as the list is there: a project, or else a
+/// thread.
 struct NewButton: View {
     @Environment(AppPlaces.self) private var places
+    let shell: WebShell
     let tab: AppTab
 
     var body: some View {
-        if tab == .projects {
+        if tab == .projects, places.isStacked || places.showsList {
             Button("New project", systemImage: "plus") { places.isAddingProject = true }
         } else {
-            NewThreadButton()
+            NewThreadButton(shell: shell)
         }
     }
 }
 
 struct NewThreadButton: View {
     @Environment(AppPlaces.self) private var places
+    let shell: WebShell
 
     var body: some View {
-        Button("New thread", systemImage: "square.and.pencil") { places.page = "/" }
-            .keyboardShortcut("n", modifiers: .command)
+        Button("New thread", systemImage: "square.and.pencil") {
+            if let project { places.begin(in: project, with: shell) } else { places.page = "/" }
+        }
+        .keyboardShortcut("n", modifiers: .command)
+    }
+
+    /// Where a thread has the window to itself, the next one is for its project.
+    private var project: String? {
+        guard !places.isStacked, !places.showsList, let thread = places.thread else { return nil }
+        return thread.projectID ?? shell.model.board.thread(thread.threadID)?.projectID
     }
 }
 

@@ -71,6 +71,33 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""coordinator":"thr_demo00000003""#), heard)
     }
 
+    #if os(iOS)
+        /// Without the list it's for the project of what's in view, on an iPad as on an
+        /// open iPhone Duo.
+        func testAddsAThreadOnceTheProjectsAreHidden() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the thread.")
+            layDown()
+            for fold in [5000.0, 0] {
+                try begin(fold: fold)
+                listed("Make the cart remember coupons").tap()
+                expect(messageBox, "The thread doesn't open")
+                choose(tab: "Projects")
+                let adds = app.buttons["New project"].firstMatch
+                expect(adds, "There's no way to add a project")
+                app.buttons["Hide Sidebar"].firstMatch.tap()
+                let begins = app.buttons["New thread"].firstMatch
+                expect(begins, "There's no way to begin a thread", within: 5)
+                XCTAssertTrue(adds.goes(), "It still adds a project")
+                begins.rest()
+                begins.tap()
+                expect(choice("storefront"), "The projects don't show up")
+                XCTAssertTrue(
+                    until { choice("storefront").isSelected }, "Another project is chosen")
+            }
+        }
+    #endif
+
     func testAddsAProject() throws {
         try begin(at: "Projects")
         expect(threads.cells.firstMatch, "The projects don't show up")

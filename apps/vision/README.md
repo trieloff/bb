@@ -88,7 +88,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   threads are open, the one used last first. Tap it for a new thread there, or hold
   it to see its threads. The plus button adds a project: a repository your agents
   have used, or any folder on one of bb's machines, also a new one. The name of a
-  folder leads to those around it.
+  folder leads to those around it. While the list is hidden, a button for a new
+  thread has its place, with the project of the thread in view.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
   Elsewhere, threads that belong together are one row with a count, which folds out.

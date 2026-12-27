@@ -186,7 +186,7 @@
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { ListToggle() }
                     if !places.showsList {
-                        ToolbarItem(placement: .topBarLeading) { NewThreadButton() }
+                        ToolbarItem(placement: .topBarLeading) { NewThreadButton(shell: shell) }
                     }
                     if tab == .inbox, let origin = places.origin {
                         ToolbarSpacer(.fixed, placement: .topBarLeading)

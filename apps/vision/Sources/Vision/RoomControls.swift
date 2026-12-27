@@ -7,7 +7,7 @@ struct RoomControls: ToolbarContent {
     var body: some ToolbarContent {
         PluginToolbarItems(shell: shell, placement: .bottomOrnament)
         ToolbarItemGroup(placement: .bottomOrnament) {
-            NewThreadButton()
+            NewThreadButton(shell: shell)
             OwnWindowButton()
             OverviewToggle()
             SettingsMenu(shell: shell)
