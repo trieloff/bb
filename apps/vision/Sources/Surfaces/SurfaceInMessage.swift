@@ -96,10 +96,26 @@ struct SurfaceHeights {
     }
 }
 
-/// One that's written in a message. It's only made once the person comes near.
+/// One that's written in a message. Other texts, as those on cards, have no thread around
+/// them that it could be from.
 struct SurfaceInMessage: View {
-    @Environment(Conversation.self) private var conversation
+    @Environment(Conversation.self) private var conversation: Conversation?
+    let source: String
+    let index: Int
+
+    var body: some View {
+        if let conversation {
+            SurfaceInThread(conversation: conversation, source: source, index: index)
+        } else {
+            SurfaceNote(words: "This surface can’t be shown.")
+        }
+    }
+}
+
+/// It's only made once the person comes near.
+private struct SurfaceInThread: View {
     @Environment(\.surfaceMessage) private var message
+    let conversation: Conversation
     let source: String
     let index: Int
     @State private var reading = SurfaceReading()
