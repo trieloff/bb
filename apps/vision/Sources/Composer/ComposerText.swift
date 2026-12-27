@@ -27,6 +27,10 @@ struct ComposerText: UIViewRepresentable {
 
     func updateUIView(_ view: ComposerTextView, context: Context) {
         view.placeholder = placeholder
+        view.take(
+            UIColor(Shade.inWords.resolve(in: context.environment)),
+            caret: context.environment.accents == nil ? nil : UIColor(Shade.link.resolve(in: context.environment)),
+            fades: context.transaction.animation != nil)
         context.coordinator.show(shown, in: view)
         context.coordinator.follow(focusRequest, in: view)
         context.coordinator.follow(insertion, in: view)
@@ -126,6 +130,8 @@ final class ComposerTextView: UITextView {
     var composer: Composer?
     var placeholder = "" { didSet { if placeholder != oldValue { updatePlaceholder() } } }
     private let hint = UILabel()
+    /// What a mention is written in, as a link is in a message.
+    private var linkColour = UIColor.tintColor
 
     var lineHeight: Double { (font ?? .preferredFont(forTextStyle: .body)).lineHeight }
     var verticalInsets: Double { textContainerInset.top + textContainerInset.bottom }
@@ -223,8 +229,18 @@ final class ComposerTextView: UITextView {
         let all = NSRange(location: 0, length: textStorage.length)
         textStorage.enumerateAttribute(.attachment, in: all) { value, range, _ in
             guard let mention = value as? MentionAttachment else { return }
-            mention.draw(with: traitCollection)
+            mention.dress(in: linkColour, traitCollection)
             textStorage.edited(.editedAttributes, range: range, changeInLength: 0)
+        }
+    }
+
+    /// The colours of the thread it writes to. `caret` is nil for the app's own.
+    func take(_ link: UIColor, caret: UIColor?, fades: Bool) {
+        guard link != linkColour else { return }
+        linkColour = link
+        fade(fades) {
+            self.tintColor = caret
+            self.redrawMentions()
         }
     }
 
@@ -356,11 +372,14 @@ final class ComposerTextView: UITextView {
     private var isAtStart: Bool { selectedRange == NSRange(location: 0, length: 0) }
 }
 
-/// Something in the text that isn't text, such as the mention of a file.
+/// Something in the text that isn't text, such as the mention of a file. It's one thing to
+/// delete, select and go over, and looks like a link among the words around it.
 final class MentionAttachment: NSTextAttachment {
     /// What stands for it in the message, and what it is as bb's JSON.
     let text, resource: String
     let label: String
+    private var words = NSAttributedString()
+    private var font = UIFont.preferredFont(forTextStyle: .body)
 
     @MainActor
     init(text: String, resource: String, label: String) {
@@ -373,24 +392,65 @@ final class MentionAttachment: NSTextAttachment {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    func draw(with traits: UITraitCollection) {
-        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: traits)
-        let text = NSAttributedString(
-            string: label,
-            attributes: [.font: font, .foregroundColor: UIColor.label.resolvedColor(with: traits)])
-        let width = min(text.size().width, 240).rounded(.up)
-        let size = CGSize(width: width + 14, height: font.lineHeight.rounded(.up) + 2)
-        let format = UIGraphicsImageRendererFormat(for: traits)
-        image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
-            UIColor.secondarySystemFill.resolvedColor(with: traits).setFill()
-            UIBezierPath(
-                roundedRect: CGRect(origin: .zero, size: size), cornerRadius: size.height / 3
-            ).fill()
-            text.draw(
-                with: CGRect(x: 7, y: 1, width: width, height: font.lineHeight),
+    @MainActor
+    func dress(in colour: UIColor, _ traits: UITraitCollection) {
+        font = .preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let cut = NSMutableParagraphStyle()
+        cut.lineBreakMode = .byTruncatingTail
+        words = NSAttributedString(
+            string: label.replacing("\n", with: " "),
+            attributes: [
+                .font: font, .foregroundColor: colour.resolvedColor(with: traits),
+                .paragraphStyle: cut,
+            ])
+        // Without one, a sign for a missing file would stand there.
+        image = drawn(in: size)
+    }
+
+    private var size: CGSize {
+        CGSize(width: words.size().width.rounded(.up), height: font.ascender - font.descender)
+    }
+
+    private func drawn(in size: CGSize) -> UIImage {
+        UIGraphicsImageRenderer(size: size).image { _ in
+            words.draw(
+                with: CGRect(origin: .zero, size: CGSize(width: size.width, height: font.lineHeight + 1)),
                 options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
         }
-        bounds = CGRect(x: 0, y: font.descender - 1, width: size.width, height: size.height)
+    }
+
+    /// How wide it is with `left` free in its line, which has room for `line` in all. One that
+    /// doesn't fit goes to the next line, and only what no line has room for is cut short.
+    nonisolated static func width(_ width: Double, left: Double, line: Double) -> Double {
+        width <= line ? width : left >= line * 0.4 ? left : line
+    }
+
+    override func attachmentBounds(
+        for attributes: [NSAttributedString.Key: Any], location: any NSTextLocation,
+        textContainer: NSTextContainer?, proposedLineFragment: CGRect, position: CGPoint
+    ) -> CGRect {
+        let line = (textContainer?.size.width).map { min($0, proposedLineFragment.width) }
+            ?? proposedLineFragment.width
+        let width = Self.width(size.width, left: (line - position.x).rounded(.down) - 1, line: line)
+        // On the same line as the letters beside it.
+        return CGRect(x: 0, y: font.descender, width: max(1, width), height: size.height)
+    }
+
+    override func image(
+        for bounds: CGRect, attributes: [NSAttributedString.Key: Any], location: any NSTextLocation,
+        textContainer: NSTextContainer?
+    ) -> UIImage? {
+        bounds.width < size.width ? drawn(in: bounds.size) : image
+    }
+}
+
+extension UIView {
+    /// Changes how it looks, and lets the change show slowly if it's one to be seen.
+    func fade(_ isSlow: Bool, _ change: @escaping () -> Void) {
+        guard isSlow, window != nil else { return change() }
+        UIView.transition(
+            with: self, duration: 0.3, options: [.transitionCrossDissolve, .allowUserInteraction],
+            animations: change)
     }
 }
 
