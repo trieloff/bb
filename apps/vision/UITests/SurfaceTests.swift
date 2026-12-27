@@ -16,6 +16,14 @@ extension SmokeTests {
         ).firstMatch
     }
 
+    /// Clear of the message box, too, which lies over the thread. A tap would go to that.
+    private func bring(_ element: XCUIElement) {
+        reach(element, in: conversation, down: false)
+        let box = app.descendants(matching: .any)["box"].firstMatch
+        for _ in 0..<6 where element.frame.maxY > box.frame.minY - 8 { scroll(conversation) }
+        element.rest()
+    }
+
     private func openSurface(_ name: String) throws {
         try begin(in: .toggle, waitingWith: Pending(rows: [name]))
         expect(surface, "The surface doesn't show")
@@ -56,7 +64,7 @@ extension SmokeTests {
         change.tap()
         XCTAssertTrue(until { change.isSelected }, "It isn't chosen")
         let send = part("Send choices")
-        reach(send, in: conversation)
+        bring(send)
         send.tap()
         XCTAssertTrue(until { send.value as? String == "Sent" }, "It doesn't say that it was sent")
         try keepPicture("surface-form-sent")
@@ -93,6 +101,29 @@ extension SmokeTests {
         expect(inFile, "It doesn't open beside the thread", within: 10)
         inFile.rest()
         try keepPicture("surface-file")
+    }
+
+    /// The sentence above it isn't said to be where the surface is, and all of the answer
+    /// still has the message's menu.
+    func testKeepsASurfaceApartFromItsMessage() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["options"]))
+        expect(surface, "The surface doesn't show")
+        surface.rest()
+        let words = conversation.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'Both can do it.'")
+        ).firstMatch
+        XCTAssertLessThanOrEqual(words.frame.maxY, surface.frame.minY)
+        // Beside the button, where there is nothing else to touch.
+        let button = part("Take this").frame
+        let place = CGVector(dx: surface.frame.maxX - 30 - button.midX, dy: 0)
+        #if os(visionOS)
+            // There it counts from the middle.
+            let middle = part("Take this").coordinate(withNormalizedOffset: .zero)
+        #else
+            let middle = part("Take this").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        #endif
+        middle.withOffset(place).press(forDuration: 0.8)
+        expect(menuItem("Copy"), "The answer has no menu", within: 5)
     }
 
     func testShowsLicences() throws {
