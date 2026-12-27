@@ -22,6 +22,16 @@ struct TabFrame<Items: View, Front: View>: View {
     #endif
 
     var body: some View {
+        #if targetEnvironment(macCatalyst)
+            // `MacFrame` has the rest.
+            items(false)
+        #else
+            frame
+        #endif
+    }
+
+    @ViewBuilder
+    private var frame: some View {
         if places.isStacked {
             stack
         } else if places.hasFloatingSidebars {

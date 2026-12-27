@@ -568,12 +568,18 @@ the talk goes on whatever the app shows.
 
 ## On the Mac
 
-- It's the iPad's app, made with Mac Catalyst: the lists and the details float over the
-  window, and stand beside the thread from 1040 points on.
-- Windows have no title bar. Their buttons lie over the sidebar (`MacWindow.swift`), and
-  what's in it is made for a pointer (`Reach.swift`).
-- The menu bar has a new thread (⌘N), a new project (⇧⌘N), the tabs (⌘1 to ⌘4) and the
-  sidebars (`AppCommands.swift`).
+- It's made with Mac Catalyst, but its windows are laid out for the Mac (`MacFrame.swift`)
+  from the system's own parts: a split view with a sidebar, a toolbar with the window's
+  title, and an inspector. The floating sidebars are the iPad's.
+- The sidebar has the search field, the four places as rows, and below them the list of the
+  one chosen. A narrow window hides it. The inspector with the thread's details is always
+  there and can be drawn wider.
+- What's in a window is made for a pointer (`Reach.swift`).
+- In the message box, Return sends, and with Shift, Option, Control or Command it begins a
+  new line. The Mac writes line ends by itself, so both are key commands
+  (`ComposerText.swift`).
+- The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
+  servers and the sidebar (`AppCommands.swift`).
 - A sheet there doesn't get the objects a window gives its views. Hand it those it needs
   with `.environment`, or it crashes.
 - It has no widgets, and pairing takes the code instead of the camera.

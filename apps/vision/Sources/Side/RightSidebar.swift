@@ -51,7 +51,7 @@ private struct SideStack: View {
                     .padding(16)
                 }
             }
-            .modifier(SideBar(room: room, title: "Details"))
+            .modifier(SideBar(room: room, title: Self.title))
             .navigationDestination(for: SideRoom.Stop.self) { stop in
                 SideStopView(shell: shell, room: room, stop: stop)
             }
@@ -71,6 +71,13 @@ private struct SideStack: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("right-sidebar")
     }
+
+    #if targetEnvironment(macCatalyst)
+        /// An inspector goes without: it's always there, and says what it's about.
+        private static let title = ""
+    #else
+        private static let title = "Details"
+    #endif
 
     private var failure: String? { room.failure ?? room.tabs.failure }
 
@@ -153,11 +160,16 @@ private struct SideButton: View {
 
     var body: some View {
         // A sheet is made as high as the window by its upper edge.
-        if !room.stops.isEmpty, !places.isStacked {
-            MaximizeButton(room: room)
-        } else {
+        #if targetEnvironment(macCatalyst)
+            // The person draws the inspector as wide as they like.
             SideMenu(room: room)
-        }
+        #else
+            if !room.stops.isEmpty, !places.isStacked {
+                MaximizeButton(room: room)
+            } else {
+                SideMenu(room: room)
+            }
+        #endif
     }
 }
 
@@ -179,6 +191,12 @@ private struct MaximizeButton: View {
 
 /// What can be opened.
 private struct SideMenu: View {
+    #if targetEnvironment(macCatalyst)
+        /// The toolbar right above has the other one.
+        private static let symbol = "plus"
+    #else
+        private static let symbol = "ellipsis"
+    #endif
     let room: SideRoom
 
     var body: some View {
@@ -199,7 +217,7 @@ private struct SideMenu: View {
             if room.isOpening {
                 ProgressView()
             } else {
-                Label("Open", systemImage: "ellipsis")
+                Label("Open", systemImage: Self.symbol)
             }
         }
         .disabled(room.isOpening)

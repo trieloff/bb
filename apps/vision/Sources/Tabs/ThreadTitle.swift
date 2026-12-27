@@ -9,8 +9,10 @@ struct ThreadTitle: View {
 
     var body: some View {
         let title = model.board.title(of: thread) ?? shell.toolbar.header?.title ?? ""
-        let origin = origin
-        ThreadMenuButton(shell: shell, first: origin.map { [action($0)] } ?? []) {
+        let origin = shell.origin(of: thread)
+        ThreadMenuButton(
+            shell: shell, first: origin.map { [shell.way(to: $0, from: thread, in: places)] } ?? []
+        ) {
             HStack(spacing: 6) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.headline)
@@ -46,22 +48,25 @@ struct ThreadTitle: View {
     }
 
     private var project: String? { model.board.thread(thread.threadID)?.projectName }
+}
 
-    private var origin: ThreadOrigin? {
-        model.board.origin(of: thread.threadID) ?? shell.notices.parent.flatMap(ThreadOrigin.init)
+extension WebShell {
+    func origin(of thread: ThreadReference) -> ThreadOrigin? {
+        model.board.origin(of: thread.threadID) ?? notices.parent.flatMap(ThreadOrigin.init)
     }
 
-    private func action(_ origin: ThreadOrigin) -> UIAction {
+    /// Goes to the thread this one belongs to.
+    func way(to origin: ThreadOrigin, from thread: ThreadReference, in places: AppPlaces) -> UIAction {
         UIAction(
             title: origin.title, subtitle: origin.role, image: UIImage(systemName: ThreadOrigin.symbol)
-        ) { _ in
+        ) { [self] _ in
             if let id = origin.threadID, let other = model.board.thread(id) {
                 places.follow(
                     ThreadReference(
                         profileID: thread.profileID, threadID: id, projectID: other.projectID))
-            } else if let chip = shell.notices.parent {
+            } else if let chip = notices.parent {
                 // One that's put away is only known to the page.
-                shell.notices.press(chip)
+                notices.press(chip)
             }
         }
     }

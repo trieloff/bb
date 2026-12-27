@@ -21,16 +21,23 @@ struct SearchTab: View {
 
     var body: some View {
         TabFrame(shell: shell, tab: .search) { isDesk in
-            // On the flat half of an iPhone Duo a field would only take room.
-            if isDesk {
-                list
-            } else {
-                narrowed(list)
-            }
+            #if targetEnvironment(macCatalyst)
+                // Its sidebar always has the field.
+                list.safeAreaBar(edge: .top) { narrowing }
+            #else
+                // On the flat half of an iPhone Duo a field would only take room.
+                if isDesk {
+                    list
+                } else {
+                    narrowed(list)
+                }
+            #endif
         }
         .task(id: query) { await search() }
         .onChange(of: places.scope, initial: true) { _, scope in take(scope) }
-        .task(id: places.wantsSearchField) { await focus() }
+        #if !targetEnvironment(macCatalyst)
+            .task(id: places.wantsSearchField) { await focus() }
+        #endif
     }
 
     @ViewBuilder
@@ -48,15 +55,8 @@ struct SearchTab: View {
         }
         // Left to itself, the system shows no field in such a tab's list on Apple
         // Vision Pro, and on an iPhone Duo only once one pulls the list down.
-        .searchable(
-            text: $state.text, tokens: $state.tokens, placement: .navigationBarDrawer(displayMode: .always),
-            prompt: "Threads, PRs, files"
-        ) { Label($0.title, systemImage: $0.symbol) }
-        .searchSuggestions {
-            if state.text.isEmpty, state.tokens.isEmpty { RecentSearchItems(recents: recents) }
-        }
+        .modifier(SearchField(state: state, placement: .navigationBarDrawer(displayMode: .always)))
         .searchFocused($isFocused)
-        .onSubmit(of: .search) { recents.add(state.text) }
     }
 
     private var query: Searcher.Query {
@@ -137,6 +137,30 @@ struct SearchTab: View {
         state.text = ""
         state.tokens = [token]
         places.scope = .all
+    }
+}
+
+/// The field to search in, with what narrows it down.
+struct SearchField: ViewModifier {
+    @Bindable var state: SearchState
+    let placement: SearchFieldPlacement
+    private let recents = RecentSearches.shared
+
+    init(state: SearchState, placement: SearchFieldPlacement) {
+        self.state = state
+        self.placement = placement
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .searchable(
+                text: $state.text, tokens: $state.tokens, placement: placement,
+                prompt: "Threads, PRs, files"
+            ) { Label($0.title, systemImage: $0.symbol) }
+            .searchSuggestions {
+                if state.text.isEmpty, state.tokens.isEmpty { RecentSearchItems(recents: recents) }
+            }
+            .onSubmit(of: .search) { recents.add(state.text) }
     }
 }
 

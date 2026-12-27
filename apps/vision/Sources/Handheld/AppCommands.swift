@@ -2,6 +2,7 @@ import SwiftUI
 
 /// The menu bar of a Mac and of an iPad: for the window in front, what its buttons do.
 struct AppCommands: Commands {
+    let model: AppModel
     @FocusedValue(AppPlaces.self) private var places
 
     var body: some Commands {
@@ -17,6 +18,7 @@ struct AppCommands: Commands {
             Button("Settings…", systemImage: "gearshape") { places?.page = "/settings" }
                 .keyboardShortcut(",", modifiers: .command)
                 .disabled(places == nil)
+            Button("Manage Servers…", systemImage: "server.rack") { model.isShowingServers = true }
         }
         CommandGroup(before: .sidebar) {
             ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { place, tab in
@@ -30,10 +32,15 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
             .disabled(places.map(\.isStacked) ?? true)
-            Button(places?.showsDetails == true ? "Hide Details" : "Show Details", systemImage: "sidebar.trailing") {
-                places?.showsDetails.toggle()
-            }
-            .disabled(places?.thread == nil)
+            #if !targetEnvironment(macCatalyst)
+                Button(
+                    places?.showsDetails == true ? "Hide Details" : "Show Details",
+                    systemImage: "sidebar.trailing"
+                ) {
+                    places?.showsDetails.toggle()
+                }
+                .disabled(places?.thread == nil)
+            #endif
             Divider()
         }
     }

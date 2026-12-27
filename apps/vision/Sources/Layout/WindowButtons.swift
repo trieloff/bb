@@ -47,8 +47,8 @@ extension View {
                     .mask {
                         LinearGradient(
                             stops: [
-                                .init(color: .black, location: 0.2),
-                                .init(color: .black.opacity(0.9), location: 0.6),
+                                .init(color: .black, location: 0.55),
+                                .init(color: .black.opacity(0.9), location: 0.75),
                                 .init(color: .clear, location: 1),
                             ], startPoint: .top, endPoint: .bottom)
                     }

@@ -12,7 +12,7 @@ enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
         case .inbox: "Inbox"
         case .work: "Work"
         case .projects: "Projects"
-        case .search: "Search"
+        case .search: Self.hasFieldApart ? "All Threads" : "Search"
         }
     }
 
@@ -21,9 +21,16 @@ enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
         case .inbox: "tray.fill"
         case .work: "briefcase.fill"
         case .projects: "folder.fill"
-        case .search: "magnifyingglass"
+        case .search: Self.hasFieldApart ? "list.bullet" : "magnifyingglass"
         }
     }
+
+    /// Whether the field to search in is there whatever the tab, as in a Mac's sidebar.
+    #if targetEnvironment(macCatalyst)
+        private static let hasFieldApart = true
+    #else
+        private static let hasFieldApart = false
+    #endif
 }
 
 /// Where a window is. Anything in it may ask to go elsewhere; the window's frame
@@ -92,7 +99,14 @@ final class AppPlaces {
     /// Whether what there is to know about the thread shows: beside it until the
     /// person closes that, also the next time, or over it for now.
     var showsDetails: Bool {
-        get { hasRoomForDetails ? keepsDetails : opensDetails }
+        get {
+            #if targetEnvironment(macCatalyst)
+                // They're beside every thread there.
+                true
+            #else
+                hasRoomForDetails ? keepsDetails : opensDetails
+            #endif
+        }
         set {
             if hasRoomForDetails {
                 keepsDetails = newValue

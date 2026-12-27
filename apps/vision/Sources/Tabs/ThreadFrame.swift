@@ -12,11 +12,10 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
     private var tab: AppTab { AppPlaces.tabOfWindow }
 
     var body: some View {
-        NavigationStack(path: path) {
-            pane(places.path(in: tab).first ?? reference)
-                .navigationDestination(for: ThreadReference.self, destination: pane)
-        }
-        #if os(visionOS)
+        frame
+        #if targetEnvironment(macCatalyst)
+            .modifier(MacInspector(shell: shell, tab: tab))
+        #elseif os(visionOS)
             .modifier(DetailsPlace(shell: shell, tab: tab))
         #else
             .modifier(FloatingSidebars(shell: shell, tab: tab))
@@ -29,6 +28,21 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
         .onChange(of: ObjectIdentifier(shell), initial: true) { shell.inbox.unfolds = true }
     }
 
+    private var frame: some View {
+        #if targetEnvironment(macCatalyst)
+            MacThreadFrame { stack }
+        #else
+            stack
+        #endif
+    }
+
+    private var stack: some View {
+        NavigationStack(path: path) {
+            pane(places.path(in: tab).first ?? reference)
+                .navigationDestination(for: ThreadReference.self, destination: pane)
+        }
+    }
+
     private var path: Binding<[ThreadReference]> {
         Binding {
             Array(places.path(in: tab).dropFirst())
@@ -38,7 +52,11 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
     }
 
     private func pane(_ thread: ThreadReference) -> some View {
-        ThreadPane(shell: shell, tab: tab, thread: thread).toolbar { controls }
+        ThreadPane(shell: shell, tab: tab, thread: thread)
+            #if targetEnvironment(macCatalyst)
+                .showsOnlyBarButtons()
+            #endif
+            .toolbar { controls }
     }
 }
 

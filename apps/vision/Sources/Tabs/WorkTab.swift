@@ -36,13 +36,12 @@ private struct WorkList: View {
             .listStyle(.insetGrouped)
         #else
             #if targetEnvironment(macCatalyst)
-                // Here as well.
-                .listStyle(.grouped)
+                .listStyle(.sidebar)
             #else
                 .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .background(Shade.ground)
             #endif
-            .scrollContentBackground(.hidden)
-            .background(Shade.ground)
         #endif
         .overlay {
             if families.isEmpty {

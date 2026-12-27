@@ -22,7 +22,7 @@ struct HandheldScenes: Scene {
         } defaultValue: {
             .only
         }
-        .commands { AppCommands() }
+        .commands { AppCommands(model: model) }
         .windowResizability(.contentMinSize)
         WindowGroup("Thread", id: WindowID.thread, for: ThreadReference.self) { reference in
             ThreadWindow(reference: reference.wrappedValue)

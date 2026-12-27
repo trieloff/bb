@@ -281,6 +281,30 @@ final class ComposerTextView: UITextView {
         if !kept.isEmpty { super.pressesBegan(kept, with: event) }
     }
 
+    #if targetEnvironment(macCatalyst)
+        /// The Mac writes a line's end by itself before a press gets here, so Return is taken
+        /// as a command: alone it sends, and with any other key it begins a new line.
+        private static let returns: [UIKeyCommand] =
+            ([[], .shift, .alternate, .control, .command] as [UIKeyModifierFlags]).map { modifiers in
+                let command = UIKeyCommand(
+                    input: "\r", modifierFlags: modifiers,
+                    action: modifiers.isEmpty ? #selector(sendMessage) : #selector(beginLine))
+                command.wantsPriorityOverSystemBehavior = true
+                return command
+            }
+
+        /// Half-written characters are finished with Return first.
+        override var keyCommands: [UIKeyCommand]? {
+            (super.keyCommands ?? []) + (markedTextRange == nil ? Self.returns : [])
+        }
+
+        @objc private func sendMessage() {
+            _ = take(.keyboardReturnOrEnter, modifiers: [], character: "\r")
+        }
+
+        @objc private func beginLine() { insertText("\n") }
+    #endif
+
     private static let editing = Set("abcefiuvxz")
 
     /// Whether the key wasn't for writing.
@@ -295,7 +319,9 @@ final class ComposerTextView: UITextView {
             // With nothing written the button stops the agent, which no key should
             // do by accident.
             if !composer.press(.enter), composer.hasMessage { composer.submit() }
-        case .keyboardReturnOrEnter where modifiers == .command: composer.steer()
+        #if !targetEnvironment(macCatalyst)
+            case .keyboardReturnOrEnter where modifiers == .command: composer.steer()
+        #endif
         case .keyboardTab where modifiers.isEmpty && hasList: return composer.press(.tab)
         case .keyboardEscape: return composer.press(.escape)
         case .keyboardUpArrow where modifiers.isEmpty && (hasList || isAtStart || composer.past != nil):

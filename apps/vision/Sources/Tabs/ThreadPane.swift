@@ -46,6 +46,13 @@ private struct ThreadBar: ViewModifier {
                 // Below the messages there's the box to write in.
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
+            #if targetEnvironment(macCatalyst)
+                .navigationSubtitle(subtitle)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { ThreadMenuItem(shell: shell, thread: thread) }
+                    ThreadControls(shell: shell, tab: tab)
+                }
+            #else
             .toolbar {
                 if !barsRunDownSide {
                     ToolbarItem(placement: .principal) {
@@ -56,9 +63,18 @@ private struct ThreadBar: ViewModifier {
                 }
                 ThreadControls(shell: shell, tab: tab)
             }
+            #endif
             .background { ReloadButton(shell: shell).hidden() }
             .modifier(TakesHeader(shell: shell, isOnShow: isOnShow, takesTitle: true))
     }
+
+    #if targetEnvironment(macCatalyst)
+        /// The thread it belongs to, or else its project.
+        private var subtitle: String {
+            shell.origin(of: thread).map { "↩ \($0.title)" }
+                ?? model.board.thread(thread.threadID)?.projectName ?? ""
+        }
+    #endif
 
     private var pill: some View {
         TitlePlace(says: places.isStacked || !places.showsList || barsRunDownSide) {

@@ -1,0 +1,206 @@
+#if targetEnvironment(macCatalyst)
+    import SwiftUI
+
+    /// The main window of a Mac, of the system's own parts: the places and their list in a
+    /// sidebar, the thread or the card in front of the Inbox, and what there is to know
+    /// about the thread in an inspector that's always there.
+    struct MacFrame: View {
+        @Environment(AppPlaces.self) private var places
+        let shell: WebShell
+        let search: SearchState
+
+        var body: some View {
+            NavigationSplitView(columnVisibility: visibility) {
+                MacSidebar(shell: shell, search: search)
+                    .navigationSplitViewColumnWidth(min: 220, ideal: 270, max: 380)
+            } detail: {
+                stack
+            }
+            .modifier(MacInspector(shell: shell, tab: places.tab))
+        }
+
+        private var visibility: Binding<NavigationSplitViewVisibility> {
+            Binding {
+                places.showsList ? .all : .detailOnly
+            } set: {
+                places.showsList = $0 != .detailOnly
+            }
+        }
+
+        private var stack: some View {
+            let front = places.tab == .inbox ? InboxFront(shell: shell, places: places) : nil
+            return NavigationStack(path: path(after: front == nil ? 1 : 0)) {
+                Group {
+                    if let front {
+                        front.modifier(TalkBelow(shell: shell)).navigationTitle(AppTab.inbox.title)
+                    } else if let thread = places.path(in: places.tab).first {
+                        pane(thread)
+                    } else {
+                        NoThread().modifier(TalkBelow(shell: shell)).navigationTitle(places.tab.title)
+                    }
+                }
+                .showsOnlyBarButtons()
+                .toolbar { controls }
+                .navigationDestination(for: ThreadReference.self) { thread in
+                    pane(thread).showsOnlyBarButtons().toolbar { controls }
+                }
+            }
+        }
+
+        private func pane(_ thread: ThreadReference) -> some View {
+            ThreadPane(shell: shell, tab: places.tab, thread: thread)
+        }
+
+        @ToolbarContentBuilder
+        private var controls: some ToolbarContent {
+            if places.tab == .inbox, let origin = places.origin {
+                ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
+            }
+            ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
+            PluginToolbarItems(shell: shell, placement: .topBarTrailing)
+            ToolbarItem(placement: .topBarTrailing) { NewThreadButton(shell: shell) }
+        }
+
+        /// The part of the way that isn't the first screen's.
+        private func path(after count: Int) -> Binding<[ThreadReference]> {
+            let tab = places.tab
+            return Binding {
+                Array(places.path(in: tab).dropFirst(count))
+            } set: { next in
+                places.setPath(places.path(in: tab).prefix(count) + next, in: tab)
+            }
+        }
+    }
+
+    /// A window with one thread. Only in a split view does the system put the title and the
+    /// buttons of a navigation stack into the window's own toolbar.
+    struct MacThreadFrame<Content: View>: View {
+        @ViewBuilder let content: Content
+
+        var body: some View {
+            NavigationSplitView(columnVisibility: .constant(.detailOnly)) {
+                Color.clear.toolbar(removing: .sidebarToggle)
+            } detail: {
+                content
+            }
+        }
+    }
+
+    /// What there is to know about the thread in front, beside it for good.
+    struct MacInspector: ViewModifier {
+        @Environment(AppPlaces.self) private var places
+        let shell: WebShell
+        let tab: AppTab
+
+        func body(content: Content) -> some View {
+            content
+                .inspector(isPresented: .constant(true)) {
+                    Group {
+                        if places.isOnShow(in: tab), let thread = places.thread {
+                            RightSidebar(shell: shell, thread: thread)
+                        } else {
+                            ContentUnavailableView("No thread selected", systemImage: "info.circle")
+                        }
+                    }
+                    // What's opened in it may need more room than the details do.
+                    .inspectorColumnWidth(min: 270, ideal: 300, max: 900)
+                }
+                .onAppear {
+                    places.dockSidebars()
+                    places.hasRoomForDetails = true
+                }
+                .modifier(TakesPanel(shell: shell, isOnShow: places.isOnShow(in: tab)))
+        }
+    }
+
+    /// The four places, and below them what the chosen one lists.
+    private struct MacSidebar: View {
+        @Environment(AppModel.self) private var model
+        @Environment(AppPlaces.self) private var places
+        let shell: WebShell
+        let search: SearchState
+        @FocusState private var isSearching: Bool
+
+        var body: some View {
+            VStack(spacing: 0) {
+                VStack(spacing: 1) {
+                    ForEach(AppTab.allCases) { tab in
+                        PlaceRow(tab: tab, count: count(of: tab), isChosen: tab == places.tab) {
+                            places.choose(tab)
+                        }
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 8)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("places")
+                Divider().padding(.horizontal, 16)
+                list.frame(maxHeight: .infinity)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if let said = Said(model.board) {
+                    SaidLabel(said: said).floatingGlass(in: .capsule).padding(8)
+                }
+            }
+            .modifier(SearchField(state: search, placement: .sidebar))
+            .searchFocused($isSearching)
+            // What's found is listed among all threads.
+            .onChange(of: isSearching || !search.text.isEmpty) { _, isOn in
+                if isOn, places.tab != .search { places.choose(.search) }
+            }
+            .onChange(of: places.wantsSearchField, initial: true) { _, isWanted in
+                guard isWanted else { return }
+                isSearching = true
+                places.wantsSearchField = false
+            }
+        }
+
+        @ViewBuilder
+        private var list: some View {
+            switch places.tab {
+            case .inbox: InboxTab(shell: shell)
+            case .work: WorkTab(shell: shell)
+            case .projects: ProjectsTab(shell: shell)
+            case .search: SearchTab(shell: shell, state: search)
+            }
+        }
+
+        private func count(of tab: AppTab) -> Int {
+            switch tab {
+            case .inbox: model.board.desk.attention?.stops.count ?? 0
+            case .projects: model.board.unreadCoordinators
+            case .work, .search: 0
+            }
+        }
+    }
+
+    private struct PlaceRow: View {
+        let tab: AppTab
+        let count: Int
+        let isChosen: Bool
+        let choose: () -> Void
+
+        var body: some View {
+            Button(action: choose) {
+                HStack(spacing: 7) {
+                    Image(systemName: tab.symbol).foregroundStyle(.tint).frame(width: 20)
+                        .accessibilityHidden(true)
+                    Text(tab.title)
+                    Spacer(minLength: 0)
+                    if count > 0 {
+                        Text(count, format: .number).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 28)
+                .background(
+                    isChosen ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear),
+                    in: .rect(cornerRadius: 8))
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isChosen ? .isSelected : [])
+            .accessibilityIdentifier("place-\(tab.rawValue)")
+        }
+    }
+#endif
