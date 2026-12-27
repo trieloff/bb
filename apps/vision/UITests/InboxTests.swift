@@ -152,7 +152,8 @@ extension SmokeTests {
         #endif
         done.tap()
         press(take, "It can't be taken")
-        XCTAssertTrue(try until { try heard().contains(#""values":["Mint #5AD8B4"]"#) }, (try? heard()) ?? "")
+        XCTAssertTrue(
+            try until(within: 20) { try heard().contains(#""values":["Mint #5AD8B4"]"#) }, (try? heard()) ?? "")
         XCTAssertTrue(try heard().contains(#""text":"I drew on Mint #5AD8B4.""#), (try? heard()) ?? "")
         XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
     }
@@ -168,8 +169,10 @@ extension SmokeTests {
             expect(app.buttons["Done"].firstMatch, "Drawing doesn't begin", within: 5)
             app.descendants(matching: .any)["design-0"].firstMatch.swipeRight(velocity: .slow)
             press(answer("Teal #14B8A6"), "The main window has no answers")
+            // First the picture is drawn and sent.
             XCTAssertTrue(
-                try until { try heard().contains(#""values":["Teal #14B8A6"]"#) }, (try? heard()) ?? "")
+                try until(within: 20) { try heard().contains(#""values":["Teal #14B8A6"]"#) },
+                (try? heard()) ?? "")
             XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
         }
     #endif

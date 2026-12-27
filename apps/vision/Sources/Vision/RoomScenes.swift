@@ -25,12 +25,7 @@ struct RoomScenes: Scene {
         }
         .defaultSize(width: 1000, height: 960)
         .windowResizability(.contentMinSize)
-        .defaultWindowPlacement { _, context in
-            if let main = context.windows.first(where: { $0.id == WindowID.main }) {
-                return WindowPlacement(.trailing(main))
-            }
-            return WindowPlacement(.none)
-        }
+        .opensBesideTheMainWindow()
 
         WindowGroup("Design", id: WindowID.design, for: RoomKey.self) { _ in
             DesignWindow()
@@ -41,6 +36,8 @@ struct RoomScenes: Scene {
         }
         .defaultSize(width: 1200, height: 960)
         .restorationBehavior(.disabled)
+        // In front of it, the question's answers would be out of reach.
+        .opensBesideTheMainWindow()
 
         WindowGroup("Talk", id: WindowID.talk, for: RoomKey.self) { _ in
             TalkWindow()
@@ -54,12 +51,7 @@ struct RoomScenes: Scene {
         .defaultSize(width: 430, height: 660)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
-        .defaultWindowPlacement { _, context in
-            if let main = context.windows.first(where: { $0.id == WindowID.main }) {
-                return WindowPlacement(.trailing(main))
-            }
-            return WindowPlacement(.none)
-        }
+        .opensBesideTheMainWindow()
 
         // Opened with one fixed value, so there's a single one.
         WindowGroup("Overview", id: WindowID.overview, for: RoomKey.self) { _ in
@@ -90,6 +82,17 @@ struct RoomScenes: Scene {
         .windowStyle(.volumetric)
         .defaultSize(EyeVolume.size, in: .meters)
         .defaultWindowPlacement { _, _ in WindowPlacement(.utilityPanel) }
+    }
+}
+
+extension Scene {
+    fileprivate func opensBesideTheMainWindow() -> some Scene {
+        defaultWindowPlacement { _, context in
+            if let main = context.windows.first(where: { $0.id == WindowID.main }) {
+                return WindowPlacement(.trailing(main))
+            }
+            return WindowPlacement(.none)
+        }
     }
 }
 

@@ -77,13 +77,20 @@ final class SmokeTests: XCTestCase {
     func listed(_ row: XCUIElement, _ title: String) -> XCUIElement {
         expect(threads.cells.firstMatch, "The native list didn't load")
         // From the top, unless it's in view already.
-        if !row.exists || isUnderTheBar(row) { showTopOfList() }
+        var wasInView = row.exists && !isUnderTheBar(row)
+        if !wasInView { showTopOfList() }
         var last = CGFloat.infinity
         for _ in 0..<10 {
             if let bottom = row.place?.maxY {
                 // It stops moving where the list ends, clear of the field.
                 if bottom < app.frame.maxY - 90 || bottom == last { return row }
                 last = bottom
+            } else if wasInView {
+                // What's new in a thread can take it to another place meanwhile.
+                wasInView = false
+                isListAtTop = false
+                showTopOfList()
+                continue
             }
             scrollList()
         }
