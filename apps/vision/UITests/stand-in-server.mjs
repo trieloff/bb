@@ -330,8 +330,15 @@ function controlOf(request, response) {
   }
   if (request.url === "/stand-in/start-over" && request.method === "POST") {
     return async () => {
-      const { pending, leftOut, crowded, pinned, waiting, talks, ...order } =
-        JSON.parse(await read(request));
+      const {
+        pending,
+        leftOut,
+        crowded,
+        pinned = [],
+        waiting,
+        talks,
+        ...order
+      } = JSON.parse(await read(request));
       restoreAll();
       restoreLine(talks);
       patience = 0;
