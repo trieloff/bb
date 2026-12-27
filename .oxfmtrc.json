@@ -4,6 +4,8 @@
   "sortPackageJson": false,
   "ignorePatterns": [
     "plugins/mcp-gateway/conformance/upstream/**",
+    "apps/vision/Resources/surface-catalog.json",
+    "apps/vision/Tests/Surfaces/",
     "node_modules/",
     "dist/",
     "build/",
