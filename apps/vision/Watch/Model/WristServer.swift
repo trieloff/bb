@@ -48,7 +48,7 @@ extension ServerLink: WristServer {
     func writeDown(_ sound: Data) async throws -> String {
         let form = VoiceForm(sound)
         let data = try await send(
-            "POST", VoiceForm.path, form.body, type: form.type, patience: 60)
+            "POST", VoiceForm.path, form.body, type: form.type, patience: 60, canRepeat: true)
         return try JSONDecoder().decode(VoiceForm.Answer.self, from: data).text
     }
 

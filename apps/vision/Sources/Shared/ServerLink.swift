@@ -76,14 +76,16 @@ actor ServerLink {
 
     /// One of the Decisions plugin's methods, with its answer still wrapped.
     func call(_ method: String, _ input: some Encodable & Sendable) async throws -> Data {
-        try await send("POST", "\(Self.decisions)/\(method)", try JSONEncoder().encode(input))
+        try await send(
+            "POST", "\(Self.decisions)/\(method)", try JSONEncoder().encode(input), canRepeat: true)
     }
 
     // MARK: - Requests
 
+    /// - Parameter canRepeat: whether it does no harm if the server gets it twice.
     func send(
         _ method: String, _ path: String, _ body: Data? = nil, type: String = "application/json",
-        patience: TimeInterval = 15
+        patience: TimeInterval = 15, canRepeat: Bool = false
     ) async throws -> Data {
         var request = URLRequest(url: profile.serverURL.appending(path: "api/v1/\(path)"))
         request.httpMethod = method
@@ -92,13 +94,23 @@ actor ServerLink {
         request.timeoutInterval = patience
         if body != nil { request.setValue(type, forHTTPHeaderField: "content-type") }
         try await authorize(&request)
-        let (data, response) = try await client.session.data(for: request)
+        let (data, response) = try await load(request, canRepeat: canRepeat)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             if status == 401 { cookie = nil }
             throw Failure.status(status)
         }
         return data
+    }
+
+    /// A connection that was kept may turn out to be gone once it's needed, above all on a
+    /// watch, which goes from one network to another. The next one is new.
+    private func load(_ request: URLRequest, canRepeat: Bool) async throws -> (Data, URLResponse) {
+        do {
+            return try await client.session.data(for: request)
+        } catch let error as URLError where canRepeat && error.code == .networkConnectionLost {
+            return try await client.session.data(for: request)
+        }
     }
 
     /// A socket to the server, signed in as everything else is.

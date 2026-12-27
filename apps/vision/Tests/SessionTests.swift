@@ -8,6 +8,8 @@ import WebKit
 private final class ConnectStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var sessions = 0
     nonisolated(unsafe) static var isRevoked = false
+    /// How many answers of the plugin get lost on the way.
+    nonisolated(unsafe) static var losses = 0
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -15,6 +17,11 @@ private final class ConnectStub: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         let url = request.url!
+        if Self.losses > 0, url.path().contains("/rpc/") {
+            Self.losses -= 1
+            client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
         let isPaired =
             request.value(forHTTPHeaderField: "x-bb-connect-machine") == "device-secret"
             && !Self.isRevoked
@@ -90,6 +97,10 @@ struct SessionTests {
         let signedIn = ConnectStub.sessions
         _ = try await link.attention()
         #expect(ConnectStub.sessions == signedIn, "It signs in once")
+        ConnectStub.losses = 1
+        #expect(try await link.attention().coordinators.total == 3, "It doesn't try again")
+        ConnectStub.losses = 2
+        await #expect(throws: URLError.self) { try await link.attention() }
 
         ConnectStub.isRevoked = true
         await session.prepare(force: true)
