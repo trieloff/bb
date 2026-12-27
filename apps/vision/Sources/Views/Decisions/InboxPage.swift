@@ -72,7 +72,7 @@ private struct StopView: View {
     private var isDone: Bool { !focus.isWaiting(stop.id) }
 
     var body: some View {
-        content.refreshable { await model.board.refreshAll() }
+        content.refreshedByPulling { await model.board.refreshAll() }
     }
 
     @ViewBuilder
@@ -441,7 +441,7 @@ struct CalmView: View {
             .frame(maxWidth: InboxSize.measure)
             .frame(maxWidth: .infinity)
         }
-        .refreshable { await model.board.refreshAll() }
+        .refreshedByPulling { await model.board.refreshAll() }
     }
 }
 

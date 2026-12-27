@@ -49,7 +49,7 @@ struct SideFileView: View {
             })
         .task { await load() }
         .modifier(ReloadsAfterWork { await load() })
-        .refreshable { await load() }
+        .refreshedByPulling { await load() }
         .accessibilityIdentifier("side-file")
     }
 

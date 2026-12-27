@@ -34,6 +34,9 @@ struct HandheldScenes: Scene {
                 #endif
                 .environment(model)
         }
+        #if targetEnvironment(macCatalyst)
+            .windowResizability(.contentMinSize)
+        #endif
     }
 }
 

@@ -47,10 +47,10 @@ private struct ThreadBar: ViewModifier {
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
             #if targetEnvironment(macCatalyst)
-                .navigationSubtitle(subtitle)
+                .background { WindowSubtitle(text: subtitle) }
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) { ThreadMenuItem(shell: shell, thread: thread) }
                     ThreadControls(shell: shell, tab: tab)
+                    ToolbarItem(placement: .topBarTrailing) { ThreadMenuItem(shell: shell, thread: thread) }
                 }
             #else
             .toolbar {

@@ -38,7 +38,7 @@ struct FindingsList: View {
         #else
             .scrollDismissesKeyboard(.immediately)
         #endif
-        .refreshable { await onRefresh() }
+        .refreshedByPulling { await onRefresh() }
         .environment(\.threadHand, hand)
         .environment(\.threadLinks, links)
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))

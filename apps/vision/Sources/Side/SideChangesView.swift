@@ -18,7 +18,7 @@ struct SideChangesView: View {
             case .ready: list(changes)
             }
         }
-        .refreshable { await load() }
+        .refreshedByPulling { await load() }
         .task(id: room.place) { await load() }
         .modifier(ReloadsAfterWork { await load() })
     }

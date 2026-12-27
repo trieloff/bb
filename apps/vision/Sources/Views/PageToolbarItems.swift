@@ -62,7 +62,7 @@ private struct PluginToolbarButton: View {
                 }
             }
         }
-        .disabled(item.isDisabled)
+        .disabledInBar(item.isDisabled)
         .tint(item.isDestructive ? .red : item.isOn ? .accentColor : nil)
         .accessibilityAddTraits(item.isOn ? .isSelected : [])
         .help(item.title)

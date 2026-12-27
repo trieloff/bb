@@ -51,7 +51,7 @@ struct ThreadList<Content: View>: View {
                 .scrollInputBehavior(.enabled, for: .look)
             #endif
             .environment(\.editMode, editMode)
-            .refreshable {
+            .refreshedByPulling {
                 await model.board.refreshAll()
                 await onRefresh()
             }
