@@ -376,6 +376,23 @@ struct SurfaceHeightTests {
         return heights.all
     }
 
+    /// A card's text has none.
+    @Test func needsNoThreadAroundIt() async throws {
+        let source = try SurfaceTests.text(of: "form.a2ui.json")
+        let staged = try StagedWindow(size: CGSize(width: 390, height: 600))
+        var height = 0.0
+        staged.window.rootViewController = UIHostingController(
+            rootView: MessageTextView(text: MessageText("Look:\n```a2ui\n\(source)\n```"))
+                .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+                .environment(
+                    AppModel(
+                        defaults: UserDefaults(suiteName: "SurfaceTests")!,
+                        credentials: CredentialStore(service: "SurfaceTests"))))
+        staged.window.isHidden = false
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(height > 20)
+    }
+
     @Test(arguments: ["report", "form", "options", "compare", "template"], [390.0, 820.0])
     func comesToRest(sample: String, width: Double) async throws {
         let heights = try await heights(of: "\(sample).a2ui.json", width: width)
