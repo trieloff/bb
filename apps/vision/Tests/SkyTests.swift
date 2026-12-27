@@ -11,16 +11,25 @@ struct SkyTests {
     /// Not as this device has them: glass has no colour of its own to measure.
     private func pairs(_ hue: Int, _ scheme: ColorScheme) -> [(String, Color, Color)] {
         let sky = SkyColours(hue: hue)
+        let own = sky.accents()
         let words = Color(white: scheme == .dark ? 1 : 0)
         func shade(_ shade: Shade) -> Color { scheme == .dark ? shade.dark : shade.light }
-        return [
+        let signs: [(String, Shade)] = [
+            ("asking", .asking), ("alarming", .alarming), ("going", .going), ("news", .news),
+            ("letters", sky.onTile),
+        ]
+        return signs.map { ("\($0) on tile", shade($1), shade(sky.tile)) } + [
             ("words on ground", words, shade(sky.ground)), ("words on tint", words, shade(sky.tint)),
             ("words on bubble", words, shade(sky.bubble)),
             ("ink on tint", shade(sky.ink), shade(sky.tint)),
             ("ink on ground", shade(sky.ink), shade(sky.ground)),
             ("main button", shade(sky.onMain), shade(sky.main)),
-            ("link on ground", shade(.link), shade(sky.ground)),
-            ("link on bubble", shade(.inWords), shade(sky.bubble)),
+            ("link on ground", shade(own.link), shade(sky.ground)),
+            ("link on tint", shade(own.link), shade(sky.tint)),
+            ("link on bubble", shade(own.inWords), shade(sky.bubble)),
+            ("link on paper", shade(own.link), scheme == .dark ? Color(hex: 0x1C1C1E) : .white),
+            ("link on its button", shade(own.link), Self.over(shade(own.linkGround), shade(sky.ground))),
+            ("arrow that sends", .white, shade(own.suggestion)),
             ("asking on tint", shade(.asking), shade(sky.tint)),
             ("alarming on tint", shade(.alarming), shade(sky.tint)),
             ("added on tint", shade(.pullOpen), shade(sky.tint)),
@@ -39,6 +48,103 @@ struct SkyTests {
                 #expect(contrast >= 4.5, "\(name), \(scheme): \(contrast)")
             }
         }
+    }
+
+    /// One that's partly clear on another.
+    private static func over(_ top: Color, _ bottom: Color) -> Color {
+        let (top, bottom) = (top.resolve(in: EnvironmentValues()), bottom.resolve(in: EnvironmentValues()))
+        let share = Double(top.opacity)
+        func mix(_ part: KeyPath<Color.Resolved, Float>) -> Double {
+            Double(top[keyPath: part]) * share + Double(bottom[keyPath: part]) * (1 - share)
+        }
+        return Color(.sRGB, red: mix(\.red), green: mix(\.green), blue: mix(\.blue))
+    }
+
+    /// Glass is as light as the room behind it. This is about what the simulator's rooms make
+    /// of it, and there the app's own links are no more legible.
+    @Test("Links are legible on glass in every colour") func isLegibleOnGlass() {
+        for hue in Self.hues {
+            let sky = SkyColours(hue: hue)
+            for ground in [0.11, 0.24] {
+                let ground = Color(white: ground)
+                for under in [ground, Self.over(sky.bubble.glass, ground)] {
+                    let link = ToneTests.contrast(sky.accents().inWords.glass, under)
+                    #expect(link >= 4.5 && link > ToneTests.contrast(Shade.inWords.glass, under), "\(hue): \(link)")
+                }
+                let tile = Self.over(sky.tile.glass, ground)
+                #expect(ToneTests.contrast(sky.onTile.glass, tile) >= 4.5, "letters, \(hue)")
+            }
+            #expect(ToneTests.contrast(.white, sky.accents().suggestion.glass) >= 4.5, "arrow, \(hue)")
+        }
+    }
+
+    @Test("Increase Contrast makes links and buttons stronger") func isStronger() {
+        for hue in Self.hues {
+            let sky = SkyColours(hue: hue)
+            let strong = sky.accents(isStrong: true)
+            for contrast in [
+                ToneTests.contrast(strong.link.light, sky.bubble.light),
+                ToneTests.contrast(strong.link.dark, sky.bubble.dark),
+                ToneTests.contrast(.white, strong.suggestion.light),
+                ToneTests.contrast(.white, strong.suggestion.dark),
+            ] { #expect(contrast >= 7, "\(hue): \(contrast)") }
+        }
+    }
+
+    /// Red, amber and green say how something stands.
+    @Test("What one can act on never looks like an error or a success") func keepsMeanings() {
+        func hue(_ colour: Color) -> Int {
+            let parts = colour.resolve(in: EnvironmentValues())
+            return Oklab.hue(red: Double(parts.red), green: Double(parts.green), blue: Double(parts.blue))
+        }
+        func apart(_ one: Int, _ other: Int) -> Int {
+            let way = abs(one - other) % 360
+            return min(way, 360 - way)
+        }
+        let meanings: [Shade] = [.asking, .alarming, .going, .pullOpen, .hangUp]
+        for own in Self.hues {
+            let sky = SkyColours(hue: own)
+            let accents = sky.accents()
+            for shade in [accents.link, accents.suggestion, sky.main] {
+                for (colour, meant) in [(shade.light, meanings.map(\.light)), (shade.dark, meanings.map(\.dark))] {
+                    let shown = hue(colour)
+                    for meaning in meant.map(hue) {
+                        #expect(apart(shown, meaning) >= 38, "\(own) has \(shown), and \(meaning) means something")
+                    }
+                }
+            }
+            #expect(apart(sky.across, own) >= 65, "\(sky.across) is no contrast to \(own)")
+        }
+        // Straight across where that's free, and otherwise a little further.
+        #expect([52, 90, 120, 164].map { SkyColours(hue: $0).across } == [232, 270, 300, 344])
+        #expect([210, 243].map { SkyColours(hue: $0).across } == [345, 345], "Red")
+        #expect([330, 0].map { SkyColours(hue: $0).across } == [215, 215], "Green")
+    }
+
+    @Test("The app's blue gives way in a thread, and only there") func givesWay() {
+        let own = SkyColours(hue: 52).accents()
+        var environment = EnvironmentValues()
+        #expect(Shade.link.resolve(in: environment) == Shade.link.color(in: .light))
+        environment.accents = own
+        #expect(Shade.link.resolve(in: environment) == own.link.color(in: .light))
+        #expect(Shade.suggestion.resolve(in: environment) == own.suggestion.color(in: .light))
+        #expect(Shade.link.opacity(0.5).resolve(in: environment) == own.link.color(in: .light).opacity(0.5))
+        for shade in [Shade.asking, .alarming, .going, .news, .pullOpen, .words] {
+            #expect(shade.resolve(in: environment) == shade.color(in: .light))
+        }
+    }
+
+    @Test("A colour that comes late fades in, and another thread's is there at once")
+    @MainActor func fadesIn() {
+        let (look, board) = (SkyLook(), ThreadBoard())
+        let one = ThreadReference(profileID: "p", threadID: "thr_a", projectID: "proj_a")
+        let other = ThreadReference(profileID: "p", threadID: "thr_b", projectID: "proj_a")
+        _ = look.cover(of: one, on: board)
+        #expect(!look.fades)
+        _ = look.cover(of: one, on: board)
+        #expect(look.fades)
+        _ = look.cover(of: other, on: board)
+        #expect(!look.fades)
     }
 
     @Test("A colour keeps its hue within what a screen shows") func staysInRange() {

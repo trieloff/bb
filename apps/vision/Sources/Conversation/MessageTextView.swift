@@ -188,6 +188,7 @@ private struct InlineText: View {
     @Environment(AppModel.self) private var model
     @Environment(\.inlineCode) private var inlineCode
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accents) private var accents
     @Environment(\.isSoft) private var isSoft
     let text: AttributedString
 
@@ -213,7 +214,7 @@ private struct InlineText: View {
                     // With it, the system would set it in a font of its own.
                     text[run.range].inlinePresentationIntent = nil
                     text[run.range].font = .code(inlineCode.style, isStrong: isBold || inlineCode.isStrong)
-                    text[run.range].foregroundColor = Shade.inWords.color(in: colorScheme)
+                    text[run.range].foregroundColor = Shade.inWords.color(in: colorScheme, accents)
                     // Its colour alone wouldn't tell it from other code.
                     if run.link != nil { text[run.range].underlineStyle = .single }
                 } else if isSoft, isBold, run.link == nil {

@@ -11,9 +11,14 @@ final class SkyLook {
     /// How often the person chose.
     private var choices = 0
     @ObservationIgnored private var held: Cover?
+    @ObservationIgnored private var shown: ThreadReference?
+    /// Whether the thread was on show already. A colour that only comes then fades in.
+    @ObservationIgnored private(set) var fades = false
 
     func cover(of thread: ThreadReference, on board: ThreadBoard) -> Cover? {
         _ = choices
+        fades = shown == thread
+        shown = thread
         if let held, held.threadId == thread.threadID { return held }
         held = board.cover(of: thread)
         return held
@@ -42,6 +47,14 @@ extension ThreadBoard {
             threadID: thread.id, name: isNamed ? thread.projectName : thread.title,
             isAlone: !isNamed || decisions?.coordinators[thread.id] != nil)
     }
+
+    /// What stands for a thread among others has these; nil for one that isn't known here.
+    func colours(of threadID: String) -> SkyColours? {
+        if let cover = covers.covers[threadID] { return SkyColours(hue: cover.hue) }
+        return thread(threadID).map(colours)
+    }
+
+    func colours(of thread: ThreadSummary) -> SkyColours { SkyColours(hue: cover(of: thread).hue) }
 
     /// A thread with those that belong to it, as the lists have them.
     func family(of threadID: String) -> ThreadFamily? {
