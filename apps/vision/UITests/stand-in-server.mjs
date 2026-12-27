@@ -74,6 +74,10 @@ import {
   restoreProjects,
   withProjects,
 } from "./stand-in-projects.mjs";
+import {
+  projectPicture,
+  projectPictureAnswers,
+} from "./stand-in-project-pictures.mjs";
 import { rexSession, withRex } from "./stand-in-rex.mjs";
 import { detailOf, previews } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
@@ -178,6 +182,7 @@ const pluginAnswers = {
     ...shelfAnswers,
     ...coverAnswers,
     ...projectAnswers,
+    ...projectPictureAnswers,
     searchWork,
   },
   automations: {
@@ -560,7 +565,8 @@ async function respond(request, response) {
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/cover-picture") {
-    const picture = coverPicture(searchParams.get("hash"));
+    const hash = searchParams.get("hash");
+    const picture = projectPicture(hash) ?? coverPicture(hash);
     response.writeHead(200, { "content-type": "image/png" }).end(picture);
     return;
   }

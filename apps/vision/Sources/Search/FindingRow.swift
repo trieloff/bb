@@ -8,12 +8,34 @@ struct FindingRow: View {
         switch finding {
         case .thread(let thread, let title):
             FoundThread(thread: thread, title: title)
+                .modifier(WithDisc(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
         case .message(let thread, let hit):
             FoundMessage(thread: thread, hit: hit)
+                .modifier(WithDisc(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
         case .work(let item, let title): FoundWork(item: item, title: title)
         case .file(let hit): FoundFile(hit: hit)
+        }
+    }
+}
+
+/// Has whom it works for before it, in the thread's colour.
+private struct WithDisc: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let thread: ThreadSummary
+
+    func body(content: Content) -> some View {
+        HStack(spacing: 12) {
+            if !typeSize.isAccessibilitySize {
+                ThreadDisc(
+                    model.board.place(of: thread) ?? thread.title,
+                    colours: model.board.colours(of: thread)
+                )
+                .accessibilityHidden(true)
+            }
+            content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
     }
 }
@@ -117,7 +139,11 @@ private struct FoundWork: View {
             Dated(date: item.date) { Text(title.attributed).lineLimit(2) }
             HStack(spacing: 8) {
                 WorkBadge(item: item).layoutPriority(1)
-                Text(thread?.title ?? item.repo).foregroundStyle(.secondary).lineLimit(1)
+                if let thread {
+                    Text(thread.title).foregroundStyle(model.board.colours(of: thread).ink.inRow).lineLimit(1)
+                } else {
+                    Text(item.repo).foregroundStyle(.secondary).lineLimit(1)
+                }
             }
             .font(.subheadline)
         }

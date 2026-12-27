@@ -573,6 +573,15 @@ extension SmokeTests {
         expect(thread, "No thread is suggested")
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken")
+        let height = messageBox.frame.height
+        // The space after it, and then all of its name at once.
+        messageBox.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        XCTAssertTrue(until { message.isEmpty }, "It isn't one thing to delete: \(message)")
+        XCTAssertEqual(messageBox.frame.height, height, accuracy: 1, "It makes the box higher")
+        messageBox.typeText("@dark")
+        expect(thread, "It isn't suggested again")
+        thread.tap()
+        XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken again")
 
         messageBox.typeText("/recipe-3")
         let command = suggested.matching(

@@ -18,6 +18,7 @@ struct ProjectRow: View {
                 .lineLimit(1, reservesSpace: true)
                 .truncationMode(.middle)
         }
+        .modifier(BesideProjectTile(id: item.id, name: item.project.name))
         .frame(minHeight: RowSize.least - 8)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

@@ -20,6 +20,8 @@ struct AttentionCard: View {
     /// `stop.kind.tone` fills the card with its colour. That's for the Home Screen,
     /// where it has to be found among others; in the app only its sign has it.
     var tone = Tone.plain
+    /// The colour of the thread it's from, for a disc behind its sign.
+    var disc: Shade?
     /// Opens the thread; the name shows that it can.
     var open: (() -> Void)?
 
@@ -78,6 +80,7 @@ struct AttentionCard: View {
         HStack(spacing: 7) {
             Image(systemName: stop.kind.symbol)
                 .foregroundStyle(tone == .plain ? stop.kind.shade : tone.words)
+                .onDisc(disc)
                 .accessibilityLabel(stop.kind.spoken)
             if let open {
                 Button(action: open) {
@@ -105,10 +108,27 @@ struct AttentionCard: View {
     }
 }
 
+extension View {
+    /// A sign among words on a round ground, which takes no more height than they do.
+    @ViewBuilder
+    fileprivate func onDisc(_ ground: Shade?) -> some View {
+        if let ground {
+            imageScale(.small)
+                .frame(width: 27, height: 27)
+                .background(ground, in: .circle)
+                .padding(.vertical, -3)
+        } else {
+            self
+        }
+    }
+}
+
 /// One of the things that wait, small, to go to it.
 struct AttentionChip: View {
     let stop: Attention.Stop
     var pace: Pace?
+    /// The colour of the thread it's from, for a disc behind its sign.
+    var disc: Shade?
     var isSelected = false
 
     static let height = 74.0
@@ -119,6 +139,7 @@ struct AttentionChip: View {
             HStack(spacing: 5) {
                 Image(systemName: stop.kind.symbol)
                     .foregroundStyle(stop.kind.shade)
+                    .onDisc(disc)
                     .accessibilityLabel(stop.kind.spoken)
                 Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
             }

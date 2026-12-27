@@ -163,6 +163,7 @@ final class AppModel {
         board.attach(activeProfile.map(session(for:)))
         ThreadPictures.forget(profile.id)
         ThreadCovers.forget(profile.id)
+        ProjectPictures.forget(profile.id)
         guard let host = profile.serverURL.host() else { return }
         PageCookies.shared.forget(host: host)
         Task {

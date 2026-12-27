@@ -39,6 +39,7 @@ struct HoldsSuggestions: ViewModifier {
 /// What could go where the cursor is: the threads, files or commands there are for
 /// what's being written.
 struct SuggestionList: View {
+    @Environment(AppModel.self) private var model
     let composer: Composer
     /// Whether there's only room for one line.
     let isLow: Bool
@@ -188,7 +189,7 @@ struct SuggestionList: View {
     private func label(_ item: PromptSuggestions.Item) -> some View {
         HStack(spacing: 12) {
             Image(systemName: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
-                .foregroundStyle(Shade.softWords)
+                .foregroundStyle(item.threadID.flatMap(model.board.colours)?.ink ?? .softWords)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {
                 MarkedTitle(title: item.title, query: query)

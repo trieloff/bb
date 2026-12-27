@@ -103,14 +103,14 @@ private struct SendArrow: UIViewRepresentable {
 
     func updateUIView(_ button: BoxButton, context: Context) {
         let isReady = context.environment.isEnabled
-        button.show(
-            stops ? "stop.fill" : "arrow.up", size: disc * (stops ? 0.38 : 0.47), weight: .bold,
-            colour: stops ? .label : isReady ? .white : .tertiaryLabel,
-            disc: (
-                UIColor((isReady && !stops ? Shade.suggestion : .hollow).resolve(in: context.environment)),
-                disc
-            ),
-            isBusy: composer.isStarting)
+        let ground = (isReady && !stops ? Shade.suggestion : .hollow).resolve(in: context.environment)
+        button.fade(context.transaction.animation != nil && button.accents != context.environment.accents) {
+            button.show(
+                stops ? "stop.fill" : "arrow.up", size: disc * (stops ? 0.38 : 0.47), weight: .bold,
+                colour: stops ? .label : isReady ? .white : .tertiaryLabel,
+                disc: (UIColor(ground), disc), isBusy: composer.isStarting)
+        }
+        button.accents = context.environment.accents
         button.isEnabled = isReady
         button.isContextMenuInteractionEnabled = isReady && !stops
         button.accessibilityLabel = stops ? "Stop" : composer.usualWay?.spoken ?? "Send"
@@ -136,6 +136,8 @@ extension Composer.Way {
 /// stays for it.
 final class BoxButton: UIButton {
     private let follow: (Bool) -> Void
+    /// What it was last shown in.
+    var accents: Accents?
     private var onHold: ((CGRect) -> Void)?
 
     /// `elements` is given where in the window the button is.

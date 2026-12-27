@@ -87,11 +87,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you open it, but its row stays until you leave the list, so nothing moves when you
   come back. Unread coordinators are in Projects only. The pictures
   stay on the device, small, and never come from another server than bb's.
-- **Projects** has a row for each: its name, its repository or folder, and how many
-  threads are open, the one used last first. Tap it for a new thread there, or hold
-  it to see its threads. The plus button adds a project: a repository your agents
-  have used, or any folder on one of bb's machines, also a new one. The name of a
-  folder leads to those around it. While the list is hidden, a button for a new
+- **Projects** has a row for each: its picture, its name, its repository or folder,
+  and how many threads are open, the one used last first. Tap it for a new thread
+  there, or hold it to see its threads. The plus button adds a project: a repository
+  your agents have used, or any folder on one of bb's machines, also a new one. The
+  name of a folder leads to those around it. While the list is hidden, a button for a new
   thread has its place, with the project of the thread in view.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
@@ -104,9 +104,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   list with two fingers. Read, snooze, settle or reply to all of them at the
   bottom; More has pin, move under another thread, notifications and delete. With
   a keyboard, the shift key and ⌘A work as well.
-- **A new thread** has the projects used last at hand, and its machine, branch and
-  permissions below. It opens in a sheet, as bb's other pages do, so you're back
-  where you were once you close it.
+- **A new thread** has the projects used last at hand, all others from A to Z in a
+  menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
+  other pages do, so you're back where you were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On an iPad it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
@@ -115,7 +115,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   once.
 - **Long answers** can be skimmed: what an agent says first, its headings and its bold
   words are bright, and the rest is softer, unless Increase Contrast is on. Code in a
-  line has the colour of the app. A list's marks stand in the margin.
+  line has the colour of a link. A list's marks stand in the margin.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
   edits, searches and the other tools, all of one size. The sign of each tells what
@@ -271,6 +271,10 @@ With the [Decisions](#plugins) plugin on the server:
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, along with those that a coordinator of several looks after.
+- **A project's picture** is what its repository shows on GitHub, or else the first
+  picture of its README, or its owner's icon. The Decisions plugin finds them
+  (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
+  Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the
   colour its thread has. A card's line is its last 14 days: the higher, the longer things took, amber
   from eight hours on and lighter red from a day on, with dots for days on which nothing
@@ -848,7 +852,17 @@ for it with the page's box.
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
   `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
-  the ground stays neutral.
+  the ground stays neutral, and links and buttons get stronger.
+- What one can act on in a thread is in the colour across from the thread's: links,
+  mentions, code in a line, the arrow that sends, and the buttons in its details. Red,
+  amber and green mean something here, so an opposite between them is turned on to cyan or
+  rose (`SkyColours.across`). `colours(of:)` hands them down to the thread and to what
+  stands beside it, and `Shade.link`, `.linkGround`, `.inWords` and `.suggestion` are the
+  thread's there and the app's blue elsewhere. A colour that says how something stands
+  stays the same everywhere.
+- Where threads come together, each has its own colour: `ThreadTile` in Work, and
+  `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
+  in the box. Signs keep their colours on it.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
 - A coordinator's last 14 days (`CourseLine`) are the lower edge of its band, and the end

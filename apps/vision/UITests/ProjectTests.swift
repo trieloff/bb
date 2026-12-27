@@ -71,6 +71,41 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""coordinator":"thr_demo00000003""#), heard)
     }
 
+    func testChoosesAmongAllProjectsByName() throws {
+        try begin(inACrowd: true)
+        app.buttons["New thread"].firstMatch.tap()
+        let all = app.buttons["All projects"].firstMatch
+        expect(all, "There's no way to all projects")
+        all.tap()
+        expect(menuItem("Alder tools"), "They don't begin with A", within: 5)
+        menuItem("Alder tools").rest()
+        let first = ["Alder tools", "Aspen tools", "Basil tools", "Bramble tools"]
+            .filter { menuItem($0).exists }
+        XCTAssertGreaterThan(first.count, 2)
+        let places = first.map { menuItem($0).frame.minY }
+        XCTAssertEqual(places, places.sorted(), "They aren't in order")
+
+        #if os(iOS)
+            // The menu reaches beyond the screen, so a swipe over all of it would miss it.
+            func middle(_ title: String) -> XCUICoordinate {
+                let frame = menuItem(title).frame
+                return app.coordinate(withNormalizedOffset: .zero)
+                    .withOffset(CGVector(dx: frame.midX, dy: frame.midY))
+            }
+            let (low, high) = (middle("Ember tools"), middle("Alder tools"))
+            let last = menuItem("New project")
+            for _ in 0..<12 where !(last.exists && last.isHittable) {
+                low.press(forDuration: 0, thenDragTo: high, withVelocity: .fast, thenHoldForDuration: 0)
+            }
+            let end = ["Wren tools", "No project", "New project"].map { menuItem($0) }
+            XCTAssertTrue(until { end.allSatisfy(\.exists) }, "The end isn't in view")
+            let bottom = end.map(\.frame.minY)
+            XCTAssertEqual(bottom, bottom.sorted(), "What isn't a project doesn't come last")
+            chooseMenuItem("Wren tools")
+            XCTAssertTrue(until { choice("Wren tools").isSelected }, "It isn't chosen")
+        #endif
+    }
+
     #if os(iOS)
         /// Without the list it's for the project of what's in view, on an iPad as on an
         /// open iPhone Duo.

@@ -26,6 +26,20 @@ extension [Pace] {
     }
 }
 
+extension ThreadBoard {
+    /// Those of the thread whose name it has. What waits may be there before the threads are,
+    /// and then it's the colour that the name gives.
+    func colours(of stop: Attention.Stop) -> SkyColours? {
+        guard case .one(let entry) = stop, let id = stop.paceID else { return nil }
+        return colours(of: id)
+            ?? SkyColours(
+                hue: Cover(
+                    threadID: id, name: entry.projectName ?? entry.name,
+                    isAlone: entry.coordinator != nil || entry.projectName == nil
+                ).hue)
+    }
+}
+
 /// How far a strip was moved sideways, for the next one to go on from there: small
 /// things are in a list, and everything else isn't.
 final class PilePlace {
@@ -35,6 +49,7 @@ final class PilePlace {
 
 /// What waits, side by side over the card.
 struct PileStrip: View {
+    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let focus: InboxFocus
@@ -66,6 +81,7 @@ struct PileStrip: View {
                             Button { focus.go(to: stop.id) } label: {
                                 AttentionChip(
                                     stop: stop, pace: paces.pace(of: stop),
+                                    disc: model.board.colours(of: stop)?.tile,
                                     isSelected: stop.id == focus.selection)
                             }
                             .buttonStyle(.plain)
@@ -167,7 +183,9 @@ struct PileList: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(focus.stops) { stop in
-                PileRow(stop: stop, pace: paces.pace(of: stop))
+                PileRow(
+                    stop: stop, pace: paces.pace(of: stop), colours: model.board.colours(of: stop)
+                )
                     .holdsActions(of: stop, focus: focus, open: open)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
@@ -230,6 +248,7 @@ private struct UnframedRow: UIViewRepresentable {
 private struct PileRow: View {
     let stop: Attention.Stop
     let pace: Pace?
+    let colours: SkyColours?
 
     /// What it's about: there's more room for it than in a chip.
     private func line(at now: Date) -> String {
@@ -239,10 +258,11 @@ private struct PileRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: stop.kind.symbol)
-                .foregroundStyle(stop.kind.shade)
-                .frame(width: 22)
-                .accessibilityLabel(stop.kind.spoken)
+            ThreadDisc(colours: colours) {
+                Image(systemName: stop.kind.symbol).foregroundStyle(stop.kind.shade)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stop.kind.spoken)
             VStack(alignment: .leading, spacing: 1) {
                 Text(stop.name).bold()
                 TimelineView(.everyMinute) { time in

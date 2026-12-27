@@ -160,7 +160,7 @@ export function readInCrowd(id) {
   seen.add(id);
 }
 
-const projectID = (name) =>
+export const projectID = (name) =>
   `proj_${name.toLowerCase().replaceAll(/\W/gu, "_")}`;
 const threadID = (title) =>
   `thr_${title.toLowerCase().replaceAll(/\W+/gu, "_").slice(0, 40)}`;
