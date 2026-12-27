@@ -56,6 +56,16 @@ struct Station: Identifiable, Hashable, Sendable {
         workers.prefix(Self.mostCompany).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
     }
 
+    /// With the threads that ask before all others, also if they're of another project,
+    /// so that they're among its company.
+    func bringingForward(_ asking: [ThreadSummary]) -> Station {
+        var station = self
+        let asking = asking.filter { $0.id != thread?.id }
+        let ids = Set(asking.map(\.id))
+        station.workers = asking + workers.filter { !ids.contains($0.id) }
+        return station
+    }
+
     private static let mostCompany = 5
 
     /// The pull requests fail in some number, but which ones isn't known.

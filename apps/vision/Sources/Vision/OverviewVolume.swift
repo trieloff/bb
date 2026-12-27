@@ -22,7 +22,10 @@ struct OverviewVolume: View {
     private var board: ThreadBoard { model.board }
 
     var body: some View {
-        let stations = Station.stations(of: board)
+        let stations = Station.stations(of: board).map { station in
+            station.bringingForward(
+                Table.entries(of: station, on: board).compactMap { board.thread($0.threadID) })
+        }
         let open = stations.first { $0.id == opened }
         let table = open.map { Table(of: $0, on: board, works) }
         let inHand = table?.works.first { $0.id == held }
@@ -206,7 +209,8 @@ struct OverviewVolume: View {
     private static func choices(for entry: Attention.Entry) -> [SlabFace.Choice] {
         let direct = entry.choices.filter { if case .answer = $0.effect { true } else { false } }
         let shown = direct.count <= 3 && !direct.isEmpty ? direct : []
-        guard !shown.isEmpty, entry.kind != .plan else {
+        // A plan is read first, and a key is typed in.
+        guard !shown.isEmpty, entry.kind != .plan, entry.kind != .secret else {
             return [.init(id: OverviewBar.thread, title: "Answer", isMain: true)]
         }
         return shown.map { .init(id: $0.id, title: $0.short ?? $0.title, isMain: $0.isMain) }
@@ -265,7 +269,7 @@ private struct Table {
     private static let most = 4
 
     static func entries(of station: Station, on board: ThreadBoard) -> [Attention.Entry] {
-        let ids = Set(station.family.map(\.id))
+        let ids = Set(([station.thread].compactMap(\.self) + station.workers).map(\.id))
         return (board.desk.attention?.entries ?? [])
             .filter { ids.contains($0.threadID) || $0.coordinator?.threadID == station.id }
             .sorted(by: Attention.Entry.comesBefore)
@@ -334,6 +338,8 @@ private struct OverviewBar: View {
                 Button("Open", action: onOpen)
             }
         }
+        // As wide as what's in it, also when that changes.
+        .fixedSize()
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(minHeight: 60)

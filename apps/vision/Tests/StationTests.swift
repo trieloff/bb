@@ -66,6 +66,17 @@
             #expect(station(0, .unread, .failed).distance(isAwaited: nil) == .far)
         }
 
+        /// Also one of another project, and one that others were used after.
+        @Test func hasWhoAsksInItsCompany() {
+            let station = Station(
+                thread("c"), Coordinator(id: "c", headline: nil, openQuestions: 0, openThreads: 8),
+                workers: (0..<8).map { thread("\($0)", .running) })
+            let asking = [thread("c"), thread("7", .running), thread("elsewhere")]
+            let company = Set(station.bringingForward(asking).company.map(\.id))
+            #expect(company.count == 5 && company.isSuperset(of: ["7", "elsewhere"]))
+            #expect(!company.contains("c"))
+        }
+
         @Test(arguments: [1, 5, 43, 90])
         func fitsAllInTheVolume(count: Int) {
             for distance in [Shelf.Distance.near, .middle, .far] {

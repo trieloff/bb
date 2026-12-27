@@ -12,7 +12,7 @@ final class Slab {
     private let size: SIMD3<Float>
     private var mark: EyeMark?
     private var shownFace: SlabFace?
-    private var shownSpine: String?
+    private var shownSpine: SpineText?
     private var shownFinish: Finish?
     private(set) var pose: Shelf.Pose?
 
@@ -28,7 +28,8 @@ final class Slab {
         self.size = size
         root.name = name
         body = ModelEntity(mesh: Self.mesh(size, corner: corner))
-        body.position.y = size.y / 2
+        // Its rounded edges can add to the depth. The front is where the face expects it.
+        body.position = [0, size.y / 2, size.z / 2 - (body.model?.mesh.bounds.max.z ?? size.z / 2)]
         body.components.set(GroundingShadowComponent(castsShadow: true))
         face.position = [0, size.y / 2, size.z / 2 + 0.0006]
         // From the top down, on the edge that faces forward on the shelf.
@@ -57,10 +58,10 @@ final class Slab {
         self.face.isEnabled = !showsSpine
         spine.isEnabled = showsSpine
         if showsSpine {
-            if title != shownSpine {
-                shownSpine = title
-                spine.components.set(
-                    ViewAttachmentComponent(rootView: SpineText(title: title ?? "", length: size.y)))
+            let text = SpineText(title: title ?? "", length: size.y, isBright: face.isBright)
+            if text != shownSpine {
+                shownSpine = text
+                spine.components.set(ViewAttachmentComponent(rootView: text))
             }
         } else if face != shownFace {
             shownFace = face
@@ -70,8 +71,8 @@ final class Slab {
         }
         let asks = !showsSpine && face.asks
         if asks, mark == nil {
-            let mark = EyeMark(height: 0.021)
-            mark.root.position = [size.x / 2 - 0.015, size.y - 0.018, size.z / 2 + 0.002]
+            let mark = EyeMark(height: 0.016)
+            mark.root.position = [size.x / 2 - 0.013, size.y - 0.0145, size.z / 2 + 0.002]
             root.addChild(mark.root)
             self.mark = mark
         }

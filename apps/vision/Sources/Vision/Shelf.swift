@@ -61,9 +61,10 @@ enum Shelf {
     static let handScale: Float = 2.5
 
     static let floor: Float = -0.16
-    /// The two steps: how high each is, and where its middle is in depth.
+    /// The two steps: how high each is, and where its middle is in depth. What stands on
+    /// one looks over what stands before it, also from straight ahead.
     static let steps: [(height: Float, depth: Float, length: Float)] = [
-        (0.062, -0.045, 0.13), (0.125, -0.165, 0.12),
+        (0.11, -0.045, 0.13), (0.215, -0.165, 0.12),
     ]
     static let width: Float = 0.86
 

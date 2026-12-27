@@ -87,7 +87,8 @@ struct SlabFace: View, @MainActor Equatable {
                 .padding(.trailing, asks ? 26 : 0)
             Text(line)
                 .font(.system(size: 12))
-                .opacity(0.85)
+                // Paler, it can't be read on a bright one.
+                .opacity(isBright ? 1 : 0.85)
                 .lineLimit(choices.isEmpty && picture == nil ? 7 : 4)
             Spacer(minLength: 0)
             if !choices.isEmpty {
@@ -134,7 +135,7 @@ struct SlabFace: View, @MainActor Equatable {
     }
 
     private static func width(of size: SIMD3<Float>) -> CGFloat { CGFloat(size.x) * points }
-    private static let ink = Color(red: 0.09, green: 0.16, blue: 0.18)
+    fileprivate static let ink = Color(red: 0.09, green: 0.16, blue: 0.18)
 }
 
 /// A pull request on a sheet.
@@ -170,14 +171,15 @@ private struct PullFace: View {
 }
 
 /// A coordinator's name along the edge, as on a book.
-struct SpineText: View {
+struct SpineText: View, @MainActor Equatable {
     let title: String
     let length: Float
+    let isBright: Bool
 
     var body: some View {
         Text(title)
             .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(.white.opacity(0.9))
+            .foregroundStyle(isBright ? SlabFace.ink : .white)
             .lineLimit(1)
             .frame(width: CGFloat(length) * SlabFace.points - 16, height: 14, alignment: .leading)
             .allowsHitTesting(false)
