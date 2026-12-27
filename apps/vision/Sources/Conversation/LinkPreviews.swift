@@ -261,7 +261,7 @@ extension MessageText {
                 case .quote(let blocks): walk(blocks, isInside: isInside)
                 case .list(let items): items.forEach { walk($0.blocks, isInside: true) }
                 case .table(let table): table.rows.joined().forEach { add($0) }
-                case .code, .pictures, .page, .unfinishedPage, .rule: break
+                case .code, .pictures, .page, .unfinishedPage, .surface, .unfinishedSurface, .rule: break
                 }
             }
         }

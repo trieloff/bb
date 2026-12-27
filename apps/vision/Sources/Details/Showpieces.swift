@@ -1,6 +1,6 @@
 import Foundation
 
-/// A page or picture an agent put in the thread.
+/// A page, surface or picture an agent put in the thread.
 struct Showpiece: Identifiable, Equatable {
     let id: String
     /// The message it's in.
@@ -26,13 +26,15 @@ extension Conversation {
 extension MessageText {
     fileprivate var showpieces: [(title: String, symbol: String)] {
         // Most messages have none, and needn't be gone through.
-        source.contains("inline-vis") || source.contains("![") ? Self.showpieces(in: blocks) : []
+        ["inline-vis", "a2ui", "!["].contains(where: source.contains) ? Self.showpieces(in: blocks) : []
     }
 
     private static func showpieces(in blocks: [Block]) -> [(title: String, symbol: String)] {
         blocks.flatMap { block -> [(title: String, symbol: String)] in
             switch block {
             case .page(let page): [(page.name, "macwindow")]
+            case .surface(.file(_, let title, _)): [(title, "macwindow")]
+            case .surface(.written(let text, _)): SurfaceText.title(of: text).map { [($0, "macwindow")] } ?? []
             case .pictures(let pictures): pictures.map { ($0.alt.isEmpty ? "Picture" : $0.alt, "photo") }
             case .quote(let blocks): showpieces(in: blocks)
             case .list(let items): items.flatMap { showpieces(in: $0.blocks) }

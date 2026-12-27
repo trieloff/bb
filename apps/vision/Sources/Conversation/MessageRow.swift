@@ -114,6 +114,7 @@ private struct AnswerRow: View {
         VStack(alignment: .leading, spacing: Rhythm.part) {
             MessageTextView(text: answer.text, isReport: true)
                 .environment(\.isBeingWritten, answer.isLive)
+                .environment(\.surfaceMessage, answer.id)
                 .contentShape(.rect)
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
             AttachmentsView(attachments: answer.attachments)

@@ -72,13 +72,15 @@ struct SideFile: Hashable, Sendable {
 
     enum Kind: Equatable, Sendable {
         case markdown, page, picture, code
+        /// An interface an agent described in A2UI.
+        case surface
         /// One the system can show, such as a PDF.
         case document
 
         var symbol: String {
             switch self {
             case .markdown: "doc.text"
-            case .page: "macwindow"
+            case .page, .surface: "macwindow"
             case .picture: "photo"
             case .code: "chevron.left.forwardslash.chevron.right"
             case .document: "doc"
@@ -87,6 +89,7 @@ struct SideFile: Hashable, Sendable {
     }
 
     var kind: Kind {
+        if SurfaceText.fileEndings.contains(where: path.lowercased().hasSuffix) { return .surface }
         let suffix = (path as NSString).pathExtension.lowercased()
         switch suffix {
         case "md", "markdown", "mdx": return .markdown

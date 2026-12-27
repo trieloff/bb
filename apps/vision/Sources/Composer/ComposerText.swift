@@ -399,4 +399,12 @@ extension UIApplication {
     static func stopWriting() {
         shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
+
+    /// Whether there's something to write in at this place of the window in front.
+    static func isField(at point: CGPoint) -> Bool {
+        let windows = shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first else { return false }
+        let views = sequence(first: window.hitTest(point, with: nil)) { $0?.superview }.prefix { $0 != nil }
+        return views.contains { $0 is UITextField || ($0 as? UITextView)?.isEditable == true }
+    }
 }

@@ -1,0 +1,245 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://getbb.app/a2ui/catalogs/bb/v1",
+ "protocolVersion": "1.0",
+ "title": "bb's components",
+ "description": "What bb adds to A2UI's basic catalog. A surface in this catalog may use every component and function of the basic catalog too.",
+ "catalogId": "https://getbb.app/a2ui/catalogs/bb/v1",
+ "components": {
+  "Table": {
+   "type": "object",
+   "description": "Values in rows and columns.",
+   "allOf": [
+    {
+     "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentCommon"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "component": {
+       "const": "Table"
+      },
+      "columns": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 12,
+       "items": {
+        "type": "object",
+        "properties": {
+         "label": {
+          "type": "string"
+         },
+         "align": {
+          "enum": [
+           "start",
+           "center",
+           "end"
+          ],
+          "default": "start"
+         }
+        },
+        "required": [
+         "label"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "rows": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicValue",
+       "description": "An array of rows, each an array of texts and numbers in the order of the columns. **bold** and `code` are drawn. At most 500 rows are shown."
+      },
+      "weight": {
+       "type": "number",
+       "description": "Its share of a Row or Column."
+      }
+     },
+     "required": [
+      "component",
+      "columns",
+      "rows"
+     ]
+    }
+   ],
+   "unevaluatedProperties": false
+  },
+  "Chart": {
+   "type": "object",
+   "description": "How a number changes or differs.",
+   "allOf": [
+    {
+     "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentCommon"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "component": {
+       "const": "Chart"
+      },
+      "kind": {
+       "enum": [
+        "bar",
+        "line",
+        "area",
+        "point"
+       ]
+      },
+      "data": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicValue",
+       "description": "An array of objects, one for each mark."
+      },
+      "x": {
+       "type": "string",
+       "description": "The key of the category or time. Values are shown in the order they come."
+      },
+      "y": {
+       "type": "string",
+       "description": "The key of the number. null leaves a gap."
+      },
+      "series": {
+       "type": "string",
+       "description": "The key that tells several series apart. At most 6 are drawn, in the order they come."
+      },
+      "title": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString"
+      },
+      "unit": {
+       "type": "string",
+       "maxLength": 12,
+       "description": "$, € and £ stand before the number, % right behind it, others after a space."
+      },
+      "horizontal": {
+       "type": "boolean",
+       "default": false,
+       "description": "Bars from left to right."
+      },
+      "height": {
+       "type": "number",
+       "minimum": 120,
+       "maximum": 480,
+       "default": 220
+      },
+      "weight": {
+       "type": "number",
+       "description": "Its share of a Row or Column."
+      }
+     },
+     "required": [
+      "component",
+      "kind",
+      "data",
+      "x",
+      "y"
+     ]
+    }
+   ],
+   "unevaluatedProperties": false
+  },
+  "Compare": {
+   "type": "object",
+   "description": "Two pictures of the same size on top of each other, with a divider to move.",
+   "allOf": [
+    {
+     "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentCommon"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "component": {
+       "const": "Compare"
+      },
+      "before": {
+       "type": "object",
+       "properties": {
+        "url": {
+         "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+         "description": "An https address, or thread-storage: or workspace: and a path."
+        },
+        "label": {
+         "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+         "description": "One or two words on the picture."
+        }
+       },
+       "required": [
+        "url",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "after": {
+       "type": "object",
+       "properties": {
+        "url": {
+         "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+         "description": "An https address, or thread-storage: or workspace: and a path."
+        },
+        "label": {
+         "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+         "description": "One or two words on the picture."
+        }
+       },
+       "required": [
+        "url",
+        "label"
+       ],
+       "additionalProperties": false
+      },
+      "description": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+       "description": "What a screen reader says."
+      },
+      "weight": {
+       "type": "number",
+       "description": "Its share of a Row or Column."
+      }
+     },
+     "required": [
+      "component",
+      "before",
+      "after"
+     ]
+    }
+   ],
+   "unevaluatedProperties": false
+  },
+  "Badge": {
+   "type": "object",
+   "description": "A word or two that stand out.",
+   "allOf": [
+    {
+     "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ComponentCommon"
+    },
+    {
+     "type": "object",
+     "properties": {
+      "component": {
+       "const": "Badge"
+      },
+      "text": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString"
+      },
+      "tone": {
+       "enum": [
+        "neutral",
+        "good",
+        "warning",
+        "bad",
+        "accent"
+       ],
+       "default": "neutral",
+       "description": "good, warning and bad also have a sign, so that colour isn't all that tells them apart."
+      },
+      "weight": {
+       "type": "number",
+       "description": "Its share of a Row or Column."
+      }
+     },
+     "required": [
+      "component",
+      "text"
+     ]
+    }
+   ],
+   "unevaluatedProperties": false
+  }
+ }
+}

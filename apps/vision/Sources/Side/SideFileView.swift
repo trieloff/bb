@@ -27,6 +27,8 @@ struct SideFileView: View {
             case .text(let text): SideFileText(text: text, file: file)
             case .markdown(let text): MarkdownDocument(text: text, heading: $heading)
             case .page(let html): SideFilePage(html: html, file: file, room: room)
+            case .surface(let text):
+                SurfaceDocument(source: text, file: file, threadID: room.thread.threadID, profile: shell.profile)
             case .picture(let url): SidePicture(room: room, file: file, copy: url)
             case .document(let url): SystemPreview(file: url)
             case .failed(let reason):
@@ -117,6 +119,7 @@ enum SideFileContent: Equatable {
     case text(String)
     case markdown(MessageText)
     case page(String)
+    case surface(String)
     case picture(URL)
     case document(URL)
     case failed(String)
@@ -125,7 +128,7 @@ enum SideFileContent: Equatable {
     var source: String? {
         switch self {
         case .markdown(let text): text.source
-        case .page(let html): html
+        case .page(let text), .surface(let text): text
         default: nil
         }
     }
@@ -149,13 +152,14 @@ enum SideFileContent: Equatable {
     @concurrent
     private static func read(_ data: Data, of file: SideFile) async -> Self {
         let kind = file.kind
-        if [.markdown, .page, .code].contains(kind), data.count <= mostText,
+        if [.markdown, .page, .surface, .code].contains(kind), data.count <= mostText,
             !data.prefix(8000).contains(0)
         {
             let text = String(decoding: data, as: UTF8.self)
             return switch kind {
             case .markdown: .markdown(MessageText(file: text, picture: file.picture))
             case .page: .page(text)
+            case .surface: .surface(text)
             default: .text(text)
             }
         }

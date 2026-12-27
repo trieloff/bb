@@ -410,6 +410,7 @@ function buildFor(platform) {
     [
       "-project",
       "BBVision.xcodeproj",
+      "-skipPackagePluginValidation",
       "-scheme",
       platform.scheme,
       "-configuration",

@@ -142,6 +142,12 @@ private struct MessageBlock: View {
             AgentPageView(page: page).id(page)
         case .unfinishedPage(let source):
             UnfinishedPage(source: source)
+        case .surface(.written(let text, let index)):
+            SurfaceInMessage(source: text, index: index)
+        case .surface(.file(let path, let title, let isInWorkspace)):
+            SurfaceFileRow(path: path, title: title, isInWorkspace: isInWorkspace)
+        case .unfinishedSurface:
+            SurfaceBeingWritten()
         case .rule:
             Divider().padding(.vertical, 4)
         }

@@ -25,6 +25,15 @@ settings:
       BB_PUSH_ENVIRONMENT: development
     Release:
       BB_PUSH_ENVIRONMENT: production
+packages:
+  # What agents describe in A2UI. The app draws it with views of its own.
+  A2UISwiftCore:
+    url: https://github.com/a2ui-project/a2ui
+    revision: dcc9f1820f6daacb2b8cd78ef2aa630c7f517651
+  # Its JSON and schemas, which the app also uses directly.
+  JSONSchema:
+    url: https://github.com/ajevans99/swift-json-schema
+    exactVersion: 0.13.2
 targets:
   BBVision:
     type: application
@@ -65,6 +74,10 @@ targets:
         "PRODUCT_NAME[sdk=macosx*]": DoubbleVision
         "PRODUCT_MODULE_NAME": BBVision
     dependencies:
+      - package: A2UISwiftCore
+        products: [A2UISwiftCore, BasicCatalog]
+      - package: JSONSchema
+        products: [JSONSchema, OrderedJSON]
       - target: BBVisionWidgets
         destinationFilters: [iOS, visionOS]
       - target: BBVisionWatch
@@ -180,7 +193,12 @@ targets:
     platform: auto
     supportedDestinations: [iOS, visionOS]
     sources:
-      - Tests
+      - path: Tests
+        excludes: [Surfaces]
+      # The samples that bb's plugin a2ui is tested with, as a folder.
+      - path: Tests/Surfaces
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: BBVision
     settings:
