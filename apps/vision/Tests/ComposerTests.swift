@@ -41,7 +41,7 @@ struct ComposerTests {
         let shell = WebShell(
             profile: ServerProfile(
                 id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct),
-            path: "/", model: model, style: PageStyle(usesGlass: false), textScale: 1)
+            path: "/", model: model, style: PageStyle(usesGlass: false))
         let composer = composer()
         let staged = try StagedWindow(size: CGSize(width: 200, height: 200))
         staged.window.rootViewController = UIHostingController(

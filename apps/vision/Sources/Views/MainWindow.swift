@@ -6,7 +6,6 @@ struct MainWindow: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @AppStorage(Preference.glass) private var usesGlass = true
-    @AppStorage(Preference.textScale) private var textScale = 1.0
     @SceneStorage("places") private var storedPlaces = ""
     @State private var shell: WebShell?
     @State private var places = AppPlaces()
@@ -111,8 +110,7 @@ struct MainWindow: View {
         model.requestedPage = nil
         places = page?.path == "/" ? AppPlaces() : AppPlaces(kept: storedPlaces, for: profile.id)
         let next = WebShell(
-            profile: profile, path: "/", model: model, style: PageStyle(usesGlass: usesGlass),
-            textScale: textScale)
+            profile: profile, path: "/", model: model, style: PageStyle(usesGlass: usesGlass))
         if supportsMultipleWindows {
             next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
         }

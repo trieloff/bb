@@ -6,7 +6,6 @@ struct ThreadWindow: View {
     @Environment(\.openWindow) private var openWindow
     @Environment(\.dismissWindow) private var dismissWindow
     @Environment(\.scenePhase) private var phase
-    @AppStorage(Preference.textScale) private var textScale = 1.0
     let reference: ThreadReference?
     @State private var shell: WebShell?
     @State private var places = AppPlaces(tab: AppPlaces.tabOfWindow)
@@ -60,7 +59,7 @@ struct ThreadWindow: View {
         guard shell?.profile != profile else { return }
         let next = WebShell(
             profile: profile, path: reference.path, model: model,
-            style: PageStyle(usesGlass: false), textScale: textScale)
+            style: PageStyle(usesGlass: false))
         next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
         places = AppPlaces(tab: AppPlaces.tabOfWindow)
         places.open(reference)

@@ -126,7 +126,12 @@ final class SidePage: NSObject {
             ? PageWebView(frame: frame, configuration: configuration)
             : WKWebView(frame: frame, configuration: configuration)
         super.init()
-        if isPanel { install(tab, room, shell) }
+        if isPanel {
+            install(tab, room, shell)
+            webView.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+                [weak self] (_: WKWebView, _) in self?.applyScale()
+            }
+        }
         webView.navigationDelegate = self
         webView.uiDelegate = shell
         webView.allowsBackForwardNavigationGestures = !isPanel
@@ -255,8 +260,8 @@ final class SidePage: NSObject {
 
     /// As large as the messages, and not larger once something in it is typed in.
     private func applyScale() {
-        let scale = UserDefaults.standard.object(forKey: Preference.textScale) as? Double ?? 1
-        webView.evaluateJavaScript(PageStyle.scaleScript(scale))
+        webView.evaluateJavaScript(
+            PageStyle.scaleScript(PageStyle.scale(for: webView.traitCollection)))
     }
 
     private final class Relay: NSObject, WKScriptMessageHandler {

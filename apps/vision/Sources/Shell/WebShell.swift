@@ -95,7 +95,6 @@ final class WebShell: NSObject {
     @ObservationIgnored private let server: PromptServer
     @ObservationIgnored private let voice = VoiceRecorder()
     @ObservationIgnored private var style: PageStyle
-    @ObservationIgnored private var textScale: Double
     /// Whether the page can go to a path without loading again.
     @ObservationIgnored private var pageNavigates = false
     /// Whether the server's web app has bb's larger touch targets. Without
@@ -117,14 +116,11 @@ final class WebShell: NSObject {
     static let pageHandlerName = "bbPage"
     static let enlargedPageScale = 1.25
 
-    init(
-        profile: ServerProfile, path: String, model: AppModel, style: PageStyle, textScale: Double
-    ) {
+    init(profile: ServerProfile, path: String, model: AppModel, style: PageStyle) {
         self.profile = profile
         self.path = path
         self.model = model
         self.style = style
-        self.textScale = textScale
         session = model.session(for: profile)
         server = PromptServer(session: session)
         conversation = PageConversation()
@@ -138,6 +134,9 @@ final class WebShell: NSObject {
 
         webView.navigationDelegate = self
         webView.uiDelegate = self
+        webView.registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) {
+            [weak self] (_: PageWebView, _) in self?.applyZoom()
+        }
         webView.scrollView.bounces = false
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         // The app's own messages show through the page.
@@ -424,9 +423,7 @@ final class WebShell: NSObject {
 
     // MARK: - Appearance
 
-    func apply(style: PageStyle, textScale: Double) {
-        self.textScale = textScale
-        applyZoom()
+    func apply(style: PageStyle) {
         guard style != self.style else { return }
         self.style = style
         installScripts()
@@ -436,8 +433,9 @@ final class WebShell: NSObject {
     var pageStyle: PageStyle { style }
 
     private func applyZoom() {
+        let scale = PageStyle.scale(for: webView.traitCollection)
         webView.evaluateJavaScript(
-            PageStyle.scaleScript(textScale * (hasLargeTargets ? 1 : Self.enlargedPageScale)))
+            PageStyle.scaleScript(scale * (hasLargeTargets ? 1 : Self.enlargedPageScale)))
     }
 
     private func readLargeTargets() async {

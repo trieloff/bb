@@ -24,27 +24,65 @@ struct PageStyleTests {
             <body style="margin:0">page</body>
             """, baseURL: nil)
 
-        func width() async -> Double? {
-            try? await view.evaluateJavaScript(
-                "document.readyState === 'complete' ? document.documentElement.clientWidth : -1")
-                as? Double
-        }
-        func settles(at expected: Double) async -> Bool {
-            for _ in 0..<100 {
-                if let width = await width(), abs(width - expected) <= 1 { return true }
-                try? await Task.sleep(for: .milliseconds(50))
-            }
-            return false
-        }
-        #expect(await settles(at: 1000))
+        #expect(await settles(view, at: 1000))
         for (scale, expected) in [(1.25, 800.0), (1.0, 1000.0), (0.8, 1250.0), (1.0, 1000.0)] {
             for isHeld in [false, true] {
                 let script = PageStyle.scaleScript(scale, isHeld: isHeld)
                 _ = try await view.evaluateJavaScript(script + "; true")
-                let width = await width()
-                #expect(await settles(at: expected), "At \(scale) the page is \(width ?? -1) wide")
+                let width = await width(of: view)
+                #expect(
+                    await settles(view, at: expected), "At \(scale) the page is \(width ?? -1) wide")
             }
         }
+    }
+
+    /// As soon as another size is chosen in the system's settings.
+    @Test func growsWithTheTextOfTheDevice() async throws {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 1000, height: 600)
+        window.traitOverrides.preferredContentSizeCategory = .large
+        let shell = WebShell(
+            profile: ServerProfile(
+                id: "p", label: "P", serverURL: URL(string: "http://sizes.example.test")!,
+                mode: .direct),
+            path: "/",
+            model: AppModel(
+                defaults: UserDefaults(suiteName: "PageStyleTests")!,
+                credentials: CredentialStore(service: "PageStyleTests")),
+            style: PageStyle(usesGlass: false))
+        shell.webView.frame = window.bounds
+        window.addSubview(shell.webView)
+        window.isHidden = false
+        defer { window.isHidden = true }
+        shell.webView.loadHTMLString(
+            """
+            <!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+            <body style="margin:0">page</body>
+            """, baseURL: shell.profile.serverURL)
+        #expect(await settles(shell.webView, at: 1000))
+        for (size, least) in [
+            (UIContentSizeCategory.extraExtraLarge, 1.2), (.accessibilityExtraLarge, 1.5), (.large, 1),
+        ] {
+            window.traitOverrides.preferredContentSizeCategory = size
+            let scale = PageStyle.scale(for: window.traitCollection)
+            #expect((least...1.5).contains(scale))
+            #expect(await settles(shell.webView, at: 1000 / scale), "It stays as it was at \(size)")
+        }
+    }
+
+    private func width(of view: WKWebView) async -> Double? {
+        try? await view.evaluateJavaScript(
+            "document.readyState === 'complete' ? document.documentElement.clientWidth : -1") as? Double
+    }
+
+    private func settles(_ view: WKWebView, at expected: Double) async -> Bool {
+        for _ in 0..<100 {
+            if let width = await width(of: view), abs(width - expected) <= 1 { return true }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        return false
     }
 
     #if os(iOS)

@@ -5,7 +5,6 @@ struct ThreadWindow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow
     @AppStorage(Preference.glass) private var usesGlass = true
-    @AppStorage(Preference.textScale) private var textScale = 1.0
     let reference: ThreadReference?
     @State private var shell: WebShell?
     @State private var places = AppPlaces(tab: AppPlaces.tabOfWindow)
@@ -29,7 +28,7 @@ struct ThreadWindow: View {
             guard shell?.profile != profile else { return }
             let next = WebShell(
                 profile: profile, path: reference.path, model: model,
-                style: PageStyle(usesGlass: usesGlass), textScale: textScale)
+                style: PageStyle(usesGlass: usesGlass))
             next.onOpenThread = { openWindow(id: WindowID.thread, value: $0) }
             places = AppPlaces(tab: AppPlaces.tabOfWindow)
             places.open(reference)
@@ -52,7 +51,7 @@ struct ThreadWindow: View {
             }
             Menu("More", systemImage: "ellipsis") {
                 Button("Reload", systemImage: "arrow.clockwise") { Task { await shell.reload() } }
-                AppearanceMenuItems()
+                GlassToggle()
             }
         }
         PluginToolbarItems(shell: shell, placement: .bottomOrnament)

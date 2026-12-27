@@ -122,7 +122,6 @@ struct PageServices: ViewModifier {
     @Environment(AppPlaces.self) private var places: AppPlaces?
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(Preference.glass) private var usesGlass = true
-    @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
 
     func body(content: Content) -> some View {
@@ -149,16 +148,11 @@ struct PageServices: ViewModifier {
             .modifier(DialogPresenter(dialogs: shell.dialogs))
             .onChange(of: shell.takesCards) { shell.applyBar() }
             .onChange(of: shell.takesInbox) { shell.applyBar() }
-            .onChange(of: usesGlass) { apply() }
-            .onChange(of: textScale) { apply() }
+            .onChange(of: usesGlass) { shell.apply(style: PageStyle(usesGlass: usesGlass)) }
             .onChange(of: model.profiles) { shell.sendServers() }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .active { Task { await shell.resume() } }
             }
-    }
-
-    private func apply() {
-        shell.apply(style: PageStyle(usesGlass: usesGlass), textScale: textScale)
     }
 }
 
@@ -215,25 +209,16 @@ private struct AskPresenter: ViewModifier {
 /// Settings kept in UserDefaults, by key.
 enum Preference {
     static let glass = "glassBackground"
-    static let textScale = "textScale"
     static let liveActivity = "liveActivity"
-    static let textScales: [Double] = [0.85, 1, 1.15, 1.3, 1.5]
 }
 
-/// How a window looks, for its More menu.
-struct AppearanceMenuItems: View {
-    @AppStorage(Preference.glass) private var usesGlass = true
-    @AppStorage(Preference.textScale) private var textScale = 1.0
+#if os(visionOS)
+    /// Whether the room shows through the window.
+    struct GlassToggle: View {
+        @AppStorage(Preference.glass) private var usesGlass = true
 
-    var body: some View {
-        #if os(visionOS)
+        var body: some View {
             Toggle("Glass background", systemImage: "square.on.square.dashed", isOn: $usesGlass)
-        #endif
-        Picker("Text size", systemImage: "textformat.size", selection: $textScale) {
-            ForEach(Preference.textScales, id: \.self) { scale in
-                Text(scale, format: .percent).tag(scale)
-            }
         }
-        .pickerStyle(.menu)
     }
-}
+#endif

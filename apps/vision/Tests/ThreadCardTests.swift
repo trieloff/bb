@@ -14,7 +14,7 @@ struct ThreadCardTests {
             profile: ServerProfile(
                 id: "p", label: "P", serverURL: URL(string: "http://card.example.test")!,
                 mode: .direct),
-            path: "/threads/a", model: model, style: PageStyle(usesGlass: false), textScale: 1)
+            path: "/threads/a", model: model, style: PageStyle(usesGlass: false))
         shell.open(.init(path: "/threads/b", showsCard: true))
         #expect(shell.path == "/threads/b" && shell.isShowingCard)
 

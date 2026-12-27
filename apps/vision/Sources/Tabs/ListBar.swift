@@ -125,8 +125,8 @@ struct SettingsMenu: View {
                 }
             }
             Section {
-                AppearanceMenuItems()
                 #if os(visionOS)
+                    GlassToggle()
                     EyeToggle()
                 #elseif !targetEnvironment(macCatalyst)
                     LiveActivityToggle()

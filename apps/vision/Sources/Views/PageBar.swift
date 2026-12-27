@@ -116,7 +116,6 @@ struct AnchoredButton<Label: View>: View {
 
 /// Opens bb's menu for the thread, with the app's own items around it.
 struct ThreadMenuButton<Label: View>: View {
-    @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
     /// What comes first in it.
     var first: [UIAction] = []
@@ -151,24 +150,11 @@ struct ThreadMenuButton<Label: View>: View {
             // The ornament's menu has the rest.
             return [share]
         #else
-            return [share] + pageItems
+            let reload = UIAction(title: "Reload", image: UIImage(systemName: "arrow.clockwise")) {
+                _ in reload()
+            }
+            return [share, reload]
         #endif
-    }
-
-    private var pageItems: [UIMenuElement] {
-        let sizes = Preference.textScales.map { scale in
-            UIAction(
-                title: scale.formatted(.percent), state: scale == textScale ? .on : .off
-            ) { _ in textScale = scale }
-        }
-        return [
-            UIAction(title: "Reload", image: UIImage(systemName: "arrow.clockwise")) { _ in
-                reload()
-            },
-            UIMenu(
-                title: "Text size", image: UIImage(systemName: "textformat.size"),
-                options: .singleSelection, children: sizes),
-        ]
     }
 }
 
@@ -179,7 +165,9 @@ struct PageMenuItems: View {
     var body: some View {
         if let link = shell.link { ShareLink(item: link) }
         ReloadButton(shell: shell)
-        AppearanceMenuItems()
+        #if os(visionOS)
+            GlassToggle()
+        #endif
     }
 }
 

@@ -114,7 +114,7 @@ struct PageParkingTests {
             profile: ServerProfile(
                 id: "p", label: "P", serverURL: URL(string: "http://parking.example.test")!,
                 mode: .direct),
-            path: "/", model: model, style: PageStyle(usesGlass: false), textScale: 1)
+            path: "/", model: model, style: PageStyle(usesGlass: false))
         return (window, shell)
     }
 

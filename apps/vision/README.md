@@ -62,7 +62,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
-- **The gear** has bb's other pages, the servers, the text size and Reload.
+- **The gear** has bb's other pages, the servers and Reload.
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
@@ -322,7 +322,7 @@ Push notifications aren't supported: bb sends them to its official app only.
   it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
   system's, and always dark, as windows are there. One tint is behind all of it, as text
-  on plain glass is hard to read. The gear turns the glass off and changes the text size.
+  on plain glass is hard to read. The gear turns the glass off.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -339,7 +339,7 @@ Settings → Mobile, or `bb connect machine-code`.
   size of the window moves it. Lying down there's room for both beside the thread.
   Upright there's one at a time, over the thread, until you choose something or tap
   beside it.
-- The thread's menu, under its title, has the text size and Reload too.
+- The thread's menu, under its title, has Reload too.
 - On iPad, a thread opens in a window of its own from its menu in a list. The
   first button there takes it back to the main window.
 - The page's haptics play on iPhone, and pairing scans the QR code.

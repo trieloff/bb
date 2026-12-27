@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// How a page is dressed for the device before it draws.
 struct PageStyle: Equatable, Sendable {
@@ -52,6 +52,16 @@ struct PageStyle: Equatable, Sendable {
           if (glass) glass.media = "\(usesGlass ? "all" : "not all")";
         })();
         """
+    }
+
+    /// How large a page is for the size of text chosen on the device. Everything in it
+    /// grows with its words, so with the largest ones it stops while there's room for them.
+    static func scale(for traits: UITraitCollection) -> Double {
+        func words(_ traits: UITraitCollection) -> Double {
+            UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits).pointSize
+        }
+        let usual = words(UITraitCollection(preferredContentSizeCategory: .large))
+        return min((words(traits) / usual * 100).rounded() / 100, 1.5)
     }
 
     /// Enlarges the page and lays it out again for the width that leaves.

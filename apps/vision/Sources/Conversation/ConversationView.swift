@@ -3,8 +3,6 @@ import SwiftUI
 /// A thread's messages, with what can be done with them.
 struct ThreadMessages: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
     let conversation: Conversation
     @State private var show = PictureShow()
@@ -18,7 +16,6 @@ struct ThreadMessages: View {
         .environment(conversation)
         .environment(\.messageActions, actions)
         .environment(shell.look)
-        .dynamicTypeSize(typeSize.scaled(by: textScale))
         .environment(\.openURL, OpenURLAction(handler: open))
         .opensPictures(in: show)
         .onChange(of: conversation.phase) { _, phase in
@@ -84,16 +81,6 @@ struct ThreadMessages: View {
         if let picture = link.picture, conversation.open(link: picture, in: show) { return .handled }
         shell.side.open(.link(link), in: thread)
         return .handled
-    }
-}
-
-extension DynamicTypeSize {
-    /// The size the page's scale comes closest to.
-    func scaled(by scale: Double) -> DynamicTypeSize {
-        let sizes = Self.allCases
-        let steps = Int(((scale - 1) / 0.15).rounded())
-        guard let index = sizes.firstIndex(of: self) else { return self }
-        return sizes[min(max(index + steps, 0), sizes.count - 1)]
     }
 }
 
