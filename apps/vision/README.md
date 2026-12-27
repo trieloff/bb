@@ -550,7 +550,8 @@ the talk goes on whatever the app shows.
 - `Sources/Talk/PageTalk.swift` is the app's half, `shell.talk`.
 - `TalkBar` is the small bar. `TalkPlace` has it above the tabs, and `MessageBox`
   above the box. It's empty while there's nothing to show.
-- `TalkStage` puts the full view, `TalkView`, where the device has room for it.
+- `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
+  Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 

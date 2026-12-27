@@ -507,8 +507,8 @@ private struct TalkField: View {
 }
 
 #if os(visionOS)
-    /// An ornament has a window of its own, which gets what's typed only once
-    /// it's the key window. Focus alone doesn't make it that.
+    /// The talk's window gets what's typed only once it's the key window. Focus
+    /// alone doesn't make it that.
     private struct TalkKeyWindow: UIViewRepresentable {
         let onReady: () -> Void
 

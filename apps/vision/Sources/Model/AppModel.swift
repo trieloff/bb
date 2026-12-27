@@ -32,6 +32,8 @@ final class AppModel {
     #if os(visionOS)
         /// The design that's open in a window of its own.
         var openDesign: OpenDesign?
+        /// The page whose talk is in a window of its own.
+        weak var talking: WebShell?
     #endif
 
     @ObservationIgnored private var sessions: [String: ServerSession] = [:]

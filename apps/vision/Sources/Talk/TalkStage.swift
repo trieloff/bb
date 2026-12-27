@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Where a window shows all of the talk: over everything on a phone, in the
-/// left half of an open iPhone Duo, in a panel at the top right on iPad, and
-/// beside the window on Apple Vision Pro. Where the app stays in view, it also
+/// left half of an open iPhone Duo, in a panel at the top right on iPad, and in
+/// a window of its own on Apple Vision Pro. Where the app stays in view, it also
 /// stays in use.
 struct TalkStage: ViewModifier {
     let shell: WebShell?
@@ -13,24 +13,20 @@ struct TalkStage: ViewModifier {
     #if os(visionOS)
         static let staysOpen = true
 
+        @Environment(AppModel.self) private var model
+        @Environment(\.openWindow) private var openWindow
+
         func body(content: Content) -> some View {
-            content.ornament(
-                visibility: shell?.talk.isFull == true && !isInSheet ? .visible : .hidden,
-                attachmentAnchor: .scene(.topTrailing), contentAlignment: .topLeading
-            ) {
-                if let shell {
-                    let shape = RoundedRectangle(cornerRadius: 38, style: .continuous)
-                    TalkView(shell: shell, layout: .panel)
-                        .frame(width: 430)
-                        .frame(maxHeight: 720)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .background(Shade.talkGround, in: shape)
-                        .glassBackgroundEffect(in: shape)
-                        .overlay { TalkRing(talk: shell.talk, shape: shape) }
-                        .padding(.leading, 20)
-                        .environment(shell.model)
+            content
+                .onChange(of: !isInSheet && shell?.talk.isFull == true) { _, isFull in
+                    guard isFull else { return }
+                    model.talking = shell
+                    openWindow(id: WindowID.talk, value: RoomKey.only)
                 }
-            }
+                // The talk went with the page it was in.
+                .onChange(of: shell.map { ObjectIdentifier($0) }) { old, _ in
+                    if model.talking.map({ ObjectIdentifier($0) }) == old { model.talking = nil }
+                }
         }
     #else
         @Environment(AppPlaces.self) private var places

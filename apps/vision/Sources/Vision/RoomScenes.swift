@@ -42,6 +42,25 @@ struct RoomScenes: Scene {
         .defaultSize(width: 1200, height: 960)
         .restorationBehavior(.disabled)
 
+        WindowGroup("Talk", id: WindowID.talk, for: RoomKey.self) { _ in
+            TalkWindow()
+                #if DEBUG
+                    .modifier(Rehearsed())
+                #endif
+                .environment(model)
+        }
+        // It has the talk's own ground.
+        .windowStyle(.plain)
+        .defaultSize(width: 430, height: 660)
+        .windowResizability(.contentSize)
+        .restorationBehavior(.disabled)
+        .defaultWindowPlacement { _, context in
+            if let main = context.windows.first(where: { $0.id == WindowID.main }) {
+                return WindowPlacement(.trailing(main))
+            }
+            return WindowPlacement(.none)
+        }
+
         // Opened with one fixed value, so there's a single one.
         WindowGroup("Overview", id: WindowID.overview, for: RoomKey.self) { _ in
             OverviewVolume()
