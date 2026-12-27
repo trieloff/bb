@@ -78,10 +78,11 @@ enum ButtonSize {
 
 extension View {
     /// Dresses the window in the theme chosen in bb. On a Mac, SwiftUI would leave out the
-    /// title and the toolbar, which are the window's own.
+    /// title and the toolbar, which are the window's own. On an iPhone it would decide about
+    /// the clock, which has to be white over a thread's picture.
     @ViewBuilder
     func windowTheme(_ theme: ColorScheme?) -> some View {
-        #if targetEnvironment(macCatalyst)
+        #if os(iOS)
             background { WindowTheme(theme: theme) }
         #else
             preferredColorScheme(theme)
