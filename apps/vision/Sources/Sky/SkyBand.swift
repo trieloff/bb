@@ -285,7 +285,7 @@ struct RoomForSky: View {
 
     var body: some View {
         let line = model.board.pace(of: threadID)?.isKnown == true ? SkyBand.rise : 0
-        if line + SkyBand.strip > 0 { Color.clear.frame(height: line + SkyBand.strip) }
+        Color.clear.frame(height: line + SkyBand.strip)
     }
 }
 
