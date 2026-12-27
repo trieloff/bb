@@ -310,6 +310,8 @@ private struct SurfaceSheet: View {
     let content: Node?
     let close: () -> Void
     @State private var column = ThreadColumn().enclosed(by: 0)
+    /// The thread's would open behind the sheet.
+    @State private var show = PictureShow()
 
     var body: some View {
         NavigationStack {
@@ -331,6 +333,7 @@ private struct SurfaceSheet: View {
                 }
             }
         }
+        .opensPictures(in: show)
         #if !os(visionOS)
             .presentationDetents([.medium, .large])
         #endif
