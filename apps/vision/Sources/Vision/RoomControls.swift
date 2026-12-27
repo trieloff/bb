@@ -28,7 +28,7 @@ private struct OwnWindowButton: View {
     }
 }
 
-/// Shows and hides the tray of coordinators.
+/// Shows and hides the coordinators in the room.
 private struct OverviewToggle: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openWindow) private var openWindow

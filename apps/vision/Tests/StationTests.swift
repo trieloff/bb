@@ -32,37 +32,6 @@
                     + "\(20.6.formatted()) done a day, 1 thread running")
         }
 
-        /// The question mark on a tower, in words.
-        @Test func namesTheQuestionsItCounts() async throws {
-            let subject = { (id: String) in
-                DecisionInbox.Subject(
-                    id: id, projectID: "p", projectName: nil, title: "T", date: .distantPast)
-            }
-            let card = DecisionInbox.Card(
-                subject: subject("c"), summary: "S",
-                items: [
-                    .init(id: "q1", kind: .question, text: "Which?", state: .open),
-                    .init(id: "q2", kind: .question, text: "When?", state: .answered),
-                    .init(id: "n", kind: .next, text: "Go", state: .open),
-                ])
-            let other = DecisionInbox.Card(subject: subject("a"), summary: "S", items: card.items)
-            let inquiry = DecisionInbox.Inquiry(
-                subject: subject("c"), id: "i", via: "resolve",
-                questions: [
-                    .init(id: "x", prompt: "Who?", multiSelect: false, allowFreeText: true, options: [])
-                ])
-            let inbox = DecisionInbox(inquiries: [inquiry], cards: [other, card])
-            let coordinator = Coordinator(id: "c", headline: nil, openQuestions: 2, openThreads: 1)
-            let station = Station(thread("c"), coordinator, workers: [thread("a")])
-
-            let asked = station.asked(in: inbox, isPersonal: false, card: inbox.card)
-            #expect(asked.map(\.text) == ["Who?", "Which?"])
-            #expect(asked.map(\.isOnCard) == [false, true])
-            // The personal project's threads count as its coordinator's own.
-            let all = station.asked(in: inbox, isPersonal: true, card: inbox.card)
-            #expect(all.map(\.threadID) == ["c", "c", "a"] && Set(all.map(\.id)).count == 3)
-        }
-
         /// A project without a repository has its threads to go by.
         @Test func countsThreadsWithoutARepository() {
             let coordinator = Coordinator(
@@ -78,27 +47,82 @@
             #expect(Station.title("Release Agent") == "Release Agent")
         }
 
-        @Test func fitsEveryTowerInTheVolume() {
-            let size = OverviewVolume.size
-            for count in 1...OverviewScene.capacity {
-                let places = (0..<count).map { OverviewScene.position($0, of: count) }
-                #expect(Set(places).count == count)
-                for place in places {
-                    #expect(abs(place.x) + Tower.width / 2 <= Float(size.width) / 2)
-                    #expect(place.y + Tower.stackHeight + 0.07 <= Float(size.height) / 2)
-                }
+        /// Who asks stands in front, who works in the middle, and all others on the shelf.
+        @Test func standsNearerTheMoreItWants() {
+            func station(_ questions: Int, _ own: ThreadSummary.State, _ worker: ThreadSummary.State)
+                -> Station
+            {
+                Station(
+                    thread("c", own),
+                    Coordinator(id: "c", headline: nil, openQuestions: questions, openThreads: 1),
+                    workers: [thread("a", worker)])
             }
-            #expect(Tower.pitch(of: 100) * 100 <= Tower.stackHeight + 0.0001)
-            #expect(Tower.beads(0.3) == 0 && Tower.beads(20.6) == 21 && Tower.beads(500) == 36)
+            #expect(station(1, .idle, .idle).distance(isAwaited: nil) == .near)
+            #expect(station(0, .failed, .idle).distance(isAwaited: nil) == .near)
+            #expect(station(0, .unread, .running).distance(isAwaited: nil) == .middle)
+            // One just answered goes back at once.
+            #expect(station(1, .idle, .running).distance(isAwaited: false) == .middle)
+            // Its coordinator looks after that.
+            #expect(station(0, .unread, .failed).distance(isAwaited: nil) == .far)
         }
 
-        /// The closest any two towers get, so none stands in another.
-        @Test func keepsTowersApart() {
-            for count in 2...OverviewScene.capacity {
-                let places = (0..<count).map { OverviewScene.position($0, of: count) }
-                for (index, place) in places.enumerated() {
-                    for other in places[(index + 1)...] {
-                        #expect(distance(place, other) > 2 * Tower.baseRadius(issues: 1000))
+        @Test(arguments: [1, 5, 43, 90])
+        func fitsAllInTheVolume(count: Int) {
+            for distance in [Shelf.Distance.near, .middle, .far] {
+                let stations = (0..<count).map { (id: "\($0)", distance: distance) }
+                let poses = Shelf.poses(of: stations)
+                #expect(poses.count == count)
+                for pose in poses.values { expectInside(pose, Shelf.slab) }
+            }
+        }
+
+        @Test func keepsWhoAsksInOrder() {
+            let stations = (0..<6).map { (id: "\($0)", distance: Shelf.Distance.near) }
+            let poses = Shelf.poses(of: stations + [(id: "w", distance: .middle)])
+            let row = ["4", "5", "w"].compactMap { poses[.station($0)]?.place.x }
+            #expect(row.count == 3 && row == row.sorted())
+            #expect(poses[.station("3")]!.place.z > poses[.station("4")]!.place.z)
+        }
+
+        @Test func laysOutWhatAnOpenOneHolds() {
+            let columns: [Shelf.Column] = [
+                .init(designs: ["d1", "d2", "d3"]),
+                .init(worker: "a", works: ["w1", "w2", "w3", "w4"]),
+                .init(worker: "b"), .init(worker: "c", works: ["w5"]), .init(worker: "e"),
+                .init(worker: "f", designs: ["d4", "d5"], works: ["w6"]),
+            ]
+            let ids = (0..<43).map(String.init)
+            let poses = Shelf.poses(of: ids, open: "7", columns: columns, resting: ["b"])
+            #expect(poses.count == 43 + 5 + 11)
+            for (piece, pose) in poses {
+                if case .work = piece { expectInside(pose, Shelf.sheet) } else { expectInside(pose, Shelf.slab) }
+            }
+            #expect(poses[.station("7")]?.isSpine == false && poses[.station("8")]?.isSpine == true)
+            // What a thread made lies in front of it, the latest on top.
+            #expect(poses[.work("w1")]!.place.z > poses[.worker("a")]!.place.z)
+            #expect(poses[.work("w1")]!.place.y > poses[.work("w2")]!.place.y)
+            #expect(poses[.worker("b")]!.turn != 0 && poses[.worker("a")]!.turn == 0)
+
+            let held = Shelf.poses(of: ids, open: "7", columns: columns, held: "w5")
+            #expect(held[.work("w5")]?.scale == Shelf.handScale)
+            expectInside(held[.work("w5")]!, Shelf.sheet)
+            // Besides it, only b differs, which doesn't rest here.
+            #expect(held.count { poses[$0.key] != $0.value } == 2)
+        }
+
+        private func expectInside(
+            _ pose: Shelf.Pose, _ size: SIMD3<Float>, _ here: SourceLocation = #_sourceLocation
+        ) {
+            let volume = OverviewVolume.size
+            let half = SIMD3<Float>(Float(volume.width), Float(volume.height), Float(volume.depth)) / 2
+            let matrix = pose.transform.matrix
+            for x in [-size.x / 2, size.x / 2] {
+                for y in [0, size.y] {
+                    for z in [-size.z / 2, size.z / 2] {
+                        let corner = matrix * SIMD4<Float>(x, y, z, 1)
+                        let isInside = abs(corner.x) <= half.x && abs(corner.y) <= half.y
+                            && abs(corner.z) <= half.z
+                        #expect(isInside, "\(corner)", sourceLocation: here)
                     }
                 }
             }

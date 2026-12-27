@@ -385,13 +385,13 @@ final class SmokeTests: XCTestCase {
     func testShowsAndHidesTheCoordinators() throws {
         try begin()
         // The visionOS simulator can't tap in a volume, only read what's there.
-        let tower = app.buttons.matching(
+        let coordinator = app.buttons.matching(
             NSPredicate(format: "label BEGINSWITH %@ AND value CONTAINS %@", "Webshop", "2 open questions"))
         app.switches["overview"].firstMatch.tap()
-        expect(tower.firstMatch, "The tray has no tower for the coordinator")
+        expect(coordinator.firstMatch, "The volume doesn't have the coordinator")
         app.switches["overview"].firstMatch.tap()
         XCTAssertTrue(
-            tower.firstMatch.goes(within: 10), "The tray is still in the room")
+            coordinator.firstMatch.goes(within: 10), "The volume is still in the room")
     }
     #endif
 

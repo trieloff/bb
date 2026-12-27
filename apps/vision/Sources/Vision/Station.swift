@@ -12,17 +12,6 @@ struct Station: Identifiable, Hashable, Sendable {
         fileprivate var rank: Int { (isDraft ? 2 : 0) + (isFailing ? 0 : 1) }
     }
 
-    /// Something an agent wants to know, and the thread to answer it in.
-    struct Question: Hashable, Identifiable {
-        let threadID, projectID: String
-        let itemID: String
-        let text: String
-        /// Whether it's on the thread's card. The others are in its message box.
-        let isOnCard: Bool
-
-        var id: [String] { [threadID, itemID] }
-    }
-
     /// The coordinator's thread, or the project.
     let id: String
     let title: String
@@ -47,35 +36,29 @@ struct Station: Identifiable, Hashable, Sendable {
             || threads.contains { $0.state != .idle && $0.state != .unread }
     }
 
-    /// What `questions` counts, as far as it's known.
-    @MainActor
-    func asked(on board: ThreadBoard) -> [Question] {
-        asked(
-            in: board.inbox ?? DecisionInbox(),
-            isPersonal: board.projects.contains { $0.id == thread?.projectID && $0.isPersonal },
-            card: board.card)
+    /// How near it stands. `isAwaited` is whether something of it waits for the person,
+    /// where the server has a list of that: one just answered goes back at once.
+    func distance(isAwaited: Bool?) -> Shelf.Distance {
+        if isAwaited ?? asks { return .near }
+        return ([thread].compactMap(\.self) + workers).contains { $0.state == .running }
+            ? .middle : .far
     }
 
-    func asked(
-        in inbox: DecisionInbox, isPersonal: Bool, card: (String) -> DecisionInbox.Card?
-    ) -> [Question] {
-        guard let thread else { return [] }
-        let others = isPersonal ? workers.filter { $0.projectID == thread.projectID } : []
-        return ([thread] + others).flatMap { asker in
-            let inquiries = inbox.inquiries.filter { $0.subject.id == asker.id }
-            let items = card(asker.id)?.items(.question) ?? []
-            func question(_ id: String, _ text: String, isOnCard: Bool) -> Question {
-                Question(
-                    threadID: asker.id, projectID: asker.projectID, itemID: id, text: text,
-                    isOnCard: isOnCard)
-            }
-            return inquiries.flatMap(\.questions).map { question($0.id, $0.prompt, isOnCard: false) }
-                + items.filter { $0.state == .open }.map { question($0.id, $0.text, isOnCard: true) }
-        }
+    /// A worker that failed is its coordinator's to look after.
+    private var asks: Bool {
+        questions > 0 || thread?.state == .needsYou || thread?.state == .failed
+            || thread == nil && workers.contains { $0.state == .needsYou }
     }
 
-    /// The pull requests fail in some number, but which ones isn't known. They're
-    /// told apart from the first open one on.
+    /// The threads that stand around it while it's open, in an order that stays.
+    /// Those that ask or work come before the ones that were used last.
+    var company: [ThreadSummary] {
+        workers.prefix(Self.mostCompany).sorted { ($0.createdAt, $0.id) < ($1.createdAt, $1.id) }
+    }
+
+    private static let mostCompany = 5
+
+    /// The pull requests fail in some number, but which ones isn't known.
     static func pulls(open: Int, draft: Int, failing: Int) -> [Pull] {
         (0..<(open + draft)).map { Pull(isDraft: $0 >= open, isFailing: $0 < failing) }
     }
@@ -103,7 +86,6 @@ struct Station: Identifiable, Hashable, Sendable {
             }
             return Station(thread, coordinator, workers: workers)
         }
-        .filter(\.isActive)
     }
 
     init(_ thread: ThreadSummary, _ coordinator: Coordinator, workers: [ThreadSummary]) {
@@ -160,7 +142,7 @@ struct Station: Identifiable, Hashable, Sendable {
     /// What gets done on an average day, as a number to read.
     var pace: String { throughput.formatted(.number.precision(.fractionLength(0...1))) }
 
-    /// Everything the tower shows, in words.
+    /// What there is to know of it, in words.
     var summary: String {
         func count(_ value: Int, _ one: String, _ many: String) -> String? {
             value == 0 ? nil : "\(value) \(value == 1 ? one : many)"

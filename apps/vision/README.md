@@ -22,7 +22,7 @@ want on the server, and the app finds them by itself:
 
 | Plugin                                                   | In the app                                                                                                                          | Without it                                                                                               |
 | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues, the towers on Apple Vision Pro | The Inbox has the threads that ask or failed, Projects has no coordinators, a tower stands for a project |
+| [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues, coordinators in the room on Apple Vision Pro | The Inbox has the threads that ask or failed, Projects has no coordinators, the volume shows projects |
 | [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                 | No Talk button                                                                                           |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                     | Links are only in the text                                                                               |
 | Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                        | No terminal                                                                                              |
@@ -304,15 +304,14 @@ Push notifications aren't supported: bb sends them to its official app only.
 - **Windows**: any thread opens in a window of its own, which visionOS brings
   back where you left it.
 - Look to Scroll works in the list.
-- **Coordinators**: a tray with a tower for each coordinator's project, or for
-  each project on a bb without bb-decisions. A tower is a stack of its pull
-  requests: a green disc is open, a thin ring is a draft and a red square has
-  failing checks. Purple beads around it are the issues closed on an average
-  day, its base is wider the more issues are open, and the pegs on it are
-  threads, blue while they run. An open eye over it waits for your answer.
-  Tap a tower for its figures and for the question itself, which opens the thread
-  with its card in front. The button in the main window's toolbar opens and
-  closes the tray.
+- **Coordinators**: all of them in a volume, or the projects on a bb without
+  bb-decisions. The nearer one stands, the more it wants of you: those at rest are
+  spines on a shelf, those at work stand before it with the last picture they made, and
+  those that ask are in front, with their answers. Tap one to open it: its threads
+  stand behind, and what each made lies before it (pull requests, pictures and pages).
+  The designs a question is about stand up to be chosen from. Tap a thing to pick it
+  up, and again to put it back. The button in the main window's toolbar opens and
+  closes the volume.
 - **Eye**: the app's mark for the table, from the gear. It's open while something waits
   in the Inbox, and shut while nothing does. A tap goes there.
 - **Ornaments**: the tabs are at the window's leading edge, and its controls under
@@ -513,7 +512,7 @@ with a TestFlight build and the plugin installed:
 | -------------------------------- | --------------------------------------------------------------- |
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
-| `bbvision://overview`            | the tray of coordinators, on Apple Vision Pro                   |
+| `bbvision://overview`            | the volume of coordinators, on Apple Vision Pro                   |
 | `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
 | `bbvision://projects`            | the projects and their coordinators                             |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |

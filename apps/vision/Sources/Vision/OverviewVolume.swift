@@ -1,49 +1,91 @@
 import RealityKit
 import SwiftUI
 
-/// The coordinators' projects as towers on a tray, to see from across the room
-/// where work piles up, where it flows and where the person is needed.
+/// The coordinators in the room. The nearer one stands, the more it wants of the
+/// person. A tap opens one: its threads stand behind, and what each made lies before
+/// it, to be picked up.
 struct OverviewVolume: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
     @State private var scene = OverviewScene()
-    /// The station whose figures show under the tray.
-    @State private var selected: String?
+    @State private var works = Works()
+    /// The coordinator that's open, and what's in hand.
+    @State private var opened: String?
+    @State private var held: Work.ID?
 
     /// In meters.
-    static let size = Size3D(width: 0.88, height: 0.5, depth: 0.46)
+    static let size = Size3D(width: 0.9, height: 0.4, depth: 0.46)
+
+    private var board: ThreadBoard { model.board }
 
     var body: some View {
-        let stations = Array(Station.stations(of: model.board).prefix(OverviewScene.capacity))
+        let stations = Station.stations(of: board)
+        let open = stations.first { $0.id == opened }
+        let table = open.map { Table(of: $0, on: board, works) }
+        let inHand = table?.works.first { $0.id == held }
+        // Read here, for the volume to be drawn again when they change.
+        let items = pieces(stations, open, table, inHand)
+        let poses = poses(stations, open, table, inHand)
+        let awake = stations.filter { distance(of: $0) != .far }.flatMap(\.family)
         RealityView { content in
             content.add(scene.root)
-            scene.onActivate = { id in
-                withAnimation { selected = selected == id ? nil : id }
-            }
             scene.activation = content.subscribe(to: AccessibilityEvents.Activate.self) { event in
                 scene.activate(event.entity)
             }
         } update: { _ in
-            scene.sync(stations, selected: selected, animates: !reduceMotion)
+            scene.onActivate = { activate($0, held: inHand) }
+            scene.sync(items, poses: poses, animates: !reduceMotion)
         }
         .gesture(TapGesture().targetedToAnyEntity().onEnded { scene.activate($0.entity) })
         .overlay {
             if stations.isEmpty { empty }
         }
         .ornament(attachmentAnchor: .scene(.bottomFront), contentAlignment: .top) {
-            if let station = stations.first(where: { $0.id == selected }) {
-                StationCard(station: station) { withAnimation { selected = nil } }
-            } else if !stations.isEmpty {
-                OverviewSummary(stations: stations)
+            if board.desk.undoable != nil || open != nil {
+                OverviewBar(
+                    station: open, work: inHand,
+                    onBack: { if inHand != nil { held = nil } else { opened = nil } },
+                    onOpen: { if let open { follow(inHand, of: open) } })
             }
         }
-        .task { await model.board.watch() }
+        .task { await board.watch() }
+        .task(id: Need(awake)) {
+            // The rows of the list have the same pictures.
+            for thread in awake {
+                guard !Task.isCancelled else { return }
+                await board.news.readPicture(of: thread)
+            }
+        }
+        .task(id: Need(open?.family ?? [])) {
+            let family = open?.family ?? []
+            works.forget(allBut: Set(family.map(\.id)))
+            await works.read(family, on: board)
+        }
+        .task(id: table?.entries.map(\.id)) {
+            for entry in table?.entries ?? [] where entry.hasPictures {
+                await board.designs.fetch(entry, from: board)
+                await works.readDesigns(of: entry, on: board)
+            }
+        }
         // Closing the window from its own bar only sends it to the background.
         .onChange(of: scenePhase, initial: true) { _, phase in
             model.isOverviewOpen = phase != .background
         }
         .onDisappear { model.isOverviewOpen = false }
+    }
+
+    /// Reading begins again when one of the threads has news.
+    private struct Need: Equatable {
+        let threads: [String]
+        let dates: [Date]
+
+        init(_ threads: [ThreadSummary]) {
+            self.threads = threads.map(\.id)
+            dates = threads.map(\.attentionAt)
+        }
     }
 
     private var empty: some View {
@@ -54,169 +96,329 @@ struct OverviewVolume: View {
         .frame(width: 420, height: 260)
         .glassBackgroundEffect()
     }
+
+    // MARK: - What stands where
+
+    private func poses(
+        _ stations: [Station], _ open: Station?, _ table: Table?, _ inHand: Work?
+    ) -> [Shelf.Piece: Shelf.Pose] {
+        guard let open, let table else {
+            return Shelf.poses(of: stations.map { ($0.id, distance(of: $0)) })
+        }
+        let resting = open.company.filter { $0.state == .idle || $0.state == .unread }
+        return Shelf.poses(
+            of: stations.map(\.id), open: open.id, columns: table.columns,
+            resting: Set(resting.map(\.id)), held: inHand?.id)
+    }
+
+    private func pieces(
+        _ stations: [Station], _ open: Station?, _ table: Table?, _ inHand: Work?
+    ) -> [OverviewScene.Item] {
+        var items = stations.map { item($0, isOpen: $0.id == open?.id) }
+        guard let open, let table else { return items }
+        for worker in open.company {
+            let asks = table.entries.contains { $0.threadID == worker.id } || worker.state == .needsYou
+            let isAtRest = worker.state == .idle || worker.state == .unread
+            let face = SlabFace(
+                content: .thread(title: worker.title, line: worker.state.label, picture: nil),
+                isBright: asks, asks: asks)
+            items.append(
+                .init(
+                    piece: .worker(worker.id), origin: .station(open.id), title: worker.title,
+                    face: face, finish: asks ? .bright : isAtRest ? .dim : .calm,
+                    value: worker.state.label))
+        }
+        for work in table.works {
+            items.append(
+                .init(
+                    piece: .work(work.id), origin: .worker(work.threadID), title: work.title,
+                    face: face(of: work, isHeld: work.id == inHand?.id), finish: .paper))
+        }
+        return items
+    }
+
+    private func item(_ station: Station, isOpen: Bool) -> OverviewScene.Item {
+        let entry = waiting(of: station).first
+        let asks = distance(of: station) == .near
+        let isBright = asks || isOpen
+        // Designs are chosen from once it's open, with all of them in view.
+        let canAnswer = asks && entry?.hasPictures == false
+        let picture = station.family.lazy.compactMap { board.news.pictures.images[$0.id] }.first
+        let line =
+            asks
+            ? entry?.text ?? station.state.label
+            : isOpen ? station.coordinator?.headline ?? station.state.label : "At work"
+        var face = SlabFace(
+            content: .thread(title: station.title, line: line, picture: isOpen ? nil : picture),
+            isBright: isBright, asks: asks)
+        if canAnswer, let entry {
+            face.choices = Self.choices(for: entry)
+            face.onChoose = { choose($0, for: entry) }
+        }
+        return .init(
+            piece: .station(station.id), title: station.title, face: face,
+            finish: isBright ? .bright : .calm,
+            value: [station.state.label, station.summary].filter { !$0.isEmpty }
+                .joined(separator: ", "))
+    }
+
+    private func face(of work: Work, isHeld: Bool) -> SlabFace {
+        let content: SlabFace.Content =
+            switch work.kind {
+            case .pull(let pull): .pull(pull)
+            case .page(let page):
+                if isHeld, let session = board.session {
+                    .livePage(page, threadID: work.threadID, projectID: work.projectID, session)
+                } else {
+                    .page(title: page.name, symbol: "macwindow")
+                }
+            case .design, .picture: works.images[work.id].map(SlabFace.Content.picture) ?? .waiting
+            }
+        return SlabFace(content: content, magnification: isHeld ? Shelf.handScale : 1)
+    }
+
+    /// What stands still or is asked. What could start, and what only the person can
+    /// do, has time.
+    private func waiting(of station: Station) -> [Attention.Entry] {
+        Table.entries(of: station, on: board).filter { $0.rank <= 2 }
+    }
+
+    private func distance(of station: Station) -> Shelf.Distance {
+        station.distance(
+            isAwaited: board.desk.attention == nil ? nil : !waiting(of: station).isEmpty)
+    }
+
+    // MARK: - What the person does
+
+    private func activate(_ piece: Shelf.Piece, held inHand: Work?) {
+        switch piece {
+        case .station(let id):
+            held = nil
+            opened = opened == id ? nil : id
+        case .work(let id): held = inHand?.id == id ? nil : id
+        case .worker(let id):
+            guard let thread = board.thread(id) else { return }
+            go(to: thread.id, in: thread.projectID)
+        }
+    }
+
+    /// The answers there's room for. One without any is given in the thread.
+    private static func choices(for entry: Attention.Entry) -> [SlabFace.Choice] {
+        let direct = entry.choices.filter { if case .answer = $0.effect { true } else { false } }
+        let shown = direct.count <= 3 && !direct.isEmpty ? direct : []
+        guard !shown.isEmpty, entry.kind != .plan else {
+            return [.init(id: OverviewBar.thread, title: "Answer", isMain: true)]
+        }
+        return shown.map { .init(id: $0.id, title: $0.short ?? $0.title, isMain: $0.isMain) }
+    }
+
+    private func choose(_ id: String, for entry: Attention.Entry) {
+        guard let choice = entry.choices.first(where: { $0.id == id }),
+            case .answer(let answer) = choice.effect
+        else {
+            return go(to: entry.threadID, in: entry.projectID, showsCard: entry.isOnCard)
+        }
+        Task { await board.answer(answer, to: entry, saying: choice.receipt) }
+    }
+
+    /// To where the thing in hand comes from. A design is chosen.
+    private func follow(_ work: Work?, of station: Station) {
+        switch work?.kind {
+        case .design(let entry, let index):
+            held = nil
+            let value = entry.options[index].value
+            let choice = entry.choices.first {
+                if case .answer(let answer) = $0.effect { answer.values == [value] } else { false }
+            }
+            choose(choice?.id ?? OverviewBar.thread, for: entry)
+        case .pull(let pull): openURL(pull.url)
+        case .picture, .page:
+            if let work { go(to: work.threadID, in: work.projectID) }
+        case nil:
+            guard let thread = station.thread ?? station.workers.first else { return }
+            go(to: thread.id, in: thread.projectID)
+        }
+    }
+
+    /// In the main window, whose toolbar gives the thread one of its own.
+    private func go(to threadID: String, in projectID: String, showsCard: Bool = false) {
+        guard let profile = model.activeProfileID else { return }
+        let thread = ThreadReference(profileID: profile, threadID: threadID, projectID: projectID)
+        model.requestedPage = .init(path: thread.path, showsCard: showsCard)
+        openWindow(id: WindowID.main)
+    }
 }
 
-/// The sums of what stands on the tray, and what each part of a tower means.
-private struct OverviewSummary: View {
-    let stations: [Station]
-    @State private var showsLegend = false
+extension Station {
+    /// The threads whose things are shown: the coordinator's own first.
+    var family: [ThreadSummary] { [thread].compactMap(\.self) + company }
+}
+
+/// What's laid out for the coordinator that's open.
+@MainActor
+private struct Table {
+    let entries: [Attention.Entry]
+    let works: [Work]
+    let columns: [Shelf.Column]
+
+    /// How much may lie before one thread.
+    private static let most = 4
+
+    static func entries(of station: Station, on board: ThreadBoard) -> [Attention.Entry] {
+        let ids = Set(station.family.map(\.id))
+        return (board.desk.attention?.entries ?? [])
+            .filter { ids.contains($0.threadID) || $0.coordinator?.threadID == station.id }
+            .sorted(by: Attention.Entry.comesBefore)
+    }
+
+    init(of station: Station, on board: ThreadBoard, _ found: Works) {
+        let entries = Self.entries(of: station, on: board)
+        self.entries = entries
+        var works: [Work] = []
+        var columns: [Shelf.Column] = []
+        // Threads can share a branch, and with it the pull request.
+        var pulls: Set<URL> = []
+        for thread in station.family {
+            let isOwn = thread.id == station.thread?.id
+            let designs = entries.filter { $0.threadID == thread.id && $0.hasPictures }.prefix(1)
+                .flatMap { entry in
+                    entry.options.indices.map {
+                        Work(threadID: thread.id, projectID: thread.projectID, kind: .design(entry, $0))
+                    }
+                }
+            let open = board.pullRequests(of: thread)
+                .filter { ($0.state == .open || $0.state == .draft) && pulls.insert($0.url).inserted }
+                .map { Work(threadID: thread.id, projectID: thread.projectID, kind: .pull($0)) }
+            let rest = (open + (found.found[thread.id] ?? [])).prefix(Self.most)
+            works += designs + rest
+            guard !isOwn || !designs.isEmpty || !rest.isEmpty else { continue }
+            columns.append(
+                .init(
+                    worker: isOwn ? nil : thread.id, designs: designs.map(\.id),
+                    works: rest.map(\.id)))
+        }
+        self.works = works
+        self.columns = columns
+    }
+}
+
+/// The way back and to the thread, below the volume, and for a moment the way to take
+/// back an answer.
+private struct OverviewBar: View {
+    @Environment(AppModel.self) private var model
+    let station: Station?
+    let work: Work?
+    let onBack: () -> Void
+    let onOpen: () -> Void
+
+    /// Stands for giving the answer in the thread.
+    static let thread = "thread"
 
     var body: some View {
-        HStack(spacing: 20) {
-            figure(questions, "to answer", "questionmark.circle.fill", .orange)
-            figure(pulls, "pull requests", "arrow.triangle.pull", .green)
-            figure(failing, "failing", "xmark", .red)
-            figure(Int(throughput.rounded()), "done a day", "checkmark.circle.fill", .purple)
-            Button("What the towers show", systemImage: "info.circle") { showsLegend = true }
-                .labelStyle(.iconOnly)
-                .popover(isPresented: $showsLegend) { TowerLegend() }
+        HStack(spacing: 16) {
+            if station != nil {
+                Button("Back", systemImage: "chevron.backward", action: onBack)
+                    .labelStyle(.iconOnly)
+                    .buttonBorderShape(.circle)
+            }
+            if let undoable = model.board.desk.undoable {
+                Text(undoable.text).lineLimit(1)
+                Button("Undo") { Task { await model.board.desk.undo() } }
+            } else if let work {
+                Text(work.title).lineLimit(1)
+                Button(action: onOpen) { Text(title(for: work)) }
+            } else if let station {
+                if let coordinator = station.coordinator {
+                    ForEach(CoordinatorFigures(coordinator: coordinator).counts) { CountLabel(count: $0) }
+                }
+                Button("Open", action: onOpen)
+            }
         }
-        .padding(.leading, 24)
-        .padding(.trailing, 12)
+        .padding(.horizontal, 16)
         .padding(.vertical, 10)
+        .frame(minHeight: 60)
         .glassBackgroundEffect()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("overview-bar")
     }
 
-    @ViewBuilder
-    private func figure(_ value: Int, _ label: String, _ symbol: String, _ color: Color) -> some View {
-        if value > 0 {
-            Label {
-                Text("\(value) \(label)")
-            } icon: {
-                Image(systemName: symbol).foregroundStyle(color)
-            }
-        }
-    }
-
-    private var questions: Int { stations.reduce(0) { $0 + $1.questions } }
-    private var pulls: Int { stations.reduce(0) { $0 + $1.pulls.count } }
-    private var failing: Int { stations.reduce(0) { $0 + $1.pulls.count(where: \.isFailing) } }
-    private var throughput: Double { stations.reduce(0) { $0 + $1.throughput } }
-}
-
-private struct TowerLegend: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            row("questionmark", .orange, "Question", "Waits for you")
-            row("circle.fill", .green, "Disc", "Open pull request")
-            row("circle.circle", .secondary, "Ring", "Draft")
-            row("square.fill", .red, "Square", "Failing checks")
-            row("circle.dotted", .purple, "Beads", "Issues closed a day")
-            row("circle.bottomhalf.filled", .secondary, "Base", "Open issues, lit while at work")
-            row("person.3.fill", .blue, "Pegs", "Threads, blue while running")
-        }
-        .padding(28)
-        .frame(width: 440)
-    }
-
-    private func row(
-        _ symbol: String, _ color: Color, _ title: String, _ text: String
-    ) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Image(systemName: symbol).foregroundStyle(color).frame(width: 34)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline)
-                Text(text).font(.subheadline).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .accessibilityElement(children: .combine)
+    private func title(for work: Work) -> String {
+        if case .design = work.kind { "Choose" } else { "Open" }
     }
 }
 
-/// Keeps one tower per station, moving it when the order changes rather than
-/// building the scene again.
+/// Keeps one slab for each piece, and moves it when its place changes.
 @MainActor
 final class OverviewScene {
-    static let capacity = 10
+    struct Item {
+        let piece: Shelf.Piece
+        /// What it comes out of.
+        var origin: Shelf.Piece?
+        let title: String
+        let face: SlabFace
+        let finish: Slab.Finish
+        var value = ""
+    }
 
     let root = Entity()
-    var onActivate: ((String) -> Void)?
+    var onActivate: ((Shelf.Piece) -> Void)?
     var activation: EventSubscription?
-    private var towers: [String: Tower] = [:]
-    private var steps: [Entity] = []
-    private var stepCounts: [Int] = []
+    private var slabs: [Shelf.Piece: Slab] = [:]
+    private var pieces: [ObjectIdentifier: Shelf.Piece] = [:]
 
     init() {
-        TurnComponent.registerComponent()
-        TurnSystem.registerSystem()
+        for step in Shelf.steps { root.addChild(Self.step(step)) }
     }
 
-    func sync(_ stations: [Station], selected: String?, animates: Bool) {
-        let ids = Set(stations.map(\.id))
-        for (id, tower) in towers where !ids.contains(id) {
-            tower.root.removeFromParent()
-            towers[id] = nil
+    func sync(_ items: [Item], poses: [Shelf.Piece: Shelf.Pose], animates: Bool) {
+        let isFirst = slabs.isEmpty
+        let shown = Set(items.map(\.piece)).intersection(poses.keys)
+        for (piece, slab) in slabs where !shown.contains(piece) {
+            slab.root.removeFromParent()
+            pieces[ObjectIdentifier(slab.root)] = nil
+            slabs[piece] = nil
         }
-        for (index, station) in stations.enumerated() {
-            let position = Self.position(index, of: stations.count)
-            if var tower = towers[station.id] {
-                tower.show(station, animates: animates)
-                towers[station.id] = tower
-                if distance(tower.root.position, position) > 0.0005 {
-                    tower.root.move(
-                        to: Transform(translation: position), relativeTo: root,
-                        duration: animates ? 0.6 : 0, timingFunction: .easeInOut)
-                }
-            } else {
-                let tower = Tower(station, animates: animates)
-                tower.root.position = position
-                root.addChild(tower.root)
-                towers[station.id] = tower
-            }
+        for item in items {
+            guard let pose = poses[item.piece] else { continue }
+            let slab = slabs[item.piece] ?? make(item)
+            slab.move(to: pose, animates: animates && !isFirst)
+            slab.show(item.face, item.finish, spine: item.title)
+            slab.describe(item.title, value: item.value)
         }
-        for (id, tower) in towers { tower.lift(id == selected, animates: animates) }
-        buildTray(for: stations.count)
     }
 
+    private func make(_ item: Item) -> Slab {
+        let isSheet = if case .work = item.piece { true } else { false }
+        let slab =
+            isSheet
+            ? Slab(item.title, size: Shelf.sheet, corner: 0.007)
+            : Slab(item.title, size: Shelf.slab, corner: 0.01)
+        slab.start(from: item.origin.flatMap { slabs[$0] })
+        root.addChild(slab.root)
+        slabs[item.piece] = slab
+        pieces[ObjectIdentifier(slab.root)] = item.piece
+        return slab
+    }
+
+    /// A tap can land on any part of a slab.
     func activate(_ entity: Entity) {
-        if towers[entity.name] != nil { onActivate?(entity.name) }
-    }
-
-    // MARK: - Places
-
-    private static let spacing: Float = 0.152
-    /// The floor of the front row and of the back one, which looks over it.
-    private static let floors: [Float] = [-0.2, -0.1]
-    private static let depths: [Float] = [0.1, -0.08]
-
-    private static func rows(_ count: Int) -> [Int] {
-        count <= 5 ? [count] : [count - count / 2, count / 2]
-    }
-
-    /// Two rows, the back one between the towers in front of it.
-    static func position(_ index: Int, of count: Int) -> SIMD3<Float> {
-        let rows = rows(count)
-        let row = index < rows[0] ? 0 : 1
-        let place = Float(row == 0 ? index : index - rows[0])
-        let isEven = rows.count == 2 && rows[0] == rows[1]
-        let shift: Float = isEven ? (row == 0 ? -0.25 : 0.25) : 0
-        let x = (place - Float(rows[row] - 1) / 2 + shift) * spacing
-        return [x, floors[row], rows.count == 1 ? 0 : depths[row]]
-    }
-
-    private func buildTray(for count: Int) {
-        let rows = count == 0 ? [] : Self.rows(count)
-        guard rows != stepCounts else { return }
-        stepCounts = rows
-        for step in steps { step.removeFromParent() }
-        var material = PhysicallyBasedMaterial()
-        material.baseColor = .init(tint: UIColor(white: 0.14, alpha: 1))
-        material.roughness = 0.5
-        material.blending = .transparent(opacity: 0.55)
-        let width = Float(rows.first ?? 0) * Self.spacing + (rows.count == 2 ? 0.08 : 0.03)
-        steps = rows.indices.map { row in
-            let floor = Self.floors[row]
-            // The back step reaches down to the front one's floor.
-            let height: Float = row == 0 ? 0.012 : floor - Self.floors[0] + 0.012
-            let step = ModelEntity(
-                mesh: .generateBox(
-                    width: min(width, 0.87), height: height, depth: 2 * Tower.reach,
-                    cornerRadius: 0.006),
-                materials: [material])
-            step.position = [0, floor - height / 2, rows.count == 1 ? 0 : Self.depths[row]]
-            root.addChild(step)
-            return step
+        var next: Entity? = entity
+        while let current = next {
+            if let piece = pieces[ObjectIdentifier(current)] { return onActivate?(piece) ?? () }
+            next = current.parent
         }
+    }
+
+    private static func step(_ step: (height: Float, depth: Float, length: Float)) -> Entity {
+        var material = PhysicallyBasedMaterial()
+        material.baseColor = .init(tint: UIColor(white: 0.55, alpha: 1))
+        material.roughness = 0.5
+        material.blending = .transparent(opacity: 0.35)
+        let entity = ModelEntity(
+            mesh: .generateBox(
+                width: Shelf.width, height: step.height, depth: step.length, cornerRadius: 0.006),
+            materials: [material])
+        entity.position = [0, Shelf.floor + step.height / 2, step.depth]
+        return entity
     }
 }
