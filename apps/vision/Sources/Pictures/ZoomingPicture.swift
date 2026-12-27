@@ -35,6 +35,7 @@ final class ZoomingView: UIScrollView, UIScrollViewDelegate {
     private let image = UIImageView()
     /// The room it was fitted into last.
     private var room = CGSize.zero
+    private var wasCloser = false
     #if os(iOS)
         private let words = ImageAnalysisInteraction()
         private var reading: Task<Void, Never>?
@@ -63,9 +64,6 @@ final class ZoomingView: UIScrollView, UIScrollViewDelegate {
         (showsHorizontalScrollIndicator, showsVerticalScrollIndicator) = (false, false)
         contentInsetAdjustmentBehavior = .never
         backgroundColor = .clear
-        // As far as it's whole, a move is for what's around it: to go to the next, or to
-        // put it away.
-        panGestureRecognizer.isEnabled = false
         image.isUserInteractionEnabled = true
         image.accessibilityIgnoresInvertColors = true
         addSubview(image)
@@ -128,13 +126,20 @@ final class ZoomingView: UIScrollView, UIScrollViewDelegate {
 
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         center()
-        if panGestureRecognizer.isEnabled != isCloser {
-            panGestureRecognizer.isEnabled = isCloser
+        if wasCloser != isCloser {
+            wasCloser = isCloser
             onZoom(isCloser)
         }
     }
 
     private var isCloser: Bool { zoomScale > minimumZoomScale * 1.01 }
+
+    /// As far as it's whole, a move is for what's around it: to go to the next, or to put it
+    /// away. To switch its own off instead isn't up to it: UIKit switches that on again.
+    override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+        if gesture === panGestureRecognizer, !isCloser { return false }
+        return super.gestureRecognizerShouldBegin(gesture)
+    }
 
     @objc private func tap() { onTap() }
 

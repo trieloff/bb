@@ -106,6 +106,8 @@ private struct PictureScreen: View {
             .scrollTargetLayout()
         }
         .scrollTargetBehavior(.paging)
+        // Close to one, a move looks around in it.
+        .scrollDisabled(isClose)
         .scrollIndicators(.hidden)
         .scrollPosition(id: Binding { show.current } set: { if let id = $0 { show.current = id } })
         .frame(width: room.width + Self.gap, height: room.height)
