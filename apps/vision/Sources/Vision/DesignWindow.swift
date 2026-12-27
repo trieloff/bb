@@ -22,12 +22,15 @@ struct DesignWindow: View {
             if let design = model.openDesign {
                 DesignScreen(focus: design.focus, entry: design.entry, index: design.index)
                     .id(design.id)
+                    .onDisappear {
+                        // Another one may be open by now.
+                        if model.openDesign?.id == design.id { model.openDesign = nil }
+                    }
             }
         }
         .onChange(of: model.openDesign?.isWaiting == true, initial: true) { _, isWaiting in
             if !isWaiting { dismiss() }
         }
-        .onDisappear { model.openDesign = nil }
     }
 }
 

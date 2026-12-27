@@ -4,6 +4,9 @@ import SwiftUI
 /// look closer, or draw on it.
 struct DesignScreen: View {
     @Environment(\.dismiss) private var dismiss
+    #if os(visionOS)
+        @Environment(\.scenePhase) private var phase
+    #endif
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
@@ -39,7 +42,10 @@ struct DesignScreen: View {
             #endif
         }
         .interactiveDismissDisabled(isDrawing)
-        // Closing the window keeps what's there.
+        #if os(visionOS)
+            // Closing the window only sends it to the background, and keeps what's drawn.
+            .onChange(of: phase) { if phase == .background, isDrawing { finish() } }
+        #endif
         .onDisappear { if isDrawing { finish() } }
     }
 
