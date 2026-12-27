@@ -67,12 +67,13 @@ for target suffix key place in "${parts[@]}"; do
   signing+=("BB_PROFILE_OF_$target=$profiles[$bundle_id$suffix]")
 done
 
+# What's set here holds for the packages' targets too, and they know no team of their own.
 "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
   -skipPackagePluginValidation \
   -destination "generic/platform=$platform" -derivedDataPath "$work/dd" \
   -archivePath "$work/BBVision.xcarchive" -quiet \
   CURRENT_PROJECT_VERSION="$build_number" CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY="Apple Distribution" $signing \
+  DEVELOPMENT_TEAM="$team" CODE_SIGN_IDENTITY="Apple Distribution" $signing \
   PROVISIONING_PROFILE_SPECIFIER='$(BB_PROFILE_OF_$(TARGET_NAME))' archive
 
 if [[ "$type" == macos ]]; then
