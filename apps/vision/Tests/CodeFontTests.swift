@@ -19,6 +19,15 @@ struct CodeFontTests {
         #expect(CTFontGetGlyphsForCharacters(font as CTFont, &sign, &glyph, 1) && glyph[0] != 0)
     }
 
+    /// They run in processes of their own, and have to bring it along.
+    @Test func isInTheWidgets() throws {
+        let folder = try #require(Bundle.main.builtInPlugInsURL)
+        let widgets = try #require(Bundle(url: folder.appending(path: "BBVisionWidgets.appex")))
+        let files = try #require(widgets.object(forInfoDictionaryKey: "UIAppFonts") as? [String])
+        #expect(files.count == CodeFont.allCases.count)
+        for file in files { #expect(widgets.url(forResource: file, withExtension: nil) != nil, "\(file)") }
+    }
+
     @Test func isAsLargeAsTheTextAroundIt() {
         #expect(CodeFont.size(.body) == 17 && CodeFont.size(.footnote) == 13)
     }

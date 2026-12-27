@@ -102,7 +102,7 @@ struct OverviewVolume: View {
                         ContentUnavailableView("All quiet", systemImage: "square.stack.3d.up")
                     } else {
                         ContentUnavailableView(
-                            "Couldn't load coordinators", systemImage: "wifi.exclamationmark")
+                            "Couldn’t load coordinators", systemImage: "wifi.exclamationmark")
                     }
                 }
             }

@@ -155,6 +155,7 @@ targets:
     platform: watchOS
     sources:
       - Watch/Tests
+      - Tests/PrintedFonts.swift
     dependencies:
       - target: BBVisionWatch
     settings:

@@ -127,6 +127,21 @@ struct OneCardPictureTests {
         }
     }
 
+    /// A command is code.
+    @Test func isSetInSanFrancisco() {
+        for (name, face) in Self.states {
+            for size in [Self.small, Self.medium] {
+                let isSmall = size == Self.small
+                let fonts = PrintedFonts(
+                    OneCardBody(entry: .init(date: Self.now, face: face), isSmall: isSmall)
+                        .frame(width: size.width, height: size.height))
+                #expect(!fonts.names.isEmpty, "\(name)")
+                let code = name.hasPrefix("approval") ? [CodeFont.plain.rawValue] : []
+                #expect(fonts.others.isSubset(of: code), "\(name): \(fonts.others)")
+            }
+        }
+    }
+
     /// The smallest iPhone's widgets are ten points lower than the design's. Apple Vision
     /// Pro has one size for all, and slightly larger letters.
     #if os(visionOS)

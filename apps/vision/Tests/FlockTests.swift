@@ -434,6 +434,26 @@ struct FlockStateTests {
             #expect(FlockNews(new, isStale: false).lead == nil)
         }
 
+        @Test func isSetInSanFrancisco() throws {
+            for moment in try moments() {
+                let news = moment.news
+                let fonts = PrintedFonts(
+                    VStack {
+                        LockedFlock(news: news).frame(width: 371)
+                        SmallFlock(news: news).frame(width: 176, height: 72)
+                        IslandCard(news: news).frame(width: 340)
+                        HStack {
+                            IslandSign(news: news)
+                            IslandCount(news: news)
+                            IslandMinimal(news: news)
+                            IslandSymbol(news: news)
+                            IslandWork(news: news)
+                        }
+                    })
+                #expect(!fonts.names.isEmpty && fonts.others.isEmpty, "\(moment.name): \(fonts.others)")
+            }
+        }
+
         /// iOS asks for more sizes than it shows, and the widgets quit over a wrong one.
         @Test func takesWhateverRoomIOSAsksAbout() throws {
             struct Room: Layout {

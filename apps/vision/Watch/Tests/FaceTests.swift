@@ -69,6 +69,8 @@ struct FaceTests {
             renderer.scale = 2
             let picture = try #require(renderer.uiImage?.pngData())
             Attachment.record(picture, named: "face-\(name).png")
+            let fonts = PrintedFonts(view)
+            #expect(!fonts.names.isEmpty && fonts.others.isEmpty, "\(name): \(fonts.others)")
         }
     }
 }
