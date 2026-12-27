@@ -104,7 +104,7 @@ targets:
       - Watch/App
       - Watch/Model
       - Watch/Views
-      - Watch/Trial
+      - Watch/Talk
       - Watch/Assets.xcassets
       - Resources/AppIcon.icon
       - path: Sources/Shell/VoiceRecorder.swift

@@ -8,10 +8,25 @@ const CLOSE = 8;
 const PING = 9;
 const PONG = 10;
 const BREAKS_AFTER = 1500;
+const SUBJECT = {
+  threadId: "thr_demo00000001",
+  entryId: "question:thr_flock_harbor:31",
+};
+const RATE = 24_000;
+
+const SPEECH = Array.from({ length: 40 }, (_, piece) => {
+  const sound = Buffer.alloc(RATE / 5);
+  const peak = 6000 + 5000 * Math.sin(piece * 1.3);
+  for (let at = 0; at < sound.length; at += 2)
+    sound.writeInt16LE(Math.round(peak * Math.sin(at / 40)), at);
+  return sound;
+});
 
 let breaksLeft = 1;
-export const restoreLine = () => {
+let isMissing = false;
+export const restoreLine = (talks) => {
   breaksLeft = 1;
+  isMissing = talks === "none";
 };
 
 export const isLine = (request) => request.url === PATH;
@@ -53,6 +68,10 @@ function nextFrame(bytes) {
 }
 
 export function holdLine(request, socket, head, hear) {
+  if (isMissing) {
+    socket.end("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n");
+    return;
+  }
   const key = request.headers["sec-websocket-key"];
   const accept = createHash("sha1")
     .update(key + HANDSHAKE)
@@ -64,18 +83,39 @@ export function holdLine(request, socket, head, hear) {
     socket.write(frame(TEXT, Buffer.from(JSON.stringify(message))));
   let sound = 0;
   const receive = {
-    start() {
-      hear({ line: "start" });
+    start({ view }) {
+      hear({ line: "start", about: view.threadId });
       tell({ type: "ready", provider: "Stand-in", providerId: "openai" });
+      tell({ type: "subject", subject: SUBJECT });
       tell({ type: "item", itemId: "item_1" });
       const line = { type: "transcript", role: "agent", itemId: "item_1" };
       tell({ ...line, text: "Harbor asks ", final: false });
       tell({ ...line, text: "which teal.", final: false });
-      socket.write(frame(BINARY, Buffer.alloc(4800)));
+      for (const sound of SPEECH) socket.write(frame(BINARY, sound));
       if (breaksLeft > 0) {
         breaksLeft -= 1;
         setTimeout(() => socket.destroy(), BREAKS_AFTER);
+        return;
       }
+      tell({
+        type: "answer",
+        id: "answer_1",
+        entryId: SUBJECT.entryId,
+        label: "Teal",
+        to: "Harbor",
+        undoMs: 30_000,
+      });
+    },
+    text() {},
+    undo({ answerId }) {
+      hear({ line: "undo", answerId });
+      tell({ type: "answer_undone", id: answerId });
+    },
+    answered({ entryId, label, isUndone }) {
+      hear({ line: "answered", entryId, label, isUndone });
+    },
+    view({ view }) {
+      hear({ line: "view", about: view.threadId });
     },
     stop() {
       hear({ line: "stop", sound: sound > 0 });
@@ -86,7 +126,10 @@ export function holdLine(request, socket, head, hear) {
     bytes = Buffer.concat([bytes, chunk]);
     for (let next = nextFrame(bytes); next; next = nextFrame(bytes)) {
       bytes = next.rest;
-      if (next.kind === TEXT) receive[JSON.parse(next.payload).type]?.();
+      if (next.kind === TEXT) {
+        const message = JSON.parse(next.payload);
+        receive[message.type]?.(message);
+      }
       if (next.kind === BINARY) sound += next.payload.length;
       if (next.kind === PING) socket.write(frame(PONG, next.payload));
       if (next.kind === CLOSE) socket.end(frame(CLOSE, next.payload));

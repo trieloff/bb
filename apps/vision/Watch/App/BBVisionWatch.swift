@@ -9,6 +9,7 @@ struct BBVisionWatch: App {
             WristView()
                 .environment(wrist.desk)
                 .environment(wrist.voice)
+                .environment(wrist.line)
                 .environment(\.askPhone, .init { wrist.phone.ask() })
                 #if DEBUG
                     .modifier(Rehearsed(wrist: wrist))
@@ -17,19 +18,22 @@ struct BBVisionWatch: App {
     }
 }
 
-/// What the app is made of: the way to the iPhone, what waits, and what's said.
+/// What the app is made of: the way to the iPhone, the talk, what waits, and what's said.
 @MainActor
 @Observable
 final class Wrist {
     let desk: WristDesk
     let phone: PhoneLine
     let voice = WristVoice()
+    let line = OpenLine()
 
     init(kept: Kept = .shared) {
         desk = WristDesk(kept: kept)
         phone = PhoneLine(kept: kept)
         voice.write = { [desk] in try await desk.writeDown($0) }
         voice.fail = { [desk] in desk.failure = $0 }
+        desk.onAnswer = { [line] in line.answered($0, $1, isUndone: $2) }
+        line.onAnswer = { [desk] in Task { await desk.refresh() } }
         desk.onLost = { [phone] in phone.ask() }
         phone.onChange = { [weak self] in self?.connect() }
         connect()

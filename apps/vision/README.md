@@ -384,15 +384,22 @@ pairing is another, the watch asks (`PhoneLine`), and keeps both in a keychain a
 group of its own. Unpair the iPhone and the watch is out as well. While its app is open
 it asks for the queue every ten seconds, and its widget every half hour.
 
-What's said to the watch is recorded and written down by the server
+The watch app opens with a talk with bb, as on the iPhone: speech both ways, with what
+it's about, the last words and the answers given on screen. Below it are the cards, and
+"Talk" on one begins with that. `Watch/Talk/OpenLine.swift` speaks to the Audio plugin
+over the same socket as its page does. watchOS lets an app have a socket only while it
+streams sound or has a call of the system's ([TN3135][tn3135]). It's tried with sound
+first, and with a call if that gets no connection or doesn't hold; the watch remembers
+which did. While sound streams, the system still takes the socket away some 36 seconds
+after the audio session was last activated, so `LineSound` activates it again in time.
+The Simulator allows any socket, so only a real watch tells. In TestFlight, a talk that
+broke offers its log to share.
+
+In a form, an answer can be said as well. It's recorded and written down by the server
 (`system/voice-transcription`), as in the iPhone's Inbox: watchOS recognizes no speech
 for apps. In the Simulator nothing is recorded, played or felt.
 
-`Watch/Trial` is only in debug builds and TestFlight: a conversation with the Audio
-plugin over a line that stays open (Open line, below the coordinators). watchOS lets an
-app have a socket only while it streams sound or has a call of the system's, so it can
-be tried as either. It counts how often the line broke, also with the wrist down. The
-Simulator allows any socket, so only a real watch tells.
+[tn3135]: https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos
 
 ### The widget
 

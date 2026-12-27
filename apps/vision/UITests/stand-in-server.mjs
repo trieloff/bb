@@ -321,9 +321,9 @@ function controlOf(request, response) {
       const { pending, leftOut, crowded, waiting, talks, ...order } =
         JSON.parse(await read(request));
       restoreAll();
-      restoreLine();
+      restoreLine(talks);
       patience = 0;
-      setTalk(talks);
+      setTalk(talks === true);
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
       if (isCrowded) beginCrowd();

@@ -28,6 +28,7 @@ struct LineLog: Codable, Equatable, Sendable {
     /// The slowest answer of the server to "are you there", in seconds.
     private(set) var slowest = 0.0
     private var brokenAt: Double?
+    private static let connected = "Connected"
     private var loweredAt: Double?
 
     init(way: Way, began: Date = .now) {
@@ -43,7 +44,7 @@ struct LineLog: Codable, Equatable, Sendable {
     mutating func isConnected(_ isConnected: Bool, _ why: String? = nil, at time: Date = .now) {
         let now = time.timeIntervalSince(began)
         if isConnected {
-            guard let start = brokenAt else { return note("Connected", at: time) }
+            guard let start = brokenAt else { return note(Self.connected, at: time) }
             brokenAt = nil
             silence += now - start
             note("Back after \(Self.seconds(now - start))", at: time)
@@ -64,6 +65,16 @@ struct LineLog: Codable, Equatable, Sendable {
             loweredAt = nil
             down += now - start
             note("Wrist up", at: time)
+        }
+    }
+
+    /// How to try the next one: another way if this one didn't hold.
+    var nextWay: Way {
+        let hasConnected = events.contains { $0.what == Self.connected }
+        return switch way {
+        // Without a connection it goes on as a call by itself, unless the reason was another.
+        case .sound: hasConnected && breaks >= 3 ? .call : .sound
+        case .call: hasConnected ? .call : .sound
         }
     }
 

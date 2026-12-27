@@ -109,7 +109,10 @@ struct Choices: View {
         }
         ForEach(choices) { button($0) }
         if entry.writtenAction != .deny {
-            SayLink(name: entry.name) { words in
+            TalkLink(
+                name: entry.name, subject: .init(threadID: entry.threadID, entryID: entry.id),
+                done: done
+            ) { words in
                 Task { await desk.say(words, about: entry) }
                 done()
             }

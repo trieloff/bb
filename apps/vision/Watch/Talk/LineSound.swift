@@ -3,19 +3,42 @@ import AVFoundation
 /// The microphone and the speaker of an open line: 24 kHz, one channel, 16 bit.
 @MainActor
 protocol LineSound: AnyObject {
+    /// `onSound` gets what the microphone hears, about ten times a second.
     func start(onSound: @escaping @Sendable (Data) -> Void, onNews: @escaping @MainActor (String) -> Void)
         async throws
-    /// What's played from now on is something new.
-    func beginAnew()
+    /// What's played from now on belongs to this.
+    func begin(_ item: String)
     func play(_ sound: Data)
-    /// Stops at once, and says how many seconds were heard since it began anew.
-    func hush() -> Double
+    /// Stops at once, and says what was playing and how many seconds of it were heard.
+    func hush() -> (item: String, seconds: Double)?
+    /// How loud what plays right now is, from 0 to 1.
+    var level: Double { get }
+    /// Seconds until all that came has been played.
+    var remaining: Double { get }
+    /// Whether the microphone hears what's played, so that only one side can speak.
+    var hearsItself: Bool { get }
+    /// Asks the system anew to let the app keep a connection.
+    func renew() async
     func setMuted(_ isMuted: Bool)
     func stop()
 }
 
 enum LineFormat {
     static let rate = 24_000.0
+
+    static func seconds(_ sound: Data) -> Double { Double(sound.count / 2) / rate }
+
+    /// The loudest there is in a piece, from 0 to 1.
+    static func peak(_ sound: Data) -> Double {
+        sound.withUnsafeBytes { bytes in
+            var most = 0
+            for at in stride(from: 0, to: bytes.count - 1, by: 2) {
+                let sample = Int16(littleEndian: bytes.loadUnaligned(fromByteOffset: at, as: Int16.self))
+                most = max(most, abs(Int(sample)))
+            }
+            return Double(most) / 32_768
+        }
+    }
 }
 
 /// Not in the Simulator: it would play through the Mac's speakers.
@@ -32,9 +55,13 @@ final class WatchSound: LineSound {
     private let player = AVAudioPlayerNode()
     private var observers: [any NSObjectProtocol] = []
     private var isRunning = false
-    private var heard = 0
-    /// One more for each `beginAnew`, as what was queued before still plays.
-    private var part = 0
+    private var playback = Playback()
+    private var renewal: Task<Void, Never>?
+    private(set) var hearsItself = false
+
+    /// watchOS takes the connection away some 36 seconds after the sound was last
+    /// turned on, also while it plays. Turning it on once more in time prevents that.
+    private static let renewalPause = Duration.seconds(20)
 
     init(isCall: Bool) { self.isCall = isCall }
 
@@ -55,8 +82,12 @@ final class WatchSound: LineSound {
             try Self.prepare()
             guard try await session.activate(options: []) else { throw VoiceRecorder.Failure.couldNotStart }
         }
-        // Otherwise it hears itself speak, and interrupts itself.
-        try? engine.inputNode.setVoiceProcessingEnabled(true)
+        do {
+            try engine.inputNode.setVoiceProcessingEnabled(true)
+        } catch {
+            hearsItself = true
+            onNews("Hears itself: \(error.localizedDescription)")
+        }
         let heard = engine.inputNode.outputFormat(forBus: 0)
         guard heard.sampleRate > 0, heard.channelCount > 0,
             let sent = AVAudioFormat(
@@ -74,6 +105,18 @@ final class WatchSound: LineSound {
         player.play()
         isRunning = true
         watch(session, onNews)
+        guard !isCall else { return }
+        renewal = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.renewalPause)
+                if !Task.isCancelled { await self?.renew() }
+            }
+        }
+    }
+
+    func renew() async {
+        guard !isCall, isRunning else { return }
+        _ = try? await AVAudioSession.sharedInstance().activate(options: [])
     }
 
     /// Runs on the audio thread.
@@ -135,18 +178,29 @@ final class WatchSound: LineSound {
         }
     }
 
-    func beginAnew() {
-        part += 1
-        heard = 0
-    }
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+    var level: Double { playback.level(at: now) }
+    var remaining: Double { playback.remaining(at: now) }
+
+    func begin(_ item: String) { playback.begin(item) }
 
     func play(_ sound: Data) {
+        guard isRunning, let buffer = Self.buffer(sound) else { return }
+        let pause = playback.add(
+            length: LineFormat.seconds(sound), peak: LineFormat.peak(sound), at: now)
+        if pause > 0, let silence = Self.buffer(Data(count: Int(pause * LineFormat.rate) * 2)) {
+            player.scheduleBuffer(silence, completionHandler: nil)
+        }
+        player.scheduleBuffer(buffer, completionHandler: nil)
+    }
+
+    private static func buffer(_ sound: Data) -> AVAudioPCMBuffer? {
         let frames = sound.count / 2
-        guard isRunning, frames > 0,
+        guard frames > 0,
             let format = AVAudioFormat(standardFormatWithSampleRate: LineFormat.rate, channels: 1),
             let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
             let out = buffer.floatChannelData?[0]
-        else { return }
+        else { return nil }
         buffer.frameLength = AVAudioFrameCount(frames)
         sound.withUnsafeBytes { bytes in
             for frame in 0..<frames {
@@ -154,20 +208,14 @@ final class WatchSound: LineSound {
                 out[frame] = Float(Int16(littleEndian: sample)) / 32_768
             }
         }
-        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self, part] _ in
-            Task { @MainActor in
-                if self?.part == part { self?.heard += frames }
-            }
-        }
+        return buffer
     }
 
-    func hush() -> Double {
-        // Stopping tells of all that was queued as if it had been played.
-        let seconds = Double(heard) / LineFormat.rate
-        beginAnew()
+    func hush() -> (item: String, seconds: Double)? {
+        let heard = playback.stop(at: now)
         player.stop()
         if isRunning, engine.isRunning { player.play() }
-        return seconds
+        return heard
     }
 
     func setMuted(_ isMuted: Bool) { engine.inputNode.isVoiceProcessingInputMuted = isMuted }
@@ -175,6 +223,7 @@ final class WatchSound: LineSound {
     func stop() {
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
+        renewal?.cancel()
         guard isRunning else { return }
         isRunning = false
         engine.inputNode.removeTap(onBus: 0)
@@ -191,7 +240,9 @@ final class WatchSound: LineSound {
 @MainActor
 final class PretendSound: LineSound {
     private var speaking: Task<Void, Never>?
-    private(set) var played = 0
+    private var playback = Playback()
+    private var now: Double { ProcessInfo.processInfo.systemUptime }
+    let hearsItself = false
 
     func start(
         onSound: @escaping @Sendable (Data) -> Void, onNews: @escaping @MainActor (String) -> Void
@@ -204,9 +255,14 @@ final class PretendSound: LineSound {
         }
     }
 
-    func beginAnew() { played = 0 }
-    func play(_ sound: Data) { played += sound.count }
-    func hush() -> Double { Double(played / 2) / LineFormat.rate }
+    var level: Double { playback.level(at: now) }
+    var remaining: Double { playback.remaining(at: now) }
+    func begin(_ item: String) { playback.begin(item) }
+    func play(_ sound: Data) {
+        _ = playback.add(length: LineFormat.seconds(sound), peak: LineFormat.peak(sound), at: now)
+    }
+    func hush() -> (item: String, seconds: Double)? { playback.stop(at: now) }
+    func renew() async {}
     func setMuted(_ isMuted: Bool) {}
     func stop() { speaking?.cancel() }
 }

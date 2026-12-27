@@ -17,6 +17,7 @@ final class SmokeTests: XCTestCase {
         var waiting = "queue"
         var pending: [String: [String]] = [:]
         var leftOut: [String] = []
+        var talks: String?
     }
 
     override func setUp() async throws { continueAfterFailure = false }
@@ -119,10 +120,17 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(isInView(element), "\(message)\n\(app.debugDescription)")
     }
 
+    /// From the talk, which the app opens with, to the first card.
+    private func openCards() {
+        expect(button("what-waits"), "It doesn't say that something waits")
+        button("what-waits").tap()
+    }
+
     // MARK: - Tests
 
     func testGoesThroughTheCards() throws {
         try begin()
+        openCards()
         expect(card("Main fails"), "What's stuck comes first")
         XCTAssertTrue(card("Main fails").label.contains("1 of 9"))
         // Past the answers below it, and on.
@@ -134,6 +142,7 @@ final class SmokeTests: XCTestCase {
 
     func testAnswersAndGoesOn() throws {
         try begin(undoTime: 1)
+        openCards()
         expect(button("answer-ask"), "Nothing is suggested")
         button("answer-ask").tap()
         expect(app.staticTexts["Undo"].firstMatch, "It can't be taken back")
@@ -143,6 +152,7 @@ final class SmokeTests: XCTestCase {
 
     func testTakesAnAnswerBack() throws {
         try begin()
+        openCards()
         expect(button("answer-ask"), "Nothing is suggested")
         button("answer-ask").tap()
         expect(button("undo-answer"), "It can't be taken back")
@@ -154,7 +164,10 @@ final class SmokeTests: XCTestCase {
 
     func testIsCalmAndLeadsToTheCoordinators() throws {
         try begin(having: "calm")
-        expect(app.descendants(matching: .any)["nothing-waits"], "Something waits")
+        expect(button("talk-start"), "It doesn't offer to talk")
+        XCTAssertFalse(button("what-waits").exists, "Something waits")
+        picture("calm-talk")
+        reach(app.descendants(matching: .any)["nothing-waits"], "Something waits")
         picture("calm")
         reach(button("coordinators"), "There's no way to the coordinators")
         button("coordinators").tap()
@@ -162,7 +175,7 @@ final class SmokeTests: XCTestCase {
         reach(mate, "Harbor isn't in the list")
         picture("coordinators")
         mate.tap()
-        expect(button("say"), "Nothing can be said to one")
+        expect(button("talk-about"), "Nothing can be said to one")
         picture("coordinator")
     }
 
@@ -185,66 +198,95 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(try until { try heard().contains("Good night") })
     }
 
-    func testAnswersByVoice() throws {
-        try begin(having: "long", undoTime: 5)
+    /// Several questions take words of one's own, which the server writes down.
+    private func openQuestions() {
+        reach(card("When does release"), "The questions aren't there")
+        reach(button("answer-questions"), "They can't be answered")
+        button("answer-questions").tap()
+    }
+
+    func testSaysAnAnswerInAForm() throws {
+        try begin()
+        openQuestions()
         reach(button("say"), "Nothing can be said")
         button("say").tap()
-        expect(app.staticTexts["To Willow"], "It doesn't say whom it's for")
+        expect(app.staticTexts["To Falcon"], "It doesn't say whom it's for")
         // The bars fill the screen after a while.
         RunLoop.current.run(until: .now.addingTimeInterval(2))
         picture("listening")
         button("send-voice").tap()
-        expect(app.staticTexts["Rather the darker one."], "It doesn't show what was understood")
+        expect(button("say"), "The form isn't back")
+        XCTAssertTrue(
+            until { button("say").label.contains("Rather the darker one.") },
+            "It doesn't show what was understood")
         picture("understood")
-        button("undo-answer").tap()
-        expect(card("The export"), "The card isn't back")
-        XCTAssertTrue(try until { try heard().contains("undone") })
         // It's done as soon as the finger is up.
-        reach(button("say"), "Nothing can be said")
         button("say").press(forDuration: 1.5)
-        expect(app.staticTexts["Rather the darker one."], "Holding it down says nothing")
-        XCTAssertTrue(try until { try heard().contains("\"text\":\"Rather the darker one.\"") })
+        XCTAssertTrue(try until { try heard().components(separatedBy: "\"voice\"").count > 2 })
     }
 
-    func testSaysWhyNothingWasWrittenDown() throws {
-        try begin(having: "calm")
-        reach(button("coordinators"), "There's no way to the coordinators")
-        button("coordinators").tap()
-        let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch
-        reach(mate, "Harbor isn't in the list")
-        mate.tap()
-        expect(button("say"), "Nothing can be said to one")
-        button("say").tap()
-        expect(button("send-voice"), "It doesn't listen")
-        RunLoop.current.run(until: .now.addingTimeInterval(0.6))
-        button("send-voice").tap()
-        expect(app.staticTexts["bb isn’t set up for voice."], "It doesn't say why")
-        picture("no-voice")
-    }
-
-    func testHoldsALineAndSaysHowItHeld() throws {
-        try begin(having: "calm")
-        reach(button("open-line"), "The trial isn't offered")
-        button("open-line").tap()
-        reach(button("line-Sound"), "It can't be begun")
-        button("line-Sound").tap()
-        expect(app.staticTexts["Harbor asks which teal."], "Nothing is heard")
-        picture("line")
-        expect(app.staticTexts["Broke once"], "It doesn't notice that it broke")
-        expect(app.staticTexts["Open"], "It doesn't come back")
-        reach(button("hang-up"), "It can't be hung up")
+    func testTalksWithBb() throws {
+        try begin()
+        expect(button("talk-start"), "The app doesn't open with the talk")
+        picture("talk-start")
+        button("talk-start").tap()
+        let words = app.descendants(matching: .any)["talk-words"].firstMatch
+        XCTAssertTrue(until { words.label.contains("Harbor asks which teal.") }, "Nothing is heard")
+        picture("talk")
+        XCTAssertTrue(until { words.label.contains("Reconnecting") }, "It doesn't notice that it broke")
+        expect(button("talk-undo"), "It doesn't come back with what was answered")
+        XCTAssertTrue(button("talk-undo").label.contains("Teal, to Harbor"))
+        picture("talk-answer")
+        button("talk-undo").tap()
+        XCTAssertTrue(until { !button("talk-undo").exists }, "It can't be taken back: \((try? heard()) ?? "")")
+        XCTAssertTrue(try heard().contains("\"line\":\"undo\",\"answerId\":\"answer_1\""))
+        button("talk-mute").tap()
+        XCTAssertTrue(until { words.label.contains("You are muted") })
+        picture("talk-muted")
+        // It goes on beside the card, and hears what's answered there by hand.
+        button("talk-subject").tap()
+        expect(card("Which teal"), "What it's about doesn't lead to its card")
+        reach(button("answer-Teal #14B8A6"), "It can't be answered by hand")
+        button("answer-Teal #14B8A6").tap()
+        XCTAssertTrue(try until { try heard().contains("\"line\":\"answered\"") }, "The voice isn't told")
+        button("undo-answer").tap()
+        XCTAssertTrue(try until { try heard().contains("\"isUndone\":true") })
+        reach(button("talk-about"), "The card doesn't lead back")
+        button("talk-about").tap()
+        expect(button("hang-up"), "The talk is over")
         button("hang-up").tap()
-        expect(
-            app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS 'Wrist never down'")).firstMatch,
-            "It doesn't say how it held")
-        picture("line-result")
+        expect(button("talk-start"), "It can't be hung up")
         let log = try heard()
         XCTAssertTrue(log.contains("\"line\":\"stop\",\"sound\":true"), log)
     }
 
-    func testLeavesUnsaidWhatIsCancelled() throws {
+    func testTalksAboutACard() throws {
         try begin(having: "long")
+        openCards()
+        reach(button("talk-about"), "Nothing can be said about it")
+        picture("talk-about")
+        button("talk-about").tap()
+        expect(button("hang-up"), "The talk doesn't begin")
+        XCTAssertTrue(
+            try until { try heard().contains("\"line\":\"start\",\"about\":\"thr_flock_willow\"") },
+            (try? heard()) ?? "")
+        button("hang-up").tap()
+    }
+
+    func testSaysWhyItCannotTalk() throws {
+        try begin(Beginning(server: try address("BB_SERVER"), talks: "none"))
+        expect(button("talk-start"), "It doesn't offer to talk")
+        button("talk-start").tap()
+        let reason = app.descendants(matching: .any)["talk-over"].firstMatch
+        expect(reason, "It doesn't say why")
+        XCTAssertEqual(reason.label, "Needs bb’s Audio plugin.")
+        XCTAssertTrue(isInView(button("what-waits")), "What waits has gone")
+        picture("no-voice")
+    }
+
+    func testLeavesUnsaidWhatIsCancelled() throws {
+        try begin()
+        openQuestions()
         reach(button("say"), "Nothing can be said")
         button("say").tap()
         expect(button("send-voice"), "It doesn't listen")
@@ -263,6 +305,7 @@ final class SmokeTests: XCTestCase {
             Beginning(
                 server: "http://bee.localhost:\(port)", credential: "device-secret",
                 isHandedOver: true))
+        openCards()
         expect(card("Main fails"), "It doesn't take what the iPhone hands over")
         // One the server doesn't take any more.
         try begin(
@@ -273,11 +316,13 @@ final class SmokeTests: XCTestCase {
 
     func testShowsEachKindOfCard() throws {
         try begin(having: "long")
+        openCards()
         expect(card("The export"), "The long question isn't there")
         picture("long-1")
         reach(button("answer-One file for all, with the months as chapters"), "No suggestion")
         picture("long-2")
         try begin()
+        openCards()
         expect(card("Main fails"), "Nothing is stuck")
         picture("stuck")
         for (number, words) in [

@@ -95,6 +95,9 @@ struct WristDeskTests {
         desk.feel = { wrist.felt.append($0) }
         desk.attach(server)
         await desk.refresh()
+        // The app opens with the talk.
+        #expect(desk.page == .talk)
+        desk.stops.first.map(desk.go)
         return desk
     }
 
@@ -144,8 +147,11 @@ struct WristDeskTests {
         let server = FakeServer([.init(id: "a", kind: "question", minutes: 9), .init(id: "b", kind: "question")])
         let wrist = Wrist()
         let desk = await desk(server, holdTime: 3, wrist: wrist)
+        var told: [String] = []
+        desk.onAnswer = { told.append("\($0) \($1)\($2 ? ", undone" : "")") }
         try await give(desk, "a")
         await desk.undo()
+        #expect(told == ["a Yes sent", "a Yes sent, undone"])
         #expect(desk.sent == nil)
         #expect(desk.page == .stop("a"), "Back where the person was")
         #expect(desk.stops.map(\.id) == ["a", "b"])
@@ -251,7 +257,7 @@ struct WristDeskTests {
     @Test func showsWhatComesWhileNothingWaited() async {
         let server = FakeServer([])
         let desk = await desk(server)
-        #expect(desk.page == .flock)
+        desk.page = .flock
         await server.set([.init(id: "a", kind: "question")])
         await desk.refresh()
         #expect(desk.page == .stop("a"))

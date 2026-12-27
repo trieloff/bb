@@ -10,6 +10,7 @@ import WidgetKit
 @Observable
 final class WristDesk {
     enum Page: Hashable {
+        case talk
         case stop(Attention.Stop.ID)
         /// All coordinators together, after the last card.
         case flock
@@ -19,8 +20,6 @@ final class WristDesk {
     enum Place: Hashable {
         case mates
         case mate(String)
-        /// Only tried out, see `Trial`.
-        case line
     }
 
     /// One of those who look after a project.
@@ -61,7 +60,7 @@ final class WristDesk {
     private(set) var sent: Sent?
     /// Why something didn't go out, or couldn't be taken back.
     var failure: String?
-    var page = Page.flock
+    var page = Page.talk
     var path: [Place] = []
     #if DEBUG
         /// One more for each UI test; see `Rehearsal`.
@@ -70,6 +69,8 @@ final class WristDesk {
 
     @ObservationIgnored var holdTime = AttentionAnswer.holdTime
     @ObservationIgnored var feel: (Feeling) -> Void = { $0.play() }
+    /// Told what was answered here, or taken back.
+    @ObservationIgnored var onAnswer: (Attention.Entry.ID, String, _ isUndone: Bool) -> Void = { _, _, _ in }
     /// Told when the server no longer takes this watch.
     @ObservationIgnored var onLost: () -> Void = {}
 
@@ -101,7 +102,7 @@ final class WristDesk {
         var takeBack: (@MainActor () async throws -> String?)?
     }
 
-    /// After this long, whoever looks again begins with the first card.
+    /// After this long, whoever looks again begins with the talk.
     private static let absence: TimeInterval = 120
     private static let coordinatorsAge: TimeInterval = 5 * 60
 
@@ -119,7 +120,7 @@ final class WristDesk {
         coordinators = server == nil ? [] : kept.coordinators
         attention = nil
         show()
-        goToFirst()
+        goToTalk()
     }
 
     // MARK: - What to show
@@ -144,9 +145,20 @@ final class WristDesk {
         stops.first { stop in stop.entries.contains { $0.belongs(to: threadID) } }
     }
 
-    private func goToFirst() {
-        page = stops.first.map { .stop($0.id) } ?? .flock
+    func goToTalk() {
+        page = .talk
         path = []
+    }
+
+    /// What the talk is about, if it waits.
+    func stop(about subject: OpenLine.Subject?) -> Attention.Stop? {
+        guard let subject else { return nil }
+        guard let id = subject.entryID else { return stop(for: subject.threadID) }
+        return stops.first { $0.entries.contains { $0.id == id } }
+    }
+
+    func mate(about subject: OpenLine.Subject?) -> Mate? {
+        subject.flatMap { subject in mates.first { $0.id == subject.threadID } }
     }
 
     /// Goes to a card the person touched on the face.
@@ -168,7 +180,7 @@ final class WristDesk {
             leftAt = leftAt ?? .now
         } else if let left = leftAt {
             leftAt = nil
-            if -left.timeIntervalSinceNow > Self.absence, sent == nil { goToFirst() }
+            if -left.timeIntervalSinceNow > Self.absence, sent == nil { goToTalk() }
         }
     }
 
@@ -248,7 +260,7 @@ final class WristDesk {
         if case .stop(let id) = page {
             page = Attention.successor(of: id, in: after, before: before)
                 .map { .stop($0) } ?? .flock
-        } else if before.isEmpty, !after.isEmpty, sent == nil {
+        } else if page == .flock, before.isEmpty, !after.isEmpty, sent == nil {
             // Whoever sees that nothing waits sees what comes.
             page = .stop(after[0].id)
         }
@@ -300,9 +312,11 @@ final class WristDesk {
             let receipt = try await server.answer(answer)
             guard receipt.ok else { throw Refusal(reason: receipt.reason) }
             self?.answered[entry.id] = .arrived(.now)
+            self?.onAnswer(entry.id, title, false)
             guard let id = receipt.answerId else { return nil }
             return {
                 let receipt = try await server.takeBack(id)
+                if receipt.ok { self?.onAnswer(entry.id, title, true) }
                 return receipt.ok ? nil : receipt.reason ?? "It’s out already."
             }
         }

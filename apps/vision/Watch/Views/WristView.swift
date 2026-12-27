@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// All of the app: the card that's first, those after it, and the coordinators.
+/// All of the app: the talk, below it what waits, and the coordinators.
 struct WristView: View {
     @Environment(WristDesk.self) private var desk
     @Environment(WristVoice.self) private var voice
+    @Environment(OpenLine.self) private var line
     @Environment(\.scenePhase) private var phase
 
     /// How often to ask what waits, only while someone looks.
@@ -22,7 +23,6 @@ struct WristView: View {
                             switch place {
                             case .mates: MatesPage()
                             case .mate(let id): MatePage(id: id)
-                            case .line: LinePage()
                             }
                         }
                 }
@@ -43,6 +43,8 @@ struct WristView: View {
         }
         .task(id: phase) {
             desk.isSeen(phase == .active)
+            line.isLowered(phase != .active)
+            if phase == .background { line.note("In the background") }
             // The system ends the recording there, and nobody would see it go out.
             if phase == .background { voice.cancel() }
             while phase == .active, !Task.isCancelled {
@@ -90,15 +92,18 @@ private struct NeedsPhone: View {
     }
 }
 
-/// One card per page. The Crown reads a long one to its end and then goes on.
+/// The talk, then one card per page. The Crown reads a long one to its end and then
+/// goes on.
 private struct Pages: View {
     @Environment(WristDesk.self) private var desk
+    @Environment(OpenLine.self) private var line
 
     var body: some View {
         @Bindable var desk = desk
         let stops = desk.stops
         let paces = desk.paces
         TabView(selection: $desk.page) {
+            TalkPage().tag(WristDesk.Page.talk)
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                 StopPage(
                     stop: stop, place: stops.count > 1 ? "\(index + 1) of \(stops.count)" : nil,
@@ -116,10 +121,22 @@ private struct Pages: View {
         if case .stop(let id) = desk.page, let stop = desk.stops.first(where: { $0.id == id }) {
             return WristTitle(stop)
         }
+        if desk.page == .talk { return talk }
         let isCalm = desk.stops.isEmpty
         return WristTitle(
             name: "bb", symbol: isCalm ? AttentionSymbol.calm : AttentionSymbol.queue,
             shade: isCalm ? .going : .softWords, spoken: isCalm ? "All done" : "All")
+    }
+
+    private var talk: WristTitle {
+        if line.isLive {
+            if let stop = desk.stop(about: line.subject) { return WristTitle(stop) }
+            if let mate = desk.mate(about: line.subject) {
+                return WristTitle(
+                    name: mate.name, symbol: "waveform", shade: .talkRing, spoken: "Talking about")
+            }
+        }
+        return WristTitle(name: "bb", symbol: "waveform", shade: .talkRing, spoken: "Talk")
     }
 }
 

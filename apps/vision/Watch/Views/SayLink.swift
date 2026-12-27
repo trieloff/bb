@@ -4,6 +4,7 @@ import SwiftUI
 /// is done once they let go. The keyboard is for where nobody can speak.
 struct SayLink: View {
     @Environment(WristVoice.self) private var voice
+    @Environment(OpenLine.self) private var line
     let name: String
     var title = "Say it"
     var symbol = "mic.fill"
@@ -30,6 +31,8 @@ struct SayLink: View {
                     .overlay { if isHeld { Listening(height: 28, bars: 13) } }
             }
             .buttonStyle(HoldStyle(isMain: isMain || isHeld, press: press))
+            // The talk has the microphone.
+            .disabled(line.isLive)
             .accessibilityHint("To \(name)")
             .accessibilityIdentifier("say")
             WriteLink(name: name, write: say).opacity(isHeld ? 0 : 1).disabled(isHeld)
@@ -78,7 +81,7 @@ private struct HoldStyle: ButtonStyle {
 
 /// Opens the system's keyboard, scribble and dictation. It says there whom the words
 /// go to.
-private struct WriteLink: View {
+struct WriteLink: View {
     let name: String
     let write: @MainActor (String) -> Void
 
