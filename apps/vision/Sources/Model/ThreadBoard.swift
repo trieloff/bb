@@ -35,6 +35,8 @@ final class ThreadBoard {
     let designs = DesignDesk()
     /// What rows say besides.
     let news = ThreadNews()
+    /// What threads are known by.
+    let covers = ThreadCovers()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -108,6 +110,7 @@ final class ThreadBoard {
             desk.attach(nil)
         }
         news.attach(session)
+        covers.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -229,6 +232,7 @@ final class ThreadBoard {
             let lists = ThreadLists(
                 threads: self.threads, decisions: decisions, attention: nil, at: time)
             Task { await news.prepare(lists) }
+            Task { await covers.readAll() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

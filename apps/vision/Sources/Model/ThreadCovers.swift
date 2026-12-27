@@ -1,0 +1,233 @@
+import Observation
+import UIKit
+
+/// The threads' covers. What was read stays on the device, so that a thread has its
+/// colour and pictures from the start.
+@MainActor
+@Observable
+final class ThreadCovers {
+    private(set) var covers: [String: Cover] = [:]
+    /// Whether the server lets the person choose.
+    private(set) var canChoose = false
+
+    @ObservationIgnored private var session: ServerSession?
+    @ObservationIgnored private var folder: URL?
+    @ObservationIgnored private var nextRead = ContinuousClock.now
+    @ObservationIgnored private let images = NSCache<NSString, UIImage>()
+    /// One of a kind at a time, whoever asks.
+    @ObservationIgnored private var reading: [String: Task<UIImage?, Never>] = [:]
+
+    /// The list is long, so it's only for threads that weren't opened yet; one that's
+    /// opened is read by itself.
+    private static let interval: Duration = .seconds(900)
+    /// How long a server without covers isn't asked for them.
+    private static let pause: Duration = .seconds(3600)
+    /// How many pictures the device keeps.
+    nonisolated private static let most = 400
+    nonisolated private static let list = "covers.json"
+
+    init() { images.countLimit = 40 }
+
+    func attach(_ session: ServerSession?) {
+        self.session = session
+        covers = [:]
+        canChoose = false
+        nextRead = .now
+        images.removeAllObjects()
+        reading.values.forEach { $0.cancel() }
+        reading = [:]
+        folder = (session?.profile.id).map(Self.folder)
+        guard let folder else { return }
+        let kept = try? JSONDecoder().decode(
+            [Cover].self, from: Data(contentsOf: folder.appending(path: Self.list)))
+        covers = Dictionary((kept ?? []).map { ($0.threadId, $0) }) { first, _ in first }
+        Task { await Self.tidy(folder) }
+    }
+
+    static func forget(_ profileID: String) {
+        try? FileManager.default.removeItem(at: folder(of: profileID))
+    }
+
+    nonisolated private static func folder(of profileID: String) -> URL {
+        let name = profileID.addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+        return .cachesDirectory.appending(path: "thread-covers/\(name ?? "server")")
+    }
+
+    // MARK: - Reading
+
+    /// Reads all covers again if it's time.
+    func readAll() async {
+        guard ContinuousClock.now >= nextRead else { return }
+        nextRead = .now + Self.interval
+        await read(nil)
+    }
+
+    /// Reads a thread's, as when it's opened.
+    func read(of threadID: String) async { await read([threadID]) }
+
+    private struct Wanted: Encodable { let threadIds: [String]? }
+    private struct Answer: Decodable { let covers: [Cover] }
+
+    private func read(_ threadIDs: [String]?) async {
+        guard let session else { return }
+        do {
+            let data = try await ThreadBoard.send(
+                ThreadBoard.rpc("listCovers", Wanted(threadIds: threadIDs)), session)
+            let read = try await Self.decoded(data)
+            guard session === self.session else { return }
+            canChoose = true
+            take(read, isAll: threadIDs == nil)
+        } catch {
+            guard session === self.session, (error as? ThreadBoard.RequestFailure)?.isMissing == true
+            else { return }
+            nextRead = .now + Self.pause
+        }
+    }
+
+    @concurrent
+    nonisolated private static func decoded(_ data: Data) async throws -> [Cover] {
+        try PluginAnswer.result(Answer.self, data).covers
+    }
+
+    private func take(_ read: [Cover], isAll: Bool) {
+        var covers = isAll ? [:] : covers
+        for cover in read { covers[cover.threadId] = cover }
+        guard covers != self.covers else { return }
+        self.covers = covers
+        guard let folder else { return }
+        Task { await Self.keep(Array(covers.values), in: folder) }
+    }
+
+    @concurrent
+    nonisolated private static func keep(_ covers: [Cover], in folder: URL) async {
+        guard let data = try? JSONEncoder().encode(covers) else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: folder.appending(path: list), options: .atomic)
+    }
+
+    // MARK: - Choosing
+
+    private struct Choice: Encodable {
+        let threadId: String
+        /// Nil goes back to what bb picks; left out, it stays.
+        let picture: String??
+        let hue: Int??
+
+        enum Key: CodingKey { case threadId, picture, hue }
+
+        func encode(to encoder: any Encoder) throws {
+            var values = encoder.container(keyedBy: Key.self)
+            try values.encode(threadId, forKey: .threadId)
+            if let picture { try values.encode(picture, forKey: .picture) }
+            if let hue { try values.encode(hue, forKey: .hue) }
+        }
+    }
+
+    /// Answers why it didn't work.
+    func choose(picture: String?? = nil, hue: Int?? = nil, for threadID: String) async -> String? {
+        struct Answer: Decodable {
+            let ok: Bool
+            let reason: String?
+            let cover: Cover?
+        }
+        guard let session else { return "bb can't be reached right now." }
+        do {
+            let data = try await ThreadBoard.send(
+                ThreadBoard.rpc("setCover", Choice(threadId: threadID, picture: picture, hue: hue)),
+                session)
+            let answer = try PluginAnswer.result(Answer.self, data)
+            guard let cover = answer.cover else { return answer.reason ?? "That didn't work." }
+            take([cover], isAll: false)
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    // MARK: - Pictures
+
+    /// A picture no larger than `side`, in pixels.
+    func image(_ hash: String, fitting side: Double) async -> UIImage? {
+        await made("\(hash) \(Int(side))") { data in
+            await PictureReader.image(in: data, fitting: side)?.preparedForDisplay()
+        } from: {
+            hash
+        }
+    }
+
+    /// The part of a picture a band shows, with all that lies over it.
+    func band(_ hash: String, size: CGSize, scale: Double) async -> UIImage? {
+        await made(Self.bandName(hash, size)) { data in
+            await SkyArt.band(data, size: size, scale: scale)
+        } from: {
+            hash
+        }
+    }
+
+    /// The band if it's there already, to draw it at once.
+    func knownBand(_ hash: String, size: CGSize) -> UIImage? {
+        images.object(forKey: Self.bandName(hash, size) as NSString)
+    }
+
+    private static func bandName(_ hash: String, _ size: CGSize) -> String {
+        "\(hash) \(Int(size.width))x\(Int(size.height))"
+    }
+
+    private func made(
+        _ name: String, _ make: @escaping @Sendable (Data) async -> UIImage?,
+        from hash: () -> String
+    ) async -> UIImage? {
+        if let image = images.object(forKey: name as NSString) { return image }
+        if let task = reading[name] { return await task.value }
+        let hash = hash()
+        guard let session, let folder else { return nil }
+        let task = Task<UIImage?, Never> {
+            guard let data = await Self.data(of: hash, in: folder, session) else { return nil }
+            return await make(data)
+        }
+        reading[name] = task
+        let image = await task.value
+        guard session === self.session else { return nil }
+        reading[name] = nil
+        if let image { images.setObject(image, forKey: name as NSString) }
+        return image
+    }
+
+    @concurrent
+    nonisolated private static func data(
+        of hash: String, in folder: URL, _ session: ServerSession
+    ) async -> Data? {
+        // It becomes the name of a file.
+        guard !hash.isEmpty, hash.allSatisfy(\.isHexDigit) else { return nil }
+        let file = folder.appending(path: "\(hash).jpg")
+        if let kept = try? Data(contentsOf: file) { return kept }
+        let call = ThreadBoard.Request(
+            method: "GET", path: "plugins/decisions/http/cover-picture",
+            query: [URLQueryItem(name: "hash", value: hash)])
+        guard let data = try? await ThreadBoard.send(call, session) else { return nil }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
+        return data
+    }
+
+    /// Lets go of the pictures that came first when there are too many.
+    @concurrent
+    nonisolated private static func tidy(_ folder: URL) async {
+        let files =
+            (try? FileManager.default.contentsOfDirectory(
+                at: folder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        let pictures = files.filter { $0.pathExtension == "jpg" }
+        guard pictures.count > most else { return }
+        let dated = pictures.map {
+            ($0, (try? $0.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast)
+        }
+        for (file, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(most * 3 / 4) {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+}
+
+extension UIImage {
+    @concurrent
+    fileprivate func preparedForDisplay() async -> UIImage { await byPreparingForDisplay() ?? self }
+}
