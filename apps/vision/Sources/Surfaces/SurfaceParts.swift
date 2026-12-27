@@ -259,7 +259,6 @@ private struct SurfaceModal: View {
     @Environment(Conversation.self) private var conversation
     @Environment(SurfaceModel.self) private var surface
     @Environment(\.openURL) private var openURL
-    @Environment(\.dynamicTypeSize) private var typeSize
     let node: Node
     @State private var isOpen = false
     @State private var id = UUID()
@@ -278,8 +277,8 @@ private struct SurfaceModal: View {
                         .environment(\.openURL, OpenURLAction(handler: open))
                         .environment(\.opensSheet, nil)
                         .environment(\.fillsRow, false)
-                        .dynamicTypeSize(typeSize)
                 }
+                .holdsRow(isOpen)
         }
     }
 

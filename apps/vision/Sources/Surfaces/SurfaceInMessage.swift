@@ -133,6 +133,8 @@ private struct SurfaceInThread: View {
                 SurfaceView(surface: surface)
                     .id(ObjectIdentifier(surface))
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { SurfaceHeights.shared[place] = $0 }
+                    // What the person put in is only here.
+                    .holdsRow(surface.isTouched)
             case .broken: SurfaceNote(words: "This surface can’t be shown.")
             case nil: Color.clear.frame(height: SurfaceHeights.shared[place] ?? SurfaceHeights.first)
             }
@@ -144,8 +146,6 @@ private struct SurfaceInThread: View {
             await reading.read(
                 source, place: place, environmentID: conversation.about?.environmentID
             ) { try await ThreadBoard.send($0, session) }
-            // It's seldom as high as the room it had.
-            if nearness == .above { conversation.willShrinkAbove() }
         }
     }
 
