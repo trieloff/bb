@@ -45,6 +45,10 @@ private struct ProjectList: View {
                         drag: pinDrag
                     )
                     .padding(.top, 12)
+                    #if targetEnvironment(macCatalyst)
+                        // Where the system would have the arrow that folds a section.
+                        .padding(.trailing, -8)
+                    #endif
                     .textCase(nil)
                     .listRowInsets(EdgeInsets())
                 }
