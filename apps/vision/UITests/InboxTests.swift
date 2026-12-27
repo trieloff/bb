@@ -157,6 +157,23 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
     }
 
+    #if os(visionOS)
+        /// The question stays in the main window while the person draws in another.
+        func testTakesALastDrawingAlongFromTheMainWindow() throws {
+            try begin(at: "Inbox", having: .queue)
+            expectCard("Main fails", "Nothing waits")
+            go(to: "Harbor")
+            press(app.buttons["design"].firstMatch, "The design doesn't open")
+            press(app.buttons["draw"].firstMatch, "There's no way to draw")
+            expect(app.buttons["Done"].firstMatch, "Drawing doesn't begin", within: 5)
+            app.descendants(matching: .any)["design-0"].firstMatch.swipeRight(velocity: .slow)
+            press(answer("Teal #14B8A6"), "The main window has no answers")
+            XCTAssertTrue(
+                try until { try heard().contains(#""values":["Teal #14B8A6"]"#) }, (try? heard()) ?? "")
+            XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
+        }
+    #endif
+
     /// The key goes to the thread that asked, and never through the queue.
     func testEntersAKeyFromTheInbox() throws {
         try begin(at: "Inbox", having: .queue)

@@ -34,8 +34,8 @@ struct DesignGallery: View {
             if width > 0 {
                 GalleryStrip(items: designs) { cardWidth($0, height) } card: { design in
                     DesignCard(
-                        title: design.choice.title, finding: focus.designs[entry, design.index],
-                        sketch: focus.designs.sketch(on: design.index, of: entry)?.look,
+                        title: design.choice.title, finding: model.board.designs[entry, design.index],
+                        sketch: model.board.designs.sketch(on: design.index, of: entry)?.look,
                         size: CGSize(width: cardWidth(design, height), height: height),
                         choice: design.choice
                     ) {
@@ -49,7 +49,7 @@ struct DesignGallery: View {
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .task(id: entry.id) { await focus.designs.fetch(entry, from: model.board) }
+        .task(id: entry.id) { await model.board.designs.fetch(entry, from: model.board) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("designs")
     }
@@ -65,7 +65,7 @@ struct DesignGallery: View {
     }
 
     private func shape(_ index: Int) -> Double {
-        if case .there(let look) = focus.designs[entry, index] { look.shape } else { 4.0 / 3 }
+        if case .there(let look) = model.board.designs[entry, index] { look.shape } else { 4.0 / 3 }
     }
 
     /// The same for all, and as much as there's room for the widest.

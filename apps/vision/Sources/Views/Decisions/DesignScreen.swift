@@ -54,7 +54,7 @@ struct DesignScreen: View {
             LazyHStack(spacing: 0) {
                 ForEach(entry.options.indices, id: \.self) { page in
                     DesignPage(
-                        focus: focus, entry: entry, index: page, isDrawing: isDrawing && page == index,
+                        designs: model.board.designs, entry: entry, index: page, isDrawing: isDrawing && page == index,
                         pen: pen
                     )
                     .frame(width: room.width, height: room.height)
@@ -72,7 +72,7 @@ struct DesignScreen: View {
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         #endif
         .onChange(of: shown) { _, page in if let page { index = page } }
-        .task(id: entry.id) { await focus.designs.fetch(entry, from: model.board) }
+        .task(id: entry.id) { await model.board.designs.fetch(entry, from: model.board) }
     }
 
     #if os(iOS)
@@ -100,16 +100,18 @@ struct DesignScreen: View {
     private var drawButton: some View {
         Button("Draw", systemImage: "pencil.tip.crop.circle") {
             pen.begin(finish)
+            model.board.designs.beginDrawing(for: entry, finish)
             isDrawing = true
         }
-        .disabled(focus.designs[entry, index] == nil || focus.designs[entry, index] == .missing)
+        .disabled(model.board.designs[entry, index] == nil || model.board.designs[entry, index] == .missing)
         .accessibilityIdentifier("draw")
     }
 
     private func finish() {
         isDrawing = false
+        model.board.designs.hasEndedDrawing()
         guard let marks = pen.marks else { return }
-        focus.designs.keep(marks, on: index, of: entry, for: model.board)
+        model.board.designs.keep(marks, on: index, of: entry, for: model.board)
     }
 
     // MARK: - Below it
@@ -177,7 +179,7 @@ struct DesignScreen: View {
 }
 
 private struct DesignPage: View {
-    let focus: InboxFocus
+    let designs: DesignDesk
     let entry: Attention.Entry
     let index: Int
     let isDrawing: Bool
@@ -188,9 +190,9 @@ private struct DesignPage: View {
         ZStack {
             if let picture {
                 DesignCanvas(
-                    picture: picture, marks: focus.designs.sketch(on: index, of: entry)?.marks,
+                    picture: picture, marks: designs.sketch(on: index, of: entry)?.marks,
                     isDrawing: isDrawing, pen: pen)
-            } else if focus.designs[entry, index] == .missing {
+            } else if designs[entry, index] == .missing {
                 Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
                     .accessibilityLabel("Picture unavailable")
             } else {
@@ -207,6 +209,6 @@ private struct DesignPage: View {
     }
 
     private var look: DesignDesk.Look? {
-        if case .there(let look) = focus.designs[entry, index] { look } else { nil }
+        if case .there(let look) = designs[entry, index] { look } else { nil }
     }
 }

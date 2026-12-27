@@ -17,7 +17,6 @@ final class InboxFocus {
     private(set) var ticks: [Tick] = []
     /// Answers begun, by entry: they wait while the person looks at others.
     private var drafts: [Entry.ID: InboxDraft] = [:]
-    let designs = DesignDesk()
 
     var sheet: InboxSheet?
     /// What a thread's action asks first.
@@ -225,18 +224,7 @@ final class InboxFocus {
     ) {
         isWriting = false
         if case .interaction(let id) = entry.source { given.insert(id) }
-        guard designs.hasSketches(for: entry) else {
-            Task { await board.answer(answer, to: entry, saying: receipt) }
-            return
-        }
-        Task {
-            do {
-                let answer = try await designs.completing(answer, to: entry, for: board)
-                await board.answer(answer, to: entry, saying: receipt)
-            } catch {
-                board.actionFailure = "What you drew couldn’t be sent: \(error.localizedDescription)"
-            }
-        }
+        Task { await board.answer(answer, to: entry, saying: receipt) }
     }
 
     /// Puts an entry off. One on a card goes alone, and the rest of its thread stays.

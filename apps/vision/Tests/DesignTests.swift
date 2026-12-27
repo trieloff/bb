@@ -72,6 +72,24 @@ struct DesignTests {
         return area
     }
 
+    /// The answer may be given in another window than the drawing.
+    @Test func anAnswerEndsTheDrawingItIsFor() async throws {
+        let entries = [("a", Attention.Entry.Kind.question), ("b", .loose)].map { id, kind in
+            Attention.Entry(
+                id: id, kind: kind, threadID: "t", projectID: "p", title: "Icon", since: .now, text: id)
+        }
+        let (entry, other) = (entries[0], entries[1])
+        let board = ThreadBoard()
+        var ends = 0
+        board.designs.beginDrawing(for: entry) { ends += 1 }
+        _ = try await board.designs.completing(
+            AttentionAnswer(entryID: "b", action: .done), to: other, for: board)
+        #expect(ends == 0)
+        _ = try await board.designs.completing(
+            AttentionAnswer(entryID: "a", action: .answer, values: ["Teal"]), to: entry, for: board)
+        #expect(ends == 1)
+    }
+
     @Test func sendsPicturesOnlyWhenThereAreSome() throws {
         var answer = AttentionAnswer(entryID: "a", action: .answer, values: ["Mint"])
         #expect(!String(decoding: try JSONEncoder().encode(answer), as: UTF8.self).contains("pictures"))

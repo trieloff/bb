@@ -30,6 +30,7 @@ final class ThreadBoard {
 
     /// All that waits, in one order, and the answers to it.
     let desk = AttentionDesk()
+    let designs = DesignDesk()
     /// What rows say besides.
     let news = ThreadNews()
 
@@ -307,6 +308,8 @@ final class ThreadBoard {
         case .success(let attention):
             hasQueue = true
             desk.receive(attention, asOf: time)
+            let waiting = attention.entries + (attention.later ?? []).map(\.entry)
+            designs.forget(allBut: Set(waiting.map(\.id) + [desk.undoable?.entryID].compactMap(\.self)))
             return
         case .failure(let error):
             // One out of reach for a moment still has what waited.
@@ -328,11 +331,18 @@ final class ThreadBoard {
         }
     }
 
-    /// Gives an answer that can be taken back for a few seconds.
+    /// Gives an answer that can be taken back for a few seconds, with what was drawn for it.
     @discardableResult
     func answer(
-        _ answer: AttentionAnswer, to entry: Attention.Entry, saying text: String
+        _ given: AttentionAnswer, to entry: Attention.Entry, saying text: String
     ) async -> Bool {
+        let answer: AttentionAnswer
+        do {
+            answer = try await designs.completing(given, to: entry, for: self)
+        } catch {
+            actionFailure = "What you drew couldn’t be sent: \(error.localizedDescription)"
+            return false
+        }
         if hasQueue { return await desk.answer(answer, saying: text) }
         guard let request = Self.request(for: answer, to: entry, in: inbox) else { return false }
         return await desk.answer(answer, saying: text, without: request)

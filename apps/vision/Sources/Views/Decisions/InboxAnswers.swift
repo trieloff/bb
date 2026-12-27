@@ -75,7 +75,7 @@ struct ReplyRow: View {
     }
 
     /// That alone says something.
-    private var hasDrawn: Bool { focus.designs.hasSketches(for: entry) }
+    private var hasDrawn: Bool { model.board.designs.hasSketches(for: entry) }
 
     private func send() {
         let written = focus.words(for: entry).wrappedValue

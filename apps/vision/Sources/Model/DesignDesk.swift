@@ -1,7 +1,8 @@
 import PaperKit
 import SwiftUI
 
-/// The designs a question lets the person choose from, and what they drew on them.
+/// The designs a question lets the person choose from, and what they drew on them. All
+/// windows share one, for the drawing to go along wherever the answer is given.
 @MainActor
 @Observable
 final class DesignDesk {
@@ -34,6 +35,8 @@ final class DesignDesk {
     private var findings: [Place: Finding] = [:]
     private var sketches: [Place: Sketch] = [:]
     @ObservationIgnored private var work: Task<Void, Never>?
+    /// What ends drawing and keeps what's there, while somebody draws.
+    @ObservationIgnored private var drawing: (entry: Entry.ID, end: () -> Void)?
 
     subscript(entry: Entry, index: Int) -> Finding? {
         findings[Place(entry: entry.id, index: index)]
@@ -69,6 +72,9 @@ final class DesignDesk {
     }
 
     // MARK: - Drawing on them
+
+    func beginDrawing(for entry: Entry, _ end: @escaping () -> Void) { drawing = (entry.id, end) }
+    func hasEndedDrawing() { drawing = nil }
 
     /// Keeps what was drawn, and has it on its way before it's needed. Nothing drawn
     /// leaves the design as it was.
@@ -107,10 +113,21 @@ final class DesignDesk {
         }
     }
 
-    /// The answer with what was drawn, and words that say on which of the designs.
+    /// Lets go of what was drawn for anything that no longer waits. The same question
+    /// can come again, with other designs.
+    func forget(allBut waiting: Set<Entry.ID>) {
+        let old = Set(sketches.keys.map(\.entry)).union(findings.keys.map(\.entry)).subtracting(waiting)
+        guard !old.isEmpty else { return }
+        sketches = sketches.filter { !old.contains($0.key.entry) }
+        findings = findings.filter { !old.contains($0.key.entry) }
+    }
+
+    /// The answer with what was drawn, and words that say on which of the designs. It may
+    /// be given in another window while the person still draws.
     func completing(
         _ answer: AttentionAnswer, to entry: Entry, for board: ThreadBoard
     ) async throws -> AttentionAnswer {
+        if let drawing, drawing.entry == entry.id { drawing.end() }
         await work?.value
         let drawn = drawnOn(entry)
         guard answer.action == .answer, !drawn.isEmpty else { return answer }
