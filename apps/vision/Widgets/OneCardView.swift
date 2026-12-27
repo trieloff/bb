@@ -453,7 +453,7 @@ private struct Command: View {
     let isWhole: Bool
 
     var body: some View {
-        Text(text).font(.footnote.monospaced().weight(.medium)).lineLimit(isWhole ? nil : 4)
+        Text(text).font(.code(.footnote)).lineLimit(isWhole ? nil : 4)
             .fixedSize(horizontal: false, vertical: isWhole)
     }
 }

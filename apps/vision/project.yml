@@ -92,6 +92,9 @@ targets:
       - &privacy
         path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      - &fonts
+        path: Resources/Fonts
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).widgets
@@ -115,6 +118,7 @@ targets:
       - *shared
       - *serverFiles
       - *privacy
+      - *fonts
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).watch

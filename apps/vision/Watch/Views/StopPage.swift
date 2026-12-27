@@ -49,7 +49,7 @@ private struct CardWords: View {
             if case .one(let entry) = stop {
                 if entry.kind == .approval, let command = entry.detail {
                     // All of it: nobody should allow what they haven't seen.
-                    Text(command).font(.system(size: 15, design: .monospaced)).privacySensitive()
+                    Text(command).font(.code(size: 15)).privacySensitive()
                 }
                 TimelineView(.everyMinute) { now in
                     // In one row if there's room for it.

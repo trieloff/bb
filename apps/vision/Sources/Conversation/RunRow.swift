@@ -98,8 +98,12 @@ struct CallCard: View {
     private var screen: some View {
         let (text, isEnd) = TerminalText.excerpt(of: call, content)
         let isMissing = isRead && content?.body == nil && call.hasContent
-        return Text(isMissing ? AttributedString("Couldn’t load this") : text.attributed)
-            .font(.caption.monospaced())
+        return Text(
+            isMissing
+                ? AttributedString("Couldn’t load this")
+                : text.attributed(strong: .code(.caption, isStrong: true))
+        )
+        .font(.code(.caption))
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -132,7 +136,7 @@ struct CallTitle: View {
                 .font(.caption)
                 .frame(minWidth: 16)
             Text(call.title)
-                .font(call.isCommand ? .caption.monospaced() : .caption)
+                .font(call.isCommand ? .code(.caption) : .caption)
                 .foregroundStyle(.primary)
             Spacer(minLength: 4)
             HStack(spacing: 5) {
@@ -196,7 +200,7 @@ extension AgentCall {
 struct CallSheet: View {
     @Environment(Conversation.self) private var conversation
     @Environment(\.dismiss) private var dismiss
-    @ScaledMetric(relativeTo: .footnote) private var size = 13.0
+    @ScaledMetric(relativeTo: .footnote) private var size = CodeFont.size(.footnote)
     let call: AgentCall
     @State private var text = TerminalText()
     @State private var isLoading = true

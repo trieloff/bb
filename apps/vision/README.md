@@ -795,6 +795,15 @@ add to its menus and beside it, and chooses or presses that. What only the page
 can show stays visible at its place, between the app's box and its edge: the form
 with which a plugin asks something, or a plugin's card or popup.
 
+## Fonts
+
+Everything is in San Francisco, pages in the app too. Code, commands, paths and what's in a
+terminal are in Fira Code with the signs of [Nerd Fonts](https://www.nerdfonts.com):
+`.font(.code(.footnote))`, or `var(--font-mono)` in a page. `Sources/Shared/CodeFont.swift`
+says which files that takes and where their names have to be. They're `FiraCodeNerdFont` of
+release 3.5.1; its other weights aren't in the app. Web pages get small ones of their own,
+which `Scripts/page-fonts.sh` makes.
+
 ## Page menus
 
 `Resources/menus.js` watches for the menus the web app opens (Radix's

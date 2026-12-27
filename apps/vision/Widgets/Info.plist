@@ -34,5 +34,10 @@
 		<key>NSExtensionPointIdentifier</key>
 		<string>com.apple.widgetkit-extension</string>
 	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>FiraCodeNerdFont-Retina.ttf</string>
+		<string>FiraCodeNerdFont-SemiBold.ttf</string>
+	</array>
 </dict>
 </plist>

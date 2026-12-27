@@ -181,7 +181,7 @@ actor TimelineEngine {
 
     /// A page an agent wrote, made ready for a frame of its own.
     func pageDocument(_ html: String, base: String, look: String) throws -> String {
-        try call("pageDocument", html, base, look, on: code).toString() ?? ""
+        try call("pageDocument", html, base, look, PageFont.css, on: code).toString() ?? ""
     }
 
     /// The message that dresses it.

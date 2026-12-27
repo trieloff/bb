@@ -146,7 +146,7 @@ private struct SecretForm: View {
     private func entry(for field: ThreadAsk.Secrets.Field) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let description = field.description { Text(description).bold() }
-            Text(field.name).font(.subheadline.monospaced()).foregroundStyle(Shade.softWords)
+            Text(field.name).font(.code(.subheadline)).foregroundStyle(Shade.softWords)
             SecretField(
                 name: field.name, text: value(field), isShown: showing(field), focus: $focus
             )
@@ -181,7 +181,7 @@ private struct SecretForm: View {
         HStack(spacing: 12) {
             Image(systemName: symbol).foregroundStyle(Shade.link).frame(width: 24)
             Text(text)
-                .font(isPath ? .subheadline.monospaced() : .body)
+                .font(isPath ? .code(.subheadline) : .body)
                 .lineLimit(3)
                 .truncationMode(.middle)
         }
@@ -239,7 +239,7 @@ private struct SecretField: View {
         HStack(spacing: 0) {
             Group {
                 if isShown {
-                    TextField("Paste or type", text: $text).font(.body.monospaced())
+                    TextField("Paste or type", text: $text).font(.code(.body))
                 } else {
                     SecureField("Paste or type", text: $text)
                 }

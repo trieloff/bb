@@ -33,7 +33,7 @@ struct AttentionCard: View {
                 if case .one(let entry) = stop {
                     if entry.kind == .approval, let command = entry.detail {
                         Text(command)
-                            .font(.subheadline.monospaced())
+                            .font(.code(.subheadline))
                             .lineLimit(6)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, 10)

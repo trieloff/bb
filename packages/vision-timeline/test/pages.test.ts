@@ -7,8 +7,10 @@ const LOOK = JSON.stringify({
   isClear: false,
 });
 
+const FONTS = '@font-face{font-family:"A"}';
+
 function made(html: string) {
-  return JSON.parse(filePage(html, "bb-file://here/docs/", LOOK)) as {
+  return JSON.parse(filePage(html, "bb-file://here/docs/", LOOK, FONTS)) as {
     document: string;
     theme: string;
   };
@@ -23,6 +25,7 @@ describe("filePage", () => {
     expect(page.document).toContain('<base href="bb-file://here/docs/">');
     expect(page.document).toContain('<style id="bb-theme"></style>');
     expect(page.document).toContain('"ui/open-link"');
+    expect(page.document).not.toContain(FONTS);
   });
 
   it.each([
@@ -34,6 +37,7 @@ describe("filePage", () => {
   ])("dresses %s", (_, html) => {
     const page = made(html);
     expect(page.document).toContain("--foreground:#fff;");
+    expect(page.document).toContain(`<style>${FONTS}</style>`);
     expect(JSON.parse(page.theme)).toMatchObject({ params: { theme: "dark" } });
   });
 

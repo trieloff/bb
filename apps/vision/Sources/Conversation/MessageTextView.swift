@@ -18,7 +18,7 @@ struct MessageTextView: View {
         let column = isReport ? column : column.inset(by: 0)
         MessageBlocks(blocks: text.blocks, lead: isReport && contrast != .increased ? text.lead : nil)
             .font(isSmall || isQuiet ? .subheadline : column.font)
-            .environment(\.codeFont, isSmall || isQuiet ? .footnote.monospaced() : .subheadline.monospaced())
+            .environment(\.inlineCode, .init(style: isSmall || isQuiet ? .footnote : .subheadline))
             .environment(\.isQuiet, isQuiet)
             .environment(\.threadColumn, column)
             .foregroundStyle(isQuiet ? .secondary : .primary)
@@ -118,7 +118,7 @@ private struct MessageBlock: View {
         case .heading(let level, let text):
             InlineText(text: text)
                 .font(level == 1 ? .title3.weight(.bold) : level == 2 ? .headline.weight(.bold) : .headline)
-                .environment(\.codeFont, nil)
+                .environment(\.inlineCode, .init(style: level == 1 ? .title3 : .headline, isStrong: true))
                 .environment(\.isSoft, false)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let code):
@@ -148,10 +148,15 @@ private struct MessageBlock: View {
     }
 }
 
+/// How code within a line is set. Its letters look larger than others of their size, so it's
+/// a step smaller than the text around it, other than in a heading.
+private struct InlineCode {
+    var style = Font.TextStyle.subheadline
+    var isStrong = false
+}
+
 extension EnvironmentValues {
-    /// Of the code within a line. Its letters look larger than others of their size,
-    /// so it's a step smaller than the text around it. Nil for the same size.
-    @Entry fileprivate var codeFont: Font? = .subheadline.monospaced()
+    @Entry fileprivate var inlineCode = InlineCode()
     /// Whether only the bold words are bright.
     @Entry fileprivate var isSoft = false
     @Entry fileprivate var isQuiet = false
@@ -175,7 +180,7 @@ private struct Aside: ShapeStyle {
 /// Text with links, code and the names of threads in it.
 private struct InlineText: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.codeFont) private var codeFont
+    @Environment(\.inlineCode) private var inlineCode
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isSoft) private var isSoft
     let text: AttributedString
@@ -199,7 +204,9 @@ private struct InlineText: View {
             } else if let intent = run.inlinePresentationIntent {
                 let isBold = intent.contains(.stronglyEmphasized)
                 if intent.contains(.code) {
-                    text[run.range].font = isBold ? codeFont?.bold() : codeFont
+                    // With it, the system would set it in a font of its own.
+                    text[run.range].inlinePresentationIntent = nil
+                    text[run.range].font = .code(inlineCode.style, isStrong: isBold || inlineCode.isStrong)
                     text[run.range].foregroundColor = Shade.inWords.color(in: colorScheme)
                     // Its colour alone wouldn't tell it from other code.
                     if run.link != nil { text[run.range].underlineStyle = .single }
@@ -308,7 +315,7 @@ private struct MessageTable: View {
             }
         }
         .font(.subheadline.monospacedDigit())
-        .environment(\.codeFont, .footnote.monospaced())
+        .environment(\.inlineCode, .init(style: .footnote))
         .padding(.vertical, 4)
     }
 
@@ -338,7 +345,7 @@ struct CodeBlock: View {
     var body: some View {
         ScrollView(.horizontal) {
             Text(drawn)
-                .font(.subheadline.monospaced())
+                .font(.code(.subheadline))
                 .textSelection(.enabled)
                 .fixedSize()
                 .padding(12)

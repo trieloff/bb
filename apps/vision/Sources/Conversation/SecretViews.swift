@@ -12,7 +12,7 @@ struct SecretsContent: View {
                         Text(description).font(.headline)
                         SecretName(field.name).foregroundStyle(.secondary)
                     } else {
-                        Text(field.name).font(.headline.monospaced())
+                        Text(field.name).font(.code(.headline, isStrong: true))
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -40,5 +40,5 @@ private struct SecretName: View {
 
     init(_ name: String) { self.name = name }
 
-    var body: some View { Text(name).font(.caption.monospaced()) }
+    var body: some View { Text(name).font(.code(.caption)) }
 }

@@ -110,7 +110,7 @@ struct InboxPanel: View {
             .accessibilityIdentifier("panel-title")
         if entry.kind == .approval, let command = entry.detail {
             Text(command)
-                .font(.subheadline.monospaced())
+                .font(.code(.subheadline))
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(10)

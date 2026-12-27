@@ -92,5 +92,10 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>UIAppFonts</key>
+	<array>
+		<string>FiraCodeNerdFont-Retina.ttf</string>
+		<string>FiraCodeNerdFont-SemiBold.ttf</string>
+	</array>
 </dict>
 </plist>

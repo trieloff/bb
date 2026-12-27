@@ -120,7 +120,7 @@ struct AskCard: View {
                 Text(ask.title).font(.headline)
                 MessageTextView(text: MessageText(ask.plan))
                 if let path = ask.path {
-                    Text(path).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(path).font(.code(.caption)).foregroundStyle(.secondary)
                 }
             }
         case .secrets(let ask): SecretsContent(form: ask.form)
@@ -138,14 +138,14 @@ private struct ApprovalContent: View {
             if let headline = ask.headline { Text(headline).font(.subheadline) }
             if let command = ask.command {
                 Text(command)
-                    .font(.footnote.monospaced())
+                    .font(.code(.footnote))
                     .textSelection(.enabled)
                     .padding(12)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(.fill.tertiary, in: .rect(cornerRadius: 12))
             }
             if let text = ask.text {
-                Text(text).font(.footnote.monospaced()).textSelection(.enabled)
+                Text(text).font(.code(.footnote)).textSelection(.enabled)
             }
             ForEach(ask.details, id: \.self) { detail in
                 Text(detail).font(.footnote).foregroundStyle(.secondary)

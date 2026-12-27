@@ -266,7 +266,7 @@ struct WholeCommand: View {
     /// As the card has it, only to measure.
     private func text(_ lines: Int?) -> some View {
         Text(command)
-            .font(.subheadline.monospaced())
+            .font(.code(.subheadline))
             .lineLimit(lines)
             .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, margin)
@@ -285,7 +285,7 @@ struct CommandSheet: View {
         NavigationStack {
             ScrollView {
                 Text(entry.detail ?? "")
-                    .font(.subheadline.monospaced())
+                    .font(.code(.subheadline))
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(20)

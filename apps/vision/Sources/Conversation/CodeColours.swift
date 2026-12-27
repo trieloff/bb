@@ -73,7 +73,7 @@ actor CodeReader {
     /// One that's a file, whose own addresses start from `base`. It keeps its looks if it
     /// has any.
     func page(_ html: String, base: String, _ look: PageLook.Look) -> Page? {
-        loaded()?.invokeMethod("filePage", withArguments: [html, base, look.json])?.toString()
+        loaded()?.invokeMethod("filePage", withArguments: [html, base, look.json, PageFont.css])?.toString()
             .flatMap { try? JSONDecoder().decode(Page.self, from: Data($0.utf8)) }
     }
 

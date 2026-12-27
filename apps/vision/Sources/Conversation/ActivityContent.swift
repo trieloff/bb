@@ -44,7 +44,7 @@ struct LongCode: View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView(.horizontal) {
                 Text(shown)
-                    .font(.footnote.monospaced())
+                    .font(.code(.footnote))
                     .textSelection(.enabled)
                     .fixedSize()
                     .padding(GalleryCard.margin)
@@ -86,7 +86,7 @@ private struct ToolContent: View {
                     if argument.value.count > 200 || argument.value.contains("\n") {
                         LongCode(text: argument.value)
                     } else {
-                        Text(argument.value).font(.footnote.monospaced()).textSelection(.enabled)
+                        Text(argument.value).font(.code(.footnote)).textSelection(.enabled)
                     }
                 }
             }

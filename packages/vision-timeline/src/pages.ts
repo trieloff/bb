@@ -14,6 +14,10 @@ interface PageLook {
 
 const CLEAR = "html{background:transparent!important}";
 
+function stylesOf({ isClear }: PageLook, fonts: string): { fontCss: string } {
+  return { fontCss: (isClear ? CLEAR : "") + fonts };
+}
+
 function themeOf({ isDark, tokens }: PageLook): FrameTheme {
   return frameTheme(isDark ? "dark" : "light", (name) => tokens[name] ?? "");
 }
@@ -28,12 +32,13 @@ export function pageDocument(
   html: string,
   baseHref: string,
   look: string,
+  fonts = "",
 ): string {
   const asked = JSON.parse(look) as PageLook;
   return frameDocument(html, {
     theme: themeOf(asked),
     baseHref,
-    ...(asked.isClear ? { fontCss: CLEAR } : {}),
+    ...stylesOf(asked, fonts),
   });
 }
 
@@ -57,14 +62,19 @@ function isMadeForBB(html: string): boolean {
   );
 }
 
-export function filePage(html: string, baseHref: string, look: string): string {
+export function filePage(
+  html: string,
+  baseHref: string,
+  look: string,
+  fonts = "",
+): string {
   const isDressed = isMadeForBB(html);
   const asked = JSON.parse(look) as PageLook;
   const theme = isDressed ? themeOf(asked) : frameTheme("light", () => "");
   const document = frameDocument(html, {
     theme,
     baseHref,
-    ...(isDressed && asked.isClear ? { fontCss: CLEAR } : {}),
+    ...(isDressed ? stylesOf(asked, fonts) : {}),
   }).replace(
     THEME_STYLE,
     (style) =>

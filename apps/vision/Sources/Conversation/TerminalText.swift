@@ -169,18 +169,15 @@ extension TerminalText {
         static let edge = Color.white.opacity(0.12)
     }
 
-    /// For `Text`.
-    var attributed: AttributedString {
+    /// For `Text`, in the font of its bold words.
+    func attributed(strong: Font) -> AttributedString {
         lines.enumerated().reduce(into: AttributedString()) { text, line in
             if line.offset > 0 { text += AttributedString("\n") }
             for piece in line.element.pieces {
                 var part = AttributedString(piece.text)
                 part.foregroundColor = Color(hex: piece.style.ink.hex)
                 if let mark = line.element.mark { part.backgroundColor = Color(hex: mark.hex).opacity(0.16) }
-                var intent = InlinePresentationIntent()
-                if piece.style.isBold { intent.insert(.stronglyEmphasized) }
-                if piece.style.isItalic { intent.insert(.emphasized) }
-                if !intent.isEmpty { part.inlinePresentationIntent = intent }
+                if piece.style.isBold { part.font = strong }
                 if piece.style.isUnderlined { part.underlineStyle = .single }
                 text += part
             }
@@ -194,23 +191,19 @@ extension TerminalText {
             if index > 0 { text.append(NSAttributedString(string: "\n")) }
             for piece in line.pieces {
                 var attributes: [NSAttributedString.Key: Any] = [
-                    .font: Self.font(size, piece.style),
+                    .font: UIFont.code(size: size, isStrong: piece.style.isBold),
                     .foregroundColor: UIColor(Color(hex: piece.style.ink.hex)),
                 ]
                 if let mark = line.mark {
                     attributes[.backgroundColor] = UIColor(Color(hex: mark.hex).opacity(0.16))
                 }
                 if piece.style.isUnderlined { attributes[.underlineStyle] = 1 }
+                // Fira Code has no italics.
+                if piece.style.isItalic { attributes[.obliqueness] = 0.16 }
                 text.append(NSAttributedString(string: piece.text, attributes: attributes))
             }
         }
         return text
-    }
-
-    private static func font(_ size: Double, _ style: Style) -> UIFont {
-        let font = UIFont.monospacedSystemFont(ofSize: size, weight: style.isBold ? .semibold : .regular)
-        guard style.isItalic, let italic = font.fontDescriptor.withSymbolicTraits(.traitItalic) else { return font }
-        return UIFont(descriptor: italic, size: size)
     }
 }
 
