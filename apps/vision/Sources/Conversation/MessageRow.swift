@@ -115,7 +115,9 @@ private struct AnswerRow: View {
             MessageTextView(text: answer.text, isReport: true)
                 .environment(\.isBeingWritten, answer.isLive)
                 .environment(\.surfaceMessage, answer.id)
-                .contentShape(.rect)
+                // Behind it, as VoiceOver would take a shape of its own for the place of the only
+                // sentence, which then lies over a surface or a page below it.
+                .background { Color.clear.contentShape(.rect) }
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
             AttachmentsView(attachments: answer.attachments)
             // Its links are only certain once it's written.
