@@ -235,6 +235,12 @@ const longQuestion = () =>
     },
   );
 
+const beginnings = {
+  queue: everything,
+  things: () => everything().filter(({ kind }) => kind === "loose"),
+  long: () => [longQuestion()],
+};
+
 let mode = "lists";
 let entries = [];
 let held = [];
@@ -245,11 +251,10 @@ export function setWaiting(next = "lists") {
   held = [];
   putOff.clear();
   setFlock(hasQueue() ? flock : [], hasQueue() ? workers : []);
-  entries =
-    mode === "queue" ? everything() : mode === "long" ? [longQuestion()] : [];
+  entries = beginnings[mode]?.() ?? [];
 }
 
-const hasQueue = () => ["queue", "calm", "long"].includes(mode);
+const hasQueue = () => mode === "calm" || mode in beginnings;
 export const hasPlugin = () => mode !== "none";
 export const hasVoice = () => mode !== "calm";
 

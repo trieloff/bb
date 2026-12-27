@@ -1,20 +1,15 @@
 import Foundation
 
-/// What a card has buttons for. Whatever can't be done here is a link into the app that
-/// looks like one.
+/// What a card has buttons for: answers, which are given right there. All else is in
+/// the app, and a tap anywhere on the card leads to it.
 struct OneCardOffer: Equatable, Sendable, Identifiable {
-    enum Way: Equatable, Sendable {
-        case answer(entryID: String, choiceID: String)
-        case open(URL)
-    }
-
     let id: String
     let title: String
     /// Where that's too long.
     var short: String?
     var swatch: String?
     var isMain = false
-    let way: Way
+    let entryID: String
 
     /// A command longer than this doesn't fit on a card. Nobody should allow what they
     /// can't see.
@@ -24,49 +19,31 @@ struct OneCardOffer: Equatable, Sendable, Identifiable {
     static let smallLength = 26
     static let mediumLength = 64
 
-    /// Up to three, or the one that leads into the app.
+    /// Up to three.
     static func all(for stop: Attention.Stop) -> [Self] {
-        guard case .one(let entry) = stop else {
-            return [link("Open", to: stop)]
-        }
-        guard entry.isAnswerable else { return [link("Open", to: stop)] }
         // A step that can be large shouldn't start by a tap in passing.
-        if entry.actsFromMenu { return [link("\(entry.mainChoice?.short ?? "Open")…", to: stop)] }
+        guard case .one(let entry) = stop, entry.isAnswerable, !entry.actsFromMenu else { return [] }
         switch entry.kind {
-        case .secret, .stuck, .failed: break
-        case .plan: return [link("Read the plan", short: "Read it", to: stop)]
-        case .approval where !entry.showsCommand: return [link("Read it", to: stop)]
-        case .approval, .question, .ready, .loose: break
+        case .plan: return []
+        case .approval where !entry.showsCommand: return []
+        case .approval, .question, .ready, .loose, .secret, .stuck, .failed: break
         }
-        if let main = entry.mainChoice, !main.isAnswer {
-            return [link(main.title, short: main.short, to: stop)]
-        }
+        if let main = entry.mainChoice, !main.isAnswer { return [] }
         let choices = entry.choices.filter(\.isAnswer)
-        guard !choices.isEmpty else { return [link("Answer", to: stop)] }
         let main = choices.first(where: \.isMain)
-        if let main, main.words.count > mediumLength { return [link("Answer", to: stop)] }
+        if let main, main.words.count > mediumLength { return [] }
         var shown = Array(choices.prefix(3))
         if let main, !shown.contains(main) { shown[2] = main }
         return shown.map { choice in
             Self(
                 id: choice.id, title: choice.title.withoutColorCode, short: choice.short,
-                swatch: choice.swatch, isMain: choice.isMain,
-                way: .answer(entryID: entry.id, choiceID: choice.id))
+                swatch: choice.swatch, isMain: choice.isMain, entryID: entry.id)
         }
     }
 
-    /// For a card with room for one: the suggestion, or the way to all of them.
-    static func one(for stop: Attention.Stop) -> Self {
-        guard let main = all(for: stop).first(where: \.isMain),
-            (main.short ?? main.title).count <= smallLength
-        else { return link("Answer", to: stop) }
-        return main
-    }
-
-    static func link(_ title: String, short: String? = nil, to stop: Attention.Stop) -> Self {
-        Self(
-            id: "open", title: title, short: short, isMain: true,
-            way: .open(stop.entries.first.map(AppLink.inbox) ?? AppLink.inbox))
+    /// The suggestion, for a card with room for one.
+    static func one(for stop: Attention.Stop) -> [Self] {
+        all(for: stop).filter { $0.isMain && ($0.short ?? $0.title).count <= smallLength }
     }
 }
 

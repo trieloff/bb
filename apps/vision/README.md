@@ -402,8 +402,10 @@ the tests draw it.
 - `OneCardPlan.swift` plans all that a widget shows until it asks again: Undo until the
   server sends the answer, then the next card, and "No news" once it's all too old. It
   asks every half hour, and every two hours at night.
-- `OneCardOffer.swift` says what a card has buttons for. Keys, plans, several questions,
-  commands that don't fit on the card, next steps and loose ends lead into the app.
+- `OneCardOffer.swift` says what a card has buttons for: only answers given right there.
+  For keys, plans, several questions, commands that don't fit on the card and next steps
+  there's no button, as a tap anywhere on the widget opens them in the app. Loose ends
+  are a list to tick off, each of which a second tap takes back for five seconds.
 - `OneCardView.swift` draws it. In StandBy, on the Lock Screen and on an Apple Home
   display there's only a sign and how many wait.
 - `Sources/Model/WidgetCalls.swift` has the widgets read anew when the queue changes in

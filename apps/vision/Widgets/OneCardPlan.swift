@@ -5,9 +5,11 @@ import WidgetKit
 enum OneCardFace: Equatable, Sendable {
     /// `count` is how many wait in all. `asOf` is there if the server didn't answer
     /// since.
-    case card(Attention.Stop, count: Int, pace: Pace?, asOf: Date?)
+    case card(Attention.Stop, count: Int, asOf: Date?)
     /// Can still be taken back.
-    case sent(OneCardMemory.Given, next: Attention.Stop?, left: Int, pace: Pace?)
+    case sent(OneCardMemory.Given, next: Attention.Stop?, left: Int)
+    /// The same for small things, which stay on their list for as long.
+    case ticked([OneCardMemory.Given], rest: [Attention.Entry])
     case trouble(OneCardMemory.Trouble)
     case calm(Calm)
     /// For too long to go by what was.
@@ -78,16 +80,18 @@ struct OneCardPlan {
                 .init(date: now, face: .trouble(trouble)),
                 .init(date: trouble.at + Self.troubleTime, face: resting),
             ]
-        } else if let held = view.held {
-            // Its clock may be ahead of this one.
-            let end = min(held.sendsAt, now + AttentionAnswer.holdTime)
+        } else if let list = view.ticked {
+            faces = ([now] + Set(list.ticks.map { $0.end(from: now) }).sorted()).map { time in
+                let ticks = list.ticks.filter { $0.end(from: now) > time }
+                return .init(
+                    date: time, face: ticks.isEmpty ? resting : .ticked(ticks, rest: list.rest))
+            }
+        } else if let held = view.held.first {
             faces = [
                 .init(
                     date: now,
-                    face: .sent(
-                        held, next: view.stops.first, left: view.stops.count,
-                        pace: view.pace(of: held))),
-                .init(date: end, face: resting),
+                    face: .sent(held, next: view.stops.first, left: view.stops.count)),
+                .init(date: held.end(from: now), face: resting),
             ]
         } else {
             faces = [.init(date: now, face: resting)]
@@ -114,7 +118,7 @@ struct OneCardPlan {
         let settled = entries.last {
             switch $0.face {
             case .card, .calm, .needs: true
-            case .sent, .trouble, .silent: false
+            case .sent, .ticked, .trouble, .silent: false
             }
         }
         return settled?.face.gist ?? ""
@@ -127,10 +131,10 @@ struct OneCardPlan {
 }
 
 extension OneCardFace {
-    /// All of it that matters: not the lines, and not the time.
+    /// All of it that matters: not the time.
     var gist: String {
         switch self {
-        case .card(let stop, let count, _, _):
+        case .card(let stop, let count, _):
             let entries = stop.entries.map {
                 [$0.id, $0.text, $0.detail ?? "", "\($0.waiting)"] + $0.choices.map(\.title)
             }
@@ -138,7 +142,7 @@ extension OneCardFace {
                 .joined(separator: "\u{1F}")
         case .calm(let calm): return "calm \(calm.coordinators)"
         case .needs(let need): return "needs \(need.rawValue)"
-        case .sent, .trouble, .silent: return ""
+        case .sent, .ticked, .trouble, .silent: return ""
         }
     }
 }
@@ -146,8 +150,8 @@ extension OneCardFace {
 /// The queue as one widget has it.
 private struct OneCardLook {
     let stops: [Attention.Stop]
-    /// The answer given last, while it can be taken back.
-    let held: OneCardMemory.Given?
+    /// The answers that can be taken back, the last one first.
+    let held: [OneCardMemory.Given]
     private let memory: OneCardMemory
     private let attention: Attention
     private let coordinators: [ServerLink.Coordinator]
@@ -175,13 +179,24 @@ private struct OneCardLook {
                 given.sendsAt > now
                     && (coordinatorID.map { [given.threadID, given.coordinatorID].contains($0) } ?? true)
             }
-            .max { $0.sendsAt < $1.sendsAt }
+            .sorted { $0.sendsAt > $1.sendsAt }
+    }
+
+    /// The list on which something was just ticked off, unless more urgent things came.
+    var ticked: (ticks: [OneCardMemory.Given], rest: [Attention.Entry])? {
+        guard held.first?.thing != nil else { return nil }
+        let ticks = held.filter { $0.thing != nil }
+        return switch stops.first {
+        case .loose(let entries): (ticks, entries)
+        case .one: nil
+        case nil: (ticks, [])
+        }
     }
 
     var resting: OneCardFace {
         let asOf = memory.hasFailed ? memory.readAt : nil
         if let stop = stops.first {
-            return .card(stop, count: stops.count, pace: pace(of: stop), asOf: asOf)
+            return .card(stop, count: stops.count, asOf: asOf)
         }
         let one = coordinators.first { $0.id == coordinatorID }
         let isFresh = memory.flockReadAt.map { now.timeIntervalSince($0) < 60 * 60 } ?? false
@@ -195,24 +210,40 @@ private struct OneCardLook {
                     working: Set(shown.filter { $0.isWorking == true }.map(\.id)), at: now),
                 at: memory.readAt ?? now))
     }
+}
 
-    private func pace(of stop: Attention.Stop) -> Pace? {
-        guard case .one(let entry) = stop else { return nil }
-        return pace([entry.coordinator?.threadID, entry.threadID], .waiting(entry.kind))
-    }
+/// One of the small things only the person can do, as a row of their list.
+struct OneCardThing: Equatable, Sendable, Identifiable {
+    let id: Attention.Entry.ID
+    let text: String
+    let isTicked: Bool
+    /// Others can only be done in the app.
+    var canTick = true
+    /// Where it is in the app.
+    let link: URL?
 
-    func pace(of given: OneCardMemory.Given) -> Pace? {
-        pace([given.coordinatorID, given.threadID], .working)
-    }
-
-    private func pace(_ ids: [String?], _ state: Pace.State) -> Pace? {
-        coordinators.first { ids.contains($0.id) }
-            .map { Pace(id: $0.id, hours: $0.hours, state: state) }
-            .flatMap { $0.hasLine ? $0 : nil }
+    /// What waits and what was just ticked off, each where it was.
+    static func list(_ entries: [Attention.Entry], ticked: [OneCardMemory.Given] = []) -> [Self] {
+        let waiting = entries.map { entry in
+            (OneCardMemory.Thing(entry), Self(
+                id: entry.id, text: entry.short ?? entry.text, isTicked: false,
+                canTick: entry.isAnswerable, link: AppLink.inbox(entry)))
+        }
+        let done = ticked.compactMap { given in
+            given.thing.map {
+                ($0, Self(id: given.entryID, text: $0.text, isTicked: true, link: nil))
+            }
+        }
+        return (waiting + done)
+            .sorted { ($1.0.waiting, $0.0.since, $0.1.id) < ($0.0.waiting, $1.0.since, $1.1.id) }
+            .map(\.1)
     }
 }
 
 extension OneCardMemory.Given {
+    /// Until when it can be taken back. The server's clock may be ahead of this one.
+    fileprivate func end(from now: Date) -> Date { min(sendsAt, now + AttentionAnswer.holdTime) }
+
     /// An answer given elsewhere.
     fileprivate init(_ held: Attention.HeldAnswer, among coordinators: [ServerLink.Coordinator]) {
         self.init(
@@ -237,11 +268,6 @@ extension OneCardEntry {
         ]
         entry.recommended = "teal"
         entry.waiting = 3
-        let hours: [Double?] = [9, 14, 8, 10, 6, 5, 5, 7, 8, 6, 7, 8, 9, 9]
-        return Self(
-            date: .now,
-            face: .card(
-                .one(entry), count: 4,
-                pace: Pace(id: "harbor", hours: hours, state: .waiting(.question)), asOf: nil))
+        return Self(date: .now, face: .card(.one(entry), count: 4, asOf: nil))
     }()
 }

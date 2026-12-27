@@ -94,12 +94,12 @@ struct OneCardPlanTests {
             Stage.entry("l1", "loose"), Stage.entry("l2", "loose"),
         ])
         let first = try #require(plan(stage.read()).entries.first)
-        guard case .card(let stop, let count, let pace, let asOf) = first.face else {
+        guard case .card(let stop, let count, let asOf) = first.face else {
             Issue.record("No card")
             return
         }
         #expect(stop.id == "s" && count == 3, "Loose ends are one")
-        #expect(pace?.state == .waiting(.stuck) && asOf == nil)
+        #expect(asOf == nil)
     }
 
     @Test func showsUndoThenTheNextCardWithoutAskingAgain() throws {
@@ -108,13 +108,12 @@ struct OneCardPlanTests {
         stage.memory.given = [Self.pine]
         let plan = plan(stage.read())
         #expect(plan.entries.map(\.date) == [now, now + 4, Stage.at(60)])
-        guard case .sent(let given, let next, let left, let pace) = plan.entries[0].face else {
+        guard case .sent(let given, let next, let left) = plan.entries[0].face else {
             Issue.record("No way back")
             return
         }
         #expect(given.words == "Pine sent" && next?.id == "r" && left == 1)
-        #expect(pace?.state == .working)
-        guard case .card(let stop, let count, _, _) = plan.entries[1].face else {
+        guard case .card(let stop, let count, _) = plan.entries[1].face else {
             Issue.record("No next card")
             return
         }
@@ -129,7 +128,7 @@ struct OneCardPlanTests {
             Stage.answer("b", to: "y", of: "Harbor", seconds: 4),
             Stage.answer("c", to: "z", of: "Harbor", seconds: -1),
         ]
-        guard case .sent(let given, nil, 0, _) = plan(stage.read()).entries[0].face else {
+        guard case .sent(let given, nil, 0) = plan(stage.read()).entries[0].face else {
             Issue.record("No way back")
             return
         }
@@ -148,6 +147,45 @@ struct OneCardPlanTests {
         let faces = plan(memory).entries.map(\.face)
         guard case .sent = faces[0], case .calm = faces[1] else {
             Issue.record("The question is asked again")
+            return
+        }
+    }
+
+    @Test func keepsWhatWasTickedOffOnTheListForAsLongAsItCanBeTakenBack() throws {
+        let loose = [
+            Stage.entry("l1", "loose", text: "Look", minutes: -9),
+            Stage.entry("l3", "loose", text: "Take", minutes: -5),
+        ]
+        func tick(_ id: String, seconds: Double) throws -> OneCardMemory.Given {
+            let queue = Stage(entries: [Stage.entry(id, "loose", text: "Tell", minutes: -7)]).queue
+            let entry = try #require(PluginAnswer.result(Attention.self, queue).entries.first)
+            return .init(
+                answerID: id, entryID: id, threadID: "harbor", name: "Harbor", words: "Done",
+                sendsAt: now + seconds, at: now - 1, thing: .init(entry))
+        }
+        var stage = Stage(entries: loose)
+        stage.memory.given = [try tick("l2", seconds: 2), try tick("l4", seconds: 4)]
+        stage.held = [
+            Stage.answer("l2", to: "l2", of: "Harbor", seconds: 2),
+            Stage.answer("l4", to: "l4", of: "Harbor", seconds: 4),
+        ]
+        let entries = plan(stage.read()).entries
+        #expect(entries.prefix(3).map(\.date) == [now, now + 2, now + 4])
+        guard case .ticked(let both, let rest) = entries[0].face,
+            case .ticked(let last, _) = entries[1].face, case .card(_, 1, _) = entries[2].face
+        else {
+            Issue.record("They leave the list at once")
+            return
+        }
+        let rows = OneCardThing.list(rest, ticked: both)
+        #expect(rows.map(\.id) == ["l1", "l2", "l4", "l3"], "Each stays where it was")
+        #expect(rows.map(\.isTicked) == [false, true, true, false])
+        #expect(last.map(\.entryID) == ["l4"])
+
+        // What's asked in the meantime comes first.
+        stage.entries.append(Stage.entry("q", "question"))
+        guard case .sent = plan(stage.read()).entries[0].face else {
+            Issue.record("The list hides a question")
             return
         }
     }
@@ -180,7 +218,7 @@ struct OneCardPlanTests {
         var memory = Stage(entries: [Stage.entry("q", "question")]).read(-20)
         memory.fail(URLError(.notConnectedToInternet))
         let plan = plan(memory)
-        guard case .card(_, _, _, let asOf) = plan.entries[0].face else {
+        guard case .card(_, _, let asOf) = plan.entries[0].face else {
             Issue.record("A failed read took the card away")
             return
         }
@@ -227,7 +265,7 @@ struct OneCardPlanTests {
         let stage = Stage(entries: [
             Stage.entry("s", "stuck", of: "Orchard"), Stage.entry("q", "question"),
         ])
-        guard case .card(let stop, let count, _, _) = plan(stage.read(), only: "harbor").entries[0].face
+        guard case .card(let stop, let count, _) = plan(stage.read(), only: "harbor").entries[0].face
         else {
             Issue.record("No card")
             return
@@ -263,11 +301,6 @@ struct OneCardOfferTests {
         return OneCardOffer.all(for: try #require(attention.stops.first))
     }
 
-    private func leadsIntoTheApp(_ offers: [OneCardOffer]) -> Bool {
-        guard offers.count == 1, case .open(let url) = offers[0].way else { return false }
-        return url.query()?.contains("entry=") == true
-    }
-
     @Test func offersThreeAnswersAndTheSuggestedOneAmongThem() throws {
         let colors = ["Lagoon #1FA2C9", "Teal #12A594", "Pine #1D7F56", "Sand #D9C39A"]
         let offers = try offers(
@@ -275,34 +308,32 @@ struct OneCardOfferTests {
         #expect(offers.map(\.title) == ["Lagoon", "Teal", "Sand"])
         #expect(offers.map(\.isMain) == [false, false, true])
         #expect(offers.last?.swatch == "#D9C39A")
-        #expect(offers.last?.way == .answer(entryID: "q", choiceID: "Sand #D9C39A"))
+        #expect(offers.last?.entryID == "q" && offers.last?.id == "Sand #D9C39A")
     }
 
     @Test func offersNothingThatCannotBeReadToTheEnd() throws {
-        func small(_ suggested: String) throws -> OneCardOffer {
+        func small(_ suggested: String) throws -> [OneCardOffer] {
             let entry = Stage.entry("q", "question", options: [suggested, "No"], recommended: suggested)
             let attention = try PluginAnswer.result(Attention.self, Stage(entries: [entry]).queue)
             return OneCardOffer.one(for: try #require(attention.stops.first))
         }
-        #expect(try small("Keep them for a year").title == "Keep them for a year")
-        #expect(leadsIntoTheApp([try small("Keep them for a year and warn everybody")]))
+        #expect(try small("Keep them for a year").map(\.title) == ["Keep them for a year"])
+        #expect(try small("Keep them for a year and warn everybody").isEmpty)
         let long = String(repeating: "word ", count: 14)
-        #expect(leadsIntoTheApp(try offers(
-            Stage.entry("q", "question", options: [long, "No"], recommended: long))))
+        #expect(
+            try offers(Stage.entry("q", "question", options: [long, "No"], recommended: long)).isEmpty)
     }
 
-    @Test func leadsIntoTheAppForWhatOnlyWorksThere() throws {
-        let secret = try offers(Stage.entry("k", "secret"))
-        #expect(secret.map(\.title) == ["Enter it"] && leadsIntoTheApp(secret))
-        let plan = try offers(Stage.entry("p", "plan", options: ["allow", "deny"]))
-        #expect(plan.map(\.title) == ["Read the plan"] && leadsIntoTheApp(plan))
+    @Test func hasNoButtonThatOnlyOpensTheApp() throws {
         let part = #"{"id":"a","prompt":"A?","multiSelect":false,"allowFreeText":true,"options":[]}"#
-        let several = try offers(
-            Stage.entry("q", "question", more: #","questions":[\#(part),\#(part)]"#))
-        #expect(several.map(\.title) == ["Answer 2 questions"] && leadsIntoTheApp(several))
-        #expect(leadsIntoTheApp(try offers(Stage.entry("q", "question"))), "In one's own words")
-        #expect(leadsIntoTheApp(try offers(Stage.entry("r", "ready"))), "Large steps ask once more")
-        #expect(leadsIntoTheApp(try offers(Stage.entry("l", "loose"))))
+        for entry in [
+            Stage.entry("k", "secret"),
+            Stage.entry("p", "plan", options: ["allow", "deny"]),
+            Stage.entry("q", "question", more: #","questions":[\#(part),\#(part)]"#),
+            Stage.entry("q", "question"), Stage.entry("r", "ready"), Stage.entry("l", "loose"),
+        ] {
+            #expect(try offers(entry).isEmpty, "\(entry)")
+        }
     }
 
     @Test func allowsACommandOnlyWhereAllOfItShows() throws {
@@ -312,7 +343,7 @@ struct OneCardOfferTests {
         #expect(try command("git status --short").map(\.title) == ["Allow once", "Don’t allow"])
         #expect(try command("git status --short").allSatisfy { !$0.isMain })
         for hidden in ["ls\nrm -rf build", String(repeating: "x", count: 61), nil] {
-            #expect(leadsIntoTheApp(try command(hidden)))
+            #expect(try command(hidden).isEmpty)
         }
     }
 

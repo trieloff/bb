@@ -53,6 +53,8 @@ enum Waiting: String, Encodable {
     case lists
     /// One of everything.
     case queue
+    /// Only small things to tick off.
+    case things
     /// Nothing at all.
     case calm
     /// The server doesn't have the plugin.

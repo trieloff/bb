@@ -12,7 +12,7 @@ import XCTest
             }
             try begin(at: "Inbox", having: .queue)
             expect(app.staticTexts["Orchard is stuck"].firstMatch, "The Inbox is empty")
-            try addWidget()
+            if !home.buttons["Ask Orchard"].firstMatch.exists { try addWidget() }
 
             // What waits most, with its answers.
             let ask = home.buttons["Ask Orchard"].firstMatch
@@ -48,6 +48,44 @@ import XCTest
                 ).firstMatch, "It doesn't lead to who asks", within: 10)
 
             if ProcessInfo.processInfo.environment["BB_PICTURES"] != nil { try keepOtherLooks() }
+        }
+
+        func testTicksThingsOffOnTheHomeScreen() throws {
+            guard UIDevice.current.userInterfaceIdiom == .phone else {
+                throw XCTSkip("The Home Screen is the same on an iPad.")
+            }
+            try begin(at: "Inbox", having: .things)
+            expect(app.staticTexts["Look at the chart labels by eye"].firstMatch, "The Inbox is empty")
+            XCUIDevice.shared.press(.home)
+            let fees = tick("Tell the support team about the new fees")
+            // The test before may have left its widget.
+            if !fees.comes(within: 10) { try addWidget() }
+            XCTAssertTrue(fees.comes(within: 30), "The widget has no list\n\(home.debugDescription)")
+            try keepPicture("home-things")
+
+            fees.tap()
+            XCTAssertTrue(until { (try? heard())?.contains(#""action":"done""#) == true }, "Not heard")
+            try keepPicture("home-ticked")
+            XCTAssertTrue(fees.goes(within: 12), "It stays\n\(home.debugDescription)")
+            try keepPicture("home-things-left")
+
+            // A second tap takes the tick off again.
+            let labels = tick("Look at the chart labels by eye")
+            labels.tap()
+            XCTAssertTrue(until { (try? heard())?.contains("loose:labels") == true }, "Not heard")
+            labels.tap()
+            XCTAssertTrue(until { (try? heard())?.contains("undone") == true }, "It can't be undone")
+            XCTAssertFalse(labels.goes(within: 7), "It went all the same")
+
+            // The words lead to it in the app.
+            home.descendants(matching: .any)
+                .matching(NSPredicate(format: "label == 'Look at the chart labels by eye'"))
+                .element(boundBy: 1).tap()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        }
+
+        private func tick(_ text: String) -> XCUIElement {
+            home.switches.matching(NSPredicate(format: "label == %@", text)).firstMatch
         }
 
         /// The Home Screen in the other looks a person can give it, to look at.

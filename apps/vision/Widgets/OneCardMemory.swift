@@ -22,6 +22,22 @@ struct OneCardMemory: Codable, Sendable {
         let words: String
         let sendsAt: Date
         let at: Date
+        /// There if it was one of the small things, ticked off.
+        var thing: Thing?
+    }
+
+    /// What a small thing said, and what its place on the list goes by. The server
+    /// leaves it out once it's done.
+    struct Thing: Codable, Equatable, Sendable {
+        let text: String
+        let waiting: Int
+        let since: Date
+
+        init(_ entry: Attention.Entry) {
+            text = entry.short ?? entry.text
+            waiting = entry.waiting
+            since = entry.since
+        }
     }
 
     /// Why the last tap came to nothing.
@@ -168,6 +184,12 @@ actor OneCardReader {
         _ = change { $0.trouble = trouble }
     }
 
+    /// Ticks a small thing off, or takes the tick off again.
+    func tick(_ entryID: String) async {
+        let given = OneCardMemory.load().given.first { $0.entryID == entryID && $0.sendsAt > .now }
+        if let given { await takeBack(given.answerID) } else { await answer("done", to: entryID) }
+    }
+
     func takeBack(_ answerID: String) async {
         let name = OneCardMemory.load().given.first { $0.answerID == answerID }?.name ?? ""
         var trouble: OneCardMemory.Trouble?
@@ -217,7 +239,7 @@ extension OneCardMemory.Given {
             answerID: answerID, entryID: entry.id, threadID: entry.threadID,
             coordinatorID: entry.coordinator?.threadID, name: entry.name,
             words: choice.receipt.withoutColorCode, sendsAt: Date(timeIntervalSince1970: time / 1000),
-            at: .now)
+            at: .now, thing: entry.kind == .loose ? .init(entry) : nil)
     }
 }
 

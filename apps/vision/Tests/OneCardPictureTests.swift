@@ -26,6 +26,16 @@ struct OneCardPictureTests {
             Stage.entry("l2", "loose", text: "Tell the support team about the new fees"),
             Stage.entry("l3", "loose", text: "Take the old handbook off the shelf"),
         ]
+        let short = ["Water the plants", "Call Ada", "Renew the pass", "Pack", "Sweep"].enumerated()
+            .map { Stage.entry("m\($0)", "loose", text: $1) }
+        var ticked = Stage(entries: [loose[0], loose[2]])
+        ticked.held = [Stage.answer("t", to: "l2", of: "Harbor", seconds: 4)]
+        ticked.memory.given = [
+            .init(
+                answerID: "t", entryID: "l2", threadID: "harbor", name: "Harbor", words: "Done",
+                sendsAt: now + 4, at: now,
+                thing: Stage(entries: [loose[1]]).read().attention?.entries.first.map { .init($0) })
+        ]
         func one(_ entry: String) -> OneCardFace { face(Stage(entries: [entry]).read()) }
         var sent = Stage(entries: [guide] + loose)
         sent.held = [Stage.answer("h", to: "q", of: "Harbor", seconds: 4)]
@@ -83,6 +93,8 @@ struct OneCardPictureTests {
             ("failed", one(Stage.entry("f", "failed", of: "Tide", text: "The usage limit is reached"))),
             ("loose", face(Stage(entries: loose).read())),
             ("loose-one", one(loose[1])),
+            ("loose-short", face(Stage(entries: short).read())),
+            ("ticked", face(ticked.read())),
             ("sent", face(sent.read())),
             ("trouble", .trouble(
                 .init(name: "Harbor", words: "Not sent", reason: "The server is out of reach", at: now))),
@@ -123,7 +135,7 @@ struct OneCardPictureTests {
         private static let least = (small: 148.0, medium: 321.0, height: 148.0)
     #endif
 
-    @Test(arguments: [DynamicTypeSize.large, .xxLarge])
+    @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxLarge, .xxxLarge])
     func fitsWhereThereIsLeastRoom(_ type: DynamicTypeSize) {
         for (name, face) in Self.states {
             for (width, isSmall) in [(Self.least.small, true), (Self.least.medium, false)] {
@@ -154,7 +166,7 @@ struct OneCardPictureTests {
                 Color.black
                 card
             } else {
-                Rectangle().fill(face.ground)
+                Rectangle().fill(OneCardFace.ground)
                 card
             }
         }

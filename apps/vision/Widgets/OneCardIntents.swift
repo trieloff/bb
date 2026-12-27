@@ -41,6 +41,23 @@ struct TakeBackCard: AppIntent {
     }
 }
 
+struct TickThing: AppIntent {
+    static let title: LocalizedStringResource = "Tick off"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Entry") var entryID: String
+
+    init() {}
+
+    init(entryID: String) { self.entryID = entryID }
+
+    func perform() async throws -> some IntentResult {
+        await OneCardReader.shared.tick(entryID)
+        await tellOtherCards()
+        return .result()
+    }
+}
+
 /// Reads anew, as the system has every widget do after its button was tapped.
 struct LookAgain: AppIntent {
     static let title: LocalizedStringResource = "Look again"
