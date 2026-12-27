@@ -163,7 +163,7 @@ final class ThreadCovers {
         return FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) ? file : nil
     }
 
-    nonisolated private static func file(of hash: String, in folder: URL) -> URL {
+    nonisolated static func file(of hash: String, in folder: URL) -> URL {
         folder.appending(path: "\(hash).jpg")
     }
 
@@ -206,8 +206,9 @@ final class ThreadCovers {
         return image
     }
 
+    /// From the folder, or else from the server.
     @concurrent
-    nonisolated private static func data(
+    nonisolated static func data(
         of hash: String, in folder: URL, _ session: ServerSession
     ) async -> Data? {
         // It becomes the name of a file.

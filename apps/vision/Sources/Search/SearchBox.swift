@@ -42,7 +42,7 @@
                     Button {
                         state.tokens.removeAll { $0 == token }
                     } label: {
-                        Label(token.title, systemImage: token.symbol)
+                        SearchTokenLabel(token: token)
                             .font(.subheadline).lineLimit(1)
                             .padding(.horizontal, 8).padding(.vertical, 4)
                             .background(.tint.quaternary, in: .capsule)

@@ -55,6 +55,23 @@ struct PageMenu: Decodable, Equatable, Sendable {
     let sections: [Section]
 }
 
+extension PageMenu {
+    /// With the projects from A to Z, wherever the page has a menu of them. What else is in
+    /// it stays below.
+    var sorted: PageMenu {
+        guard title == "Project" else { return self }
+        return PageMenu(
+            title: title, search: search, isList: isList, isFurther: isFurther,
+            sections: sections.map { section in
+                guard section.title == title, section.items.allSatisfy({ $0.icon == "Folder" })
+                else { return section }
+                return Section(
+                    title: section.title, style: section.style,
+                    items: section.items.sorted(byName: \.title), slider: section.slider)
+            })
+    }
+}
+
 /// The pictures of one color that the page has for some of its choices.
 @MainActor
 @Observable
@@ -138,9 +155,9 @@ enum PageMenuMessage: Equatable, Sendable {
                 token: token,
                 anchor: CGRect(
                     x: anchor.x, y: anchor.y, width: anchor.width, height: anchor.height),
-                menu: menu)
+                menu: menu.sorted)
         case ("update", let menu?, _):
-            self = .update(token: token, menu: menu)
+            self = .update(token: token, menu: menu.sorted)
         case ("close", _, _):
             self = .close(token: token)
         default:

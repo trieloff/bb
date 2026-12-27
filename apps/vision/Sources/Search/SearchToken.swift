@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// What narrows a search down, as a token in its field.
 enum SearchToken: Hashable, Identifiable, Sendable {
@@ -125,5 +125,22 @@ extension SearchToken {
             if found.contains(where: sieve.leaves) { offers.append(token) }
         }
         return offers.filter { !taken.contains($0.kind) }
+    }
+}
+
+/// A token's words, with the picture of a project in front.
+struct SearchTokenLabel: View {
+    let token: SearchToken
+
+    var body: some View {
+        Label {
+            Text(token.title)
+        } icon: {
+            if case .project(let id, let name) = token {
+                ProjectTile(id: id, name: name, side: 20)
+            } else {
+                Image(systemName: token.symbol)
+            }
+        }
     }
 }
