@@ -62,7 +62,11 @@ private struct ProjectList: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
+            .listStyle(.sidebar)
+        #else
+            .listStyle(.insetGrouped)
+        #endif
         .onGeometryChange(for: Sides.self) {
             Sides(leading: $0.safeAreaInsets.leading, trailing: $0.safeAreaInsets.trailing)
         } action: { sides = $0 }

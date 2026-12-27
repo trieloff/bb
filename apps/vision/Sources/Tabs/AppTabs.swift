@@ -12,7 +12,9 @@ struct AppTabs: View {
 
     var body: some View {
         Group {
-            #if os(iOS)
+            #if targetEnvironment(macCatalyst)
+                MacFrame(shell: shell, search: search)
+            #elseif os(iOS)
                 if isPad, !isStacked { FloatingFrame(shell: shell) { tabs } } else { tabs }
             #else
                 tabs

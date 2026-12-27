@@ -46,6 +46,13 @@ private struct ThreadBar: ViewModifier {
                 // Below the messages there's the box to write in.
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
+            #if targetEnvironment(macCatalyst)
+                .navigationSubtitle(model.board.thread(thread.threadID)?.projectName ?? "")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { ThreadMenuItem(shell: shell, thread: thread) }
+                    ThreadControls(shell: shell, tab: tab)
+                }
+            #else
             .toolbar {
                 if !barsRunDownSide {
                     ToolbarItem(placement: .principal) {
@@ -56,6 +63,7 @@ private struct ThreadBar: ViewModifier {
                 }
                 ThreadControls(shell: shell, tab: tab)
             }
+            #endif
             .background { ReloadButton(shell: shell).hidden() }
             .modifier(TakesHeader(shell: shell, isOnShow: isOnShow, takesTitle: true))
     }

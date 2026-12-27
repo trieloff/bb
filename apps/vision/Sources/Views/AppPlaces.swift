@@ -92,7 +92,14 @@ final class AppPlaces {
     /// Whether what there is to know about the thread shows: beside it until the
     /// person closes that, also the next time, or over it for now.
     var showsDetails: Bool {
-        get { hasRoomForDetails ? keepsDetails : opensDetails }
+        get {
+            #if targetEnvironment(macCatalyst)
+                // They're beside every thread there.
+                true
+            #else
+                hasRoomForDetails ? keepsDetails : opensDetails
+            #endif
+        }
         set {
             if hasRoomForDetails {
                 keepsDetails = newValue

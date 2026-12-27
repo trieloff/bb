@@ -9,7 +9,11 @@ struct ListHeading<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title).font(.title3.bold()).foregroundStyle(Shade.words)
+            #if targetEnvironment(macCatalyst)
+                Text(title).font(.subheadline.bold()).foregroundStyle(Shade.softWords)
+            #else
+                Text(title).font(.title3.bold()).foregroundStyle(Shade.words)
+            #endif
             if count > 0 {
                 Text(count, format: .number)
                     .font(.subheadline)

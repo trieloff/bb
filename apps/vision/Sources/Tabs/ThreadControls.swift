@@ -18,8 +18,10 @@ struct ThreadControls: ToolbarContent {
                     showsOnlyActive: places.isStacked && !barsRunDownSide
                         && Said(model.board) != nil)
             }
-            ToolbarItem(placement: .topBarTrailing) { DetailsButton(shell: shell, tab: tab) }
-                .runningDownSide()
+            #if !targetEnvironment(macCatalyst)
+                ToolbarItem(placement: .topBarTrailing) { DetailsButton(shell: shell, tab: tab) }
+                    .runningDownSide()
+            #endif
         #else
             ToolbarItem(placement: .bottomOrnament) { DetailsButton(shell: shell, tab: tab) }
         #endif

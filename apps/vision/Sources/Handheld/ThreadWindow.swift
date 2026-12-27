@@ -18,7 +18,7 @@ struct ThreadWindow: View {
             if let shell, let reference {
                 ThreadFrame(shell: shell, reference: reference) {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button("Show in main window", systemImage: "sidebar.leading") {
+                        Button("Show in main window", systemImage: Self.symbol) {
                             showInMainWindow(shell)
                         }
                     }
@@ -44,6 +44,13 @@ struct ThreadWindow: View {
             }
         }
     }
+
+    #if targetEnvironment(macCatalyst)
+        /// The other one shows a sidebar there.
+        private static let symbol = "macwindow"
+    #else
+        private static let symbol = "sidebar.leading"
+    #endif
 
     private func load() {
         guard let reference, let profile = model.profile(reference.profileID) else {

@@ -299,7 +299,7 @@ struct RowPlace: ViewModifier {
     }
 
     private var hasOwnGround: Bool {
-        #if os(visionOS)
+        #if os(visionOS) || targetEnvironment(macCatalyst)
             // The window's glass, which the system lights up below the one that's open.
             false
         #else

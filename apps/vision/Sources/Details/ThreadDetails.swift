@@ -116,11 +116,11 @@ struct ThreadDetails: View {
                 }
             }
             .padding(14)
-            .background(Shade.paper, in: .rect(cornerRadius: 20, style: .continuous))
+            .background(Shade.paper, in: .rect(cornerRadius: DetailsShape.radius, style: .continuous))
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .lightsUp(in: .rect(cornerRadius: 20))
+        .lightsUp(in: .rect(cornerRadius: DetailsShape.radius))
         .accessibilityHint(Pace.explanation)
     }
 
@@ -300,18 +300,9 @@ struct ThreadDetails: View {
                         symbol: loudness == .muted ? "bell.slash" : "bell", title: "Notifications",
                         action: nil
                     ) {
-                        Picker(
-                            "Notifications",
-                            selection: Binding {
-                                loudness
-                            } set: { loudness in
-                                Task { await facts.set(loudness) }
-                            }
-                        ) {
-                            ForEach(ThreadFacts.Loudness.allCases) { Text($0.title).tag($0) }
+                        LoudnessMenu(loudness: loudness) { loudness in
+                            Task { await facts.set(loudness) }
                         }
-                        .labelsHidden()
-                        .tint(Shade.link)
                     }
                 }
             }
@@ -355,5 +346,40 @@ extension ThreadSummary.State {
         case .unread: .link
         case .idle: .softWords
         }
+    }
+}
+
+/// How much a thread may be heard of.
+private struct LoudnessMenu: View {
+    let loudness: ThreadFacts.Loudness
+    let choose: (ThreadFacts.Loudness) -> Void
+
+    var body: some View {
+        #if targetEnvironment(macCatalyst)
+            // The Mac's own button for it is wider than what the inspector has left.
+            Menu {
+                picker.pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(loudness.title).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Shade.link)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Notifications")
+            .accessibilityValue(loudness.title)
+        #else
+            picker.tint(Shade.link)
+        #endif
+    }
+
+    private var picker: some View {
+        Picker("Notifications", selection: Binding { loudness } set: { choose($0) }) {
+            ForEach(ThreadFacts.Loudness.allCases) { Text($0.title).tag($0) }
+        }
+        .labelsHidden()
     }
 }

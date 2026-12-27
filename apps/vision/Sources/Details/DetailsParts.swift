@@ -1,5 +1,13 @@
 import SwiftUI
 
+enum DetailsShape {
+    #if targetEnvironment(macCatalyst)
+        static let radius = 10.0
+    #else
+        static let radius = 20.0
+    #endif
+}
+
 /// Rows that belong together, with what they are above them.
 struct DetailsGroup<Rows: View>: View {
     var title: String?
@@ -35,7 +43,7 @@ struct DetailsGroup<Rows: View>: View {
         }
     }
 
-    private static var shape: RoundedRectangle { .init(cornerRadius: 20, style: .continuous) }
+    private static var shape: RoundedRectangle { .init(cornerRadius: DetailsShape.radius, style: .continuous) }
 }
 
 /// A sign, a line or two of words, and what stands at the end.
@@ -68,7 +76,13 @@ struct DetailsRow<Trailing: View>: View {
                 .frame(width: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).lineLimit(2)
+                #if targetEnvironment(macCatalyst)
+                    // A word is sooner cut short than broken.
+                    Text(title).lineLimit(title.contains(" ") ? 2 : 1)
+                        .layoutPriority(1)
+                #else
+                    Text(title).lineLimit(2)
+                #endif
                 if let detail {
                     Text(detail).font(.subheadline).foregroundStyle(Shade.softWords).lineLimit(2)
                 }

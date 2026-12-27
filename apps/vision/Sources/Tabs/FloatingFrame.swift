@@ -214,7 +214,7 @@
     }
 
     /// Has the talk with bb below what's in the middle while that's no thread.
-    private struct TalkBelow: ViewModifier {
+    struct TalkBelow: ViewModifier {
         let shell: WebShell
 
         func body(content: Content) -> some View {
