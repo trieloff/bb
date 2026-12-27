@@ -14,6 +14,8 @@ final class PageCamera {
     struct PostShot: Sendable {
         let photo: UIImage
         let face: UIImage?
+        /// Whether it's the still of one.
+        let isVideo: Bool
     }
 
     #if DEBUG
@@ -45,7 +47,8 @@ final class PageCamera {
     nonisolated static func embed(of url: URL, isDark: Bool = false) -> URL? {
         guard let id = url.path().firstMatch(of: /\/status(?:es)?\/(\d+)/)?.1 else { return nil }
         let theme = isDark ? "dark" : "light"
-        return URL(string: "https://platform.twitter.com/embed/Tweet.html?id=\(id)&dnt=true&theme=\(theme)")
+        let page = "https://platform.twitter.com/embed/Tweet.html"
+        return URL(string: "\(page)?id=\(id)&dnt=true&hideThread=true&theme=\(theme)")
     }
 
     private func inTurn<Result: Sendable>(_ work: @escaping @MainActor () async -> Result?) async -> Result? {
@@ -116,9 +119,12 @@ final class PageCamera {
     private struct PostLook: Decodable, Equatable, Sendable {
         let photo: [Double]
         let face: [Double]?
+        let isVideo: Bool
+        /// Whether the face is still on its way.
+        let isWaiting: Bool
 
         /// Without the line around it, and only what's in view.
-        static func part(_ frame: [Double], of view: WKWebView) -> CGRect? {
+        @MainActor static func part(_ frame: [Double], of view: WKWebView) -> CGRect? {
             guard frame.count == 4 else { return nil }
             let part = CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])
                 .insetBy(dx: 1, dy: 1).intersection(view.bounds)
@@ -129,26 +135,23 @@ final class PageCamera {
     /// Waits for both to be there, and to stay where they are. One that's gone, or that X
     /// doesn't show to everyone, has none.
     static func postShot(
-        of view: WKWebView, width: Double, atMost limit: Duration = .seconds(12)
+        of view: WKWebView, width: Double, atMost limit: Duration = .seconds(15)
     ) async -> PostShot? {
         let end = ContinuousClock.now + limit
         var last: PostLook?
         while .now < end {
             let look = await ask(postScript, view, PostLook.self)
-            if let look, look == last {
-                guard let part = PostLook.part(look.photo, of: view),
-                    let photo = await image(of: part, in: view, width: width), !isBlank(photo)
-                else { return nil }
-                guard let face = look.face.flatMap({ PostLook.part($0, of: view) }) else {
-                    return PostShot(photo: photo, face: nil)
-                }
-                return PostShot(photo: photo, face: await image(of: face, in: view, width: face.width))
-            }
+            if let look, look == last, !look.isWaiting { break }
             last = look
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return nil }
         }
-        return nil
+        guard let last, let part = PostLook.part(last.photo, of: view),
+            let photo = await image(of: part, in: view, width: width), !isBlank(photo)
+        else { return nil }
+        let place = last.face.flatMap { PostLook.part($0, of: view) }
+        let face = if let place { await image(of: place, in: view, width: place.width) } else { UIImage?.none }
+        return PostShot(photo: photo, face: face, isVideo: last.isVideo)
     }
 
     /// What there is to see of a page right now.

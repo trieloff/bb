@@ -117,6 +117,17 @@ struct PostShotTests {
         #expect(shot.face != nil)
     }
 
+    @Test func takesTheStillOfAVideoWithoutWhatIsOnIt() async throws {
+        let button = "<b role='button' style='position: absolute; top: 0; left: 0'>Watch</b>"
+        let video = "<div data-testid='videoComponent' style='position: relative'>\(Self.photo)\(button)</div>"
+        let page = try await ScriptedPage("<article>\(Self.face("mira"))\(video)</article>")
+        let taken = await PageCamera.postShot(of: page.webView, width: 200, atMost: .seconds(3))
+        let shot = try #require(taken)
+        #expect(shot.isVideo)
+        let look = "result = getComputedStyle(document.querySelector('[role]')).visibility"
+        #expect(try await page.run(look) == "hidden")
+    }
+
     @Test func leavesThePhotoOfAQuotedPost() async throws {
         let quoted = "<div role='link'>\(Self.face("jon"))\(Self.photo)</div>"
         #expect(try await shot("<article>\(Self.face("mira"))<p>Look</p>\(quoted)</article>") == nil)
@@ -128,7 +139,7 @@ struct PostShotTests {
 
     @Test func knowsWhereXShowsAPost() throws {
         let post = try #require(URL(string: "https://x.com/mira/status/1002?s=20"))
-        let page = "https://platform.twitter.com/embed/Tweet.html?id=1002&dnt=true&theme=dark"
+        let page = "https://platform.twitter.com/embed/Tweet.html?id=1002&dnt=true&hideThread=true&theme=dark"
         #expect(PageCamera.embed(of: post, isDark: true)?.absoluteString == page)
         #expect(PageCamera.embed(of: try #require(URL(string: "https://x.com/mira"))) == nil)
     }

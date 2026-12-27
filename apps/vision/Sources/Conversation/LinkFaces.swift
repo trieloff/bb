@@ -216,7 +216,7 @@ struct PostFace: View {
     let post: LinkPreviews.Post
     let face, sign, picture: UIImage?
     /// Whether it has a place for one, and whether there's none after all.
-    let hasPhoto, isMissing: Bool
+    let hasPhoto, isVideo, isMissing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -256,6 +256,14 @@ struct PostFace: View {
                     .overlay {
                         if let picture {
                             Image(uiImage: picture).resizable().scaledToFill()
+                                .overlay {
+                                    if isVideo {
+                                        Image(systemName: "play.circle.fill")
+                                            .font(.largeTitle)
+                                            .symbolRenderingMode(.palette)
+                                            .foregroundStyle(.white, .black.opacity(0.55))
+                                    }
+                                }
                         } else if isMissing {
                             Image(systemName: post.media == "video" ? "video" : "photo")
                                 .font(.title).fontWeight(.light).foregroundStyle(.tertiary)

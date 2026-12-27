@@ -13,18 +13,25 @@ function lookAtPost() {
       element.compareDocumentPosition(quoted) &
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-  const photo = [...post.querySelectorAll("img, video")].find((element) => {
-    const [, , width, height] = frame(element);
-    const isPhoto = !element.closest(`${face}, [data-testid="tweetText"]`);
-    return isPhoto && isOwn(element) && width >= 120 && height >= 60;
+  const photo = [...post.querySelectorAll("img")].find((image) => {
+    const [, , width, height] = frame(image);
+    const isPhoto = !image.closest(`${face}, [data-testid="tweetText"]`);
+    return isPhoto && isOwn(image) && width >= 120 && height >= 60;
   });
+  if (!photo?.complete || photo.naturalWidth < 2) return null;
+
+  for (let around = photo; around !== post; around = around.parentElement)
+    around.style.borderRadius = "0";
+  const video = photo.closest('[data-testid="videoComponent"]');
+  for (const above of video?.querySelectorAll("a, svg, [role], [aria-label]") ??
+    [])
+    if (!above.contains(photo)) above.style.visibility = "hidden";
+
   const portrait = post.querySelector(`${face} img`);
-  const isThere = (element) =>
-    !element?.matches("img") || (element.complete && element.naturalWidth > 1);
-  if (!photo || !isThere(photo) || (portrait && !portrait.complete))
-    return null;
   return JSON.stringify({
     photo: frame(photo),
-    face: portrait && isThere(portrait) ? frame(portrait) : null,
+    face: portrait?.naturalWidth > 1 ? frame(portrait) : null,
+    isVideo: Boolean(video),
+    isWaiting: portrait?.complete === false,
   });
 }

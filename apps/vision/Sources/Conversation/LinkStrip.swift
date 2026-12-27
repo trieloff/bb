@@ -110,6 +110,7 @@ struct LinkCard: View {
     @State private var picture: UIImage?
     @State private var sign: UIImage?
     @State private var face: UIImage?
+    @State private var isVideo = false
     /// Whether it began with a place for a picture. It keeps that while it's there, so
     /// its words stay where they are when there's none after all.
     @State private var isHeld = false
@@ -153,7 +154,7 @@ struct LinkCard: View {
                     if let preview, let post = preview.post {
                         PostFace(
                             preview: preview, post: post, face: face, sign: sign, picture: picture,
-                            hasPhoto: hasPicture, isMissing: previews.blanks.contains(url))
+                            hasPhoto: hasPicture, isVideo: isVideo, isMissing: previews.blanks.contains(url))
                     } else if let preview, let github = preview.github {
                         GitHubFace(preview: preview, github: github, hasActions: pull != nil, face: face)
                     } else {
@@ -189,23 +190,23 @@ struct LinkCard: View {
             async let sign = preview.github == nil ? image(preview.favicon, fitting: 32 * displayScale) : nil
             async let face = image(preview.avatar, fitting: 34 * displayScale)
             if hasPicture { isHeld = true }
-            async let pictures = hasPicture ? pictures(of: preview, fitting: side) : (nil, nil)
+            async let shown = pictures(of: preview, fitting: side)
             self.sign = await sign
             self.face = await face
-            let (picture, face) = await pictures
-            self.picture = picture
-            if let face { self.face = face }
+            (picture, isVideo) = await (shown.picture, shown.isVideo)
+            if let face = await shown.face { self.face = face }
         }
     }
 
     /// The one it shows, and that of who wrote it if it comes along.
     private func pictures(
         of preview: LinkPreviews.Preview, fitting side: Double
-    ) async -> (picture: UIImage?, face: UIImage?) {
-        if preview.image != nil { return (await image(preview.image?.src, fitting: side), nil) }
-        if preview.post == nil { return (await previews.picture(ofPage: url), nil) }
+    ) async -> (picture: UIImage?, face: UIImage?, isVideo: Bool) {
+        guard hasPicture else { return (nil, nil, false) }
+        if preview.image != nil { return (await image(preview.image?.src, fitting: side), nil, false) }
+        if preview.post == nil { return (await previews.picture(ofPage: url), nil, false) }
         let shot = await previews.pictures(ofPost: url)
-        return (shot?.photo, shot?.face)
+        return (shot?.photo, shot?.face, shot?.isVideo == true)
     }
 
     private func image(_ source: String?, fitting side: Double) async -> UIImage? {

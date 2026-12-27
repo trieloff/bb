@@ -86,6 +86,7 @@ final class LinkPreviews {
     private(set) var blanks: Set<URL> = []
     @ObservationIgnored private var askedWishes: Date?
     @ObservationIgnored private var asked: [URL: Date] = [:]
+    @ObservationIgnored private var videos: Set<URL> = []
     @ObservationIgnored private var going: [URL: Task<Void, Never>] = [:]
     @ObservationIgnored private var askedState: [URL: Date] = [:]
     @ObservationIgnored private var titles: [URL: String] = [:]
@@ -208,13 +209,16 @@ final class LinkPreviews {
 
     func pictures(ofPost url: URL) async -> PageCamera.PostShot? {
         let (photo, face) = ("photo \(url.absoluteString)" as NSString, "face \(url.absoluteString)" as NSString)
-        if let image = images.object(forKey: photo) { return .init(photo: image, face: images.object(forKey: face)) }
+        if let image = images.object(forKey: photo) {
+            return .init(photo: image, face: images.object(forKey: face), isVideo: videos.contains(url))
+        }
         guard !blanks.contains(url) else { return nil }
         guard let shot = await camera.shootPost(url, width: LinkCard.widest) else {
             if !Task.isCancelled { blanks.insert(url) }
             return nil
         }
         images.setObject(shot.photo, forKey: photo)
+        if shot.isVideo { videos.insert(url) }
         if let image = shot.face { images.setObject(image, forKey: face) }
         return shot
     }
