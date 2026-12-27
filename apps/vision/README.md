@@ -20,12 +20,12 @@ the front only for what the app has nothing of its own for, such as a plugin's f
 The app works with any bb server. These plugins aren't part of bb. Install those you
 want on the server, and the app finds them by itself:
 
-| Plugin                                                   | In the app                                                                                                                          | Without it                                                                                               |
-| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Plugin                                                   | In the app                                                                                                                                        | Without it                                                                                            |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues, coordinators in the room on Apple Vision Pro | The Inbox has the threads that ask or failed, Projects has no coordinators, the volume shows projects |
-| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                 | No Talk button                                                                                           |
-| [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                     | Links are only in the text                                                                               |
-| Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                        | No terminal                                                                                              |
+| [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                               | No Talk button                                                                                        |
+| [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                                   | Links are only in the text                                                                            |
+| Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                                      | No terminal                                                                                           |
 
 ```sh
 bb plugin install git:github.com/ai-ecoverse/bb-decisions
@@ -72,7 +72,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   field. Pull requests and issues need bb-decisions with `searchWork`; without it,
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
-  backups, until you clear them.
+  backups, until you clear them. On an iPhone the field is at the bottom, where a
+  thread has its message box (`SearchBox.swift`); elsewhere the system places it.
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -393,6 +394,12 @@ after the audio session was last activated, so `LineSound` activates it again in
 The Simulator allows any socket, so only a real watch tells. In TestFlight, a talk that
 broke offers its log to share.
 
+bb's voice comes in pieces of a tenth of a second, no faster than it's spoken, so each
+that's late would leave a gap. `Playback` measures how late they come and has the next
+reply begin with as much in hand, up to a second. `VoiceTape` puts them at their exact
+places and fades each edge, so what gaps remain don't crackle. The page of the Audio
+plugin does the same.
+
 In a form, an answer can be said as well. It's recorded and written down by the server
 (`system/voice-transcription`), as in the iPhone's Inbox: watchOS recognizes no speech
 for apps. In the Simulator nothing is recorded, played or felt.
@@ -513,7 +520,7 @@ with a TestFlight build and the plugin installed:
 | -------------------------------- | --------------------------------------------------------------- |
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
-| `bbvision://overview`            | the volume of coordinators, on Apple Vision Pro                   |
+| `bbvision://overview`            | the volume of coordinators, on Apple Vision Pro                 |
 | `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
 | `bbvision://projects`            | the projects and their coordinators                             |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
@@ -808,7 +815,8 @@ terminal are in Fira Code with the signs of [Nerd Fonts](https://www.nerdfonts.c
 `.font(.code(.footnote))`, or `var(--font-mono)` in a page. `Sources/Shared/CodeFont.swift`
 says which files that takes and where their names have to be. They're `FiraCodeNerdFont` of
 release 3.5.1; its other weights aren't in the app. Web pages get small ones of their own,
-which `Scripts/page-fonts.sh` makes.
+which `Scripts/page-fonts.sh` makes. Tests print a widget, the Live Activity and a watch
+face and read which fonts are in them (`Tests/PrintedFonts.swift`).
 
 ## Page menus
 

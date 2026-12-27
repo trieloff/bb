@@ -7,6 +7,7 @@ import Testing
 private final class FakeSound: LineSound {
     var level = 0.0
     var remaining = 0.0
+    let reserve = 0.4
     var hearsItself = false
     private(set) var log: [String] = []
     private(set) var hear: (Data) -> Void = { _ in }
@@ -20,6 +21,7 @@ private final class FakeSound: LineSound {
     func begin(_ item: String) { log.append("begin \(item)") }
     func play(_ sound: Data) { log.append("play") }
     func hush() -> (item: String, seconds: Double)? { nil }
+    func takeGaps() -> Playback.Gaps? { nil }
     func renew() async { log.append("renew") }
     func setMuted(_ isMuted: Bool) { log.append("muted \(isMuted)") }
     func stop() { log.append("stop") }
@@ -64,6 +66,16 @@ struct OpenLineTests {
         line.receive(#"{"type":"transcript","role":"user","itemId":"b","text":"The darker one","final":true}"#)
         #expect(line.line?.text == "The darker one")
         #expect(line.line?.role == .person)
+        // What they say isn't gone for a word in between, and goes on where it was.
+        line.receive(#"{"type":"transcript","role":"agent","itemId":"c","text":"Mm-hmm.","final":true}"#)
+        line.receive(
+            #"{"type":"transcript","role":"user","itemId":"b","text":"The darker one, please","final":true}"#)
+        #expect(line.lines.map(\.text) == ["Which teal?", "The darker one, please", "Mm-hmm."])
+        for id in ["d", "e", "f"] {
+            line.receive(
+                #"{"type":"transcript","role":"user","itemId":"\#(id)","text":"\#(id)","final":true}"#)
+        }
+        #expect(line.lines.map(\.text) == ["Mm-hmm.", "d", "e", "f"])
     }
 
     @Test func showsWhatItsAboutAndWhatWasAnswered() async throws {

@@ -39,8 +39,9 @@ final class OpenLine {
     private(set) var voice = Voice.nobody
     /// How loud whoever speaks is, from 0 to 1.
     private(set) var level = 0.0
-    /// What was said last.
-    private(set) var line: Line?
+    /// The last of what was said.
+    private(set) var lines: [Line] = []
+    var line: Line? { lines.last }
     private(set) var deed: Deed?
     private(set) var subject: Subject?
     private(set) var answers: [Answer] = []
@@ -64,11 +65,15 @@ final class OpenLine {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var tries = 0
     @ObservationIgnored private var hasConnected = false
+    /// Whether bb hung up, and only its goodbye is still to be heard.
+    @ObservationIgnored private var isEnding = false
     @ObservationIgnored private var heardAt = Date.distantPast
 
     private static let path = "plugins/audio/http/voice"
     private static let wayKey = "line-way"
     private static let mostTries = 8
+    /// As many as a watch has room for.
+    private static let mostLines = 4
     /// After as many without a connection it's tried another way.
     private static let triesPerWay = 3
     private static let pause = Duration.seconds(5)
@@ -107,9 +112,9 @@ final class OpenLine {
     func start(about subject: Subject? = nil) async {
         guard !isLive else { return look(at: subject) }
         self.subject = subject
-        (state, line, deed, reason, endsAt) = (.connecting, nil, nil, nil, nil)
+        (state, lines, deed, reason, endsAt) = (.connecting, [], nil, nil, nil)
         (voice, level, isMuted, answers) = (.nobody, 0, false, [])
-        (tries, hasConnected) = (0, false)
+        (tries, hasConnected, isEnding) = (0, false, false)
         await begin(kept.string(forKey: Self.wayKey).flatMap(LineLog.Way.init) ?? .sound)
     }
 
@@ -189,6 +194,7 @@ final class OpenLine {
 
     func hangUp() {
         guard isLive else { return }
+        reportGaps()
         tell(["type": "stop"])
         finish("hung up")
     }
@@ -256,7 +262,7 @@ final class OpenLine {
     }
 
     private func broke(_ error: any Error) {
-        guard isLive else { return }
+        guard isLive, !isEnding else { return }
         if let refusal = refusal(error) { return finish("refused", saying: refusal) }
         let code = socket?.closeCode ?? .invalid
         let end = error as NSError
@@ -304,6 +310,15 @@ final class OpenLine {
         socket?.send(.string(String(decoding: data, as: UTF8.self))) { _ in }
     }
 
+    /// Only the server keeps a log.
+    private func reportGaps() {
+        guard let sound, let gaps = sound.takeGaps() else { return }
+        tell([
+            "type": "gaps", "count": gaps.count, "ms": (gaps.seconds * 1000).rounded(),
+            "reserveMs": (sound.reserve * 1000).rounded(),
+        ])
+    }
+
     private struct Message: Decodable {
         struct About: Decodable {
             let threadId: String
@@ -343,7 +358,9 @@ final class OpenLine {
         case "reconnecting":
             state = .broken
             log?.note("bb lost the voice service")
-        case "item": sound?.begin(message.itemId ?? "")
+        case "item":
+            reportGaps()
+            sound?.begin(message.itemId ?? "")
         case "flush":
             guard let heard = sound?.hush() else { return }
             tell(["type": "heard", "itemId": heard.item, "heardMs": heard.seconds * 1000])
@@ -376,10 +393,14 @@ final class OpenLine {
         endsAt = nil
         let isTheirs = message.role == "agent"
         let id = "\(message.role ?? ""):\(message.itemId ?? "")"
-        // Theirs comes in pieces, and at last as a whole.
-        let isMore = isTheirs && message.final != true && line?.id == id
-        line = Line(
-            id: id, role: isTheirs ? .bb : .person, text: isMore ? (line?.text ?? "") + text : text)
+        // Theirs comes in pieces, and at last as a whole. Either goes on with what they were
+        // saying after a word of the other's.
+        if let place = lines.lastIndex(where: { $0.id == id }) {
+            lines[place].text = isTheirs && message.final != true ? lines[place].text + text : text
+        } else {
+            lines = (lines + [Line(id: id, role: isTheirs ? .bb : .person, text: text)])
+                .suffix(Self.mostLines)
+        }
         if !isTheirs { deed = nil }
     }
 
@@ -408,6 +429,7 @@ final class OpenLine {
             default: message.message ?? "The voice service failed."
             }
         // Let the goodbye finish.
+        isEnding = true
         let rest = message.reason == "user" ? sound?.remaining ?? 0 : 0
         asking?.cancel()
         Task { [weak self, log] in

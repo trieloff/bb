@@ -244,7 +244,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(until { words.label.contains("You are muted") })
         picture("talk-muted")
         // It goes on beside the card, and hears what's answered there by hand.
-        button("talk-subject").tap()
+        words.tap()
         expect(card("Which teal"), "What it's about doesn't lead to its card")
         reach(button("answer-Teal #14B8A6"), "It can't be answered by hand")
         button("answer-Teal #14B8A6").tap()

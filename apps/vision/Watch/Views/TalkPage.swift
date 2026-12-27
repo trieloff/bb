@@ -89,14 +89,15 @@ private struct TalkStart: View {
     }
 }
 
-/// The talk: what it's about, what was said last, and the way out of it.
+/// The talk: what was said last, or before that what it's about, and the way out of it.
 private struct LiveTalk: View {
     @Environment(OpenLine.self) private var line
     @Environment(WristDesk.self) private var desk
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            subject
+            // Words need the room, and lead there as well.
+            if line.lines.isEmpty { subject }
             receipts
             caption
             controls
@@ -107,15 +108,17 @@ private struct LiveTalk: View {
         .accessibilityIdentifier("talk")
     }
 
+    private var stop: Attention.Stop? { desk.stop(about: line.subject) }
+
+    private func goToCard() {
+        if let stop { withAnimation { desk.go(to: stop) } }
+    }
+
     /// Leads to its card, where one can answer by hand.
     @ViewBuilder
     private var subject: some View {
-        if let stop = desk.stop(about: line.subject) {
-            Button {
-                withAnimation { desk.go(to: stop) }
-            } label: {
-                soft(stop.title)
-            }
+        if let stop {
+            Button(action: goToCard) { soft(stop.title) }
             .buttonStyle(.plain)
             .accessibilityIdentifier("talk-subject")
         } else if let mate = desk.mate(about: line.subject), let headline = mate.headline {
@@ -153,18 +156,11 @@ private struct LiveTalk: View {
         }
     }
 
-    /// The end of it, if there isn't room for all.
+    /// The end of it, if there isn't room for all. Leads to the card it's about.
     private var caption: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            if let words = line.line {
-                let isTheirs = words.role == .bb
-                Text(isTheirs ? "bb" : "You").wristFont(.small)
-                    .foregroundStyle(isTheirs ? Shade.link : Shade(.white))
-                Text(words.text).wristFont(.title)
-                    .foregroundStyle(isTheirs ? .talkWords : Shade(.white))
-                    .privacySensitive()
-            }
-            if let deed = line.deed, line.line?.role == .bb || line.line == nil {
+        VStack(alignment: .leading, spacing: 5) {
+            ForEach(line.lines) { said($0).opacity($0.id == line.line?.id ? 1 : 0.6) }
+            if let deed = line.deed, line.line?.role != .person {
                 Label(deed.text, systemImage: deed.isDone ? "checkmark" : "exclamationmark.triangle.fill")
                     .wristFont(.small)
                     .foregroundStyle(deed.isDone ? Shade.going : .asking)
@@ -175,11 +171,31 @@ private struct LiveTalk: View {
         .fixedSize(horizontal: false, vertical: true)
         .frame(
             maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottomLeading)
-        .clipped()
-        // What's cut off would still lie over what's above.
-        .allowsHitTesting(false)
+        .mask {
+            // Older words go gently, rather than in the middle of a line.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 18)
+                Color.black
+            }
+        }
+        .contentShape(.rect)
+        .onTapGesture(perform: goToCard)
+        .allowsHitTesting(stop != nil)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(stop == nil ? [] : .isButton)
         .accessibilityIdentifier("talk-words")
+    }
+
+    private func said(_ words: OpenLine.Line) -> some View {
+        let isTheirs = words.role == .bb
+        return VStack(alignment: .leading, spacing: 1) {
+            Text(isTheirs ? "bb" : "You").wristFont(.small)
+                .foregroundStyle(isTheirs ? Shade.link : Shade(.white))
+            Text(words.text).wristFont(.title)
+                .foregroundStyle(isTheirs ? .talkWords : Shade(.white))
+                .privacySensitive()
+        }
     }
 
     private var status: some View {
