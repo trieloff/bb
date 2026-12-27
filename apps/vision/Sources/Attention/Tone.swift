@@ -70,6 +70,9 @@ extension Shade {
     static let going = Shade(
         Color(hex: 0x007A5E), dark: Color(hex: 0x5AD8B4), glass: Color(hex: 0x7DEBCD))
 
+    /// On one of the three as a ground.
+    static let onSign = Shade(.white, dark: Color(hex: 0x1D1200))
+
     // The app's own colour is the blue of its icon. `AccentColor`, for what the system
     // draws, lies between the two that are here for dark.
 

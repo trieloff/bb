@@ -76,13 +76,69 @@ struct Pace: Equatable, Sendable, Identifiable {
         return (Path(through: points), assumed)
     }
 
+    /// One curve from edge to edge, as if it had always been as on the first day known and
+    /// went on as on the last.
+    func course(in size: CGSize) -> Path {
+        var points = runs(in: size).flatMap(\.self)
+        guard let first = points.first, let last = points.last else { return Path() }
+        if first.x > 0 { points.insert(CGPoint(x: 0, y: first.y), at: 0) }
+        if last.x < size.width { points.append(CGPoint(x: size.width, y: last.y)) }
+        return Path(through: points)
+    }
+
+    /// Every two days as one, for where there's no room for all.
+    var byTwos: Pace {
+        var pace = self
+        pace.hours = stride(from: 0, to: hours.count, by: 2).map { day in
+            let known = hours[day..<min(day + 2, hours.count)].compactMap { $0.map { log10(max(0.1, $0)) } }
+            return known.isEmpty ? nil : pow(10, known.reduce(0, +) / Double(known.count))
+        }
+        return pace
+    }
+
     /// Where the line is now, or was last.
     func end(in height: Double) -> Double {
         Self.height(of: hours.last { $0 != nil }?.map(\.self) ?? 1) * height
     }
 }
 
+extension [Pace] {
+    /// Day by day, how long it took at most among this share of all. Whoever closed nothing
+    /// on a day counts as on the closest day they did.
+    func level(_ share: Double) -> Pace {
+        let known = map(\.hours).filter { $0.contains { $0 != nil } }
+        let days = known.map(\.count).max() ?? 0
+        let hours = (0..<days).map { day -> Double? in
+            let sorted = known.compactMap { $0.closest(to: day) }.sorted()
+            return sorted.isEmpty
+                ? nil : sorted[Swift.min(sorted.count - 1, Int(Double(sorted.count) * share))]
+        }
+        return Pace(id: "\(share)", hours: hours)
+    }
+}
+
+extension [Double?] {
+    fileprivate func closest(to day: Int) -> Double? {
+        for distance in indices {
+            for index in [day - distance, day + distance] where indices.contains(index) {
+                if let value = self[index] { return value }
+            }
+        }
+        return nil
+    }
+}
+
 extension Path {
+    /// What lies under a curve, down to there.
+    func closed(at floor: Double) -> Path {
+        guard let end = currentPoint else { return self }
+        var area = self
+        area.addLine(to: CGPoint(x: end.x, y: floor))
+        area.addLine(to: CGPoint(x: boundingRect.minX, y: floor))
+        area.closeSubpath()
+        return area
+    }
+
     /// A smooth curve through points from left to right. It never swings past them,
     /// so between two days it's never slower than on either.
     init(through points: [CGPoint]) {
@@ -125,11 +181,7 @@ extension GraphicsContext {
             Gradient(colors: [color.opacity(min(1, opacity * 1.5)), color.opacity(opacity * 0.12)]),
             startPoint: .zero, endPoint: CGPoint(x: 0, y: floor))
         for run in runs where run.count > 1 {
-            var area = Path(through: run)
-            area.addLine(to: CGPoint(x: run[run.count - 1].x, y: floor))
-            area.addLine(to: CGPoint(x: run[0].x, y: floor))
-            area.closeSubpath()
-            fill(area, with: shading)
+            fill(Path(through: run).closed(at: floor), with: shading)
         }
     }
 
@@ -252,7 +304,11 @@ struct Flock: View {
     let paces: [Pace]
     /// How strong the lines of those that keep up are.
     var strength = 0.34
+    /// And of those that took long lately.
+    var late = 0.95
     var width = 1.2
+    /// Whether every line goes from edge to edge, also where that's only assumed.
+    var isWhole = false
 
     @Environment(\.self) private var environment
 
@@ -266,8 +322,12 @@ struct Flock: View {
                 let isLate = late > Pace.slow
                 let style = StrokeStyle(
                     lineWidth: isLate ? width * 1.6 : width, lineCap: .round, lineJoin: .round)
+                context.opacity = isLate ? self.late : strength
+                if isWhole {
+                    context.stroke(pace.course(in: size), with: shading, style: style)
+                    continue
+                }
                 let curve = pace.curve(in: size)
-                context.opacity = isLate ? 0.95 : strength
                 context.stroke(curve.known, with: shading, style: style)
                 context.opacity *= 0.3
                 context.stroke(curve.assumed, with: shading, style: style)

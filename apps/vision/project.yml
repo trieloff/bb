@@ -38,7 +38,8 @@ targets:
       - path: Sources/Handheld
         destinationFilters: [iOS, macCatalyst]
       # Only for the tests, which can't look into the widgets.
-      - path: Widgets/FlockActivityViews.swift
+      - path: Widgets
+        includes: [FlockActivityViews.swift, FlockCourse.swift]
         destinationFilters: [iOS]
       # The app compares what the widget shows with what it knows, and tests draw it.
       - path: Widgets

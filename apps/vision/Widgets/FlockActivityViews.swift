@@ -33,20 +33,12 @@
             return entry?.headline ?? (state.waiting > 0 ? "\(state.waiting) for you" : "Nothing for you")
         }
 
-        /// "1 of 4", if there are more.
-        var place: String? {
-            undo == nil && entry != nil && state.waiting > 1 ? "1 of \(state.waiting)" : nil
-        }
-
         var what: String {
             guard let card = state.card, let entry else { return "" }
             if state.isUnsent == true { return "Not sent" }
             if let things = card.things { return Attention.Stop.things(things) }
             return entry.text
         }
-
-        /// Between what it's about and what follows; a question has its own mark.
-        var pause: String { what.last.map { "?!.…".contains($0) } == true ? " " : ", " }
 
         /// How many it holds up.
         var held: String? {
@@ -102,111 +94,103 @@
         }
     }
 
+    /// The words and the counts on all lines.
     struct LockedFlock: View {
         let news: FlockNews
-        /// iOS cuts off what's higher than 160 points, so larger words take their room
-        /// from the lines.
-        @ScaledMetric(relativeTo: .headline) private var scale = 1.0
 
-        static let ground = Shade(Color(hex: 0xF9F9FB), dark: Color(hex: 0x1C1D24))
-        private static let words = 62.0
+        static let ground = Shade(Color(hex: 0xF9F9FB), dark: Color(hex: 0x14161D))
 
         var body: some View {
-            VStack(spacing: 5) {
-                if news.isOld || !hasCard { header }
-                if hasCard { FlockCard(news: news).padding(.horizontal, -8) }
-                FlockField(news: news, height: height)
+            VStack(alignment: .leading, spacing: 0) {
+                if news.isOld {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true)
+                        Text(news.heard)
+                    }
+                    .font(news.hasCard ? .subheadline : .headline)
+                    .foregroundStyle(Shade.softWords)
+                    .lineLimit(1)
+                }
+                if news.hasCard {
+                    FlockWords(news: news)
+                } else if !news.isOld {
+                    CalmWords(news: news)
+                }
+                Spacer(minLength: 0)
                 FlockCounts(news: news)
             }
             .foregroundStyle(Shade.words)
-            .padding(.top, 8)
-            .padding(.bottom, 12)
+            .padding(.top, news.isOld && news.hasCard ? 8 : 12)
+            .padding(.bottom, 13)
             .padding(.horizontal, 16)
+            // iOS cuts off what's higher than 160 points.
+            .frame(height: news.hasCard ? 160 : 132)
+            .background { FlockField(news: news) }
+            .clipped()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
+    }
 
-        private var hasCard: Bool { news.undo != nil || news.entry != nil }
+    /// Nothing to answer.
+    private struct CalmWords: View {
+        let news: FlockNews
 
-        private var height: Double {
-            let room = hasCard ? (news.isOld ? 32.0 : 56) : 82
-            return max(16, room - Self.words * (scale - 1))
-        }
-
-        private var header: some View {
+        var body: some View {
             HStack(spacing: 6) {
-                Image(systemName: news.isOld ? "clock.arrow.circlepath" : news.symbol)
-                    .foregroundStyle(news.isOld ? .softWords : news.shade)
+                Image(systemName: news.symbol).foregroundStyle(news.shade)
                     .accessibilityHidden(true)
-                Text(news.isOld ? news.heard : news.headline)
+                Text(news.headline)
                 Spacer(minLength: 8)
-                if !news.isOld {
-                    Text(news.work).font(.callout).foregroundStyle(Shade.softWords)
-                }
+                Text(news.work).font(.callout).foregroundStyle(Shade.softWords)
             }
-            .font(hasCard ? .subheadline.weight(.semibold) : .headline)
+            .font(.headline)
             .lineLimit(1)
-            .frame(minHeight: hasCard ? 18 : 22)
-            .padding(.top, hasCard ? 0 : 6)
             .accessibilityElement(children: .combine)
         }
     }
 
-    /// Who wants what in two lines, and the suggestion as the one button. Or what was
-    /// answered, and the way back.
-    struct FlockCard: View {
+    /// Who wants what, and the suggestion as the one button. Or what was answered, and the
+    /// way back.
+    struct FlockWords: View {
         let news: FlockNews
+        var hasSign = true
 
         var body: some View {
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    ViewThatFits(in: .horizontal) {
-                        headline(news.place)
-                        headline(nil)
+                    if news.undo == nil, let since = news.stuckSince {
+                        headline { SinceText(date: since).foregroundStyle(Shade.softWords) }
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            headline { held.foregroundStyle(Shade.softWords) }
+                            headline { EmptyView() }
+                        }
                     }
-                    if news.undo == nil { FlockWhat(news: news) } else { Text(news.next) }
+                    Text(news.undo == nil ? news.what : news.next)
+                        .lineLimit(news.isOld ? 1 : 2)
                 }
                 .font(.callout)
-                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
                 FlockButton(news: news)
             }
-            .foregroundStyle(tone.words)
-            .padding(.leading, 10)
-            .padding(.trailing, 8)
-            .frame(minHeight: 52)
-            .background(
-                news.tone == .plain ? .hollow : tone.ground, in: .rect(cornerRadius: 18, style: .continuous))
         }
 
-        private func headline(_ place: String?) -> some View {
-            HStack(spacing: 5) {
-                Image(systemName: news.symbol)
-                    .foregroundStyle(news.undo == nil && tone != .plain ? tone.words : news.shade)
-                    .accessibilityHidden(true)
-                // Only what fits is taken, so this shrinks the last one alone.
-                Text(news.headline).font(.headline.bold()).minimumScaleFactor(0.8)
-                if let place { Text(place).foregroundStyle(tone.softWords) }
-            }
-        }
-
-        private var tone: Tone { news.tone }
-    }
-
-    /// What it's about, with who waits or since when. Of the two the text gives way.
-    private struct FlockWhat: View {
-        let news: FlockNews
-        var showsMore = true
-
-        var body: some View {
-            HStack(spacing: 0) {
-                Text(news.what)
-                if showsMore, let held = news.held { Text(news.pause + held).fixedSize() }
-                if showsMore, let since = news.stuckSince {
-                    Text(news.pause).fixedSize()
-                    SinceText(date: since)
+        private func headline(@ViewBuilder _ more: () -> some View) -> some View {
+            HStack(spacing: 6) {
+                if hasSign {
+                    Image(systemName: news.symbol).font(.headline).foregroundStyle(news.shade)
+                        .accessibilityHidden(true)
                 }
+                // Only what fits is taken, so this shrinks the last one alone.
+                Text(news.headline).font(.headline).minimumScaleFactor(0.8)
+                more()
             }
+            .lineLimit(1)
+        }
+
+        @ViewBuilder private var held: some View {
+            if news.undo == nil, let held = news.held { Text(held) }
         }
     }
 
@@ -235,9 +219,17 @@
 
     struct FlockButton: View {
         let news: FlockNews
+        /// On the watch, where the rest of the card opens the app.
+        var isSmall = false
 
         /// From here on it takes two lines.
         private static let short = 12
+        private static let low = 27.0
+
+        /// Whether it does something right there.
+        static func isThere(_ news: FlockNews) -> Bool {
+            news.undo != nil || news.state.card?.choice != nil
+        }
 
         var body: some View {
             Group {
@@ -246,7 +238,7 @@
                         Label("Undo", systemImage: "arrow.uturn.backward")
                             .labelStyle(.titleAndIcon)
                     }
-                    .buttonStyle(AttentionButtonStyle(tone: .plain))
+                    .buttonStyle(style(.plain, isMain: false, height: 36))
                 } else if let (choice, answer) = news.state.card?.choice {
                     Button(intent: AnswerFromFlock(answer, saying: receipt(choice))) {
                         HStack(spacing: 6) {
@@ -254,24 +246,32 @@
                             title(choice)
                         }
                     }
-                    .buttonStyle(
-                        AttentionButtonStyle(
-                            tone: news.tone, isMain: true, height: isLong(choice) ? 43 : 36))
+                    .buttonStyle(style(news.tone, isMain: true, height: isLong(choice) ? 43 : 36))
                 } else if let entry = news.entry {
                     Link(destination: AppLink.inbox(entry)) { Text(opens(entry)) }
-                        .buttonStyle(AttentionButtonStyle(tone: news.tone, isMain: true))
+                        .buttonStyle(style(news.tone, isMain: true, height: 36))
                 }
             }
-            .frame(maxWidth: 158, alignment: .trailing)
-            .fixedSize(horizontal: true, vertical: false)
+            .frame(maxWidth: isSmall ? .infinity : 158, alignment: .trailing)
+            .fixedSize(horizontal: !isSmall, vertical: false)
+        }
+
+        /// On the watch it takes no touch that's meant for the words above it.
+        private func style(_ tone: Tone, isMain: Bool, height: Double) -> AttentionButtonStyle {
+            isSmall
+                ? AttentionButtonStyle(
+                    tone: tone, isMain: isMain, height: Self.low, fillsWidth: true, reach: Self.low)
+                : AttentionButtonStyle(
+                    tone: tone, isMain: isMain, ground: isMain ? news.shade : nil, height: height)
         }
 
         private func title(_ choice: AttentionChoice) -> some View {
-            let isLong = isLong(choice)
+            let isLong = isLong(choice) && !isSmall
             return Text(words(choice))
                 .font(isLong ? .subheadline.weight(.semibold) : .callout.weight(.semibold))
                 .lineLimit(isLong ? 2 : 1)
                 .multilineTextAlignment(.center)
+                .minimumScaleFactor(isSmall ? 0.8 : 1)
                 .fixedSize(horizontal: false, vertical: true)
                 // Two lines have no room to grow.
                 .dynamicTypeSize(...(isLong ? DynamicTypeSize.large : .xxLarge))
@@ -347,138 +347,6 @@
         }
     }
 
-    // MARK: - The flock
-
-    /// All lines, with those that want something in their colour. They end in signs,
-    /// and those at work in green dots.
-    ///
-    /// All of it is drawn, as the widgets quit over a `GeometryReader` when iOS asks
-    /// them for more sizes than it shows.
-    struct FlockField: View {
-        let news: FlockNews
-        let height: Double
-        var mark = 17.0
-        @Environment(\.self) private var environment
-
-        var body: some View {
-            let lines = news.state.flock
-            let loud = loud(among: lines)
-            let margin = loud.contains(where: \.asks) ? mark + 4 : 5
-            Flock(paces: lines.filter { line in !loud.contains { $0.mark == line.mark } }.map(\.pace))
-                .opacity(loud.isEmpty ? 1 : 0.6)
-                .padding(.trailing, margin)
-                .overlay {
-                    Canvas { context, size in
-                        guard size.width > margin else { return }
-                        let days = CGSize(width: size.width - margin, height: size.height)
-                        for line in lines where line.state == .working && line.pace.hasLine {
-                            let y = min(max(line.pace.end(in: days.height), 3), days.height - 3)
-                            context.fill(
-                                Path(ellipseIn: CGRect(x: days.width - 3, y: y - 3, width: 6, height: 6)),
-                                with: .color(Shade.going.resolve(in: environment)))
-                        }
-                        for line in loud.reversed() {
-                            context.draw(
-                                line, in: days, shade(line).resolve(in: environment),
-                                width: isFront(line) ? 2.8 : 1.7)
-                        }
-                        drawSigns(of: loud, days, &context)
-                    }
-                }
-                .frame(height: height)
-                .opacity(news.isOld ? 0.5 : 1)
-                .accessibilityElement()
-                .accessibilityLabel("\(lines.count) coordinators, \(news.work)")
-        }
-
-        /// As many as there's room for signs, the one on the card first. More in colour
-        /// would only be a tangle.
-        private func loud(among lines: [FlockState.Line]) -> [FlockState.Line] {
-            let loud = lines.filter {
-                $0.pace.hasLine && ($0.asks || (news.undo != nil && isFront($0)))
-            }
-            let sorted = loud.filter(isFront) + loud.filter { !isFront($0) }
-            return Array(sorted.prefix(max(1, Int(height / mark))))
-        }
-
-        private func shade(_ line: FlockState.Line) -> Shade {
-            if case .waiting(let kind) = line.state { kind.shade } else { .going }
-        }
-
-        private func isFront(_ line: FlockState.Line) -> Bool { Int(line.mark) == news.front?.mark }
-
-        /// Each at the end of its line, and none over another.
-        private func drawSigns(
-            of lines: [FlockState.Line], _ days: CGSize, _ context: inout GraphicsContext
-        ) {
-            var signs = lines.compactMap { line -> (kind: Attention.Entry.Kind, y: Double)? in
-                guard case .waiting(let kind) = line.state else { return nil }
-                return (kind, line.pace.end(in: days.height))
-            }.sorted { $0.y < $1.y }
-            for index in signs.indices {
-                let above = index == 0 ? mark / 2 : signs[index - 1].y + mark
-                signs[index].y = max(signs[index].y, above)
-            }
-            for index in signs.indices.reversed() {
-                let below =
-                    index == signs.count - 1 ? days.height - mark / 2 : signs[index + 1].y - mark
-                signs[index].y = min(signs[index].y, below)
-            }
-            for sign in signs {
-                context.draw(
-                    sign.kind.symbol, at: CGPoint(x: days.width + 4 + mark / 2, y: sign.y), mark * 0.82,
-                    sign.kind.shade.resolve(in: environment))
-            }
-        }
-    }
-
-    extension FlockState.Line {
-        /// Small things aren't about how the coordinator does.
-        fileprivate var asks: Bool {
-            guard case .waiting(let kind) = state else { return false }
-            return kind != .loose
-        }
-    }
-
-    extension GraphicsContext {
-        /// The 14 days of one. Those of one that stands still end early, and dots follow.
-        fileprivate func draw(
-            _ line: FlockState.Line, in days: CGSize, _ color: Color, width: Double, fill: Double = 0
-        ) {
-            guard line.pace.hasLine else { return }
-            let isStuck = line.state == .waiting(.stuck)
-            let known = CGSize(width: days.width * (isStuck ? 0.75 : 1), height: days.height)
-            let (curve, assumed) = line.pace.curve(in: known)
-            let style = StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-            if fill > 0, let end = curve.currentPoint {
-                var area = curve
-                area.addLine(to: CGPoint(x: end.x, y: days.height))
-                area.addLine(to: CGPoint(x: curve.boundingRect.minX, y: days.height))
-                area.closeSubpath()
-                self.fill(
-                    area,
-                    with: .linearGradient(
-                        Gradient(colors: [color.opacity(fill), color.opacity(fill * 0.1)]),
-                        startPoint: .zero, endPoint: CGPoint(x: 0, y: days.height)))
-            }
-            stroke(curve, with: .color(color), style: style)
-            stroke(assumed, with: .color(color.opacity(0.3)), style: style)
-            guard isStuck else { return }
-            let y = line.pace.end(in: days.height)
-            stroke(
-                Path { $0.addLines([.init(x: known.width + 8, y: y), .init(x: days.width - 2, y: y)]) },
-                with: .color(color),
-                style: StrokeStyle(lineWidth: width + 0.4, lineCap: .round, dash: [0.1, 7]))
-        }
-
-        fileprivate func draw(_ symbol: String, at place: CGPoint, _ size: Double, _ color: Color) {
-            draw(
-                Text(Image(systemName: symbol)).font(.system(size: size, weight: .semibold))
-                    .foregroundStyle(color),
-                at: place)
-        }
-    }
-
     // MARK: - Watch and car
 
     extension FlockNews {
@@ -494,27 +362,58 @@
         private static let margin = 32.0
 
         var body: some View {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 5) {
-                    Image(systemName: news.isOld ? "clock.arrow.circlepath" : news.symbol)
-                        .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
-                        .accessibilityHidden(true)
-                    Text(title).fontWeight(.bold).minimumScaleFactor(0.8)
-                    Spacer(minLength: 4)
-                    more.font(.subheadline).foregroundStyle(tone.softWords)
+            Group {
+                if !news.isOld, FlockButton.isThere(news) {
+                    // The smallest watch has room for the question or for who asks.
+                    ViewThatFits(in: .vertical) {
+                        answerable(namesWho: true, lines: 2)
+                        answerable(namesWho: false, lines: 2)
+                        answerable(namesWho: false, lines: 1)
+                    }
+                } else {
+                    ViewThatFits(in: .vertical) {
+                        words(namesWho: true, lines: 2, line.frame(height: 24))
+                        words(namesWho: true, lines: 2, EmptyView())
+                    }
+                    .padding(.top, 3)
                 }
-                .padding(.horizontal, 11)
-                below
-                Spacer(minLength: 0)
-                line.frame(height: 24)
             }
             .font(.callout)
-            .lineLimit(1)
             .foregroundStyle(tone.words)
-            .padding(.top, 8)
+            .padding(.top, 5)
             .dynamicTypeSize(...DynamicTypeSize.large)
             .background(tone.ground)
-            .accessibilityElement(children: .combine)
+        }
+
+        private func answerable(namesWho: Bool, lines: Int) -> some View {
+            words(
+                namesWho: namesWho || news.undo != nil, lines: lines,
+                FlockButton(news: news, isSmall: true).padding(.horizontal, 6).padding(.bottom, 6))
+        }
+
+        private func words(namesWho: Bool, lines: Int, _ foot: some View) -> some View {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(systemName: news.isOld ? "clock.arrow.circlepath" : news.symbol)
+                            .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
+                            .accessibilityHidden(true)
+                        if namesWho {
+                            Text(title).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.8)
+                            Spacer(minLength: 4)
+                            more.font(.subheadline).foregroundStyle(tone.softWords)
+                        } else {
+                            Text(below).lineLimit(lines)
+                            Spacer(minLength: 0)
+                        }
+                    }
+                    if namesWho { Text(below).lineLimit(lines) }
+                }
+                .padding(.horizontal, 11)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 2)
+                foot
+            }
         }
 
         private var tone: Tone { news.smallTone }
@@ -538,19 +437,10 @@
             }
         }
 
-        @ViewBuilder private var below: some View {
-            Group {
-                if news.undo != nil {
-                    Text(news.next)
-                } else if news.entry == nil {
-                    Text(news.work)
-                } else if news.isOld {
-                    Text(news.headline)
-                } else {
-                    Text(news.what)
-                }
-            }
-            .padding(.horizontal, 11)
+        private var below: String {
+            if news.undo != nil { return news.next }
+            if news.entry == nil { return news.work }
+            return news.isOld ? news.headline : news.what
         }
 
         @ViewBuilder private var line: some View {
@@ -563,7 +453,7 @@
                     guard days.width > 0 else { return }
                     let shade = tone == .plain ? front.shade : tone.words
                     let color = shade.resolve(in: environment)
-                    context.draw(line, in: days, color.opacity(0.8), width: 2.4, fill: 0.3)
+                    context.draw(line.pace, in: days, color.opacity(0.8), width: 2.4, fill: 0.3)
                     let end = min(max(line.pace.end(in: days.height), 9), size.height - 10)
                     let place = CGPoint(x: days.width + 13, y: end)
                     if news.undo != nil {
@@ -571,7 +461,10 @@
                             Path(ellipseIn: CGRect(x: place.x - 5, y: place.y - 5, width: 10, height: 10)),
                             with: .color(color))
                     } else {
-                        context.draw(news.symbol, at: place, 15.5, color)
+                        context.draw(
+                            Text(Image(systemName: news.symbol))
+                                .font(.system(size: 15.5, weight: .semibold)).foregroundStyle(color),
+                            at: place)
                     }
                 }
             } else if tone == .plain {
@@ -591,49 +484,34 @@
         }
     }
 
-    /// Three of the flock's lines. The one in front has the colour of what it wants.
+    /// Beside the camera, how long it takes. Where nothing is known yet, what there is.
     struct IslandSign: View {
         let news: FlockNews
-
-        private static let lines: [[Double]] = [
-            [0.8, 0.9, 0.78, 0.92, 0.88], [0.55, 0.7, 0.6, 0.8, 0.66], [0.3, 0.5, 0.25, 0.3, 0.16],
-        ]
         @Environment(\.self) private var environment
-        private var isNarrow: Bool { environment.hasNarrowIsland }
 
         var body: some View {
-            Canvas { context, size in
-                for (index, line) in Self.lines.enumerated() {
-                    let isFront = index == 2 && !isCalm
-                    let color =
-                        isFront ? news.shade.dark : isCalm ? Shade.going.dark : .white.opacity(0.55)
-                    var points = line.enumerated().map {
-                        CGPoint(
-                            x: 1.5 + Double($0.offset) / 4 * (size.width - 3), y: $0.element * size.height)
-                    }
-                    let width = isFront ? 3.2 : 1.8
-                    if isFront, news.stuckSince != nil, news.undo == nil {
-                        points.removeLast(2)
-                        let end = points[2]
-                        context.stroke(
-                            Path {
-                                $0.addLines([
-                                    .init(x: end.x + 5, y: end.y), .init(x: size.width - 1, y: end.y),
-                                ])
-                            }, with: .color(color),
-                            style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, 5]))
-                    }
-                    context.stroke(
-                        Path { $0.addLines(points) }, with: .color(color),
-                        style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+            let isNarrow = environment.hasNarrowIsland
+            Group {
+                if news.lead == nil {
+                    IslandSymbol(news: news)
+                } else {
+                    FlockCourse(news: news, isSign: true)
                 }
             }
-            .frame(width: isNarrow ? 26 : 32, height: isNarrow ? 19 : 23)
+            .frame(width: isNarrow ? 26 : 34, height: isNarrow ? 19 : 23)
             .opacity(news.isOld ? 0.5 : 1)
-            .accessibilityHidden(true)
         }
+    }
 
-        private var isCalm: Bool { news.undo == nil && news.entry == nil }
+    struct IslandSymbol: View {
+        let news: FlockNews
+
+        var body: some View {
+            Image(systemName: news.isOld ? "clock.arrow.circlepath" : news.symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+                .accessibilityHidden(true)
+        }
     }
 
     /// How many wait, or at work if none does.
@@ -674,6 +552,24 @@
         }
     }
 
+    /// Held open, how many work is beside the camera, and all else below.
+    struct IslandWork: View {
+        let news: FlockNews
+
+        var body: some View {
+            HStack(spacing: 5) {
+                Circle().frame(width: 7, height: 7)
+                Text(news.state.working, format: .number).font(.callout.bold()).monospacedDigit()
+            }
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .fixedSize()
+            .foregroundStyle(
+                news.isOld || news.state.working == 0 ? Shade.softWords.dark : Shade.going.dark)
+            .accessibilityElement()
+            .accessibilityLabel(news.work)
+        }
+    }
+
     /// Beside another app's: the count under its sign, or the sign of the only one, or
     /// of one that's stuck.
     struct IslandMinimal: View {
@@ -700,29 +596,36 @@
         }
     }
 
-    /// Held open: the card and the counts.
+    /// Held open: the words, and the counts on the same line, only larger.
     struct IslandCard: View {
         let news: FlockNews
 
         var body: some View {
-            VStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 0) {
                 if news.isOld {
-                    Label(news.heard, systemImage: "clock.arrow.circlepath")
-                        .font(.subheadline.weight(.semibold)).foregroundStyle(Shade.softWords)
+                    Text(news.heard).font(.subheadline).foregroundStyle(Shade.softWords)
                 }
-                if news.undo != nil || news.entry != nil {
-                    FlockCard(news: news)
+                if news.hasCard {
+                    FlockWords(news: news, hasSign: false)
                 } else if !news.isOld {
-                    HStack {
-                        Text(news.headline).font(.headline)
-                        Spacer()
-                        Text(news.work).font(.callout).foregroundStyle(Shade.softWords)
-                    }
-                    .padding(.horizontal, 8)
+                    Text(news.headline).font(.headline)
                 }
-                FlockCounts(news: news).padding(.horizontal, 8)
+                FlockCounts(news: news)
+                    .padding(.top, 27)
+                    .background {
+                        FlockCourse(news: news, foot: 18)
+                            .mask(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .black, location: 0.45),
+                                        .init(color: .black.opacity(0.35), location: 0.8),
+                                    ], startPoint: .top, endPoint: .bottom)
+                            )
+                            .opacity(news.isOld ? 0.5 : 1)
+                    }
             }
             .foregroundStyle(Shade.words)
+            .padding(.horizontal, 8)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .environment(\.colorScheme, .dark)
         }

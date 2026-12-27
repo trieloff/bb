@@ -22,6 +22,23 @@ final class WristDesk {
         case mate(String)
     }
 
+    /// What the person came for, by a tap on the face or on the iPhone's Live Activity.
+    enum Goal: Equatable {
+        case entry(Attention.Entry.ID)
+        /// Whatever waits.
+        case first
+        case flock
+
+        init(_ link: URL) {
+            let items = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems
+            if let id = items?.first(where: { $0.name == "entry" })?.value {
+                self = .entry(id)
+            } else {
+                self = link.host() == AppLink.projects.host() ? .flock : .first
+            }
+        }
+    }
+
     /// One of those who look after a project.
     struct Mate: Equatable, Identifiable {
         let id: String
@@ -83,6 +100,8 @@ final class WristDesk {
     @ObservationIgnored private var hold: Hold?
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var leftAt: Date?
+    /// What isn't known here yet. The iPhone may have heard of it first.
+    @ObservationIgnored private var goal: Goal?
     @ObservationIgnored private var count = 0
     /// The server that's being asked. A new one needn't wait for the last.
     @ObservationIgnored private var asked: (any WristServer)?
@@ -161,12 +180,30 @@ final class WristDesk {
         subject.flatMap { subject in mates.first { $0.id == subject.threadID } }
     }
 
-    /// Goes to a card the person touched on the face.
-    func go(to entryID: Attention.Entry.ID) {
-        guard let stop = stops.first(where: { $0.entries.contains { $0.id == entryID } }) else {
-            return
+    /// Goes there now, or once the server said what waits.
+    func open(_ goal: Goal) {
+        // Whoever comes for something doesn't begin with the talk.
+        leftAt = nil
+        self.goal = reach(goal) ? nil : goal
+    }
+
+    private func reach(_ goal: Goal) -> Bool {
+        switch goal {
+        case .entry(let id):
+            guard let stop = stops.first(where: { $0.entries.contains { $0.id == id } })
+            else { return false }
+            go(to: stop)
+        case .first:
+            guard let stop = stops.first else { return false }
+            go(to: stop)
+        case .flock: goToFlock()
         }
-        go(to: stop)
+        return true
+    }
+
+    private func goToFlock() {
+        page = .flock
+        path = []
     }
 
     func go(to stop: Attention.Stop) {
@@ -204,6 +241,7 @@ final class WristDesk {
             let problem = Self.problem(error)
             if problem == .needsPhone, self.problem != .needsPhone { onLost() }
             self.problem = problem
+            goal = nil
             return
         }
         let age = kept.read(.coordinators).map { -$0.time.timeIntervalSinceNow }
@@ -245,6 +283,11 @@ final class WristDesk {
         seen = Set(next.entries.map(\.id))
         latest = next
         show()
+        if let goal {
+            self.goal = nil
+            // It may be answered by now.
+            if !reach(goal), !reach(.first) { goToFlock() }
+        }
         let new = known.map { known in next.entries.filter { !known.contains($0.id) } } ?? []
         if let first = new.min(by: Attention.Entry.comesBefore) {
             feel(first.kind.tone == .red ? .stuck : .new)

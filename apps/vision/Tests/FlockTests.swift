@@ -390,9 +390,48 @@ struct FlockStateTests {
                     for width in [340.0, 371, 408] {
                         let height = height(LockedFlock(news: moment.news), width: width, size)
                         #expect(height <= 160, "\(moment.name), \(size), \(width) wide")
+                        // What stands on the lines may not be higher than the place it gets.
+                        let words = self.height(
+                            VStack(spacing: 0) {
+                                if moment.news.isOld { Text(moment.news.heard).font(.subheadline) }
+                                if moment.news.hasCard { FlockWords(news: moment.news) }
+                                FlockCounts(news: moment.news)
+                            }.dynamicTypeSize(...DynamicTypeSize.xxLarge), width: width - 32, size)
+                        #expect(words <= 135, "\(moment.name), \(size), \(width) wide")
                     }
                 }
             }
+        }
+
+        @Test func fitsIntoTheIslandHeldOpen() throws {
+            for moment in try moments() {
+                for size in [DynamicTypeSize.large, .accessibility3] {
+                    // Of the 160 points, the row beside the camera takes the rest.
+                    #expect(height(IslandCard(news: moment.news), width: 340, size) <= 118, "\(moment.name)")
+                }
+            }
+        }
+
+        @Test func followsTheLineOfWhoeverAsks() throws {
+            func lead(_ name: String) throws -> Pace? {
+                FlockNews(try Samples.state(name), isStale: false).lead
+            }
+            let question = try Samples.state("question")
+            #expect(try lead("question")?.id == question.asking.map { "\($0)" })
+            #expect(try lead("stuck")?.state == .waiting(.stuck))
+            // With nothing asked, or small things only, it's how all of them do.
+            let middle = question.paces.level(0.5).hours
+            #expect(try lead("calm")?.hours == middle && lead("one small thing")?.hours == middle)
+            var new = question
+            new.lines = Data(
+                question.flock.flatMap { line in
+                    Int(line.mark) == question.asking
+                        ? FlockState.Line(mark: line.mark, state: line.state, days: Array(repeating: 0, count: 14)).bytes
+                        : line.bytes
+                })
+            #expect(FlockNews(new, isStale: false).lead?.hours.contains { $0 != nil } == true)
+            new.lines = Data()
+            #expect(FlockNews(new, isStale: false).lead == nil)
         }
 
         /// iOS asks for more sizes than it shows, and the widgets quit over a wrong one.
@@ -433,8 +472,8 @@ struct FlockStateTests {
                     let ground = LockedFlock.ground
                     let view = LockedFlock(news: moment.news)
                         .frame(width: 371)
-                        .background(
-                            scheme == .dark ? ground.dark : ground.light, in: .rect(cornerRadius: 26))
+                        .background(scheme == .dark ? ground.dark : ground.light)
+                        .clipShape(.rect(cornerRadius: 26))
                         .padding(12)
                         .background(Color(hex: scheme == .dark ? 0x30284A : 0x7C6A96))
                     try draw(view, scheme, "lock \(moment.name) \(scheme)", folder)
@@ -442,8 +481,14 @@ struct FlockStateTests {
                 let large = LockedFlock(news: moment.news).frame(width: 371)
                     .background(LockedFlock.ground.light).dynamicTypeSize(.xxxLarge)
                 try draw(large, .light, "large \(moment.name)", folder)
-                let small = SmallFlock(news: moment.news).frame(width: 194, height: 80.5)
-                    .clipShape(.rect(cornerRadius: 20)).padding(10).background(.black)
+                // On the smallest watch, one in between and the largest.
+                let small = VStack(spacing: 8) {
+                    ForEach([(152, 69.5), (176, 72.5), (194, 80.5)], id: \.0) { width, height in
+                        SmallFlock(news: moment.news).frame(width: width, height: height)
+                            .clipShape(.rect(cornerRadius: 20))
+                    }
+                }
+                .padding(10).background(.black)
                 try draw(small, .dark, "small \(moment.name)", folder)
                 let island = VStack(spacing: 14) {
                     HStack {
@@ -452,8 +497,14 @@ struct FlockStateTests {
                         IslandCount(news: moment.news).frame(width: 52, height: 37)
                         IslandMinimal(news: moment.news).frame(width: 37, height: 37)
                     }
-                    IslandCard(news: moment.news).frame(width: 355)
+                    HStack {
+                        IslandSymbol(news: moment.news)
+                        Spacer()
+                        IslandWork(news: moment.news)
+                    }
+                    IslandCard(news: moment.news).frame(width: 340)
                 }
+                .frame(width: 355)
                 .padding(12)
                 .background(.black)
                 try draw(island, .dark, "island \(moment.name)", folder)

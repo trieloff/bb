@@ -1,4 +1,5 @@
 import SwiftUI
+import WidgetKit
 
 /// All of the app: the talk, below it what waits, and the coordinators.
 struct WristView: View {
@@ -37,10 +38,9 @@ struct WristView: View {
         } message: {
             Text(desk.failure ?? "")
         }
-        .onOpenURL { url in
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-            (items?.first { $0.name == "entry" }?.value).map(desk.go)
-        }
+        .onOpenURL { desk.open(.init($0)) }
+        // From a Live Activity whose link got lost.
+        .onContinueUserActivity(NSUserActivityTypeLiveActivity) { _ in desk.open(.first) }
         .task(id: phase) {
             desk.isSeen(phase == .active)
             line.isLowered(phase != .active)

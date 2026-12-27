@@ -3,7 +3,8 @@ import Foundation
 #if os(iOS) && !targetEnvironment(macCatalyst)
     import ActivityKit
 
-    /// What the Live Activity is about, for as long as it's there.
+    /// What the Live Activity is about, for as long as it's there. The watch app's
+    /// Info.plist names this type, so that a tap on the watch opens the app there.
     struct FlockAttributes: ActivityAttributes {
         typealias ContentState = FlockState
 

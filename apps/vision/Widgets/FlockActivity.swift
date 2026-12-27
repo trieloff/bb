@@ -13,8 +13,8 @@
             } dynamicIsland: { context in
                 let news = FlockNews(context.state, isStale: context.isStale)
                 return DynamicIsland {
-                    DynamicIslandExpandedRegion(.leading) { IslandSign(news: news) }
-                    DynamicIslandExpandedRegion(.trailing) { IslandCount(news: news) }
+                    DynamicIslandExpandedRegion(.leading) { IslandSymbol(news: news) }
+                    DynamicIslandExpandedRegion(.trailing) { IslandWork(news: news) }
                     DynamicIslandExpandedRegion(.bottom) { IslandCard(news: news) }
                 } compactLeading: {
                     IslandSign(news: news)

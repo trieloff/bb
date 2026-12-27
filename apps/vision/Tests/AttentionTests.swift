@@ -149,6 +149,30 @@ struct AttentionTests {
 }
 
 struct PaceTests {
+    @Test func saysHowLongItTakesMostOfThem() {
+        let paces = [[1, nil, 4], [2, 3, nil], [90, 50, nil], [nil, nil, nil]].enumerated().map {
+            Pace(id: "\($0.offset)", hours: $0.element)
+        }
+        // Who closed nothing on a day counts as on the closest one they did.
+        #expect(paces.level(0.5).hours == [2, 3, 4])
+        #expect(paces.level(0).hours == [1, 1, 3] && paces.level(1).hours == [90, 50, 50])
+        #expect([Pace]().level(0.5).hours.isEmpty)
+    }
+
+    @Test func takesTwoDaysAsOne() {
+        let pace = Pace(id: "p", hours: [1, 100, nil, nil, 4, nil, 7])
+        let hours = pace.byTwos.hours
+        #expect(hours.count == 4 && hours[1] == nil && hours[2] == 4 && hours[3] == 7)
+        #expect(abs((hours[0] ?? 0) - 10) < 0.001, "As far from the one as from the other")
+    }
+
+    @Test func goesFromEdgeToEdge() {
+        let size = CGSize(width: 60, height: 100)
+        let box = Pace(id: "p", hours: [nil, 1, 90, nil, 2, nil, nil]).course(in: size).boundingRect
+        #expect(box.minX == 0 && box.maxX == 60 && box.minY >= 0 && box.maxY <= 100)
+        #expect(Pace(id: "p", hours: [nil]).course(in: size).isEmpty)
+    }
+
     @Test func leavesAGapForADayWithoutAValue() {
         let pace = Pace(id: "p", hours: [1, 2, nil, nil, 10])
         let runs = pace.runs(in: CGSize(width: 40, height: 100))

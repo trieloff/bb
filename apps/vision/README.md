@@ -437,21 +437,26 @@ token in `OneCardPushToken.current`. Whoever sends needs a push key and the topi
 
 ### The Live Activity
 
-On the Lock Screen and in the Dynamic Island, all coordinators are one flock of lines,
-and in it is the card of the one that asks. Its button answers right there; for five
-seconds nothing is sent and Undo takes it back, then the next one comes. What takes more
-than a tap opens the app. The watch's Smart Stack and CarPlay show the card alone.
+On the Lock Screen, all coordinators' last 14 days go from edge to edge as one flock of
+lines, and that of the one that asks glows. The Dynamic Island shows the same as a band,
+in which most of them are, with that one line in it; when nothing waits, it's the line
+in the middle of all. The button answers right there; for five seconds nothing is sent
+and Undo takes it back, then the next one comes. What takes more than a tap opens the
+app. The watch's Smart Stack and CarPlay show the card alone, with the same button. A
+tap beside it opens the watch app with that card in front, which is what
+`WKSupportsLiveActivityLaunchAttributeTypes` in its Info.plist is for.
 
 The app starts it when it opens and something is going on, renews it each time it opens,
 as iOS ends one after eight hours, and ends it when it's switched off in the gear's menu
 or the server is gone. While the app is in front it passes on what it reads; after 15
 minutes without news the activity says when it last heard something.
 
-What it shows is a `FlockState`, `Sources/Shared/FlockAttributes.swift`: at most 4 KB, as
-that's all Apple passes on. It holds only facts; words, colours and choices come from
-`Sources/Attention`. `Widgets/FlockActivityViews.swift` draws it. iOS keeps these views
-as an archive and draws nothing at all if it doesn't like one part, so look at them in
-the Simulator too, not only at the pictures the tests take.
+What it shows is a `FlockState`, `Sources/Shared/FlockAttributes.swift`: at most 4 KB,
+as that's all Apple passes on. It holds only facts; words, colours and choices come from
+`Sources/Attention`. `Widgets/FlockActivityViews.swift` shows it, and
+`Widgets/FlockCourse.swift` draws the lines. iOS keeps these views as an archive and
+draws nothing at all if it doesn't like one part, so look at them in the Simulator too,
+not only at the pictures the tests take.
 
 ### While the app is closed
 

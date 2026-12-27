@@ -72,24 +72,32 @@ struct Swatch: View {
 struct AttentionButtonStyle: ButtonStyle {
     let tone: Tone
     var isMain = false
+    /// Its ground instead of the tone's, where the button isn't on a card in that tone.
+    var ground: Shade?
     /// The capsule may be low, but a finger always gets 44 points.
     var height = 36.0
     var fillsWidth = false
+    var reach = 44.0
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.subheadline.bold())
             .lineLimit(1)
-            .foregroundStyle(isMain ? tone.mainWords : tone == .plain ? .link : tone.words)
+            .foregroundStyle(words)
             .padding(.horizontal, 13)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: height)
-            .background(isMain ? tone.mainGround : tone.otherGround, in: .capsule)
+            .background(ground ?? (isMain ? tone.mainGround : tone.otherGround), in: .capsule)
             .opacity(configuration.isPressed ? 0.7 : 1)
-            .contentShape(.rect.inset(by: min(0, (height - 44) / 2)))
+            .contentShape(.rect.inset(by: min(0, (height - reach) / 2)))
             #if os(visionOS)
                 .contentShape(.hoverEffect, .capsule)
                 .hoverEffect()
             #endif
+    }
+
+    private var words: Shade {
+        if ground != nil { return .onSign }
+        return isMain ? tone.mainWords : tone == .plain ? .link : tone.words
     }
 }
 

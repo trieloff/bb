@@ -128,6 +128,62 @@ struct WristDeskTests {
         #expect(desk.mates[1].pace.state == .working)
     }
 
+    /// As a tap on the face or on the iPhone's Live Activity does.
+    private func link(_ path: String) throws -> WristDesk.Goal {
+        WristDesk.Goal(try #require(URL(string: "bbvision://\(path)")))
+    }
+
+    @Test func opensTheCardThatWasTapped() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question"), .init(id: "b", kind: "stuck")])
+        let desk = await desk(server)
+        desk.open(try link("inbox?thread=thr_a&project=p&entry=a"))
+        #expect(desk.page == .stop("a"))
+        desk.open(try link("inbox"))
+        #expect(desk.page == .stop("b"), "The first that waits")
+        desk.open(try link("projects"))
+        #expect(desk.page == .flock)
+    }
+
+    /// The iPhone may have heard of it before the watch did.
+    @Test func opensACardItHasYetToHearOf() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(server)
+        await server.set([.init(id: "a", kind: "question"), .init(id: "b", kind: "question")])
+        desk.open(try link("inbox?entry=b"))
+        #expect(desk.page == .stop("a"))
+        await desk.refresh()
+        #expect(desk.page == .stop("b"))
+        // Only once: from here on the person turns the pages.
+        desk.goToTalk()
+        await desk.refresh()
+        #expect(desk.page == .talk)
+    }
+
+    @Test func opensWhatWaitsIfTheCardIsGone() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(server)
+        desk.goToTalk()
+        desk.open(try link("inbox?entry=gone"))
+        await desk.refresh()
+        #expect(desk.page == .stop("a"))
+        await server.set([])
+        desk.open(try link("inbox?entry=gone"))
+        await desk.refresh()
+        #expect(desk.page == .flock)
+    }
+
+    @Test func forgetsWhatWasTappedIfTheServerIsAway() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(server)
+        desk.goToTalk()
+        await server.fail(URLError(.notConnectedToInternet))
+        desk.open(try link("inbox?entry=b"))
+        await desk.refresh()
+        await server.fail(nil)
+        await desk.refresh()
+        #expect(desk.page == .talk)
+    }
+
     @Test func goesOnToTheNextCardOnceAnAnswerIsOut() async throws {
         let server = FakeServer([.init(id: "a", kind: "question", minutes: 9), .init(id: "b", kind: "question")])
         let wrist = Wrist()
