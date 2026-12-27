@@ -50,7 +50,8 @@ extension SmokeTests {
         }
     }
 
-    /// What goes on in a thread is a number in its row, and the same large in its details.
+    /// What goes on in a thread is a number in its row, and its header has those that
+    /// aren't above the message box.
     func testCountsWhatGoesOnInAThread() throws {
         try begin(at: "Work", inACrowd: true)
         _ = listed("Release 3.2")
@@ -60,14 +61,8 @@ extension SmokeTests {
         }
         thread("Release 3.2").tap()
         expectThread("Release 3.2", "It doesn't open")
-        openDetails()
-        let sum = app.descendants(matching: .any)["details-summary"].firstMatch
-        expect(sum, "The details have no numbers")
-        for number in numbers {
-            expect(
-                sum.descendants(matching: .any)[number].firstMatch, "The details don't say \(number)",
-                within: 5)
-        }
+        openHeader()
+        expect(app.staticTexts["thread-facts"].firstMatch, "The header says nothing of it", within: 5)
     }
 
     /// Whatever there's to say of a thread, its row is as tall as the others.

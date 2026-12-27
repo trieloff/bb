@@ -42,14 +42,8 @@ private struct SideStack: View {
 
     var body: some View {
         NavigationStack(path: $room.stops) {
-            ScrollViewReader { scroll in
-                ScrollView {
-                    ThreadDetails(
-                        shell: shell, room: room, onLeave: onLeave,
-                        onChoose: { part in withAnimation { scroll.scrollTo(part, anchor: .top) } }
-                    )
-                    .padding(16)
-                }
+            ScrollView {
+                ThreadDetails(shell: shell, room: room, onLeave: onLeave).padding(16)
             }
             .modifier(SideBar(room: room, title: Self.title))
             .navigationDestination(for: SideRoom.Stop.self) { stop in
