@@ -64,11 +64,11 @@ extension Shade {
     #endif
 
     static let asking = Shade(
-        Color(hex: 0xB85500), dark: Color(hex: 0xFFB340), glass: Color(hex: 0xFFC970))
+        Color(hex: 0xA04800), dark: Color(hex: 0xFFB340), glass: Color(hex: 0xFFC970))
     static let alarming = Shade(
-        Color(hex: 0xC4201A), dark: Color(hex: 0xFF7B73), glass: Color(hex: 0xFFB3AE))
+        Color(hex: 0xB81A14), dark: Color(hex: 0xFF7B73), glass: Color(hex: 0xFFB3AE))
     static let going = Shade(
-        Color(hex: 0x007A5E), dark: Color(hex: 0x5AD8B4), glass: Color(hex: 0x7DEBCD))
+        Color(hex: 0x006B52), dark: Color(hex: 0x5AD8B4), glass: Color(hex: 0x7DEBCD))
 
     /// On one of the three as a ground.
     static let onSign = Shade(.white, dark: Color(hex: 0x1D1200))
@@ -79,13 +79,13 @@ extension Shade {
     /// Behind the suggestion, with white on it.
     static let suggestion = Shade(Color(hex: 0x0C6CB0), dark: Color(hex: 0x2279B8))
     /// Words one can tap.
-    static let link = Shade(Color(hex: 0x0C6CB0), dark: Color(hex: 0x79BDF0), glass: .white)
+    static let link = Shade(Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: .white)
     static let linkGround = Shade(
         Color(hex: 0x0C6CB0).opacity(0.12), dark: Color(hex: 0x5AAEEB).opacity(0.26),
         glass: Color(hex: 0x6CB8F0).opacity(0.3))
     /// Code and links among other words.
     static let inWords = Shade(
-        Color(hex: 0x0C6CB0), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7))
+        Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7))
     /// The coordinators' lines, and where they're slow.
     static let quietLine = Shade(
         Color(hex: 0x6E6E7A), dark: Color(hex: 0xA4A4B0), glass: .white.opacity(0.7))
