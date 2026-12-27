@@ -65,12 +65,24 @@ struct ThreadMessages: View {
         return actions
     }
 
+    private func item(_ link: SurfaceLink) -> SideItem {
+        if link.path.hasPrefix("/"), let file = FileLink(whole: link.path) { return .link(file) }
+        guard !link.isInWorkspace else { return .path(link.path) }
+        let place = SideFile.Place.storage(
+            environmentID: conversation.about?.environmentID, threadID: conversation.threadID)
+        return .file(SideFile(place: place, path: link.path))
+    }
+
     private func open(_ url: URL) -> OpenURLAction.Result {
         if let link = MessageLink(url) {
             switch link {
             case .thread(let id, let message): shell.open(threadID: id, message: message)
             case .project: break
             }
+            return .handled
+        }
+        if let link = SurfaceLink(url) {
+            shell.side.open(item(link), in: thread)
             return .handled
         }
         if let path = ServerAddress.pagePath(url, of: shell.profile.serverURL) {
@@ -356,8 +368,10 @@ private struct HandheldScrolling: ViewModifier {
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .scrollDismissesKeyboard(.interactively)
                 .simultaneousGesture(
-                    TapGesture().onEnded {
-                        if !keepsKeyboard() { UIApplication.stopWriting() }
+                    SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+                        // A surface has fields of its own to write in.
+                        guard !keepsKeyboard(), !UIApplication.isField(at: tap.location) else { return }
+                        UIApplication.stopWriting()
                     })
         #endif
     }

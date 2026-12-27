@@ -68,6 +68,7 @@ for target suffix key place in "${parts[@]}"; do
 done
 
 "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
+  -skipPackagePluginValidation \
   -destination "generic/platform=$platform" -derivedDataPath "$work/dd" \
   -archivePath "$work/BBVision.xcarchive" -quiet \
   CURRENT_PROJECT_VERSION="$build_number" CODE_SIGN_STYLE=Manual \

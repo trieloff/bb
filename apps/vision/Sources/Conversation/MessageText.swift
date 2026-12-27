@@ -15,6 +15,9 @@ struct MessageText: Equatable, Sendable {
         case page(AgentPage)
         /// The start of one that isn't all there.
         case unfinishedPage(String)
+        /// An interface described in A2UI.
+        case surface(MessageSurface)
+        case unfinishedSurface
         case rule
     }
 
@@ -55,6 +58,34 @@ struct MessageText: Equatable, Sendable {
         self.source = source
         blocks = MessageTextParser(keepsBreaks: false).parse(Self.showingHead(source))
             .map { $0.pictures(picture) }
+    }
+
+    /// What a surface says somewhere. It has pictures and pages by other means.
+    init(surface source: String) {
+        self.source = source
+        blocks = MessageTextParser(keepsBreaks: false, isInSurface: true).parse(source)
+    }
+
+    /// Only a table.
+    init(_ table: Table, of source: String) {
+        self.source = source
+        blocks = [.table(table)]
+    }
+
+    /// Its words, without anything around them.
+    var plain: String {
+        func words(_ blocks: [Block]) -> [String] {
+            blocks.flatMap { block -> [String] in
+                switch block {
+                case .paragraph(let text), .heading(_, let text): [String(text.characters)]
+                case .code(_, let code): [code]
+                case .quote(let blocks): words(blocks)
+                case .list(let items): items.flatMap { words($0.blocks) }
+                default: []
+                }
+            }
+        }
+        return words(blocks).joined(separator: " ")
     }
 
     /// What's between two lines of dashes at the start isn't meant as Markdown.
@@ -138,18 +169,40 @@ enum MessageLink: Equatable {
     }
 }
 
-/// The ways an agent puts a page in a message, those of bb's plugin inline-vis:
-/// a code block of that language, or a line that names a file.
+/// A surface in a message.
+enum MessageSurface: Hashable, Sendable {
+    /// Written in the message, and which of its surfaces it is.
+    case written(String, index: Int)
+    /// In a file, which opens beside the thread.
+    case file(String, title: String, isInWorkspace: Bool)
+}
+
+/// The ways an agent puts something of its own in a message, those of bb's plugins
+/// inline-vis and a2ui: a code block of that language, or a line that names a file.
 enum AgentPageMarks {
     static let page: String? = "inline-vis"
     /// Such a line is made a code block as well, for the Markdown to keep it.
     static let file: String? = "inline-vis-file"
     private static let line = "::inline-vis{"
 
-    /// Also answers whether the last page has no end.
+    static let surfaceFile: String? = "a2ui-file"
+    private static let surfaceLine = "::a2ui{"
+    /// What the language of a surface is made, with its number after it.
+    private static let surface = "a2ui-"
+
+    /// Which surface of the message the code block with this language is.
+    static func surface(_ language: String?) -> Int? {
+        guard let language, language.hasPrefix(surface) else { return nil }
+        return Int(language.dropFirst(surface.count))
+    }
+
+    /// Also answers whether the last page or surface has no end.
     static func prepare(_ source: String) -> (source: String, isUnfinished: Bool) {
-        guard source.contains("inline-vis") else { return (source, false) }
+        guard source.contains("inline-vis") || source.localizedCaseInsensitiveContains("a2ui") else {
+            return (source, false)
+        }
         var fence: (mark: Character, count: Int, isPage: Bool)?
+        var surfaces = 0
         var lines: [Substring] = []
         for line in source.split(separator: "\n", omittingEmptySubsequences: false) {
             let text = line.drop { $0 == " " || $0 == "\t" }
@@ -161,12 +214,21 @@ enum AgentPageMarks {
                 if isEnd { fence = nil }
             } else if let mark, count >= 3 {
                 let language = text.dropFirst(count).trimmingCharacters(in: .whitespaces)
-                fence = (mark, count, language == page)
-            } else if text.hasPrefix(Self.line) {
+                let isSurface = language.prefix { !$0.isWhitespace }.lowercased() == "a2ui"
+                fence = (mark, count, language == page || isSurface)
+                if isSurface {
+                    let start = line.prefix(line.count - text.count + count)
+                    lines.append("\(start)\(Self.surface)\(surfaces)")
+                    surfaces += 1
+                    continue
+                }
+            } else if let file = [Self.line: file, Self.surfaceLine: surfaceFile]
+                .first(where: { text.hasPrefix($0.key) })?.value
+            {
                 let indent = line.prefix(line.count - text.count)
                 // One without an end isn't written out yet.
                 guard text.contains("}") else { continue }
-                lines += ["", "\(indent)```inline-vis-file", line, "\(indent)```", ""]
+                lines += ["", "\(indent)```\(file)", line, "\(indent)```", ""]
                 continue
             }
             lines.append(line)
@@ -174,11 +236,25 @@ enum AgentPageMarks {
         return (lines.joined(separator: "\n"), fence?.isPage == true)
     }
 
-    static func file(_ line: String) -> AgentPage? {
+    private static func values(_ line: String) -> [String: String] {
         var values: [String: String] = [:]
         for match in line.matches(of: /(\w+)=(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/) {
             values[String(match.1)] = String(match.2 ?? match.3 ?? match.4 ?? "")
         }
+        return values
+    }
+
+    static func surfaceFile(_ line: String) -> MessageSurface? {
+        let values = values(line)
+        guard let file = values["file"]?.trimmingCharacters(in: .whitespaces), !file.isEmpty else { return nil }
+        let title = values["title"]?.trimmingCharacters(in: .whitespaces) ?? ""
+        return .file(
+            file, title: title.isEmpty ? SurfaceText.name(of: file) : title,
+            isInWorkspace: values["source"] == "workspace")
+    }
+
+    static func file(_ line: String) -> AgentPage? {
+        let values = values(line)
         guard let file = values["file"], !file.isEmpty else { return nil }
         let height = values["height"].flatMap(Double.init).flatMap { (80...2000).contains($0) ? $0 : nil }
         return .file(file, source: values["source"], height: height)
@@ -192,6 +268,8 @@ private struct MessageTextParser {
     private typealias Kind = PresentationIntent.Kind
 
     let keepsBreaks: Bool
+    /// Whether it's only words, with nothing of its own in them.
+    var isInSurface = false
 
     private struct Run {
         let text: AttributedString
@@ -200,10 +278,15 @@ private struct MessageTextParser {
     }
 
     func parse(_ source: String) -> [Block] {
+        guard !isInSurface else { return blocks(of: source) }
         let (source, isUnfinished) = AgentPageMarks.prepare(source)
         var blocks = blocks(of: source)
-        if isUnfinished, case .page(.source(let start)) = blocks.last {
-            blocks[blocks.count - 1] = .unfinishedPage(start)
+        if isUnfinished, let last = blocks.last {
+            switch last {
+            case .page(.source(let start)): blocks[blocks.count - 1] = .unfinishedPage(start)
+            case .surface: blocks[blocks.count - 1] = .unfinishedSurface
+            default: break
+            }
         }
         return blocks
     }
@@ -275,10 +358,17 @@ private struct MessageTextParser {
         joined(groups(runs, depth: depth).flatMap { group -> [Block] in
             switch kind(group, depth) {
             case .header(let level): [.heading(level, inline(group))]
+            case .codeBlock(let language) where isInSurface: [.code(language: language, code(group))]
             case .codeBlock(AgentPageMarks.page): [.page(.source(code(group)))]
+            case .codeBlock(AgentPageMarks.surfaceFile):
+                [AgentPageMarks.surfaceFile(code(group)).map(Block.surface) ?? .paragraph(.init(code(group)))]
             case .codeBlock(AgentPageMarks.file):
                 [AgentPageMarks.file(code(group)).map(Block.page) ?? .paragraph(.init(code(group)))]
-            case .codeBlock(let language): [.code(language: language, code(group))]
+            case .codeBlock(let language):
+                [
+                    AgentPageMarks.surface(language).map { .surface(.written(code(group), index: $0)) }
+                        ?? .code(language: language, code(group))
+                ]
             case .thematicBreak: [.rule]
             case .blockQuote: [.quote(blocks(group, depth: depth + 1))]
             case .orderedList: [.list(items(group, depth: depth + 1, isOrdered: true))]
@@ -363,7 +453,7 @@ private struct MessageTextParser {
             .reduce(into: []) { blocks, part in
                 if part.offset > 0 {
                     let picture = runs[runs.index(before: part.element.startIndex)].text
-                    if let url = picture.runs.first?.imageURL {
+                    if !isInSurface, let url = picture.runs.first?.imageURL {
                         blocks.append(
                             .pictures([
                                 .init(
