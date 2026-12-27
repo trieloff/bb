@@ -122,6 +122,7 @@ private struct AnswerRow: View {
                 .background { Color.clear.contentShape(.rect) }
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
             AttachmentsView(attachments: answer.attachments)
+            if let threads = answer.threads, !threads.isEmpty { MentionStrip(ids: threads) }
             // Its links are only certain once it's written.
             if !answer.isLive { LinkStrip(text: answer.text) }
         }

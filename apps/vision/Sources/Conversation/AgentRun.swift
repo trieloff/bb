@@ -34,6 +34,8 @@ struct AgentCall: Decodable, Equatable, Identifiable, Sendable {
     let endedAt: Double?
     let added, removed: Int
     let hasContent: Bool
+    /// Whether what it did will most likely show instead of its output.
+    var hasLook: Bool?
     /// Another one if its content changed.
     let version: String
 
@@ -45,11 +47,26 @@ struct AgentCall: Decodable, Equatable, Identifiable, Sendable {
 }
 
 /// What a call is about, and what the agent thought before it.
-struct CallContent: Decodable, Equatable, Sendable {
+struct CallContent: Equatable, Sendable {
+    /// Nil if there's only what it printed.
+    var look: CallLook?
     let body: CallBody?
     let thoughts: [String]
     /// What still has to be loaded for it.
     let requests: [TimelineEngine.Request]
+}
+
+extension CallContent: Decodable {
+    private enum Key: CodingKey { case look, body, thoughts, requests }
+
+    init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: Key.self)
+        // One that can't be read leaves the output to see.
+        look = try? values.decodeIfPresent(CallLook.self, forKey: .look)
+        body = try values.decodeIfPresent(CallBody.self, forKey: .body)
+        thoughts = try values.decode([String].self, forKey: .thoughts)
+        requests = try values.decode([TimelineEngine.Request].self, forKey: .requests)
+    }
 }
 
 enum CallBody: Equatable, Sendable {

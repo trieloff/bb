@@ -1,0 +1,94 @@
+import XCTest
+
+/// Calls that show what they did instead of what they printed.
+extension SmokeTests {
+    private var calls: XCUIElementQuery { conversation.buttons.matching(identifier: "call") }
+
+    private func call(_ title: String, _ value: String = "") -> XCUIElement {
+        conversation.buttons.matching(
+            NSPredicate(
+                format: "identifier == 'call' AND label BEGINSWITH %@ AND value CONTAINS %@", title, value)
+        ).firstMatch
+    }
+
+    private func value(_ element: XCUIElement) -> String { (try? element.snapshot())?.value as? String ?? "" }
+
+    /// Brings a card of a strip into view, from right to left.
+    private func bring(_ card: XCUIElement, of strip: Int = 0) {
+        let run = conversation.descendants(matching: .any).matching(identifier: "run").element(boundBy: strip)
+        for _ in 0..<8 where !(card.exists && card.frame.minX >= app.frame.minX - 1 && card.frame.maxX <= app.frame.maxX + 1) {
+            let isAhead = card.exists && card.frame.minX < app.frame.minX
+            let (from, to) = isAhead ? (0.2, 0.8) : (0.8, 0.2)
+            run.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.1)).press(
+                forDuration: 0.05, thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.1)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            run.rest()
+        }
+        card.rest()
+    }
+
+    func testShowsTheThreadsOfACall() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "looks-mentions"]))
+        let started = call("Started a thread")
+        expect(started, "The thread that was started isn't there")
+        XCTAssertTrue(
+            until { value(started).contains("Fix the flaky checkout test") && value(started).contains("Find out why") },
+            value(started))
+        // The list leaves out one that was archived, so it's read by itself.
+        let archived = call("Archived 4 threads")
+        bring(archived)
+        XCTAssertTrue(
+            until { value(archived).contains("Measure the contrast of all pages, Archived") }, value(archived))
+        let failed = call("cd /demo; bb thread tell", "Failed, Exit 1")
+        bring(failed)
+        XCTAssertTrue(failed.exists, "What failed doesn't look like it")
+        XCTAssertEqual(Set(calls.allElementsBoundByIndex.map(\.frame.height)).count, 1, "Some are higher than others")
+
+        let mention = conversation.buttons.matching(identifier: "mention")
+        XCTAssertTrue(until { mention.count == 3 }, "\(mention.count) threads are mentioned")
+        bring(started)
+        started.tap()
+        let message = "The checkout test fails about one run in five. Find out why."
+        expect(conversation.staticTexts[message].firstMatch, "It doesn't lead to the thread")
+    }
+
+    func testShowsDecisionsInSmall() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-steps", "looks-decisions"]))
+        let current = call("2 questions, 1 to do", "Open")
+        expect(current, "The card that's up isn't there")
+        XCTAssertTrue(call("1 question", "Dark, Answered").exists, "It doesn't say what the answer was")
+        XCTAssertTrue(call("1 question", "Replaced").exists, "It doesn't say what became of the one before")
+        current.rest()
+        current.press(forDuration: 1.2)
+        let whole = app.buttons["Show the call"].firstMatch
+        expect(whole, "There's no way to all of it", within: 5)
+        whole.tap()
+        let large = app.textViews["large-call"].firstMatch
+        XCTAssertTrue(until { (large.value as? String ?? "").contains("Posted.") }, "The whole call doesn't open")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(large.goes(), "It doesn't close")
+        current.tap()
+        expect(app.descendants(matching: .any)["decision-card"].firstMatch, "The card doesn't open", within: 10)
+    }
+
+    func testShowsWhatOtherCallsDid() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-github", "news", "looks-work", "news", "looks-waiting"]))
+        let snoozed = call("Snoozed", "or when demo#211 changes")
+        expect(snoozed, "Nothing says until when it sleeps")
+        XCTAssertTrue(call("Status", "The dark theme waits").exists, "The status isn't there")
+        XCTAssertTrue(call("contrast of chart labels", "A palette of twelve").exists, "What was found isn't there")
+        XCTAssertTrue(call("New automation", "Weekdays at 8:30").exists, "The automation isn't there")
+        let tests = call("Tests", "2 failed, 71 passed, 3 skipped")
+        reach(tests, in: conversation, down: false)
+        XCTAssertTrue(value(tests).contains("keeps the icon's contrast"), value(tests))
+        XCTAssertTrue(call("Tests", "128 passed").exists, "Other tests aren't there")
+        XCTAssertTrue(call("Committed and pushed", "6 files, 142 lines added").exists, "The commit isn't there")
+        let opened = call("Opened a pull request", "Add a dark theme to the settings")
+        reach(opened, in: conversation, down: false)
+        let merged = call("Merged a pull request", "Onboarding in three steps, demo#211")
+        XCTAssertTrue(until { merged.exists }, "It doesn't know the pull request by its number")
+        XCTAssertTrue(call("Closed 3").exists, "Several aren't there")
+        XCTAssertTrue(call("Checks", "1 failed, 1 running, 3 passed, e2e").exists, "The checks aren't there")
+        XCTAssertEqual(Set(calls.allElementsBoundByIndex.map(\.frame.height)).count, 1, "Some are higher than others")
+    }
+}

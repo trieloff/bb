@@ -1,4 +1,5 @@
 import { calls } from "./stand-in-calls.mjs";
+import { looks } from "./stand-in-looks.mjs";
 import { surfaceAnswers } from "./stand-in-surfaces.mjs";
 
 const page = `<main style="padding: 20px; display: grid; gap: 14px">
@@ -143,6 +144,7 @@ function rowsOf(name) {
   if (name === "mail") return letters.map(letter);
   if (name === "sent") return [sent];
   if (automated[name]) return [said(automated[name])];
+  if (looks[name]) return looks[name]();
   return calls[name] ?? [answer(answers[name])];
 }
 

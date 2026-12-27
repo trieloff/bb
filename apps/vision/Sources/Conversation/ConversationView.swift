@@ -59,6 +59,10 @@ struct ThreadMessages: View {
                 }
             }
         }
+        actions.card = {
+            shell.composer.requestFocus(false)
+            shell.isShowingCard = shell.hasOpenCard
+        }
         if let page = shell.link {
             actions.link = { URL(string: "\(page.absoluteString)#msg=\($0)") }
         }

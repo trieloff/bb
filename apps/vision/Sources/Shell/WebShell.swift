@@ -402,7 +402,7 @@ final class WebShell: NSObject {
     }
 
     func open(threadID id: String, message: Int? = nil) {
-        guard let thread = model.board.thread(id) else { return }
+        guard let thread = model.board.anyThread(id) else { return }
         open(
             ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path,
             message: message)

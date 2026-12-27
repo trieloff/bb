@@ -1,4 +1,5 @@
 import { drop } from "./stand-in-decisions.mjs";
+import { PUT_AWAY } from "./stand-in-looks.mjs";
 import { hear } from "./stand-in-pending.mjs";
 import { oldThreads, searchThreads } from "./stand-in-search.mjs";
 import { place } from "./stand-in-side.mjs";
@@ -341,6 +342,13 @@ export function aboutThread(path) {
         status: "connected",
       },
     ];
+  if (path === `/api/v1/threads/${PUT_AWAY}`)
+    return threadOf({
+      id: PUT_AWAY,
+      title: "Measure the contrast of all pages",
+      age: 300,
+      settledFor: 290,
+    });
   if (!path.startsWith("/api/v1/environments/")) return null;
   return {
     hostId: "host_studio",

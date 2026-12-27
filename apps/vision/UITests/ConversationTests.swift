@@ -39,7 +39,7 @@ extension SmokeTests {
         XCTAssertTrue(run.exists, "They aren't in one strip")
 
         // The next ones are beside it.
-        let failed = call("pnpm test")
+        let failed = call("Tests")
         for _ in 0..<4 where !(failed.exists && failed.frame.maxX < app.frame.maxX) {
             // Its lower half may be under what waits in the thread.
             run.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).press(
@@ -50,7 +50,8 @@ extension SmokeTests {
         }
         expect(failed, "They don't scroll", within: 5)
         failed.rest()
-        XCTAssertEqual(failed.value as? String, "Failed, Exit 1")
+        XCTAssertEqual(
+            failed.value as? String, "1 failed, 71 passed, src/header.test.ts > keeps the icon's contrast")
         failed.tap()
         XCTAssertTrue(until { output.contains("71 passed") }, "It doesn't open: \(output)")
         XCTAssertTrue(output.contains("$ cd /demo && pnpm test"), output)

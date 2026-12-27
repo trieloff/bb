@@ -37,6 +37,7 @@ final class ThreadBoard {
     let news = ThreadNews()
     /// What threads are known by.
     let covers = ThreadCovers()
+    let others = OtherThreads()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -114,6 +115,7 @@ final class ThreadBoard {
         }
         news.attach(session)
         covers.attach(session)
+        others.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
