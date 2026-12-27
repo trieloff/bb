@@ -9,6 +9,7 @@ struct OpenSource: Identifiable, Hashable {
         Self(name: "A2UI", file: "license-a2ui"),
         // Its code for conversations, as the web app has it.
         Self(name: "bb", file: "license-bb"),
+        Self(name: "Fira Code", file: "license-fira-code"),
         Self(name: "fzf", file: "license-fzf"),
         Self(name: "highlight.js", file: "license-highlight-js"),
         // Its own schemas, which swift-json-schema has in it.
