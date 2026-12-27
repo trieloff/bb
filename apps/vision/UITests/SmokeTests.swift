@@ -192,12 +192,14 @@ final class SmokeTests: XCTestCase {
 
     /// By a touch beside it.
     func closeHeader() {
+        let beside = app.buttons["close-header"].firstMatch
         #if os(visionOS)
-            let place = CGVector(dx: 0, dy: 0.15)
+            let middle = (threadHeader.frame.maxY + beside.frame.maxY) / 2
+            center(threadActions)
+                .withOffset(CGVector(dx: 0, dy: threadActions.frame.midY - middle)).tap()
         #else
-            let place = CGVector(dx: 0.5, dy: 0.97)
+            beside.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
         #endif
-        app.buttons["close-header"].firstMatch.coordinate(withNormalizedOffset: place).tap()
         XCTAssertTrue(threadHeader.goes(), "A touch beside the header doesn't close it")
     }
 
@@ -262,7 +264,7 @@ final class SmokeTests: XCTestCase {
 
     /// For elements in a page, which XCTest may find but call not hittable.
     /// On visionOS an offset counts from where XCTest would tap the element,
-    /// its centre for most, not from its corner.
+    /// its centre for most, not from its corner. And it counts upwards.
     private func center(_ element: XCUIElement) -> XCUICoordinate {
         #if os(visionOS)
             element.coordinate(withNormalizedOffset: .zero)
