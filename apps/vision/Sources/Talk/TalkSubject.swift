@@ -21,7 +21,7 @@ struct TalkSubject: View {
         VStack(alignment: .leading, spacing: 8) {
             if let entry = talk.call?.entry(in: attention) {
                 AttentionCard(
-                    stop: .one(entry), pace: pace(of: entry), size: size,
+                    stop: .one(entry), water: board.water(of: .one(entry)), size: size,
                     open: { open(entry.threadID) })
                 if size != .compact {
                     TalkChoices(entry: entry, board: board) { act($0, on: entry) }
@@ -31,7 +31,7 @@ struct TalkSubject: View {
                     open(id)
                 } label: {
                     TalkCalmCard(
-                        title: thread.title, detail: thread.state.label, paces: [], isLink: true)
+                        title: thread.title, detail: thread.state.label, isLink: true)
                 }
                 .buttonStyle(.plain)
             } else if let attention {
@@ -40,15 +40,10 @@ struct TalkSubject: View {
                     detail: attention.stops.isEmpty
                         ? "Nothing needs you"
                         : attention.stops.count == 1 ? "1 thing waits" : "\(attention.stops.count) things wait",
-                    paces: board.paces)
+                    water: board.water())
             }
         }
         .background { Color.clear.presentsDecisions($request) }
-    }
-
-    private func pace(of entry: Attention.Entry) -> Pace? {
-        let id = entry.coordinator?.threadID ?? entry.threadID
-        return board.paces.first { $0.id == id }
     }
 
     private func open(_ threadID: String) {
@@ -84,7 +79,7 @@ struct TalkSubject: View {
 private struct TalkCalmCard: View {
     let title: String
     let detail: String
-    let paces: [Pace]
+    var water: WaterPart?
     var isLink = false
 
     var body: some View {
@@ -99,10 +94,10 @@ private struct TalkCalmCard: View {
         }
         .foregroundStyle(Shade.words)
         .padding(16)
-        .padding(.bottom, paces.isEmpty ? 0 : 56)
+        .padding(.bottom, water == nil ? 0 : 52)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .bottom) {
-            if !paces.isEmpty { Flock(paces: paces, strength: 0.4).frame(height: 60) }
+            if let water { WaterPiece(part: water).frame(height: 56) }
         }
         .background(Shade.hollow)
         .clipShape(.rect(cornerRadius: 22, style: .continuous))

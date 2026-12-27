@@ -256,26 +256,27 @@ With the [Decisions](#plugins) plugin on the server:
   the most urgent state in it, and folds are the same on every device.
 - **Settle and snooze**: from a thread's menu or with a swipe, both with undo. Snoozing lasts longer each time a thread comes back with
   nothing new. Settling the open thread goes on to the next one.
-- **Coordinators** come first in Projects: all their lines on top, from one edge to the other: yellow where
-  things took eight hours or more to close, red from a day on, and stronger for
-  those that were slow lately. Then each with what it waits for, its
-  project's pull requests and issues in GitHub's colours, two lines of what it says
-  itself, and a line of its own: how long issues or threads took to close, over 14
-  days. It's red where that's a day or more. All rows are as tall, and one with news
-  has the dot. They come hardest first: what waits, in the
+- **Coordinators** come first in Projects. On top is all that's open, as water: every issue,
+  pull request and worker thread of the last week is a line from when it was opened to when it
+  was finished, the oldest at the bottom, so it's as high as there was work. A line is light if
+  it took hours and dark as wine if it took weeks. The last day has a third of the width, what's
+  open goes on past now, and below hang the pull requests that landed. As the list goes up, a
+  strip of it stays and fills with the water of the rows gone by: "103 of 148". Each row has
+  what the coordinator waits for, its project's pull requests and issues in GitHub's colours,
+  two lines of what it says itself, and at its foot its own water. All rows are as tall, and one
+  with news has the dot. They come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
-  are below, along with those that a coordinator of several looks after.
+  are below, along with those that a coordinator of several looks after. The water needs a
+  bb-decisions with `listWork`; with an older one the rows are the same without it.
 - **Pinned coordinators** are cards above the others, two a row, each in the
-  colour its thread has. A card's line is its last 14 days: the higher, the longer things took, amber
-  from eight hours on and lighter red from a day on, with dots for days on which nothing
-  was closed. The name rides on it. On the right are an amber sign for what it asks, a
-  red one if it stands still, a white dot for news, and a green one at the line's end
-  while it works. Hold a row to pin it, and once there are cards, drag it up to them.
-  Dragging changes their order, as does a card's menu, and it's the same in bb.
-  `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and
-  `CardGround` makes the two depths of a card from the thread's hue.
+  colour its thread has, with its water at the foot and its name riding on that. On the right are
+  an amber sign for what it asks, a red one if it stands still, a white dot for news, and a green
+  one where the water is now while it works. Hold a row to pin it, and once there are cards, drag
+  it up to them. Dragging changes their order, as does a card's menu, and it's the same in bb.
+  `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and how low the
+  water has to be for it, and `CardGround` makes a card's ground from the thread's hue.
 - **A project's first coordinator** starts from the page for a new thread: switch on
   Coordinator and send. It begins with a brief from the plugin's settings, which you
   can read and change there, and what you write is added to it. The plugin names the
@@ -297,8 +298,8 @@ With the [Decisions](#plugins) plugin on the server:
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded in the message box.
   With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile
-  and ⌘Z takes back. When nothing waits, the Inbox shows how long things take each
-  coordinator, and how many are at work. With a bb-decisions that has no queue yet,
+  and ⌘Z takes back. When nothing waits, the Inbox shows the water of all
+  coordinators, and who is at work. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
 - **What a thread waits for** is at the head of its message box, with the
@@ -474,6 +475,16 @@ token in `OneCardPushToken.current`. Whoever sends needs a push key and the topi
 `{"aps":{"content-changed":true}}`. A build from Xcode gets them from
 `api.sandbox.push.apple.com`, one from TestFlight from `api.push.apple.com`.
 
+### The water
+
+`ThreadWater` reads what was open from bb-decisions every 30 seconds, which says no more than
+that nothing changed when that's so, and keeps the last answer on the device. `Water` has the
+lines, `WaterTime` says where a time lies, and `WaterPainter` draws a picture of them, column by
+column. All pictures are made away from the main thread, once for each change:
+`WaterPictures` for the Projects page, with a strip for every row one can be at, and
+`WaterPieces` for all other places. A `WaterPiece` is one in any size, and a `WaterSurface` its
+upper edge, to clip with or to put a name on.
+
 ### The Live Activity
 
 On the Lock Screen, all coordinators' last 14 days go from edge to edge as one flock of
@@ -494,7 +505,7 @@ What it shows is a `FlockState`, `Sources/Shared/FlockAttributes.swift`: at most
 as that's all Apple passes on. It holds only facts; words, colours and choices come from
 `Sources/Attention`. `Widgets/FlockActivityViews.swift` shows it, and
 `Widgets/FlockCourse.swift` draws the lines, with the days themselves from
-`Sources/Attention/Course.swift`, as everywhere else in the app. iOS keeps these views as an archive and
+`Sources/Attention/Course.swift`. iOS keeps these views as an archive and
 draws nothing at all if it doesn't like one part, so look at them in the Simulator too,
 not only at the pictures the tests take.
 
@@ -849,8 +860,8 @@ for it with the page's box.
   in the box. Signs keep their colours on it.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
-- A coordinator's last 14 days (`CourseLine`) are the lower edge of its band, and the end
-  of its open header. `RoomForSky` keeps the first message clear of them.
+- A coordinator's water (`WaterPiece`) is the lower edge of its band, and the end of its open
+  header. `RoomForSky` keeps the first message clear of it.
 - Between an iPad's floating sidebars, the open header is a card.
 - Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
   button (`SkyBand.strip`).

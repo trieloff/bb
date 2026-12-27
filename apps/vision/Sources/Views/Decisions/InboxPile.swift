@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Attention.Stop {
-    /// Whose line belongs to it; nil for things of several.
+    /// Whose water belongs to it; nil for things of several.
     var paceID: String? {
         guard case .one(let entry) = self else { return nil }
         return entry.coordinator?.threadID ?? entry.threadID
@@ -9,16 +9,6 @@ extension Attention.Stop {
 }
 
 extension [Pace] {
-    func pace(of stop: Attention.Stop) -> Pace? {
-        guard let id = stop.paceID, var pace = first(where: { $0.id == id }) else { return nil }
-        // Its line may end in something more urgent than this.
-        if case .one(let entry) = stop {
-            pace.state = .waiting(entry.kind)
-            pace.stillFor = entry.kind == .stuck ? entry.since.span(until: .now) : nil
-        }
-        return pace
-    }
-
     /// The coordinators that want nothing.
     func others(than stops: [Attention.Stop]) -> [Pace] {
         let asking = Set(stops.compactMap(\.paceID))
@@ -27,6 +17,8 @@ extension [Pace] {
 }
 
 extension ThreadBoard {
+    func water(of stop: Attention.Stop) -> WaterPart? { stop.paceID.flatMap { water(of: [$0]) } }
+
     /// Those of the thread whose name it has. What waits may be there before the threads are,
     /// and then it's the colour that the name gives.
     func colours(of stop: Attention.Stop) -> SkyColours? {
@@ -80,7 +72,7 @@ struct PileStrip: View {
                         ForEach(focus.stops) { stop in
                             Button { focus.go(to: stop.id) } label: {
                                 AttentionChip(
-                                    stop: stop, pace: paces.pace(of: stop),
+                                    stop: stop, water: model.board.water(of: stop),
                                     disc: model.board.colours(of: stop)?.tile,
                                     isSelected: stop.id == focus.selection)
                             }
@@ -92,7 +84,9 @@ struct PileStrip: View {
                             if stop.id == lastOfFirst { Divider().frame(height: 44) }
                         }
                         if !others.isEmpty {
-                            Button { places.choose(.projects) } label: { FlockChip(paces: others) }
+                            Button { places.choose(.projects) } label: {
+                                OthersChip(paces: others, water: model.board.water(of: others.map(\.id)))
+                            }
                                 .buttonStyle(.plain)
                                 .lightsUp(in: .rect(cornerRadius: 16))
                                 .accessibilityHint("Shows the coordinators")
@@ -184,7 +178,8 @@ struct PileList: View {
             }
             ForEach(focus.stops) { stop in
                 PileRow(
-                    stop: stop, pace: paces.pace(of: stop), colours: model.board.colours(of: stop)
+                    stop: stop, water: model.board.water(of: stop),
+                    colours: model.board.colours(of: stop)
                 )
                     .holdsActions(of: stop, focus: focus, open: open)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
@@ -196,7 +191,9 @@ struct PileList: View {
             .listRowSeparator(.hidden)
             Section {
                 if !others.isEmpty {
-                    Button { places.choose(.projects) } label: { OthersRow(paces: others) }
+                    Button { places.choose(.projects) } label: {
+                        OthersRow(paces: others, water: model.board.water(of: others.map(\.id)))
+                    }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("pile-others")
                         .listRowBackground(Color.clear)
@@ -247,7 +244,7 @@ private struct UnframedRow: UIViewRepresentable {
 
 private struct PileRow: View {
     let stop: Attention.Stop
-    let pace: Pace?
+    let water: WaterPart?
     let colours: SkyColours?
 
     /// What it's about: there's more room for it than in a chip.
@@ -273,10 +270,7 @@ private struct PileRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 0)
-            if let pace, pace.hasLine {
-                PaceLine(pace: pace, width: 1.7, mark: 0, fill: 0.12, saysTime: false)
-                    .frame(width: 56, height: 26)
-            }
+            if let water { SmallWater(part: water, width: 56, height: 26) }
         }
         .foregroundStyle(Shade.words)
         .frame(minHeight: InboxSize.target)
@@ -288,6 +282,7 @@ private struct PileRow: View {
 
 private struct OthersRow: View {
     let paces: [Pace]
+    let water: WaterPart?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -297,7 +292,9 @@ private struct OthersRow: View {
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Shade.softWords)
             }
-            Flock(paces: paces, width: 1).frame(height: 64)
+            if let water {
+                WaterPiece(part: water).frame(height: 56).clipShape(.rect(cornerRadius: 8))
+            }
         }
         .foregroundStyle(Shade.words)
         .padding(.vertical, 6)

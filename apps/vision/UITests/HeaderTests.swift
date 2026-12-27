@@ -61,21 +61,21 @@ extension SmokeTests {
         expect(threadHeader, "The header went as well", within: 5)
     }
 
-    /// Its last 14 days are the edge of the band, and never lie over what's first.
-    func testShowsACoordinatorsDays() throws {
+    /// Its water is the edge of the band, and never lies over what's first.
+    func testShowsACoordinatorsWater() throws {
         try begin()
         choose("Coordinator", for: DemoThread.checkout.title)
         listed(DemoThread.checkout.title).tap()
         expect(messageBox, "The thread didn't open")
         let message = conversation.staticTexts.firstMatch
         expect(message, "There are no messages")
-        let line = app.descendants(matching: .any)
-            .matching(.init(format: "label BEGINSWITH 'Closed after '")).firstMatch
-        expect(line, "There's no line under the band", within: 5)
+        let water = app.descendants(matching: .any)
+            .matching(.init(format: "label CONTAINS ' open, '")).firstMatch
+        expect(water, "There's no water under the band", within: 5)
         messageBox.rest()
-        XCTAssertGreaterThan(message.frame.minY, line.frame.maxY - 14, "It lies over the text")
+        XCTAssertGreaterThan(message.frame.minY, water.frame.maxY - 2, "It lies over the text")
         openHeader()
-        expect(app.descendants(matching: .any)["header-line"].firstMatch, "The header has no line")
+        expect(app.descendants(matching: .any)["header-water"].firstMatch, "The header has no water")
         let snooze = app.buttons.matching(.init(format: "label BEGINSWITH 'Snooze'")).firstMatch
         XCTAssertTrue(snooze.exists, "It can't be snoozed")
     }

@@ -111,7 +111,6 @@ extension SmokeTests {
             return strip.label == "\(all) of \(all)"
         }
         XCTAssertEqual(strip.label, "\(all) of \(all)")
-        _ = listed("Harbor Coordinator")
         _ = until(within: 20) {
             threads.firstMatch.swipeDown(velocity: .fast)
             return !strip.exists
@@ -198,7 +197,9 @@ extension SmokeTests {
         choose("Pin", for: "Cedar Coordinator")
         XCTAssertTrue(until { cards == ["Cedar", "Harbor"] }, "\(cards)")
 
+        card("Harbor").rest()
         card("Harbor").press(forDuration: 0.8)
+        expect(menuItem("Unpin"), "The card has no menu", within: 5)
         chooseMenuItem("Unpin")
         XCTAssertTrue(card("Harbor").goes(), "It stays a card")
         _ = listed("Harbor Coordinator")

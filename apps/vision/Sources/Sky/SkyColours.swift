@@ -26,10 +26,6 @@ struct SkyColours: Equatable, Sendable {
     var skyBelow: Shade { shade((0.818, 0.060), (0.41, 0.07)) }
     /// Right below the band: the ground with most of that colour over it.
     var glow: Shade { shade((0.921, 0.027), (0.278, 0.037), glass: .clear) }
-    /// A coordinator's line, which is in the thread's colour while nothing is slow.
-    func line(on ground: Shade) -> Course.Tint {
-        Course.Tint(quiet: ink, slow: .slowLine, slowest: .slowestLine, work: .going, ring: ground)
-    }
     /// What stands for the thread among others: a tile or a disc, and letters on it.
     var tile: Shade { shade((0.905, 0.045), (0.34, 0.05), glass: glass(0.5, 0.085, 0.6)) }
     var onTile: Shade { shade((0.40, 0.085), (0.90, 0.05)) }

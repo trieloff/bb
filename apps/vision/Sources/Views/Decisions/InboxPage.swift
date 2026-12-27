@@ -21,7 +21,7 @@ struct InboxPage: View {
         Group {
             if let stop = focus.shown {
                 StopView(
-                    focus: focus, stop: stop, paces: paces, part: part,
+                    focus: focus, stop: stop, part: part,
                     pile: hasPile && !focus.stops.isEmpty
                         ? PileStrip(focus: focus, paces: paces, place: place, open: open) : nil,
                     open: open)
@@ -62,7 +62,6 @@ private struct StopView: View {
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
     let stop: Attention.Stop
-    let paces: [Pace]
     let part: InboxPage.Part
     let pile: PileStrip?
     let open: (Attention.Entry) -> Void
@@ -112,7 +111,7 @@ private struct StopView: View {
         case .loose(let entries):
             LooseEnds(focus: focus, entries: entries, part: part, isDone: isDone, pile: pile) {
                 Swiped(focus: focus) {
-                    CardView(focus: focus, stop: stop, paces: paces, open: open)
+                    CardView(focus: focus, stop: stop, open: open)
                 }
             }
         }
@@ -120,7 +119,7 @@ private struct StopView: View {
 
     @ViewBuilder
     private func card(_ entry: Attention.Entry) -> some View {
-        CardView(focus: focus, stop: stop, paces: paces, open: open)
+        CardView(focus: focus, stop: stop, open: open)
         if entry.kind == .approval, let command = entry.detail {
             WholeCommand(command: command) { focus.sheet = .command(entry) }
         }
@@ -191,12 +190,11 @@ struct CardView: View {
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
     let stop: Attention.Stop
-    let paces: [Pace]
     let open: (Attention.Entry) -> Void
 
     var body: some View {
         AttentionCard(
-            stop: stop, place: place, pace: paces.pace(of: stop),
+            stop: stop, place: place, water: model.board.water(of: stop),
             size: places.isStacked ? .regular : .large,
             disc: model.board.colours(of: stop)?.tile, open: opening
         )
@@ -424,9 +422,7 @@ struct CalmView: View {
                         }
                     }
                     .padding(16)
-                    if paces.contains(where: \.hasLine) {
-                        Flock(paces: paces, strength: 0.4, width: 1.3).frame(height: 150)
-                    }
+                    if let water = model.board.water() { WaterPiece(part: water).frame(height: 120) }
                 }
                 .foregroundStyle(Shade.words)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -468,7 +464,8 @@ private struct AtWork: View {
                     if let thread = thread(pace.id) {
                         row(
                             (model.board.title(of: thread) ?? "Coordinator").withoutCoordinator,
-                            model.board.decisions?.coordinators[pace.id]?.headline, pace
+                            model.board.decisions?.coordinators[pace.id]?.headline,
+                            model.board.water(of: [pace.id])
                         ) { places.open(thread) }
                     }
                 }
@@ -483,7 +480,7 @@ private struct AtWork: View {
     }
 
     private func row(
-        _ name: String, _ headline: String?, _ pace: Pace?, action: @escaping () -> Void
+        _ name: String, _ headline: String?, _ water: WaterPart?, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
@@ -495,9 +492,8 @@ private struct AtWork: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let pace, pace.hasLine {
-                    PaceLine(pace: pace, width: 1.7, mark: 0, fill: 0.12, saysTime: false)
-                        .frame(width: 88, height: 30)
+                if let water {
+                    SmallWater(part: water, width: 88, height: 30)
                 } else {
                     Image(systemName: "chevron.right").font(.caption.bold())
                         .foregroundStyle(Shade.softWords)

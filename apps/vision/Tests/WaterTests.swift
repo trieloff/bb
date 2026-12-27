@@ -40,6 +40,19 @@ struct WaterTests {
         #expect(water.of("b").isEmpty)
         #expect(water.of("nobody").isEmpty)
         #expect(water.owners(among: ["b", "a"]) == [1, 2, 2, 1, 1, 2])
+        #expect(water.largest == 2)
+        #expect(water.isThere(for: "a") && !water.isThere(for: "b") && !water.isThere(for: "nobody"))
+    }
+
+    /// So one is as high beside a name as in the list.
+    @Test func measuresTheLargestAsTheWeekDoes() {
+        let now = 9 * day
+        let lines = many(3500, until: now)
+        let water = Water(
+            start: .distantPast, lines: lines,
+            groups: Dictionary(uniqueKeysWithValues: (0..<45).map { ("\($0)", [$0]) }))
+        let time = WaterTime(now: now, end: 100)
+        #expect(water.largest == (0..<45).map { time.peak(of: water.of("\($0)")) }.max())
     }
 
     @Test func keepsWhatItRead() throws {

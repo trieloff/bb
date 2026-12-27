@@ -22,12 +22,29 @@ struct Water: Equatable, Sendable {
     let lines: [Line]
     /// The parts of the work each coordinator looks after, by its thread.
     let groups: [String: Set<Int>]
+    /// The most one coordinator had open at once.
+    let largest: Int
 
     init(start: Date, lines: [Line], groups: [String: Set<Int>] = [:]) {
         self.start = start
         self.lines = lines.sorted { ($0.opened, $0.closed) < ($1.opened, $1.closed) }
-        self.groups = groups
+        let used = Dictionary(grouping: lines, by: \.group)
+        self.groups = groups.mapValues { $0.filter { used[$0] != nil } }
+        largest = groups.values.map { Self.peak(of: $0.flatMap { used[$0] ?? [] }) }.max() ?? 0
     }
+
+    /// The most that was open at once.
+    private static func peak(of lines: [Line]) -> Int {
+        let steps = lines.flatMap { [($0.opened, 1), ($0.closed, -1)] }.sorted { $0 < $1 }
+        var open = 0
+        return steps.reduce(0) { most, step in
+            open += step.1
+            return max(most, open)
+        }
+    }
+
+    /// Whether a coordinator has any of it.
+    func isThere(for coordinator: String) -> Bool { groups[coordinator]?.isEmpty == false }
 
     /// In minutes since `start`.
     func minutes(at date: Date) -> Double { date.timeIntervalSince(start) / 60 }

@@ -94,7 +94,7 @@ struct ThreadHeader: View {
                 .padding(.trailing, Self.margin + trailing)
                 .padding(.top, 16)
                 .padding(.bottom, 12)
-            if let pace { line(pace, height: 50).padding(.bottom, 8) } else { grip }
+            if let water { foot(water, height: 50) } else { grip }
         }
         return ViewThatFits(in: .vertical) {
             whole.simultaneousGesture(closing)
@@ -127,7 +127,7 @@ struct ThreadHeader: View {
             ScrollView {
                 VStack(spacing: 16) {
                     words(summary)
-                    if let pace { line(pace, height: 42) }
+                    if let water { foot(water, height: 42).clipShape(.rect(cornerRadius: 8)) }
                 }
                 .padding(.leading, Self.margin)
                 .padding(.trailing, Self.margin + trailing)
@@ -141,16 +141,11 @@ struct ThreadHeader: View {
 
     private var pace: Pace? { board.pace(of: thread.threadID) }
 
-    /// How a coordinator's last 14 days went.
-    private func line(_ pace: Pace, height: Double) -> some View {
-        CourseLine(pace: pace, tint: colours.line(on: colours.tint), spare: 8)
-            .frame(height: height)
-            .background {
-                CourseShape(pace: pace, side: .below)
-                    .fill(colours.ink.opacity(0.12))
-                    .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
-            }
-            .accessibilityIdentifier("header-line")
+    private var water: WaterPart? { board.water(of: [thread.threadID]) }
+
+    /// What a coordinator had open in the last week.
+    private func foot(_ water: WaterPart, height: Double) -> some View {
+        WaterPiece(part: water).frame(height: height).accessibilityIdentifier("header-water")
     }
 
     private var grip: some View {

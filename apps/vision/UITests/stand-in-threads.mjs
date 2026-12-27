@@ -387,7 +387,15 @@ const lifecycle = () => ({
 export const shelfAnswers = {
   listWork: (input) =>
     answerWork(
-      [...coordinators, ...flock].filter(({ id }) => coordinating.get(id)),
+      [...coordinating]
+        .filter(([, isOne]) => isOne)
+        .map(
+          ([threadId]) =>
+            [...coordinators, ...flock].find(({ id }) => id === threadId) ?? {
+              id: threadId,
+              metrics: [2, 1, 0, 9],
+            },
+        ),
       260,
     )(input),
   listCoordinators: () => ({

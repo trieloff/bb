@@ -8,8 +8,9 @@ import Observation
 final class ThreadWater {
     /// Nil for a server without it, and before it has read GitHub for the first time.
     private(set) var water: Water?
-    /// Another for each water.
+    /// Another for each water, also from server to server.
     @ObservationIgnored private(set) var count = 0
+    private static var counted = 0
     /// When that was.
     @ObservationIgnored private(set) var readAt = Date.distantPast
 
@@ -48,9 +49,18 @@ final class ThreadWater {
 
     private func show(_ water: Water?) {
         guard water != self.water else { return }
-        count += 1
+        Self.counted += 1
+        count = Self.counted
         readAt = .now
         self.water = water
+    }
+
+    /// As of when to show it at that time, in steps: what's open goes on past now, so nobody
+    /// sees a few minutes.
+    func date(at time: Date) -> Date {
+        let step = 15.0 * 60
+        let start = (time.timeIntervalSinceReferenceDate / step).rounded(.down) * step
+        return max(Date(timeIntervalSinceReferenceDate: start), readAt)
     }
 
     // MARK: - Reading

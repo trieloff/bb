@@ -104,6 +104,8 @@ struct WaterImage: View {
 struct WaterFill: View {
     let strip: WaterPictures.Strip?
     let count: Int
+    /// Whether the next row comes before this one could fill in.
+    var isQuick = false
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
@@ -111,7 +113,7 @@ struct WaterFill: View {
             WaterImage(image: strip?.empty)
             WaterImage(image: strip?.full)
                 .clipShape(Level(levels: strip?.levels ?? [], count: Double(count)))
-                .animation(reducesMotion ? nil : .smooth(duration: 0.25), value: count)
+                .animation(reducesMotion || isQuick ? nil : .smooth(duration: 0.25), value: count)
         }
     }
 
@@ -168,6 +170,7 @@ struct WaterStrip: View {
     let pictures: WaterPictures
     let measures: WaterMeasures
     let count: Int
+    let isQuick: Bool
 
     var body: some View {
         let strip = pictures.strip
@@ -175,7 +178,7 @@ struct WaterStrip: View {
         let all = strip?.open.last ?? 0
         let isBelow = hasNoRoomAbove
         VStack(alignment: .leading, spacing: WaterMeasures.gap) {
-            WaterFill(strip: strip, count: count)
+            WaterFill(strip: strip, count: count, isQuick: isQuick)
                 .frame(height: measures.strip)
                 .overlay(alignment: .topTrailing) { if !isBelow { tally(open, all) } }
             WaterDays(

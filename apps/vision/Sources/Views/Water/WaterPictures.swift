@@ -97,7 +97,7 @@ final class WaterPictures {
             landed: bars.landed(of: water.lines), open: water.open(at: subject.date),
             days: WaterDay.days(in: time, from: water.start, room: subject.names * 1.6))
         let own = water.groups.keys.map { ($0, water.of($0)) }
-        let most = own.map { time.peak(of: $0.1) }.max() ?? 0
+        let most = water.largest
         var row = painter
         row.size = CGSize(width: subject.width - 2 * margin, height: subject.row)
         row.inset = margin

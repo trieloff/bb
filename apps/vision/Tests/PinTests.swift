@@ -4,16 +4,41 @@ import UIKit
 
 @testable import BBVision
 
-private let days: [[Double?]] = [
-    [2, 3, 1, 8, 40, 90, 20, 4, 2, 1, 0.5, 0.7, 0.4, 0.3],
-    [nil, nil, 9, nil, nil, nil, 30, 28, 40, nil, nil, 2, nil, nil],
-    [90, 80, 95, 60, 70, 99, 90, 85, 60, 70, 80, 90, 95, 99],
-    [0.1, 90, 0.1, 90, 0.1, 90, 0.1, 90, 0.1, 90, 0.1, 90, 0.1, 90],
-    [0.2, 0.3, 0.5, 0.8, 1.2, 2, 3, 5, 8, 13, 20, 30, 50, 80],
-    [80, 50, 30, 20, 13, 8, 5, 3, 2, 1.2, 0.8, 0.5, 0.3, 0.2],
-    [6, 5, 7, 6, 5, 6, 7, 5, 6, 5, 7, 6, 5, 6],
-    Array(repeating: 0.1, count: 14), Array(repeating: nil, count: 14), [],
+/// How many are open at a time: from now back to a week ago, each for an even share of it.
+private let weeks: [[Int]] = [
+    [2, 3, 1, 8, 40, 9, 20, 4, 2, 1, 5, 7, 4, 3], [0, 0, 9, 0, 0, 0, 30, 28, 40, 0, 0, 2, 0, 0],
+    [40, 38, 40, 36, 37, 40, 39, 38, 36, 37, 38, 39, 40, 40],
+    [1, 40, 1, 40, 1, 40, 1, 40, 1, 40, 1, 40, 1, 40], [1, 1, 1, 1, 2, 2, 3, 5, 8, 13, 20, 30, 35, 40],
+    [40, 35, 30, 20, 13, 8, 5, 3, 2, 2, 1, 1, 1, 1], [6, 5, 7, 6, 5, 6, 7, 5, 6, 5, 7, 6, 5, 6],
+    Array(repeating: 1, count: 14), [],
 ]
+
+/// The water of each of those weeks, beside one other with as much as there can be.
+private let waters: [WaterPart?] = {
+    let step = 7.0 * 24 * 60 / 14
+    var lines = [Water.Line](
+        repeating: Water.Line(opened: 0, closed: .infinity, group: weeks.count), count: 40)
+    for (group, week) in weeks.enumerated() {
+        for (place, count) in week.enumerated() {
+            let to = 8 * 24 * 60 - Double(place) * step
+            // A few of them for longer, as it is.
+            lines += (0..<count).map {
+                Water.Line(
+                    opened: to - step * (place < 13 ? 1 : 2),
+                    closed: place == 0 ? .infinity : to + Double($0 % 3), group: group)
+            }
+        }
+    }
+    let ids = Dictionary(uniqueKeysWithValues: (0...weeks.count).map { ("\($0)", Set([$0])) })
+    let water = Water(start: .init(timeIntervalSince1970: 0), lines: lines, groups: ids)
+    return weeks.indices.map { group in
+        weeks[group].isEmpty
+            ? nil
+            : WaterPart(
+                water: water, count: 1, date: .init(timeIntervalSince1970: 8 * 24 * 3600),
+                coordinators: ["\(group)"])
+    }
+}()
 private let names = [
     "Harbor", "Q", "Web shop", "Payment tests", "Old-build-machines", "go-* modules",
     "Kilimandscharoexpeditionsplanung", "The large search index, second pass, and all that follows",
@@ -23,7 +48,6 @@ private let sizes = [
     CGSize(width: 180, height: 104), CGSize(width: 177, height: 100), CGSize(width: 142, height: 88),
     CGSize(width: 127, height: 84), CGSize(width: 370, height: 104), CGSize(width: 370, height: 229),
 ]
-private let states = [Pace.State.resting, .working, .waiting(.stuck)]
 
 extension Path {
     /// Where its parts begin and end. Letters are round between them, but not by much.
@@ -42,83 +66,95 @@ extension Path {
 
 struct RidingNameTests {
     private func eachName(
-        isLevel: Bool = false, _ check: (RidingName, Course, String) throws -> Void
+        isLevel: Bool = false, _ check: (RidingName, String) throws -> Void
     ) rethrows {
         for size in sizes {
-            for hours in days {
-                for state in states {
-                    let pace = Pace(id: "p", hours: hours, state: state)
-                    for name in names {
-                        let riding = RidingName.on(pace, name: name, in: size, isLevel: isLevel)
-                        let course = Course(pace, in: size, endsAtWork: true)
-                        try check(riding, course, "\(name) on \(hours) in \(size)")
-                    }
+            for (week, water) in waters.enumerated() {
+                for name in names {
+                    let riding = RidingName(name, on: water, in: size, isLevel: isLevel)
+                    try check(riding, "\(name) on \(weeks[week]) in \(size)")
                 }
             }
         }
     }
 
     @Test func staysOnTheCardAndOffTheSign() {
-        eachName { name, course, what in
-            let card = CGRect(origin: .zero, size: course.size)
+        eachName { name, what in
+            let size = name.surface.size
+            let card = CGRect(origin: .zero, size: size)
             #expect(name.corners.allSatisfy(card.contains), "\(what)")
             let ink = name.letters.boundingRect
             guard !ink.isEmpty, !ink.isNull else { return }
             #expect(card.insetBy(dx: 3, dy: 2).contains(ink), "\(what): \(ink)")
-            #expect(ink.maxX <= course.size.width - course.size.height * 0.37, "\(what): \(ink)")
+            #expect(ink.maxX <= size.width - size.height * 0.37, "\(what): \(ink)")
         }
     }
 
-    @Test func cutsTheLineOnlyWhereThereIsNoRoom() {
-        var places: Set<RidingName.Place> = []
-        eachName { name, course, what in
-            places.insert(name.place)
-            guard name.place != .across, !course.isEmpty, !course.standsStill, !name.letters.isEmpty
-            else { return }
-            // All of it on one side, with some room between.
-            let half = course.size.height * 0.0125
-            let closest = name.letters.points.map {
-                (name.place == .above ? 1 : -1) * (course.height(at: $0.x) - $0.y)
-            }.min() ?? 0
-            #expect(closest > half, "\(what): \(closest)")
+    /// White letters can't be read on light water.
+    @Test func neverStandsInTheWater() {
+        for isLevel in [false, true] {
+            eachName(isLevel: isLevel) { name, what in
+                guard !name.letters.isEmpty else { return }
+                let closest =
+                    name.letters.points.map { name.surface.height(at: $0.x) - $0.y }.min() ?? 0
+                #expect(closest > name.surface.size.height * 0.0125, "\(what): \(closest)")
+            }
         }
-        #expect(places == [.above, .below, .across])
+    }
+
+    /// Nor does the water come up to the sign.
+    @Test func leavesTheUpperHalfFree() {
+        eachName { name, what in
+            let size = name.surface.size
+            let top = stride(from: 0, through: size.width, by: 1).map(name.surface.height).min() ?? 0
+            #expect(top >= size.height * 0.5 - 0.01, "\(what)")
+            #expect((0.2...1).contains(name.lowered), "\(what): \(name.lowered)")
+        }
     }
 
     @Test func tiltsNoFurtherThanItMay() {
-        eachName { name, _, what in #expect(abs(name.angle.degrees) < 9.2, "\(what)") }
-        eachName(isLevel: true) { name, _, what in #expect(name.angle == .zero, "\(what)") }
+        eachName { name, what in #expect(abs(name.angle.degrees) < 9.2, "\(what)") }
+        eachName(isLevel: true) { name, what in #expect(name.angle == .zero, "\(what)") }
     }
 
     @Test func breaksALongNameInTwo() {
         let size = CGSize(width: 180, height: 104)
-        let pace = Pace(id: "p", hours: days[6])
-        func lines(_ name: String) -> Int { RidingName.on(pace, name: name, in: size).lines }
+        let water = waters[6]
+        func lines(_ name: String) -> Int { RidingName.on(water, name: name, in: size).lines }
         #expect(lines("Harbor") == 1)
         #expect(lines("Payment machines") == 2)
         #expect(lines("Old-build-machines") == 2)
         #expect(lines("Kilimandscharoexpeditionsplanung") == 1, "There's no place to break it")
-        let small = RidingName.on(pace, name: "Payment tests", in: size)
+        let small = RidingName.on(water, name: "Payment tests", in: size)
         #expect(small.lines == 1 && small.fontSize < RidingName.fontSize(104))
-        #expect(RidingName.on(pace, name: "🚢 Harbor", in: size).emoji.map(\.text) == ["🚢"])
+        #expect(RidingName.on(water, name: "🚢 Harbor", in: size).emoji.map(\.text) == ["🚢"])
+    }
+}
+
+struct WaterSurfaceTests {
+    @Test func isAsHighAsThePicture() throws {
+        let water = try #require(waters[0])
+        let size = CGSize(width: 180, height: 52)
+        let surface = WaterSurface(of: water, in: CGSize(width: 180, height: 104), most: 52, tail: 13)
+        let cut = WaterCut(part: water, size: size, tail: 13)
+        let image = try #require(cut.painter(for: water.lines).picture(of: water.lines))
+        let data = try #require(image.dataProvider?.data) as Data
+        for x in stride(from: 10, to: 170, by: 10) {
+            let filled = (0..<image.height).reduce(0.0) {
+                $0 + Double(data[$1 * image.bytesPerRow + x * 4 + 3]) / 255
+            }
+            // Where it's steep, a point to the side is much higher.
+            let near = [-1.0, 0.5, 2].map { 104 - surface.height(at: Double(x) + $0) }
+            let range = (near.min() ?? 0) - 1...(near.max() ?? 0) + 1
+            #expect(range.contains(filled), "At \(x): \(filled) isn't in \(range)")
+        }
     }
 
-    /// Work starts and stops many times a day.
-    @Test func staysWhereItIsWhateverTheCoordinatorIsAt() {
-        let states = [
-            Pace.State.resting, .working, .waiting(.stuck), .waiting(.question), .waiting(.failed),
-        ]
-        for size in sizes {
-            for hours in days {
-                for name in names {
-                    // Each worked out by itself, not kept from the one before.
-                    let all = states.map { state in
-                        RidingName(name, on: Pace(id: "p", hours: hours, state: state), in: size)
-                    }
-                    #expect(all.allSatisfy { $0 == all[0] }, "\(name) on \(hours) in \(size)")
-                }
-            }
-        }
+    @Test func isAtTheFootWithoutWater() {
+        let size = CGSize(width: 100, height: 40)
+        let surface = WaterSurface(of: nil, in: size, most: 20)
+        #expect(surface.height(at: 50) == 40)
+        #expect(surface.above.boundingRect == CGRect(origin: .zero, size: size))
     }
 }
 
@@ -150,9 +186,6 @@ struct CardGroundTests {
                         let color = shade.color(in: scheme)
                         let what: Comment = "\(hue) \(scheme) \(isDarker)"
                         #expect(contrast(.white, color) >= (isDarker ? 7 : 4.8), what)
-                        let tint = Course.Tint.onColor
-                        #expect(contrast(tint.slow.color(in: scheme), color) >= 3.4, what)
-                        #expect(contrast(tint.slowest.color(in: scheme), color) >= 3, what)
                     }
                     #expect(
                         luminance(ground.above.color(in: scheme))
@@ -270,7 +303,7 @@ struct PinSignTests {
     @MainActor
     struct PinPictureTests {
         /// Draws cards of every kind, for a person to look at in the folder `BB_PICTURES`.
-        @Test func drawsTheCards() throws {
+        @Test func drawsTheCards() async throws {
             let signs: [PinFace.Sign?] = [
                 nil, .asking(.question, count: 1), .asking(.question, count: 3), .alarming, .news,
                 .asking(.secret, count: 1), .asking(.question, count: 12), nil,
@@ -279,6 +312,15 @@ struct PinSignTests {
                 ("light", ColorScheme.light, false), ("dark", .dark, false),
                 ("contrast light", .light, true), ("contrast dark", .dark, true),
             ]
+            // A picture doesn't wait for the water.
+            for water in waters.compactMap(\.self) {
+                for size in [(180, 104), (177, 100), (142, 88), (127, 84)] {
+                    _ = await WaterPieces.shared.make(
+                        WaterCut(
+                            part: water, size: CGSize(width: size.0, height: size.1 / 2), scale: 2,
+                            tint: .bright, tail: WorkDot.margin))
+                }
+            }
             for (title, scheme, isPlain) in sheets {
                 let view = VStack(spacing: 10) {
                     ForEach(names.dropLast().indices, id: \.self) { row in
@@ -286,15 +328,11 @@ struct PinSignTests {
                             ForEach(0..<5) { column in
                                 let index = row * 5 + column
                                 let sign = signs[index % signs.count]
-                                let state =
-                                    sign == .alarming
-                                    ? Pace.State.waiting(.stuck) : index % 3 == 1 ? .working : .resting
                                 PinCard(
                                     face: PinFace(
                                         name: names[(row + column) % (names.count - 1)],
                                         hue: index * 47 % 360,
-                                        pace: Pace(
-                                            id: "p", hours: days[(row + column * 2) % 9], state: state),
+                                        water: waters[(row + column * 2) % 9],
                                         sign: sign, isWorking: index % 3 == 1),
                                     isSelected: index == 6
                                 )

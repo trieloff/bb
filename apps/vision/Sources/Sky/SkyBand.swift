@@ -9,9 +9,10 @@ struct SkyBand: View {
     /// How much of the window's top the bars take.
     let top: Double
     let width: Double
-    /// A coordinator's days are the band's lower edge.
-    var pace: Pace?
-    /// What's free of sidebars, where the line goes.
+    /// A coordinator's water is the band's lower edge.
+    var water: WaterPart?
+    var isWorking = false
+    /// What's free of sidebars, where the water goes.
     var sides = 0.0
     @State private var drawn: Drawn?
 
@@ -28,20 +29,19 @@ struct SkyBand: View {
     #endif
     private static let fade = 16.0
 
-    /// How far a line may go down from there.
+    /// How far the water may go down from there.
     static let rise = 36.0
     /// It begins a little above the end of the bar.
     private static let overlap = 6.0
 
     private var edge: Double { top + Self.below }
-    private var line: Pace? { pace.flatMap { $0.isKnown ? $0 : nil } }
     private var size: CGSize {
-        CGSize(width: width, height: line == nil ? edge : edge - Self.overlap + Self.rise)
+        CGSize(width: width, height: water == nil ? edge : edge - Self.overlap + Self.rise)
     }
 
     var body: some View {
         Group {
-            if let line { lined(line) } else { straight }
+            if let water { above(water) } else { straight }
         }
         // Below the bar, a touch is for the messages.
         .contentShape(Path(CGRect(x: 0, y: 0, width: width, height: edge)))
@@ -63,12 +63,16 @@ struct SkyBand: View {
             .accessibilityHidden(true)
     }
 
-    private func lined(_ pace: Pace) -> some View {
-        let whole = size.height + 2 * Self.fade
+    /// The picture down to the water, and below that the messages.
+    private func above(_ water: WaterPart) -> some View {
+        let wide = max(1, width - 2 * sides)
+        let surface = WaterSurface(
+            of: water, in: CGSize(width: wide, height: Self.rise), most: Self.rise)
+        let whole = size.height + Self.fade
         return ZStack(alignment: .top) {
             LinearGradient(
                 stops: [
-                    .init(color: ground, location: edge / whole),
+                    .init(color: ground, location: size.height / whole),
                     .init(color: ground.opacity(0), location: 1),
                 ], startPoint: .top, endPoint: .bottom
             )
@@ -76,12 +80,19 @@ struct SkyBand: View {
             .allowsHitTesting(false)
             art
                 .frame(width: size.width, height: size.height)
-                .clipShape(Above(pace: pace, sides: sides, rise: Self.rise))
+                .clipShape(Above(surface: surface, sides: sides))
                 .accessibilityHidden(true)
-            CourseLine(pace: pace, tint: colours.line(on: groundShade), width: 2.8, spare: 13)
+            WaterPiece(part: water, sides: sides)
                 .frame(height: Self.rise)
-                .padding(.horizontal, sides)
-                .offset(y: edge - Self.overlap)
+                .overlay {
+                    if isWorking {
+                        let x = wide - WaterPiece.tail
+                        WorkDot(ring: groundShade, shade: .going)
+                            .position(
+                                x: sides + x, y: min(surface.height(at: x), Self.rise - WorkDot.margin))
+                    }
+                }
+                .offset(y: size.height - Self.rise)
                 .allowsHitTesting(false)
         }
         .frame(width: size.width, height: size.height, alignment: .top)
@@ -91,21 +102,17 @@ struct SkyBand: View {
     private var groundShade: Shade { colours.glow }
     private var ground: Color { groundShade.resolve(in: environment) }
 
-    /// Everything over a coordinator's line, which goes on level at the sides.
+    /// Everything over a coordinator's water, which goes on level at the sides.
     private struct Above: Shape {
-        let pace: Pace
+        let surface: WaterSurface
         let sides: Double
-        let rise: Double
 
         func path(in rect: CGRect) -> Path {
-            let place = CGRect(
-                x: rect.minX + sides, y: rect.maxY - rise, width: max(1, rect.width - 2 * sides),
-                height: rise)
-            let course = Course(pace, in: place.size, endsAtWork: true)
-            var path = Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: place.minY - rect.minY))
-            path.addPath(CourseShape(pace: pace, side: .above).path(in: place))
-            for (x, height) in [(rect.minX, course.height(at: 0)), (place.maxX, course.end.y)] where sides > 0 {
-                path.addRect(CGRect(x: x, y: place.minY, width: sides, height: height))
+            let top = rect.maxY - surface.size.height
+            var path = Path(CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: top - rect.minY))
+            path.addPath(surface.above.offsetBy(dx: rect.minX + sides, dy: top))
+            for (x, place) in [(rect.minX, 0), (rect.maxX - sides, surface.size.width)] where sides > 0 {
+                path.addRect(CGRect(x: x, y: top, width: sides, height: surface.height(at: place)))
             }
             return path
         }
@@ -136,8 +143,8 @@ struct SkyBand: View {
                 drawn = Drawn(hash: hash, size: size, image: image)
             }
         } else {
-            // A line has hills of its own.
-            Hills(turns: cover.turns, colours: colours, hasRidges: line == nil)
+            // The water has hills of its own.
+            Hills(turns: cover.turns, colours: colours, hasRidges: water == nil)
         }
     }
 
@@ -284,19 +291,21 @@ struct ThreadSky: View {
     private func skyBand(_ colours: SkyColours, top: Double, width: Double) -> SkyBand {
         SkyBand(
             cover: cover, colours: colours, top: top, width: width,
-            pace: model.board.pace(of: thread.threadID), sides: floatingRoom?.side ?? 0)
+            water: model.board.water(of: [thread.threadID]),
+            isWorking: model.board.pace(of: thread.threadID)?.state == .working,
+            sides: floatingRoom?.side ?? 0)
     }
 }
 
-/// At the start of the messages, for the first not to lie below a coordinator's line, or
+/// At the start of the messages, for the first not to lie below a coordinator's water, or
 /// the band of a Mac.
 struct RoomForSky: View {
     @Environment(AppModel.self) private var model
     let threadID: String
 
     var body: some View {
-        let line = model.board.pace(of: threadID)?.isKnown == true ? SkyBand.rise : 0
-        Color.clear.frame(height: line + SkyBand.strip)
+        let water = model.board.water(of: [threadID]) == nil ? 0 : SkyBand.rise
+        Color.clear.frame(height: water + SkyBand.strip)
     }
 }
 

@@ -12,17 +12,16 @@ struct PinFace: Hashable {
 
     let name: String
     let hue: Int
-    let pace: Pace
+    /// Nil if nothing was open, or a server doesn't say what was.
+    var water: WaterPart?
     var sign: Sign?
     var isWorking = false
 
-    init(name: String, hue: Int, pace: Pace, sign: Sign?, isWorking: Bool) {
-        self.name = name
-        self.hue = hue
-        // How long it has stood still isn't on the card, and needn't draw it again.
-        self.pace = Pace(id: pace.id, hours: pace.hours, state: pace.state)
-        self.sign = sign
-        self.isWorking = isWorking
+    /// What fades over when it changes. The water does so many times a day, and by little.
+    fileprivate var look: PinFace {
+        var look = self
+        look.water = nil
+        return look
     }
 }
 
@@ -60,21 +59,36 @@ extension PinFace.Sign {
     }
 }
 
-/// A pinned coordinator: its name riding on the line of its last 14 days, on a ground of
-/// its own that the line parts. All sizes follow from the card's height.
+/// A pinned coordinator: its name riding on its water of the last week, on a ground of its
+/// own. All sizes follow from the card's height.
 struct PinCard: View {
     let face: PinFace
     var isSelected = false
 
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
+
     var body: some View {
-        ZStack {
-            #if !os(visionOS)
-                // Below both while one drawing fades into the next.
-                Rectangle().fill(CardGround(hue: face.hue).above)
-            #endif
-            PinDrawing(face: face).id(face).transition(.opacity)
+        let isPlain = contrast == .increased
+        let ground = CardGround(hue: face.hue, isDarker: isPlain || reducesTransparency)
+        GeometryReader { place in
+            let size = place.size
+            let name = RidingName.on(face.water, name: face.name, in: size, isLevel: isPlain)
+            ZStack(alignment: .bottom) {
+                Rectangle().fill(ground.above)
+                Rectangle().fill(
+                    RadialGradient(
+                        colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.2, y: 0.1),
+                        startRadius: 0, endRadius: max(size.width, size.height)))
+                if let water = face.water {
+                    WaterPiece(part: water, tint: .bright, tail: WorkDot.margin)
+                        .frame(height: RidingName.most(size.height))
+                        .scaleEffect(y: name.lowered, anchor: .bottom)
+                }
+                PinWriting(face: face, name: name).id(face.look).transition(.opacity)
+            }
+            .animation(.easeInOut(duration: 0.3), value: face.look)
         }
-        .animation(.easeInOut(duration: 0.3), value: face)
         .clipShape(CardOutline())
         .overlay {
             if isSelected {
@@ -97,109 +111,41 @@ struct CardOutline: InsettableShape {
     func inset(by amount: CGFloat) -> CardOutline { CardOutline(outset: outset - amount) }
 }
 
-private struct PinDrawing: View {
+/// What's in front of the water: the name, the sign, and a dot while it works.
+private struct PinWriting: View {
     let face: PinFace
+    let name: RidingName
 
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
-
-    private var isPlain: Bool { contrast == .increased }
 
     var body: some View {
-        let ground = CardGround(hue: face.hue, isDarker: isPlain || reducesTransparency)
-        ZStack {
-            Canvas { context, size in
-                let course = Course(face.pace, in: size, endsAtWork: true)
-                let sign = PlacedSign(face, on: course, in: context, scheme)
-                let name = RidingName.on(face.pace, name: face.name, in: size, isLevel: isPlain)
-                drawGround(ground, along: course, in: context)
-                drawLine(course, behind: name, and: sign, in: context)
+        ZStack(alignment: .topLeading) {
+            Canvas { context, _ in
                 for emoji in name.emoji {
                     context.draw(
                         Text(emoji.text).font(.system(size: name.fontSize)), at: emoji.center)
                 }
-                sign?.draw(context)
-                if face.showsWork(on: course) {
-                    context.drawWork(on: course, in: tint, scheme: scheme)
-                }
+                PlacedSign(face, on: name.surface.size, in: context, scheme)?.draw(context)
             }
-            NameShape(face: face, isLevel: isPlain).fill(.white)
-        }
-    }
-
-    private func drawGround(_ ground: CardGround, along course: Course, in context: GraphicsContext) {
-        let all = Path(CGRect(origin: .zero, size: course.size))
-        if course.isEmpty {
-            context.fill(all, with: .color(ground.above.color(in: scheme)))
-        } else {
-            context.fill(course.above, with: .color(ground.above.color(in: scheme)))
-            context.fill(course.below, with: .color(ground.below.color(in: scheme)))
-        }
-        let size = course.size
-        context.fill(
-            all,
-            with: .radialGradient(
-                Gradient(colors: [.white.opacity(0.07), .clear]),
-                center: CGPoint(x: size.width * 0.2, y: size.height * 0.1), startRadius: 0,
-                endRadius: max(size.width, size.height)))
-    }
-
-    private func drawLine(
-        _ course: Course, behind name: RidingName, and sign: PlacedSign?, in context: GraphicsContext
-    ) {
-        let width = course.size.height * 0.025
-        // It keeps off letters and signs, so that they stay easy to read.
-        let gap = width * 0.8
-        let near = sign.flatMap { $0.stretch(of: course, within: gap + width / 2) }
-        // Behind a sign the line ends, unless its dot comes after it.
-        let covered = near.map { $0.lowerBound...(face.showsWork(on: course) ? $0.upperBound : .infinity) }
-        // Its place doesn't follow where the days end if the coordinator stands still.
-        let mayCross = name.place == .across || course.standsStill
-        guard mayCross || covered != nil else {
-            return context.draw(course, in: tint, width: width, scheme: scheme)
-        }
-        context.drawLayer { layer in
-            layer.draw(course, in: tint, width: width, scheme: scheme, covered: covered)
-            layer.blendMode = .destinationOut
-            if mayCross {
-                layer.stroke(
-                    name.letters, with: .color(.black),
-                    style: StrokeStyle(lineWidth: gap * 2, lineJoin: .round))
-                layer.fill(name.letters, with: .color(.black))
-            }
-            guard let sign, let covered else { return }
-            layer.fill(sign.outline(gap), with: .color(.black))
-            if covered.upperBound == .infinity {
-                let size = course.size
-                let start = min(sign.box.midX, covered.lowerBound + gap + width)
-                layer.fill(
-                    Path(CGRect(x: start, y: 0, width: size.width - start, height: size.height)),
-                    with: .color(.black))
+            NameShape(letters: name.letters).fill(.white)
+            if face.isWorking {
+                let x = name.surface.size.width - WorkDot.margin
+                WorkDot()
+                    .position(
+                        x: x, y: min(name.surface.height(at: x), name.surface.size.height - WorkDot.margin))
             }
         }
-    }
-
-    private var tint: Course.Tint { .onColor }
-}
-
-extension PinFace {
-    /// Where the line ends high up, a sign is in the place of the dot.
-    fileprivate func showsWork(on course: Course) -> Bool {
-        guard isWorking, course.state == .working, let place = course.workPlace else { return false }
-        return sign == nil || sign == .news || place.y > course.size.height * 0.33
     }
 }
 
-/// A sign in the upper right corner, worked out before the line that keeps off it.
+/// A sign in the upper right corner. The water never gets up there.
 private struct PlacedSign {
     let box: CGRect
     private let ground: Color
     private let parts: [(GraphicsContext.ResolvedText, CGPoint)]
 
-    init?(_ face: PinFace, on course: Course, in context: GraphicsContext, _ scheme: ColorScheme) {
+    init?(_ face: PinFace, on size: CGSize, in context: GraphicsContext, _ scheme: ColorScheme) {
         guard let sign = face.sign else { return nil }
-        let size = course.size
         let side = size.height * 0.23
         let margin = size.height * 0.1
         let corner = CGPoint(x: size.width - margin, y: margin)
@@ -214,11 +160,7 @@ private struct PlacedSign {
             words = Tone.red.words
             ground = Self.alarm.color(in: scheme)
         case .news:
-            // Left of the green dot, if that's up here.
-            let isBesideWork =
-                face.showsWork(on: course) && (course.workPlace?.y ?? 0) <= size.height * 0.33
-            let center = CGPoint(
-                x: corner.x - size.height * (isBesideWork ? 0.22 : 0.06), y: corner.y + side * 0.33)
+            let center = CGPoint(x: corner.x - size.height * 0.06, y: corner.y + side * 0.33)
             box = Path(around: center, size.height * 0.05).boundingRect
             ground = .white
             parts = []
@@ -244,29 +186,15 @@ private struct PlacedSign {
 
     private static let alarm = Shade(Color(hex: 0xC4201A), dark: Color(hex: 0xDB3B31))
 
-    func outline(_ gap: Double = 0) -> Path {
-        let place = box.insetBy(dx: -gap, dy: -gap)
-        return Path(roundedRect: place, cornerRadius: place.height / 2)
-    }
-
-    /// Along which a line is that close to it.
-    func stretch(of course: Course, within distance: Double) -> ClosedRange<Double>? {
-        let round = box.height / 2
-        return course.stretch(near: box.insetBy(dx: round, dy: round), within: round + distance)
-    }
-
     func draw(_ context: GraphicsContext) {
-        context.fill(outline(), with: .color(ground))
+        context.fill(Path(roundedRect: box, cornerRadius: box.height / 2), with: .color(ground))
         for (part, place) in parts { context.draw(part, at: place, anchor: .leading) }
     }
 }
 
 /// The letters as a shape of their own, which stays sharp however near one is.
 private struct NameShape: Shape {
-    let face: PinFace
-    let isLevel: Bool
+    let letters: Path
 
-    func path(in rect: CGRect) -> Path {
-        RidingName.on(face.pace, name: face.name, in: rect.size, isLevel: isLevel).letters
-    }
+    func path(in rect: CGRect) -> Path { letters }
 }

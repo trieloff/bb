@@ -43,14 +43,12 @@ private struct ProjectList: View {
         let others = ProjectListItem.items(
             board.projects, coordinators: decisions.coordinators, by: order)
         let water = board.water.water
-        let paces = board.paces
-        let byID = Dictionary(paces.map { ($0.id, $0) }) { first, _ in first }
         ThreadList(tab: .projects, families: coordinators, cards: pinned) {
             if !pinned.isEmpty {
                 Section {
                 } header: {
                     PinGrid(
-                        families: pinned, all: lists.coordinators, paces: byID,
+                        families: pinned, all: lists.coordinators,
                         opened: places.isStacked ? nil : places.path(in: .projects).first?.threadID,
                         drag: pinDrag
                     )
@@ -144,13 +142,10 @@ private struct ProjectList: View {
     private var measures: WaterMeasures { WaterMeasures(scaledBy: min(1.6, unit)) }
 
     private var subject: WaterPictures.Subject {
-        // What's open goes on past now, so nobody sees a few minutes.
-        let step = 15.0 * 60
-        let date = (model.board.time.timeIntervalSinceReferenceDate / step).rounded(.down) * step
         let measures = measures
         return WaterPictures.Subject(
             count: model.board.water.count,
-            date: max(Date(timeIntervalSinceReferenceDate: date), model.board.water.readAt),
+            date: model.board.water.date(at: model.board.time),
             width: width + sides.leading + sides.trailing, scale: displayScale,
             tint: WaterTint(in: scheme), band: measures.water, bars: measures.bars,
             row: 22 * min(1.6, unit), names: measures.names)

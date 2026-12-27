@@ -2,25 +2,20 @@ import CoreText
 import SwiftUI
 import Synchronization
 
-/// A coordinator's name as it rides on its line: straight as a plank, tilted as the line
-/// below it is, never cutting it, never outside the card and never where its sign is.
-/// Worked out once for a name, its days and a size, and kept: only new days or another name
-/// may move it, not what the coordinator is at.
+/// A coordinator's name as it rides on its water: straight as a plank, tilted as the surface
+/// below it is, never in the water, never outside the card and never where its sign is.
+/// Worked out once for a name, its water and a size, and kept.
 struct RidingName: Equatable, Sendable {
-    enum Place: Equatable, Sendable {
-        /// Resting on the line, or hanging from it.
-        case above, below
-        /// Where there's room for neither. The line goes on behind the letters.
-        case across
-    }
-
     /// Signs without an outline, in colours of their own.
     struct Emoji: Equatable, Sendable {
         let text: String
         let center: CGPoint
     }
 
-    let place: Place
+    /// The water it rides on, and how much lower that is than it would be, for the name to
+    /// have room above it.
+    let surface: WaterSurface
+    let lowered: Double
     let lines: Int
     let fontSize: Double
     let angle: Angle
@@ -28,6 +23,9 @@ struct RidingName: Equatable, Sendable {
     let emoji: [Emoji]
     /// The corners of all of it.
     let corners: [CGPoint]
+
+    /// How high the most water would be on a card this tall.
+    static func most(_ height: Double) -> Double { height * 0.5 }
 
     /// What it leaves free on a card this tall. The sign's room is there without a sign too,
     /// so a new one never moves the name.
@@ -43,7 +41,7 @@ struct RidingName: Equatable, Sendable {
 
     private struct Key: Hashable {
         let name: String
-        let hours: [Double?]
+        let water: WaterPart?
         let isLevel: Bool
         let width, height: Double
     }
@@ -51,11 +49,12 @@ struct RidingName: Equatable, Sendable {
     private static let kept = Mutex<[Key: RidingName]>([:])
 
     /// - Parameter isLevel: without a tilt, for who needs more contrast.
-    static func on(_ pace: Pace, name: String, in size: CGSize, isLevel: Bool = false) -> RidingName {
-        let key = Key(
-            name: name, hours: pace.hours, isLevel: isLevel, width: size.width, height: size.height)
+    static func on(
+        _ water: WaterPart?, name: String, in size: CGSize, isLevel: Bool = false
+    ) -> RidingName {
+        let key = Key(name: name, water: water, isLevel: isLevel, width: size.width, height: size.height)
         if let known = kept.withLock({ $0[key] }) { return known }
-        let placed = RidingName(name, on: pace, in: size, isLevel: isLevel)
+        let placed = RidingName(name, on: water, in: size, isLevel: isLevel)
         kept.withLock { names in
             if names.count > 200 { names = [:] }
             names[key] = placed
@@ -65,52 +64,39 @@ struct RidingName: Equatable, Sendable {
 
     // MARK: - Worked out
 
-    init(_ name: String, on pace: Pace, in size: CGSize, isLevel: Bool = false) {
-        // The line is a little narrower while the coordinator works. The name keeps off both.
-        let courses = [Pace.State.resting, .working].map {
-            Course(Pace(id: pace.id, hours: pace.hours, state: $0), in: size, endsAtWork: true)
-        }
+    init(_ name: String, on water: WaterPart?, in size: CGSize, isLevel: Bool = false) {
+        let full = WaterSurface(
+            of: water, in: size, most: Self.most(size.height), tail: WorkDot.margin)
         let unit = size.height / 104
         let start = Margin.leading(size.height)
+        let edge = Margin.edge(size.height)
         let block = NameBlock(
             name, width: size.width - start - Margin.trailing(size.height),
             size: Self.fontSize(size.height))
         lines = block.count
         fontSize = block.size
 
-        let middle = start + block.width / 2
-        let points = courses.flatMap { course in
-            stride(from: start - 2, through: start + block.width + 2, by: 2).map {
-                CGPoint(x: $0 - middle, y: course.quietLine ?? course.height(at: $0))
-            }
-        }
-        let edge = Margin.edge(size.height)
-        func plank(_ slope: Double, _ middleHeight: Double) -> Plank {
-            Plank(
-                start: CGPoint(x: start, y: middleHeight - slope * block.width / 2),
-                angle: atan(slope), block: block)
-        }
-        func fits(_ plank: Plank) -> Bool {
-            plank.corners.allSatisfy { $0.y >= edge && $0.y <= size.height - edge / 2 }
-        }
+        let gap = max(5.5 * unit, block.descent + 2.5 * unit)
+        let places = Array(stride(from: start - 2, through: start + block.width + 2, by: 2))
+        let highest = places.map { size.height - full.height(at: $0) }.max() ?? 0
+        let room = max(0, size.height - edge - block.ascent - gap)
+        lowered = highest > room ? room / highest : 1
+        let surface = full.lowered(to: lowered)
+        self.surface = surface
 
-        let above = Support(of: points, from: .above, isLevel: isLevel, unit: unit)
-        let resting = plank(above.slope, above.height - max(5.5 * unit, block.descent + 2.5 * unit))
-        let below = Support(of: points, from: .below, isLevel: isLevel, unit: unit)
-        let hanging = plank(below.slope, below.height + 5.2 * unit + block.ascent)
-        let chosen: Plank
-        if fits(resting) {
-            (place, chosen) = (.above, resting)
-        } else if courses.allSatisfy({ !$0.isEmpty }), fits(hanging) {
-            (place, chosen) = (.below, hanging)
-        } else {
-            let most = Support(of: points, from: .above, without: 0.42, isLevel: isLevel, unit: unit)
-            let wished = plank(most.slope, most.height - 5.5 * unit)
-            let top = wished.corners.map(\.y).min() ?? 0
-            let bottom = wished.corners.map(\.y).max() ?? 0
-            let shift = max(edge - top, min(0, size.height - edge - bottom))
-            (place, chosen) = (.across, plank(most.slope, most.height - 5.5 * unit + shift))
+        let middle = start + block.width / 2
+        // Next to no water carries it as high as this.
+        let least = size.height * 0.93
+        let points = places.map { CGPoint(x: $0 - middle, y: min(least, surface.height(at: $0))) }
+        func plank(_ slope: Double, _ height: Double) -> Plank {
+            Plank(
+                start: CGPoint(x: start, y: height - gap - slope * block.width / 2), angle: atan(slope),
+                block: block)
         }
+        let support = Support(of: points, isLevel: isLevel, unit: unit)
+        let tilted = plank(support.slope, support.height)
+        let fits = tilted.corners.allSatisfy { $0.y >= edge && $0.y <= size.height - edge / 2 }
+        let chosen = fits ? tilted : plank(0, points.map { Double($0.y) }.min() ?? least)
         angle = Angle(radians: chosen.angle)
         corners = chosen.corners
         let turn = CGAffineTransform(translationX: chosen.start.x, y: chosen.start.y)
@@ -134,36 +120,26 @@ struct RidingName: Equatable, Sendable {
         }
     }
 
-    /// The straight line that lies closest to a curve without cutting it.
+    /// The straight line that lies closest to a surface without cutting it.
     private struct Support {
-        enum Side { case above, below }
-
         static let steepest = 0.16
         private(set) var slope = 0.0
         /// In the middle of the name.
         private(set) var height = 0.0
 
-        /// - Parameter share: how much of the curve may reach through it.
-        init(of points: [CGPoint], from side: Side, without share: Double = 0, isLevel: Bool, unit: Double) {
+        init(of points: [CGPoint], isLevel: Bool, unit: Double) {
             var best = Double.infinity
             for step in isLevel ? 0...0 : -16...16 {
                 let slope = Double(step) / 16 * Self.steepest
-                let heights = points.map { $0.y - slope * $0.x }.sorted()
-                let index = Int(Double(heights.count - 1) * share)
-                guard heights.indices.contains(index) else { return }
-                let height = side == .above ? heights[index] : heights[heights.count - 1 - index]
-                let distance = heights.reduce(0) { $0 + abs($1 - height) } / Double(heights.count)
+                let heights = points.map { $0.y - slope * $0.x }
+                guard let height = heights.min() else { return }
+                let distance = heights.reduce(0) { $0 + $1 - height } / Double(heights.count)
                 // A slight tilt is calmer than one that fits a little better.
                 let cost = distance + abs(slope) * 12 * unit
                 if cost < best { (best, self.slope, self.height) = (cost, slope, height) }
             }
         }
     }
-}
-
-extension Course {
-    /// How high the dots lie if there's nothing else.
-    fileprivate var quietLine: Double? { isEmpty ? Pace.height(of: 0) * size.height : nil }
 }
 
 /// A name in one line or two, as large as there's room for, measured from the start of its

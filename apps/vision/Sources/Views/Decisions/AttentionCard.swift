@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What waits, as one card: sign and name, what, what's at stake, and the line.
+/// What waits, as one card: sign and name, what, what's at stake, and the water.
 /// The answers stand below it.
 struct AttentionCard: View {
     enum Size {
@@ -8,14 +8,15 @@ struct AttentionCard: View {
         case regular
         /// For wide windows and Apple Vision Pro.
         case large
-        /// For a strip or a menu: no line.
+        /// For a strip or a menu: no water.
         case compact
     }
 
     let stop: Attention.Stop
     /// "1 of 7", if there are more.
     var place: String?
-    var pace: Pace?
+    /// Of the coordinator it's from.
+    var water: WaterPart?
     var size = Size.regular
     /// `stop.kind.tone` fills the card with its colour. That's for the Home Screen,
     /// where it has to be found among others; in the app only its sign has it.
@@ -51,13 +52,8 @@ struct AttentionCard: View {
             .padding(.horizontal, 16)
             .padding(.top, 13)
             .accessibilityElement(children: .combine)
-            if size != .compact, let pace, pace.hasLine {
-                PaceLine(
-                    pace: pace, tone: tone, width: 2.4, mark: 20, fill: tone == .plain ? 0.14 : 0.5,
-                    margin: 14
-                )
-                .frame(height: size == .large ? 64 : 48)
-                .padding(.top, 6)
+            if size != .compact, let water {
+                WaterPiece(part: water).frame(height: size == .large ? 64 : 48).padding(.top, 6)
             } else {
                 Color.clear.frame(height: 14)
             }
@@ -126,7 +122,7 @@ extension View {
 /// One of the things that wait, small, to go to it.
 struct AttentionChip: View {
     let stop: Attention.Stop
-    var pace: Pace?
+    var water: WaterPart?
     /// The colour of the thread it's from, for a disc behind its sign.
     var disc: Shade?
     var isSelected = false
@@ -160,10 +156,7 @@ struct AttentionChip: View {
         .frame(minWidth: 96, minHeight: Self.height, maxHeight: Self.height, alignment: .leading)
         .fixedSize(horizontal: true, vertical: false)
         .background(alignment: .bottom) {
-            if let pace, pace.hasLine {
-                PaceLine(pace: pace, width: 1.7, mark: 0, fill: 0.12, margin: 6, saysTime: false)
-                    .frame(height: 22)
-            }
+            if let water { WaterPiece(part: water).frame(height: 22) }
         }
         .background(Shade.paper)
         .clipShape(shape)
@@ -175,8 +168,9 @@ struct AttentionChip: View {
 }
 
 /// The coordinators that want nothing, all in one chip at the end.
-struct FlockChip: View {
+struct OthersChip: View {
     let paces: [Pace]
+    let water: WaterPart?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -192,7 +186,7 @@ struct FlockChip: View {
         .padding(.top, 8)
         .frame(width: 140, height: AttentionChip.height, alignment: .leading)
         .background(alignment: .bottom) {
-            Flock(paces: paces, strength: 0.4, width: 0.8).frame(height: 24)
+            if let water { WaterPiece(part: water).frame(height: 24) }
         }
         .background(Shade.paper)
         .clipShape(.rect(cornerRadius: 16, style: .continuous))

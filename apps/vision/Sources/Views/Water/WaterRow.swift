@@ -40,17 +40,28 @@ private struct WaterGround: View {
     let corner: Double
 
     var body: some View {
-        Canvas { context, size in
-            if corner > 0 {
-                context.clip(
-                    to: UnevenRoundedRectangle(
-                        bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous
-                    ).path(in: CGRect(origin: .zero, size: size)))
+        GeometryReader { place in
+            let top = place.size.height - height
+            let crossing = words.filter { $0.maxY > top }
+            Group {
+                // A finished picture costs a list nothing on its way through.
+                if crossing.isEmpty {
+                    Image(decorative: image, scale: 1).resizable()
+                } else {
+                    cleared(of: crossing.map { $0.offsetBy(dx: 0, dy: -top) })
+                }
             }
-            let water = CGRect(x: 0, y: size.height - height, width: size.width, height: height)
-            context.draw(Image(decorative: image, scale: 1), in: water)
+            .frame(height: height)
+            .offset(y: top)
+        }
+        .modifier(LowerCorners(radius: corner))
+    }
+
+    private func cleared(of words: [CGRect]) -> some View {
+        Canvas { context, size in
+            context.draw(Image(decorative: image, scale: 1), in: CGRect(origin: .zero, size: size))
             context.blendMode = .destinationOut
-            for line in words where line.maxY > water.minY {
+            for line in words {
                 let solid = line.maxX + 4
                 let faded = Gradient(stops: [
                     .init(color: .black, location: solid / (solid + 24)),
@@ -61,6 +72,20 @@ private struct WaterGround: View {
                     with: .linearGradient(
                         faded, startPoint: .zero, endPoint: CGPoint(x: solid + 24, y: 0)))
             }
+        }
+    }
+}
+
+private struct LowerCorners: ViewModifier {
+    let radius: Double
+
+    func body(content: Content) -> some View {
+        if radius > 0 {
+            content.clipShape(
+                UnevenRoundedRectangle(
+                    bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous))
+        } else {
+            content
         }
     }
 }

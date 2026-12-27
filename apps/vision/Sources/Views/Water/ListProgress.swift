@@ -83,6 +83,9 @@ struct WaterProgress: ViewModifier {
     @State private var ends = ListRuler.Ends()
     @State private var length = 0.0
     @State private var progress = ListProgress()
+    /// When it last changed, and whether rows go by faster than one could see each fill in.
+    @State private var changed = ContinuousClock.now
+    @State private var isQuick = false
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     func body(content: Content) -> some View {
@@ -100,11 +103,14 @@ struct WaterProgress: ViewModifier {
             .onScrollGeometryChange(for: ListProgress.self) {
                 Self.progress($0, ends, strip: strip)
             } action: { _, next in
+                let now = ContinuousClock.now
+                isQuick = now - changed < .milliseconds(150)
+                changed = now
                 progress = next
             }
             .overlay(alignment: .top) {
                 if owners != nil, progress.isPast {
-                    WaterStrip(pictures: pictures, measures: measures, count: count)
+                    WaterStrip(pictures: pictures, measures: measures, count: count, isQuick: isQuick)
                         .transition(reducesMotion ? .opacity : .identity)
                 }
             }

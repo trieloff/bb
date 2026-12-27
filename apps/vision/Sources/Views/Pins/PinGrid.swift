@@ -133,7 +133,6 @@ struct PinGrid: View {
     let families: [ThreadFamily]
     /// All coordinators, for one that comes up from the list.
     let all: [ThreadFamily]
-    let paces: [String: Pace]
     /// The one that's open beside the list.
     let opened: String?
     let drag: PinDrag
@@ -146,8 +145,7 @@ struct PinGrid: View {
             isPicking ? nil : held(at: place, in: layout.places(families.count, size.width))
         } content: {
             PinCards(
-                families: families, all: all, paces: paces, opened: opened, drag: drag,
-                layout: layout, moves: moves
+                families: families, all: all, opened: opened, drag: drag, layout: layout, moves: moves
             )
             .disabled(isPicking)
             .opacity(isPicking ? 0.4 : 1)
@@ -216,7 +214,6 @@ private struct PinCards: View {
 
     let families: [ThreadFamily]
     let all: [ThreadFamily]
-    let paces: [String: Pace]
     let opened: String?
     let drag: PinDrag
     let layout: PinLayout
@@ -227,8 +224,7 @@ private struct PinCards: View {
         layout {
             ForEach(shown) { family in
                 PinButtonCard(
-                    family: family, pace: paces[family.id] ?? Pace(id: family.id, hours: []),
-                    isSelected: opened == family.id, drag: drag, moves: moves)
+                    family: family, isSelected: opened == family.id, drag: drag, moves: moves)
             }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
@@ -288,7 +284,6 @@ private struct PinButtonCard: View {
     @Environment(\.threadHand) private var hand
     @Environment(\.threadLinks) private var links
     let family: ThreadFamily
-    let pace: Pace
     let isSelected: Bool
     let drag: PinDrag
     let moves: (String) -> [Deed]
@@ -301,13 +296,14 @@ private struct PinButtonCard: View {
         let hasNews = board.decisions?.hasNews(thread, at: board.time) ?? false
         let mine = entries.filter { $0.belongs(to: thread.id) }.sorted(by: Attention.Entry.comesBefore)
         let sign = PinFace.Sign(mine, hasNews: hasNews)
+        let water = board.water(of: [thread.id])
         Button {
             links?.open(thread)
         } label: {
             PinCard(
                 face: PinFace(
-                    name: thread.title.withoutCoordinator, hue: board.cover(of: thread).hue, pace: pace,
-                    sign: sign, isWorking: family.isWorking),
+                    name: thread.title.withoutCoordinator, hue: board.cover(of: thread).hue,
+                    water: water, sign: sign, isWorking: family.isWorking),
                 isSelected: isSelected)
         }
         .buttonStyle(PinButtonStyle())
@@ -323,7 +319,7 @@ private struct PinButtonCard: View {
         .accessibilityValue(
             board.decisions?.coordinators[thread.id]?.spoken(
                 sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
-                project: thread.projectName, water: nil) ?? "")
+                project: thread.projectName, water: water?.spoken) ?? "")
         .accessibilityIdentifier("pinned")
         .accessibilityAction { links?.open(thread) }
         .accessibilityActions {
