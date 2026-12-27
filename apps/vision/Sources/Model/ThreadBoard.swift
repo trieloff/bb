@@ -39,6 +39,7 @@ final class ThreadBoard {
     let covers = ThreadCovers()
     /// All that was open in the last week.
     let water = ThreadWater()
+    let projectPictures = ProjectPictures()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -117,6 +118,7 @@ final class ThreadBoard {
         news.attach(session)
         covers.attach(session)
         water.attach(session)
+        projectPictures.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -246,6 +248,7 @@ final class ThreadBoard {
             Task { await news.prepare(lists) }
             Task { await covers.readAll() }
             Task { await water.read() }
+            Task { await projectPictures.readAll() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

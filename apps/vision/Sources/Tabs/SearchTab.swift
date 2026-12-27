@@ -220,7 +220,7 @@ private struct TokenChips: View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(offers) { token in
-                    Button(token.title, systemImage: token.symbol) { onChoose(token) }
+                    Button { onChoose(token) } label: { SearchTokenLabel(token: token) }
                         .labelStyle(.titleAndIcon)
                         .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)

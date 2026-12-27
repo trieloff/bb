@@ -87,11 +87,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you open it, but its row stays until you leave the list, so nothing moves when you
   come back. Unread coordinators are in Projects only. The pictures
   stay on the device, small, and never come from another server than bb's.
-- **Projects** has a row for each: its name, its repository or folder, and how many
-  threads are open, the one used last first. Tap it for a new thread there, or hold
-  it to see its threads. The plus button adds a project: a repository your agents
-  have used, or any folder on one of bb's machines, also a new one. The name of a
-  folder leads to those around it. While the list is hidden, a button for a new
+- **Projects** has a row for each: its picture, its name, its repository or folder,
+  and how many threads are open, the one used last first. Tap it for a new thread
+  there, or hold it to see its threads. The plus button adds a project: a repository
+  your agents have used, or any folder on one of bb's machines, also a new one. The
+  name of a folder leads to those around it. While the list is hidden, a button for a new
   thread has its place, with the project of the thread in view.
 - **Thread rows** say in words what a thread does, and have its pull request with
   GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
@@ -104,9 +104,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   list with two fingers. Read, snooze, settle or reply to all of them at the
   bottom; More has pin, move under another thread, notifications and delete. With
   a keyboard, the shift key and ⌘A work as well.
-- **A new thread** has the projects used last at hand, and its machine, branch and
-  permissions below. It opens in a sheet, as bb's other pages do, so you're back
-  where you were once you close it.
+- **A new thread** has the projects used last at hand, all others from A to Z in a
+  menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
+  other pages do, so you're back where you were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On an iPad it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
@@ -270,6 +270,10 @@ With the [Decisions](#plugins) plugin on the server:
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, along with those that a coordinator of several looks after. The water needs a
   bb-decisions with `listWork`; with an older one the rows are the same without it.
+- **A project's picture** is what its repository shows on GitHub, or else the first
+  picture of its README, or its owner's icon. The Decisions plugin finds them
+  (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
+  Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the
   colour its thread has, with its water at the foot and its name riding on that. On the right are
   an amber sign for what it asks, a red one if it stands still, a white dot for news, and a green

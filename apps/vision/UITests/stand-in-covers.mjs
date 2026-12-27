@@ -14,7 +14,7 @@ const skies = {
   c2: [450, 600, [240, 235, 215], [150, 130, 100], [80, 65, 50]],
 };
 
-function landscape([width, height, sky, far, near]) {
+export function landscape([width, height, sky, far, near]) {
   const stride = width * 3 + 1;
   const pixels = Buffer.alloc(stride * height);
   const sun = [width * 0.68, height * 0.34, Math.min(width, height) * 0.09];

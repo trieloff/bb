@@ -13,8 +13,6 @@ struct CoordinatorRow: View {
     var isLast = false
     let onFold: () -> Void
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     /// What's between the words and the card's edges.
     private static let insets = EdgeInsets(top: 9, leading: 20, bottom: 9, trailing: 20)
     /// How round the card's corners are.
@@ -27,33 +25,31 @@ struct CoordinatorRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            // Large words need all the room.
-            if !typeSize.isAccessibilitySize {
-                ThreadTile(image: nil, place: name, colours: model.board.colours(of: row.family.thread)).padding(.top, 1)
-            }
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    heading
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityAddTraits(.isStaticText)
-                        .accessibilityLabel(row.family.thread.title)
-                        .accessibilityValue(spoken)
-                    if !row.family.members.isEmpty {
-                        FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) {
-                            FoldLabel(count: row.family.count, isOpen: row.isOpen)
-                        }
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                heading
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
+                    .accessibilityLabel(row.family.thread.title)
+                    .accessibilityValue(spoken)
+                if !row.family.members.isEmpty {
+                    FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) {
+                        FoldLabel(count: row.family.count, isOpen: row.isOpen)
                     }
                 }
-                Text(coordinator.headline ?? row.family.thread.projectName)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityHidden(true)
             }
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+            Text(coordinator.headline ?? row.family.thread.projectName)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(2, reservesSpace: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHidden(true)
         }
+        .modifier(
+            BesideProjectTile(
+                id: coordinator.projectID(of: row.family.thread), name: name,
+                colours: model.board.colours(of: row.family.thread))
+        )
         .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
         .modifier(WaterRow(row: water, insets: Self.insets, corner: isLast ? Self.corner : 0))
         .listRowInsets(.horizontal, Self.insets.leading)

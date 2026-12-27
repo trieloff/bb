@@ -155,6 +155,7 @@ struct NewThreadScreen: View {
 
 /// The projects used last, each a tap away, and the way to all of them.
 private struct ProjectTiles: View {
+    @Environment(AppModel.self) private var model
     let start: ThreadStart
     /// Those used last, by id.
     let recent: [String]
@@ -179,34 +180,51 @@ private struct ProjectTiles: View {
                 ForEach(tiles) { project in
                     let isChosen = project.id == start.projectID
                     Button { start.choose(project: project.id) } label: {
-                        label(
-                            project.name, project == Self.none ? "folder.badge.minus" : "folder",
-                            isChosen: isChosen)
+                        label(project.name, isChosen: isChosen) {
+                            if project == Self.none {
+                                Image(systemName: "folder.badge.minus")
+                            } else {
+                                ProjectTile(id: project.id, name: project.name, side: 26)
+                            }
+                        }
                     }
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                     .accessibilityIdentifier("project")
                 }
                 if all.count > tiles.count {
                     Menu {
-                        ForEach(all) { project in
-                            Toggle(
-                                project.name,
-                                isOn: Binding { project.id == start.projectID } set: { _ in
-                                    start.choose(project: project.id)
-                                })
-                        }
+                        ForEach(start.projectsByName.filter { $0.id != Self.none.id }) { item($0) }
                         Divider()
+                        item(Self.none)
                         Button("New project", systemImage: "folder.badge.plus", action: add)
                     } label: {
-                        label("All projects", "ellipsis", isChosen: false)
+                        label("All projects") { Image(systemName: "ellipsis") }
                     }
                 } else {
                     Button(action: add) {
-                        label("New project", "folder.badge.plus", isChosen: false)
+                        label("New project") { Image(systemName: "folder.badge.plus") }
                     }
                 }
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    private func item(_ project: ThreadStart.Project) -> some View {
+        Toggle(
+            isOn: Binding { project.id == start.projectID } set: { _ in start.choose(project: project.id) }
+        ) {
+            Label {
+                Text(project.name)
+            } icon: {
+                if project == Self.none {
+                    Image(systemName: "folder.badge.minus")
+                } else if let sign = model.board.projectPictures.looks[project.id]?.sign {
+                    Image(uiImage: sign)
+                } else {
+                    Image(systemName: "folder")
+                }
+            }
         }
     }
 
@@ -229,12 +247,14 @@ private struct ProjectTiles: View {
         return shown + [Self.none]
     }
 
-    private func label(_ name: String, _ symbol: String, isChosen: Bool) -> some View {
+    private func label(
+        _ name: String, isChosen: Bool = false, @ViewBuilder sign: () -> some View
+    ) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return HStack(spacing: 10) {
-            Image(systemName: symbol)
+            sign()
                 .foregroundStyle(isChosen ? Shade.link : Shade.softWords)
-                .frame(width: 24)
+                .frame(minWidth: 26)
             Text(name).foregroundStyle(Shade.words)
                 .lineLimit(1).minimumScaleFactor(0.85)
             Spacer(minLength: 0)
