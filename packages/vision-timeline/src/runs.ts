@@ -9,6 +9,7 @@ import {
   workRowPresentation,
 } from "@bb/thread-view";
 import type { DisplayCall, DisplayPicture } from "./display.js";
+import { expectsLook } from "./looks/index.js";
 import { type Sign, signOfCommand, signOfTool } from "./signs.js";
 
 const CALL_KINDS = [
@@ -85,7 +86,7 @@ function shortTitle(row: Exclude<CallRow, { workKind: "command" }>): string {
   );
 }
 
-function stateOf(row: CallRow): Pick<DisplayCall, "state" | "note"> {
+export function stateOf(row: CallRow): Pick<DisplayCall, "state" | "note"> {
   const approval = "approvalStatus" in row ? row.approvalStatus : null;
   if (approval === "waiting_for_approval") {
     return { state: "waiting", note: "Waits for you" };
@@ -234,6 +235,7 @@ export function displayCall(row: CallRow): DisplayCall {
     added: isEdit ? row.change.diffStats.added : 0,
     removed: isEdit ? row.change.diffStats.removed : 0,
     hasContent: hasContent(row),
+    hasLook: expectsLook(row),
     version: [row.status, sizeOf(row), steps].join(":"),
   };
 }

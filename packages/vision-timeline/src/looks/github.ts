@@ -1,0 +1,250 @@
+import type { DisplayGitHubItem, DisplayLook } from "../display.js";
+import { literal, optionOf, type Shell, subcommand } from "../shell.js";
+import { tidy } from "./bb.js";
+
+type GitHubLook = Extract<DisplayLook, { kind: "github" }>;
+type Did = GitHubLook["did"];
+
+const ADDRESS =
+  /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(pull|issues)\/(\d+)/gu;
+const TROUBLE =
+  /^(?:GraphQL:|error\b|fatal:|X |failed\b|could not |HTTP [45]|no pull requests)|not mergeable|prohibits the merge|cannot be merged/imu;
+const REPO = /^[\w.-]+\/[\w.-]+$/u;
+const UNDOES = ["--help", "--undo", "--disable-auto"];
+const MERGED =
+  /(?:Merged|Squashed and merged|Rebased and merged) pull request|^"?MERGED\b|"MERGED"/mu;
+const QUEUED =
+  /queued to merge|merge queue|will be (?:automatically )?merged|auto-merge/iu;
+const VERBS: Record<string, Did> = {
+  create: "opened",
+  merge: "merged",
+  ready: "ready",
+  close: "closed",
+  comment: "commented",
+  view: "seen",
+};
+const ORDER: readonly Did[] = [
+  "merged",
+  "queued",
+  "sent",
+  "opened",
+  "ready",
+  "closed",
+  "commented",
+];
+
+interface Verb {
+  did: Did;
+  item: Omit<DisplayGitHubItem, "number"> & { number: number | null };
+  words: string[];
+}
+
+function addressesIn(text: string): (DisplayGitHubItem & { repo: string })[] {
+  return [...text.matchAll(ADDRESS)].map(
+    ([, repo = "", sort, number = ""]) => ({
+      sort: sort === "pull" ? "pull" : "issue",
+      number: Number(number),
+      repo,
+      title: null,
+    }),
+  );
+}
+
+function verbsOf(shell: Shell): Verb[] {
+  return shell.pipelines.flat().flatMap(([name, ...words]): Verb[] => {
+    if (name !== "gh") return [];
+    const [group, verb = "", ...rest] = subcommand(words);
+    if (group !== "pr" && group !== "issue") return [];
+    const did = VERBS[verb];
+    if (did === undefined || rest.some((word) => UNDOES.includes(word))) {
+      return [];
+    }
+    const asked = rest.find((word) => /^#?\d+$|^https:/u.test(word)) ?? "";
+    const [address] = addressesIn(asked);
+    const repo = optionOf(words, "-R", "--repo");
+    const number = Number(asked.replace("#", ""));
+    return [
+      {
+        did,
+        words: rest,
+        item: {
+          sort: group === "pr" ? "pull" : "issue",
+          number: address?.number ?? (number > 0 ? number : null),
+          repo:
+            address?.repo ?? (repo !== null && REPO.test(repo) ? repo : null),
+          title: tidy(literal(optionOf(rest, "--title", "-t"), shell)),
+        },
+      },
+    ];
+  });
+}
+
+const ONLY = 0;
+
+function titlesIn(output: string): Map<number, string> {
+  const titles = new Map<number, string>();
+  for (const line of output.split("\n")) {
+    if (!line.startsWith("{") || !line.endsWith("}")) continue;
+    try {
+      const { number, title } = JSON.parse(line) as Record<string, unknown>;
+      if (typeof title === "string") {
+        titles.set(typeof number === "number" ? number : ONLY, title);
+      }
+    } catch {
+      continue;
+    }
+  }
+  const title = /^title:\t(.+)$/mu.exec(output)?.[1];
+  const number = /^number:\t(\d+)$/mu.exec(output)?.[1];
+  if (title && number) titles.set(Number(number), title);
+  return titles;
+}
+
+function folderOf(shell: Shell): string | null {
+  const paths = shell.pipelines
+    .flat()
+    .flatMap(([name, path]) => (name === "cd" && path ? [path] : []));
+  return paths.at(-1)?.replace(/\/+$/u, "").split("/").at(-1) ?? null;
+}
+
+function gathered(
+  did: Did,
+  verbs: readonly Verb[],
+  output: string,
+  folder: string | null,
+): GitHubLook | null {
+  const addresses = addressesIn(output);
+  const titles = titlesIn(output);
+  const items = new Map<string, DisplayGitHubItem>();
+  for (const { item } of verbs) {
+    const { number, sort } = item;
+    if (number === null) continue;
+    const address = addresses.find(
+      (known) => known.number === number && known.sort === sort,
+    );
+    items.set(`${sort}${item.repo ?? ""}${number}`, {
+      sort,
+      number,
+      repo: item.repo ?? address?.repo ?? null,
+      title:
+        titles.get(number) ??
+        (verbs.length === 1 ? titles.get(ONLY) : null) ??
+        null,
+    });
+  }
+  const found = [...items.values()];
+  return found.length === 0
+    ? null
+    : { kind: "github", did, items: found, folder };
+}
+
+function opened(verbs: readonly Verb[], output: string): GitHubLook | null {
+  const addresses = [
+    ...output.matchAll(/^https:\/\/github\.com\/\S+\/(?:pull|issues)\/\d+$/gmu),
+  ].flatMap(([line]) => addressesIn(line));
+  const items = verbs.flatMap(({ item }) => {
+    const index = addresses.findIndex(
+      ({ sort, repo }) =>
+        sort === item.sort && (item.repo === null || item.repo === repo),
+    );
+    const [address] = index < 0 ? [] : addresses.splice(index, 1);
+    return address === undefined ? [] : [{ ...address, title: item.title }];
+  });
+  return items.length === 0
+    ? null
+    : { kind: "github", did: "opened", items, folder: null };
+}
+
+function outcome({ did, item, words }: Verb, output: string): Did {
+  if (did !== "merged") return did;
+  if (QUEUED.test(output) || words.includes("--auto")) return "queued";
+  const isThere =
+    MERGED.test(output) ||
+    output.includes(`Merge pull request #${item.number} `);
+  return isThere ? "merged" : "sent";
+}
+
+export function changedOnGitHub(
+  shell: Shell,
+  output: string,
+): GitHubLook | null {
+  if (TROUBLE.test(output)) return null;
+  const verbs = verbsOf(shell).filter(({ did }) => did !== "seen");
+  for (const did of ORDER) {
+    const own = verbs.filter((verb) => outcome(verb, output) === did);
+    if (own.length === 0) continue;
+    const look =
+      did === "opened"
+        ? opened(own, output)
+        : gathered(did, own, output, folderOf(shell));
+    if (look !== null) return look;
+  }
+  return null;
+}
+
+export function seenOnGitHub(shell: Shell, output: string): GitHubLook | null {
+  if (TROUBLE.test(output)) return null;
+  return gathered(
+    "seen",
+    verbsOf(shell).filter(({ did }) => did === "seen"),
+    output,
+    folderOf(shell),
+  );
+}
+
+const CHECK =
+  /^(.+?)\t(pass|fail|pending|skipping|cancel)\t(?:[\dhms]+|0)\t(?:https:\/\/\S*)?(?:\t.*)?$/gmu;
+const COUNT = /^\s*(\d+)\s+(pass|fail|pending|skipping|cancel)\s*$/gmu;
+const NARROWS = new Set("head tail grep rg egrep awk sed cut jq".split(" "));
+
+function isHarmless(words: readonly string[], rows: number): boolean {
+  const [name = "", ...rest] = words;
+  if (!NARROWS.has(name)) return true;
+  if (name === "head" || name === "tail") {
+    const most = /^-?n?(\d+)$/u.exec(rest.at(-1) ?? "")?.[1];
+    return rest.length <= 2 && rows < Number(most ?? 10);
+  }
+  const isGrep = name.endsWith("grep");
+  return (
+    isGrep && rest[0] === "-v" && rest.length === 2 && rest[1] === "skipping"
+  );
+}
+
+export function checks(shell: Shell, output: string): DisplayLook | null {
+  const asked = shell.pipelines.filter((pipeline) =>
+    pipeline.some(([name, ...words]) => {
+      const [group, verb] = subcommand(words);
+      return name === "gh" && group === "pr" && verb === "checks";
+    }),
+  );
+  const [pipeline] = asked;
+  if (pipeline === undefined || asked.length > 1) return null;
+  const counts = { pass: 0, fail: 0, pending: 0, skipping: 0, cancel: 0 };
+  type State = keyof typeof counts;
+  const failures: string[] = [];
+  const sums = [...output.matchAll(COUNT)];
+  const isCounted = pipeline.some(([name]) => name === "uniq");
+  if (isCounted) {
+    for (const [, count, state] of sums)
+      counts[state as State] += Number(count);
+  } else {
+    const rows = [...output.matchAll(CHECK)];
+    if (!pipeline.every((words) => isHarmless(words, rows.length))) return null;
+    for (const [, name = "", state] of rows) {
+      counts[state as State] += 1;
+      if (state === "fail") failures.push(name);
+    }
+  }
+  const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
+  return total === 0
+    ? null
+    : {
+        kind: "results",
+        of: "checks",
+        passed: counts.pass,
+        failed: counts.fail + counts.cancel,
+        running: counts.pending,
+        skipped: counts.skipping,
+        failures,
+      };
+}

@@ -1,3 +1,5 @@
+import { baseName, readShell, subcommand } from "./shell.js";
+
 export const SIGNS = [
   "archive",
   "ask",
@@ -52,24 +54,6 @@ export const SIGNS = [
   "web",
 ] as const;
 export type Sign = (typeof SIGNS)[number];
-
-const LONGEST_COMMAND = 4000;
-const HEREDOC =
-  /<<-?\s*(['"]?)([A-Za-z_]\w*)\1([^\n]*)\n[\s\S]*?(?:\n\s*\2(?=\s*(?:\n|$))|$)/gu;
-const REDIRECTION = /\d*[<>]&\d|&>>?/gu;
-const PART =
-  /(?<=^|\s)#[^\n]*|(?<word>(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\$\([^()]*\)|\\[\s\S]|[^\s'"\\;|&()])+)|(?<end>[\n;|&()])/gu;
-const ASSIGNMENT = /^\w+\+?=/u;
-const WRAPPER_VALUE = /^(?:-.*|\d+[smh]?|\w+=.*)$/u;
-const OPTION_WITH_VALUE = /^(?:-[CcRm]|--(?:repo|prefix|dir|filter))$/u;
-
-const KEYWORDS = new Set("if then else elif do while until ! {".split(" "));
-const LOOPS = new Set("for select case".split(" "));
-const WRAPPERS = new Set(
-  "sudo env time nice timeout gtimeout nohup exec command builtin xargs caffeinate stdbuf noglob lockf sandbox-exec npx bunx uvx pnpx".split(
-    " ",
-  ),
-);
 
 const DOING = named({
   archive: "tar unzip zip gzip gunzip ditto",
@@ -188,65 +172,7 @@ function match(
   return names.find(([pattern]) => pattern.test(name))?.[1];
 }
 
-function simpleCommands(command: string): string[][] {
-  const text = command
-    .slice(0, LONGEST_COMMAND)
-    .replace(/\\\n/gu, " ")
-    .replace(HEREDOC, "$3")
-    .replace(REDIRECTION, " ");
-  const commands: string[][] = [[]];
-  for (const { groups } of text.matchAll(PART)) {
-    if (groups?.word !== undefined) {
-      commands.at(-1)?.push(groups.word.replace(/^(['"])(.*)\1$/su, "$2"));
-    } else if (groups?.end !== undefined) {
-      commands.push([]);
-    }
-  }
-  return commands;
-}
-
-function baseName(word: string): string {
-  return word.slice(word.lastIndexOf("/") + 1);
-}
-
-function unwrapped(words: string[]): string[] {
-  let rest = words;
-  for (;;) {
-    const [head, next] = rest;
-    if (head === undefined || LOOPS.has(head)) return [];
-    const name = baseName(head);
-    if (KEYWORDS.has(head) || ASSIGNMENT.test(head)) {
-      rest = rest.slice(1);
-    } else if (WRAPPERS.has(name)) {
-      const start = rest.findIndex(
-        (word, place) => place > 0 && !WRAPPER_VALUE.test(word),
-      );
-      rest = start < 0 ? [] : rest.slice(start);
-    } else if (
-      (/^(?:pnpm|npm|yarn|bun)$/u.test(name) &&
-        /^(?:exec|dlx|x)$/u.test(next ?? "")) ||
-      (name === "uv" && next === "run") ||
-      (/^python[\d.]*$/u.test(name) && next === "-m")
-    ) {
-      const start = rest.findIndex(
-        (word, place) => place > 1 && !word.startsWith("-"),
-      );
-      rest = start < 0 ? [] : rest.slice(start);
-    } else {
-      return [name, ...rest.slice(1)];
-    }
-  }
-}
-
-function subcommand(words: string[]): string[] {
-  let place = 0;
-  while (words[place]?.startsWith("-")) {
-    place += OPTION_WITH_VALUE.test(words[place] ?? "") ? 2 : 1;
-  }
-  return words.slice(place);
-}
-
-function doing([name = "", ...words]: string[]): Sign | undefined {
+export function doing([name = "", ...words]: string[]): Sign | undefined {
   const [first = "", second = ""] = subcommand(words);
   switch (name) {
     case "git":
@@ -287,8 +213,7 @@ function doing([name = "", ...words]: string[]): Sign | undefined {
 export function signOfCommand(command: string): Sign | null {
   let looking: Sign | undefined;
   let passing: Sign | undefined;
-  for (const words of simpleCommands(command)) {
-    const known = unwrapped(words);
+  for (const known of readShell(command).pipelines.flat()) {
     const sign = doing(known);
     if (sign !== undefined) return sign;
     const [name = ""] = known;

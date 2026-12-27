@@ -57,6 +57,7 @@ import type {
 } from "./display.js";
 import { editSent } from "./edits.js";
 import { gatherMail } from "./mail.js";
+import { withMentions } from "./mentions.js";
 import { displayMessage, sentMessage } from "./messages.js";
 import {
   type CallRow,
@@ -72,6 +73,7 @@ import {
   type ThoughtRow,
   thoughtLabel,
 } from "./runs.js";
+import { lookOf } from "./looks/index.js";
 import { describeWork } from "./work.js";
 
 export interface ThreadState {
@@ -323,9 +325,12 @@ class Timeline {
         : null;
     this.#findOpenRows(rows, isRunning);
     this.#streamingId = isRunning ? streamingMessageId(rows) : null;
-    const shown = gatherMail(
-      this.#rows(rows, { isActive: isRunning, source: null }),
-      this.#cutoff?.at ?? null,
+    const shown = withMentions(
+      gatherMail(
+        this.#rows(rows, { isActive: isRunning, source: null }),
+        this.#cutoff?.at ?? null,
+      ),
+      thread?.id ?? null,
     );
     const isNewAbove = this.#addDivider(shown, rows);
     const update: DisplayUpdate = {
@@ -350,7 +355,7 @@ class Timeline {
     for (const { id: rowId } of [call.row, ...call.thoughts]) {
       if (this.#details.get(rowId)?.load === "failed") this.loadDetail(rowId);
     }
-    const { body, load } = this.#wholeCall(call, isWhole);
+    const { body, known, load } = this.#wholeCall(call, isWhole);
     const thoughts = isWhole
       ? call.thoughts.map((row) => this.#wholeThought(row, call.source))
       : [];
@@ -359,6 +364,7 @@ class Timeline {
     );
     for (const { rowId } of requests) this.#requests.delete(rowId);
     const content: DisplayCallContent = {
+      look: known === null || isWhole ? null : lookOf(known, this.#rawRows()),
       body,
       thoughts: thoughts.flatMap(({ text }) => text ?? []),
       requests,
@@ -699,6 +705,7 @@ class Timeline {
     isWhole: boolean,
   ): {
     body: DisplayCallContent["body"];
+    known: CallRow | null;
     load: DisplayRequest | null;
   } {
     const isDeferred = deferredTimelineContentItemId(row) !== null;
@@ -709,7 +716,7 @@ class Timeline {
       row.turnId !== null &&
       row.status !== "pending";
     if (!isDeferred && !(isWhole && isKept)) {
-      return { body: callBody(row, "pending"), load: null };
+      return { body: callBody(row, "pending"), known: row, load: null };
     }
     const detail = this.#detail(row.id, source ?? row, row.callId);
     const load = this.#requests.get(row.id) ?? null;
@@ -720,10 +727,14 @@ class Timeline {
     if (known !== null) {
       const isCut = "outputPreview" in known && known.outputPreview;
       const state = isCut || detail.load !== "loaded" ? "failed" : "whole";
-      return { body: callBody(known, state), load };
+      return { body: callBody(known, state), known, load };
     }
     const state = detail.load === "loading" ? "loading" : "failed";
-    return { body: isDeferred ? null : callBody(row, state), load };
+    return {
+      body: isDeferred ? null : callBody(row, state),
+      known: isDeferred ? null : row,
+      load,
+    };
   }
 
   #detail(rowId: string, source: Source, itemId: string | null): Detail {
