@@ -277,6 +277,27 @@ struct SurfaceTapTests {
         #expect(body["place"]?["messageId"]?.string == "m")
     }
 
+    /// All of a surface's pictures go one after the other, but for signs and what's in a button.
+    @Test func goesThroughItsPictures() throws {
+        let surface = try surface(
+            Server(),
+            """
+            {"createSurface":{"surfaceId":"s","components":[
+            {"id":"root","component":"Column","children":["one","sign","tabs","go"]},
+            {"id":"one","component":"Image","url":"thread-storage:one.png","description":"One"},
+            {"id":"sign","component":"Image","url":"thread-storage:sign.png","variant":"icon"},
+            {"id":"tabs","component":"Tabs","tabs":[{"title":"A","child":"words"},{"title":"B","child":"both"}]},
+            {"id":"words","component":"Text","text":"Words"},
+            {"id":"both","component":"Compare","before":{"url":"thread-storage:old.png","label":"Old"},
+            "after":{"url":"thread-storage:new.png","label":"New"}},
+            {"id":"go","component":"Button","child":"in","action":{"event":{"name":"go"}}},
+            {"id":"in","component":"Image","url":"thread-storage:in.png"}]}}
+            """)
+        let slides = surface.slides(at: "row")
+        #expect(slides.map(\.title) == ["One", "Old", "New"])
+        #expect(Set(slides.map(\.id)).count == 3)
+    }
+
     @Test func sendsAnotherAnswerAfterAChange() async throws {
         let server = Server()
         server.answers[Self.sendPath] = #"{"delivery":"queued","sent":null}"#

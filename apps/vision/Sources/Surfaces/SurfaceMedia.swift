@@ -19,12 +19,69 @@ extension SurfaceModel {
     }
 }
 
+/// The pictures of a surface go one after the other, as those of a thread do.
+extension SurfaceModel {
+    /// Of two that are the same, each has a small copy of its own.
+    func slide(_ node: Node, _ address: String?, _ label: String, at place: String) -> PictureShow.Slide? {
+        source(address).map {
+            .init(place: "\(place) surface \(self.place?.index ?? 0) \(node.place)", source: $0, label: label)
+        }
+    }
+
+    /// Those one can open, also behind other tabs. What's in a button or a dialog isn't with them.
+    func slides(at place: String) -> [PictureShow.Slide] {
+        func walk(_ node: Node) -> [PictureShow.Slide?] {
+            switch node.type {
+            case "Button", "Modal": []
+            case "Image": node.isSmallPicture ? [] : [slide(node, node.string(for: "url"), node.pictureWords, at: place)]
+            case "Compare":
+                ["before", "after"].map {
+                    let side = node.json($0)
+                    return slide(node, side["url"]?.string, side["label"]?.word ?? "", at: place)
+                }
+            case "Tabs":
+                (node.array(for: "tabs") ?? []).compactMap { ($0 as? ResolvedDictionary)?["child"] as? Node }
+                    .flatMap(walk)
+            default:
+                (node.child(for: "child").map(walk) ?? []) + node.children(for: "children").flatMap(walk)
+            }
+        }
+        return (root.map(walk) ?? []).compactMap(\.self)
+    }
+}
+
+@MainActor
+extension Node {
+    fileprivate var pictureWords: String {
+        explicitAccessibilityAttributes?.label ?? string(for: "description") ?? ""
+    }
+
+    /// One that's only a sign.
+    fileprivate var isSmallPicture: Bool { ["icon", "avatar"].contains(string(for: "variant")) }
+}
+
+/// Opens one among the others of its surface.
+private struct OpensSlide {
+    let conversation: Conversation
+    let surface: SurfaceModel
+    let show: PictureShow?
+    let place: String
+
+    @MainActor
+    func callAsFunction(_ slide: PictureShow.Slide?, _ look: UIImage?) {
+        guard let slide, let show else { return }
+        let all = surface.slides(at: place)
+        conversation.open(
+            slide.id, among: all.contains { $0.id == slide.id } ? all : [slide], look: look, in: show)
+    }
+}
+
 /// Pictures that show at the shape they have, so that nothing of a drawing is cut off.
 private struct SurfaceImage: View {
     @Environment(\.displayScale) private var displayScale
     let file: URL
     let side: Double
-    @State private var image: UIImage?
+    @Binding var image: UIImage?
 
     var body: some View {
         ZStack {
@@ -53,10 +110,12 @@ private struct LoadsPictures: ViewModifier {
 struct SurfacePicture: View {
     @Environment(Conversation.self) private var conversation
     @Environment(SurfaceModel.self) private var surface
+    @Environment(PictureShow.self) private var show: PictureShow?
+    @Environment(\.picturePlace) private var place
     let node: Node
-    @State private var shown: URL?
+    @State private var look: UIImage?
 
-    private var words: String { node.explicitAccessibilityAttributes?.label ?? node.string(for: "description") ?? "" }
+    private var words: String { node.pictureWords }
 
     /// How large it is at most.
     private var most: CGSize {
@@ -82,14 +141,13 @@ struct SurfacePicture: View {
             }
         }
         .modifier(LoadsPictures(sources: source.map { [$0] } ?? []))
-        .quickLookPreview($shown)
     }
 
-    private var isSmall: Bool { most.width <= 40 }
+    private var isSmall: Bool { node.isSmallPicture }
 
     @ViewBuilder
     private func picture(_ file: URL, _ shape: Double) -> some View {
-        let picture = frame(shape) { SurfaceImage(file: file, side: max(most.width, most.height)) }
+        let picture = frame(shape) { SurfaceImage(file: file, side: max(most.width, most.height), image: $look) }
         if isSmall {
             picture
                 .accessibilityElement()
@@ -97,12 +155,17 @@ struct SurfacePicture: View {
                 .accessibilityAddTraits(.isImage)
                 .accessibilityHidden(words.isEmpty)
         } else {
-            Button { shown = file } label: {
+            let slide = surface.slide(node, node.string(for: "url"), words, at: place)
+            Button {
+                OpensSlide(conversation: conversation, surface: surface, show: show, place: place)(slide, look)
+            } label: {
                 picture
                     .contentShape(.rect)
                     .lightsUp(in: outline)
             }
             .buttonStyle(.plain)
+            .modifier(GrowsIfAny(slide: slide))
+            .accessibilityIdentifier("surface-picture")
             .accessibilityLabel(words.isEmpty ? "Picture" : words)
             .accessibilityAddTraits(.isImage)
         }
@@ -127,6 +190,14 @@ struct SurfacePicture: View {
     }
 }
 
+private struct GrowsIfAny: ViewModifier {
+    let slide: PictureShow.Slide?
+
+    func body(content: Content) -> some View {
+        if let slide { content.grows(slide.id) } else { content }
+    }
+}
+
 /// Says what one would see.
 private struct MissingPicture: View {
     let words: String
@@ -143,19 +214,33 @@ private struct MissingPicture: View {
 struct SurfaceCompare: View {
     @Environment(Conversation.self) private var conversation
     @Environment(SurfaceModel.self) private var surface
+    @Environment(PictureShow.self) private var show: PictureShow?
+    @Environment(\.picturePlace) private var place
     let node: Node
     @State private var at = 0.5
     @State private var start: Double?
-    @State private var shown: URL?
+    @State private var looks: [String: UIImage] = [:]
 
     private struct Side {
-        let source: String?
+        let key: String
+        let slide: PictureShow.Slide?
         let label: String
+        var source: String? { slide?.id.source }
     }
 
     private func side(_ key: String) -> Side {
         let value = node.json(key)
-        return Side(source: surface.source(value["url"]?.string), label: value["label"]?.word ?? "")
+        let label = value["label"]?.word ?? ""
+        return Side(key: key, slide: surface.slide(node, value["url"]?.string, label, at: place), label: label)
+    }
+
+    private func image(_ side: Side, _ file: URL) -> some View {
+        SurfaceImage(file: file, side: Self.highest, image: $looks[side.key])
+    }
+
+    private func open(_ side: Side) {
+        OpensSlide(conversation: conversation, surface: surface, show: show, place: place)(
+            side.slide, looks[side.key])
     }
 
     var body: some View {
@@ -164,7 +249,7 @@ struct SurfaceCompare: View {
         let fates = sources.map { conversation.pictures[$0] }
         Group {
             if sources.count == 2, case .there(let first, _)? = fates[0], case .there(let second, let shape)? = fates[1] {
-                pictures(first, second, shape, before.label, after.label)
+                pictures(first, second, shape, before, after)
             } else if sources.count < 2 || fates.contains(where: { $0 == .gone || $0 == .unreachable }) {
                 MissingPicture(words: node.string(for: "description") ?? "")
             } else {
@@ -172,13 +257,12 @@ struct SurfaceCompare: View {
             }
         }
         .modifier(LoadsPictures(sources: sources))
-        .quickLookPreview($shown)
     }
 
     private static let highest = 520.0
 
     private func pictures(
-        _ before: URL, _ after: URL, _ shape: Double, _ first: String, _ second: String
+        _ before: URL, _ after: URL, _ shape: Double, _ first: Side, _ second: Side
     ) -> some View {
         Color.clear
             .aspectRatio(shape, contentMode: .fit)
@@ -186,15 +270,15 @@ struct SurfaceCompare: View {
                 GeometryReader { proxy in
                     let line = proxy.size.width * at
                     ZStack(alignment: .topLeading) {
-                        SurfaceImage(file: after, side: Self.highest).onTapGesture { shown = after }
-                        SurfaceImage(file: before, side: Self.highest)
+                        image(second, after).onTapGesture { open(second) }
+                        image(first, before)
                             .mask(alignment: .leading) { Rectangle().frame(width: line) }
                             .contentShape(Rectangle().size(width: line, height: proxy.size.height))
-                            .onTapGesture { shown = before }
+                            .onTapGesture { open(first) }
                         HStack {
-                            tag(first)
+                            tag(first.label)
                             Spacer(minLength: 0)
-                            tag(second)
+                            tag(second.label)
                         }
                         handle(proxy.size).position(x: line, y: proxy.size.height / 2)
                     }
@@ -206,8 +290,8 @@ struct SurfaceCompare: View {
             // Before is on the left in every language, as in the pictures.
             .environment(\.layoutDirection, .leftToRight)
             .accessibilityElement()
-            .accessibilityLabel(node.string(for: "description") ?? "\(first), \(second)")
-            .accessibilityValue("\(Int((at * 100).rounded())) percent \(first)")
+            .accessibilityLabel(node.string(for: "description") ?? "\(first.label), \(second.label)")
+            .accessibilityValue("\(Int((at * 100).rounded())) percent \(first.label)")
             .accessibilityAdjustableAction { at = min(1, max(0, at + ($0 == .increment ? 0.1 : -0.1))) }
     }
 

@@ -241,6 +241,7 @@ struct SurfaceDocument: View {
     @State private var column = ThreadColumn()
     /// For its pictures, where the thread itself isn't on show.
     @State private var own: Conversation?
+    @State private var show = PictureShow()
 
     private var environmentID: String? {
         switch file.place {
@@ -272,6 +273,7 @@ struct SurfaceDocument: View {
             }
         }
         .environment(\.threadColumn, column)
+        .opensPictures(in: show)
         .onGeometryChange(for: Double.self) { $0.size.width } action: { column = ThreadColumn(in: $0) }
         .task(id: source) { await read() }
     }
