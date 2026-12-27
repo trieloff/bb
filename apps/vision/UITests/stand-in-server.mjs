@@ -61,6 +61,7 @@ import {
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers, pageAt } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
+import { restoreSurfaces, surfaceCalls } from "./stand-in-surfaces.mjs";
 import {
   isAboutProjects,
   projectAnswer,
@@ -130,6 +131,7 @@ function restoreAll() {
   setWaiting();
   restoreSearch();
   restoreSide();
+  restoreSurfaces();
   setTalk(false);
 }
 
@@ -162,6 +164,7 @@ const pluginAnswers = {
   "push-notifications": notificationAnswers,
   unfurl: linkAnswers,
   rex: { open: rexSession },
+  a2ui: surfaceCalls,
   decisions: {
     ...decisionAnswers,
     ...shelfAnswers,
