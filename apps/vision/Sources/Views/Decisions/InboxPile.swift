@@ -191,7 +191,7 @@ struct PileList: View {
         .listStyle(.sidebar)
         .accessibilityIdentifier("pile")
         .animation(.default, value: focus.stops.map(\.id))
-        .refreshable { await model.board.refreshAll() }
+        .refreshedByPulling { await model.board.refreshAll() }
     }
 
     @ViewBuilder

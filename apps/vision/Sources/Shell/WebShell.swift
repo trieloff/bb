@@ -568,6 +568,7 @@ final class WebShell: NSObject {
 
     /// Runs what a plugin offered, or one of the choices in its menu.
     func run(_ item: PageToolbar.Item, choice: PageToolbar.Item? = nil) {
+        guard !item.isDisabled else { return }
         tellToolbar("run", [item.id, choice?.id ?? NSNull()])
     }
 

@@ -30,7 +30,7 @@ struct ThreadWindow: View {
         .modifier(TalkStage(shell: shell))
         .environment(places)
         .readsBarDirection()
-        .preferredColorScheme(shell?.theme)
+        .windowTheme(shell?.theme)
         .onChange(of: model.profile(reference?.profileID), initial: true) { load() }
         .onChange(of: phase) {
             guard hasLeft else { return }

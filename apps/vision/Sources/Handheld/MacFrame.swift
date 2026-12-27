@@ -17,7 +17,14 @@
                 stack
             }
             .modifier(MacInspector(shell: shell, tab: places.tab))
+            .onGeometryChange(for: Bool.self) { $0.size.width >= Self.roomy } action: { isRoomy in
+                places.showsList = isRoomy
+            }
         }
+
+        /// How wide a window has to be for the thread to have room beside both sidebars.
+        /// Below that the list would lie over it.
+        private static let roomy = 1000.0
 
         private var visibility: Binding<NavigationSplitViewVisibility> {
             Binding {

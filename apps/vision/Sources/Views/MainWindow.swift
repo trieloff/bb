@@ -24,7 +24,7 @@ struct MainWindow: View {
         .environment(places)
         .focusedSceneValue(places)
         #if os(iOS)
-            .preferredColorScheme(shell?.theme)
+            .windowTheme(shell?.theme)
         #endif
         .background { if let shell { PageParking(shell: shell) } }
         #if os(visionOS)

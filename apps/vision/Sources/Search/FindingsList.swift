@@ -35,7 +35,7 @@ struct FindingsList: View {
         #else
             .scrollDismissesKeyboard(.immediately)
         #endif
-        .refreshable { await onRefresh() }
+        .refreshedByPulling { await onRefresh() }
         .overlay { if searcher.foundNothing { nothing.modifier(ListGround()) } }
         .environment(\.threadHand, hand)
         .environment(\.threadLinks, links)

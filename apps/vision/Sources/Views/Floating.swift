@@ -29,7 +29,7 @@ extension View {
         #if os(visionOS)
             floats(in: shape)
         #else
-            background(Color(uiColor: .tertiarySystemBackground), in: shape)
+            background(Color.raised, in: shape)
                 .overlay { shape.strokeBorder(.quaternary, lineWidth: 0.5) }
                 .shadow(color: .black.opacity(0.12), radius: 14, y: 4)
         #endif
@@ -76,7 +76,54 @@ enum ButtonSize {
     static let margin = 3.0
 }
 
+extension View {
+    /// Dresses the window in the theme chosen in bb. On a Mac, SwiftUI would leave out the
+    /// title and the toolbar, which are the window's own.
+    @ViewBuilder
+    func windowTheme(_ theme: ColorScheme?) -> some View {
+        #if targetEnvironment(macCatalyst)
+            background { WindowTheme(theme: theme) }
+        #else
+            preferredColorScheme(theme)
+        #endif
+    }
+
+    /// For a button in a bar. A Mac's doesn't show it, and has to do nothing by itself: when
+    /// one is switched off or on, AppKit fails to lay the window's toolbar out while bb's
+    /// theme isn't the Mac's, and ends the app.
+    @ViewBuilder
+    func disabledInBar(_ isDisabled: Bool) -> some View {
+        #if targetEnvironment(macCatalyst)
+            self
+        #else
+            disabled(isDisabled)
+        #endif
+    }
+
+    /// A Mac's lists aren't pulled, and keep up by themselves. The control for it even ends
+    /// the app at times: taking a list away has the toolbar made again from views that are
+    /// half gone.
+    @ViewBuilder
+    func refreshedByPulling(_ refresh: @escaping @MainActor () async -> Void) -> some View {
+        #if targetEnvironment(macCatalyst)
+            self
+        #else
+            refreshable { await refresh() }
+        #endif
+    }
+}
+
 extension Color {
+    #if !os(visionOS)
+        /// The ground of what floats over a page and is filled. A Mac's third one is a
+        /// dark grey, not white.
+        #if targetEnvironment(macCatalyst)
+            static let raised = Color(uiColor: .secondarySystemGroupedBackground)
+        #else
+            static let raised = Color(uiColor: .tertiarySystemBackground)
+        #endif
+    #endif
+
     /// What is drawn on something in the colour of text.
     static var onLabel: Color {
         #if os(visionOS)

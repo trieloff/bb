@@ -161,7 +161,7 @@ private struct BoxGround: ViewModifier {
         content
             .fixedSize(horizontal: false, vertical: true)
             #if !os(visionOS)
-                .background(isSolid ? Color(uiColor: .tertiarySystemBackground) : .clear, in: shape)
+                .background(isSolid ? Color.raised : .clear, in: shape)
             #endif
             .floats(in: shape)
     }

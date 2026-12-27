@@ -120,19 +120,28 @@ struct ThreadMenuButton<Label: View>: View {
     let shell: WebShell
     /// What comes first in it.
     var first: [UIAction] = []
+    /// Where the button is, if that's known without looking.
+    var place: (() -> CGRect)?
     @ViewBuilder let label: Label
 
     var body: some View {
-        AnchoredButton { frame in
-            shell.openThreadMenu(at: frame, after: first, adding: additions(frame))
-        } label: {
-            label
+        Group {
+            if let place {
+                Button { open(at: place()) } label: { label }
+            } else {
+                AnchoredButton(action: open) { label }
+            }
         }
-        .disabled(shell.phase != .ready)
+        .disabledInBar(shell.phase != .ready)
         .accessibilityIdentifier("thread-actions")
     }
 
-    private func reload() { Task { await shell.reload() } }
+    private func open(at frame: CGRect) {
+        guard shell.phase == .ready else { return }
+        shell.openThreadMenu(at: frame, after: first, adding: additions(frame))
+    }
+
+    private func reload() { shell.reloadAll() }
 
     private func additions(_ frame: CGRect) -> [UIMenuElement] {
         let share = UIAction(title: "Share…", image: UIImage(systemName: "square.and.arrow.up")) {
@@ -178,7 +187,17 @@ struct ReloadButton: View {
     let shell: WebShell
 
     var body: some View {
-        Button("Reload", systemImage: "arrow.clockwise") { Task { await shell.reload() } }
+        Button("Reload", systemImage: "arrow.clockwise") { shell.reloadAll() }
             .keyboardShortcut("r", modifiers: .command)
+    }
+}
+
+extension WebShell {
+    /// The page, and on a Mac also the lists, which can't be pulled there.
+    func reloadAll() {
+        Task { await reload() }
+        #if targetEnvironment(macCatalyst)
+            Task { await model.board.refreshAll() }
+        #endif
     }
 }
