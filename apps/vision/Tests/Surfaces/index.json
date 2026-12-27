@@ -628,6 +628,39 @@
    "refused": true
   },
   {
+   "text": "workspace:%2e%2e/%2e%2e/b.png",
+   "refused": true
+  },
+  {
+   "text": "thread-storage:a/..%2f..%2Fb.png",
+   "refused": true
+  },
+  {
+   "text": "thread-storage:%2fetc/b.png",
+   "refused": true
+  },
+  {
+   "text": "workspace:%252e%252e/b.png",
+   "refused": true
+  },
+  {
+   "text": "workspace:..%5cb.png",
+   "refused": true
+  },
+  {
+   "text": "workspace:a%00b.png",
+   "refused": true
+  },
+  {
+   "text": "workspace:a%zzb.png",
+   "refused": true
+  },
+  {
+   "text": "thread-storage:my%20shots%2fa.png",
+   "source": "thread-storage",
+   "path": "my shots/a.png"
+  },
+  {
    "text": "https://example.com/a.png"
   },
   {
