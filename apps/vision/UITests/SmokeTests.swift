@@ -100,9 +100,8 @@ final class SmokeTests: XCTestCase {
 
     /// Whether it's above the list, or what's over the list would take a tap on it.
     private func isUnderTheBar(_ row: XCUIElement) -> Bool {
-        let scope = app.segmentedControls["scope"].firstMatch
         guard let place = row.place else { return false }
-        return place.minY < (scope.exists ? scope.frame.maxY : threads.firstMatch.frame.minY)
+        return place.minY < threads.firstMatch.frame.minY
     }
 
     /// Takes back what put a thread away. The offer slides in over the button for

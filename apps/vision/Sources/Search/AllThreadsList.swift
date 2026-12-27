@@ -5,6 +5,7 @@ import SwiftUI
 struct AllThreadsList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    let top: Narrowing
     let archive: ThreadArchive
     let tokens: [SearchToken]
 
@@ -13,6 +14,7 @@ struct AllThreadsList: View {
         let counted = count(of: days)
         let rowPlaces = rowPlaces
         ThreadList(tab: .search, families: days.families, onRefresh: restart, onLeave: forget) {
+            top
             ForEach(days.days) { day in
                 Section {
                     ThreadRows(families: day.families, places: rowPlaces)
@@ -21,12 +23,10 @@ struct AllThreadsList: View {
                 }
             }
             if hasArchive, archive.hasMore || archive.failure != nil { rest }
+            if days.days.isEmpty, !hasArchive || !archive.hasMore { nothing.modifier(ListRemark()) }
         }
         .listStyle(.sidebar)
         .task(id: filter) { await restart() }
-        .overlay {
-            if days.days.isEmpty, !hasArchive || !archive.hasMore { nothing.modifier(ListGround()) }
-        }
     }
 
     // MARK: - What's listed
@@ -149,17 +149,15 @@ struct AllThreadsList: View {
     }
 }
 
-/// The ground a list has, which an empty one on an iPhone goes without.
-struct ListGround: ViewModifier {
-    @Environment(AppPlaces.self) private var places
-
+/// Why there's nothing in a list, below what narrows it down.
+struct ListRemark: ViewModifier {
     func body(content: Content) -> some View {
-        content.frame(maxWidth: .infinity, maxHeight: .infinity)
-            #if os(iOS)
-                .background {
-                    if places.isStacked { Ground() }
-                }
-            #endif
+        Section {
+            content.frame(maxWidth: .infinity, minHeight: 320)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+        }
     }
 }
 

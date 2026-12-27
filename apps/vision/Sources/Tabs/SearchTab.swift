@@ -23,7 +23,7 @@ struct SearchTab: View {
         TabFrame(shell: shell, tab: .search) { isDesk in
             #if targetEnvironment(macCatalyst)
                 // Its sidebar always has the field.
-                list.safeAreaBar(edge: .top) { narrowing }
+                list
             #else
                 // On the flat half of an iPhone Duo a field would only take room.
                 if isDesk {
@@ -42,21 +42,23 @@ struct SearchTab: View {
 
     @ViewBuilder
     private func narrowed(_ list: some View) -> some View {
-        Group {
-            #if os(visionOS)
-                // Rows would show through a bar there.
-                VStack(spacing: 0) {
-                    narrowing
-                    list
-                }
-            #else
-                list.safeAreaBar(edge: .top) { narrowing }
-            #endif
-        }
-        // Left to itself, the system shows no field in such a tab's list on Apple
-        // Vision Pro, and on an iPhone Duo only once one pulls the list down.
-        .modifier(SearchField(state: state, placement: .navigationBarDrawer(displayMode: .always)))
-        .searchFocused($isFocused)
+        #if os(iOS)
+            if places.isStacked {
+                list.modifier(SearchBox(state: state, isFocused: $isFocused))
+            } else {
+                searchable(list)
+            }
+        #else
+            searchable(list)
+        #endif
+    }
+
+    /// Left to itself, the system shows no field in the list of such a tab on Apple Vision
+    /// Pro, and elsewhere only once one pulls the list down.
+    private func searchable(_ list: some View) -> some View {
+        list
+            .modifier(SearchField(state: state, placement: .navigationBarDrawer(displayMode: .always)))
+            .searchFocused($isFocused)
     }
 
     private var query: Searcher.Query {
@@ -76,10 +78,10 @@ struct SearchTab: View {
     @ViewBuilder
     private var list: some View {
         if query.isEmpty {
-            AllThreadsList(archive: state.archive, tokens: state.tokens)
+            AllThreadsList(top: narrowing, archive: state.archive, tokens: state.tokens)
         } else {
             FindingsList(
-                shell: shell, searcher: state.searcher, query: query,
+                top: narrowing, shell: shell, searcher: state.searcher, query: query,
                 onOpen: { recents.add(state.text) },
                 onWiden: {
                     state.tokens = []
@@ -107,12 +109,8 @@ struct SearchTab: View {
 
     // MARK: - Narrowing it down
 
-    private var narrowing: some View {
-        VStack(spacing: 4) {
-            // Only the plugin puts threads away.
-            if model.board.decisions != nil { ScopePicker() }
-            if !query.isEmpty, !offers.isEmpty { TokenChips(offers: offers) { state.tokens.append($0) } }
-        }
+    private var narrowing: Narrowing {
+        Narrowing(offers: query.isEmpty ? [] : offers) { state.tokens.append($0) }
     }
 
     private var offers: [SearchToken] {
@@ -164,6 +162,31 @@ struct SearchField: ViewModifier {
     }
 }
 
+/// What narrows a list down. It's the first row of it, and scrolls away with the rest.
+struct Narrowing: View {
+    @Environment(AppModel.self) private var model
+    fileprivate let offers: [SearchToken]
+    fileprivate let onChoose: (SearchToken) -> Void
+
+    var body: some View {
+        // Only the plugin puts threads away.
+        let hasScopes = model.board.decisions != nil
+        if hasScopes || !offers.isEmpty {
+            Section {
+                VStack(spacing: 8) {
+                    if hasScopes { ScopePicker() }
+                    if !offers.isEmpty { TokenChips(offers: offers, onChoose: onChoose) }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+            }
+            .listSectionMargins(.top, 0)
+        }
+    }
+}
+
 /// Which threads to list or to search.
 private struct ScopePicker: View {
     @Environment(AppPlaces.self) private var places
@@ -183,8 +206,7 @@ private struct ScopePicker: View {
             ForEach(Self.scopes, id: \.0) { Text($1).tag($0) }
         }
         .pickerStyle(.segmented)
-        .padding(.horizontal)
-        .padding(.vertical, 6)
+        .labelsHidden()
         .accessibilityIdentifier("scope")
     }
 }
@@ -212,7 +234,6 @@ private struct TokenChips: View {
                 }
             }
             .lineLimit(1)
-            .padding(.horizontal)
         }
         .scrollIndicators(.hidden)
         .accessibilityIdentifier("narrow")

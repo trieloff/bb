@@ -7,6 +7,7 @@ struct FindingsList: View {
     @Environment(AppPlaces.self) private var places
     @Environment(\.openURL) private var openURL
     @Environment(\.openWindow) private var openWindow
+    let top: Narrowing
     let shell: WebShell
     let searcher: Searcher
     let query: Searcher.Query
@@ -24,9 +25,11 @@ struct FindingsList: View {
 
     var body: some View {
         List(selection: selection) {
+            top
             ForEach(FindingKind.allCases) { kind in
                 if let part = searcher.parts[kind] { section(kind, part) }
             }
+            if searcher.foundNothing { nothing.modifier(ListRemark()) }
         }
         .listStyle(.sidebar)
         .accessibilityIdentifier("findings")
@@ -36,7 +39,6 @@ struct FindingsList: View {
             .scrollDismissesKeyboard(.immediately)
         #endif
         .refreshable { await onRefresh() }
-        .overlay { if searcher.foundNothing { nothing.modifier(ListGround()) } }
         .environment(\.threadHand, hand)
         .environment(\.threadLinks, links)
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
