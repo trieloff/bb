@@ -42,7 +42,14 @@ final class ScrollKeeper {
     }
 
     private func heldOffset(_ room: Room) -> Double? {
-        held.map { min(max(-room.top, $0 - room.top - Self.margin), room.end) }
+        let above = room.top + sight.room + Self.margin
+        return held.map { min(max(-room.top, $0 - above), room.end) }
+    }
+
+    /// The room for the header was laid out. What's held stands below that.
+    func note(header height: Double) {
+        sight.note(room: height)
+        if let scroll, held != nil { keepEnd(of: scroll) }
     }
 
     private func letGo() { lastTurn = takeAim()?.turn ?? lastTurn }

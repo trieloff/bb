@@ -53,7 +53,8 @@ final class RowSight {
     /// Something above what the person looks at is higher than it was, or less high.
     var onGrowthAbove: (Double) -> Void = { _ in }
     /// What's free above that for the header. A thread may only get it later.
-    private var room: Double?
+    private var free: Double?
+    var room: Double { free ?? 0 }
     private var places: [Conversation.Entry.ID: Place] = [:]
     private weak var scroll: UIScrollView?
     private var lastMove = 0.0
@@ -93,7 +94,7 @@ final class RowSight {
     /// Where the entries are, by how high they are.
     private var rows: [Row] {
         guard let conversation else { return [] }
-        var y = Self.edge + (room ?? 0) + (conversation.hasOlder ? Self.older : 0)
+        var y = Self.edge + room + (conversation.hasOlder ? Self.older : 0)
         var previous: TimelineRow?
         return conversation.entries.compactMap { entry in
             let row = entry.row
@@ -120,9 +121,9 @@ final class RowSight {
 
     /// The room for the header was laid out.
     func note(room height: Double) {
-        let before = room
+        let before = free
         guard before != height else { return }
-        room = height
+        free = height
         if let before, let scroll, Self.edge + before <= scroll.bounds.minY + 1 {
             onGrowthAbove(height - before)
         }
