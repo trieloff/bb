@@ -63,18 +63,59 @@ final class PageCamera {
         let visit = Visit()
         view.navigationDelegate = visit
         guard await visit.go(to: url, in: view, atMost: Self.limit) else { return nil }
-        // Some only draw once they're there.
-        for wait in [600, 1800] {
-            try? await Task.sleep(for: .milliseconds(wait))
-            guard !Task.isCancelled else { return nil }
-            let snapshot = WKSnapshotConfiguration()
-            snapshot.rect = view.bounds
-            snapshot.snapshotWidth = NSNumber(value: width)
-            if let image = try? await view.takeSnapshot(configuration: snapshot), !Self.isBlank(image) {
-                return Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 })
-            }
+        guard await Self.isWorthShowing(view) else { return nil }
+        let snapshot = WKSnapshotConfiguration()
+        snapshot.rect = view.bounds
+        snapshot.snapshotWidth = NSNumber(value: width)
+        guard let image = try? await view.takeSnapshot(configuration: snapshot), !Self.isBlank(image)
+        else { return nil }
+        return Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 })
+    }
+
+    /// What there is to see of a page right now.
+    struct Look: Decodable, Equatable, Sendable {
+        /// Whether something in view is still on its way.
+        let isLoading: Bool
+        /// Whether it asks to sign in, for consent, or for proof of being human.
+        let isWall: Bool
+        /// Whether there's next to nothing on it.
+        let isPoor: Bool
+        /// Differs as long as it changes.
+        let mark: String
+
+        var isGood: Bool { !isLoading && !isWall && !isPoor }
+    }
+
+    private static let script = Bundle.main.url(forResource: "pagelook", withExtension: "js")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        .map { $0 + "\nlookAtPage();" }
+
+    static func look(at view: WKWebView) async -> Look? {
+        guard let script,
+            let answer = try? await view.evaluateJavaScript(script, in: nil, contentWorld: .defaultClient),
+            let json = answer as? String
+        else { return nil }
+        return try? JSONDecoder().decode(Look.self, from: Data(json.utf8))
+    }
+
+    /// Waits until nothing on it changes any more. No picture is better than one of a page
+    /// that's still coming, or that shows a wall.
+    static func isWorthShowing(_ view: WKWebView, atMost limit: Duration = .seconds(8)) async -> Bool {
+        let end = ContinuousClock.now + limit
+        var last: Look?
+        var same = 0
+        while .now < end {
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return false }
+            let look = await look(at: view)
+            same = look != nil && look == last ? same + 1 : 0
+            last = look
+            guard let look else { continue }
+            if look.isGood, same >= 2 { return true }
+            // One that's still empty may fill up. A wall stays.
+            if look.isWall, !look.isLoading, same >= 5 { return false }
         }
-        return nil
+        return false
     }
 
     static func isBlank(_ image: UIImage) -> Bool {

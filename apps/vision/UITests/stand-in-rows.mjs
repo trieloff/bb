@@ -65,6 +65,20 @@ const coupons = unique([...theirs.coupons, ...ours.coupons]);
 https://github.com/example/shop/pull/214
 
 I followed [the guide on contrast](https://example.com/guides/contrast) and took the colours from [this palette](https://example.org/palette). How it turned out is in [the measurements](https://example.net/measurements), and the old notes are at https://example.net/notes.`,
+  kinds: `What I read before I started:
+
+- https://x.com/mira_example/status/1001
+- https://x.com/jon_sample/status/1002
+- https://github.com/example/shop/pull/215
+- https://github.com/example/shop/issues/198
+- https://github.com/example/shop/issues/198#issuecomment-77
+- https://github.com/example/shop/actions/runs/9001
+- https://github.com/example/shop/blob/main/src/basket.ts#L41-L46
+- https://github.com/example/shop/commit/4f2a91c
+- https://github.com/example/shop/releases/tag/v2.4.0
+- https://github.com/example/shop
+- https://developer.apple.com/documentation/swiftui/view/task
+- https://example.com/account/orders`,
 };
 
 const letters = [

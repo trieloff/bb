@@ -167,6 +167,25 @@ extension SmokeTests {
         expect(strip.staticTexts["Asked to merge"].firstMatch, "It doesn't say it was asked", within: 5)
     }
 
+    func testShowsWhatEachLinkIs() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["kinds"]))
+        let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch
+        XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "12 links" }, strip.exists ? strip.label : "")
+        let height = strip.frame.height
+        for start in [
+            "Mira Example on X: Dark mode is done.", "Jon Sample on X: The new settings, side by side., with a photo",
+            "Pull request 215 in shop: Keep coupons when a guest signs in, draft, checks running",
+            "Issue 198 in shop: Coupon is gone after signing in, open", "Comment on 198 in shop",
+            "Run in shop: Keep coupons when a guest signs in, failed", "File in shop: src/basket.ts",
+        ] {
+            let card = strip.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == 'link-card' AND label BEGINSWITH %@", start)).firstMatch
+            for _ in 0..<8 where !card.exists || !card.isHittable { strip.swipeLeft(velocity: .slow) }
+            XCTAssertTrue(card.exists, "There's no card that says “\(start)”")
+        }
+        XCTAssertEqual(strip.frame.height, height, accuracy: 1, "What came changed the size of the cards")
+    }
+
     func testOffersWhatToDoWithAMessage() throws {
         try open(.toggle)
         let message = conversation.staticTexts["Add a dark mode toggle to the settings screen."]
