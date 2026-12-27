@@ -159,12 +159,16 @@ final class ComposerTextView: UITextView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // With little room the title above says the rest.
+        let width = placeholder.size(withAttributes: [.font: hint.font as Any]).width
+        let words = width > bounds.width ? placeholder.prefix { $0 != " " } : placeholder[...]
+        if hint.text != String(words) { hint.text = String(words) }
         hint.frame = CGRect(
             x: 0, y: textContainerInset.top, width: bounds.width, height: lineHeight)
     }
 
     func updatePlaceholder() {
-        hint.text = placeholder
+        setNeedsLayout()
         hint.isHidden = textStorage.length > 0
         accessibilityLabel = placeholder
     }

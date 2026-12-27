@@ -28,7 +28,7 @@ final class InboxFocus {
     /// Whether the answers lie on the flat half of a folded iPhone Duo.
     var isOnDesk = false
 
-    /// Whether what a thread waits for unfolds above its message box, where the
+    /// Whether what a thread waits for unfolds in its message box, where the
     /// thread stands beside a list. Elsewhere there are cards for it.
     var unfolds = false { didSet { if unfolds != oldValue { unfoldShown() } } }
     /// Whether the Inbox itself shows, in which everything starts unfolded.

@@ -19,7 +19,6 @@ extension Notice {
 /// What another thread, an automation or a pull request wrote into this one.
 struct LetterRow: View {
     @Environment(\.threadColumn) private var column
-    @Environment(\.isWaiting) private var isWaiting
     let letter: Notice
 
     var body: some View {
@@ -36,42 +35,13 @@ struct LetterRow: View {
             }
             .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
             .padding(.horizontal, GalleryCard.margin)
-            .background {
-                if isWaiting {
-                    WaitingOutline(shape: GalleryCard.shape)
-                } else {
-                    GalleryCard.shape.fill(Shade.paper)
-                }
-            }
+            .background(Shade.paper, in: GalleryCard.shape)
             .contentShape(.contextMenuPreview, GalleryCard.shape)
             .contextMenu { LetterMenuItems(letter: letter) }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("letter")
-            if !isWaiting { LinkStrip(text: letter.text) }
+            LinkStrip(text: letter.text)
         }
-    }
-}
-
-/// Those that wait to be sent, as they'll look once they are.
-struct HeldLetters: View {
-    let messages: [QueuedMessage]
-    let tellsWhy: Bool
-
-    var body: some View {
-        let letters = messages.compactMap(\.notice)
-        VStack(alignment: .leading, spacing: 6) {
-            Group {
-                if let letter = letters.first, letters.count == 1 {
-                    LetterRow(letter: letter)
-                } else {
-                    LinkStrip(letters: letters)
-                }
-            }
-            .environment(\.isWaiting, true)
-            .opacity(0.7)
-            HeldCaption(message: messages[0], tellsWhy: tellsWhy, isWide: true).font(.subheadline)
-        }
-        .padding(.top, Rhythm.step)
     }
 }
 

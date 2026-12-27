@@ -172,21 +172,21 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a sheet takes it in fields that hide what you enter and can fill it in from
   Passwords. bb puts it into the file the agent named; the agent isn't shown it.
   What other plugins ask with a form of their own stays in the page.
-- **Pills** above the message box, one each for what the thread waits for, its
-  background jobs, its queued messages and its sub-agents. They share the width
-  equally. With enough room each says what it's about, with less only how many
-  there are, and with the least it's a sign. Touch one for the details. That a thread
-  is snoozed, or the connection lost, is a pill among them, so there's never a second
-  row. What the page tells in a pill of its own, such as the lines a thread changed,
-  shows while there are none of these.
+- **One message box**: nothing else floats at the end of a thread. What goes on
+  around it is in the box. The most urgent has a line at its head: what the thread
+  waits for with the suggested answer, a talk, an answer to take back, that it's
+  snoozed or the connection lost, or what the page says, such as that it's archived.
+  The rest are signs before the arrow, with how many there are if there's room:
+  background jobs, sub-agents, messages for later, and what else would have a line.
+  Touch one for the details. While you write on an iPhone they make room.
 - **The title** says which thread this one belongs to, or else its project. The
   first item of its menu goes to that thread.
 - **Queued messages** are in the order they go, each with what it waits for. Touch
   the dots to send one now, edit it, send it later or first, together with those
   above it, or delete it. Swiping sends or deletes, and dragging changes the order.
-  While you write on an iPhone, theirs is the only pill. One that something
-  holds back, such as a busy machine, also stays in the conversation, with the reason
-  and a button that sends it anyway.
+  What goes as soon as it can is a pile at the end of the conversation, with your last
+  one on top and the reason they wait. Its arrow sends them anyway, and a touch on it
+  leads to each of them.
 - **The running step** is at the end of the conversation: how far the agent's to-do
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
@@ -216,9 +216,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   delete it, the app asks with an alert or a sheet.
 - **Notices**: bb's short messages, such as "Thread link copied", come in from the
   top. Swipe one up to dismiss it. What bb says above its message box, such as
-  that a thread is archived or which thread started it, is above the app's, with
-  its buttons. What takes a few words shares one line. The app says there when the
-  server can't be reached.
+  that a thread is archived, is in the app's, with its buttons. The app says there
+  when the server can't be reached.
 - **Toolbar**: what the page has in its header is in the system's bar instead:
   the title, which opens the thread's menu, and the rest is in its details. A
   header with more in it than a bar can show, as in a diff, stays the page's.
@@ -270,15 +269,15 @@ With the [Decisions](#plugins) plugin on the server:
   "Later" puts off the one thing alone, which then waits behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
-  question and its answers unfolded above the message box.
+  question and its answers unfolded in the message box.
   With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile
   and ⌘Z takes back. When nothing waits, the Inbox shows how long things take each
   coordinator, and how many are at work. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
-- **What a thread waits for** is in a pill above its message box, with the
+- **What a thread waits for** is at the head of its message box, with the
   suggested answer on it if there's room. An answer can be taken back for five
-  seconds in the same place. The rest of the pill leads to all of the thread's questions: on an iPhone
+  seconds in the same place. The rest of the line leads to all of the thread's questions: on an iPhone
   in the Inbox, elsewhere it unfolds right there. A snoozed
   thread says there until when, and can be woken. The page hides its own card. The
   inbox leaves out the card of a thread you snoozed, but the thread still shows
@@ -288,7 +287,7 @@ And with any server:
 
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
-- **Talking with bb**, through the Audio plugin: a bar above the tabs or the message box
+- **Talking with bb**, through the Audio plugin: a bar above the tabs, or the head of the message box,
   shows who speaks and what was said last. A tap opens all of it, with the card
   the talk is about, the text of both sides, time and price. The microphone turns
   off with a tap, and holding it hangs up. What the voice answered can be taken
@@ -765,7 +764,7 @@ agents ask and the messages queued. The package puts both into words too, in
 for a plugin's request, which only the page can show.
 
 The work under way comes with the messages, in words from `src/work.ts`, and
-the pills in `Sources/Composer/ThreadStrip.swift` show it. `box.js` hides the page's cards
+the signs in the message box show it. `box.js` hides the page's cards
 for it with the page's box.
 
 ## The message box
@@ -779,6 +778,10 @@ can run at. That's in `prompt.ts`, `suggestions.ts` and `places.ts` of
 `packages/vision-timeline`. `PromptRules.swift` has the same types, so change both
 together.
 
+`BoxNews.swift` puts all that goes on around a thread in one order, and gives the first
+that may have it the line at the head of the box; `BoxSigns.swift` has the rest. Whatever
+is new belongs there, not beside the box.
+
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
 
@@ -789,7 +792,7 @@ such as a plugin that improves a prompt. What was last written in the app counts
 
 The page still has its box, unseen, for its plugins only. `box.js` lists what they
 add to its menus and beside it, and chooses or presses that. What only the page
-can show stays visible at its place, between the app's pills and its edge: the form
+can show stays visible at its place, between the app's box and its edge: the form
 with which a plugin asks something, or a plugin's card or popup.
 
 ## Page menus

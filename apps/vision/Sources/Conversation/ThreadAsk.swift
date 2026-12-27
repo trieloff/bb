@@ -191,6 +191,9 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
 
     var date: Date? { sendAt.map { Date(milliseconds: $0) } }
 
+    /// Whether it goes as soon as it can, and says something.
+    var isInConversation: Bool { !isBad && sendAt == nil && (isOwn || notice != nil) }
+
     func caption(now: Date = .now, calendar: Calendar = .current) -> String {
         guard let date else { return wait }
         return wait.replacing("{time}", with: date.wakeTime(from: now, calendar: calendar))

@@ -227,7 +227,7 @@ final class Conversation {
             Thread.self, from: try await get("threads/\(threadID)"))
         let hasNew = await pending.show(
             lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
-        // What the person just wrote waits above the message box.
+        // What the person just wrote waits, and shows as that.
         if hasNew { echo = nil }
         let about = About(
             projectID: thread.projectId, providerID: thread.providerId,

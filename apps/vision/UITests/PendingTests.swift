@@ -99,44 +99,36 @@ extension SmokeTests {
         queued.firstMatch.tap()
         chooseMenuItem("Delete")
         XCTAssertTrue(app.buttons["Close"].firstMatch.goes(), "The empty list stays")
-        XCTAssertTrue(pill("queue").goes(), "The pill stays without a message")
+        XCTAssertTrue(pill("queue").goes(), "The sign stays without a message")
     }
 
     /// What the person sent stays in sight with the reason it waits, and can go anyway.
     func testSaysWhyAMessageWaits() throws {
         try begin(in: .checkout, waitingWith: Pending(queue: ["held"]))
-        let held = app.otherElements["held"].firstMatch
-        expect(held, "The message isn't in the conversation")
-        expect(held.staticTexts["Then check the contrast of the links"].firstMatch, "It says something else")
-        expect(held.staticTexts["Demo Mac is busy (CPU 96% busy)"].firstMatch, "It doesn't say why it waits")
-        held.buttons["Send now"].firstMatch.tap()
-        XCTAssertTrue(held.goes(within: 10), "It still waits")
+        expect(pile, "The message isn't in the conversation")
+        XCTAssertTrue(pile.label.contains("Then check the contrast of the links"), pile.label)
+        XCTAssertTrue(pile.label.contains("Waits for Demo Mac"), pile.label)
+        XCTAssertFalse(pill("queue").exists, "The box says it again")
+        app.buttons["send-waiting"].firstMatch.tap()
+        XCTAssertTrue(pile.goes(within: 10), "It still waits")
     }
 
-    /// They look as they will once they're sent, not like the person's own.
+    /// The person's own is on top of the pile, which leads to all of them.
     func testTellsWhoseMessagesWait() throws {
         try begin(in: .checkout, waitingWith: Pending(queue: ["timer", "held", "timer", "report"]))
-        let held = app.otherElements.matching(identifier: "held")
-        let timer = held.firstMatch
-        expect(timer, "The automation's message isn't in the conversation")
-        expect(timer.staticTexts["Nightly look"].firstMatch, "It doesn't say which automation it is", within: 5)
-        XCTAssertFalse(
-            timer.staticTexts.matching(NSPredicate(format: "label CONTAINS 'auto_demo1'")).firstMatch.exists,
-            "It shows what's only for the agent")
-        XCTAssertEqual(held.count, 3, "Those that come together aren't")
-        let reason = conversation.staticTexts.matching(
-            NSPredicate(format: "label == 'Demo Mac is busy (CPU 96% busy)'"))
-        XCTAssertEqual(reason.count, 1, "It doesn't say once why they wait")
-        let cards = held.element(boundBy: 2).buttons.matching(identifier: "letter-card")
-        expect(cards.firstMatch, "Two in a row aren't cards")
-        XCTAssertEqual(cards.element(boundBy: 1).label, DemoThread.search.title)
-        openPill("queue")
+        expect(pile, "The messages aren't in the conversation")
+        XCTAssertTrue(pile.label.contains("Then check the contrast of the links"), pile.label)
+        XCTAssertTrue(pile.label.contains("4 wait for Demo Mac"), pile.label)
+
+        try change(.checkout, to: Pending(queue: ["report", "timer"]))
+        XCTAssertTrue(until(within: 10) { pile.label.contains("Nightly look") }, pile.label)
+        XCTAssertTrue(pile.label.contains("2 wait for Demo Mac"), pile.label)
+        XCTAssertFalse(pile.label.contains("auto_demo1"), "It shows what's only for the agent")
+        pile.rest()
+        pile.tap()
         let rows = app.otherElements.matching(identifier: "queued-message")
-        expect(rows.firstMatch.staticTexts["Nightly look"].firstMatch, "The queue doesn't say whose it is")
-        let sender = rows.staticTexts[DemoThread.search.title].firstMatch
-        // It may be further down.
-        if !sender.waitForExistence(timeout: 2) { rows.firstMatch.swipeUp() }
-        expect(sender, "It doesn't say who wrote it")
+        expect(rows.staticTexts["Nightly look"].firstMatch, "The queue doesn't say whose it is")
+        expect(rows.staticTexts[DemoThread.search.title].firstMatch, "It doesn't say who wrote it")
     }
 
     /// A tap still opens the menu, before and after. XCTest can't tap beside one on
@@ -196,7 +188,7 @@ extension SmokeTests {
         expect(app.staticTexts["Check the contrast"].firstMatch, "The agent isn't there", within: 5)
         app.buttons["Close"].firstMatch.tap()
 
-        // The pills keep up with the thread.
+        // The signs keep up with the thread.
         try change(.search, to: Pending(work: ["command"]))
         XCTAssertTrue(pill("agents").goes(within: 10), "The agent stays")
         XCTAssertTrue(todos.goes(), "The to-do list stays")
@@ -303,38 +295,70 @@ extension SmokeTests {
         }
     #endif
 
-    /// That it sleeps is said beside the others, and ends from there.
-    func testHasOneRowWhileAThreadSleeps() throws {
+    /// That it sleeps is said in the box, and ends from there.
+    func testWakesAThreadInItsBox() throws {
         try begin(undoTime: 1, having: .calm)
         choose("Snooze", for: DemoThread.search.title)
         try change(.search, to: Pending(work: ["agents"]))
         choose(scope: "Snoozed")
         thread(DemoThread.search.title).tap()
         expect(pill("agents"), "Nothing says who works", within: 10)
-        // With a button of its own where there's room.
-        let wide = app.otherElements["strip-snoozed"].firstMatch
-        let sleep = pill("snooze")
-        XCTAssertTrue(until { wide.exists || sleep.exists }, "Nothing says that it sleeps")
-        pill("agents").rest()
-        let row = (wide.place ?? sleep.place)?.midY ?? 0
-        XCTAssertEqual(row, pill("agents").frame.midY, accuracy: 4, "There are two rows")
-        if wide.exists {
-            wide.buttons["Wake"].firstMatch.tap()
-        } else {
-            sleep.tap()
-            chooseMenuItem("Wake")
-        }
-        XCTAssertTrue(until { !wide.exists && !sleep.exists }, "It sleeps on")
+        let sleep = app.otherElements["strip-snoozed"].firstMatch
+        expect(sleep, "Nothing says that it sleeps")
+        expectOneBox(with: sleep, pill("agents"))
+        sleep.buttons["Wake"].firstMatch.tap()
+        XCTAssertTrue(sleep.goes(), "It sleeps on")
         XCTAssertTrue(pill("agents").exists, "The others go as well")
     }
 
-    /// One of those above the message box.
+    /// Whatever goes on around a thread, nothing but the message box floats at its end.
+    func testSaysAllOfItInTheBox() throws {
+        try begin(in: .toggle, waitingWith: Pending(queue: ["later"], work: ["command", "agents"]))
+        let question = app.otherElements["thread-strip"].firstMatch
+        let signs = ["queue", "jobs", "agents"].map(pill)
+        expect(question, "The thread doesn't say what it waits for")
+        expect(signs[2], "Nothing says who works", within: 10)
+        expectOneBox(with: [question] + signs + [messageBox])
+
+        startWriting()
+        if app.keyboards.firstMatch.waitForExistence(timeout: 2),
+            UIDevice.current.userInterfaceIdiom == .phone
+        {
+            XCTAssertTrue(question.goes(), "It takes the room of the conversation")
+            expectOneBox(with: signs)
+            app.typeText("Half a thought")
+            XCTAssertTrue(signs[2].goes(), "It takes the room of the words")
+        }
+
+        try ask("archive/\(DemoThread.toggle.id)", Data())
+        let archived = app.otherElements["notice"].firstMatch
+        expect(archived, "Nothing says that it's archived")
+        XCTAssertTrue(messageBox.goes(), "There's still something to write in")
+        expectOneBox(with: archived)
+    }
+
+    private func expectOneBox(with parts: XCUIElement...) { expectOneBox(with: parts) }
+
+    private func expectOneBox(with parts: [XCUIElement]) {
+        let boxes = app.otherElements.matching(identifier: "box")
+        boxes.firstMatch.rest()
+        XCTAssertEqual(boxes.count, 1, "There's more than one box")
+        let box = boxes.firstMatch.frame.insetBy(dx: -1, dy: -1)
+        for part in parts {
+            XCTAssertTrue(part.exists && box.contains(part.frame), "Not in the box: \(part)")
+        }
+    }
+
+    /// What waits to be sent, in the conversation.
+    private var pile: XCUIElement { app.buttons["waiting"].firstMatch }
+
+    /// One of the signs in the message box.
     private func pill(_ name: String) -> XCUIElement {
         app.descendants(matching: .any)["pill-\(name)"].firstMatch
     }
 
     private func openPill(_ name: String) {
-        expect(pill(name), "There's no pill for it")
+        expect(pill(name), "There's no sign for it")
         // It says more once others go, and takes no taps while it changes.
         pill(name).rest()
         pill(name).tap()
@@ -502,7 +526,7 @@ extension SmokeTests {
         }
     #endif
 
-    /// What's above the box is the thread's own, also of one chosen from the list
+    /// What's in the box is the thread's own, also of one chosen from the list
     /// beside another.
     func testShowsWhatWaitsInTheNextThread() throws {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "The list hides the box.")
@@ -515,7 +539,9 @@ extension SmokeTests {
             XCTAssertTrue(
                 until { messageBox.exists && messageBox.label.contains(thread.title) },
                 "“\(thread.title)” doesn't open")
-            expect(pill("queue"), "Nothing says what waits in “\(thread.title)”", within: 8)
+            expect(
+                name == "next" ? pile : pill("queue"), "Nothing says what waits in “\(thread.title)”",
+                within: 8)
             isListAtTop = false
         }
         startWriting()
@@ -531,7 +557,7 @@ extension SmokeTests {
             menuItem("Queue").tap()
         }
         XCTAssertTrue(
-            until(within: 8) { pill("queue").exists && pill("queue").label.contains("2") },
+            until(within: 8) { pile.exists && pile.label.contains("Use the smaller index") },
             "The next one isn't there")
     }
 

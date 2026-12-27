@@ -84,104 +84,27 @@ private struct UserMessageRow: View {
     }
 }
 
-/// What the person just sent, before the server says that it has it.
+/// What the person just sent, before the server says that it has it: fainter than
+/// what arrived.
 struct EchoRow: View {
-    @Environment(Conversation.self) private var conversation
     let echo: Conversation.Echo
 
     var body: some View {
-        SentRow(text: echo.text, waits: conversation.working != nil) {
-            Text("Sending…").foregroundStyle(.secondary)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("echo")
-    }
-}
-
-/// What came to a thread that can't go on right now.
-struct HeldRow: View {
-    let held: Pending.Held
-    /// Whether to say why it can't, which goes for all of them.
-    let tellsWhy: Bool
-
-    var body: some View {
-        Group {
-            switch held {
-            case .own(let message):
-                SentRow(text: message.text ?? message.title, waits: true) {
-                    HeldCaption(message: message, tellsWhy: tellsWhy).multilineTextAlignment(.trailing)
-                }
-            case .letters(let messages): HeldLetters(messages: messages, tellsWhy: tellsWhy)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("held")
-    }
-}
-
-/// What a message waits for, and the way to send it anyway.
-struct HeldCaption: View {
-    @Environment(Conversation.self) private var conversation
-    let message: QueuedMessage
-    let tellsWhy: Bool
-    /// Whether it takes the whole width.
-    var isWide = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            if tellsWhy {
-                Label(conversation.pending.cause ?? message.caption(), systemImage: "clock")
-                    .labelIconToTitleSpacing(5)
-                    .foregroundStyle(.secondary)
-            }
-            if isWide { Spacer(minLength: 0) }
-            if message.canSend {
-                Button("Send now") { Task { await conversation.pending.sendNow(message) } }
-                    .buttonStyle(RoomyButtonStyle(height: Reach.hand))
-                    .padding(.vertical, -12)
-                    .foregroundStyle(Shade.link)
-            }
-        }
-    }
-}
-
-/// A message on its way: fainter than those that arrived, and with a dashed line around
-/// it if it has to wait.
-private struct SentRow<Caption: View>: View {
-    let text: String
-    let waits: Bool
-    @ViewBuilder let caption: Caption
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 20)
         VStack(alignment: .trailing, spacing: 6) {
-            Text(text)
+            Text(echo.text)
                 .lineLimit(12)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
-                .background { if !waits { shape.fill(Shade.paper) } }
-                .overlay { if waits { WaitingOutline(shape: shape) } }
+                .background(Shade.paper, in: .rect(cornerRadius: 20))
                 .opacity(0.7)
-            caption.font(.subheadline)
+            Text("Sending…").font(.subheadline).foregroundStyle(.secondary)
         }
         .padding(.leading, 48)
         .padding(.top, Rhythm.turn)
         .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("echo")
     }
-}
-
-/// Around what has yet to be sent.
-struct WaitingOutline: View {
-    let shape: RoundedRectangle
-
-    var body: some View {
-        shape.strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-    }
-}
-
-extension EnvironmentValues {
-    /// Whether what it shows has yet to be sent.
-    @Entry var isWaiting = false
 }
 
 private struct AnswerRow: View {

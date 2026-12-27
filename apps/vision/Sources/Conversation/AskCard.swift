@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What the thread's agent stopped for, in the place of the message box: there
-/// is nothing to write to it until it has its answer.
+/// What the thread's agent stopped for, in the message box instead of
+/// the message: there is nothing to write to it until it has its answer.
 struct AskCard: View {
     let shell: WebShell
     let pending: Pending
@@ -43,7 +43,6 @@ struct AskCard: View {
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .sizesDecisions()
-        .floatsSolidly(in: .rect(cornerRadius: 26))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name)
         .accessibilityIdentifier("ask")

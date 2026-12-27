@@ -61,7 +61,7 @@ final class WebShell: NSObject {
     var showsContext = false {
         didSet { if showsContext != oldValue { composer.follow(.memory, isOpen: showsContext) } }
     }
-    /// The pill above the message box that the person looks into.
+    /// The sign in the message box that the person looks into.
     var openPill: Pill? {
         didSet {
             if (openPill == nil) != (oldValue == nil) {

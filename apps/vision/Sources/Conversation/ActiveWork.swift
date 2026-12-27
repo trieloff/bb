@@ -10,7 +10,7 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
     }
 
     /// Where it's shown: a to-do list with what the agent is at, and the others
-    /// above the message box.
+    /// as signs in the message box.
     enum Part: Sendable { case todos, jobs, agents }
 
     struct Item: Decodable, Equatable, Identifiable, Sendable {

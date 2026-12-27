@@ -47,19 +47,14 @@ extension View {
 }
 
 /// All that the page has above its message box.
-struct PageCards: View {
+private struct PageCards: View {
     let notices: PageNotices
-    /// Whether there's only room for what can't wait.
-    var isCrowded = false
-    /// Whether the app has a row of its own there. One is enough, and it has what the
-    /// page can't leave unsaid.
-    var hasPills = false
 
     var body: some View {
-        ForEach(notices.state.cards.filter { !$0.isShort }) { card in
-            if card.isAlert == true || !isCrowded { NoticeCard(notices: notices, notice: card) }
+        ForEach(notices.state.cards.filter { !$0.isShort }) {
+            NoticeCard(notices: notices, notice: $0)
         }
-        if !hasPills { WorkBar(notices: notices, isCrowded: isCrowded) }
+        WorkBar(notices: notices)
     }
 }
 
@@ -107,18 +102,24 @@ struct NoticePill: View {
 struct NoticeCard: View {
     let notices: PageNotices
     let notice: PageNotices.Notice
+    /// Whether the message box says it, which has a ground of its own.
+    var isInBox = false
 
     var body: some View {
         Group {
-            if isLine {
-                line
+            if isInBox {
+                content
             } else {
-                NoticeContent(notices: notices, notice: notice)
-                    .floats(in: .rect(cornerRadius: NoticeContent.radius))
+                content.floats(in: .rect(cornerRadius: NoticeContent.radius))
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("notice")
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if isLine { line } else { NoticeContent(notices: notices, notice: notice) }
     }
 
     /// One that says little, with one button at most, looks as what the app
@@ -145,7 +146,7 @@ struct NoticeCard: View {
 }
 
 /// All of them, in place of a message box.
-struct NoticeStack: View {
+private struct NoticeStack: View {
     let shell: WebShell
 
     var body: some View {

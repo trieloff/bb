@@ -134,7 +134,7 @@ final class AppPlaces {
     /// there's one at a time, for as long as it's needed.
     var coversThread: Bool { hasFloatingSidebars && !hasRoomForDetails }
     /// Whether the Inbox has threads beside its list rather than cards, each with
-    /// what it waits for above its message box.
+    /// what it waits for in its message box.
     var answersInThreads = false
     /// The thread of what's chosen in the Inbox's list. Nil if that has a page instead,
     /// which stays behind a thread opened from it.

@@ -4,7 +4,7 @@ import XCTest
 /// samples of stand-in-queue.mjs.
 extension SmokeTests {
     /// What the answers are in: the page with the card, or beside a list what
-    /// unfolds above the message box of the thread.
+    /// unfolds in the message box of the thread.
     private var page: XCUIElement { hasPanel ? any("panel") : app.scrollViews["inbox"].firstMatch }
     private var card: XCUIElement { any(hasPanel ? "panel-title" : "card") }
     private func any(_ id: String) -> XCUIElement {

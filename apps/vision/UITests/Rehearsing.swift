@@ -191,7 +191,10 @@ extension SmokeTests {
         // The system may bring back only a thread's own window of an earlier run.
         let other = app.buttons["Show in main window"].firstMatch
         if !until(within: 5, { tabButton("Inbox").exists }), other.exists { other.tap() }
-        expect(tabButton("Inbox"), "The app doesn't open the server it kept")
+        // Or the thread in which a test failed.
+        if !conversation.exists {
+            expect(tabButton("Inbox"), "The app doesn't open the server it kept")
+        }
     }
 
     /// Has the next test launch the app again.

@@ -2,14 +2,16 @@ import SwiftUI
 
 /// The voice conversation as a bar that stays while the person moves around: a
 /// tap opens all of it, the microphone turns off with a tap, and holding that
-/// hangs up. It stands above the tab bar, or above the message box where there
-/// is one, and shows nothing while the full view is open.
+/// hangs up. It stands above the tab bar, or in the message box where there is one,
+/// and shows nothing while the full view is open.
 struct TalkBar: View {
     #if os(iOS)
         /// Set above the tab bar, where the system gives it its size and shape.
         @Environment(\.tabViewBottomAccessoryPlacement) private var placement
     #endif
     let shell: WebShell
+    /// Whether it's the head of a message box, which has a ground of its own.
+    var isInBox = false
 
     private var talk: PageTalk { shell.talk }
 
@@ -29,11 +31,11 @@ struct TalkBar: View {
             Group {
                 if call.isLive { bar(call) } else { ending(call) }
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(isInBox ? Shade.words : Shade(.white))
             .frame(minHeight: isAboveTabs ? nil : Self.height)
             .frame(maxHeight: isAboveTabs ? .infinity : nil)
-            .background(Shade.talkBar, in: shape)
-            .modifier(TalkBarEdge(talk: talk, shape: shape))
+            .background(isInBox ? Shade(.clear) : Shade.talkBar, in: shape)
+            .modifier(TalkBarEdge(talk: talk, shape: shape, isThere: !isInBox))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("talk-bar")
             .transition(.opacity)
@@ -57,7 +59,7 @@ struct TalkBar: View {
                 withAnimation(.snappy) { talk.isFull = true }
             } label: {
                 HStack(spacing: 11) {
-                    TalkWave(talk: talk)
+                    TalkWave(talk: talk, isOnPaper: isInBox)
                     TimelineView(.periodic(from: .now, by: 1)) { time in
                         Text(call.brief(at: time.date))
                             .font(.subheadline.bold())
@@ -76,7 +78,15 @@ struct TalkBar: View {
             .buttonStyle(.plain)
             .accessibilityHint("Opens the talk")
             .accessibilityIdentifier("open-talk")
-            TalkMicrophone(talk: talk, side: Self.side).padding(.trailing, 4)
+            TalkMicrophone(talk: talk, side: Self.side, isOnPaper: isInBox)
+                .padding(.trailing, isInBox ? 0 : 4)
+            if isInBox {
+                Button("End") { talk.hangUp() }
+                    .buttonStyle(EndTalkStyle())
+                    .padding(.trailing, 8)
+                    .accessibilityLabel("End the talk")
+                    .accessibilityIdentifier("talk-end")
+            }
         }
     }
 
@@ -84,7 +94,7 @@ struct TalkBar: View {
     private func ending(_ call: TalkCall) -> some View {
         HStack(spacing: 8) {
             Image(systemName: call.state == .failed ? "exclamationmark.triangle.fill" : "phone.down.fill")
-                .foregroundStyle(call.state == .failed ? Shade.asking : Shade(.white))
+                .foregroundStyle(call.state == .failed ? Shade.asking : isInBox ? .words : Shade(.white))
                 .accessibilityHidden(true)
             Text(call.reason ?? "The talk is over.")
                 .font(.subheadline.bold())
@@ -106,10 +116,34 @@ struct TalkBar: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close")
         }
-        .environment(\.colorScheme, .dark)
-        .padding(.leading, 18)
+        .modifier(Darkened(isDark: !isInBox))
+        .padding(.leading, isInBox ? 16 : 18)
         .padding(.trailing, 4)
         .padding(.vertical, isAboveTabs ? 0 : 4)
+    }
+}
+
+/// On the talk's own ground, which is always dark.
+private struct Darkened: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    let isDark: Bool
+
+    func body(content: Content) -> some View {
+        content.environment(\.colorScheme, isDark ? .dark : scheme)
+    }
+}
+
+private struct EndTalkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.bold())
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 36)
+            .background(Shade.hangUp, in: .capsule)
+            .opacity(configuration.isPressed ? 0.7 : 1)
+            .contentShape(.rect.inset(by: -4))
+            .lightsUp(in: .capsule)
     }
 }
 
@@ -117,11 +151,12 @@ struct TalkBar: View {
 private struct TalkBarEdge<Outline: InsettableShape>: ViewModifier {
     let talk: PageTalk
     let shape: Outline
+    let isThere: Bool
 
     func body(content: Content) -> some View {
         let voice = TalkVoice(talk)
         content.overlay {
-            shape.strokeBorder(voice.shade.opacity(voice == .nobody ? 0.35 : 0.8), lineWidth: 1.5)
+            shape.strokeBorder(voice.shade.opacity(voice == .nobody ? 0.35 : 0.8), lineWidth: isThere ? 1.5 : 0)
                 .allowsHitTesting(false)
         }
     }

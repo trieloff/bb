@@ -28,6 +28,8 @@ enum TalkVoice: Equatable {
 struct TalkWave: View {
     @Environment(\.accessibilityReduceMotion) private var isCalm
     let talk: PageTalk
+    /// Rather than on the talk's own, which is dark.
+    var isOnPaper = false
 
     private static let heights = [0.35, 0.7, 1, 0.7, 0.3]
 
@@ -41,7 +43,7 @@ struct TalkWave: View {
                     height: voice == .nobody ? 4 : 5 + 17 * Self.heights[index] * min(1, 0.35 + level))
             }
         }
-        .foregroundStyle(voice.shade)
+        .foregroundStyle(isOnPaper ? (voice == .person ? .words : .link) : voice.shade)
         .opacity(voice == .nobody ? 0.6 : 1)
         .frame(width: 27, height: 24)
         .animation(isCalm ? nil : .easeOut(duration: 0.12), value: level)
@@ -149,19 +151,27 @@ struct TalkButtonLabel: View {
 struct TalkMicrophone: View {
     let talk: PageTalk
     var side = 44.0
+    /// Rather than on the talk's own ground, which is dark.
+    var isOnPaper = false
     @State private var isHeld = false
 
     private static let holdTime = 0.8
 
     private var isMuted: Bool { talk.call?.muted == true }
 
+    private var symbolShade: Shade {
+        if isHeld { return Shade(.white) }
+        if isOnPaper { return isMuted ? Shade(.white, dark: .black) : .words }
+        return isMuted ? .talkBar : Shade(.white)
+    }
+
     var body: some View {
         Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
             .font(.system(size: 19, weight: .semibold))
-            .foregroundStyle(isMuted ? Shade.talkBar : Shade(.white))
+            .foregroundStyle(symbolShade)
             .contentTransition(.symbolEffect(.replace))
             .frame(width: side - 6, height: side - 6)
-            .background(isMuted ? Shade(.white) : Shade(.clear), in: .circle)
+            .background(isOnPaper ? (isMuted ? .words : .hollow) : Shade(isMuted ? .white : .clear), in: .circle)
             .background(Shade.hangUp.opacity(isHeld ? 1 : 0), in: .circle)
             .overlay {
                 Circle().trim(from: 0, to: isHeld ? 1 : 0)

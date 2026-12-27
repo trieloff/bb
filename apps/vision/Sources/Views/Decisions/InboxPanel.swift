@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What a thread waits for, unfolded above its message box with all there is to
+/// What a thread waits for, unfolded in its message box with all there is to
 /// answer. It folds into the line it came from.
 struct InboxPanel: View {
     @Environment(AppModel.self) private var model
@@ -41,15 +41,13 @@ struct InboxPanel: View {
         // The rest is for the question, the names and what's below them.
         .environment(\.designHeight, min(max(140, limit - 165), 260))
         .frame(maxWidth: .infinity, alignment: .leading)
-        // By itself, or all in it had the shadow, too.
-        .background { Color.clear.floatsSolidly(in: shape) }
         .contentShape(.contextMenuPreview, shape)
         .contextMenu { EntryActions(focus: focus, entry: entry, open: opening) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel")
     }
 
-    private var shape: RoundedRectangle { .init(cornerRadius: 24, style: .continuous) }
+    private var shape: RoundedRectangle { .init(cornerRadius: BoxSize.radius, style: .continuous) }
 
     /// Designs are there to be looked at, and get more of the room.
     private var limit: Double { max(115, shell.room * (entry.hasPictures ? 0.6 : 0.45) - 70) }
@@ -214,7 +212,7 @@ struct PanelChoice: View {
 }
 
 extension EnvironmentValues {
-    /// Whether answers are in the panel above a message box, which is white and
+    /// Whether answers are in the panel of a message box, which is white and
     /// low, rather than under a card.
     @Entry var isInPanel = false
 }

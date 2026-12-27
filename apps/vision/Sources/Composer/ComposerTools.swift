@@ -3,23 +3,29 @@ import UIKit
 
 /// How large things are in the message box.
 enum BoxSize {
+    /// How much of the row is always for the words.
+    static let words = 88.0
     #if os(visionOS)
         /// What an eye has to rest on.
         static let target = 60.0
         static let disc = 50.0
         static let radius = 30.0
         static let icon = 22.0
+        static let sign = 60.0
     #elseif targetEnvironment(macCatalyst)
         static let target = 36.0
         static let disc = 28.0
         static let radius = 20.0
         static let icon = 15.0
+        static let sign = 32.0
     #else
         /// What a finger has to meet.
         static let target = 44.0
         static let disc = 38.0
         static let radius = 25.0
         static let icon = 19.0
+        /// How narrow what stands beside others may be.
+        static let sign = 40.0
     #endif
 }
 

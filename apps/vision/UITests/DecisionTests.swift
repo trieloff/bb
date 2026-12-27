@@ -1,12 +1,18 @@
 import XCTest
 
-/// Decides things on the card that a thread's strip above its message box opens.
+/// Decides things on the card that the line in a thread's message box opens.
 extension SmokeTests {
     private func button(_ title: String) -> XCUIElement { app.buttons[title].firstMatch }
 
-    /// What the strip above the message box says, which opens the card.
+    /// What the line in the message box says, which opens the card.
     private var strip: XCUIElement {
-        app.descendants(matching: .any)["thread-strip"].firstMatch.buttons.firstMatch
+        app.descendants(matching: .any)["thread-strip"].firstMatch
+    }
+
+    /// It's a line with an answer in it, or only a sign.
+    private func openStrip() {
+        let words = strip.buttons.firstMatch
+        (words.exists ? words : strip).tap()
     }
 
     /// What waits is answered in the Inbox, which leads back.
@@ -14,7 +20,7 @@ extension SmokeTests {
         try XCTSkipIf(hasPanel, "It unfolds in the thread")
         try begin(in: .toggle)
         expect(strip, "The thread doesn't show its card")
-        strip.tap()
+        openStrip()
         let teal = app.descendants(matching: .any)["answer-Teal"].firstMatch
         expect(teal, "The Inbox doesn't open at the card")
         teal.tap()
@@ -32,14 +38,14 @@ extension SmokeTests {
         expect(messageBox, "The thread doesn't open")
         expect(strip, "The thread doesn't say what it waits for")
         XCTAssertFalse(panel.exists, "It's unfolded before anyone asked for it")
-        strip.tap()
+        openStrip()
         expect(teal, "It doesn't unfold", within: 5)
         XCTAssertTrue(messageBox.exists, "It has the place of the message box")
         expectThread("Add a dark mode toggle", "It leaves the thread")
         app.buttons["fold"].firstMatch.tap()
         XCTAssertTrue(panel.goes(), "It doesn't fold again")
 
-        strip.tap()
+        openStrip()
         expect(teal, "It unfolds only once", within: 5)
         teal.tap()
         expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
@@ -51,9 +57,8 @@ extension SmokeTests {
     /// The Inbox leaves this card out, so it opens above the thread.
     func testDecidesOnTheThreadsCard() throws {
         try begin(in: .toggle, leavingItsCardOut: true)
-        let card = strip
-        expect(card, "The thread doesn't show its card")
-        card.tap()
+        expect(strip, "The thread doesn't show its card")
+        openStrip()
         expect(button("Reply…"), "The card doesn't open", within: 5)
         button("Reply…").tap()
         let answer = app.descendants(matching: .any)["decision-reply"].firstMatch
@@ -67,7 +72,7 @@ extension SmokeTests {
     func testShowsTheCardOfASnoozedThread() throws {
         try begin(in: .toggle, leavingItsCardOut: true)
         expect(strip, "The thread doesn't show its card")
-        strip.tap()
+        openStrip()
         expect(button("Teal"), "The card doesn't open", within: 5)
         button("Teal").tap()
         XCTAssertTrue(button("Pink").goes(), "The answer didn't count")
@@ -76,7 +81,7 @@ extension SmokeTests {
     func testHandsBackALooseEnd() throws {
         try begin(in: .toggle, leavingItsCardOut: true)
         expect(strip, "The thread doesn't show its card")
-        strip.tap()
+        openStrip()
         let card = app.collectionViews["decision-card"].firstMatch
         expect(card, "The card doesn't open", within: 5)
         let done = card.switches["Done: Tell the support team"].firstMatch

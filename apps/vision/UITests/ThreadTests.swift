@@ -98,7 +98,7 @@ extension SmokeTests {
     func testAnswersInTheStrip() throws {
         try begin(in: .toggle)
         let answer = app.buttons["strip-answer"].firstMatch
-        expect(answer, "There's no answer above the message box")
+        expect(answer, "There's no answer in the message box")
         XCTAssertEqual(answer.label, "Teal")
         answer.tap()
         let undo = app.buttons["undo-answer"].firstMatch

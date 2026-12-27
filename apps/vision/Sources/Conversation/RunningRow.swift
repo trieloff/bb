@@ -3,7 +3,7 @@ import SwiftUI
 /// How far the agent's to-do list is, and what it's at right now and for how long.
 /// While a call runs, that shows it well enough. This then only keeps its room, so
 /// that nothing moves from one call to the next. What else goes on for the agent is
-/// above the message box.
+/// in the message box.
 struct RunningRow: View {
     @Environment(Conversation.self) private var conversation
     @State private var showsThoughts = false

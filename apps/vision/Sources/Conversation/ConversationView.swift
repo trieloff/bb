@@ -26,6 +26,9 @@ struct ThreadMessages: View {
         .task(id: conversation.threadID) { await model.board.news.readAppointments(of: conversation.threadID) }
     }
 
+    /// Says where the pile is, for the panel to open from.
+    private static let pile = UUID()
+
     private var thread: ThreadReference {
         ThreadReference(
             profileID: shell.profile.id, threadID: conversation.threadID,
@@ -40,6 +43,11 @@ struct ThreadMessages: View {
         }
         if conversation.plugins.contains("side-chat") {
             actions.sideChat = { shell.side.open(.sideChat(about: $0), in: thread) }
+        }
+        actions.queue = { frame in
+            shell.composer.place(.queue, at: frame, in: Self.pile)
+            shell.composer.interrupt()
+            shell.openPill = .queue
         }
         if conversation.canFork {
             actions.fork = { answer in
@@ -117,8 +125,8 @@ struct ConversationView: View {
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()
-                let held = conversation.pending.held
-                ForEach(held) { HeldRow(held: $0, tellsWhy: $0 == held.last) }
+                let waiting = conversation.pending.waiting
+                if !waiting.isEmpty { WaitingPile(messages: waiting) }
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(width: column.width)
@@ -148,7 +156,7 @@ struct ConversationView: View {
         }
         .onChange(of: conversation.sentCount) { keeper.goToEnd() }
         .onChange(of: conversation.echo?.id) { _, id in if id != nil { keeper.goToEnd() } }
-        .onChange(of: conversation.pending.held.count) { before, now in
+        .onChange(of: conversation.pending.waiting.count) { before, now in
             if now > before, isAtEnd || conversation.echo != nil { keeper.goToEnd() }
         }
         .overlay(alignment: .top) { Remark(conversation: conversation) }

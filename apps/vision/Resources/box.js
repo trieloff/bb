@@ -41,6 +41,7 @@ function installBox() {
       })
       .join(", ") +
     "))";
+  var ALONE = "[data-promptbox-shell]:not([data-app-composer])";
   var POPPER = "[data-radix-popper-content-wrapper]";
   var DIALOG = "body > [role=dialog], body > [role=alertdialog]";
   var OPEN = '[aria-haspopup][aria-expanded="true"]';
@@ -499,6 +500,11 @@ function installBox() {
     " :is(" +
     [SLOT, FOOTER].join() +
     ") { position: absolute !important; inset: auto 0 0 !important; } " +
+    taken +
+    ALONE +
+    " :is(" +
+    [WORK, QUEUE].join() +
+    ") { display: none !important; } " +
     taken +
     "[" +
     LEFT +

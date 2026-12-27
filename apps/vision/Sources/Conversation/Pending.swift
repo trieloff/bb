@@ -44,39 +44,11 @@ final class Pending {
     /// Whether the agent is at work, and could take a message in between.
     var isRunning: Bool { status == "active" }
 
-    /// Why the thread doesn't take what's sent to it, though it's at rest.
-    var cause: String? { isRunning ? nil : queue?.lazy.compactMap(\.cause).first }
+    /// What goes as soon as it can, in that order. The conversation has it at its end.
+    var waiting: [QueuedMessage] { (queue ?? []).filter(\.isInConversation) }
 
-    /// What's held up by that, in the order it goes. Nobody expects it to wait, so it
-    /// stays in the conversation.
-    var held: [Held] {
-        guard cause != nil else { return [] }
-        return (queue ?? []).filter { !$0.isBad && $0.date == nil }.reduce(into: []) { held, message in
-            if message.isOwn {
-                held.append(.own(message))
-            } else if message.notice != nil {
-                if case .letters(let others) = held.last {
-                    held[held.count - 1] = .letters(others + [message])
-                } else {
-                    held.append(.letters([message]))
-                }
-            }
-        }
-    }
-
-    enum Held: Equatable, Identifiable {
-        /// The person wrote it.
-        case own(QueuedMessage)
-        /// Others did, one after the other.
-        case letters([QueuedMessage])
-
-        var id: String {
-            switch self {
-            case .own(let message): message.id
-            case .letters(let messages): messages[0].id
-            }
-        }
-    }
+    /// The rest: what goes at some time, or couldn't go.
+    var hidden: [QueuedMessage] { (queue ?? []).filter { !$0.isInConversation } }
 
     func isBusy(_ ask: ThreadAsk) -> Bool { ask.isAnswered || chosen[ask.id] != nil }
 
@@ -172,6 +144,15 @@ final class Pending {
     func sendNow(_ message: QueuedMessage) async {
         let isStarting = ["provisioning", "starting"].contains(status)
         await act("POST", part(message, "send"), Self.json(["mode": isStarting ? "steer" : "auto"]))
+    }
+
+    /// One after the other. Those that went along with one before are gone by then.
+    func sendNow(_ messages: [QueuedMessage]) async {
+        for message in messages where message.canSend {
+            guard queue?.contains(where: { $0.id == message.id }) == true else { continue }
+            await sendNow(message)
+            if failure != nil { return }
+        }
     }
 
     func remove(_ message: QueuedMessage) async { await act("DELETE", part(message)) }

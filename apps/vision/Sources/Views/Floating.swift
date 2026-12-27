@@ -63,19 +63,6 @@ struct RoomyButtonStyle: ButtonStyle {
     }
 }
 
-/// Lets glass that is close together flow into one, where there is any.
-struct FloatingGroup<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        #if os(visionOS)
-            content
-        #else
-            GlassEffectContainer(spacing: 0) { content }
-        #endif
-    }
-}
-
 /// How large the buttons of the message box are.
 enum ButtonSize {
     #if os(visionOS)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What waits for the person. On a phone it's one card after the other. Beside
 /// the list on an iPad and Apple Vision Pro stands the thread of the one chosen,
-/// with what it waits for unfolded above its message box.
+/// with what it waits for unfolded in its message box.
 struct InboxTab: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell

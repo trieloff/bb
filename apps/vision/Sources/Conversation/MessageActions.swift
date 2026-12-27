@@ -9,6 +9,8 @@ struct MessageActions {
     /// Goes on from there in a thread of its own.
     var fork: ((Answer) -> Void)?
     var edit: ((UserMessage) -> Void)?
+    /// Shows all that waits to be sent, from there in the window.
+    var queue: ((CGRect) -> Void)?
     /// The address of a message, by its number.
     var link: ((_ message: Int) -> URL?)?
 }

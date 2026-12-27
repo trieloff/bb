@@ -1,16 +1,14 @@
 import SwiftUI
 
 /// What the page and its plugins have to say about a thread in a word or two,
-/// in one line above the message box. What goes on in it is said in the thread.
+/// in one line where the page has its own message box.
 struct WorkBar: View {
     let notices: PageNotices
-    /// Whether there's only room for what can't wait.
-    var isCrowded = false
 
     var body: some View {
-        let cards = notices.state.cards.filter { $0.isShort && ($0.isAlert == true || !isCrowded) }
+        let cards = notices.state.cards.filter(\.isShort)
         // The title says which thread it belongs to.
-        let chips = isCrowded ? [] : notices.state.chips.filter { $0.brief == nil }
+        let chips = notices.state.chips.filter { $0.brief == nil }
         if !cards.isEmpty || !chips.isEmpty {
             ViewThatFits(in: .horizontal) {
                 ChipRow { pills(cards, chips) }
@@ -81,7 +79,7 @@ struct ChipRow: Layout {
     private static func gaps(_ count: Int) -> CGFloat { spacing * CGFloat(max(0, count - 1)) }
 }
 
-/// A small button in the line above the message box.
+/// A small button in the line above the page's message box.
 struct ChipStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.modifier(ChipShape(isButton: true))

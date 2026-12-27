@@ -79,6 +79,21 @@ struct BoxScriptTests {
         #expect(try await !sees(page, "root"))
     }
 
+    /// An archived thread has no message box, but may still have an agent at work.
+    @Test func leavesItsPlaceToTheAppWithoutABox() async throws {
+        let page = try await ScriptedPage(
+            """
+            <div data-promptbox-shell><div>
+              <section id="work" aria-label="Background agents">Running</section>
+              <section id="past" aria-label="Thread history">Archived</section>
+            </div></div>
+            """, scripts: "menus", "toolbar", "box")
+        let height = "result = String(work.offsetHeight > 0) + (past.offsetHeight > 0)"
+        #expect(try await page.run(height) == "truetrue")
+        try await page.run("__bbVisionBox.take(true, false, false)")
+        #expect(try await page.run(height) == "falsetrue")
+    }
+
     /// An agent's question the app can't ask, and a card of a plugin that it can't
     /// read, still show.
     @Test func keepsWhatOnlyThePageCanShow() async throws {

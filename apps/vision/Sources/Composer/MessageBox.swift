@@ -2,8 +2,9 @@ import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The app's message box, with all that stands on it: what goes on around its
-/// thread, and what the agent wants to know, which has the box's place.
+/// The app's message box. Nothing else floats at the end of a thread: what goes on
+/// around it is in the box, and what the agent wants to know has the place of the
+/// message there.
 struct MessageBox: View {
     /// What's written there goes to a thread, or begins one.
     enum Place: Hashable, Sendable {
@@ -19,8 +20,13 @@ struct MessageBox: View {
     }
 
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
     let place: Place
+    /// What waited for an answer here, to know which one to take back.
+    @State private var known: Set<Attention.Entry.ID> = []
+    /// What the person wants to read of what the page says.
+    @State private var lifted: PageNotices.Notice.ID?
 
     private var composer: Composer { shell.composer(at: place) }
 
@@ -34,24 +40,53 @@ struct MessageBox: View {
     }
 
     var body: some View {
+        let news = isOnShow
+            ? BoxNews(
+                shell, at: place, isCrowded: isCrowded, hasWords: composer.hasText, known: known,
+                lifted: lifted) : nil
+        let content = content
         VStack(spacing: 8) {
-            FloatingGroup {
-                VStack(spacing: 8) {
-                    if isOnShow { around }
-                    #if os(visionOS)
-                        content
-                    #else
-                        content.modifier(HoldsSuggestions(composer: composer))
-                    #endif
+            if news?.isEmpty == false || content.isThere {
+                VStack(spacing: 0) {
+                    if let news, let head = news.head {
+                        BoxHead(news: news, subject: head)
+                        if content.isThere || !news.signs.isEmpty { hairline }
+                    }
+                    switch content {
+                    case .nothing: EmptyView()
+                    case .ask(let ask, let conversation):
+                        // Nothing of the window's environment gets here.
+                        AskCard(shell: shell, pending: conversation.pending, ask: ask)
+                            .environment(shell.model)
+                            .environment(conversation)
+                    case .writing:
+                        // The place may change below it, as from one thread to the next. The
+                        // system's views in it stay with the composer they were made for.
+                        WritingBox(
+                            shell: shell, composer: composer, placeholder: placeholder,
+                            signs: news.flatMap { news in
+                                news.signs.isEmpty ? nil : BoxSigns(news: news) { lifted = $0 }
+                            }
+                        )
+                        .id(ObjectIdentifier(composer))
+                    }
+                    if !content.isWriting, let news, !news.signs.isEmpty {
+                        if content.isThere { hairline }
+                        BoxSigns(news: news) { lifted = $0 }
+                            .padding(3)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
-            }
-            #if os(visionOS)
-                // Two layers above the messages would be one too many to read.
+                .modifier(BoxGround(isSolid: news?.head?.isPanel == true || content.isAsk))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("box")
+                .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: news?.head?.id)
                 .modifier(HoldsSuggestions(composer: composer))
-            #endif
+            }
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: news?.entries ?? [], initial: true) { _, ids in known.formUnion(ids) }
         .task(id: Subject(place: place, about: conversation?.about)) { await composer.readOptions() }
         .task(id: sharing) { if shell.phase == .ready { await composer.meetPage() } }
         .onChange(of: isOnShow && shell.box.state?.layers.isEmpty == false) { _, isCovered in
@@ -78,43 +113,34 @@ struct MessageBox: View {
             subject: Subject(place: place, about: conversation?.about))
     }
 
-    // MARK: - Above it
-
-    @ViewBuilder
-    private var around: some View {
-        if TalkBar.isOn(shell) { TalkBar(shell: shell) }
-        if place == .newThread {
-            PageCards(notices: shell.notices, isCrowded: isCrowded)
-        } else {
-            ThreadStrip(shell: shell, isCrowded: isCrowded)
-        }
-    }
+    // MARK: - What's in it
 
     /// On a phone what is being written needs the room above the keyboard.
     private var isCrowded: Bool {
         composer.isEditing && widthClass == .compact && !shell.inbox.unfolds
     }
 
-    // MARK: - The box
+    private var hairline: some View {
+        Rectangle().fill(Shade.hairline).frame(height: 0.5).accessibilityHidden(true)
+    }
 
-    @ViewBuilder
-    private var content: some View {
-        if conversation?.about?.isArchived == true {
-            // Nothing more can be said there.
-            EmptyView()
-        } else if isOnShow, shell.askEntry != nil || shell.hasAnsweredAsk || shell.isPageAsking {
-            EmptyView()
-        } else if isOnShow, let ask = shell.ask, let conversation {
-            // Nothing of the window's environment gets here.
-            AskCard(shell: shell, pending: conversation.pending, ask: ask)
-                .environment(shell.model)
-                .environment(conversation)
-        } else {
-            // The place may change below it, as from one thread to the next. The
-            // system's views in it stay with the composer they were made for.
-            WritingBox(shell: shell, composer: composer, placeholder: placeholder)
-                .id(ObjectIdentifier(composer))
-        }
+    private enum Content {
+        /// Nothing can be said there, or something else has the place for it.
+        case nothing
+        case ask(ThreadAsk, Conversation)
+        case writing
+
+        var isThere: Bool { if case .nothing = self { false } else { true } }
+        var isAsk: Bool { if case .ask = self { true } else { false } }
+        var isWriting: Bool { if case .writing = self { true } else { false } }
+    }
+
+    private var content: Content {
+        if conversation?.about?.isArchived == true { return .nothing }
+        guard isOnShow else { return .writing }
+        if shell.askEntry != nil || shell.hasAnsweredAsk || shell.isPageAsking { return .nothing }
+        if let ask = shell.ask, let conversation { return .ask(ask, conversation) }
+        return .writing
     }
 
     private var placeholder: String {
@@ -122,6 +148,22 @@ struct MessageBox: View {
             return composer.start?.makesCoordinator == true ? "Add to the brief" : "Ask anything"
         }
         return shell.model.board.title(of: thread).map { "Message \($0)" } ?? "Message"
+    }
+}
+
+/// The glass all of it stands on. With buttons and more to read in it, which glass isn't
+/// good for, it's filled.
+private struct BoxGround: ViewModifier {
+    let isSolid: Bool
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: BoxSize.radius, style: .continuous)
+        content
+            .fixedSize(horizontal: false, vertical: true)
+            #if !os(visionOS)
+                .background(isSolid ? Color(uiColor: .tertiarySystemBackground) : .clear, in: shape)
+            #endif
+            .floats(in: shape)
     }
 }
 
@@ -149,11 +191,12 @@ private struct WritingBox: View {
     let shell: WebShell
     let composer: Composer
     let placeholder: String
+    /// What goes on around the thread, before the arrow.
+    let signs: BoxSigns?
 
     var body: some View {
         content
-            .fixedSize(horizontal: false, vertical: true)
-            .floats(in: .rect(cornerRadius: BoxSize.radius))
+            .contentShape(.rect)
             .onDrop(of: [.image, .movie, .pdf, .fileURL], isTargeted: nil) { providers in
                 composer.attach(providers)
                 return true
@@ -182,8 +225,11 @@ private struct WritingBox: View {
                     focusRequest: composer.focusRequest, insertion: composer.insertion,
                     placeholder: placeholder, maximumHeight: shell.room * 0.36
                 )
+                .frame(minWidth: BoxSize.words)
                 .padding(.horizontal, 2)
                 .padding(.vertical, (BoxSize.target - Reach.hand) / 2)
+                // It takes what the words leave it.
+                signs?.layoutPriority(1)
                 SendButton(shell: shell, composer: composer)
             }
             .padding(3)
