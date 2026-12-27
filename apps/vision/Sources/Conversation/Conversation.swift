@@ -77,7 +77,7 @@ final class Conversation {
 
     struct Echo: Equatable, Identifiable {
         let id = UUID()
-        let text: String
+        let parts: [MessageDraft.Part]
     }
 
     /// What's known of the pictures in it.
@@ -461,8 +461,8 @@ final class Conversation {
     @ObservationIgnored private var isNewAbove = false
 
     /// Shows what the person sends before the server has it.
-    func echo(_ text: String) -> Echo {
-        let echo = Echo(text: text)
+    func echo(_ parts: [MessageDraft.Part]) -> Echo {
+        let echo = Echo(parts: parts)
         self.echo = echo
         Task {
             try? await Task.sleep(for: Self.echoTime)

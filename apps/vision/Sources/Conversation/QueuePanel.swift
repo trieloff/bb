@@ -135,7 +135,7 @@ private struct QueuedMessageRow: View {
         .padding(.vertical, 4)
         .contextMenu { actions }
         .swipeActions(edge: .leading) {
-            if message.canSend { sendNow.tint(.accentColor) }
+            if message.canSend { sendNow.tint(Shade.suggestion) }
         }
         .swipeActions { delete }
         .listRowBackground(Color.clear)

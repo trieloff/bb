@@ -52,6 +52,8 @@ struct ThreadRow: View {
     var sign: Attention.Entry.Kind?
     /// Instead of the thread's own, for one with the words searched for.
     var title: AttributedString?
+    /// Whether it has a disc in its colour before it.
+    var hasDisc = false
     /// Nil where its family isn't listed below it.
     let onFold: (() -> Void)?
 
@@ -71,21 +73,26 @@ struct ThreadRow: View {
     }
 
     var body: some View {
-        content
-            .padding(.vertical, 2)
-            .frame(minHeight: RowSize.least, alignment: .center)
-            .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel(thread.title)
-            .accessibilityValue(spoken)
-            .overlay(alignment: isWorking ? .bottomTrailing : .trailing) { fold }
-            // More would leave no room for the words.
-            .padding(.leading, Double(min(row.depth, 2)) * indent)
-            .task(id: isWorking && subject.id == thread.id ? thread.id : nil) {
-                if isWorking, subject.id == thread.id {
-                    await model.board.news.followStep(of: thread.id)
-                }
+        HStack(spacing: 12) {
+            if hasDisc, !typeSize.isAccessibilitySize {
+                ThreadDisc(place ?? thread.projectName, colours: model.board.colours(of: thread))
             }
+            content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        }
+        .padding(.vertical, 2)
+        .frame(minHeight: RowSize.least, alignment: .center)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(thread.title)
+        .accessibilityValue(spoken)
+        .overlay(alignment: isWorking ? .bottomTrailing : .trailing) { fold }
+        // More would leave no room for the words.
+        .padding(.leading, Double(min(row.depth, 2)) * indent)
+        .task(id: isWorking && subject.id == thread.id ? thread.id : nil) {
+            if isWorking, subject.id == thread.id {
+                await model.board.news.followStep(of: thread.id)
+            }
+        }
     }
 
     @ViewBuilder

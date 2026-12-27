@@ -30,7 +30,7 @@ struct CoordinatorRow: View {
         HStack(alignment: .top, spacing: 12) {
             // Large words need all the room.
             if !typeSize.isAccessibilitySize {
-                ThreadTile(image: nil, place: name).padding(.top, 1)
+                ThreadTile(image: nil, place: name, colours: model.board.colours(of: row.family.thread)).padding(.top, 1)
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {

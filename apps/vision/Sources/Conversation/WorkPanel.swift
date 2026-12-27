@@ -99,12 +99,19 @@ private struct WorkItem: View {
 }
 
 private struct ChildRow: View {
+    @Environment(AppModel.self) private var model
     let thread: ThreadSummary
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
+                let colours = model.board.colours(of: thread)
+                ThreadDisc(colours: colours) {
+                    Image(systemName: thread.state.symbolOnDisc)
+                        .foregroundStyle(thread.state.shadeOnDisc ?? colours.onTile)
+                }
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
                     Text(thread.state.label)

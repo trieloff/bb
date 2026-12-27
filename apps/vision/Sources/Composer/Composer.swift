@@ -454,7 +454,7 @@ final class Composer {
         let words = message.words
         clear()
         // A command isn't a message, and one that waits is in the pill above.
-        let echo = waits || words.isEmpty || words.hasPrefix("/") ? nil : conversation?.echo(words)
+        let echo = waits || words.isEmpty || words.hasPrefix("/") ? nil : conversation?.echo(message.parts)
         do {
             let isQueued = try await post(message, steers: steers, compacts: compacts, at: nil)
             await conversation?.pending.reload?()

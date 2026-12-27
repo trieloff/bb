@@ -86,6 +86,13 @@ struct PromptSuggestions: Equatable, Sendable {
         let resource: String
         /// Whether that's all there is to say.
         let submits: Bool
+
+        /// Nil if it's no thread.
+        var threadID: String? {
+            struct Resource: Decodable { let kind, threadId: String? }
+            let resource = try? JSONDecoder().decode(Resource.self, from: Data(resource.utf8))
+            return resource?.kind == "thread" ? resource?.threadId : nil
+        }
     }
 
     struct Group: Decodable, Equatable, Sendable {

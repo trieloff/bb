@@ -115,7 +115,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   once.
 - **Long answers** can be skimmed: what an agent says first, its headings and its bold
   words are bright, and the rest is softer, unless Increase Contrast is on. Code in a
-  line has the colour of the app. A list's marks stand in the margin.
+  line has the colour of a link. A list's marks stand in the margin.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
   edits, searches and the other tools, all of one size. The sign of each tells what
@@ -836,7 +836,17 @@ for it with the page's box.
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
   `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
-  the ground stays neutral.
+  the ground stays neutral, and links and buttons get stronger.
+- What one can act on in a thread is in the colour across from the thread's: links,
+  mentions, code in a line, the arrow that sends, and the buttons in its details. Red,
+  amber and green mean something here, so an opposite between them is turned on to cyan or
+  rose (`SkyColours.across`). `colours(of:)` hands them down to the thread and to what
+  stands beside it, and `Shade.link`, `.linkGround`, `.inWords` and `.suggestion` are the
+  thread's there and the app's blue elsewhere. A colour that says how something stands
+  stays the same everywhere.
+- Where threads come together, each has its own colour: `ThreadTile` in Work, and
+  `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
+  in the box. Signs keep their colours on it.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
 - A coordinator's last 14 days (`CourseLine`) are the lower edge of its band, and the end

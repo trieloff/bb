@@ -22,6 +22,8 @@ struct RightSidebar: View {
                 .environment(shell.look)
             }
         }
+        .coloursBesideBars(of: shell.sky)
+        .animation(.easeOut(duration: 0.3), value: shell.sky)
         .task(id: thread.threadID) { await room.load() }
         .onChange(of: places.showsDetails) { _, isShown in
             if !isShown { room.isMaximized = false }
@@ -103,6 +105,7 @@ struct SideBar: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .tintedByThread()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             #if os(iOS)
