@@ -3,8 +3,8 @@
     {
       "value": {
         "linear-gradient": [
-          "srgb:0.98431,0.96863,0.93725,1.00000",
-          "srgb:0.91373,0.87451,0.80392,1.00000"
+          "srgb:0.04314,0.22745,0.35294,1.00000",
+          "srgb:0.02353,0.13725,0.21961,1.00000"
         ],
         "orientation": {
           "start": {
@@ -22,8 +22,8 @@
       "appearance": "dark",
       "value": {
         "linear-gradient": [
-          "srgb:0.16863,0.16471,0.15294,1.00000",
-          "srgb:0.07843,0.07843,0.07059,1.00000"
+          "srgb:0.03137,0.16471,0.25882,1.00000",
+          "srgb:0.01569,0.08627,0.12157,1.00000"
         ],
         "orientation": {
           "start": {
@@ -40,87 +40,7 @@
   ],
   "groups": [
     {
-      "name": "Pupil",
-      "layers": [
-        {
-          "name": "pupil",
-          "image-name": "pupil.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.08627,0.19608,0.24706,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:0.10196,0.10196,0.10196,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "lighting": "individual",
-      "specular": true,
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.35
-      },
-      "blur-material": 0.3
-    },
-    {
-      "name": "Eye",
-      "layers": [
-        {
-          "name": "eye",
-          "image-name": "eye.svg",
-          "glass": true,
-          "fill-specializations": [
-            {
-              "value": {
-                "solid": "srgb:0.07843,0.21176,0.27451,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.96471,0.94118,0.89412,1.00000"
-              }
-            },
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "lighting": "individual",
-      "specular": true,
-      "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": true,
-        "value": 0.35
-      },
-      "blur-material": 0.3
-    },
-    {
-      "name": "Lower circle",
+      "name": "Lower lid",
       "layers": [
         {
           "name": "lower",
@@ -128,20 +48,9 @@
           "glass": true,
           "fill-specializations": [
             {
-              "value": {
-                "solid": "srgb:0.29412,0.61176,0.56078,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.24706,0.57647,0.52157,1.00000"
-              }
-            },
-            {
               "appearance": "tinted",
               "value": {
-                "solid": "srgb:0.49412,0.49412,0.49412,1.00000"
+                "solid": "srgb:0.54902,0.54902,0.54902,1.00000"
               }
             }
           ]
@@ -150,17 +59,21 @@
       "lighting": "individual",
       "specular": true,
       "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
+        "kind": "neutral",
+        "opacity": 0.6
       },
       "translucency": {
         "enabled": true,
-        "value": 0.35
+        "value": 0.2
       },
-      "blur-material": 0.3
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.6,
+        "depth": 0.6
+      }
     },
     {
-      "name": "Upper circle",
+      "name": "Upper lid",
       "layers": [
         {
           "name": "upper",
@@ -168,20 +81,9 @@
           "glass": true,
           "fill-specializations": [
             {
-              "value": {
-                "solid": "srgb:0.51373,0.71765,0.79608,1.00000"
-              }
-            },
-            {
-              "appearance": "dark",
-              "value": {
-                "solid": "srgb:0.43529,0.66275,0.74902,1.00000"
-              }
-            },
-            {
               "appearance": "tinted",
               "value": {
-                "solid": "srgb:0.65882,0.65882,0.65882,1.00000"
+                "solid": "srgb:0.72157,0.72157,0.72157,1.00000"
               }
             }
           ]
@@ -190,14 +92,59 @@
       "lighting": "individual",
       "specular": true,
       "shadow": {
-        "kind": "layer-color",
-        "opacity": 0.5
+        "kind": "neutral",
+        "opacity": 0.6
       },
       "translucency": {
         "enabled": true,
-        "value": 0.35
+        "value": 0.2
       },
-      "blur-material": 0.3
+      "refractivity": {
+        "enabled": true,
+        "strength": 0.6,
+        "depth": 0.6
+      }
+    },
+    {
+      "name": "Light",
+      "layers": [
+        {
+          "name": "pupil",
+          "image-name": "pupil.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            }
+          ]
+        },
+        {
+          "name": "glow",
+          "image-name": "glow.svg",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:0.18824,0.18824,0.18824,0.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "lighting": "individual",
+      "specular": false,
+      "shadow": {
+        "kind": "none",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
     }
   ],
   "supported-platforms": {

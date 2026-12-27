@@ -97,7 +97,7 @@ struct PageStyle: Equatable, Sendable {
           --muted-foreground: color-mix(in oklab, var(--ink) 76%, var(--canvas)) !important;
           --readback-foreground: color-mix(in oklab, var(--ink) 72%, var(--canvas)) !important;
           --subtle-foreground: color-mix(in oklab, var(--ink) 68%, var(--canvas)) !important;
-          --timeline-accent: #17678a !important;
+          --timeline-accent: #0c6cb0 !important;
         }
         .dark {
           --canvas: \(isRoomSized ? "#171717" : "#000000") !important;
@@ -105,7 +105,7 @@ struct PageStyle: Equatable, Sendable {
           --card: #1c1c1e !important;
           --popover: #1c1c1e !important;
           --primary-foreground: #1c1c1e !important;
-          --timeline-accent: #7cc3de !important;
+          --timeline-accent: #79bdf0 !important;
         }
         """
 
@@ -124,7 +124,7 @@ struct PageStyle: Equatable, Sendable {
           --muted-foreground: oklch(0.88 0 0) !important;
           --subtle-foreground: oklch(0.82 0 0) !important;
           --readback-foreground: oklch(0.85 0 0) !important;
-          --timeline-accent: #a9ddf2 !important;
+          --timeline-accent: #a9d6f7 !important;
           --border: color-mix(in oklab, white 24%, transparent) !important;
           --border-hairline: color-mix(in oklab, white 24%, transparent) !important;
           --border-seam: color-mix(in oklab, white 14%, transparent) !important;

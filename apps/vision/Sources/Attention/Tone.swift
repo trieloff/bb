@@ -74,15 +74,15 @@ extension Shade {
     // draws, lies between the two that are here for dark.
 
     /// Behind the suggestion, with white on it.
-    static let suggestion = Shade(Color(hex: 0x17678A), dark: Color(hex: 0x2A7DA0))
+    static let suggestion = Shade(Color(hex: 0x0C6CB0), dark: Color(hex: 0x2279B8))
     /// Words one can tap.
-    static let link = Shade(Color(hex: 0x17678A), dark: Color(hex: 0x7CC3DE), glass: .white)
+    static let link = Shade(Color(hex: 0x0C6CB0), dark: Color(hex: 0x79BDF0), glass: .white)
     static let linkGround = Shade(
-        Color(hex: 0x17678A).opacity(0.12), dark: Color(hex: 0x5FB3D1).opacity(0.26),
-        glass: Color(hex: 0x6CC0DE).opacity(0.3))
+        Color(hex: 0x0C6CB0).opacity(0.12), dark: Color(hex: 0x5AAEEB).opacity(0.26),
+        glass: Color(hex: 0x6CB8F0).opacity(0.3))
     /// Code and links among other words.
     static let inWords = Shade(
-        Color(hex: 0x17678A), dark: Color(hex: 0x7CC3DE), glass: Color(hex: 0xA9DDF2))
+        Color(hex: 0x0C6CB0), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7))
     /// The coordinators' lines, and where they're slow.
     static let quietLine = Shade(
         Color(hex: 0x6E6E7A), dark: Color(hex: 0xA4A4B0), glass: .white.opacity(0.7))
@@ -103,11 +103,11 @@ extension Shade {
 /// Talking with bb, which is dark everywhere.
 extension Shade {
     static let talkGround = Shade(
-        Color(hex: 0x071318), dark: Color(hex: 0x071318), glass: .black.opacity(0.5))
-    static let talkBar = Shade(Color(hex: 0x0F2630))
+        Color(hex: 0x06121C), dark: Color(hex: 0x06121C), glass: .black.opacity(0.5))
+    static let talkBar = Shade(Color(hex: 0x0E2438))
     /// Around it all while bb speaks, and its words.
-    static let talkRing = Shade(Color(hex: 0x7CC3DE))
-    static let talkWords = Shade(Color(hex: 0xD3ECF6))
+    static let talkRing = Shade(Color(hex: 0x79BDF0))
+    static let talkWords = Shade(Color(hex: 0xD3E9FA))
     static let hangUp = Shade(Color(hex: 0xD93025))
 }
 
