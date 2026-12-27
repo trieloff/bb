@@ -135,6 +135,25 @@ struct AppPlacesFrameTests {
         #expect(places.thread == thread("c"))
     }
 
+    /// Small things have a page, and a thread opened from it would stay in front of it.
+    @Test func returnsToAPageFromTheThreadItLedTo() {
+        let places = AppPlaces()
+        places.isStacked = false
+        places.answersInThreads = true
+        places.putBesideInbox(nil)
+        #expect(!places.isInboxAway)
+        places.open(thread("a"))
+        #expect(places.isInboxAway && places.thread == thread("a"))
+        places.returnToChosen()
+        #expect(!places.isInboxAway && places.thread == nil)
+        places.open(thread("a"))
+        places.choose(.inbox)
+        #expect(places.thread == nil, "The tab itself doesn't lead back")
+        places.open(thread("a"))
+        places.showInbox(first: thread("a"))
+        #expect(places.thread == nil, "The thread covers what it waits for")
+    }
+
     @Test func keepsAThreadBesideItsListWhenItsTabIsChosenAgain() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false

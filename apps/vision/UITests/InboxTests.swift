@@ -275,6 +275,23 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""action":"handBack""#))
     }
 
+    /// A thread opened from their page is in front of it, and their row leads back.
+    func testReturnsToSmallThings() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "You")
+        let end = app.descendants(matching: .any).matching(identifier: "loose-end").firstMatch
+        expect(end, "They aren't there")
+        end.press(forDuration: 1.2)
+        press(app.buttons["Open thread"].firstMatch, "Its thread can't be opened")
+        XCTAssertTrue(end.goes(), "The thread doesn't open")
+        // A narrow window shows either the thread or the list.
+        let back = app.buttons["BackButton"].firstMatch
+        if back.exists && !any("pile-You").exists { back.tap() }
+        go(to: "You")
+        expect(end, "Their row doesn't lead back")
+    }
+
     func testAllowsACommand() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")

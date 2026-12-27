@@ -136,9 +136,14 @@ final class AppPlaces {
     /// Whether the Inbox has threads beside its list rather than cards, each with
     /// what it waits for above its message box.
     var answersInThreads = false
-    /// Whether the thread open in the Inbox is there by itself, rather than opened
-    /// from a page that's still behind it.
+    /// The thread of what's chosen in the Inbox's list. Nil if that has a page instead,
+    /// which stays behind a thread opened from it.
+    private var chosenInInbox: ThreadReference?
     private(set) var isInboxInThread = true
+    /// Whether another thread is in place of what's chosen in the Inbox's list.
+    var isInboxAway: Bool {
+        answersInThreads && path(in: .inbox) != (chosenInInbox.map { [$0] } ?? [])
+    }
     /// Who has the page. Nobody else may take it from there, and once nothing
     /// shows it, it stays until it's out of view.
     private(set) var holder: Pane?
@@ -206,10 +211,16 @@ final class AppPlaces {
 
     /// Has a thread beside the Inbox's list, or nothing, whichever tab shows.
     func putBesideInbox(_ thread: ThreadReference?) {
+        chosenInInbox = thread
         isInboxInThread = thread != nil
         guard path(in: .inbox) != (thread.map { [$0] } ?? []) else { return }
         trails[.inbox] = nil
         threads[.inbox] = thread
+    }
+
+    /// Back to what's chosen in its list, from what that led to.
+    func returnToChosen() {
+        if isInboxAway { putBesideInbox(chosenInInbox) }
     }
 
     /// Has the thread beside one list stay beside the next. The Inbox has threads of
@@ -254,7 +265,7 @@ final class AppPlaces {
     func showInbox(first thread: ThreadReference, entry: Attention.Entry.ID? = nil) {
         if let goesElsewhere { return goesElsewhere(.inbox(first: thread, entry: entry)) }
         origin = threads[tab].map { (tab, $0) }
-        if !answersInThreads { threads[.inbox] = nil }
+        if answersInThreads { returnToChosen() } else { threads[.inbox] = nil }
         tab = .inbox
         inboxFirst = thread
         inboxEntry = entry
@@ -276,8 +287,7 @@ final class AppPlaces {
         if tab == self.tab {
             // Beside its list a thread is in nobody's way.
             if isStacked || tab == .inbox && !answersInThreads { leave() }
-            // Back from what the thread there led to.
-            if tab == .inbox, let first = path(in: tab).first { open(first) }
+            if tab == .inbox { returnToChosen() }
             showsList = true
         }
         if tab != .inbox { inboxFirst = nil }

@@ -154,7 +154,10 @@ struct PileList: View {
     var body: some View {
         let paces = model.board.paces
         let others = paces.others(than: focus.stops)
-        let chosen = Binding { focus.selection } set: { id in
+        // While another thread is in its place, a tap on it leads back.
+        let shown = places.isInboxAway ? nil : focus.selection
+        let chosen = Binding { shown } set: { id in
+            if id == focus.selection { places.returnToChosen() }
             focus.go(to: id)
             places.uncoverThread()
         }
@@ -169,7 +172,7 @@ struct PileList: View {
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(stop.id == focus.selection ? Shade.hollow : Shade(.clear))
+                            .fill(stop.id == shown ? Shade.hollow : Shade(.clear))
                             .background { UnframedRow() })
             }
             .listRowSeparator(.hidden)

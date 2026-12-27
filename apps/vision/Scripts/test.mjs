@@ -125,6 +125,7 @@ const SIMULATORS = {
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testPicksAProject",
       "SmokeTests/testPutsOffOneThing",
+      "SmokeTests/testReturnsToSmallThings",
       "SmokeTests/testShowsAThreadsFilesAndChanges",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
       "SmokeTests/testShowsWhatWaitsInTheNextThread",
