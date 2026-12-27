@@ -37,7 +37,7 @@ struct DesignGallery: View {
                         title: design.choice.title, finding: model.board.designs[entry, design.index],
                         sketch: model.board.designs.sketch(on: design.index, of: entry)?.look,
                         size: CGSize(width: cardWidth(design, height), height: height),
-                        choice: design.choice
+                        choice: design.choice, id: .design(design.index, of: entry)
                     ) {
                         focus.sheet = .pictures(entry, design.index)
                     } take: {
@@ -87,6 +87,12 @@ struct DesignGallery: View {
     #endif
 }
 
+extension PictureShow.Slide.ID {
+    static func design(_ index: Int, of entry: Attention.Entry) -> Self {
+        .init(place: entry.id, source: "design-\(index)")
+    }
+}
+
 /// A design with its name below, which chooses it.
 private struct DesignCard: View {
     @Environment(\.displayScale) private var displayScale
@@ -96,6 +102,7 @@ private struct DesignCard: View {
     let sketch: DesignDesk.Look?
     let size: CGSize
     let choice: AttentionChoice
+    let id: PictureShow.Slide.ID
     let open: () -> Void
     let take: () -> Void
     @State private var image: UIImage?
@@ -107,6 +114,7 @@ private struct DesignCard: View {
                 .buttonStyle(.plain)
                 .disabled(look == nil)
                 .accessibilityLabel(title)
+                .grows(id)
                 .accessibilityHint("Opens it large")
                 .accessibilityIdentifier("design")
             Button(action: take) {

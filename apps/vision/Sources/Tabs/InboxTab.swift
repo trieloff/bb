@@ -153,11 +153,13 @@ struct InboxPlace: ViewModifier {
 struct InboxSheets: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    @Namespace private var space
     @Bindable var focus: InboxFocus
     let open: (Attention.Entry) -> Void
 
     func body(content: Content) -> some View {
         content
+            .environment(\.pictureSpace, space)
             .sheet(item: sheet(isLarge: false)) { sheet in
                 Group {
                     switch sheet {
@@ -177,7 +179,7 @@ struct InboxSheets: ViewModifier {
             #else
                 .fullScreenCover(item: sheet(isLarge: true)) { sheet in
                     if case .pictures(let entry, let index) = sheet {
-                        DesignScreen(focus: focus, entry: entry, index: index)
+                        DesignScreen(focus: focus, entry: entry, index: index, in: space)
                     }
                 }
             #endif

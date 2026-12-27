@@ -10,13 +10,17 @@ struct DesignScreen: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
     let entry: Attention.Entry
+    /// Where the small ones are, which it grows out of.
+    let space: Namespace.ID?
     @State private var index: Int
     @State private var shown: Int?
     @State private var isDrawing = false
     @State private var pen = DesignPen()
+    /// Whether somebody went closer to it.
+    @State private var isClose = false
 
-    init(focus: InboxFocus, entry: Attention.Entry, index: Int) {
-        (self.focus, self.entry) = (focus, entry)
+    init(focus: InboxFocus, entry: Attention.Entry, index: Int, in space: Namespace.ID? = nil) {
+        (self.focus, self.entry, self.space) = (focus, entry, space)
         _index = State(initialValue: index)
         _shown = State(initialValue: index)
     }
@@ -41,7 +45,8 @@ struct DesignScreen: View {
                 .toolbar { buttons }
             #endif
         }
-        .interactiveDismissDisabled(isDrawing)
+        .interactiveDismissDisabled(isDrawing || isClose)
+        .modifier(GrowsOut(id: .design(index, of: entry), space: space))
         #if os(visionOS)
             // Closing the window only sends it to the background, and keeps what's drawn.
             .onChange(of: phase) { if phase == .background, isDrawing { finish() } }
@@ -54,9 +59,9 @@ struct DesignScreen: View {
             LazyHStack(spacing: 0) {
                 ForEach(entry.options.indices, id: \.self) { page in
                     DesignPage(
-                        designs: model.board.designs, entry: entry, index: page, isDrawing: isDrawing && page == index,
-                        pen: pen
-                    )
+                        designs: model.board.designs, entry: entry, index: page, isInFront: page == index,
+                        isDrawing: isDrawing && page == index, pen: pen
+                    ) { if page == index { isClose = $0 } }
                     .frame(width: room.width, height: room.height)
                 }
             }
@@ -71,7 +76,7 @@ struct DesignScreen: View {
             .scrollEdgeEffectHidden(true, for: .all)
             .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         #endif
-        .onChange(of: shown) { _, page in if let page { index = page } }
+        .onChange(of: shown) { _, page in if let page { (index, isClose) = (page, false) } }
         .task(id: entry.id) { await model.board.designs.fetch(entry, from: model.board) }
     }
 
@@ -182,16 +187,27 @@ private struct DesignPage: View {
     let designs: DesignDesk
     let entry: Attention.Entry
     let index: Int
+    let isInFront: Bool
     let isDrawing: Bool
     let pen: DesignPen
+    let onZoom: (Bool) -> Void
     @State private var picture: UIImage?
+    /// The same with what was drawn on it.
+    @State private var drawnOn: UIImage?
+    /// Whether the canvas shows: from when drawing begins to when there's a picture of it.
+    @State private var showsCanvas = false
 
     var body: some View {
         ZStack {
             if let picture {
                 DesignCanvas(
                     picture: picture, marks: designs.sketch(on: index, of: entry)?.marks,
-                    isDrawing: isDrawing, pen: pen)
+                    isDrawing: isDrawing, pen: pen
+                )
+                .opacity(showsCanvas || isDrawing ? 1 : 0)
+                if !showsCanvas, !isDrawing {
+                    ZoomingPicture(picture: drawnOn ?? picture, isInFront: isInFront, onZoom: onZoom)
+                }
             } else if designs[entry, index] == .missing {
                 Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
                     .accessibilityLabel("Picture unavailable")
@@ -206,7 +222,18 @@ private struct DesignPage: View {
             guard let look else { return }
             picture = await PictureReader.image(in: look.file, fitting: 2400)
         }
+        .task(id: sketch) {
+            if let sketch {
+                drawnOn = await PictureReader.image(in: sketch.file, fitting: 2400)
+            } else {
+                drawnOn = nil
+            }
+            if !isDrawing { showsCanvas = false }
+        }
+        .onChange(of: isDrawing) { showsCanvas = isDrawing || pen.marks != nil }
     }
+
+    private var sketch: DesignDesk.Look? { designs.sketch(on: index, of: entry)?.look }
 
     private var look: DesignDesk.Look? {
         if case .there(let look) = designs[entry, index] { look } else { nil }

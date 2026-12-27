@@ -1,5 +1,4 @@
 import ImageIO
-import QuickLook
 import SwiftUI
 
 /// What's known of a thread's pictures, for as long as the app has the thread.
@@ -23,7 +22,7 @@ final class PictureFates {
 }
 
 extension Conversation {
-    fileprivate func fate(of source: String) async -> PictureFates.Fate {
+    func fate(of source: String) async -> PictureFates.Fate {
         do {
             let file = try await fetchFile(source)
             guard let shape = await PictureReader.shape(of: file) else { return .gone }
@@ -47,11 +46,14 @@ struct PictureStrip: View {
     }
 
     @Environment(Conversation.self) private var conversation
+    @Environment(PictureShow.self) private var show: PictureShow?
+    @Environment(\.picturePlace) private var entry
     @Environment(\.threadColumn) private var column
     let pictures: [Picture]
     var alignment = HorizontalAlignment.leading
     @State private var place = Nearness.far
-    @State private var shown: URL?
+    /// Where nothing around it shows pictures.
+    @State private var ownShow = PictureShow()
 
     #if os(visionOS)
         private static let height = 280.0
@@ -63,13 +65,25 @@ struct PictureStrip: View {
 
     private var left: [Picture] { pictures.filter { conversation.pictures[$0.source] != .gone } }
 
-    private var files: [URL] {
-        left.compactMap {
-            if case .there(let file, _) = conversation.pictures[$0.source] { file } else { nil }
+    var body: some View {
+        if show == nil {
+            strip.opensPictures(in: ownShow)
+        } else {
+            strip
         }
     }
 
-    var body: some View {
+    private func slide(_ picture: Picture) -> PictureShow.Slide {
+        .init(place: entry, source: picture.source, label: picture.label)
+    }
+
+    private func open(_ picture: Picture, _ look: UIImage?) {
+        conversation.open(
+            slide(picture).id, among: left.map(slide), look: look, in: show ?? ownShow)
+    }
+
+    @ViewBuilder
+    private var strip: some View {
         if !left.isEmpty {
             NearGate(height: Self.height, place: $place) {
                 GalleryStrip(items: left, alignment: alignment) { picture in
@@ -78,13 +92,13 @@ struct PictureStrip: View {
                     PictureCard(
                         picture: picture, fate: conversation.pictures[picture.source],
                         size: CGSize(width: width(picture), height: Self.height)
-                    ) { shown = $0 }
+                    ) { open(picture, $0) }
+                    .grows(slide(picture).id)
                 }
             }
             .task(id: place == .far ? [] : pictures) {
                 if place != .far { await load() }
             }
-            .quickLookPreview($shown, in: files)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(left.count == 1 ? "1 picture" : "\(left.count) pictures")
             .accessibilityIdentifier("pictures")
@@ -122,11 +136,11 @@ private struct PictureCard: View {
     let picture: PictureStrip.Picture
     let fate: PictureFates.Fate?
     let size: CGSize
-    let open: (URL) -> Void
+    let open: (UIImage?) -> Void
     @State private var image: UIImage?
 
     var body: some View {
-        Button { if let file { open(file) } } label: {
+        Button { open(image) } label: {
             Rectangle().fill(Shade.paper)
                 .overlay {
                     if let image {

@@ -1,4 +1,3 @@
-import QuickLook
 import SwiftUI
 
 /// A card's questions, next steps and loose ends, each a row of a list with what
@@ -117,6 +116,7 @@ extension View {
 
 private struct DecisionPresenter: ViewModifier {
     @Binding var request: DecisionRequest?
+    @State private var show = PictureShow()
 
     func body(content: Content) -> some View {
         content
@@ -125,7 +125,15 @@ private struct DecisionPresenter: ViewModifier {
             }
             .sheet(item: reading) { ReadingSheet(title: $0.id, text: $0.text) }
             .sheet(item: entry) { SecretSheet(ask: $0.ask, pending: $0.pending) }
-            .quickLookPreview(shown, in: pictures)
+            .opensPictures(in: show)
+            .onChange(of: isShowing) { if isShowing { look() } }
+            .onChange(of: show.isOpen) { if !show.isOpen, isShowing { request = nil } }
+    }
+
+    private var isShowing: Bool { if case .pictures = request { true } else { false } }
+
+    private func look() {
+        if case .pictures(let files, let file) = request { show.open(file, among: files) }
     }
 
     private struct Reply: Identifiable {
@@ -164,16 +172,6 @@ private struct DecisionPresenter: ViewModifier {
                 nil
             }
         } set: { if $0 == nil { request = nil } }
-    }
-
-    private var pictures: [URL] {
-        if case .pictures(let files, _) = request { files } else { [] }
-    }
-
-    private var shown: Binding<URL?> {
-        Binding {
-            if case .pictures(_, let shown) = request { shown } else { nil }
-        } set: { file in request = file.map { .pictures(pictures, $0) } }
     }
 }
 

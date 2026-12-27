@@ -88,13 +88,51 @@ extension SmokeTests {
         XCTAssertTrue(until { light.isEnabled }, "It doesn't load")
         light.rest()
         light.tap()
-        let done = app.buttons.matching(
-            NSPredicate(format: "identifier BEGINSWITH 'QLOverlayDone' OR label == 'Done'")
+        let large = large("Light")
+        expect(large, "It doesn't open large", within: 10)
+        large.rest()
+        large.swipeLeft()
+        XCTAssertTrue(until { self.large("Dark").isHittable }, "A swipe doesn't go to the next")
+        // Two taps go closer, where a move only looks around, and two more go back.
+        let dark = self.large("Dark")
+        dark.rest()
+        dark.doubleTap()
+        dark.rest()
+        dark.swipeRight(velocity: .slow)
+        XCTAssertTrue(dark.exists && dark.isHittable, "It went on while it was close")
+        dark.doubleTap()
+        dark.rest()
+        #if os(visionOS)
+            app.buttons["close-picture"].firstMatch.tap()
+        #else
+            dark.swipeDown(velocity: .fast)
+        #endif
+        XCTAssertTrue(app.buttons["close-picture"].firstMatch.goes(), "It stays large")
+        XCTAssertTrue(until { light.isHittable }, "The thread isn't back")
+    }
+
+    /// One that's only linked to opens the same way, not beside the thread.
+    func testOpensALinkedPictureLarge() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["compared", "linked"]))
+        let link = conversation.descendants(matching: .any).matching(
+            NSPredicate(format: "label == 'The cart in the light'")
         ).firstMatch
-        expect(done, "It doesn't open large", within: 10)
-        done.rest()
-        done.tap()
-        XCTAssertTrue(done.goes(), "It stays large")
+        expect(link, "The link isn't there")
+        reach(link, in: conversation)
+        link.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: 10)).tap()
+        let cart = large("The cart in the light")
+        expect(cart, "It doesn't open large", within: 10)
+        cart.rest()
+        cart.swipeRight()
+        XCTAssertTrue(until { self.large("Dark").isHittable }, "The thread's others aren't with it")
+        app.buttons["close-picture"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["close-picture"].firstMatch.goes(), "It stays large")
+    }
+
+    private func large(_ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'large-picture' AND label == %@", title)
+        ).firstMatch
     }
 
     /// The numbers stand in the margin, and are still said with their words.

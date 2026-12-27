@@ -1,8 +1,8 @@
 import QuickLook
 import SwiftUI
 
-/// A file as it reads best: Markdown laid out, a page live, pictures and documents
-/// as the system shows them, and everything else with its lines numbered.
+/// A file as it reads best: Markdown laid out, a page live, a picture whole, documents as
+/// the system shows them, and everything else with its lines numbered.
 struct SideFileView: View {
     let shell: WebShell
     let room: SideRoom
@@ -27,7 +27,8 @@ struct SideFileView: View {
             case .text(let text): SideFileText(text: text, file: file)
             case .markdown(let text): MarkdownDocument(text: text, heading: $heading)
             case .page(let html): SideFilePage(html: html, file: file, room: room)
-            case .picture(let url), .document(let url): SystemPreview(file: url)
+            case .picture(let url): SidePicture(room: room, file: file, copy: url)
+            case .document(let url): SystemPreview(file: url)
             case .failed(let reason):
                 ContentUnavailableView(
                     file.isDeleted ? "Deleted" : "Can’t show this file",
@@ -226,7 +227,59 @@ private struct SideFilePage: View {
     }
 }
 
-/// The system's own view of a file: pictures, PDFs, films, sheets.
+/// A picture from a file. A tap opens it as large as the window, with the other pictures
+/// that are open beside the thread.
+private struct SidePicture: View {
+    let room: SideRoom
+    let file: SideFile
+    let copy: URL
+    @State private var show = PictureShow()
+    @State private var look: UIImage?
+
+    var body: some View {
+        Button { open() } label: {
+            ZStack {
+                if let look {
+                    Image(uiImage: look).resizable().scaledToFit()
+                        .frame(maxWidth: max(240, look.size.width * 2))
+                        .clipShape(.rect(cornerRadius: 14))
+                        .grows(slide(file).id)
+                } else {
+                    ProgressView()
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .opensPictures(in: show)
+        .accessibilityLabel(file.name)
+        .accessibilityHint("Opens it large")
+        .accessibilityIdentifier("side-picture")
+        .task(id: copy) { look = await PictureReader.image(in: copy, fitting: 1600) }
+    }
+
+    private func slide(_ file: SideFile) -> PictureShow.Slide {
+        .init(place: "side", source: file.request?.path ?? file.path, label: file.name)
+    }
+
+    private func open() {
+        let open = room.tabs.listed.compactMap { tab -> SideFile? in
+            if case .file(let file) = tab.content, file.kind == .picture, file.request != nil { file } else { nil }
+        }
+        let files = Dictionary((open + [file]).map { (slide($0).id.source, $0) }) { first, _ in first }
+        var slides = open.map(slide)
+        if !slides.contains(where: { $0.id == slide(file).id }) { slides.append(slide(file)) }
+        show.open(slide(file).id, among: slides, look: look) { [room] source in
+            guard let file = files[source] else { return .gone }
+            if case .picture(let copy) = await SideFileContent.load(file, room) { return .there(copy, shape: 1) }
+            return .gone
+        }
+    }
+}
+
+/// The system's own view of a file: PDFs, films, sheets.
 private struct SystemPreview: UIViewControllerRepresentable {
     let file: URL
 

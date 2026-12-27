@@ -66,6 +66,8 @@
 	<string>bb connects to a bb server on your local network or tailnet.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>bb records voice input and transcribes it into your prompt.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>bb saves pictures you choose to your photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>bb attaches photos you pick to your prompts.</string>
 	<key>NSSupportsLiveActivities</key>

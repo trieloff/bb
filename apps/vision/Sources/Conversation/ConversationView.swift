@@ -7,6 +7,7 @@ struct ThreadMessages: View {
     @AppStorage(Preference.textScale) private var textScale = 1.0
     let shell: WebShell
     let conversation: Conversation
+    @State private var show = PictureShow()
 
     var body: some View {
         ConversationView(
@@ -19,6 +20,7 @@ struct ThreadMessages: View {
         .environment(shell.look)
         .dynamicTypeSize(typeSize.scaled(by: textScale))
         .environment(\.openURL, OpenURLAction(handler: open))
+        .opensPictures(in: show)
         .onChange(of: conversation.phase) { _, phase in
             if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
@@ -79,6 +81,7 @@ struct ThreadMessages: View {
             return .handled
         }
         guard let link = FileLink(url.relativeString) else { return .systemAction }
+        if let picture = link.picture, conversation.open(link: picture, in: show) { return .handled }
         shell.side.open(.link(link), in: thread)
         return .handled
     }
@@ -234,7 +237,7 @@ private struct TimelineRows: View {
 private struct EntryView: View {
     let entry: Conversation.Entry
 
-    var body: some View { TimelineRowView(row: entry.row) }
+    var body: some View { TimelineRowView(row: entry.row).environment(\.picturePlace, entry.id) }
 }
 
 /// Loads the entries before the first one while it can be seen.

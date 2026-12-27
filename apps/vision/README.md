@@ -123,8 +123,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   output and its time as it goes, one that failed its exit code. Touch one to read,
   select and copy all of it, with what the agent thought before.
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of
-  their own, in their own proportions. They open in the system's viewer, where a
-  swipe goes to the next. One whose file is gone is left out.
+  their own, in their own proportions. One opens as large as the window, and so does
+  one that a message only links to. A swipe goes on to the next of the thread, two
+  taps go closer, one leaves nothing but the picture, and a flick down puts it away.
+  Words in it can be selected. Pictures in the message box, beside the thread and on
+  decision cards open the same way. One whose file is gone is left out.
 - **Link cards**: with the Unfurl plugin, all pages a message leads to are cards
   below it. One that names no picture shows how it looks: the device opens it out of
   sight, without cookies. A pull request's card says how it stands, and Merge and

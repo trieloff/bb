@@ -32,6 +32,7 @@ One thing is left for you: the icon in the header works in teal, blue and pink, 
 ![Dark](/demo/pictures/home-dark.png)
 
 The labels are easy to read in both.`,
+  linked: `[The cart in the light](/demo/pictures/phone-light.png)`,
   report: `The coupons stay in the cart now, also after signing in. It's tested and yours to release.
 
 They were lost because \`mergeCarts\` kept only the goods of the two carts. It now takes the coupons along, and drops those that have ended.

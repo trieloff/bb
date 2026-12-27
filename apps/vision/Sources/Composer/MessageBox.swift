@@ -316,6 +316,7 @@ private struct AttachmentStrip: View {
     let composer: Composer
     /// The one the person looks at.
     @State private var file: URL?
+    @State private var show = PictureShow()
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -342,16 +343,38 @@ private struct AttachmentStrip: View {
         .scrollBounceBehavior(.basedOnSize)
         .padding(.top, 4)
         .quickLookPreview($file)
+        .opensPictures(in: show)
     }
 
     private func tile(_ attachment: MessageDraft.Attachment) -> some View {
         Button {
-            Task { file = await composer.file(of: attachment) }
+            if attachment.isPicture {
+                open(attachment)
+            } else {
+                Task { file = await composer.file(of: attachment) }
+            }
         } label: {
             face(attachment.name, composer.pictures[attachment.path])
         }
+        .grows(slide(attachment).id)
         .buttonStyle(.plain)
         .accessibilityLabel(attachment.name)
+    }
+
+    private func slide(_ attachment: MessageDraft.Attachment) -> PictureShow.Slide {
+        .init(place: "box", source: attachment.path, label: attachment.name)
+    }
+
+    private func open(_ attachment: MessageDraft.Attachment) {
+        let pictures = composer.attachments.filter(\.isPicture)
+        show.open(
+            slide(attachment).id, among: pictures.map(slide), look: composer.pictures[attachment.path]
+        ) { [composer] source in
+            guard let picture = pictures.first(where: { $0.path == source }),
+                let file = await composer.file(of: picture)
+            else { return .unreachable }
+            return .there(file, shape: 1)
+        }
     }
 
     @ViewBuilder
