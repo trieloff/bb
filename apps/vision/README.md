@@ -268,7 +268,8 @@ With the [Decisions](#plugins) plugin on the server:
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, along with those that a coordinator of several looks after.
 - **A project's picture** is what its repository shows on GitHub, or else the first
-  picture of its README, or its owner's icon. The Decisions plugin finds them
+  picture of its README, or its owner's icon, in the project's own colour where
+  several share it. The Decisions plugin finds them
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
   Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the

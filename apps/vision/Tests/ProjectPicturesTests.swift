@@ -71,7 +71,9 @@ struct ProjectPicturesTests {
 
     private func answer(_ hashes: [String: String]) -> String {
         let projects = hashes.map {
-            #"{"projectId":"\#($0.key)","hash":"\#($0.value)","width":200,"height":100,"kind":"icon"}"#
+            let kind = $0.value.hasPrefix("e") ? "picture" : "icon"
+            return
+                #"{"projectId":"\#($0.key)","hash":"\#($0.value)","width":200,"height":100,"kind":"\#(kind)"}"#
         }
         return #"{"picturePath":"p","projects":[\#(projects.joined(separator: ","))]}"#
     }
@@ -86,7 +88,14 @@ struct ProjectPicturesTests {
         #expect(look.tile.size == CGSize(width: 48, height: 48) && look.tile.scale == 3)
         #expect(look.sign.size == CGSize(width: 24, height: 24))
         #expect(look.sign.renderingMode == .alwaysOriginal)
-        let cut = try #require(look.tile.cgImage?.cropping(to: CGRect(x: 0, y: 72, width: 1, height: 1)))
+        let pixel = try pixel(of: look.tile, x: 0)
+        #expect(pixel[2] > 200 && pixel[0] < 60, "The ends are in it")
+        #expect(ProjectPictures.look(Data("no picture".utf8)) == nil)
+    }
+
+    /// Red, green, blue and alpha, halfway down.
+    private func pixel(of image: UIImage, x: Int) throws -> [UInt8] {
+        let cut = try #require(image.cgImage?.cropping(to: CGRect(x: x, y: 72, width: 1, height: 1)))
         var pixel = [UInt8](repeating: 0, count: 4)
         let context = try #require(
             CGContext(
@@ -94,8 +103,25 @@ struct ProjectPicturesTests {
                 space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(cut, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        #expect(pixel[2] > 200 && pixel[0] < 60, "The ends are in it")
-        #expect(ProjectPictures.look(Data("no picture".utf8)) == nil)
+        return pixel
+    }
+
+    @Test func givesASharedIconTheColourOfEach() async throws {
+        PictureStub.answer = answer(["a": "f1", "b": "f1", "alone": "f2", "own": "e1", "fork": "e1"])
+        let pictures = ProjectPictures()
+        pictures.attach(session)
+        await pictures.readAll()
+        let red = try #require(pictures.look(of: "a", hue: 25))
+        let green = try #require(pictures.look(of: "b", hue: 145))
+        #expect(red.tile.size == pictures.looks["a"]?.tile.size && red.tile.scale == 3)
+        #expect(red.sign.size == CGSize(width: 24, height: 24))
+        let (redder, greener) = (try pixel(of: red.tile, x: 72), try pixel(of: green.tile, x: 72))
+        #expect(redder[0] > redder[1] && greener[1] > greener[0])
+        #expect(pictures.look(of: "b", hue: 25)?.tile === red.tile, "It's drawn once for each colour")
+        for id in ["alone", "own", "fork"] {
+            #expect(pictures.look(of: id, hue: 25)?.tile === pictures.looks[id]?.tile)
+        }
+        #expect(pictures.look(of: "none", hue: 25) == nil)
     }
 
     @Test func loadsAnOwnersIconOnce() async throws {
