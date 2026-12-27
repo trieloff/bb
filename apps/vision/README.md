@@ -660,8 +660,12 @@ the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's builds. The logs and results are in `build/test`
   until then.
-- `--delete-simulators` deletes the simulators, for all checkouts. A run erases each
-  one after use, as iOS fills it with gigabytes of previews of wallpapers.
+- `--delete-simulators` deletes the simulators, for all checkouts.
+
+A run only shuts its simulator down, as a new one is busy with previews of widgets and
+wallpapers for minutes. The app goes before each run, with all it kept. A simulator that
+has grown past 3 GB is erased, and so is each that's shut down while the Mac has less
+than 50 GB free.
 
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
