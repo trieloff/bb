@@ -96,7 +96,7 @@ private struct ThreadBar: ViewModifier {
                             alignment: .leading)
                     }
                 }
-                ThreadControls(shell: shell, tab: tab)
+                ThreadControls(shell: shell, tab: tab, tint: signs)
             }
             #endif
             .background { ReloadButton(shell: shell).hidden() }
@@ -110,6 +110,11 @@ private struct ThreadBar: ViewModifier {
                 ?? model.board.thread(thread.threadID)?.projectName ?? ""
         }
     #endif
+
+    /// A sign keeps the light colour it had on a picture when the bar gets another one.
+    private var signs: Color? {
+        isOnPicture && isBesidePictures ? Shade.words.color(in: colorScheme) : nil
+    }
 
     /// On a phone on its side the open header has its words below the bar's buttons. Those
     /// at the side of an iPhone Duo are beside the messages.

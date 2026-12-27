@@ -32,6 +32,7 @@ extension SmokeTests {
         XCTAssertTrue(close.goes(), "It stays open")
         XCTAssertTrue(threadHeader.exists, "The header went as well")
         closeHeader()
+        expect(message, "The messages don't come back", within: 5)
         XCTAssertEqual(message.frame, words, "The text moved")
         XCTAssertEqual(messageBox.frame, box, "The message box moved")
 

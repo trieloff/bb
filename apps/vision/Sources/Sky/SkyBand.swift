@@ -206,7 +206,9 @@ struct ThreadSky: View {
                 #endif
                 band(colours, top: insets.top, width: width)
                 if look.isOpen {
-                    Dimmed { look.isOpen = false }.transition(.opacity)
+                    // Beside a header that scrolls, it would end above the edge of the screen.
+                    Dimmed { look.isOpen = false }.ignoresSafeArea(.container, edges: Self.edges)
+                        .transition(.opacity)
                     ThreadHeader(
                         shell: shell, thread: thread, held: cover, look: look,
                         room: CGSize(width: width, height: proxy.size.height + insets.top),
@@ -255,9 +257,18 @@ struct ThreadSky: View {
             .accessibilityIdentifier("thread-band")
         }
     #else
-        private static let edges = Edge.Set.all
+        #if os(visionOS)
+            /// Its sidebars don't float, and what's below them shows.
+            private static let edges = Edge.Set.vertical
 
-        private func room(_ insets: EdgeInsets) -> EdgeInsets { insets }
+            private func room(_ insets: EdgeInsets) -> EdgeInsets {
+                EdgeInsets(top: insets.top, leading: 0, bottom: insets.bottom, trailing: 0)
+            }
+        #else
+            private static let edges = Edge.Set.all
+
+            private func room(_ insets: EdgeInsets) -> EdgeInsets { insets }
+        #endif
 
         /// VoiceOver has the title for the same.
         private func band(_ colours: SkyColours, top: Double, width: Double) -> some View {

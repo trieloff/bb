@@ -193,7 +193,7 @@ final class SmokeTests: XCTestCase {
     /// By a touch beside it.
     func closeHeader() {
         #if os(visionOS)
-            let place = CGVector(dx: 0, dy: 0.47)
+            let place = CGVector(dx: 0, dy: 0.15)
         #else
             let place = CGVector(dx: 0.5, dy: 0.97)
         #endif
