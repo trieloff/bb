@@ -8,6 +8,7 @@ import {
   readdirSync,
   rmSync,
   statSync,
+  statfsSync,
   writeFileSync,
 } from "node:fs";
 import net from "node:net";
@@ -21,11 +22,18 @@ const REPO = path.resolve(APP, "../..");
 const BUILD = path.join(APP, "build/test");
 const LOGS = path.join(BUILD, "logs");
 const QUEUE = path.join(os.homedir(), "Library/Caches/bb-vision-tests");
+const DEVICES = path.join(
+  os.homedir(),
+  "Library/Developer/CoreSimulator/Devices",
+);
 const XCODEBUILD = "/usr/bin/xcodebuild";
 const XCRUN = "/usr/bin/xcrun";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
+const GIGABYTE = 1024 ** 3;
+const LARGEST_SIMULATOR = 3 * GIGABYTE;
+const LEAST_FREE_SPACE = 50 * GIGABYTE;
 const UNIT_TESTS_AT_ONCE = 6;
 const TEST_LIMIT = 2 * MINUTE;
 const START_LIMIT = 8 * MINUTE;
@@ -364,18 +372,42 @@ async function ownSimulators() {
   return (await findSimulators()).filter(({ name }) => names.includes(name));
 }
 
-async function putAway(udid) {
-  await run(XCRUN, ["simctl", "shutdown", udid]);
-  await run(XCRUN, ["simctl", "erase", udid]);
+async function sizeOf(udid) {
+  const { output } = await run("/usr/bin/du", [
+    "-sk",
+    path.join(DEVICES, udid),
+  ]);
+  return (Number.parseInt(output, 10) || 0) * 1024;
 }
 
-async function putAwayLeftovers() {
-  for (const { state, udid } of await ownSimulators())
-    if (state !== "Shutdown") await putAway(udid);
+function hasFreeSpace() {
+  const { bavail, bsize } = statfsSync(DEVICES);
+  return bavail * bsize >= LEAST_FREE_SPACE;
+}
+
+async function putAway(udid) {
+  await run(XCRUN, ["simctl", "shutdown", udid]);
+  if (!hasFreeSpace() || (await sizeOf(udid)) > LARGEST_SIMULATOR)
+    await run(XCRUN, ["simctl", "erase", udid]);
+}
+
+async function putAwayAll() {
+  for (const { udid } of await ownSimulators()) await putAway(udid);
+}
+
+async function forgetLastRun(udid, testRun, { unitTests }) {
+  const app = await need("/usr/bin/plutil", [
+    "-extract",
+    `${unitTests}.TestHostBundleIdentifier`,
+    "raw",
+    testRun,
+  ]);
+  await simctl("uninstall", udid, app.trim());
+  await simctl("keychain", udid, "reset");
 }
 
 async function deleteSimulators() {
-  await putAwayLeftovers();
+  await putAwayAll();
   for (const { name, udid } of await ownSimulators()) {
     await simctl("delete", udid);
     console.log(`Deleted ${name}`);
@@ -562,7 +594,7 @@ function watchTests(state) {
 
 async function test(name, port) {
   const { model, platform } = SIMULATORS[name];
-  await putAwayLeftovers();
+  await putAwayAll();
   const udid = await simulatorFor(SIMULATORS[name]);
   const results = path.join(BUILD, `${name}.xcresult`);
   rmSync(results, { recursive: true, force: true });
@@ -575,6 +607,7 @@ async function test(name, port) {
         patience: 3 * MINUTE,
       }),
     );
+    await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>
       run(
         XCODEBUILD,
