@@ -828,6 +828,8 @@ for it with the page's box.
   the ground stays neutral.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
+- A coordinator's last 14 days (`CourseLine`) are the lower edge of its band, and the end
+  of its open header. `RoomForLine` keeps the first message clear of them.
 - `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box

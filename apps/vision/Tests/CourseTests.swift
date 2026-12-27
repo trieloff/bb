@@ -57,13 +57,13 @@ struct CourseTests {
         #expect(empty.quietDays.allSatisfy { CGRect(origin: .zero, size: size).contains($0) })
         for size in [CGSize.zero, CGSize(width: 1, height: 1), CGSize(width: Double.infinity, height: 9)] {
             let odd = Course(Pace(id: "p", hours: [1, 2], state: .working), in: size)
-            #expect(odd.workPlace == nil && odd.quietDays.isEmpty)
+            #expect(odd.workPlace() == nil && odd.quietDays.isEmpty)
         }
     }
 
     @Test func keepsTheDotWhileItWorksWhole() throws {
         for hours in [0.01, 1, 5000] {
-            let place = try #require(course([hours, hours], .working).workPlace)
+            let place = try #require(course([hours, hours], .working).workPlace())
             #expect(CGRect(origin: .zero, size: size).insetBy(dx: 8, dy: 8).contains(place))
         }
     }

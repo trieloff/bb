@@ -124,6 +124,7 @@ struct ConversationView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                RoomForLine(threadID: conversation.threadID)
                 if conversation.hasOlder { OlderEntries(conversation: conversation) }
                 TimelineRows(conversation: conversation, keeper: keeper)
                 RunningRow()

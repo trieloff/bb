@@ -43,14 +43,17 @@ enum Tiles {
 struct Hills: View {
     let turns: Cover.Turns?
     let colours: SkyColours
+    var hasRidges = true
 
     var body: some View {
         ZStack {
             LinearGradient(
                 colors: [colours.skyAbove, colours.skyBelow].map { $0.resolve(in: environment) },
                 startPoint: .top, endPoint: .bottom)
-            ForEach(Array(Self.layers.enumerated()), id: \.offset) { index, layer in
-                Ridge(points: Self.heights(turns, layer)).fill(colours.hills[index])
+            if hasRidges {
+                ForEach(Array(Self.layers.enumerated()), id: \.offset) { index, layer in
+                    Ridge(points: Self.heights(turns, layer)).fill(colours.hills[index])
+                }
             }
         }
         .accessibilityHidden(true)

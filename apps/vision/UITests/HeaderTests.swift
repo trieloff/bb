@@ -53,6 +53,25 @@ extension SmokeTests {
         expect(threadHeader, "The header went as well", within: 5)
     }
 
+    /// Its last 14 days are the edge of the band, and never lie over what's first.
+    func testShowsACoordinatorsDays() throws {
+        try begin()
+        choose("Coordinator", for: DemoThread.checkout.title)
+        listed(DemoThread.checkout.title).tap()
+        expect(messageBox, "The thread didn't open")
+        let message = conversation.staticTexts.firstMatch
+        expect(message, "There are no messages")
+        let line = app.descendants(matching: .any)
+            .matching(.init(format: "label BEGINSWITH 'Closed after '")).firstMatch
+        expect(line, "There's no line under the band", within: 5)
+        messageBox.rest()
+        XCTAssertGreaterThan(message.frame.minY, line.frame.maxY - 14, "It lies over the text")
+        openHeader()
+        expect(app.descendants(matching: .any)["header-line"].firstMatch, "The header has no line")
+        let snooze = app.buttons.matching(.init(format: "label BEGINSWITH 'Snooze'")).firstMatch
+        XCTAssertTrue(snooze.exists, "It can't be snoozed")
+    }
+
     /// A server without covers has the same header, with hills for pictures.
     func testHasAHeaderWithoutPictures() throws {
         try open(.search)

@@ -365,6 +365,15 @@ final class ThreadBoard {
             lines, working: Attention.working(threads, among: Set(decisions.coordinators.keys)))
     }
 
+    /// Its 14 days; nil if it's no coordinator.
+    func pace(of threadID: String) -> Pace? {
+        guard let coordinator = decisions?.coordinators[threadID] else { return nil }
+        return (desk.attention ?? Attention()).paces(
+            [(id: threadID, hours: coordinator.resolutionHours)],
+            working: Attention.working(threads, among: [threadID])
+        ).first
+    }
+
     private static func inbox(_ session: ServerSession) async -> Result<DecisionInbox, any Error> {
         do {
             // The null asks for every project.

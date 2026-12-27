@@ -76,7 +76,7 @@ struct ThreadHeader: View {
                 .padding(.horizontal, Self.margin)
                 .padding(.top, 16)
                 .padding(.bottom, 12)
-            grip
+            if let pace { line(pace, height: 50).padding(.bottom, 8) } else { grip }
         }
         return ViewThatFits(in: .vertical) {
             whole.simultaneousGesture(closing)
@@ -101,15 +101,32 @@ struct ThreadHeader: View {
         return HStack(alignment: .top, spacing: 0) {
             pictures(width: width, height: height).simultaneousGesture(closing)
             ScrollView {
-                words(summary)
-                    .padding(.leading, Self.margin)
-                    .padding(.trailing, Self.margin + insets.trailing)
-                    .padding(.bottom, 16)
+                VStack(spacing: 16) {
+                    words(summary)
+                    if let pace { line(pace, height: 42) }
+                }
+                .padding(.leading, Self.margin)
+                .padding(.trailing, Self.margin + insets.trailing)
+                .padding(.bottom, 16)
             }
             .contentMargins(.top, insets.top + 8, for: .scrollContent)
             .scrollBounceBehavior(.basedOnSize)
         }
         .frame(width: room.width, height: height)
+    }
+
+    private var pace: Pace? { board.pace(of: thread.threadID) }
+
+    /// How a coordinator's last 14 days went.
+    private func line(_ pace: Pace, height: Double) -> some View {
+        CourseLine(pace: pace, tint: colours.line(on: colours.tint), spare: 8)
+            .frame(height: height)
+            .background {
+                CourseShape(pace: pace, side: .below)
+                    .fill(colours.ink.opacity(0.12))
+                    .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
+            }
+            .accessibilityIdentifier("header-line")
     }
 
     private var grip: some View {
@@ -188,7 +205,7 @@ struct ThreadHeader: View {
             pulls: board.familyPulls(of: summary).map(\.pull),
             changes: facts.changes ?? board.news.changes[summary.id],
             issues: board.decisions?.coordinators[summary.id]?.metrics?.issues ?? 0,
-            pace: board.paces.first { $0.id == summary.id }?.caption,
+            pace: pace?.caption,
             pictures: cover.total ?? cover.pictures.count,
             from: summary.createdAt, to: summary.updatedAt
         ).line

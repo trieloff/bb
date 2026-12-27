@@ -24,6 +24,12 @@ struct SkyColours: Equatable, Sendable {
     }
     var skyAbove: Shade { shade((0.883, 0.038), (0.287, 0.049)) }
     var skyBelow: Shade { shade((0.818, 0.060), (0.41, 0.07)) }
+    /// Right below the band: the ground with most of that colour over it.
+    var glow: Shade { shade((0.921, 0.027), (0.278, 0.037), glass: .clear) }
+    /// A coordinator's line, which is in the thread's colour while nothing is slow.
+    func line(on ground: Shade) -> Course.Tint {
+        Course.Tint(quiet: ink, slow: .slowLine, slowest: .slowestLine, work: .going, ring: ground)
+    }
     /// The button for what's next, in the colour across from the thread's.
     var main: Shade { shade((0.885, 0.058), (0.92, 0.045), turned: 180) }
     var onMain: Shade { shade((0.27, 0.05), (0.22, 0.03), turned: 180) }

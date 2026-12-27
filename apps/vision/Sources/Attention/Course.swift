@@ -298,8 +298,8 @@ extension GraphicsContext {
     }
 
     /// A dot where today is while the coordinator works. At rest there's none.
-    func drawWork(on course: Course, in tint: Course.Tint, scheme: ColorScheme) {
-        guard course.state == .working, let place = course.workPlace else { return }
+    func drawWork(on course: Course, in tint: Course.Tint, spare: Double = 0, scheme: ColorScheme) {
+        guard course.state == .working, let place = course.workPlace(spare: spare) else { return }
         fill(Path(around: place, Course.dot + 2.6), with: .color(tint.ring.color(in: scheme)))
         fill(Path(around: place, Course.dot), with: .color(tint.work.color(in: scheme)))
     }
@@ -320,12 +320,14 @@ extension Course {
     }
 
     /// The dot's middle: on the line, and whole.
-    var workPlace: CGPoint? {
+    /// - Parameter spare: how much there's to draw on above and below the size.
+    func workPlace(spare: Double = 0) -> CGPoint? {
         let margin = Self.dot + 8
-        guard size.width > 2 * margin, size.height > 2 * margin else { return nil }
+        let least = margin - spare
+        guard size.width > 2 * margin, size.height > 2 * least else { return nil }
         let x = size.width - margin
         let y = isEmpty ? size.height : height(at: x)
-        return CGPoint(x: x, y: min(max(y, margin), size.height - margin))
+        return CGPoint(x: x, y: min(max(y, least), size.height - least))
     }
 }
 
@@ -335,15 +337,19 @@ struct CourseLine: View {
     let pace: Pace
     var tint = Course.Tint.onColor
     var width = 2.6
+    /// How much it may draw above and below its place, for the dot to stay on a low line.
+    var spare = 0.0
 
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Canvas { context, size in
-            let course = Course(pace, in: size)
+            let course = Course(pace, in: CGSize(width: size.width, height: size.height - 2 * spare))
+            context.translateBy(x: 0, y: spare)
             context.draw(course, in: tint, width: width, scheme: scheme)
-            context.drawWork(on: course, in: tint, scheme: scheme)
+            context.drawWork(on: course, in: tint, spare: spare, scheme: scheme)
         }
+        .padding(.vertical, -spare)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pace.caption ?? "Nothing closed in 14 days")
     }
