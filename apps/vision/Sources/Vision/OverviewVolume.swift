@@ -91,11 +91,22 @@ struct OverviewVolume: View {
         }
     }
 
+    /// It's quiet only once a list came and has nothing in it.
     private var empty: some View {
-        ContentUnavailableView(
-            "All quiet", systemImage: "square.stack.3d.up",
-            description: model.activeProfile == nil ? Text("Add a server first") : nil
-        )
+        Group {
+            if model.activeProfile == nil {
+                ContentUnavailableView("Add a server first", systemImage: "server.rack")
+            } else {
+                ListStatus {
+                    if board.knowsCoordinators {
+                        ContentUnavailableView("All quiet", systemImage: "square.stack.3d.up")
+                    } else {
+                        ContentUnavailableView(
+                            "Couldn't load coordinators", systemImage: "wifi.exclamationmark")
+                    }
+                }
+            }
+        }
         .frame(width: 420, height: 260)
         .glassBackgroundEffect()
     }

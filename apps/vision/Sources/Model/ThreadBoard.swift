@@ -12,6 +12,8 @@ final class ThreadBoard {
     private(set) var pullRequests: [String: PullRequest] = [:]
     /// Nil for a server without the Decisions plugin.
     private(set) var decisions: Decisions?
+    /// Whether the server said who its coordinators are, or that it has none.
+    private(set) var knowsCoordinators = false
     /// The families that show their members. The plugin keeps this, so every
     /// device has the same ones open.
     private(set) var openFamilies: Set<String> = []
@@ -109,6 +111,7 @@ final class ThreadBoard {
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
+        knowsCoordinators = false
         failure = nil
         actionFailure = nil
         clearUndo()
@@ -424,11 +427,15 @@ final class ThreadBoard {
         switch answer {
         case .success(let decisions):
             if decisions != self.decisions { self.decisions = decisions }
+            knowsCoordinators = true
             nextDecisions = .now + Self.decisionsInterval
         case .failure(let error):
             let isMissing = (error as? RequestFailure)?.isMissing == true
             // A server out of reach for a moment still has its coordinators.
-            if isMissing { decisions = nil }
+            if isMissing {
+                decisions = nil
+                knowsCoordinators = true
+            }
             nextDecisions =
                 .now
                 + (isMissing || error is DecodingError

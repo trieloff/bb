@@ -15,6 +15,8 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     /// What waits, and the plugin's notes about the thread; nil without either.
     nonisolated(unsafe) static var inbox: String?
     nonisolated(unsafe) static var notes: String?
+    /// What the plugin answers about its coordinators, where it's not the usual.
+    nonisolated(unsafe) static var coordinatorsStatus: Int?
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -64,7 +66,9 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
-                url: url, statusCode: isRefused ? 503 : body == nil ? 404 : 200, httpVersion: nil,
+                url: url,
+                statusCode: (method == "listCoordinators" ? Self.coordinatorsStatus : nil)
+                    ?? (isRefused ? 503 : body == nil ? 404 : 200), httpVersion: nil,
                 headerFields: nil)!,
             cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data((body ?? "{}").utf8))
@@ -85,6 +89,7 @@ struct ThreadBoardTests {
         BoardStub.refusals = 0
         BoardStub.inbox = nil
         BoardStub.notes = nil
+        BoardStub.coordinatorsStatus = nil
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -93,6 +98,18 @@ struct ThreadBoardTests {
                 profile: profile, credentials: CredentialStore(service: "ThreadBoardTests"),
                 client: ConnectClient()))
         await board.refresh()
+    }
+
+    /// A list that didn't come isn't an empty one.
+    @Test(arguments: [(503, false), (404, true), (200, true)])
+    func knowsWhetherTheCoordinatorsCame(status: Int, knows: Bool) async throws {
+        let session = try #require(board.session)
+        board.attach(nil)
+        #expect(!board.knowsCoordinators && !board.hasLoaded)
+        BoardStub.coordinatorsStatus = status
+        board.attach(session)
+        await board.refresh()
+        #expect(board.hasLoaded && board.knowsCoordinators == knows)
     }
 
     /// A read that began before a change ends after it, with the old state.
