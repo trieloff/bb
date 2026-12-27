@@ -303,6 +303,31 @@ extension SmokeTests {
         }
     #endif
 
+    /// That it sleeps is said beside the others, and ends from there.
+    func testHasOneRowWhileAThreadSleeps() throws {
+        try begin(undoTime: 1, having: .calm)
+        choose("Snooze", for: DemoThread.search.title)
+        try change(.search, to: Pending(work: ["agents"]))
+        choose(scope: "Snoozed")
+        thread(DemoThread.search.title).tap()
+        expect(pill("agents"), "Nothing says who works", within: 10)
+        // With a button of its own where there's room.
+        let wide = app.otherElements["strip-snoozed"].firstMatch
+        let sleep = pill("snooze")
+        XCTAssertTrue(until { wide.exists || sleep.exists }, "Nothing says that it sleeps")
+        pill("agents").rest()
+        let row = (wide.place ?? sleep.place)?.midY ?? 0
+        XCTAssertEqual(row, pill("agents").frame.midY, accuracy: 4, "There are two rows")
+        if wide.exists {
+            wide.buttons["Wake"].firstMatch.tap()
+        } else {
+            sleep.tap()
+            chooseMenuItem("Wake")
+        }
+        XCTAssertTrue(until { !wide.exists && !sleep.exists }, "It sleeps on")
+        XCTAssertTrue(pill("agents").exists, "The others go as well")
+    }
+
     /// One of those above the message box.
     private func pill(_ name: String) -> XCUIElement {
         app.descendants(matching: .any)["pill-\(name)"].firstMatch

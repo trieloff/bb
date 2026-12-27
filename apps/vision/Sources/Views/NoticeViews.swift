@@ -51,14 +51,15 @@ struct PageCards: View {
     let notices: PageNotices
     /// Whether there's only room for what can't wait.
     var isCrowded = false
-    /// Whether the app has a line of its own there. One is enough.
+    /// Whether the app has a row of its own there. One is enough, and it has what the
+    /// page can't leave unsaid.
     var hasPills = false
 
     var body: some View {
         ForEach(notices.state.cards.filter { !$0.isShort }) { card in
             if card.isAlert == true || !isCrowded { NoticeCard(notices: notices, notice: card) }
         }
-        WorkBar(notices: notices, isCrowded: isCrowded || hasPills)
+        if !hasPills { WorkBar(notices: notices, isCrowded: isCrowded) }
     }
 }
 

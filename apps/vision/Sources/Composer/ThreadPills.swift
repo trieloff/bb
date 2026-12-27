@@ -3,8 +3,14 @@ import SwiftUI
 /// What there is to know about a thread beside its messages. Each has a place of
 /// its own above the message box, as long as there's something to tell.
 enum Pill: String, CaseIterable, Identifiable {
+    /// That the server doesn't answer.
+    case connection
     /// What waits for an answer.
     case decisions
+    /// That the thread sleeps.
+    case snooze
+    /// What the page can't leave unsaid.
+    case notice
     /// What runs in the background.
     case jobs
     /// The messages still to be sent.
@@ -13,6 +19,10 @@ enum Pill: String, CaseIterable, Identifiable {
     case agents
 
     var id: Self { self }
+
+    /// Whether it has the first place, with a button of its own if there's room. Of
+    /// these there's never more than one.
+    var leads: Bool { [.connection, .decisions, .snooze].contains(self) }
 }
 
 /// What one of them says at the moment.
@@ -24,20 +34,22 @@ struct PillWords {
     /// How many there are, in two words.
     let words: String
     var count: Int?
+    /// What touching it offers instead of doing it at once.
+    var offer: String?
 }
 
 /// The pills of a thread. They share the width equally, and all say as much as
 /// the narrowest has room for: what it's about, how many there are, or only a sign.
-struct PillRow<Detail: View>: View {
+struct PillRow<Lead: View>: View {
     private enum Extent: CaseIterable { case detail, words, count, sign }
 
     let shell: WebShell
     let pills: [(pill: Pill, words: PillWords, action: () -> Void)]
-    /// The decision with its answer, where there's room for that.
-    @ViewBuilder let decision: Detail
+    /// The first with its button, where there's room for that.
+    @ViewBuilder let lead: Lead
     @State private var id = UUID()
 
-    private var hasDecision: Bool { pills.contains { $0.pill == .decisions } }
+    private var hasLead: Bool { pills.contains { $0.pill.leads } }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -75,14 +87,14 @@ struct PillRow<Detail: View>: View {
         switch extent {
         case .detail:
             Group {
-                if pill == .decisions {
-                    decision
-                } else if hasDecision {
-                    // As high as the decision beside it.
+                if pill.leads {
+                    lead
+                } else if hasLead {
+                    // As high as the one that leads.
                     StripLine(symbol: words.symbol, shade: words.shade, spoken: "", action: action) {
                         Text(words.title).bold()
                         HStack(spacing: 4) {
-                            Text(words.words)
+                            Text(words.words == words.title ? "Details" : words.words)
                             Image(systemName: "chevron.forward").font(.caption.bold())
                                 .accessibilityHidden(true)
                         }
@@ -96,7 +108,9 @@ struct PillRow<Detail: View>: View {
                     button(pill, words, action) {
                         Text(words.title)
                         Spacer(minLength: 4)
-                        Text(words.words).foregroundStyle(Shade.softWords).layoutPriority(1)
+                        if words.words != words.title {
+                            Text(words.words).foregroundStyle(Shade.softWords).layoutPriority(1)
+                        }
                         Image(systemName: "chevron.forward").font(.caption.bold())
                             .foregroundStyle(Shade.softWords)
                     }
@@ -118,7 +132,7 @@ struct PillRow<Detail: View>: View {
         _ pill: Pill, _ words: PillWords, _ action: @escaping () -> Void,
         @ViewBuilder says: () -> some View
     ) -> some View {
-        Button(action: action) {
+        Touched(words: words, action: action) {
             HStack(spacing: 7) {
                 Image(systemName: words.symbol).foregroundStyle(words.shade)
                 says()
@@ -132,8 +146,23 @@ struct PillRow<Detail: View>: View {
         }
         .buttonStyle(.plain)
         .floats(in: .capsule, isButton: true)
-        .accessibilityLabel("\(words.words), \(words.title)")
+        .accessibilityLabel(words.words == words.title ? words.title : "\(words.words), \(words.title)")
         .accessibilityIdentifier(pill == .decisions ? "thread-strip" : "pill-\(pill)")
+    }
+
+    /// Does what the pill is for, or asks first.
+    private struct Touched<Label: View>: View {
+        let words: PillWords
+        let action: () -> Void
+        @ViewBuilder let label: Label
+
+        var body: some View {
+            if let offer = words.offer {
+                Menu { Section(words.title) { Button(offer, action: action) } } label: { label }
+            } else {
+                Button(action: action) { label }
+            }
+        }
     }
 }
 
@@ -187,7 +216,7 @@ struct PillPlace: View {
                 if let conversation = shell.conversation.current {
                     Group {
                         switch pill {
-                        case .decisions: EmptyView()
+                        case .connection, .decisions, .snooze, .notice: EmptyView()
                         case .jobs: WorkPanel(part: .jobs, open: open)
                         case .queue: QueuePanel()
                         case .agents: WorkPanel(part: .agents, open: open)

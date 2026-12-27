@@ -3,8 +3,8 @@ import SwiftUI
 /// What goes on around a thread, above its message box: what it wants from the
 /// person, with the suggested answer on it, what runs in the background, the
 /// messages that wait and the agents that work for it. What stands in the way of
-/// the thread, such as that it's snoozed, is said in the same place, and so is
-/// what the page has to say.
+/// the thread, such as that it's snoozed, is said in the same row, and so is what
+/// the page can't leave unsaid. There's never a second row.
 struct ThreadStrip: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
@@ -17,33 +17,24 @@ struct ThreadStrip: View {
     private var board: ThreadBoard { shell.model.board }
     private var focus: InboxFocus { shell.inbox }
 
-    /// What the place for decisions has.
-    private enum Decision {
+    /// What has the first place.
+    private enum Lead {
         case undo(AttentionDesk.Undoable)
-        case entry(Attention.Entry, count: Int)
-        /// One the Inbox leaves out, as while its thread is snoozed.
-        case card(DecisionInbox.Card)
-    }
-
-    private enum Obstacle {
         case cutOff
+        case entry(Attention.Entry, count: Int)
         case asleep(ThreadSummary, until: Date)
+        /// One the Inbox leaves out.
+        case card(DecisionInbox.Card)
     }
 
     var body: some View {
         let entries = entries
         let unfolded = isCrowded ? nil : unfolded(of: entries)
-        let obstacle = isCrowded ? nil : obstacle(before: entries)
-        let decision = isCrowded || unfolded != nil && undoable == nil ? nil : decision(entries)
-        let pills = pills(decision)
-        let hasPills = unfolded != nil || obstacle != nil || !pills.isEmpty
+        let lead = isCrowded ? nil : lead(entries, isUnfolded: unfolded != nil)
+        let pills = pills(lead, isUnfolded: unfolded != nil)
+        let hasPills = unfolded != nil || !pills.isEmpty
         if hasPills {
             VStack(spacing: 8) {
-                switch obstacle {
-                case .cutOff: cutOff
-                case .asleep(let thread, let until): asleep(thread, until: until)
-                case nil: EmptyView()
-                }
                 if let unfolded {
                     // Nothing of the window's environment gets here.
                     InboxPanel(shell: shell, entries: entries, entry: unfolded)
@@ -52,9 +43,11 @@ struct ThreadStrip: View {
                 }
                 if !pills.isEmpty {
                     PillRow(shell: shell, pills: pills) {
-                        switch decision {
+                        switch lead {
                         case .undo(let undoable): undo(undoable)
+                        case .cutOff: cutOff
                         case .entry(let entry, let count): open(entry, count: count)
+                        case .asleep(let thread, let until): asleep(thread, until: until)
                         case .card(let card): leftOut(card)
                         case nil: EmptyView()
                         }
@@ -68,31 +61,30 @@ struct ThreadStrip: View {
 
     // MARK: - What there is
 
-    private func obstacle(before entries: [Attention.Entry]) -> Obstacle? {
-        if shell.conversation.current?.isCutOff == true { return .cutOff }
-        guard undoable == nil, entries.isEmpty, let (thread, until) = snoozed else { return nil }
-        return .asleep(thread, until: until)
-    }
-
-    private func decision(_ entries: [Attention.Entry]) -> Decision? {
+    private func lead(_ entries: [Attention.Entry], isUnfolded: Bool) -> Lead? {
+        // Only for a few seconds.
         if let undoable { return .undo(undoable) }
-        if shell.conversation.current?.isCutOff == true { return nil }
+        if shell.conversation.current?.isCutOff == true { return .cutOff }
+        if isUnfolded { return nil }
         if let entry = entries.first { return .entry(entry, count: entries.count) }
-        if snoozed == nil, let card = shell.card, card.isOpen { return .card(card) }
+        if let (thread, until) = snoozed { return .asleep(thread, until: until) }
+        if let card = shell.card, card.isOpen { return .card(card) }
         return nil
     }
 
     private typealias Item = (pill: Pill, words: PillWords, action: () -> Void)
 
-    private func pills(_ decision: Decision?) -> [Item] {
-        let queue = queue.map { ($0, action(.queue)) }
-        if isCrowded { return queue.map { [(.queue, $0.0, $0.1)] } ?? [] }
+    private func pills(_ lead: Lead?, isUnfolded: Bool) -> [Item] {
         var pills: [Item] = []
-        switch decision {
+        switch lead {
         case .undo(let undoable):
             let words = PillWords(
                 symbol: "arrow.uturn.backward", title: undoable.text, words: "Undo")
             pills.append((.decisions, words, { Task { await board.desk.undo() } }))
+        case .cutOff:
+            let words = PillWords(
+                symbol: "wifi.exclamationmark", shade: .words, title: "Connection lost", words: "Try again")
+            pills.append((.connection, words, reconnect))
         case .entry(let entry, let count):
             let hasFailed = board.desk.failure?.entryID == entry.id
             let words = PillWords(
@@ -100,6 +92,11 @@ struct ThreadStrip: View {
                 title: entry.short ?? entry.text, words: hasFailed ? "Not sent" : "\(count) open",
                 count: count)
             pills.append((.decisions, words, { show(entry) }))
+        case .asleep(let thread, let until):
+            let words = PillWords(
+                symbol: "moon.zzz.fill", shade: .words, title: Self.sleep(until: until),
+                words: until.appointment(from: .now), offer: "Wake")
+            pills.append((.snooze, words, { wake(thread) }))
         case .card(let card):
             let kind = Attention.Entry.Kind.question
             let count = card.items.count { $0.state == .open }
@@ -109,10 +106,23 @@ struct ThreadStrip: View {
             pills.append((.decisions, words, showCard))
         case nil: break
         }
-        if let jobs { pills.append((.jobs, jobs, action(.jobs))) }
-        if let queue { pills.append((.queue, queue.0, queue.1)) }
-        if let agents { pills.append((.agents, agents, action(.agents))) }
+        if !isCrowded, let jobs { pills.append((.jobs, jobs, action(.jobs))) }
+        if let queue { pills.append((.queue, queue, action(.queue))) }
+        if !isCrowded, let agents { pills.append((.agents, agents, action(.agents))) }
+        if isUnfolded || !pills.isEmpty, let notice {
+            let toggle = notice.toggle
+            let words = PillWords(
+                symbol: PageMenuIcon.symbol(for: notice.icon) ?? "exclamationmark.circle", shade: .alarming,
+                title: notice.title, words: notice.title)
+            pills.append((.notice, words, { if let toggle { shell.notices.press(toggle) } }))
+        }
         return pills
+    }
+
+    /// What can't go on without the person, as the page says it. With nothing else
+    /// there it has a line of its own.
+    private var notice: PageNotices.Notice? {
+        shell.notices.state.cards.first { $0.isShort && $0.isAlert == true }
     }
 
     private func action(_ pill: Pill) -> () -> Void {
@@ -325,19 +335,30 @@ struct ThreadStrip: View {
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
         StripLine(symbol: "moon.zzz.fill", spoken: "") {
-            Text("Snoozed until \(until.wakeTime(from: .now))").bold()
+            // The time is what one wants to know.
+            ViewThatFits(in: .horizontal) {
+                Text(Self.sleep(until: until))
+                Text("Until \(until.wakeTime(from: .now))")
+            }
+            .bold()
         } button: {
-            Button("Wake") { Task { await board.perform(.wake, on: thread) } }
+            Button("Wake") { wake(thread) }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
         }
         .accessibilityIdentifier("strip-snoozed")
     }
 
+    private static func sleep(until: Date) -> String { "Snoozed until \(until.wakeTime(from: .now))" }
+
+    private func wake(_ thread: ThreadSummary) { Task { await board.perform(.wake, on: thread) } }
+
+    private func reconnect() { shell.conversation.current?.reconnect() }
+
     private var cutOff: some View {
         StripLine(symbol: "wifi.exclamationmark", spoken: "") {
             Text("Connection lost").bold()
         } button: {
-            Button("Try again") { shell.conversation.current?.reconnect() }
+            Button("Try again", action: reconnect)
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
         }
         .accessibilityIdentifier("strip-cut-off")
