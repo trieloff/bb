@@ -164,7 +164,13 @@ final class SmokeTests: XCTestCase {
     /// It's the page's menu, which has to be there.
     func openThreadActions() {
         XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
-        threadActions.tap()
+        #if os(visionOS)
+            threadActions.tap()
+        #else
+            // Left to itself, XCTest may choose a point close to the top edge of an iPhone Duo.
+            // There the system waits for a finger that comes in from outside, and keeps the tap.
+            threadActions.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        #endif
     }
 
     /// Whether a thread is open, by what only the bar of one has.
