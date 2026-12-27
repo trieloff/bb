@@ -124,6 +124,20 @@ enum GalleryCard {
 /// Where something of a conversation is, as seen by the person.
 enum Nearness {
     case far, above, near
+
+    /// A screen ahead counts as near, for it to be ready by the time it's there.
+    init(_ proxy: GeometryProxy) {
+        guard let seen = proxy.bounds(of: .scrollView(axis: .vertical)) else {
+            self = .near
+            return
+        }
+        let own = CGRect(origin: .zero, size: proxy.size)
+        if own.maxY <= seen.minY - seen.height || own.minY >= seen.maxY + seen.height {
+            self = .far
+        } else {
+            self = own.maxY < seen.minY ? .above : .near
+        }
+    }
 }
 
 /// Leaves the room for something high, and only makes it once the person comes near.
@@ -139,15 +153,7 @@ struct NearGate<Content: View>: View {
             if isMade { content } else { Color.clear }
         }
         .frame(height: height)
-        .onGeometryChange(for: Nearness.self) { proxy in
-            guard let seen = proxy.bounds(of: .scrollView(axis: .vertical)) else { return .near }
-            let own = CGRect(origin: .zero, size: proxy.size)
-            // A screen ahead, for it to be ready by the time it's there.
-            guard own.maxY > seen.minY - seen.height, own.minY < seen.maxY + seen.height else {
-                return .far
-            }
-            return own.maxY < seen.minY ? .above : .near
-        } action: { place in
+        .onGeometryChange(for: Nearness.self, of: Nearness.init) { place in
             self.place = place
             if place != .far { isMade = true }
         }
