@@ -477,6 +477,39 @@ extension SmokeTests {
         }
     #endif
 
+    /// What's above the box is the thread's own, also of one chosen from the list
+    /// beside another.
+    func testShowsWhatWaitsInTheNextThread() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "The list hides the box.")
+        try begin()
+        listed(DemoThread.search.title).tap()
+        expect(messageBox, "The message box doesn't show up")
+        for (thread, name) in [(DemoThread.toggle, "next"), (.checkout, "later")] {
+            try change(thread, to: Pending(queue: [name], isBusy: true))
+            listed(thread.title).tap()
+            XCTAssertTrue(
+                until { messageBox.exists && messageBox.label.contains(thread.title) },
+                "“\(thread.title)” doesn't open")
+            expect(pill("queue"), "Nothing says what waits in “\(thread.title)”", within: 8)
+            isListAtTop = false
+        }
+        startWriting()
+        expect(pill("queue"), "It goes as one writes", within: 5)
+        app.typeText("Use the smaller index")
+        let send = app.buttons["send-message"].firstMatch
+        XCTAssertTrue(until { ["Queue", "Steer now"].contains(send.label) }, "It says \(send.label)")
+        if send.label == "Queue" {
+            send.tap()
+        } else {
+            send.press(forDuration: 1)
+            expect(menuItem("Queue"), "It can't wait", within: 5)
+            menuItem("Queue").tap()
+        }
+        XCTAssertTrue(
+            until(within: 8) { pill("queue").exists && pill("queue").label.contains("2") },
+            "The next one isn't there")
+    }
+
     func testTakesASuggestion() throws {
         try begin(in: .search)
         expect(messageBox, "The message box doesn't show up")

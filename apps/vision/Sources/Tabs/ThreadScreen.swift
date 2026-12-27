@@ -22,8 +22,9 @@ struct ThreadScreen: View {
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
         .background { Ground() }
-        .onChange(of: isOnShow, initial: true) { _, isOnShow in
-            if isOnShow { shell.conversation.show(thread) }
+        // Another thread may take the place of this one, which stays on show.
+        .onChange(of: isOnShow ? thread : nil, initial: true) { _, thread in
+            if let thread { shell.conversation.show(thread) }
         }
     }
 

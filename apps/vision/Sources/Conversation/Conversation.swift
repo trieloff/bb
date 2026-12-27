@@ -102,6 +102,7 @@ final class Conversation {
     @ObservationIgnored private var isRendering = false
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var isOpening = false
+    @ObservationIgnored private var nextTry: Task<Void, Never>?
     /// What the person opened that still has to load.
     @ObservationIgnored private var awaited: Set<String> = []
     @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
@@ -115,7 +116,7 @@ final class Conversation {
         pending = Pending(threadID: threadID, session: session)
         pending.reload = { [weak self] in
             guard let self, let engine = self.engine else { return }
-            try? await read(engine)
+            await catchUp(engine)
         }
     }
 
@@ -146,18 +147,17 @@ final class Conversation {
     }
 
     private func take(_ event: LiveFeed.Event, _ engine: TimelineEngine) async {
-        // What fails here comes again with the next change.
         switch event {
         case .lost: isCutOff = true
         case .connected:
             isCutOff = false
             onTabsChange()
-            try? await read(engine)
+            await catchUp(engine)
         case .message(let json):
             if json.contains("\"tabs-changed\"") { onTabsChange() }
             switch try? await engine.hear(json) {
             case .applied: await render()
-            case .thread, .refetch: try? await read(engine)
+            case .thread, .refetch: await catchUp(engine)
             case .ignored, nil: break
             }
         }
@@ -173,6 +173,20 @@ final class Conversation {
 
     private func text(_ path: String, _ query: [String: String]) async throws -> String {
         String(decoding: try await get(path, query), as: UTF8.self)
+    }
+
+    /// Reads what changed, and once more a little later if that didn't work: the
+    /// next change may be long in coming.
+    private func catchUp(_ engine: TimelineEngine) async {
+        nextTry?.cancel()
+        nextTry = nil
+        let isRead = (try? await read(engine)) != nil
+        guard !isRead || pending.isStale, !Task.isCancelled, nextTry == nil else { return }
+        nextTry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            try? await self?.read(engine)
+        }
     }
 
     private func read(_ engine: TimelineEngine) async throws {

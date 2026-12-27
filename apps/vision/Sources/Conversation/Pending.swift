@@ -5,10 +5,10 @@ import Observation
 @MainActor
 @Observable
 final class Pending {
-    /// What the agent stopped for, the first first. Nil if it couldn't be read,
-    /// and the page has to ask.
+    /// What the agent stopped for, the first first. Nil if the app can't make
+    /// anything of it, and the page has to ask.
     private(set) var asks: [ThreadAsk]? = []
-    /// Nil if it couldn't be read, and the page has to show it.
+    /// Nil if the app can't make anything of it, and the page has to show it.
     private(set) var queue: [QueuedMessage]? = []
     /// What the person chose, by request, until the agent has it.
     private(set) var chosen: [String: String] = [:]
@@ -24,6 +24,8 @@ final class Pending {
     private(set) var status = ""
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private var lastRead = 0
+    /// Whether the server didn't answer the last time, so that this is older.
+    @ObservationIgnored private(set) var isStale = false
 
     init(threadID: String, session: ServerSession) {
         path = "threads/\(threadID)"
@@ -109,9 +111,15 @@ final class Pending {
         if let list = lists.queue { queue = try? await engine.queue(list, status: status) }
         // One that took longer has nothing to say any more.
         guard lists.turn > lastRead else { return false }
+        // Without an answer everything is as it was, as far as anyone knows.
+        if lastRead > 0 {
+            if lists.interactions == nil { asks = self.asks }
+            if lists.queue == nil { queue = self.queue }
+        }
+        isStale = lists.interactions == nil || lists.queue == nil
         lastRead = lists.turn
         if self.status != displayStatus { self.status = displayStatus }
-        list = lists.queue ?? "[]"
+        list = lists.queue ?? list
         let known = Set((self.queue ?? []).map(\.id))
         if self.asks != asks { self.asks = asks }
         if self.queue != queue { self.queue = queue }

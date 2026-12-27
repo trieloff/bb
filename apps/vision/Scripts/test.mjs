@@ -126,6 +126,7 @@ const SIMULATORS = {
       "SmokeTests/testShowsThePagesButtonsInTheBar",
       "SmokeTests/testTicksOffSmallThings",
       "SmokeTests/testUnfoldsWhatAThreadWaitsFor",
+      "SmokeTests/testShowsWhatWaitsInTheNextThread",
       "SmokeTests/testWritesInTheAppsMessageBox",
       "SmokeTests/testWritesToTheThreadInFront",
     ],
