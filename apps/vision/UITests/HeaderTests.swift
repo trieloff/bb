@@ -47,13 +47,15 @@ extension SmokeTests {
         openThreadActions()
         expect(menuItem("Cover…"), "The menu has no cover", within: 5)
         chooseMenuItem("Cover…")
-        let teal = app.buttons["Teal"].firstMatch
+        // The thread behind it has a picture and a colour of these names as well.
+        let sheet = app.descendants(matching: .any)["cover-sheet"].firstMatch
+        let teal = sheet.buttons["Teal"].firstMatch
         expect(teal, "There are no colours", within: 5)
         teal.tap()
         XCTAssertTrue(until { teal.isSelected }, "It isn't chosen")
         app.buttons["Automatic"].firstMatch.tap()
         XCTAssertTrue(until { !teal.isSelected }, "It can't be taken back")
-        app.buttons["Picture 2"].firstMatch.tap()
+        sheet.buttons["Picture 2"].firstMatch.tap()
         XCTAssertTrue(until { app.buttons["Automatic"].firstMatch.isEnabled }, "It isn't chosen")
         app.buttons["Done"].firstMatch.tap()
         expect(threadHeader, "The header went as well", within: 5)
