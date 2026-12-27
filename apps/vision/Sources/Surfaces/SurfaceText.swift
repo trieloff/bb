@@ -36,7 +36,6 @@ struct SurfaceText: Equatable, Sendable {
     let messages: [JSONValue]
     /// Whether anything in it can be sent to the agent.
     let hasActions: Bool
-    let hasObscured: Bool
     /// Whether something was left out, or is named and isn't there.
     let hasMissing: Bool
     let kinds: Set<String>
@@ -74,7 +73,6 @@ struct SurfaceText: Equatable, Sendable {
         kinds = graph.kinds
         self.messages = messages.map(\.json)
         hasActions = self.messages.contains { $0.hasMember { $0 == "event" && $1.isObject } }
-        hasObscured = self.messages.contains { $0.hasMember { $0 == "variant" && $1 == "obscured" } }
     }
 
     static let fileEndings = [".a2ui.json", ".a2ui.jsonl"]
@@ -194,7 +192,7 @@ struct SurfaceText: Equatable, Sendable {
                 }
                 // An update may leave out what kind of component it is.
                 if part["component"] == nil { part["component"] = kinds[id] }
-                guard let sound = check(part) else {
+                guard !asksForSecret(part), let sound = check(part) else {
                     isWhole = false
                     return nil
                 }
@@ -202,7 +200,15 @@ struct SurfaceText: Equatable, Sendable {
                 return sound
             }
         }
+        // A2UI refuses an update of nothing, and the rest of the surface with it.
+        messages.removeAll { $0.kind == .components && $0.components?.isEmpty == true }
         return isWhole
+    }
+
+    /// What's typed into a surface goes into the thread as text, so there's no field for a
+    /// secret.
+    private static func asksForSecret(_ part: Component) -> Bool {
+        part["component"] == "TextField" && part["variant"] == "obscured"
     }
 
     /// The components as they are once every message is read, followed from the root.

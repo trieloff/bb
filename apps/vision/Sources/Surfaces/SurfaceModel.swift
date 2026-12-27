@@ -94,8 +94,7 @@ final class SurfaceModel {
 
     private func deliver(_ action: ResolvedAction, from tap: SurfaceDesk.Tap) {
         guard let place, case .event(let name, let context, let userMessage) = action.identity else { return }
-        // What's written in a field for a secret stays here.
-        let data = text.hasObscured ? nil : surface?.dataModel.get("/").map(JSONValue.init)
+        let data = surface?.dataModel.get("/").map(JSONValue.init)
         let input = Send(
             place: place, label: tap.label, data: data,
             action: .init(
@@ -150,7 +149,7 @@ final class SurfaceModel {
             !isTouched, deliveries.isEmpty
         else { return }
         isRestoring = true
-        if !text.hasObscured, let core = sent.last?.data?.core { surface?.dataModel.set("/", value: core) }
+        if let core = sent.last?.data?.core { surface?.dataModel.set("/", value: core) }
         isRestoring = false
         deliveries = Dictionary(sent.map { ($0.component, .sent) }, uniquingKeysWith: { $1 })
     }
