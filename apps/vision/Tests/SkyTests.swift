@@ -8,10 +8,11 @@ struct SkyTests {
     private static let hues = 0..<360
 
     /// Each pair of words and ground there is, in light and dark.
+    /// Not as this device has them: glass has no colour of its own to measure.
     private func pairs(_ hue: Int, _ scheme: ColorScheme) -> [(String, Color, Color)] {
         let sky = SkyColours(hue: hue)
         let words = Color(white: scheme == .dark ? 1 : 0)
-        func shade(_ shade: Shade) -> Color { shade.color(in: scheme) }
+        func shade(_ shade: Shade) -> Color { scheme == .dark ? shade.dark : shade.light }
         return [
             ("words on ground", words, shade(sky.ground)), ("words on tint", words, shade(sky.tint)),
             ("words on bubble", words, shade(sky.bubble)),

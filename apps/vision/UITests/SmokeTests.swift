@@ -185,9 +185,20 @@ final class SmokeTests: XCTestCase {
         guard !threadActions.exists else { return }
         expect(threadTitle, "The thread has no title")
         threadTitle.rest()
-        threadTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        center(threadTitle).tap()
         expect(threadActions, "The header doesn't open", within: 5)
         threadActions.rest()
+    }
+
+    /// By a touch beside it.
+    func closeHeader() {
+        #if os(visionOS)
+            let place = CGVector(dx: 0, dy: 0.47)
+        #else
+            let place = CGVector(dx: 0.5, dy: 0.97)
+        #endif
+        app.buttons["close-header"].firstMatch.coordinate(withNormalizedOffset: place).tap()
+        XCTAssertTrue(threadHeader.goes(), "A touch beside the header doesn't close it")
     }
 
     /// It's the page's menu, which has to be there.

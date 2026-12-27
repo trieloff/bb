@@ -31,9 +31,7 @@ extension SmokeTests {
         close.tap()
         XCTAssertTrue(close.goes(), "It stays open")
         XCTAssertTrue(threadHeader.exists, "The header went as well")
-        app.buttons["close-header"].firstMatch
-            .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
-        XCTAssertTrue(threadHeader.goes(), "A touch beside it doesn't close it")
+        closeHeader()
         XCTAssertEqual(message.frame, words, "The text moved")
         XCTAssertEqual(messageBox.frame, box, "The message box moved")
 

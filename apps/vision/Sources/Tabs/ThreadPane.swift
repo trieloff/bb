@@ -111,8 +111,11 @@ private struct ThreadBar: ViewModifier {
         }
     #endif
 
-    /// On a phone on its side the open header has its words below the bar's buttons.
-    private var isBesidePictures: Bool { look.isOpen && verticalSizeClass == .compact }
+    /// On a phone on its side the open header has its words below the bar's buttons. Those
+    /// at the side of an iPhone Duo are beside the messages.
+    private var isBesidePictures: Bool {
+        barsRunDownSide || look.isOpen && verticalSizeClass == .compact
+    }
 
     private var pill: some View {
         TitlePlace(says: places.isStacked || !places.showsList || barsRunDownSide) {
