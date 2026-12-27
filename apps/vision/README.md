@@ -25,6 +25,7 @@ want on the server, and the app finds them by itself:
 | [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues, coordinators in the room on Apple Vision Pro | The Inbox has the threads that ask or failed, Projects has no coordinators, the volume shows projects |
 | [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                               | No Talk button                                                                                        |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                                   | Links are only in the text                                                                            |
+| A2UI, not published yet                                  | Agents answer with [surfaces](#whats-native-everywhere): cards, charts, forms                                                                     | Agents make none, and buttons in older ones send nothing                                              |
 | Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                                      | No terminal                                                                                           |
 
 ```sh
@@ -142,6 +143,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   in the message or as a file, runs right there at its own height, and large in a
   sheet. As in the web app it is kept apart: it gets neither cookies nor a way to
   the app, and only a link you tap leads out of it.
+- **Surfaces**: what an agent describes in [A2UI](https://a2ui.org) for the a2ui
+  plugin is drawn from the app's own views: cards, charts, tables, two pictures to
+  compare, and forms. No web page and no script is part of it. A larger one lies in a
+  file, and its row in the message opens it beside the thread. Only a button you tap
+  sends something, and what you sent stays marked. A part that isn't right is left out,
+  with a word about it. `Resources/surface-catalog.json` and `Tests/Surfaces` are copies
+  from the plugin's `spec` folder.
 - **A message's menu**: long-press a message to reply, which quotes it, to copy it,
   take a part of its text or share it. From an answer you can also ask about it in a
   side chat, or go on from there in a new thread, and your own you can edit and send
@@ -690,7 +698,7 @@ environment:
 (cd ../demo-server && pnpm exec wrangler dev --local --port 8787) &
 node UITests/stand-in-server.mjs 8788 8787 &
 TEST_RUNNER_BB_SERVER=http://127.0.0.1:8788 TEST_RUNNER_BB_CONNECT=http://localhost:8788 \
-  xcodebuild -project BBVision.xcodeproj \
+  xcodebuild -project BBVision.xcodeproj -skipPackagePluginValidation \
   -scheme BBVision -destination 'platform=visionOS Simulator,name=Apple Vision Pro' \
   CODE_SIGN_IDENTITY=- test
 ```
