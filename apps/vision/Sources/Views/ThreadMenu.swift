@@ -67,187 +67,193 @@ struct ThreadHand {
     }
 }
 
-/// What holding a thread offers: what's done most as three signs on top, then the
-/// web app's own thread actions and those of the Decisions plugin.
+// MARK: - What can be done with one
+
+extension ThreadHand {
+    func read(_ family: ThreadFamily) -> Deed {
+        let isUnread = family.isUnread
+        return Deed(
+            title: isUnread ? "Read" : "Unread", symbol: isUnread ? "envelope.open" : "envelope.badge"
+        ) { setRead(isUnread, [family]) }
+    }
+
+    func pin(_ family: ThreadFamily) -> Deed {
+        let isPinned = family.thread.isPinned
+        return Deed(title: isPinned ? "Unpin" : "Pin", symbol: isPinned ? "pin.slash" : "pin") {
+            perform(isPinned ? .unpin : .pin, on: [family])
+        }
+    }
+
+    func snooze(_ family: ThreadFamily) -> Deed {
+        let quick = board.decisions.map { QuickSnooze(family.thread, decisions: $0, at: .now) }
+        // What still works or asks can't be put off.
+        return Deed(
+            title: "Snooze", symbol: "clock", spoken: quick?.title, isDisabled: !family.isAtRest
+        ) { snooze([family]) }
+    }
+
+    /// - Parameter next: the thread to go on with once this one is settled.
+    func settle(_ family: ThreadFamily, next: @escaping () -> String?) -> Deed {
+        Deed(
+            title: isSettling ? "Settle" : "Archive", symbol: isSettling ? "checkmark" : "archivebox"
+        ) { archive([family], next: next()) }
+    }
+
+    /// Putting a thread away with the Decisions plugin, for a while or for good, and
+    /// taking it out again. Without the plugin there's only bb's archive.
+    func park(_ family: ThreadFamily, next: @escaping () -> String?) -> [Deed] {
+        switch family.shelf.parking {
+        case .settled:
+            [
+                Deed(
+                    title: isSettling ? "Un-settle" : "Unarchive", symbol: "arrow.uturn.backward"
+                ) { perform(.unarchive, on: [family]) }
+            ]
+        case .snoozed:
+            [
+                Deed(title: "Wake now", symbol: "alarm") { perform(.wake, on: [family]) },
+                settle(family, next: next),
+            ]
+        case nil:
+            (isSettling ? [snooze(family)] : []) + [settle(family, next: next)]
+        }
+    }
+
+    /// Nil if the server has no plugin for it.
+    func notifications(_ families: [ThreadFamily]) -> MenuPart? {
+        guard board.news.canSetLevels else { return nil }
+        let ids = families.map(\.id)
+        let level = board.news.level(of: ids)
+        let levels = Loudness.allCases.map { choice in
+            MenuPart.deed(
+                Deed(title: choice.title, isOn: choice == level) {
+                    Task {
+                        if let reason = await board.news.setLevel(choice, of: ids) {
+                            board.actionFailure = reason
+                        }
+                    }
+                })
+        }
+        return .menu(title: "Notifications", symbol: "bell", levels)
+    }
+}
+
+/// Where a thread opens from its menu, besides the list.
+@MainActor
+struct ThreadExits {
+    let link: URL?
+    let openURL: (URL) -> Void
+    /// Nil where there's only one window.
+    let openInWindow: (() -> Void)?
+}
+
+extension ThreadHand {
+    private static let tomorrow = "Snooze until tomorrow"
+
+    /// What holding a thread offers: what's done most as three signs on top, then the
+    /// web app's own thread actions and those of the Decisions plugin.
+    /// - Parameters:
+    ///   - select: nil where several can't be selected.
+    ///   - next: the thread to go on with once this one is settled.
+    func menu(
+        for family: ThreadFamily, _ exits: ThreadExits, select: (() -> Void)?,
+        next: @escaping () -> String?
+    ) -> [MenuPart] {
+        let isSettled = family.shelf.parking == .settled
+        var parts: [MenuPart] = [
+            .signs((isSettled ? [] : [read(family)]) + park(family, next: next))
+        ]
+        if let decisions = board.decisions, family.shelf.parking == nil, family.isAtRest {
+            // The plugin lets a thread rest longer each time it's back with nothing
+            // new. For less than that there's tomorrow.
+            let quick = QuickSnooze(family.thread, decisions: decisions, at: .now)
+            if quick.title != Self.tomorrow {
+                parts.append(
+                    .deed(
+                        Deed(title: Self.tomorrow, symbol: "clock") {
+                            let morning = QuickSnooze.morning(in: 1, from: .now)
+                            perform(.snooze(until: morning), on: [family])
+                        }))
+            }
+        }
+        parts.append(.section(others(for: family, exits, select: select, isSettled: isSettled)))
+        parts.append(
+            .section([
+                .deed(
+                    Deed(title: "Delete…", symbol: "trash", isDestructive: true) { delete([family]) })
+            ]))
+        return parts
+    }
+
+    private func others(
+        for family: ThreadFamily, _ exits: ThreadExits, select: (() -> Void)?, isSettled: Bool
+    ) -> [MenuPart] {
+        let thread = family.thread
+        var parts: [MenuPart] = isSettled ? [] : [.deed(pin(family))]
+        if let select {
+            parts.append(.deed(Deed(title: "Select", symbol: "checklist") { select() }))
+        }
+        if let link = exits.link {
+            parts.append(.share(link))
+            parts.append(
+                .deed(Deed(title: "Copy link", symbol: "link") { UIPasteboard.general.url = link }))
+        }
+        parts += board.pullRequests(of: thread).map { pull in
+            .deed(
+                Deed(title: "Open #\(String(pull.number))", symbol: "arrow.triangle.pull") {
+                    exits.openURL(pull.url)
+                })
+        }
+        if !isSettled {
+            parts.append(.deed(Deed(title: "Rename…", symbol: "pencil") { ask(.rename(thread)) }))
+            parts.append(
+                .deed(
+                    Deed(title: "Regenerate title", symbol: "arrow.counterclockwise") {
+                        perform(.regenerateTitle, on: [family])
+                    }))
+            if let decisions = board.decisions, thread.parentID == nil {
+                let isOne = decisions.coordinators[thread.id] != nil
+                parts.append(
+                    .deed(
+                        Deed(title: "Coordinator", symbol: Coordinator.symbol, isOn: isOne) {
+                            perform(.setCoordinator(!isOne), on: [family])
+                        }))
+            }
+            if let notifications = notifications([family]) { parts.append(notifications) }
+        }
+        if let open = exits.openInWindow {
+            parts.append(
+                .deed(
+                    Deed(title: "Open in new window", symbol: "macwindow.badge.plus") { open() }))
+        }
+        return parts
+    }
+}
+
+/// A thread's menu for SwiftUI's.
 struct ThreadMenu: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.openURL) private var openURL
     let family: ThreadFamily
     let hand: ThreadHand
     let link: URL?
     let openInWindow: () -> Void
-    /// Nil where several can't be selected.
     let select: (() -> Void)?
-    /// The thread to go on with once this one is settled.
     let next: () -> String?
 
-    private static let tomorrow = "Snooze until tomorrow"
-
-    private var thread: ThreadSummary { family.thread }
-    private var decisions: Decisions? { model.board.decisions }
-    private var parking: ThreadShelf.Parking? { family.shelf.parking }
-    private var isSettled: Bool { parking == .settled }
-
     var body: some View {
-        ControlGroup {
-            if !isSettled { ReadButton(family: family, hand: hand) }
-            ParkingButtons(family: family, hand: hand, next: next)
-        }
-        if let decisions, parking == nil, family.isAtRest {
-            // The plugin lets a thread rest longer each time it's back with nothing
-            // new. For less than that there's tomorrow.
-            let quick = QuickSnooze(thread, decisions: decisions, at: .now)
-            if quick.title != Self.tomorrow {
-                Button(Self.tomorrow, systemImage: "clock") {
-                    hand.perform(
-                        .snooze(until: QuickSnooze.morning(in: 1, from: .now)), on: [family])
-                }
-            }
-        }
-        Section {
-            if !isSettled { PinButton(family: family, hand: hand) }
-            if let select { Button("Select", systemImage: "checklist", action: select) }
-            if let link {
-                ShareLink(item: link)
-                Button("Copy link", systemImage: "link") { UIPasteboard.general.url = link }
-            }
-            ForEach(model.board.pullRequests(of: thread)) { pull in
-                Button("Open #\(String(pull.number))", systemImage: "arrow.triangle.pull") {
-                    openURL(pull.url)
-                }
-            }
-            if !isSettled {
-                Button("Rename…", systemImage: "pencil") { hand.ask(.rename(thread)) }
-                Button("Regenerate title", systemImage: "arrow.counterclockwise") {
-                    hand.perform(.regenerateTitle, on: [family])
-                }
-                if decisions != nil, thread.parentID == nil { coordinatorToggle }
-                if model.board.news.canSetLevels { NotificationPicker(families: [family]) }
-            }
-            if supportsMultipleWindows {
-                Button(
-                    "Open in new window", systemImage: "macwindow.badge.plus", action: openInWindow)
-            }
-        }
-        Section {
-            Button("Delete…", systemImage: "trash", role: .destructive) { hand.delete([family]) }
-        }
-    }
-
-    private var coordinatorToggle: some View {
-        let isOne = decisions?.coordinators[thread.id] != nil
-        return Toggle(
-            "Coordinator", systemImage: Coordinator.symbol,
-            isOn: Binding { isOne } set: { hand.perform(.setCoordinator($0), on: [family]) })
+        let exits = ThreadExits(
+            link: link, openURL: { openURL($0) },
+            openInWindow: supportsMultipleWindows ? openInWindow : nil)
+        MenuParts(hand.menu(for: family, exits, select: select, next: next))
     }
 }
 
 struct NotificationPicker: View {
-    @Environment(AppModel.self) private var model
     let families: [ThreadFamily]
-
-    var body: some View {
-        Picker("Notifications", systemImage: "bell", selection: level) {
-            ForEach(Loudness.allCases) { Text($0.title).tag(Optional($0)) }
-        }
-        .pickerStyle(.menu)
-    }
-
-    private var level: Binding<Loudness?> {
-        let ids = families.map(\.id)
-        return Binding {
-            model.board.news.level(of: ids)
-        } set: { level in
-            guard let level else { return }
-            Task {
-                if let reason = await model.board.news.setLevel(level, of: ids) {
-                    model.board.actionFailure = reason
-                }
-            }
-        }
-    }
-}
-
-struct ReadButton: View {
-    let family: ThreadFamily
     let hand: ThreadHand
 
-    var body: some View {
-        Button(
-            family.isUnread ? "Read" : "Unread",
-            systemImage: family.isUnread ? "envelope.open" : "envelope.badge"
-        ) { hand.setRead(family.isUnread, [family]) }
-    }
-}
-
-struct PinButton: View {
-    let family: ThreadFamily
-    let hand: ThreadHand
-
-    var body: some View {
-        let isPinned = family.thread.isPinned
-        Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin") {
-            hand.perform(isPinned ? .unpin : .pin, on: [family])
-        }
-    }
-}
-
-/// Putting a thread away with the Decisions plugin, for a while or for good, and
-/// taking it out again. Without the plugin there's only bb's archive.
-private struct ParkingButtons: View {
-    @Environment(AppModel.self) private var model
-    let family: ThreadFamily
-    let hand: ThreadHand
-    let next: () -> String?
-
-    var body: some View {
-        switch family.shelf.parking {
-        case .settled:
-            Button(
-                model.board.decisions == nil ? "Unarchive" : "Un-settle",
-                systemImage: "arrow.uturn.backward"
-            ) {
-                hand.perform(.unarchive, on: [family])
-            }
-        case .snoozed:
-            Button("Wake now", systemImage: "alarm") { hand.perform(.wake, on: [family]) }
-            SettleButton(family: family, hand: hand, next: next)
-        case nil:
-            if model.board.decisions != nil { SnoozeButton(family: family, hand: hand) }
-            SettleButton(family: family, hand: hand, next: next)
-        }
-    }
-}
-
-struct SnoozeButton: View {
-    @Environment(AppModel.self) private var model
-    let family: ThreadFamily
-    let hand: ThreadHand
-
-    var body: some View {
-        let quick = model.board.decisions.map {
-            QuickSnooze(family.thread, decisions: $0, at: .now)
-        }
-        Button("Snooze", systemImage: "clock") { hand.snooze([family]) }
-            // What still works or asks can't be put off.
-            .disabled(!family.isAtRest)
-            .accessibilityLabel(quick?.title ?? "Snooze")
-    }
-}
-
-struct SettleButton: View {
-    @Environment(AppModel.self) private var model
-    let family: ThreadFamily
-    let hand: ThreadHand
-    let next: () -> String?
-
-    var body: some View {
-        let isSettling = model.board.decisions != nil
-        Button(
-            isSettling ? "Settle" : "Archive", systemImage: isSettling ? "checkmark" : "archivebox"
-        ) { hand.archive([family], next: next()) }
-    }
+    var body: some View { MenuParts([hand.notifications(families)].compactMap(\.self)) }
 }
 
 /// Swiping a thread's row, for the actions used most. A full swipe does the first.
@@ -265,22 +271,21 @@ struct ThreadSwipeActions: ViewModifier {
         content
             .swipeActions(edge: .leading) {
                 if family.shelf.parking != .settled {
-                    ReadButton(family: family, hand: hand).tint(.accentColor)
-                    PinButton(family: family, hand: hand).tint(.orange)
+                    DeedButton(deed: hand.read(family)).tint(.accentColor)
+                    DeedButton(deed: hand.pin(family)).tint(.orange)
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: canGo) {
                 switch family.shelf.parking {
                 case .settled, .snoozed:
-                    ParkingButtons(family: family, hand: hand, next: next).tint(.indigo)
+                    ForEach(hand.park(family, next: next)) { DeedButton(deed: $0) }.tint(.indigo)
                 case nil:
                     if model.board.decisions != nil, family.isAtRest {
-                        SnoozeButton(family: family, hand: hand).tint(.indigo)
+                        DeedButton(deed: hand.snooze(family)).tint(.indigo)
                     }
                     // A coordinator stays, so it isn't put away in passing.
                     if model.board.decisions?.coordinators[family.id] == nil {
-                        SettleButton(family: family, hand: hand, next: next)
-                            .tint(.green)
+                        DeedButton(deed: hand.settle(family, next: next)).tint(.green)
                     }
                 }
             }

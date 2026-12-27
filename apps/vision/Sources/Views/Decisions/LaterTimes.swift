@@ -208,13 +208,10 @@ private struct SettleItem: View {
     var body: some View {
         // A coordinator stays, so it isn't put away in passing.
         if model.board.decisions?.coordinators[thread.id] == nil {
-            SettleButton(
-                family: ThreadFamily(thread),
-                hand: ThreadHand(
-                    board: model.board,
-                    prompt: Binding { focus.prompt } set: { focus.prompt = $0 }
-                ) { _, _ in }
-            ) { nil }
+            let hand = ThreadHand(
+                board: model.board, prompt: Binding { focus.prompt } set: { focus.prompt = $0 }
+            ) { _, _ in }
+            DeedButton(deed: hand.settle(ThreadFamily(thread)) { nil })
         }
     }
 }

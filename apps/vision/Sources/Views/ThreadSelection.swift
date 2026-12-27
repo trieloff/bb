@@ -147,7 +147,7 @@ private struct SelectionActions: View {
                 Button("Move under…", systemImage: "arrow.turn.down.right") {
                     sheet = .move(families)
                 }
-                if model.board.news.canSetLevels { NotificationPicker(families: families) }
+                NotificationPicker(families: families, hand: hand)
                 Section {
                     Button("Delete \(families.count)…", systemImage: "trash", role: .destructive) {
                         hand.delete(families)
@@ -197,7 +197,7 @@ struct SelectionMenu: View {
             ) { hand.archive(families, next: nil) }
         }
         PinAllButton(families: families, hand: hand)
-        if model.board.news.canSetLevels { NotificationPicker(families: families) }
+        NotificationPicker(families: families, hand: hand)
         Section {
             Button("Delete \(families.count)…", systemImage: "trash", role: .destructive) {
                 hand.delete(families)
