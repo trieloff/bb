@@ -80,7 +80,8 @@ struct PageStyle: Equatable, Sendable {
 
     /// Puts the page on the same ground as the app's own lists, whatever theme is
     /// chosen in bb: `Shade.ground` and `.paper`. bb mixes its other surfaces and
-    /// lines from the first two. Its words are in the device's own letters.
+    /// lines from the first two. Its words are in the device's own letters, and what's in
+    /// a colour is in the app's: `Shade.inWords`.
     private static let neutral = """
         :root, .light, .dark {
           --font-sans: -apple-system, system-ui, sans-serif !important;
@@ -96,6 +97,7 @@ struct PageStyle: Equatable, Sendable {
           --muted-foreground: color-mix(in oklab, var(--ink) 76%, var(--canvas)) !important;
           --readback-foreground: color-mix(in oklab, var(--ink) 72%, var(--canvas)) !important;
           --subtle-foreground: color-mix(in oklab, var(--ink) 68%, var(--canvas)) !important;
+          --timeline-accent: #17678a !important;
         }
         .dark {
           --canvas: \(isRoomSized ? "#171717" : "#000000") !important;
@@ -103,6 +105,7 @@ struct PageStyle: Equatable, Sendable {
           --card: #1c1c1e !important;
           --popover: #1c1c1e !important;
           --primary-foreground: #1c1c1e !important;
+          --timeline-accent: #7cc3de !important;
         }
         """
 
@@ -121,6 +124,7 @@ struct PageStyle: Equatable, Sendable {
           --muted-foreground: oklch(0.88 0 0) !important;
           --subtle-foreground: oklch(0.82 0 0) !important;
           --readback-foreground: oklch(0.85 0 0) !important;
+          --timeline-accent: #a9ddf2 !important;
           --border: color-mix(in oklab, white 24%, transparent) !important;
           --border-hairline: color-mix(in oklab, white 24%, transparent) !important;
           --border-seam: color-mix(in oklab, white 14%, transparent) !important;

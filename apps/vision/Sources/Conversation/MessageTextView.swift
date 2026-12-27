@@ -176,11 +176,12 @@ private struct Aside: ShapeStyle {
 private struct InlineText: View {
     @Environment(AppModel.self) private var model
     @Environment(\.codeFont) private var codeFont
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isSoft) private var isSoft
     let text: AttributedString
 
     var body: some View {
-        Text(drawn).textSelection(.enabled).ink(isSoft ? Shade.softWords : nil)
+        Text(drawn).textSelection(.enabled).tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil)
     }
 
     private var drawn: AttributedString {
@@ -197,8 +198,14 @@ private struct InlineText: View {
                 text.replaceSubrange(run.range, with: named)
             } else if let intent = run.inlinePresentationIntent {
                 let isBold = intent.contains(.stronglyEmphasized)
-                if intent.contains(.code) { text[run.range].font = isBold ? codeFont?.bold() : codeFont }
-                if isSoft, isBold, run.link == nil { text[run.range].foregroundColor = Color.primary }
+                if intent.contains(.code) {
+                    text[run.range].font = isBold ? codeFont?.bold() : codeFont
+                    text[run.range].foregroundColor = Shade.inWords.color(in: colorScheme)
+                    // Its colour alone wouldn't tell it from other code.
+                    if run.link != nil { text[run.range].underlineStyle = .single }
+                } else if isSoft, isBold, run.link == nil {
+                    text[run.range].foregroundColor = Color.primary
+                }
             }
         }
         return text

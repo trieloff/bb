@@ -79,7 +79,7 @@ struct ChoiceButton: View {
                 content.buttonStyle(.borderedProminent)
                     #if os(visionOS)
                         // The glass of the others is as light as the accent.
-                        .tint(.indigo)
+                        .tint(Shade.suggestion.glass)
                     #endif
             } else {
                 content.buttonStyle(.bordered)

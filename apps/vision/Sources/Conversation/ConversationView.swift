@@ -356,7 +356,7 @@ struct EndButton: View {
         .buttonStyle(.plain)
         .floats(in: .circle, isButton: true)
         .overlay(alignment: .topTrailing) {
-            if isRunning { Circle().fill(.tint).frame(width: 10, height: 10) }
+            if isRunning { Circle().fill(Shade.link).frame(width: 10, height: 10) }
         }
     }
 }

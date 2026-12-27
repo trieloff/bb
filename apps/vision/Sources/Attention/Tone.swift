@@ -14,11 +14,13 @@ struct Shade: ShapeStyle, Equatable {
 
     init(_ always: Color) { self.init(always, dark: always) }
 
-    func resolve(in environment: EnvironmentValues) -> Color {
+    func resolve(in environment: EnvironmentValues) -> Color { color(in: environment.colorScheme) }
+
+    func color(in scheme: ColorScheme) -> Color {
         #if os(visionOS)
             glass
         #else
-            environment.colorScheme == .dark ? dark : light
+            scheme == .dark ? dark : light
         #endif
     }
 
@@ -68,13 +70,19 @@ extension Shade {
     static let going = Shade(
         Color(hex: 0x007A5E), dark: Color(hex: 0x5AD8B4), glass: Color(hex: 0x7DEBCD))
 
+    // The app's own colour is the blue of its icon. `AccentColor`, for what the system
+    // draws, lies between the two that are here for dark.
+
     /// Behind the suggestion, with white on it.
-    static let suggestion = Shade(Color(hex: 0x4B4EDB), dark: Color(hex: 0x5E61F2))
+    static let suggestion = Shade(Color(hex: 0x17678A), dark: Color(hex: 0x2A7DA0))
     /// Words one can tap.
-    static let link = Shade(Color(hex: 0x4B4EDB), dark: Color(hex: 0xB9B8FF), glass: .white)
+    static let link = Shade(Color(hex: 0x17678A), dark: Color(hex: 0x7CC3DE), glass: .white)
     static let linkGround = Shade(
-        Color(hex: 0x4B4EDB).opacity(0.12), dark: Color(hex: 0x8285FF).opacity(0.24),
-        glass: Color(hex: 0x8284FF).opacity(0.3))
+        Color(hex: 0x17678A).opacity(0.12), dark: Color(hex: 0x5FB3D1).opacity(0.26),
+        glass: Color(hex: 0x6CC0DE).opacity(0.3))
+    /// Code and links among other words.
+    static let inWords = Shade(
+        Color(hex: 0x17678A), dark: Color(hex: 0x7CC3DE), glass: Color(hex: 0xA9DDF2))
     /// The coordinators' lines, and where they're slow.
     static let quietLine = Shade(
         Color(hex: 0x6E6E7A), dark: Color(hex: 0xA4A4B0), glass: .white.opacity(0.7))
@@ -94,11 +102,12 @@ extension Shade {
 
 /// Talking with bb, which is dark everywhere.
 extension Shade {
-    static let talkGround = Shade(Color(hex: 0x0C0B17), dark: Color(hex: 0x0C0B17), glass: .black.opacity(0.5))
-    static let talkBar = Shade(Color(hex: 0x17152B))
+    static let talkGround = Shade(
+        Color(hex: 0x071318), dark: Color(hex: 0x071318), glass: .black.opacity(0.5))
+    static let talkBar = Shade(Color(hex: 0x0F2630))
     /// Around it all while bb speaks, and its words.
-    static let talkRing = Shade(Color(hex: 0x8886FF))
-    static let talkWords = Shade(Color(hex: 0xDAD9FF))
+    static let talkRing = Shade(Color(hex: 0x7CC3DE))
+    static let talkWords = Shade(Color(hex: 0xD3ECF6))
     static let hangUp = Shade(Color(hex: 0xD93025))
 }
 

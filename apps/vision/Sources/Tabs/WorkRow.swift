@@ -152,7 +152,7 @@ struct NewsDot: View {
 
     var body: some View {
         Circle()
-            .fill(Shade.suggestion.inRow)
+            .fill(Shade.inWords.inRow)
             .frame(width: 9, height: 9)
             .opacity(isOn ? 1 : 0)
             .offset(x: -13.5, y: 6)

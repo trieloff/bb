@@ -372,7 +372,7 @@ private struct Checkbox: View {
             }
             .font(.title2)
             .foregroundStyle(
-                item.state == .done ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)
+                item.state == .done ? AnyShapeStyle(Shade.link) : AnyShapeStyle(.secondary)
             )
             .padding(10)
             .contentShape(.rect)

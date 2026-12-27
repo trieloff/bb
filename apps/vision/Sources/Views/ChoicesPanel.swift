@@ -133,7 +133,7 @@ private struct ChoicesPanel: View {
                         .frame(height: Self.rowHeight - 8)
                         .background(
                             tab.checked == true
-                                ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(.quaternary),
+                                ? AnyShapeStyle(Shade.linkGround) : AnyShapeStyle(.quaternary),
                             in: .capsule
                         )
                         .contentShape(.capsule)
@@ -275,7 +275,7 @@ private struct ChoicesPanel: View {
                     Image(systemName: "chevron.forward")
                         .font(.footnote.bold()).foregroundStyle(.tertiary)
                 } else if item.checked == true {
-                    Image(systemName: "checkmark").bold().foregroundStyle(.tint)
+                    Image(systemName: "checkmark").bold().foregroundStyle(Shade.link)
                 }
             }
             .padding(.horizontal, 12)

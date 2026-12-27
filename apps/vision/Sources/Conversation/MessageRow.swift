@@ -328,7 +328,7 @@ struct Folded<Content: View>: View {
                 }
                     .font(.footnote)
                     .buttonStyle(RoomyButtonStyle(height: 28))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Shade.link)
             }
         }
     }

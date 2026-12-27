@@ -58,7 +58,7 @@ struct LongCode: View {
                 }
                     .font(.footnote)
                     .buttonStyle(RoomyButtonStyle(height: 36))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(Shade.link)
                     .padding(.horizontal, GalleryCard.margin)
             }
         }

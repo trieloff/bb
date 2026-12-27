@@ -265,7 +265,7 @@ struct ThreadSwipeActions: ViewModifier {
         content
             .swipeActions(edge: .leading) {
                 if family.shelf.parking != .settled {
-                    ReadButton(family: family, hand: hand).tint(.blue)
+                    ReadButton(family: family, hand: hand).tint(.accentColor)
                     PinButton(family: family, hand: hand).tint(.orange)
                 }
             }
