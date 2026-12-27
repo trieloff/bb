@@ -47,8 +47,11 @@ private struct WorkRow: View {
         HStack(alignment: .top, spacing: 12) {
             // Large words need all the room.
             if !typeSize.isAccessibilitySize {
-                ThreadTile(image: board.news.pictures.images[thread.id], place: place)
-                    .padding(.top, 2)
+                ThreadTile(
+                    image: board.news.pictures.images[thread.id], place: place,
+                    colours: board.colours(of: thread)
+                )
+                .padding(.top, 2)
             }
             VStack(alignment: .leading, spacing: 1) {
                 heading

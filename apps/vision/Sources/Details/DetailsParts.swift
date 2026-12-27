@@ -50,6 +50,8 @@ struct DetailsGroup<Rows: View>: View {
 struct DetailsRow<Trailing: View>: View {
     let symbol: String
     var tint = Shade.softWords
+    /// Those of the thread it stands for, behind its sign.
+    var disc: SkyColours?
     let title: String
     var detail: String?
     /// What tapping it does; nil if it only says something.
@@ -69,12 +71,18 @@ struct DetailsRow<Trailing: View>: View {
         }
     }
 
+    private var sign: some View { Image(systemName: symbol).foregroundStyle(tint) }
+
     private var words: some View {
         HStack(spacing: 12) {
-            Image(systemName: symbol)
-                .foregroundStyle(tint)
-                .frame(width: 22)
-                .accessibilityHidden(true)
+            Group {
+                if let disc {
+                    ThreadDisc(colours: disc) { sign }.padding(.horizontal, -4)
+                } else {
+                    sign.frame(width: 22)
+                }
+            }
+            .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 #if targetEnvironment(macCatalyst)
                     // A word is sooner cut short than broken.
@@ -107,10 +115,10 @@ struct DetailsRow<Trailing: View>: View {
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
-        symbol: String, tint: Shade = .softWords, title: String, detail: String? = nil,
-        action: @escaping () -> Void
+        symbol: String, tint: Shade = .softWords, disc: SkyColours? = nil, title: String,
+        detail: String? = nil, action: @escaping () -> Void
     ) {
-        self.init(symbol: symbol, tint: tint, title: title, detail: detail, action: action) {
+        self.init(symbol: symbol, tint: tint, disc: disc, title: title, detail: detail, action: action) {
             DetailsChevron()
         }
     }

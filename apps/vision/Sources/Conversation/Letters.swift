@@ -52,10 +52,14 @@ struct LetterName: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: letter.symbol)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+            Group {
+                if let colours = letter.from.flatMap({ model.board.colours(of: $0.threadId) }) {
+                    ThreadDisc(colours: colours, side: 24) { Image(systemName: letter.symbol) }
+                } else {
+                    Image(systemName: letter.symbol).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityHidden(true)
             Text(letter.name(on: model.board)).bold()
             if let did = letter.from?.did {
                 Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary)).layoutPriority(1)
