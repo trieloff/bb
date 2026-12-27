@@ -55,6 +55,27 @@
             checkKeyboardIsBelowTheBox()
         }
 
+        /// The page has the messages of a thread the app can't load, and ends above the
+        /// box.
+        func testHidesTheListBesideAThreadOnlyThePageHas() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The fold is only pretended on iPads.")
+            layDown()
+            try begin(fold: 5000)
+            listed("Webshop Coordinator").tap()
+            expect(messageBox, "The thread has no message box")
+            messageBox.rest()
+            for name in ["Hide Sidebar", "Show Sidebar", "Hide Sidebar"] {
+                let list = app.buttons[name].firstMatch
+                expect(list, "There's no button for the list")
+                list.tap()
+                messageBox.rest()
+                let place = messageBox.frame
+                XCTAssertFalse(
+                    until(within: 1) { messageBox.frame != place }, "The box doesn't come to rest")
+            }
+        }
+
         private func checkKeyboardIsBelowTheBox() {
             messageBox.rest()
             let keyboard = app.keyboards.firstMatch.frame

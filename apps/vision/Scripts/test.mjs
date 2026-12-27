@@ -110,6 +110,7 @@ const SIMULATORS = {
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
       "SmokeTests/testKeepsTheBoxFromThreadToThread",
+      "SmokeTests/testHidesTheListBesideAThreadOnlyThePageHas",
       "SmokeTests/testKeepsTheKeyboard",
       "SmokeTests/testKeepsTheMessageBoxInViewBesideTheList",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",

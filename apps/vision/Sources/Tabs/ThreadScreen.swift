@@ -32,9 +32,15 @@ struct ThreadScreen: View {
 
     private var needsPage: Bool { !shell.covers.isEmpty }
 
-    /// Alone it has the messages, beside the sidebars and above the box.
-    @ViewBuilder
+    /// Alone it has the messages, beside the sidebars and above the box. It lies over
+    /// something that only fills the screen: if it had a say in how large that is,
+    /// its end would move the box, and the box its end, without end.
     private func page(isAlone: Bool) -> some View {
+        Color.clear.allowsHitTesting(false).overlay { pageItself(isAlone: isAlone) }
+    }
+
+    @ViewBuilder
+    private func pageItself(isAlone: Bool) -> some View {
         let shows = needsPage || isAlone && shell.phase == .ready
         let view = ShellWebView(shell: shell)
             .padding(.bottom, isAlone && !needsPage ? boxRoom : 0)
