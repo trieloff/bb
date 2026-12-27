@@ -21,6 +21,7 @@ struct ThreadHeader: View {
     @State private var prompt: ThreadPrompt?
     @State private var asked: FamilyPull?
     @State private var isChoosing = false
+    @State private var show = PictureShow()
     /// Its pictures as of when it was opened.
     @State private var opened: Cover?
 
@@ -47,6 +48,7 @@ struct ThreadHeader: View {
             }
             .environment(\.sky, colours)
         }
+        .opensPictures(in: show)
         .onAppear { opened = cover }
         .task(id: thread.threadID) {
             await facts.load(
@@ -80,7 +82,10 @@ struct ThreadHeader: View {
         }
         return ViewThatFits(in: .vertical) {
             whole.simultaneousGesture(closing)
-            ScrollView { whole }.scrollEdgeEffectHidden(true, for: .top)
+            ScrollView { whole }
+                #if !os(visionOS)
+                    .scrollEdgeEffectHidden(true, for: .top)
+                #endif
         }
         .frame(maxHeight: most, alignment: .top)
         .fixedSize(horizontal: false, vertical: true)
@@ -139,7 +144,10 @@ struct ThreadHeader: View {
             if cover.pictures.isEmpty {
                 Hills(turns: cover.turns, colours: colours)
             } else {
-                HeaderTiles(pictures: cover.pictures, colours: colours, width: width) { picture in
+                HeaderTiles(
+                    pictures: cover.pictures, colours: colours, width: width,
+                    open: open
+                ) { picture in
                     chooseAsCover(picture)
                 }
                 // For the clock and the bar over them.
@@ -156,6 +164,20 @@ struct ThreadHeader: View {
         }
         .frame(width: width, height: height)
         .clipped()
+    }
+
+    /// All of them, to look at one after the other.
+    private func open(_ picture: Cover.Picture, _ look: UIImage?) {
+        let title = board.title(of: thread) ?? ""
+        let slides = cover.pictures.map {
+            PictureShow.Slide(place: HeaderTiles.place, source: $0.hash, label: title)
+        }
+        let covers = board.covers
+        let shapes = Dictionary(cover.pictures.map { ($0.hash, $0.width / max(1, $0.height)) }) { $1 }
+        show.open(HeaderTiles.slide(picture), among: slides, look: look) { hash in
+            guard let file = await covers.file(of: hash) else { return .unreachable }
+            return .there(file, shape: shapes[hash] ?? 1)
+        }
     }
 
     private var chooseAsCover: (Cover.Picture) -> (() -> Void)? {
@@ -453,28 +475,40 @@ private struct HeaderLabelStyle: LabelStyle {
 
 /// The pictures, each in its place from the start.
 private struct HeaderTiles: View {
+    static let place = "header"
+    static func slide(_ picture: Cover.Picture) -> PictureShow.Slide.ID {
+        .init(place: place, source: picture.hash)
+    }
+
     let pictures: [Cover.Picture]
     let colours: SkyColours
     let width: Double
+    let open: (Cover.Picture, UIImage?) -> Void
     /// Nil if it can't be chosen.
     let choose: (Cover.Picture) -> (() -> Void)?
 
     var body: some View {
         let frames = Tiles.frames(pictures.count, width: width)
         ZStack(alignment: .topLeading) {
-            ForEach(Array(zip(pictures, frames)), id: \.0.id) { picture, frame in
-                CoverPicture(hash: picture.hash, size: frame.size, ground: colours.hills[2].dark)
-                    .contentShape(.contextMenuPreview, .rect)
-                    .contextMenu {
-                        if let choose = choose(picture) {
-                            Button("Use as cover", systemImage: "photo", action: choose)
-                        }
+            ForEach(Array(zip(pictures, frames).enumerated()), id: \.element.0.id) { index, tile in
+                let (picture, frame) = tile
+                CoverPicture(
+                    hash: picture.hash, size: frame.size, ground: colours.hills[2].dark,
+                    open: { open(picture, $0) }
+                )
+                .accessibilityLabel("Picture \(index + 1)")
+                .grows(Self.slide(picture))
+                .contentShape(.contextMenuPreview, .rect)
+                .contextMenu {
+                    if let choose = choose(picture) {
+                        Button("Use as cover", systemImage: "photo", action: choose)
                     }
-                    .offset(x: frame.minX, y: frame.minY)
+                }
+                .offset(x: frame.minX, y: frame.minY)
             }
         }
         .frame(width: width, height: Tiles.height(pictures.count, width: width), alignment: .topLeading)
-        .accessibilityElement(children: .ignore)
+        .accessibilityElement(children: .contain)
         .accessibilityLabel(pictures.count == 1 ? "1 picture" : "\(pictures.count) pictures")
     }
 }
@@ -486,20 +520,33 @@ struct CoverPicture: View {
     let hash: String
     let size: CGSize
     let ground: Color
+    /// What a touch does, with the picture as far as it's there.
+    var open: ((UIImage?) -> Void)?
     @State private var image: UIImage?
 
     var body: some View {
-        ZStack {
-            Rectangle().fill(ground)
-            if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
+        Group {
+            if let open {
+                Button { open(image) } label: { picture }.buttonStyle(.plain).lightsUp(in: .rect)
+            } else {
+                picture
+            }
         }
-        .frame(width: size.width, height: size.height)
-        .clipped()
         .animation(.easeOut(duration: 0.15), value: image == nil)
         .task(id: hash) {
             // The picture's long side is larger than its place's.
             let side = min(900, max(size.width, size.height) * scale * 1.5)
             image = await model.board.covers.image(hash, fitting: side)
         }
+    }
+
+    private var picture: some View {
+        ZStack {
+            Rectangle().fill(ground)
+            if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
+        }
+        .frame(width: size.width, height: size.height)
+        .clipped()
+        .contentShape(.rect)
     }
 }

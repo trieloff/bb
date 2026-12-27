@@ -28,7 +28,9 @@ extension SmokeTests {
         }
         XCTAssertTrue(isRenamed, answers)
         sleep(1)
-        XCTAssertFalse(app.alerts.firstMatch.exists, "It comes back")
+        // The open header keeps VoiceOver to itself, which makes it an alert here.
+        let alerts = app.alerts.matching(.init(format: "identifier != 'thread-header'"))
+        XCTAssertFalse(alerts.firstMatch.exists, "It comes back")
     }
 
     func testAsksBeforeItDeletes() throws {

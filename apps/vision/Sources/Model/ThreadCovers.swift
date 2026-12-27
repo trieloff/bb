@@ -155,6 +155,18 @@ final class ThreadCovers {
         }
     }
 
+    /// A picture's file here, to look at closely.
+    func file(of hash: String) async -> URL? {
+        guard let session, let folder, await Self.data(of: hash, in: folder, session) != nil
+        else { return nil }
+        let file = Self.file(of: hash, in: folder)
+        return FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) ? file : nil
+    }
+
+    nonisolated private static func file(of hash: String, in folder: URL) -> URL {
+        folder.appending(path: "\(hash).jpg")
+    }
+
     /// The part of a picture a band shows, with all that lies over it.
     func band(_ hash: String, size: CGSize, scale: Double) async -> UIImage? {
         await made(Self.bandName(hash, size)) { data in
@@ -199,7 +211,7 @@ final class ThreadCovers {
     ) async -> Data? {
         // It becomes the name of a file.
         guard !hash.isEmpty, hash.allSatisfy(\.isHexDigit) else { return nil }
-        let file = folder.appending(path: "\(hash).jpg")
+        let file = file(of: hash, in: folder)
         if let kept = try? Data(contentsOf: file) { return kept }
         let call = ThreadBoard.Request(
             method: "GET", path: "plugins/decisions/http/cover-picture",

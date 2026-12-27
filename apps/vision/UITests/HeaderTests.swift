@@ -24,6 +24,13 @@ extension SmokeTests {
         openHeader()
         expect(picture, "It has no pictures", within: 5)
         XCTAssertTrue(app.staticTexts["thread-facts"].firstMatch.label.contains("14 pictures"))
+        app.buttons["Picture 3"].firstMatch.tap()
+        let close = app.buttons["close-picture"].firstMatch
+        expect(close, "It doesn't open large", within: 5)
+        XCTAssertTrue(app.navigationBars.staticTexts["3 of 6"].firstMatch.exists, "It's another one")
+        close.tap()
+        XCTAssertTrue(close.goes(), "It stays open")
+        XCTAssertTrue(threadHeader.exists, "The header went as well")
         app.buttons["close-header"].firstMatch
             .coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
         XCTAssertTrue(threadHeader.goes(), "A touch beside it doesn't close it")
