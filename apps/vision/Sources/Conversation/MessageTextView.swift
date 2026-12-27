@@ -2,16 +2,25 @@ import SwiftUI
 
 /// Lays out a message's text as the app's own.
 struct MessageTextView: View {
+    @Environment(\.threadColumn) private var column
+    @Environment(\.colorSchemeContrast) private var contrast
     let text: MessageText
+    /// Whether it's an agent's, to skim: what it says first, its headings and its bold
+    /// words are bright, and the rest is softer.
+    var isReport = false
     var isSmall = false
     var isQuiet = false
     /// Whether it's only as wide as its words.
     var isBubble = false
 
     var body: some View {
-        MessageBlocks(blocks: text.blocks)
-            .font(isSmall || isQuiet ? .subheadline : .body)
+        // Others may be on a card that cuts off what stands in the margin.
+        let column = isReport ? column : column.inset(by: 0)
+        MessageBlocks(blocks: text.blocks, lead: isReport && contrast != .increased ? text.lead : nil)
+            .font(isSmall || isQuiet ? .subheadline : column.font)
             .environment(\.codeFont, isSmall || isQuiet ? .footnote.monospaced() : .subheadline.monospaced())
+            .environment(\.isQuiet, isQuiet)
+            .environment(\.threadColumn, column)
             .foregroundStyle(isQuiet ? .secondary : .primary)
             .frame(maxWidth: isBubble ? nil : .infinity, alignment: .leading)
     }
@@ -23,6 +32,7 @@ struct MarkdownDocument: View {
     /// The name of a heading to go to, as a link in the file has it.
     @Binding var heading: String?
     @State private var column = ThreadColumn()
+    @TextScale private var scale
 
     var body: some View {
         ScrollViewReader { scroll in
@@ -30,9 +40,10 @@ struct MarkdownDocument: View {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(text.blocks.enumerated()), id: \.offset) { index, block in
                         MessageBlock(block: block)
-                            .padding(.top, index > 0 ? block.gap(after: text.blocks[index - 1]) : 0)
+                            .padding(.top, index > 0 ? scale * block.gap(after: text.blocks[index - 1]) : 0)
                     }
                 }
+                .font(column.font)
                 .padding(.leading, column.lead)
                 .padding(.trailing, column.trail)
                 .padding(.vertical, 16)
@@ -49,15 +60,41 @@ struct MarkdownDocument: View {
     }
 }
 
+/// What's free between the parts of a message, at the standard text size.
+private enum Space {
+    static let block = 11.0
+    static let aboveHeading = 24.0
+    static let belowHeading = 4.0
+    static let item = 9.0
+    /// Between the parts of one item.
+    static let within = 6.0
+    /// From a list's edge to its words, where its marks don't hang.
+    static let indent = 19.0
+    static let quote = 14.0
+}
+
+/// How much larger than usual the text is. Room grows along, but not as far: with the
+/// largest text it's needed for the words.
+@propertyWrapper
+private struct TextScale: DynamicProperty {
+    @ScaledMetric(relativeTo: .body) private var scale = 1.0
+    var wrappedValue: Double { min(scale, 1.5) }
+}
+
 private struct MessageBlocks: View {
+    @Environment(\.isSoft) private var isSoft
+    @TextScale private var scale
     let blocks: [MessageText.Block]
-    var spacing = Rhythm.part
+    var spacing = Space.block
+    /// The last one that's all bright, if those after it aren't.
+    var lead: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
                 MessageBlock(block: block)
-                    .padding(.top, index > 0 ? block.gap(after: blocks[index - 1], spacing) : 0)
+                    .environment(\.isSoft, lead.map { index > $0 } ?? isSoft)
+                    .padding(.top, index > 0 ? scale * block.gap(after: blocks[index - 1], spacing) : 0)
             }
         }
     }
@@ -65,14 +102,13 @@ private struct MessageBlocks: View {
 
 extension MessageText.Block {
     /// A heading is close to what it's about.
-    fileprivate func gap(after previous: Self, _ spacing: Double = Rhythm.part) -> Double {
-        isHeading ? Rhythm.turn : previous.isHeading ? 6 : spacing
+    fileprivate func gap(after previous: Self, _ spacing: Double = Space.block) -> Double {
+        isHeading ? Space.aboveHeading : previous.isHeading ? Space.belowHeading : spacing
     }
-
-    private var isHeading: Bool { if case .heading = self { true } else { false } }
 }
 
 private struct MessageBlock: View {
+    @TextScale private var scale
     let block: MessageText.Block
 
     var body: some View {
@@ -81,15 +117,17 @@ private struct MessageBlock: View {
             InlineText(text: text)
         case .heading(let level, let text):
             InlineText(text: text)
-                .font(level == 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
+                .font(level == 1 ? .title3.weight(.bold) : level == 2 ? .headline.weight(.bold) : .headline)
                 .environment(\.codeFont, nil)
+                .environment(\.isSoft, false)
                 .accessibilityAddTraits(.isHeader)
         case .code(let language, let code):
             CodeBlock(language: language, code: code)
         case .quote(let blocks):
             MessageBlocks(blocks: blocks)
-                .foregroundStyle(.secondary)
-                .insetColumn(by: 14)
+                .environment(\.isSoft, false)
+                .foregroundStyle(Aside())
+                .insetColumn(by: scale * Space.quote)
                 .overlay(alignment: .leading) {
                     Capsule().fill(.quaternary).frame(width: 3)
                 }
@@ -114,17 +152,35 @@ extension EnvironmentValues {
     /// Of the code within a line. Its letters look larger than others of their size,
     /// so it's a step smaller than the text around it. Nil for the same size.
     @Entry fileprivate var codeFont: Font? = .subheadline.monospaced()
+    /// Whether only the bold words are bright.
+    @Entry fileprivate var isSoft = false
+    @Entry fileprivate var isQuiet = false
+}
+
+extension View {
+    /// Without a style it keeps the one around it, which setting `.foreground` would not.
+    @ViewBuilder
+    fileprivate func ink(_ style: (some ShapeStyle)?) -> some View {
+        if let style { foregroundStyle(style) } else { self }
+    }
+}
+
+/// The colour of what goes along with the words: marks, quotes, the names of columns.
+private struct Aside: ShapeStyle {
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        environment.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(Shade.softWords)
+    }
 }
 
 /// Text with links, code and the names of threads in it.
 private struct InlineText: View {
     @Environment(AppModel.self) private var model
     @Environment(\.codeFont) private var codeFont
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isSoft) private var isSoft
     let text: AttributedString
 
     var body: some View {
-        Text(drawn).textSelection(.enabled).lineSpacing(2)
+        Text(drawn).textSelection(.enabled).ink(isSoft ? Shade.softWords : nil)
     }
 
     private var drawn: AttributedString {
@@ -139,9 +195,10 @@ private struct InlineText: View {
                 var named = AttributedString(name)
                 if case .thread = link { named.link = url }
                 text.replaceSubrange(run.range, with: named)
-            } else if let intent = run.inlinePresentationIntent, intent.contains(.code) {
-                text[run.range].font = intent.contains(.stronglyEmphasized) ? codeFont?.bold() : codeFont
-                text[run.range].backgroundColor = .primary.opacity(colorScheme == .dark ? 0.12 : 0.07)
+            } else if let intent = run.inlinePresentationIntent {
+                let isBold = intent.contains(.stronglyEmphasized)
+                if intent.contains(.code) { text[run.range].font = isBold ? codeFont?.bold() : codeFont }
+                if isSoft, isBold, run.link == nil { text[run.range].foregroundColor = Color.primary }
             }
         }
         return text
@@ -157,29 +214,41 @@ private struct InlineText: View {
 
 private struct MessageList: View {
     @Environment(\.threadColumn) private var column
-    @ScaledMetric(relativeTo: .body) private var indent = 24.0
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @TextScale private var scale
     let items: [MessageText.Item]
 
+    /// Between a mark and its words.
+    private static let gap = 5.0
+
+    /// Whether the marks stand in the margin. Large or long ones don't fit there.
+    private var hangs: Bool {
+        column.hangsMarks && typeSize <= .xLarge && items.allSatisfy(\.marker.isNarrow)
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let hangs = hangs
+        let indent = hangs ? ThreadColumn.margin : scale * Space.indent
+        VStack(alignment: .leading, spacing: scale * Space.item) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    marker(item.marker)
-                        .foregroundStyle(.secondary)
-                        .frame(minWidth: indent - 6, alignment: .trailing)
-                    MessageBlocks(blocks: item.blocks, spacing: 6)
-                        .environment(\.threadColumn, column.inset(by: indent))
+                HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
+                    marker(item.marker, hangs: hangs)
+                        .foregroundStyle(Aside())
+                        .frame(minWidth: indent - Self.gap, alignment: .trailing)
+                    MessageBlocks(blocks: item.blocks, spacing: Space.within)
+                        .environment(\.threadColumn, column.inset(by: hangs ? 0 : indent))
                 }
                 .accessibilityElement(children: .combine)
             }
         }
+        .padding(.leading, hangs ? -indent : 0)
     }
 
     @ViewBuilder
-    private func marker(_ marker: MessageText.Item.Marker) -> some View {
+    private func marker(_ marker: MessageText.Item.Marker, hangs: Bool) -> some View {
         switch marker {
         case .bullet: Text(verbatim: "•")
-        case .number(let number): Text(verbatim: "\(number).").monospacedDigit()
+        case .number(let number): Text(verbatim: "\(number).").font(hangs ? .footnote : nil).monospacedDigit()
         case .task(let isDone):
             Image(systemName: isDone ? "checkmark.square.fill" : "square")
                 .accessibilityLabel(isDone ? "Done" : "To do")
@@ -187,7 +256,18 @@ private struct MessageList: View {
     }
 }
 
+extension MessageText.Item.Marker {
+    fileprivate var isNarrow: Bool {
+        switch self {
+        case .bullet: true
+        case .number(let number): number < 10
+        case .task: false
+        }
+    }
+}
+
 private struct MessageTable: View {
+    @Environment(\.isSoft) private var isSoft
     let table: MessageText.Table
 
     var body: some View {
@@ -200,21 +280,27 @@ private struct MessageTable: View {
     }
 
     private func grid(isWhole: Bool) -> some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 8) {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 5) {
             ForEach(Array(table.rows.enumerated()), id: \.offset) { index, row in
-                if index > 0 { Divider().gridCellUnsizedAxes(.horizontal) }
+                let isHeader = index == 0 && table.hasHeader
+                let isBelowLine = index == 1 && table.hasHeader
+                if isBelowLine { Divider().gridCellUnsizedAxes(.horizontal) }
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
                         InlineText(text: cell)
-                            .bold(index == 0 && table.hasHeader)
+                            .bold(isHeader)
+                            .ink(isHeader ? Aside() : nil)
+                            // What a row is about is known. What it says stands out.
+                            .environment(\.isSoft, isSoft && column == 0 && !isHeader)
                             .frame(maxWidth: isWhole ? nil : 320, alignment: .leading)
                             .fixedSize(horizontal: isWhole, vertical: true)
                             .gridColumnAlignment(alignment(column))
+                            .padding(.top, index == 0 || isBelowLine ? 0 : 5)
                     }
                 }
             }
         }
-        .font(.subheadline)
+        .font(.subheadline.monospacedDigit())
         .environment(\.codeFont, .footnote.monospaced())
         .padding(.vertical, 4)
     }
@@ -248,7 +334,7 @@ struct CodeBlock: View {
                 .font(.subheadline.monospaced())
                 .textSelection(.enabled)
                 .fixedSize()
-                .padding(GalleryCard.margin)
+                .padding(12)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .padding(.trailing, 40)

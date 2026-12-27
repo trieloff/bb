@@ -192,7 +192,7 @@ private struct AnswerRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Rhythm.part) {
-            MessageTextView(text: answer.text)
+            MessageTextView(text: answer.text, isReport: true)
                 .environment(\.isBeingWritten, answer.isLive)
                 .contentShape(.rect)
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }

@@ -238,6 +238,14 @@ struct MessageTextTests {
         #expect(plain(text.blocks[1]).hasPrefix("Before") && plain(text.blocks[3]).hasSuffix("after"))
     }
 
+    /// What's bright in an agent's report, along with its headings and bold words.
+    @Test func knowsWhereTheAnswerIs() {
+        #expect(MessageText("It works.\n\n## Why\n\nMore").lead == 0)
+        #expect(MessageText("# Report\n\n## Result\n\nIt works.\n\nMore").lead == 2)
+        #expect(MessageText("- One\n- Two\n\nMore").lead == 0)
+        #expect(MessageText("# Only this").lead == 0)
+    }
+
     @Test func findsHeadingsByTheirNames() {
         let text = file("# What's new?\n\n## Step 1: `run_it`\n\nText\n\n## What's new?\n")
         #expect(text.place(of: "whats-new") == 0)

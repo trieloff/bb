@@ -32,6 +32,31 @@ One thing is left for you: the icon in the header works in teal, blue and pink, 
 ![Dark](/demo/pictures/home-dark.png)
 
 The labels are easy to read in both.`,
+  report: `The coupons stay in the cart now, also after signing in. It's tested and yours to release.
+
+They were lost because \`mergeCarts\` kept only the goods of the two carts. It now takes the coupons along, and drops those that have ended.
+
+## What changed
+
+- **Merging:** the newer coupon wins if both carts have one of a kind. The rule is in \`cart/coupons.ts\`.
+- **Old carts:** 214 of them had a coupon twice. I corrected them and kept a copy in \`carts-backup.json\`.
+- **Tests:** 17 new ones, see [the pull request](https://github.com/example/shop/pull/214).
+
+## Before you release
+
+1. **Try it on a phone.** The code is in a drawer there, which opens slowly.
+2. **Tell support.** They may still hear from people whose coupon is gone.
+
+| Cart | Before | Now |
+| --- | ---: | ---: |
+| Signed in | 61 % | 100 % |
+| Guest | 98 % | 100 % |
+
+> A coupon is worth nothing if it has to be typed twice.
+
+\`\`\`ts
+const coupons = unique([...theirs.coupons, ...ours.coupons]);
+\`\`\``,
   links: `The theme is ready to be merged:
 
 https://github.com/example/shop/pull/214

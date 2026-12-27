@@ -110,6 +110,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   works. Links to files open beside the thread. Earlier messages load as you scroll
   up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
   once.
+- **Long answers** can be skimmed: what an agent says first, its headings and its bold
+  words are bright, and the rest is softer, unless Increase Contrast is on. A list's
+  marks stand in the margin.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
   edits, searches and the other tools, all of one size. The sign of each tells what

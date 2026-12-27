@@ -192,7 +192,7 @@ struct LetterSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    MessageTextView(text: letter.text)
+                    MessageTextView(text: letter.text, isReport: true)
                     AttachmentsView(attachments: letter.attachments)
                     LinkStrip(text: letter.text)
                 }

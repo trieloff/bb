@@ -162,6 +162,7 @@ extension ThreadColumn {
         var column = self
         column.width = max(0, width - leading)
         column.lead += leading
+        column.hangsMarks = false
         return column
     }
 
@@ -169,6 +170,7 @@ extension ThreadColumn {
     func enclosed(by sides: Double) -> ThreadColumn {
         var column = self
         (column.width, column.lead, column.trail) = (max(0, width - sides), 0, 0)
+        column.hangsMarks = false
         return column
     }
 }

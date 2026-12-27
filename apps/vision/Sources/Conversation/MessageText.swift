@@ -82,10 +82,15 @@ struct MessageText: Equatable, Sendable {
         }
     }
 
+    /// Where it says the first thing, after any headings: in a report mostly the answer.
+    var lead: Int { blocks.firstIndex { !$0.isHeading } ?? 0 }
+
     static func == (left: MessageText, right: MessageText) -> Bool { left.source == right.source }
 }
 
 extension MessageText.Block {
+    var isHeading: Bool { if case .heading = self { true } else { false } }
+
     /// With its pictures where `source` says they are.
     fileprivate func pictures(_ source: (String) -> String) -> Self {
         switch self {

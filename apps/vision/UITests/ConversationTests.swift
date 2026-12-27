@@ -97,6 +97,19 @@ extension SmokeTests {
         XCTAssertTrue(done.goes(), "It stays large")
     }
 
+    /// The numbers stand in the margin, and are still said with their words.
+    func testReadsTheListsOfAReport() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["report"]))
+        let items = ["1.": "Try it on a phone", "2.": "Tell support"].map { mark, words in
+            conversation.descendants(matching: .any).matching(
+                NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", mark, words)
+            ).firstMatch
+        }
+        for item in items { expect(item, "It isn't read as one", within: 20) }
+        let heading = conversation.staticTexts["Before you release"].firstMatch
+        XCTAssertTrue(items.allSatisfy { $0.frame.minX < heading.frame.minX }, "They don't hang")
+    }
+
     func testShowsWhatLinksLeadTo() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["links"]))
         let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch

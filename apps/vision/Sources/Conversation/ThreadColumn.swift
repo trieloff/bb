@@ -11,6 +11,9 @@ struct ThreadColumn: Equatable, Sendable {
     var width = measure
     var lead = margin
     var trail = margin
+    /// Whether the marks of a list can stand in the margin, so that all words begin at
+    /// one edge. Not further in, nor in something with edges of its own.
+    var hangsMarks = false
 
     /// In the middle of `room`, as wide as it can be beside the sidebars.
     init(in room: Double, beside floating: FloatingRoom? = nil) {
@@ -19,6 +22,7 @@ struct ThreadColumn: Equatable, Sendable {
         width = max(0, min(Self.measure, room - 2 * side))
         lead = max(0, (room - width) / 2)
         trail = lead
+        hangsMarks = true
     }
 
     /// Where the message box begins: with the words, or where they have little room
@@ -28,6 +32,9 @@ struct ThreadColumn: Equatable, Sendable {
     }
 
     init() {}
+
+    /// What a message is set in. Long lines want more room between them.
+    var font: Font { hangsMarks && width >= 600 ? .body.leading(.loose) : .body }
 }
 
 extension EnvironmentValues {

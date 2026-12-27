@@ -100,4 +100,13 @@ struct ThreadColumnTests {
         let own = column.enclosed(by: 24)
         #expect(own.lead == 0 && own.trail == 0 && own.width == column.width - 24)
     }
+
+    /// The marks of a list only stand in a margin that's there.
+    @Test func hangsMarksOnlyInTheMargin() {
+        let column = ThreadColumn(in: 402)
+        #expect(column.hangsMarks && column.lead >= ThreadColumn.margin)
+        #expect(ThreadColumn(in: 1300, beside: FloatingRoom(in: 1300)).hangsMarks)
+        #expect(!column.inset(by: 0).hangsMarks && !column.enclosed(by: 24).hangsMarks)
+        #expect(!ThreadColumn().hangsMarks)
+    }
 }

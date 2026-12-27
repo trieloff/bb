@@ -330,7 +330,7 @@ private struct LatestWords: View {
                     .font(.headline)
                     .foregroundStyle(Shade.softWords)
                     .accessibilityAddTraits(.isHeader)
-                MessageTextView(text: text).environment(conversation)
+                MessageTextView(text: text, isReport: true).environment(conversation)
                 Button("Open thread", systemImage: "arrow.up.right", action: open)
                     .buttonStyle(AttentionButtonStyle(tone: .plain, height: InboxSize.target))
             }
