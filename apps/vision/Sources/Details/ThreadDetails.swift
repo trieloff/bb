@@ -12,7 +12,8 @@ struct ThreadDetails: View {
     @State private var facts = ThreadFacts()
     @State private var showsAllWaiting = false
     @State private var showsAllThreads = false
-    @State private var showsAllPages = false
+    /// What `SideRoom.seeksPages` goes to.
+    static let pages = "pages"
 
     private static let most = 4
 
@@ -163,16 +164,17 @@ struct ThreadDetails: View {
                 if !pages.isEmpty {
                     DetailsRow(
                         symbol: "photo.on.rectangle.angled", title: "Pages and pictures",
-                        action: { withAnimation { showsAllPages.toggle() } }
+                        action: { withAnimation { room.showsPages.toggle() } }
                     ) {
                         HStack(spacing: 8) {
                             Text(pages.count, format: .number).monospacedDigit()
                                 .foregroundStyle(Shade.softWords)
-                            DetailsChevron().rotationEffect(.degrees(showsAllPages ? 90 : 0))
+                            DetailsChevron().rotationEffect(.degrees(room.showsPages ? 90 : 0))
                         }
                     }
-                    .accessibilityValue(showsAllPages ? "Expanded" : "Collapsed")
-                    if showsAllPages {
+                    .accessibilityValue(room.showsPages ? "Expanded" : "Collapsed")
+                    .id(Self.pages)
+                    if room.showsPages {
                         ForEach(pages) { page in
                             DetailsRow(symbol: page.symbol, title: page.title) {
                                 onLeave()

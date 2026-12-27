@@ -51,6 +51,13 @@ final class Side {
         onOpen?()
     }
 
+    /// The details, where they list the pages and pictures.
+    func openPictures(in thread: ThreadReference) {
+        let room = room(for: thread)
+        (room.showsPages, room.seeksPages) = (true, true)
+        open(.details, in: thread)
+    }
+
     /// The server says that a thread's tabs changed.
     func tabsDidChange(of threadID: String) {
         guard let room = rooms[threadID] else { return }
@@ -103,6 +110,9 @@ final class SideRoom {
     var stops: [Stop] = [] { didSet { if stops.isEmpty { isMaximized = false } } }
     /// Whether what shows has all of the window rather than its side.
     var isMaximized = false
+    /// Whether the details list each page and picture, and are to go there now.
+    var showsPages = false
+    var seeksPages = false
     private(set) var place = Place()
     private(set) var isOpening = false
     /// The names of the plugins the server has, by id.

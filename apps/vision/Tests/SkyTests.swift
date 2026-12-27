@@ -150,6 +150,12 @@ struct SkyTests {
             {"covers":[{"threadId":"thr_a","hue":52,"hueFrom":"picture","total":14,
               "pictures":[{"hash":"ab12","width":900,"height":600,"from":"user"}],
               "turns":{"from":1,"step":2.5,"counts":[1,0,3]},"later":true},
+    @Test("Its pictures lead to the details if all are there") func leadsToPictures() {
+        #expect(HeaderFacts(pictures: 3, listed: 3).leadsToPictures)
+        #expect(!HeaderFacts(pictures: 14, listed: 3).leadsToPictures)
+        #expect(!HeaderFacts().leadsToPictures)
+    }
+
              {"threadId":"thr_b","hue":7,"hueFrom":"name","pictures":[],"total":null,"turns":null}]}
             """
         let covers = try JSONDecoder().decode(Answer.self, from: Data(json.utf8)).covers

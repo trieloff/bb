@@ -236,6 +236,12 @@ struct ThreadHeader: View {
     // MARK: - Buttons
 
     private func buttons(_ summary: ThreadSummary?) -> some View {
+                    .tint(colours.ink)
+                    .environment(\.openURL, OpenURLAction { _ in
+                        close()
+                        shell.side.openPictures(in: thread)
+                        return .handled
+                    })
         let family = board.family(of: thread.threadID)
         let step = summary.flatMap(step)
         // Large words need all of the width.
@@ -250,6 +256,7 @@ struct ThreadHeader: View {
                 .buttonStyle(HeaderButtonStyle(ground: colours.main, words: colours.onMain))
                 .accessibilityIdentifier("header-step")
             }
+            listed: shell.conversation.current?.showpieces.count { $0.isPicture } ?? 0,
             others(family, besides: step)
         }
     }
@@ -400,9 +407,11 @@ struct HeaderFacts {
             let numbers = figure.pieces.map { Text($0.text).foregroundStyle($0.shade ?? .words) }
             parts.append(Text("\(numbers[0]) \(numbers[1])"))
         }
+    /// How many of them the details have.
+    var listed = 0
         if issues > 0 { parts.append(Text("\(issues) issue\(issues == 1 ? "" : "s")")) }
         if let pace { parts.append(Text(pace)) }
-        if pictures > 0 { parts.append(Text("\(pictures) picture\(pictures == 1 ? "" : "s")")) }
+        if pictures > 0 { parts.append(count) }
         if from > .distantPast { parts.append(Text(dates)) }
         return parts
     }
@@ -428,6 +437,15 @@ private struct HeaderParking: View {
         case .settled: UnsettleButton(family: family, hand: hand)
         case .snoozed: WakeButton(family: family, hand: hand)
         case nil:
+    /// Leads to them in the details if all of them are there.
+    var leadsToPictures: Bool { pictures > 0 && listed >= pictures }
+
+    private var count: Text {
+        var words = AttributedString("\(pictures) picture\(pictures == 1 ? "" : "s")")
+        if leadsToPictures { words.link = URL(string: "details:pictures") }
+        return Text(words)
+    }
+
             if isCoordinator {
                 SnoozeButton(family: family, hand: hand)
             } else {

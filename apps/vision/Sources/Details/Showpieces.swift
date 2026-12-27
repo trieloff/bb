@@ -7,6 +7,8 @@ struct Showpiece: Identifiable, Equatable {
     let entryID: String
     let title: String
     let symbol: String
+
+    var isPicture: Bool { symbol == "photo" }
 }
 
 extension Conversation {
