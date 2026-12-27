@@ -1,0 +1,22 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "root",
+    "component": "Tabs",
+    "tabs": [
+     {
+      "title": "Again",
+      "child": "card"
+     }
+    ]
+   },
+   {
+    "id": "card",
+    "component": "Card",
+    "child": "root"
+   }
+  ]
+ }
+}

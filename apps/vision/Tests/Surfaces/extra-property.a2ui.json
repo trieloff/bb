@@ -1,0 +1,22 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "root",
+    "component": "Table",
+    "title": "Not a property of Table",
+    "columns": [
+     {
+      "label": "Name"
+     }
+    ],
+    "rows": [
+     [
+      "Mira"
+     ]
+    ]
+   }
+  ]
+ }
+}

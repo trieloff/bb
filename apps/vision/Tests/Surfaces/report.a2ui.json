@@ -1,0 +1,146 @@
+{
+ "createSurface": {
+  "surfaceId": "build-times",
+  "dataModel": {
+   "minutes": [
+    {
+     "day": "Mon",
+     "minutes": 14.2,
+     "run": "Before"
+    },
+    {
+     "day": "Tue",
+     "minutes": 13.8,
+     "run": "Before"
+    },
+    {
+     "day": "Wed",
+     "minutes": 15.1,
+     "run": "Before"
+    },
+    {
+     "day": "Thu",
+     "minutes": 14.6,
+     "run": "Before"
+    },
+    {
+     "day": "Fri",
+     "minutes": 14.9,
+     "run": "Before"
+    },
+    {
+     "day": "Mon",
+     "minutes": 9.1,
+     "run": "After"
+    },
+    {
+     "day": "Tue",
+     "minutes": 6.4,
+     "run": "After"
+    },
+    {
+     "day": "Wed",
+     "minutes": 6.1,
+     "run": "After"
+    },
+    {
+     "day": "Thu",
+     "minutes": 5.8,
+     "run": "After"
+    },
+    {
+     "day": "Fri",
+     "minutes": 5.9,
+     "run": "After"
+    }
+   ],
+   "steps": [
+    [
+     "Install",
+     "3.1 min",
+     "0.4 min",
+     "−87%"
+    ],
+    [
+     "Type check",
+     "2.6 min",
+     "1.9 min",
+     "−27%"
+    ],
+    [
+     "Unit tests",
+     "4.8 min",
+     "2.2 min",
+     "−54%"
+    ],
+    [
+     "Pictures",
+     "4.4 min",
+     "1.4 min",
+     "−68%"
+    ]
+   ]
+  },
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "head",
+     "chart",
+     "table"
+    ]
+   },
+   {
+    "id": "head",
+    "component": "Row",
+    "align": "center",
+    "children": [
+     "title",
+     "badge"
+    ]
+   },
+   {
+    "id": "title",
+    "component": "Text",
+    "text": "### Builds take 5.9 minutes"
+   },
+   {
+    "id": "badge",
+    "component": "Badge",
+    "text": "60% faster",
+    "tone": "good"
+   },
+   {
+    "id": "chart",
+    "component": "Chart",
+    "kind": "line",
+    "data": { "@path": "/minutes" },
+    "x": "day",
+    "y": "minutes",
+    "series": "run",
+    "unit": "min"
+   },
+   {
+    "id": "table",
+    "component": "Table",
+    "columns": [
+     { "label": "Step" },
+     {
+      "label": "Before",
+      "align": "end"
+     },
+     {
+      "label": "After",
+      "align": "end"
+     },
+     {
+      "label": "Change",
+      "align": "end"
+     }
+    ],
+    "rows": { "@path": "/steps" }
+   }
+  ]
+ }
+}

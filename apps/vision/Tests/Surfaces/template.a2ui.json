@@ -1,0 +1,37 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "root",
+    "component": "List",
+    "children": {
+     "path": "/people",
+     "componentId": "person"
+    }
+   },
+   {
+    "id": "person",
+    "component": "Card",
+    "child": "name"
+   },
+   {
+    "id": "name",
+    "component": "Text",
+    "text": {
+     "@path": "name"
+    }
+   }
+  ],
+  "dataModel": {
+   "people": [
+    {
+     "name": "Mira"
+    },
+    {
+     "name": "Tomas"
+    }
+   ]
+  }
+ }
+}

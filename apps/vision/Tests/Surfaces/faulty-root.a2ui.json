@@ -1,0 +1,15 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "root",
+    "component": "Chart",
+    "kind": "pie",
+    "data": [],
+    "x": "a",
+    "y": "b"
+   }
+  ]
+ }
+}

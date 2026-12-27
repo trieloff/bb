@@ -1,0 +1,113 @@
+{
+ "createSurface": {
+  "surfaceId": "queue-choice",
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "a",
+     "b"
+    ]
+   },
+   {
+    "id": "a",
+    "component": "Card",
+    "child": "a-in"
+   },
+   {
+    "id": "a-in",
+    "component": "Column",
+    "children": [
+     "a-head",
+     "a-text",
+     "a-take"
+    ]
+   },
+   {
+    "id": "a-head",
+    "component": "Row",
+    "align": "center",
+    "children": [
+     "a-title",
+     "a-badge"
+    ]
+   },
+   {
+    "id": "a-title",
+    "component": "Text",
+    "text": "**Table in the database**"
+   },
+   {
+    "id": "a-badge",
+    "component": "Badge",
+    "text": "My advice",
+    "tone": "accent"
+   },
+   {
+    "id": "a-text",
+    "component": "Text",
+    "text": "Nothing new to run. Enough for about 200 jobs a second."
+   },
+   {
+    "id": "a-take",
+    "component": "Button",
+    "variant": "primary",
+    "child": "a-label",
+    "action": {
+     "event": {
+      "name": "choose",
+      "userMessage": "Take the table in the database",
+      "context": { "choice": "table" }
+     }
+    }
+   },
+   {
+    "id": "a-label",
+    "component": "Text",
+    "text": "Take this"
+   },
+   {
+    "id": "b",
+    "component": "Card",
+    "child": "b-in"
+   },
+   {
+    "id": "b-in",
+    "component": "Column",
+    "children": [
+     "b-title",
+     "b-text",
+     "b-take"
+    ]
+   },
+   {
+    "id": "b-title",
+    "component": "Text",
+    "text": "**A separate queue**"
+   },
+   {
+    "id": "b-text",
+    "component": "Text",
+    "text": "Much faster. One more service to keep up."
+   },
+   {
+    "id": "b-take",
+    "component": "Button",
+    "child": "b-label",
+    "action": {
+     "event": {
+      "name": "choose",
+      "userMessage": "Take a separate queue",
+      "context": { "choice": "queue" }
+     }
+    }
+   },
+   {
+    "id": "b-label",
+    "component": "Text",
+    "text": "Take this"
+   }
+  ]
+ }
+}

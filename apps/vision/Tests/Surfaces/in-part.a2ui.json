@@ -1,0 +1,39 @@
+{
+ "createSurface": {
+  "surfaceId": "s",
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "fine",
+     "sparkle",
+     "slider",
+     "gone",
+     "extra"
+    ]
+   },
+   {
+    "id": "fine",
+    "component": "Text",
+    "text": "This stays"
+   },
+   {
+    "id": "sparkle",
+    "component": "Sparkle"
+   },
+   {
+    "id": "slider",
+    "component": "Slider",
+    "label": "It has no max",
+    "value": 3
+   },
+   {
+    "id": "extra",
+    "component": "Text",
+    "text": "This stays too",
+    "bold": true
+   }
+  ]
+ }
+}
