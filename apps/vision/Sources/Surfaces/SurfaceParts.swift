@@ -255,8 +255,11 @@ struct SurfaceChip: View {
 }
 
 private struct SurfaceModal: View {
+    @Environment(AppModel.self) private var model
     @Environment(Conversation.self) private var conversation
     @Environment(SurfaceModel.self) private var surface
+    @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
     let node: Node
     @State private var isOpen = false
     @State private var id = UUID()
@@ -266,11 +269,16 @@ private struct SurfaceModal: View {
             opener(trigger)
                 .environment(\.opensSheet, SheetOpener(id: id) { isOpen = true })
                 .sheet(isPresented: $isOpen) {
-                    sheet
+                    // On the Mac a sheet gets nothing of what's around the thread, so all that
+                    // the parts read is here.
+                    SurfaceSheet(content: node.child(for: "content")) { isOpen = false }
+                        .environment(model)
                         .environment(conversation)
                         .environment(surface)
+                        .environment(\.openURL, OpenURLAction(handler: open))
                         .environment(\.opensSheet, nil)
                         .environment(\.fillsRow, false)
+                        .dynamicTypeSize(typeSize)
                 }
         }
     }
@@ -287,18 +295,39 @@ private struct SurfaceModal: View {
         }
     }
 
-    private var sheet: some View {
+    /// As from the thread. The sheet would only be in the way of another place in the app.
+    private func open(_ url: URL) -> OpenURLAction.Result {
+        let leadsOut =
+            ["http", "https", "mailto"].contains(url.scheme?.lowercased())
+            && !ServerAddress.isPage(url, of: conversation.session.profile.serverURL)
+        if !leadsOut { isOpen = false }
+        openURL(url)
+        return .handled
+    }
+}
+
+private struct SurfaceSheet: View {
+    let content: Node?
+    let close: () -> Void
+    @State private var column = ThreadColumn().enclosed(by: 0)
+
+    var body: some View {
         NavigationStack {
             ScrollView {
-                if let content = node.child(for: "content") {
+                if let content {
                     SurfaceNode(node: content)
-                        .padding(20)
-                        .environment(\.threadColumn, ThreadColumn().enclosed(by: 0))
+                        .environment(\.threadColumn, column)
+                        .frame(maxWidth: ThreadColumn.measure)
+                        .padding(ThreadColumn.margin)
+                        .frame(maxWidth: .infinity)
                 }
+            }
+            .onGeometryChange(for: Double.self) { $0.size.width } action: {
+                column = ThreadColumn(in: $0).enclosed(by: 0)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { isOpen = false }
+                    Button("Close", systemImage: "xmark", role: .close, action: close)
                 }
             }
         }
