@@ -6,7 +6,13 @@ struct WristDown: DynamicProperty {
     @Environment(\.isLuminanceReduced) private var isDim
     @Environment(WristDesk.self) private var desk
 
-    @MainActor var wrappedValue: Bool { isDim || desk.isLowered }
+    @MainActor var wrappedValue: Bool {
+        #if DEBUG
+            isDim || desk.isLowered
+        #else
+            isDim
+        #endif
+    }
 }
 
 /// The system's own sizes of words, which grow with the watch and as the person wants.
