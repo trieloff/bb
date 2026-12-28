@@ -28,6 +28,8 @@ struct DrawnPictureTests {
             CGContext(
                 data: &pixels, width: 2, height: 1, bitsPerComponent: 8, bytesPerRow: 8,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        // Else the red runs into the empty half.
+        context.interpolationQuality = .none
         context.draw(picture, in: CGRect(x: 0, y: 0, width: 2, height: 1))
         #expect(pixels[0] > 220 && pixels[3] > 220, "\(pixels)")
         #expect(pixels[7] < 30, "What's empty isn't: \(pixels)")
