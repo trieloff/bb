@@ -37,6 +37,8 @@ final class ThreadBoard {
     let news = ThreadNews()
     /// What threads are known by.
     let covers = ThreadCovers()
+    /// What they're about.
+    let topics = ThreadTopics()
     let projectPictures = ProjectPictures()
 
     @ObservationIgnored private(set) var session: ServerSession?
@@ -116,6 +118,7 @@ final class ThreadBoard {
         news.attach(session)
         covers.attach(session)
         projectPictures.attach(session)
+        topics.attach(sending, of: session?.profile.id)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -243,6 +246,7 @@ final class ThreadBoard {
             Task { await news.prepare(lists) }
             Task { await covers.readAll() }
             Task { await projectPictures.readAll() }
+            Task { await topics.read() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

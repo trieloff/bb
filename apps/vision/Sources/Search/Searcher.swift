@@ -45,6 +45,13 @@ final class Searcher {
     private(set) var parts: [FindingKind: Part] = [:]
     /// What the parts are about.
     private(set) var query = Query("")
+    /// What may be meant by it. They only change together with the threads found: whatever
+    /// comes later would push those away from under the finger, and is left out.
+    private(set) var suggestions: [Suggestion] = []
+
+    @ObservationIgnored private var asking: Task<Void, Never>?
+    /// What there is to suggest until the threads are found.
+    @ObservationIgnored private var answered: [Suggestion] = []
 
     #if DEBUG
         /// Tests don't wait as long.
@@ -54,6 +61,9 @@ final class Searcher {
     #endif
 
     typealias Send = @Sendable (ThreadBoard.Request) async throws -> Data
+
+    /// What completes the letters typed.
+    typealias Suggest = @MainActor (String) async -> [Suggestion]
 
     /// What bb and its plugin have in their lists already.
     struct Known: Sendable {
@@ -84,10 +94,12 @@ final class Searcher {
     func forget() { query = Query("") }
 
     /// Ends when all places answered. A letter typed meanwhile cancels it.
-    func search(for query: Query, known: Known, send: Send?) async {
+    func search(for query: Query, known: Known, suggest: Suggest? = nil, send: Send?) async {
         guard !query.isEmpty, let send else {
+            asking?.cancel()
             self.query = query
             parts = [:]
+            suggestions = []
             return
         }
         // Coming back to it from a thread isn't another search.
@@ -96,12 +108,31 @@ final class Searcher {
         // Leaves what was found in place, so nothing moves with every letter.
         parts = Dictionary(
             uniqueKeysWithValues: kinds.map { ($0, .looking(last: parts[$0]?.found)) })
+        ask(for: query, suggest)
         do { try await Task.sleep(for: pause) } catch { return }
         self.query = query
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.findThreads(query, known, send) }
             if kinds.contains(.work) { group.addTask { await self.findWork(query, known, send) } }
             if kinds.contains(.files) { group.addTask { await self.findFiles(query, known, send) } }
+        }
+    }
+
+    /// Begins before the search does, to be there in time.
+    private func ask(for query: Query, _ suggest: Suggest?) {
+        asking?.cancel()
+        answered = []
+        // How many threads have it is only known for all of them.
+        guard let suggest, !query.isNarrow else { return }
+        asking = Task {
+            do { try await Task.sleep(for: pause / 2) } catch { return }
+            let all = await suggest(query.text)
+            guard !Task.isCancelled else { return }
+            let topic = all.first { $0.topic != nil }
+            let others = all.filter {
+                $0.topic == nil && $0.text.localizedCaseInsensitiveCompare(query.text) != .orderedSame
+            }
+            answered = [topic].compactMap(\.self) + others.prefix(3)
         }
     }
 
@@ -126,11 +157,18 @@ final class Searcher {
     private func receive(_ found: Found?, for kind: FindingKind) {
         guard !Task.isCancelled else { return }
         parts[kind] = found.map(Part.found)
+        if kind == .threads { placeSuggestions() }
+    }
+
+    private func placeSuggestions() {
+        asking?.cancel()
+        suggestions = answered
     }
 
     private func fail(_ kind: FindingKind, _ error: any Error) {
         guard !Task.isCancelled, !(error is CancellationError) else { return }
         parts[kind] = .failed(Self.words(for: error))
+        if kind == .threads { placeSuggestions() }
     }
 
     static func words(for error: any Error) -> String {
@@ -240,7 +278,8 @@ final class Searcher {
             if isWeek, item.date.map({ $0 < sieve.weekStart }) ?? true { return false }
             guard !others.isEmpty else { return true }
             if let thread = item.threadId.flatMap({ threads[$0] }) { return family.leaves(thread) }
-            return sieve.coordinatorID == nil && repos.contains(item.repo.lowercased())
+            guard sieve.coordinatorID == nil, sieve.threadIDs == nil else { return false }
+            return repos.contains(item.repo.lowercased())
         }
     }
 
