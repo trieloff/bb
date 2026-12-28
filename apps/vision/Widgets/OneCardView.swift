@@ -745,7 +745,7 @@ extension OneCardFace {
         case .card(let stop, _, _): stop.kind.symbol
         case .sent, .ticked, .calm: AttentionSymbol.calm
         case .trouble: "exclamationmark.triangle.fill"
-        case .silent: "wifi.slash"
+        case .silent: "wifi.exclamationmark"
         case .needs(let need): need.symbol
         }
     }

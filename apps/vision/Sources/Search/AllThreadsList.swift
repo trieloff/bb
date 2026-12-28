@@ -138,7 +138,7 @@ struct AllThreadsList: View {
     @ViewBuilder
     private var nothing: some View {
         if model.board.hasLoaded {
-            ContentUnavailableView("No threads", systemImage: "bubble.left.and.text.bubble.right")
+            ContentUnavailableView("No threads", systemImage: "bubble.left.and.bubble.right")
         } else if let failure = model.board.failure {
             ContentUnavailableView(
                 "Couldn’t load threads", systemImage: "wifi.exclamationmark",

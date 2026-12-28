@@ -175,7 +175,7 @@ private struct FirstThread<Content: View>: View {
 
 struct NoThread: View {
     var body: some View {
-        ContentUnavailableView("No thread open", systemImage: "bubble.left.and.text.bubble.right")
+        ContentUnavailableView("No thread open", systemImage: "bubble.left.and.bubble.right")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { Ground() }
     }

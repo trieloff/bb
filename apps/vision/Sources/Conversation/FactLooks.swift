@@ -152,13 +152,13 @@ struct CommitLook: View {
 
     var body: some View {
         LookFrame(
-            call: call, symbol: "arrow.triangle.branch", title: look.branch == nil ? "Committed" : "Committed and pushed",
+            call: call, symbol: "arrow.trianglehead.branch", title: look.branch == nil ? "Committed" : "Committed and pushed",
             spoken: [look.subject, size.isEmpty ? nil : size, look.branch.map { "to \($0)" }].compactMap(\.self).joined(separator: ", "),
             open: open
         ) {
             LookColumns(scale: scale) {
                 if look.files == nil {
-                    LookSign(symbol: "arrow.triangle.branch", shade: .pullDraft)
+                    LookSign(symbol: "arrow.trianglehead.branch", shade: .pullDraft)
                 } else {
                     Rectangle().fill(.fill.quaternary).overlay { Size(added: look.added, removed: look.removed) }
                 }
@@ -226,7 +226,7 @@ struct AutomationLook: View {
             open: open
         ) {
             LookColumns(scale: scale) {
-                LookSign(symbol: "clock.arrow.2.circlepath", shade: .link)
+                LookSign(symbol: "clock.arrow.trianglehead.2.counterclockwise.rotate.90", shade: .link)
             } words: {
                 Text(name).font(.subheadline.bold()).lineLimit(3)
                 if let schedule = look.schedule { Text(schedule).font(.footnote).lineLimit(2) }
@@ -246,7 +246,7 @@ struct StatusLook: View {
     let open: () -> Void
 
     var body: some View {
-        LookFrame(call: call, symbol: "signpost.right", title: "Status", spoken: headline, open: open) {
+        LookFrame(call: call, symbol: Coordinator.symbol, title: "Status", spoken: headline, open: open) {
             Text(headline)
                 .font(.headline)
                 .multilineTextAlignment(.leading)

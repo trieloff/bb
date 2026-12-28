@@ -196,10 +196,10 @@ struct CallTitle: View {
         switch call.state {
         case .running: ProgressView().controlSize(.mini)
         case .waiting: Image(systemName: "hand.raised.fill").foregroundStyle(ink(.yellow))
-        case .failed: Image(systemName: "xmark.octagon.fill").foregroundStyle(ink(.red))
+        case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(ink(.red))
         case .stopped: Image(systemName: "stop.circle").foregroundStyle(.secondary)
         case .done:
-            Image(systemName: call.symbol)
+            Image(sign: call.symbol)
                 .foregroundStyle(call.tint?.color ?? .secondary)
         }
     }

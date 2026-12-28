@@ -53,7 +53,7 @@ struct DeedButton: View {
 
     @ViewBuilder
     private var label: some View {
-        if let symbol = deed.symbol { Label(deed.title, systemImage: symbol) } else { Text(deed.title) }
+        if let symbol = deed.symbol { Label(deed.title, sign: symbol) } else { Text(deed.title) }
     }
 }
 
@@ -73,7 +73,11 @@ struct MenuParts: View {
             case .signs(let deeds): ControlGroup { ForEach(deeds) { DeedButton(deed: $0) } }
             case .section(let parts): Section { MenuParts(parts) }
             case .menu(let title, let symbol, let parts):
-                Menu(title, systemImage: symbol) { MenuParts(parts) }
+                Menu {
+                    MenuParts(parts)
+                } label: {
+                    Label(title, sign: symbol)
+                }
             case .share(let link): ShareLink(item: link)
             }
         }
@@ -98,7 +102,7 @@ extension MenuPart {
             UIMenu(options: .displayInline, children: parts.map { $0.element(share) })
         case .menu(let title, let symbol, let parts):
             UIMenu(
-                title: title, image: UIImage(systemName: symbol),
+                title: title, image: UIImage(sign: symbol),
                 children: parts.map { $0.element(share) })
         case .share(let link):
             UIAction(title: "Share…", image: UIImage(systemName: "square.and.arrow.up")) { _ in
@@ -114,7 +118,7 @@ extension Deed {
         if isDestructive { attributes.insert(.destructive) }
         if isDisabled { attributes.insert(.disabled) }
         let action = UIAction(
-            title: title, image: symbol.flatMap { UIImage(systemName: $0) }, attributes: attributes,
+            title: title, image: symbol.flatMap { UIImage(sign: $0) }, attributes: attributes,
             state: isOn == true ? .on : .off
         ) { _ in perform() }
         action.accessibilityLabel = spoken

@@ -17,8 +17,8 @@ struct GitHubFace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Image(systemName: github.symbol)
-                    .foregroundStyle(github.standing?.shade ?? .softWords)
+                Image(sign: github.symbol)
+                    .foregroundStyle(github.shade ?? .softWords)
                     .fontWeight(.medium)
                 Text(github.place).layoutPriority(1)
                 if let author = preview.author {
@@ -85,14 +85,14 @@ struct GitHubFace: View {
     private enum Share { case all, some, few }
 
     @ViewBuilder private func facts(_ share: Share) -> some View {
-        let state = hasActions || isComment ? nil : github.standing
+        let word = hasActions || isComment ? nil : github.word
         let lines = github.additions.flatMap { added in github.deletions.map { (added, $0) } }
         let comments = github.comments ?? 0
         let isDated = isComment || ["commit", "release"].contains(github.type)
         let date = isDated ? preview.published?.formatted(date: .abbreviated, time: .omitted) : nil
-        if date != nil || state != nil || github.checks != nil || lines != nil || github.stars != nil || comments > 0 {
+        if date != nil || word != nil || github.checks != nil || lines != nil || github.stars != nil || comments > 0 {
             HStack(spacing: 9) {
-                if let state { Text(state.word).fontWeight(.medium).foregroundStyle(state.shade) }
+                if let word { Text(word).fontWeight(.medium).foregroundStyle(github.shade ?? .softWords) }
                 if let time = github.time { Text(time) }
                 if let word = github.checksWord {
                     HStack(spacing: 3) {
@@ -146,18 +146,13 @@ extension LinkPreviews.GitHub.State {
 extension LinkPreviews.GitHub {
     fileprivate var symbol: String {
         switch type {
-        case "pull": (pull ?? .open).symbol
-        case "issue":
-            switch standing {
-            case .completed: "checkmark.circle"
-            case .notPlanned: "slash.circle"
-            default: "smallcircle.filled.circle"
-            }
+        case "pull": (sign ?? .pull).symbol
+        case "issue": (sign ?? .issue).symbol
         case "comment": "text.bubble"
-        case "commit": "arrow.triangle.branch"
+        case "commit": "arrow.trianglehead.branch"
         case "release": "tag"
         case "repository": "book.closed"
-        case "file": "doc.text"
+        case "file": "text.document"
         default:
             switch standing {
             case .success: "checkmark.circle.fill"

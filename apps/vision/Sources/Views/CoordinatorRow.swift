@@ -66,7 +66,7 @@ struct CoordinatorRow: View {
                 title.frame(maxWidth: .infinity, alignment: .leading)
                 ZStack(alignment: .leading) {
                     // As high without any.
-                    CountLabel(count: .init(label: "", symbol: "circle.dashed", value: 0)).hidden()
+                    CountLabel(count: .init(label: "", symbol: GitHubSign.issue.symbol, value: 0)).hidden()
                     numbers { EmptyView() }
                 }
             }

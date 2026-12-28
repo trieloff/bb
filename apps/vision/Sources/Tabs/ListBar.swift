@@ -127,7 +127,7 @@ struct SettingsMenu: View {
     let shell: WebShell
 
     var body: some View {
-        Menu("Servers and settings", systemImage: "gearshape") {
+        Menu("Servers and settings", systemImage: "slider.horizontal.3") {
             PlaceMenuItems(places: shell.places) { places.page = $0 }
             Section {
                 if model.profiles.count > 1 {
@@ -150,7 +150,7 @@ struct SettingsMenu: View {
                 ReloadButton(shell: shell)
             }
             Section {
-                Button("Open source", systemImage: "doc.text") { model.isShowingOpenSource = true }
+                Button("Open source", systemImage: "text.document") { model.isShowingOpenSource = true }
             }
         }
         .accessibilityIdentifier("settings")

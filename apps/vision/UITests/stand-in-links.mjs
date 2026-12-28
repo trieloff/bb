@@ -213,8 +213,31 @@ const kinds = [
   }),
 ];
 
+const standings = [
+  [216, "pull", "open", "Keep the cart for a week", { inMergeQueue: true }],
+  [217, "pull", "open", "Say what a coupon is worth"],
+  [212, "pull", "merged", "Round prices the same way everywhere"],
+  [209, "pull", "closed", "Cart in three columns"],
+  [197, "issue", "completed", "Prices jump while the cart loads"],
+  [186, "issue", "not-planned", "Cart for two people"],
+].map(([number, type, state, title, more]) =>
+  github(
+    `shop/${type === "pull" ? "pull" : "issues"}/${number}`,
+    type,
+    { title, author: "mira-example" },
+    {
+      number,
+      state,
+      checks: type === "pull" ? "success" : null,
+      comments: 2,
+      ...more,
+    },
+  ),
+);
+
 const pages = [
   ...kinds,
+  ...standings,
   page("https://github.com/example/shop/pull/214", {
     title: "Add a dark theme to the settings by example · Pull Request #214",
     description:
@@ -337,7 +360,15 @@ export const linkAnswers = {
       ? { ok: true, preview }
       : { ok: false, reason: reasons[url] ?? "http-404" };
   },
-  prState: () => ({ state: "open", threads: [], pending: [] }),
+  prState: ({ url }) => {
+    const facts = standings.find((known) => known.url === url)?.github;
+    return {
+      state: facts?.state ?? "open",
+      inMergeQueue: facts?.inMergeQueue ?? false,
+      threads: [],
+      pending: [],
+    };
+  },
   prAction: (asked) => {
     hear(asked);
     return { delivery: "sent" };

@@ -105,6 +105,9 @@ targets:
       - &privacy
         path: Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # GitHub's signs for pull requests and issues.
+      - &github
+        path: Resources/GitHub.xcassets
       - &fonts
         path: Resources/Fonts
         buildPhase: resources
@@ -131,6 +134,7 @@ targets:
       - *shared
       - *serverFiles
       - *privacy
+      - *github
       - *fonts
     settings:
       base:
@@ -156,6 +160,7 @@ targets:
       - *shared
       - *serverFiles
       - *privacy
+      - *github
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).watch.widgets

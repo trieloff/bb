@@ -209,7 +209,7 @@ struct SurfaceFileRow: View {
         let link = SurfaceLink(path: path, isInWorkspace: isInWorkspace)?.url
         Button { if let link { openURL(link) } } label: {
             HStack(spacing: 12) {
-                Image(systemName: "rectangle.righthalf.inset.filled").foregroundStyle(Shade.softWords)
+                Image(systemName: "inset.filled.righthalf.rectangle").foregroundStyle(Shade.softWords)
                 Text(title).fontWeight(.medium).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)

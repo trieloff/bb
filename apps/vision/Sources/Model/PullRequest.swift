@@ -24,10 +24,17 @@ struct PullRequest: Identifiable, Hashable, Sendable, Decodable {
     let state: State
     let attention: String
     let checks: Checks
-    /// Nil from a server that doesn't tell.
+    /// Nil from a server that doesn't tell, and so is what follows.
     var mergeability: Mergeability?
+    var inMergeQueue: Bool?
 
     var id: URL { url }
+
+    /// To be merged once those before it are, whatever else there is to say of it. It's
+    /// still open, and counts as that.
+    var isQueued: Bool { state == .open && (inMergeQueue ?? (attention == "queued")) }
+
+    var sign: GitHubSign { .init(state, isQueued: isQueued) }
 
     /// What stands between it and being merged, in the words of the web app.
     var status: Status? {
@@ -68,5 +75,17 @@ struct PullRequest: Identifiable, Hashable, Sendable, Decodable {
             }
         }
         return try PluginAnswer.result([String: Row].self, data).compactMapValues(\.pullRequest)
+    }
+}
+
+extension GitHubSign {
+    init(_ state: PullRequest.State, isQueued: Bool = false) {
+        self =
+            switch state {
+            case .draft: .pullDraft
+            case .open: isQueued ? .pullQueued : .pull
+            case .merged: .pullMerged
+            case .closed: .pullClosed
+            }
     }
 }

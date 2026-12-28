@@ -104,7 +104,7 @@
                 Group {
                     if news.isOld {
                         HStack(spacing: 6) {
-                            Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true)
+                            Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90").accessibilityHidden(true)
                             Text(news.heard)
                         }
                         .font(news.hasCard ? .subheadline : .headline)
@@ -342,9 +342,9 @@
             let known: [(String, String, Int?, Shade?)] = [
                 ("waiting", AttentionSymbol.queue, state.waiting, .asking),
                 ("failing", "xmark", state.failing, .alarming),
-                ("open", "arrow.triangle.pull", state.open, nil),
-                ("in draft", "circle.dashed", state.draft, nil),
-                ("issues", "smallcircle.filled.circle", state.issues, nil),
+                ("open", GitHubSign.pull.symbol, state.open, nil),
+                ("in draft", GitHubSign.pullDraft.symbol, state.draft, nil),
+                ("issues", GitHubSign.issue.symbol, state.issues, nil),
             ]
             return known.compactMap { id, symbol, value, shade in
                 value.map { Count(id: id, symbol: symbol, value: $0, shade: $0 == 0 ? nil : shade) }
@@ -356,7 +356,7 @@
                 ForEach(counts) { count in
                     if count.id != counts.first?.id { Spacer(minLength: 4) }
                     HStack(spacing: 4) {
-                        Image(systemName: count.symbol)
+                        Image(sign: count.symbol)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(count.shade ?? .softWords)
                         Text(count.value, format: .number)
@@ -426,7 +426,7 @@
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Image(systemName: news.isOld ? "clock.arrow.circlepath" : news.symbol)
+                        Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
                             .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
                             .accessibilityHidden(true)
                         if namesWho {
@@ -510,7 +510,7 @@
         let news: FlockNews
 
         var body: some View {
-            Image(systemName: news.isOld ? "clock.arrow.circlepath" : news.symbol)
+            Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
                 .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
                 .accessibilityHidden(true)

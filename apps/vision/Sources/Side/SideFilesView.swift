@@ -107,7 +107,7 @@ struct SideFilesView: View {
                     }
                 }
             } icon: {
-                Image(systemName: file?.kind.symbol ?? "doc").foregroundStyle(Shade.softWords)
+                Image(systemName: file?.kind.symbol ?? "document").foregroundStyle(Shade.softWords)
             }
             .foregroundStyle(Shade.words)
         }

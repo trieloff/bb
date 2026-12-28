@@ -87,7 +87,7 @@ private struct TalkCalmCard: View {
             HStack(spacing: 6) {
                 Text(title).font(.title3.bold()).fixedSize(horizontal: false, vertical: true)
                 if isLink {
-                    Image(systemName: "chevron.right").font(.caption.bold()).accessibilityHidden(true)
+                    Image(systemName: "chevron.forward").font(.caption.bold()).accessibilityHidden(true)
                 }
             }
             Text(detail).foregroundStyle(Shade.softWords)

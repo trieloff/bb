@@ -409,7 +409,7 @@ private struct AttachmentStrip: View {
 
     private static func symbol(for name: String) -> String {
         let type = UTType(filenameExtension: URL(filePath: name).pathExtension)
-        return type?.conforms(to: .movie) == true ? "video" : "doc"
+        return type?.conforms(to: .movie) == true ? "video" : "document"
     }
 }
 

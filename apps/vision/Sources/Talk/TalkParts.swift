@@ -166,7 +166,7 @@ struct TalkMicrophone: View {
     }
 
     var body: some View {
-        Image(systemName: isMuted ? "mic.slash.fill" : "mic.fill")
+        Image(systemName: isMuted ? "microphone.slash.fill" : "microphone.fill")
             .font(.system(size: 19, weight: .semibold))
             .foregroundStyle(symbolShade)
             .contentTransition(.symbolEffect(.replace))

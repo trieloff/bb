@@ -77,7 +77,7 @@ struct BoxSigns: View {
                 if case .asleep = subject {
                     Section(subject.spoken) { Button("Wake") { news.open(subject, lift: lift) } }
                 } else {
-                    Button(subject.spoken, systemImage: subject.symbol) { news.open(subject, lift: lift) }
+                    Button(subject.spoken, sign: subject.symbol) { news.open(subject, lift: lift) }
                 }
             }
         } label: {
@@ -104,7 +104,7 @@ private struct SignFace: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(systemName: symbol).foregroundStyle(shade)
+            Image(sign: symbol).foregroundStyle(shade)
             if let label { Text(AttributedString(changes: label)).monospacedDigit() }
         }
         .font(.subheadline.weight(.semibold))

@@ -81,7 +81,7 @@ final class LinkPreviews {
 
     private(set) var wishes: Wishes?
     private(set) var answers: [URL: Answer] = [:]
-    private(set) var states: [URL: PullRequest.State] = [:]
+    private(set) var states: [URL: PullState] = [:]
     /// Pages there's no picture of.
     private(set) var blanks: Set<URL> = []
     @ObservationIgnored private var askedWishes: Date?
@@ -225,14 +225,17 @@ final class LinkPreviews {
 
     /// Asks again for one that may have changed since.
     func loadState(of pull: PullRequestLink, _ session: ServerSession) async {
-        let isOver = states[pull.url] == .merged || states[pull.url] == .closed
+        let isOver = states[pull.url]?.sign(knowing: nil).isDone == true
         if let asked = askedState[pull.url], isOver || asked.timeIntervalSinceNow > -60 { return }
         askedState[pull.url] = .now
         struct Input: Encodable { let url: String }
-        struct Result: Decodable { let state: PullRequest.State? }
+        struct Result: Decodable {
+            let state: PullRequest.State?
+            let inMergeQueue: Bool?
+        }
         let input = Input(url: pull.url.absoluteString)
         guard let result = try? await Self.call("prState", input, Result.self, session) else { return }
-        states[pull.url] = result.state
+        states[pull.url] = result.state.map { PullState(state: $0, inMergeQueue: result.inMergeQueue) }
     }
 
     /// Has the thread's agent do it. Answers whether it has to finish something first.
@@ -292,6 +295,12 @@ struct PullRequestLink: Equatable, Hashable, Sendable {
         case merge, close
         var id: Self { self }
         var title: String { self == .merge ? "Merge" : "Close" }
+
+        /// One in the queue is as good as merged, and one that's done stays as it is.
+        static func offered(for sign: GitHubSign?) -> [Self] {
+            if sign?.isDone == true { return [] }
+            return sign == .pullQueued ? [.close] : [.close, .merge]
+        }
     }
 
     let name: String
@@ -375,5 +384,20 @@ extension MessageText {
         let before = text.characters[..<range.lowerBound].reversed().prefix { !$0.isNewline }
         let after = text.characters[range.upperBound...].prefix { !$0.isNewline }
         return !before.contains(where: isBeside) && !after.contains(where: isBeside)
+    }
+}
+
+/// How a pull request stands by now. That's newer than its card, but says nothing of
+/// drafts and not always whether it's in the merge queue.
+struct PullState: Equatable, Sendable {
+    let state: PullRequest.State
+    /// Nil from an older plugin, or if it can't tell.
+    let inMergeQueue: Bool?
+
+    /// - Parameter known: what the card or the board says.
+    func sign(knowing known: GitHubSign?) -> GitHubSign {
+        guard state == .open else { return GitHubSign(state) }
+        if inMergeQueue ?? (known == .pullQueued) { return .pullQueued }
+        return known == .pullDraft ? .pullDraft : .pull
     }
 }

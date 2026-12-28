@@ -30,7 +30,7 @@ struct AgentPageView: View {
         VStack(alignment: .trailing, spacing: 0) {
             switch content {
             case .failure(let reason):
-                Label(reason, systemImage: "exclamationmark.triangle")
+                Label(reason, systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -97,7 +97,7 @@ struct AgentPageView: View {
 
     private func paper(_ text: MessageText) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(page.name, systemImage: "doc.text").font(.subheadline.bold())
+            Label(page.name, systemImage: "text.document").font(.subheadline.bold())
             Folded(most: 240) { MessageTextView(text: text) }
         }
         .padding(GalleryCard.margin)

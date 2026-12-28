@@ -37,7 +37,7 @@ struct ThreadDetails: View {
             header
             about
             if let failure = facts.failure {
-                Label(failure, systemImage: "exclamationmark.triangle")
+                Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Shade.alarming)
                     .font(.subheadline)
                     .padding(.horizontal, 14)
@@ -247,7 +247,7 @@ struct ThreadDetails: View {
 
     private func memory(_ usage: ContextUsage) -> some View {
         DetailsRow(
-            symbol: "gauge.with.dots.needle.50percent",
+            symbol: "memorychip",
             title: "Memory \(usage.share.formatted(.percent.precision(.fractionLength(0)))) full",
             action: nil
         ) {
@@ -265,13 +265,7 @@ struct ThreadDetails: View {
 
 extension ThreadSummary.State {
     var symbolOnDisc: String {
-        switch self {
-        case .needsYou: "questionmark.circle.fill"
-        case .failed: "exclamationmark.triangle.fill"
-        case .running: "circle.dotted"
-        case .unread: "circle.inset.filled"
-        case .idle: "bubble.left.and.text.bubble.right"
-        }
+        self == .idle ? "bubble.left.and.bubble.right" : symbol
     }
 
     /// Nil if there's nothing to say, and the sign is in the thread's colour as well.

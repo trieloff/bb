@@ -27,7 +27,7 @@ struct LinkPreviewTests {
             """)
         #expect(preview.post == nil && preview.refreshAfter == nil && !preview.isPage)
         let github = try #require(preview.github)
-        #expect(github.standing == nil && github.pull == nil && github.place == "shop #3")
+        #expect(github.standing == nil && github.sign == nil && github.place == "shop #3")
     }
 
     @Test func saysAPullRequestInOneSentence() throws {
@@ -38,11 +38,49 @@ struct LinkPreviewTests {
               "additions": 128, "deletions": 34, "comments": 1, "labels": [{"name": "bug", "color": "d73a4a"}]}}
             """)
         let github = try #require(preview.github)
-        #expect(github.pull == .draft && preview.refreshAfter == 60)
+        #expect(github.sign == .pullDraft && preview.refreshAfter == 60)
         #expect(
             github.sentence(preview.title, by: preview.author)
                 == "Pull request 215 in shop: Keep coupons, draft, checks running, 128 lines added, 34 removed, "
                 + "1 comment, by mira")
+    }
+
+    @Test(arguments: [
+        ("pull", "open", "", GitHubSign.pull, "open"),
+        ("pull", "open", #","inMergeQueue":null"#, .pull, "open"),
+        ("pull", "open", #","inMergeQueue":true"#, .pullQueued, "in the merge queue"),
+        ("pull", "merged", #","inMergeQueue":false"#, .pullMerged, "merged"),
+        ("pull", "closed", "", .pullClosed, "closed"),
+        ("issue", "open", "", .issue, "open"),
+        ("issue", "completed", "", .issueCompleted, "closed as completed"),
+        ("issue", "not-planned", "", .issueUnplanned, "closed as not planned"),
+    ])
+    func hasGitHubsSign(type: String, state: String, more: String, sign: GitHubSign, spoken: String) throws {
+        let github = try #require(
+            try read(
+                """
+                {"domain": "github.com", "title": "Cart", "kind": "github",
+                 "github": {"type": "\(type)", "repo": "example/shop", "number": 5, "state": "\(state)"\(more)}}
+                """
+            ).github)
+        #expect(github.sign == sign)
+        #expect(github.sentence("Cart", by: nil).hasSuffix("5 in shop: Cart, \(spoken)"))
+    }
+
+    @Test func offersWhatAPullRequestCanStillBe() {
+        let offered = PullRequestLink.Action.offered
+        #expect(offered(nil) == [.close, .merge] && offered(.pullDraft) == [.close, .merge])
+        #expect(offered(.pullQueued) == [.close] && offered(.pullMerged).isEmpty)
+    }
+
+    /// What's asked for each minute doesn't know everything the card does.
+    @Test func keepsWhatOnlyTheCardKnows() {
+        func sign(_ state: PullRequest.State, _ inMergeQueue: Bool?, _ known: GitHubSign?) -> GitHubSign {
+            PullState(state: state, inMergeQueue: inMergeQueue).sign(knowing: known)
+        }
+        #expect(sign(.open, nil, .pullDraft) == .pullDraft && sign(.open, nil, .pullQueued) == .pullQueued)
+        #expect(sign(.open, false, .pullQueued) == .pull && sign(.open, true, .pull) == .pullQueued)
+        #expect(sign(.merged, nil, .pullQueued) == .pullMerged && sign(.open, nil, nil) == .pull)
     }
 
     @Test func saysAPostInOneSentence() throws {

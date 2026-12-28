@@ -102,14 +102,14 @@ struct SideChangeView: View {
             .modifier(
                 SideTitleMenu(title: title) {
                     if let file, file.kind != .deleted {
-                        Button("Open file", systemImage: "doc.text") {
+                        Button("Open file", systemImage: "text.document") {
                             room.open(.file(.init(
                                 place: .workspace(
                                     environmentID: id.environmentID, projectID: nil, .current),
                                 path: id.path)))
                         }
                     }
-                    Button("Copy path", systemImage: "doc.on.doc") {
+                    Button("Copy path", systemImage: "document.on.document") {
                         UIPasteboard.general.string = id.path
                     }
                 })

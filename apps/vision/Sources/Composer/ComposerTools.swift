@@ -298,7 +298,7 @@ struct PluginItems {
     private func action(_ item: PageMenu.Item) -> UIAction {
         UIAction(
             title: item.title, subtitle: item.subtitle,
-            image: UIImage(systemName: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension"),
+            image: UIImage(sign: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension"),
             attributes: item.disabled ? .disabled : [], state: item.checked == true ? .on : .off
         ) { _ in
             Task {

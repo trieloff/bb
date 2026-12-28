@@ -71,7 +71,7 @@ struct DetailsRow<Trailing: View>: View {
         }
     }
 
-    private var sign: some View { Image(systemName: symbol).foregroundStyle(tint) }
+    private var sign: some View { Image(sign: symbol).foregroundStyle(tint) }
 
     private var words: some View {
         HStack(spacing: 12) {

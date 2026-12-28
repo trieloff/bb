@@ -45,8 +45,8 @@ struct PlusMenu {
         let (title, symbol) =
             switch action.kind {
             case .skills: ("Skills", "wrench.and.screwdriver")
-            case .plan: ("Plan first", "checklist")
-            case .goal: ("Goal", "scope")
+            case .plan: ("Plan first", "list.clipboard")
+            case .goal: ("Goal", "target")
             }
         return UIAction(title: title, image: UIImage(systemName: symbol)) { _ in
             composer.begin(with: action)
@@ -122,7 +122,7 @@ struct PlusMenu {
         let symbol = PageMenuIcon.symbol(for: button.icon) ?? "puzzlepiece.extension"
         return UIAction(
             title: button.title,
-            image: button.picture?.image?.fittingMenu ?? UIImage(systemName: symbol),
+            image: button.picture?.image?.fittingMenu ?? UIImage(sign: symbol),
             attributes: button.isDisabled ? .disabled : [], state: button.isOn ? .on : .off
         ) { _ in
             Task {
@@ -164,7 +164,7 @@ final class AttachmentPicker: NSObject {
             switch self {
             case .photos: "photo.on.rectangle"
             case .camera: "camera"
-            case .files: "doc"
+            case .files: "document"
             }
         }
 

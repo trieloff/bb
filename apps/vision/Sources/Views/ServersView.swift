@@ -5,9 +5,9 @@ struct WelcomeView: View {
     @Environment(AppModel.self) private var model
 
     #if os(visionOS)
-        private static let symbol = "visionpro"
+        private static let symbol = "vision.pro"
     #else
-        private static let symbol = "bubble.left.and.text.bubble.right"
+        private static let symbol = "bubble.left.and.bubble.right"
     #endif
 
     var body: some View {

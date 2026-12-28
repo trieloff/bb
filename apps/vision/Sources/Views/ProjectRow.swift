@@ -44,7 +44,7 @@ struct ProjectRow: View {
         let count = item.project.threads.count
         guard count > 0 else { return nil }
         return .init(
-            label: count == 1 ? "open thread" : "open threads", symbol: "bubble.left.fill",
+            label: count == 1 ? "open thread" : "open threads", symbol: "bubble.left.and.bubble.right",
             value: count)
     }
 }

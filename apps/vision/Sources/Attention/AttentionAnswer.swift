@@ -124,7 +124,7 @@ extension Attention.Entry {
                     id: "done", title: "Done", symbol: "checkmark", isMain: true,
                     effect: .answer(act(.done)), receipt: "Done"),
                 .init(
-                    id: "handBack", title: "Hand back", symbol: "arrowshape.turn.up.left.fill",
+                    id: "handBack", title: "Hand back", symbol: "arrow.uturn.backward",
                     effect: .answer(act(.handBack)), receipt: "Back to \(name)"),
             ]
         case .stuck: stuckChoices

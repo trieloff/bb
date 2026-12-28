@@ -88,7 +88,7 @@ extension ThreadHand {
         let quick = board.decisions.map { QuickSnooze(family.thread, decisions: $0, at: .now) }
         // What still works or asks can't be put off.
         return Deed(
-            title: "Snooze", symbol: "clock", spoken: quick?.title, isDisabled: !family.isAtRest
+            title: "Snooze", symbol: "moon.zzz", spoken: quick?.title, isDisabled: !family.isAtRest
         ) { snooze([family]) }
     }
 
@@ -170,7 +170,7 @@ extension ThreadHand {
             if quick.title != Self.tomorrow {
                 parts.append(
                     .deed(
-                        Deed(title: Self.tomorrow, symbol: "clock") {
+                        Deed(title: Self.tomorrow, symbol: "sun.max") {
                             let morning = QuickSnooze.morning(in: 1, from: .now)
                             perform(.snooze(until: morning), on: [family])
                         }))
@@ -191,7 +191,7 @@ extension ThreadHand {
         let thread = family.thread
         var parts: [MenuPart] = isSettled ? [] : [.deed(pin(family))]
         if let select {
-            parts.append(.deed(Deed(title: "Select", symbol: "checklist") { select() }))
+            parts.append(.deed(Deed(title: "Select", symbol: "checkmark.circle") { select() }))
         }
         if let link = exits.link {
             parts.append(.share(link))
@@ -200,7 +200,7 @@ extension ThreadHand {
         }
         parts += board.pullRequests(of: thread).map { pull in
             .deed(
-                Deed(title: "Open #\(String(pull.number))", symbol: "arrow.triangle.pull") {
+                Deed(title: "Open #\(String(pull.number))", symbol: pull.sign.symbol) {
                     exits.openURL(pull.url)
                 })
         }
@@ -208,7 +208,7 @@ extension ThreadHand {
             parts.append(.deed(Deed(title: "Rename…", symbol: "pencil") { ask(.rename(thread)) }))
             parts.append(
                 .deed(
-                    Deed(title: "Regenerate title", symbol: "arrow.counterclockwise") {
+                    Deed(title: "Regenerate title", symbol: "arrow.clockwise") {
                         perform(.regenerateTitle, on: [family])
                     }))
             if let decisions = board.decisions, thread.parentID == nil {

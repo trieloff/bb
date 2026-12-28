@@ -28,7 +28,8 @@ struct DetailsPulls: View {
     private func row(_ entry: FamilyPull) -> some View {
         let pull = entry.pull
         return DetailsRow(
-            symbol: pull.symbol, tint: pull.state == .open && pull.status?.tone == .problem ? .alarming : pull.shade, title: pull.title,
+            symbol: pull.sign.symbol,
+            tint: pull.state == .open && pull.status?.tone == .problem ? .alarming : pull.sign.shade, title: pull.title,
             detail: "#\(pull.number), \(pull.standing.prefix(1).lowercased() + pull.standing.dropFirst())",
             action: { openURL(pull.url) }
         ) {
@@ -50,7 +51,7 @@ struct DetailsPulls: View {
             }
         }
         .contextMenu {
-            Button("Open on GitHub", systemImage: "arrow.up.forward.square") { openURL(pull.url) }
+            Button("Open on GitHub", systemImage: "arrow.up.right.square") { openURL(pull.url) }
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = pull.url }
         }
     }

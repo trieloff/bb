@@ -183,7 +183,7 @@ private struct FittingFigures: View {
             ForEach(figures) { figure in
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
                     if let symbol = figure.symbol {
-                        Image(systemName: symbol).imageScale(.small)
+                        Image(sign: symbol).imageScale(.small)
                             .foregroundStyle(figure.shade.inRow)
                     }
                     ForEach(Array(figure.pieces.enumerated()), id: \.offset) { _, piece in

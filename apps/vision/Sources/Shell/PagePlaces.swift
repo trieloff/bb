@@ -39,12 +39,12 @@ struct PlaceMenuItems: View {
         if !others.isEmpty {
             Menu("More pages", systemImage: "ellipsis.circle") { ForEach(others) { button($0) } }
         }
-        Button("Settings", systemImage: "gearshape") { open("/settings") }
+        Button("Settings", systemImage: "slider.horizontal.3") { open("/settings") }
             .keyboardShortcut(",", modifiers: .command)
     }
 
     private func button(_ place: PagePlaces.Place) -> some View {
-        Button(place.title, systemImage: place.image) { open(place.path) }
+        Button(place.title, sign: place.image) { open(place.path) }
     }
 }
 

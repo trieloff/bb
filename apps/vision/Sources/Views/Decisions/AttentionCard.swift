@@ -82,7 +82,7 @@ struct AttentionCard: View {
                 Button(action: open) {
                     HStack(spacing: 5) {
                         Text(stop.headline).lineLimit(1)
-                        Image(systemName: "chevron.right").font(.caption.bold())
+                        Image(systemName: "chevron.forward").font(.caption.bold())
                     }
                     // A finger needs more than a line of text.
                     .padding(.vertical, 11)

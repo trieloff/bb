@@ -5,11 +5,11 @@ extension Fault.Sort {
         switch self {
         case .limit: "hourglass"
         case .access: "person.badge.key"
-        case .network: "wifi.slash"
+        case .network: "wifi.exclamationmark"
         case .provider: "exclamationmark.icloud"
-        case .refused: "hand.raised"
+        case .refused: "nosign"
         case .length: "text.append"
-        case .other: "exclamationmark.triangle"
+        case .other: "exclamationmark.triangle.fill"
         }
     }
 
@@ -57,7 +57,7 @@ struct FaultRow: View {
             if let command = fault.command {
                 Button("Copy command", systemImage: "terminal") { UIPasteboard.general.string = command }
             }
-            Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = fault.text }
+            Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = fault.text }
         }
         .holdsRow(isOpen)
     }

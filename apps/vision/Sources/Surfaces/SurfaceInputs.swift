@@ -182,7 +182,7 @@ struct SurfaceChoices: View {
     }
 
     private func sign(_ isOn: Bool) -> String {
-        if isSingle { return isOn ? "largecircle.fill.circle" : "circle" }
+        if isSingle { return isOn ? "inset.filled.circle" : "circle" }
         return isOn ? "checkmark.square.fill" : "square"
     }
 }

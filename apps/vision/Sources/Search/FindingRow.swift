@@ -164,11 +164,10 @@ private struct WorkBadge: View {
     var body: some View {
         HStack(spacing: 6) {
             HStack(spacing: 2) {
-                Image(systemName: symbol)
-                    .imageScale(symbol.hasPrefix("arrow") ? .medium : .small)
+                Image(sign: item.sign.symbol)
                 Text(verbatim: "#\(item.number)").monospacedDigit()
             }
-            .foregroundStyle(shade.inRow)
+            .foregroundStyle(item.sign.shade.inRow)
             if item.checks == .failing {
                 Text("Failing").foregroundStyle(Shade.alarming.inRow)
             }
@@ -178,28 +177,8 @@ private struct WorkBadge: View {
         .accessibilityLabel(
             [
                 "\(item.kind == .pull ? "Pull request" : "Issue") \(item.number)",
-                item.state.rawValue, item.checks.map { "checks \($0.rawValue)" },
+                item.sign.spoken, item.checks.map { "checks \($0.rawValue)" },
             ].compactMap(\.self).joined(separator: ", "))
-    }
-
-    private var symbol: String {
-        switch (item.kind, item.state) {
-        case (.issue, .closed): "checkmark.circle"
-        case (.issue, _): "smallcircle.filled.circle"
-        case (.pull, .draft): "circle.dashed"
-        case (.pull, .open): "arrow.triangle.pull"
-        case (.pull, .merged): "arrow.triangle.merge"
-        case (.pull, .closed): "xmark.circle"
-        }
-    }
-
-    private var shade: Shade {
-        switch (item.kind, item.state) {
-        case (_, .draft): .pullDraft
-        case (_, .open): .pullOpen
-        case (.issue, .closed), (_, .merged): .pullMerged
-        case (.pull, .closed): .alarming
-        }
     }
 }
 
@@ -208,7 +187,7 @@ private struct FoundFile: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
+            Image(systemName: "document").foregroundStyle(.secondary).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(hit.name.attributed).lineLimit(1).truncationMode(.middle)
                 HStack(spacing: 8) {
@@ -223,7 +202,7 @@ private struct FoundFile: View {
         }
         .accessibilityElement(children: .combine)
         .contextMenu {
-            Button("Copy path", systemImage: "doc.on.doc") { UIPasteboard.general.string = hit.path }
+            Button("Copy path", systemImage: "document.on.document") { UIPasteboard.general.string = hit.path }
         }
     }
 }

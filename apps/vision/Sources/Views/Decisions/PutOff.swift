@@ -38,7 +38,7 @@ struct SnoozedLine: View {
                     .padding(.vertical, 4)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.bold())
+                Image(systemName: "chevron.forward").font(.caption.bold())
             }
             .foregroundStyle(Shade.softWords)
             .padding(.horizontal, 8)

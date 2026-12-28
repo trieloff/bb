@@ -275,7 +275,7 @@ private struct NoticeSign: View {
         if icon == "Loading" || icon == "Spinner" {
             ProgressView().controlSize(.small)
         } else {
-            Image(systemName: PageMenuIcon.symbol(for: icon) ?? "info.circle")
+            Image(sign: PageMenuIcon.symbol(for: icon) ?? "info.circle")
                 .symbolVariant(tint == nil ? .none : .fill)
                 .foregroundStyle(tint ?? .secondary)
         }
@@ -301,7 +301,7 @@ private struct NoticeButton: View {
                 notices.press(item, at: frame())
             } label: {
                 if item.isIcon == true {
-                    Image(systemName: PageMenuIcon.symbol(for: item.icon) ?? "ellipsis")
+                    Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "ellipsis")
                 } else {
                     Text(item.value ?? item.title).lineLimit(1)
                 }
@@ -358,7 +358,7 @@ private struct NoticeRow: View {
         Button(action: action) {
             HStack(spacing: 10) {
                 if let symbol = PageMenuIcon.symbol(for: item.icon) {
-                    Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 22)
+                    Image(sign: symbol).foregroundStyle(.secondary).frame(width: 22)
                 }
                 Text(AttributedString(changes: item.value ?? item.title))
                     .lineLimit(1)
@@ -387,7 +387,7 @@ struct ChipButton: View {
         } label: {
             HStack(spacing: 6) {
                 if let symbol = PageMenuIcon.symbol(for: chip.icon) {
-                    Image(systemName: symbol).foregroundStyle(.secondary)
+                    Image(sign: symbol).foregroundStyle(.secondary)
                 }
                 if let label = chip.label {
                     ViewThatFits(in: .horizontal) {

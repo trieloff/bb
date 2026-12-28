@@ -25,7 +25,7 @@ enum SearchToken: Hashable, Identifiable, Sendable {
     var symbol: String {
         switch self {
         case .project: "folder"
-        case .coordinator: "point.3.connected.trianglepath.dotted"
+        case .coordinator: Coordinator.symbol
         case .week: "calendar"
         case .unread: "envelope.badge"
         case .topic: "chart.line.uptrend.xyaxis"

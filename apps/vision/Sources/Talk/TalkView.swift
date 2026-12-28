@@ -110,7 +110,7 @@ struct TalkView: View {
             sound { Label("Sound", systemImage: "speaker.wave.2.fill") }
             Button("Type", systemImage: "keyboard") { isTyping = true }
             Toggle(
-                isMuted ? "Muted" : "Mute", systemImage: isMuted ? "mic.slash.fill" : "mic.fill",
+                isMuted ? "Muted" : "Mute", systemImage: isMuted ? "microphone.slash.fill" : "microphone.fill",
                 isOn: Binding { isMuted } set: { _ in talk.toggleMute() }
             )
             .accessibilityIdentifier("talk-mute")
@@ -233,7 +233,7 @@ struct TalkView: View {
                     if let silence = call.silence(at: time.date) {
                         status(silence, "moon.zzz.fill")
                     } else if call.muted {
-                        status("You are muted", "mic.slash.fill")
+                        status("You are muted", "microphone.slash.fill")
                     }
                 }
             }
@@ -258,7 +258,7 @@ struct TalkView: View {
             HStack(alignment: .top) {
                 Button { talk.toggleMute() } label: {
                     TalkButtonLabel(
-                        title: isMuted ? "Muted" : "Mute", symbol: "mic.slash.fill", side: side,
+                        title: isMuted ? "Muted" : "Mute", symbol: "microphone.slash.fill", side: side,
                         ground: isMuted ? Shade(.white) : .hollow,
                         words: isMuted ? .talkBar : Shade(.white))
                 }
@@ -298,7 +298,7 @@ struct TalkView: View {
                 }
                 .pickerStyle(.inline)
             }
-            Button("Voice and key…", systemImage: "gearshape") { talk.openSettings() }
+            Button("Voice and key…", systemImage: "slider.horizontal.3") { talk.openSettings() }
         } label: {
             label()
         }

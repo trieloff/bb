@@ -175,8 +175,8 @@ extension SmokeTests {
     /// have the name of a tab, too.
     func tabButton(_ name: String) -> XCUIElement {
         let signs = [
-            "Inbox": "tray.fill", "Work": "briefcase.fill",
-            "Projects": "folder.fill",
+            "Inbox": "tray", "Work": "gearshape",
+            "Projects": "folder",
             "Search": "magnifyingglass",
         ]
         return app.buttons[signs[name] ?? name].firstMatch

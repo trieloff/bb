@@ -23,23 +23,22 @@ struct GitHubLook: View {
         let item: CallLook.GitHub.Item
         let url: URL?
         let title: String?
-        let state: PullRequest.State?
+        /// Nil if it isn't known how it stands.
+        let sign: GitHubSign?
 
         var name: String {
             let repo = url.map { $0.pathComponents[2] } ?? ""
             return "\(repo)#\(item.number)"
         }
-        var symbol: String {
-            item.sort == .issue ? "smallcircle.filled.circle" : state?.symbol ?? "arrow.triangle.pull"
-        }
-        var shade: Shade { state?.shade ?? .pullDraft }
+        var symbol: String { (sign ?? (item.sort == .issue ? .issue : .pull)).symbol }
+        var shade: Shade { sign?.shade ?? .pullDraft }
     }
 
     var body: some View {
         let subjects = look.items.map(subject)
         let isOne = subjects.count == 1
         LookFrame(
-            call: call, symbol: look.did.symbol, title: title, spoken: spoken(subjects),
+            call: call, symbol: look.did.symbol(of: look.items.first?.sort), title: title, spoken: spoken(subjects),
             lead: isOne ? subjects.first?.url.map { url in { openURL(url) } } : nil,
             others: isOne ? [] : subjects.compactMap { subject in
                 subject.url.map { url in ("Open \(subject.name)", { openURL(url) }) }
@@ -74,18 +73,21 @@ struct GitHubLook: View {
         let url = address(of: item)
         let known = url.flatMap { url in model.board.pullRequests.values.first { $0.url == url } }
         var title = known?.title ?? item.title
-        if title == nil, let url, case .preview(let preview) = previews.answers[url] {
-            title = Self.withoutPlace(preview.title)
+        var sign = known?.sign
+        if let url, case .preview(let preview) = previews.answers[url] {
+            title = title ?? Self.withoutPlace(preview.title)
+            sign = sign ?? preview.github?.sign
         }
-        // What the board says may be from before the call.
-        let state = look.did == .merged ? .merged : url.flatMap { previews.states[$0] } ?? known?.state
-        return Subject(item: item, url: url, title: title, state: state)
+        if let state = url.flatMap({ previews.states[$0] }) { sign = state.sign(knowing: sign) }
+        // What's known may be from before the call.
+        if look.did == .merged { sign = .pullMerged }
+        return Subject(item: item, url: url, title: title, sign: sign)
     }
 
     /// All a link's card has to say of it, unless that's from before the call.
     private func facts(of subject: Subject) -> (LinkPreviews.Preview, LinkPreviews.GitHub)? {
         guard let url = subject.url, case .preview(let preview) = previews.answers[url], let github = preview.github,
-            look.did != .merged || github.pull == .merged
+            look.did != .merged || github.sign == .pullMerged
         else { return nil }
         return (preview, github)
     }
@@ -131,7 +133,7 @@ struct GitHubLook: View {
             return github.sentence(preview.title, by: preview.author)
         }
         return subjects.map { subject in
-            [subject.title, subject.name, subject.state?.rawValue].compactMap(\.self).joined(separator: ", ")
+            [subject.title, subject.name, subject.sign?.spoken].compactMap(\.self).joined(separator: ", ")
         }.joined(separator: "; ")
     }
 
@@ -143,8 +145,8 @@ struct GitHubLook: View {
         } words: {
             Text(subject.title ?? subject.name).font(.subheadline.bold()).lineLimit(4)
             Text(subject.title == nil ? " " : subject.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-            if let state = subject.state {
-                Text(state.rawValue.capitalized).font(.footnote).foregroundStyle(state.shade)
+            if let sign = subject.sign {
+                Text(sign.word).font(.footnote).foregroundStyle(sign.shade)
             }
         }
     }
@@ -156,7 +158,7 @@ struct GitHubLook: View {
                 let subject = shown[index]
                 Button { subject.url.map { openURL($0) } ?? open() } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: subject.symbol).foregroundStyle(subject.shade).frame(width: 22)
+                        Image(sign: subject.symbol).foregroundStyle(subject.shade).frame(width: 22)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(subject.title ?? subject.name).font(.footnote.bold())
                             Text(subject.title == nil ? " " : subject.name).font(.caption).foregroundStyle(.secondary)
@@ -185,14 +187,14 @@ struct GitHubLook: View {
 }
 
 extension CallLook.GitHub.Did {
-    fileprivate var symbol: String {
+    fileprivate func symbol(of sort: CallLook.GitHub.Item.Sort?) -> String {
         switch self {
         case .opened: "plus.circle"
-        case .merged: "arrow.triangle.merge"
-        case .queued: "clock"
+        case .merged: GitHubSign.pullMerged.symbol
+        case .queued: GitHubSign.pullQueued.symbol
         case .sent: "paperplane"
         case .ready: "checkmark.circle"
-        case .closed: "xmark.circle"
+        case .closed: (sort == .issue ? GitHubSign.issueCompleted : .pullClosed).symbol
         case .commented: "text.bubble"
         case .seen: "eye"
         }

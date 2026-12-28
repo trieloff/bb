@@ -26,7 +26,7 @@ struct CoverSheet: View {
                     if !cover.pictures.isEmpty { pictures }
                     colours
                     if let failure {
-                        Label(failure, systemImage: "exclamationmark.triangle")
+                        Label(failure, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline).foregroundStyle(Shade.alarming)
                     }
                 }

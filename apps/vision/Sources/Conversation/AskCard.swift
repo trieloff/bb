@@ -89,7 +89,7 @@ struct AskCard: View {
 
     private var symbol: String {
         switch ask {
-        case .questions, .page: "questionmark.bubble.fill"
+        case .questions, .page: "questionmark.circle.fill"
         case .approval: "hand.raised.fill"
         case .plan: "list.bullet.clipboard.fill"
         case .secrets: "key.fill"

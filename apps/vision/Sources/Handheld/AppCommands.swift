@@ -15,7 +15,7 @@ struct AppCommands: Commands {
                 .disabled(places == nil)
         }
         CommandGroup(replacing: .appSettings) {
-            Button("Settings…", systemImage: "gearshape") { places?.page = "/settings" }
+            Button("Settings…", systemImage: "slider.horizontal.3") { places?.page = "/settings" }
                 .keyboardShortcut(",", modifiers: .command)
                 .disabled(places == nil)
             Button("Manage Servers…", systemImage: "server.rack") { model.isShowingServers = true }

@@ -370,7 +370,7 @@ final class PageMenuPresenter {
     }
 
     private func element(_ item: PageMenu.Item, token: Int) -> UIMenuElement {
-        let image = PageMenuIcon.symbol(for: item.icon).flatMap { UIImage(systemName: $0) }
+        let image = PageMenuIcon.symbol(for: item.icon).flatMap { UIImage(sign: $0) }
         if item.submenu, !item.disabled {
             let choices = UIDeferredMenuElement.uncached { [weak self] provide in
                 Task { @MainActor in provide(await self?.choices(of: item, token: token) ?? []) }
@@ -430,19 +430,19 @@ enum PageMenuIcon {
         "CircleX": "xmark.circle", "Clean": "sparkles", "Clock": "clock", "Cloud": "cloud",
         "CloudOff": "icloud.slash", "Code": "chevron.left.forwardslash.chevron.right",
         "Columns2": "rectangle.split.2x1", "ComputerCloud": "desktopcomputer",
-        "ComputerTerminal01": "terminal", "Copy": "doc.on.doc", "DateTime": "calendar.badge.clock",
+        "ComputerTerminal01": "apple.terminal", "Copy": "document.on.document", "DateTime": "calendar.badge.clock",
         "Download": "arrow.down.circle", "Edit": "pencil", "EditFile": "square.and.pencil",
         "ElectricPlugs": "powerplug", "Explore": "safari", "ExternalLink": "arrow.up.right.square",
-        "Eye": "eye", "EyeOff": "eye.slash", "File": "doc", "FileAttachment": "paperclip",
-        "FileDiff": "plus.forwardslash.minus", "FileText": "doc.text",
+        "Eye": "eye", "EyeOff": "eye.slash", "File": "document", "FileAttachment": "paperclip",
+        "FileDiff": "plus.forwardslash.minus", "FileText": "text.document",
         "Filter": "line.3.horizontal.decrease", "FilterHorizontal": "line.3.horizontal.decrease",
         "Folder": "folder", "Folder02": "folder", "FolderEdit": "folder.badge.gearshape",
         "FolderExport": "square.and.arrow.up", "FolderGit": "folder.badge.gearshape",
         "FolderMinus": "folder.badge.minus", "FolderOpen": "folder",
         "FolderPlus": "folder.badge.plus", "FolderSearch": "magnifyingglass",
-        "FolderSync": "arrow.triangle.2.circlepath", "FolderUnknown": "folder.badge.questionmark",
-        "Fork": "arrow.triangle.branch", "GitBranch": "arrow.triangle.branch",
-        "GitMerge": "arrow.triangle.merge", "GitPullRequest": "arrow.triangle.pull",
+        "FolderSync": "arrow.trianglehead.2.clockwise.rotate.90", "FolderUnknown": "folder.badge.questionmark",
+        "Fork": "arrow.trianglehead.branch", "GitBranch": "arrow.trianglehead.branch",
+        "GitMerge": "github.pull.merged", "GitPullRequest": "github.pull",
         "Github": "chevron.left.forwardslash.chevron.right", "Globe": "globe",
         "GridView": "square.grid.2x2", "Home": "house", "Info": "info.circle",
         "Keyboard": "keyboard", "Laptop": "laptopcomputer", "Layers": "square.3.layers.3d",
@@ -451,22 +451,22 @@ enum PageMenuIcon {
         "MailOpen": "envelope.open", "Maximize2": "arrow.up.left.and.arrow.down.right",
         "Megaphone02": "megaphone", "MessageCirclePlus": "plus.message",
         "MessageQuestion": "questionmark.message", "MessageSquare": "message",
-        "MessageSquarePlus": "plus.message", "Mic": "mic", "Minimize2": "arrow.down.right.and.arrow.up.left",
+        "MessageSquarePlus": "plus.message", "Mic": "microphone", "Minimize2": "arrow.down.right.and.arrow.up.left",
         "Minus": "minus", "MoveTo": "arrow.turn.down.right", "NewTab": "plus.square.on.square",
-        "Palette": "paintpalette", "PanelBottom": "rectangle.bottomthird.inset.filled",
+        "Palette": "paintpalette", "PanelBottom": "inset.filled.bottomthird.rectangle",
         "PanelLeft": "sidebar.left", "PanelRight": "sidebar.right", "Paperclip": "paperclip",
         "Pause": "pause", "Pin": "pin", "PinOff": "pin.slash", "Play": "play",
         "Plug02": "powerplug", "Plus": "plus", "Puzzle": "puzzlepiece.extension",
         "Repeat": "repeat", "RotateCcw": "arrow.counterclockwise",
         "Rows2": "rectangle.split.1x2", "Search": "magnifyingglass",
         "SectionAdd": "rectangle.stack.badge.plus", "SectionMove": "rectangle.stack",
-        "Settings": "gearshape", "SideChat": "bubble.left.and.bubble.right",
+        "Settings": "slider.horizontal.3", "SideChat": "bubble.left.and.text.bubble.right",
         "SlidersHorizontal": "slider.horizontal.3", "Smartphone": "iphone",
         "Sort": "arrow.up.arrow.down", "Sparkles": "sparkles", "Square": "stop",
-        "Star": "star", "Target": "scope", "Terminal": "terminal", "TextWrap": "text.alignleft",
+        "Star": "star", "Target": "target", "Terminal": "apple.terminal", "TextWrap": "text.alignleft",
         "TimeSchedule": "calendar.badge.clock", "Toolbox": "wrench.and.screwdriver",
         "ToolCase": "wrench.and.screwdriver", "Trash2": "trash", "UserRound": "person",
-        "UserRoundPlus": "person.badge.plus", "Workflow": "point.3.connected.trianglepath.dotted",
+        "UserRoundPlus": "person.badge.plus", "Workflow": "flowchart",
         "Zap": "bolt", "ZoomIn": "plus.magnifyingglass", "ZoomOut": "minus.magnifyingglass",
     ]
 }

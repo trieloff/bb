@@ -34,12 +34,12 @@ struct AnswerMenuItems: View {
         if !answer.isLive, actions.sideChat != nil || actions.fork != nil {
             Section {
                 if let sideChat = actions.sideChat {
-                    Button("Side chat", systemImage: "bubble.left.and.bubble.right") {
+                    Button("Side chat", systemImage: "bubble.left.and.text.bubble.right") {
                         sideChat(answer)
                     }
                 }
                 if let fork = actions.fork {
-                    Button("New thread from here", systemImage: "arrow.triangle.branch") {
+                    Button("New thread from here", systemImage: "arrow.trianglehead.branch") {
                         fork(answer)
                     }
                 }
@@ -97,8 +97,8 @@ private struct CopyItems: View {
     let message: Int?
 
     var body: some View {
-        Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text }
-        Button("Select text…", systemImage: "text.cursor") { selectText(text) }
+        Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = text }
+        Button("Select text…", systemImage: "character.cursor.ibeam") { selectText(text) }
         if let message, let url = actions.link?(message) {
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = url }
         }

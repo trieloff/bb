@@ -169,7 +169,7 @@ extension BoxNews.Subject {
         case .notice(let notice): PageMenuIcon.symbol(for: notice.icon) ?? "exclamationmark.circle"
         case .queue: "text.append"
         case .jobs: "apple.terminal"
-        case .agents: "arrow.triangle.branch"
+        case .agents: "bubble.left.and.bubble.right"
         case .chip(let chip): PageMenuIcon.symbol(for: chip.icon) ?? "ellipsis.circle"
         }
     }
@@ -597,7 +597,7 @@ struct StripLine<Words: View, Trailing: View>: View {
 
     private var label: some View {
         HStack(spacing: 11) {
-            Image(systemName: symbol).font(.title3).foregroundStyle(shade)
+            Image(sign: symbol).font(.title3).foregroundStyle(shade)
                 .accessibilityLabel(spoken)
                 .accessibilityHidden(spoken.isEmpty)
             VStack(alignment: .leading, spacing: 1) { words }
