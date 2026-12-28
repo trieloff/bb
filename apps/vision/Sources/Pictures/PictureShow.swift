@@ -180,7 +180,7 @@ extension TimelineRow {
         case .message(let row): attached(row.attachments.images) + row.text.pictures
         case .answer(let row): row.text.pictures + attached(row.attachments.images)
         case .run(let row): attached(row.pictures.map(\.path))
-        case .notice, .mail, .activity, .divider: []
+        case .notice, .mail, .fault, .activity, .divider: []
         }
     }
 

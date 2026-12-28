@@ -6,6 +6,7 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
     case answer(Answer)
     case notice(Notice)
     case mail(Mail)
+    case fault(Fault)
     case activity(Activity)
     case run(AgentRun)
     /// Where the person left off, and when.
@@ -17,6 +18,7 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
         case .answer(let row): row.id
         case .notice(let row): row.id
         case .mail(let row): row.id
+        case .fault(let row): row.id
         case .activity(let row): row.id
         case .run(let row): row.id
         case .divider(let id, _): id
@@ -26,7 +28,7 @@ enum TimelineRow: Identifiable, Equatable, Sendable {
 
 extension TimelineRow: Decodable {
     private enum Key: CodingKey { case kind, id, startedAt }
-    private enum Kind: String, Decodable { case user, answer, notice, mail, activity, run, divider }
+    private enum Kind: String, Decodable { case user, answer, notice, mail, fault, activity, run, divider }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -36,6 +38,7 @@ extension TimelineRow: Decodable {
             case .answer: .answer(try Answer(from: decoder))
             case .notice: .notice(try Notice(from: decoder))
             case .mail: .mail(try Mail(from: decoder))
+            case .fault: .fault(try Fault(from: decoder))
             case .activity: .activity(try Activity(from: decoder))
             case .run: .run(try AgentRun(from: decoder))
             case .divider:
@@ -173,6 +176,23 @@ struct Notice: Decodable, Equatable, Identifiable, Sendable {
     let text: MessageText
     let attachments: TimelineAttachments
     let isOpen: Bool
+}
+
+/// What kept the agent from going on, whether its provider or bb says so.
+struct Fault: Decodable, Equatable, Sendable {
+    enum Sort: String, Decodable, Sendable { case limit, access, network, provider, refused, length, other }
+
+    let id: String
+    let sort: Sort
+    let startedAt: Double
+    let title: String
+    let note: String?
+    /// What to run to put it right.
+    let command: String?
+    /// As it was told.
+    let text: String
+    /// How often it happened, one right after the other.
+    let count: Int
 }
 
 /// Several letters, one after the other.

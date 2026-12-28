@@ -83,6 +83,14 @@ I followed [the guide on contrast](https://example.com/guides/contrast) and took
 - https://example.com/account/orders`,
 };
 
+const faults = [
+  "Error: You have exceeded your monthly quota (Request ID: A1B2:3C4D5E:6F7A8B:9C0D1E:2F3A4B5C)",
+  "You've hit your weekly limit · resets Nov 9 at 12am (Europe/Berlin)",
+  "Failed to authenticate: this login reached its time limit. Run `claude auth login` to sign in again.",
+  "API Error: Can't reach the API server — check your internet or DNS (ENOTFOUND)",
+  "Error: The picture is larger than this model takes.",
+];
+
 const letters = [
   [
     "thr_child_0",
@@ -158,6 +166,8 @@ const sent = {
 function rowsOf(name) {
   if (name === "mail") return letters.map(letter);
   if (name === "sent") return [sent];
+  if (name === "fault") return [answer(faults[0])];
+  if (name === "faults") return faults.map(answer);
   if (automated[name]) return [said(automated[name])];
   if (looks[name]) return looks[name]();
   return calls[name] ?? [answer(answers[name])];

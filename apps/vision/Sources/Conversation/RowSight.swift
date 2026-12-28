@@ -194,6 +194,7 @@ extension TimelineRow {
         case .run(let run):
             (run.calls.isEmpty ? 0 : CallCard.height(1)) + (run.pictures.isEmpty ? 0 : 230)
         case .mail: LinkCard.height(1)
+        case .fault: 56
         case .divider: 40
         }
     }

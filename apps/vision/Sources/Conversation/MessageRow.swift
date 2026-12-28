@@ -13,6 +13,7 @@ struct TimelineRowView: View {
         case .activity(let activity): ActivityRow(activity: activity)
         case .run(let run): RunRow(run: run)
         case .mail(let mail): LinkStrip(letters: mail.messages)
+        case .fault(let fault): FaultRow(fault: fault)
         case .divider(_, let since): NewSince(since: since)
         }
     }

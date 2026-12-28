@@ -891,6 +891,11 @@ The work under way comes with the messages, in words from `src/work.ts`, and
 the signs in the message box show it. `box.js` hides the page's cards
 for it with the page's box.
 
+- What kept an agent from going on has a card (`FaultRow`): what happened in a few words, and
+  when it passes or what to run. The provider's own words are one touch away. `faults.ts`
+  in `packages/vision-timeline` tells them from an answer, as some providers send them as
+  one, and has the kinds that are known.
+
 ## The header
 
 `Sources/Sky` has what a thread looks like.
@@ -914,6 +919,8 @@ for it with the page's box.
 - Where threads come together, each has its own colour: `ThreadTile` in Work, and
   `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
   in the box. Signs keep their colours on it.
+- What another thread wrote is on paper in the colours of that thread, and so are the links
+  and names on it (`Stationery`).
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
 - A coordinator's water (`WaterPiece`) is the lower edge of its band, and the end of its open

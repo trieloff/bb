@@ -224,6 +224,24 @@ export interface DisplayMail extends DisplayBase {
   messages: DisplayNotice[];
 }
 
+export interface DisplayFault extends DisplayBase {
+  kind: "fault";
+  sort:
+    | "limit"
+    | "access"
+    | "network"
+    | "provider"
+    | "refused"
+    | "length"
+    | "other";
+  title: string;
+  note: string | null;
+  command: string | null;
+  text: string;
+  count: number;
+  isSpoken: boolean;
+}
+
 export interface DisplayActivity extends DisplayBase {
   kind: "activity";
   title: DisplayTitle;
@@ -279,6 +297,7 @@ export type DisplayRow =
   | DisplayAnswer
   | DisplayNotice
   | DisplayMail
+  | DisplayFault
   | DisplayActivity
   | DisplayRun
   | DisplayDivider;

@@ -47,6 +47,20 @@ extension SmokeTests {
         XCTAssertTrue(until(within: 5) { snooze.value as? String == "Expanded" }, "It doesn't open")
     }
 
+    func testSaysInAFewWordsWhatWentWrong() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["fault"]))
+        let fault = conversation.buttons.matching(identifier: "fault").firstMatch
+        expect(fault, "The error isn't there")
+        XCTAssertEqual(fault.label, "Monthly quota used up")
+        let whole = conversation.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Request ID'")).firstMatch
+        XCTAssertFalse(whole.exists, "It says more than that")
+        fault.rest()
+        fault.tap()
+        expect(whole, "All of it can't be read", within: 5)
+        fault.tap()
+        XCTAssertTrue(whole.goes(), "It stays open")
+    }
+
     func testShowsAPageInAMessage() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["page"]))
         let pages = conversation.otherElements.matching(identifier: "agent-page")

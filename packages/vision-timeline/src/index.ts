@@ -56,6 +56,7 @@ import type {
   DisplayWorking,
 } from "./display.js";
 import { editSent } from "./edits.js";
+import { faultOf, gatherFaults } from "./faults.js";
 import { gatherMail } from "./mail.js";
 import { withMentions } from "./mentions.js";
 import { displayMessage, sentMessage } from "./messages.js";
@@ -526,17 +527,18 @@ class Timeline {
         continue;
       }
       endStep(scope.isActive && isPendingMessage(row));
-      shown.push(
-        row.kind === "conversation"
-          ? displayMessage(row, {
-              isLive: row.id === this.#streamingId,
-              isOpen: this.#isOpen(row.id),
-            })
-          : this.#activity(row, scope),
-      );
+      const fault = faultOf(row);
+      if (fault !== null) shown.push(fault);
+      else if (row.kind !== "conversation") {
+        shown.push(this.#activity(row, scope));
+      } else {
+        const isLive = row.id === this.#streamingId;
+        const isOpen = this.#isOpen(row.id);
+        shown.push(displayMessage(row, { isLive, isOpen }));
+      }
     }
     endStep(scope.isActive);
-    return shown;
+    return gatherFaults(shown);
   }
 
   #step(
