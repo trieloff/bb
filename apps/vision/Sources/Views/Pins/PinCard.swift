@@ -75,7 +75,7 @@ struct PinCard: View {
             let size = place.size
             let name = RidingName.on(face.water, name: face.name, in: size, isLevel: isPlain)
             ZStack(alignment: .bottom) {
-                Rectangle().fill(ground.above)
+                Rectangle().fill(ground.shade)
                 Rectangle().fill(
                     RadialGradient(
                         colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.2, y: 0.1),

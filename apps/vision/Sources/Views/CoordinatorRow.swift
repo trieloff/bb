@@ -13,6 +13,8 @@ struct CoordinatorRow: View {
     var isLast = false
     let onFold: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// What's between the words and the card's edges.
     private static let insets = EdgeInsets(top: 9, leading: 20, bottom: 9, trailing: 20)
     /// How round the card's corners are.
@@ -57,12 +59,30 @@ struct CoordinatorRow: View {
 
     /// What it's called and waits for, and to the right as many of its project's
     /// numbers as there's room for.
-    private var heading: some View {
+    @ViewBuilder private var heading: some View {
+        if typeSize.isAccessibilitySize {
+            // The name needs all of the width.
+            VStack(alignment: .leading, spacing: 2) {
+                title.frame(maxWidth: .infinity, alignment: .leading)
+                ZStack(alignment: .leading) {
+                    // As high without any.
+                    CountLabel(count: .init(label: "", symbol: "circle.dashed", value: 0)).hidden()
+                    numbers { EmptyView() }
+                }
+            }
+        } else {
+            numbers {
+                Usual(width: 110) { title }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func numbers(@ViewBuilder after title: @escaping () -> some View) -> some View {
         let counts = CoordinatorFigures(coordinator: coordinator).others
         return ViewThatFits(in: .horizontal) {
             ForEach((0...counts.count).reversed(), id: \.self) { some in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    title.frame(minWidth: 0, idealWidth: 110, maxWidth: .infinity, alignment: .leading)
+                    title()
                     ForEach(counts.prefix(some)) { CountLabel(count: $0) }
                 }
             }
@@ -83,6 +103,26 @@ struct CoordinatorRow: View {
         coordinator.spoken(
             sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
             project: row.family.thread.projectName, water: water?.spoken)
+    }
+}
+
+/// Asks for as much width as what's in it needs, but no more than is usual. A longer name
+/// gives way to what's beside it.
+private struct Usual: Layout {
+    let width: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let name = subviews.first else { return .zero }
+        return name.sizeThatFits(
+            ProposedViewSize(
+                width: proposal.width ?? min(width, name.sizeThatFits(.unspecified).width),
+                height: proposal.height))
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+    ) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
     }
 }
 

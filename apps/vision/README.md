@@ -280,7 +280,7 @@ With the [Decisions](#plugins) plugin on the server:
   one where the water is now while it works. Hold a row to pin it, and once there are cards, drag
   it up to them. Dragging changes their order, as does a card's menu, and it's the same in bb.
   `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and how low the
-  water has to be for it, and `CardGround` makes a card's ground from the thread's hue.
+  water has to be for it, and `CardGround` is a card's ground in the thread's hue.
 - **A project's first coordinator** starts from the page for a new thread: switch on
   Coordinator and send. It begins with a brief from the plugin's settings, which you
   can read and change there, and what you write is added to it. The plugin names the

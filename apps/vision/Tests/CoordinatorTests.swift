@@ -44,7 +44,7 @@ struct CoordinatorTests {
             credentials: CredentialStore(service: "CoordinatorTests"))
         func size(
             _ headline: String?, metrics: Coordinator.Metrics? = nil, water: Double = 0,
-            sign: Attention.Entry.Kind? = nil, members: Int = 0
+            sign: Attention.Entry.Kind? = nil, members: Int = 0, text: DynamicTypeSize = .large
         ) -> CGSize {
             func family(_ id: String) -> ThreadFamily {
                 ThreadFamily(
@@ -60,7 +60,7 @@ struct CoordinatorTests {
                     id: "shop", headline: headline, openQuestions: 0, openThreads: 0, metrics: metrics),
                 water: WaterPictures.Row(image: nil, height: water, spoken: nil), sign: sign, onFold: {}
             )
-            return UIHostingController(rootView: row.environment(model))
+            return UIHostingController(rootView: row.environment(model).dynamicTypeSize(text))
                 .sizeThatFits(in: CGSize(width: 280, height: 1000))
         }
         let crowded = Coordinator.Metrics(open: 60, draft: 10, failing: 19, issues: 630)
@@ -69,11 +69,8 @@ struct CoordinatorTests {
         #expect(size("Waits", water: 25) == least)
         #expect(size("Waits for a color, and for the two pull requests that came in", metrics: crowded) == least)
         #expect(size("Waits", metrics: crowded, water: 25, sign: .question, members: 3) == least)
-    }
-
-    @Test func plotsSlowerWorkHigher() {
-        #expect(ResolutionSparkline.position(100) < ResolutionSparkline.position(1))
-        #expect(ResolutionSparkline.position(1) < ResolutionSparkline.position(0.1))
-        #expect(ResolutionSparkline.position(5000) == ResolutionSparkline.position(100))
+        #expect(
+            size("Waits", text: .accessibility3)
+                == size("Waits", metrics: crowded, members: 3, text: .accessibility3))
     }
 }

@@ -71,6 +71,9 @@ final class ThreadWater {
         let work: Water.Work?
     }
 
+    /// For when something was done that changes whose it is.
+    func readSoon() { nextRead = .now }
+
     /// Reads it again if it's time. The server says no more than that nothing changed when
     /// that's so.
     func read() async {

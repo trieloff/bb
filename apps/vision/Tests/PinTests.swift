@@ -182,14 +182,9 @@ struct CardGroundTests {
             for isDarker in [false, true] {
                 let ground = CardGround(hue: hue, isDarker: isDarker)
                 for scheme in [ColorScheme.light, .dark] {
-                    for shade in [ground.above, ground.below] {
-                        let color = shade.color(in: scheme)
-                        let what: Comment = "\(hue) \(scheme) \(isDarker)"
-                        #expect(contrast(.white, color) >= (isDarker ? 7 : 4.8), what)
-                    }
                     #expect(
-                        luminance(ground.above.color(in: scheme))
-                            > luminance(ground.below.color(in: scheme)))
+                        contrast(.white, ground.shade.color(in: scheme)) >= (isDarker ? 7 : 4.8),
+                        "\(hue) \(scheme) \(isDarker)")
                 }
             }
         }

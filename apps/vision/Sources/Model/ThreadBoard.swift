@@ -642,6 +642,10 @@ final class ThreadBoard {
                 threads.count == 1
                 ? reason : "\(failures.count) of \(threads.count) didn't change. \(reason)"
         }
+        let hasNewOwner = done.contains {
+            if case .setCoordinator = $0.change.action { true } else { false }
+        }
+        if hasNewOwner { water.readSoon() }
         await reload(plugin: decisions != nil && done.contains { $0.change.action.movesThread })
         return done.count == threads.count
     }
