@@ -192,6 +192,7 @@ function installConversation() {
     attributes: true,
     attributeFilter: [
       "class",
+      "data-bb-vision-bar",
       "data-bb-vision-empty",
       "data-state",
       "hidden",

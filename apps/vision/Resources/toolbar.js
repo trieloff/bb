@@ -337,6 +337,8 @@ function installToolbar() {
     ") > div { padding-inline-end: 0 !important; } " +
     taken("list", LIST) +
     HIDE +
+    taken("list", ":has(> " + LIST + ":only-child)") +
+    " { pointer-events: none !important; } " +
     taken("card", CONTEXT + " " + CARD) +
     GONE +
     taken("card", CONTEXT + " " + PLUGIN) +

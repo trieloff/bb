@@ -3,6 +3,26 @@ import XCTest
 /// What a thread shows someone who comes back to it, and what they can do there
 /// without leaving it.
 extension SmokeTests {
+    /// It comes to the front for what only it can show. There for nothing, it takes the
+    /// touches that are meant for the system's own views, and nobody sees why.
+    func testLeavesThePageBehindAThread() throws {
+        let page = app.descendants(matching: .any)["page-in-front"].firstMatch
+        for thread in [DemoThread.checkout, .toggle] {
+            try begin(in: thread)
+            expect(messageBox, "The thread didn't open")
+            openHeader()
+            XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
+            closeHeader()
+            XCTAssertTrue(page.goes(), "bb's page lies over “\(thread.title)” for nothing")
+            XCTAssertFalse(page.comes(within: 1), "bb's page comes back over “\(thread.title)”")
+        }
+
+        openThreadActions()
+        expect(menuItem("Rename"), "The menu doesn't open", within: 5)
+        chooseMenuItem("Rename")
+        expect(page, "The page's dialog doesn't bring it to the front", within: 5)
+    }
+
     func testLeadsToWhatIsNew() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["mail", "pull", "news"]))
         let new = conversation.staticTexts.matching(

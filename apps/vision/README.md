@@ -994,10 +994,10 @@ The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
 where they would be, by `data-thread-window`, `data-page-scroll-viewport` and
 `data-scroll-footer`, and what lies over them.
-`Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
-app's messages are behind the page, which lets touches on them through. On Apple
-Vision Pro they are in front, and go behind the page while something of its own
-covers them, such as a dialog. They keep clear of the strip the "Thread context"
+`Sources/Shell/PageConversation.swift` is the app's half. The app's messages are in
+front, and go behind the page while something of its own covers them, such as a
+dialog. The holder of a button the app has taken doesn't count: `toolbar.js` sees to
+it that it gets no touches. They keep clear of the strip the "Thread context"
 card takes. A thread the app can't load, and one beside another in the
 page, stay the page's.
 
