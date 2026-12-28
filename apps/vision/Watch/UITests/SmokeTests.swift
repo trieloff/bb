@@ -230,6 +230,33 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(try until { try heard().contains("Good night") })
     }
 
+    func testSendsAgainWhatDidNotGoOut() throws {
+        try begin(having: "calm", undoTime: 1)
+        reach(button("coordinators"), "There's no way to the coordinators")
+        button("coordinators").tap()
+        let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch
+        reach(mate, "Harbor isn't in the list")
+        mate.tap()
+        expect(button("write"), "Nothing can be written to one")
+        // The page may still be coming in.
+        RunLoop.current.run(until: .now.addingTimeInterval(0.6))
+        _ = try ask("fail", Data(#"{"path":"/send$","status":500}"#.utf8))
+        button("write").tap()
+        let field = app.textViews.matching(NSPredicate(format: "placeholderValue == 'To Harbor'"))
+            .firstMatch
+        expect(field, "The system doesn't ask for words")
+        field.typeText("Good night")
+        app.buttons["Done"].firstMatch.tap()
+        let again = app.buttons["Try again"].firstMatch
+        expect(again, "It can't be sent again")
+        picture("not-sent")
+        XCTAssertFalse(try heard().contains("Good night"))
+        _ = try ask("recover", Data())
+        again.tap()
+        expect(button("undo-answer"), "It doesn't go out")
+        XCTAssertTrue(try until { try heard().contains("Good night") })
+    }
+
     /// Several questions take words of one's own, which the server writes down.
     private func openQuestions() {
         reach(card("When does release"), "The questions aren't there")

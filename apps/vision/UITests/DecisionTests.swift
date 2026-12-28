@@ -54,6 +54,19 @@ extension SmokeTests {
         XCTAssertTrue(panel.goes(), "It takes the room of the conversation while one writes")
     }
 
+    /// It has to be brought back first.
+    func testFoldsWhatWaitsInAnArchivedThread() throws {
+        try XCTSkipUnless(hasPanel, "It has a card in the Inbox")
+        try begin(in: .toggle)
+        let panel = app.descendants(matching: .any)["panel"].firstMatch
+        expect(strip, "The thread doesn't say what it waits for")
+        openStrip()
+        expect(panel, "It doesn't unfold", within: 5)
+        _ = try ask("archive/\(DemoThread.toggle.id)", Data())
+        XCTAssertTrue(panel.goes(within: 10), "It stays in front")
+        expect(app.staticTexts["Thread is archived"].firstMatch, "Nothing says that it's archived", within: 5)
+    }
+
     /// The Inbox leaves this card out, so it opens above the thread.
     func testDecidesOnTheThreadsCard() throws {
         try begin(in: .toggle, leavingItsCardOut: true)
@@ -66,6 +79,10 @@ extension SmokeTests {
         answer.typeText("Orange")
         button("Send").tap()
         expect(app.staticTexts["Orange"].firstMatch, "The answer didn't count", within: 5)
+        let picture = app.buttons["question-picture"].firstMatch
+        reach(picture, in: app.collectionViews["decision-card"].firstMatch)
+        XCTAssertTrue(until { picture.isEnabled }, "It doesn't show what a question is about")
+        try keepPicture("question-card")
     }
 
     /// Its coordinator counts the question all the same, and the tray shows it.

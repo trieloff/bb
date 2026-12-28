@@ -5,8 +5,10 @@ import {
   ARCHIVED,
   loseEnvironment,
   lostEnvironment,
+  MOVED,
   restoreArchive,
   setArchived,
+  setPlace,
   withArchived,
 } from "./stand-in-archive.mjs";
 import {
@@ -20,6 +22,7 @@ import {
   readInCrowd,
   saidInCrowd,
   stepInCrowd,
+  threadInCrowd,
   withCrowd,
 } from "./stand-in-crowd.mjs";
 import {
@@ -30,11 +33,13 @@ import {
   outputOf,
   restoreDecisions,
 } from "./stand-in-decisions.mjs";
+import { addFailure, fails, setFailures } from "./stand-in-failures.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
 import { holdLine, isLine, restoreLine } from "./stand-in-line.mjs";
 import {
   answerOf,
+  contextPath,
   hasPlugin,
   hasVoice,
   setWaiting,
@@ -80,7 +85,7 @@ import {
   projectPictureAnswers,
 } from "./stand-in-project-pictures.mjs";
 import { rexSession, withRex } from "./stand-in-rex.mjs";
-import { detailOf, previews } from "./stand-in-rows.mjs";
+import { detailOf, previews, quietTimeline } from "./stand-in-rows.mjs";
 import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
 import {
   besideThread,
@@ -97,6 +102,7 @@ import {
   foundThreads,
   gitStatus,
   leaveUnread,
+  listedThread,
   makeLatest,
   noteSent,
   notificationAnswers,
@@ -368,11 +374,13 @@ function controlOf(request, response) {
         pinned = [],
         waiting,
         talks,
+        failing,
         ...order
       } = JSON.parse(await read(request));
       restoreAll();
       restoreLine(talks);
       patience = 0;
+      setFailures(failing);
       setTalk(talks === true);
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
@@ -430,6 +438,26 @@ function controlOf(request, response) {
       if (change === "lose") loseEnvironment(id);
       else setArchived(id, true);
       announce(id, ARCHIVED);
+      answer(response, { ok: true });
+    };
+  }
+  const site = /^\/stand-in\/place\/(\w+)\/(gone|back)$/.exec(request.url);
+  if (site && request.method === "POST") {
+    return async () => {
+      setPlace(site[1], site[2] === "back");
+      announce(site[1], MOVED);
+      answer(response, { ok: true });
+    };
+  }
+  if (request.url === "/stand-in/fail" && request.method === "POST") {
+    return async () => {
+      addFailure(JSON.parse(await read(request)));
+      answer(response, { ok: true });
+    };
+  }
+  if (request.url === "/stand-in/recover" && request.method === "POST") {
+    return async () => {
+      setFailures();
       answer(response, { ok: true });
     };
   }
@@ -492,7 +520,25 @@ function controlOf(request, response) {
   return null;
 }
 
+function answerListed(id, rest, params) {
+  const thread = (isCrowded && threadInCrowd(id)) || listedThread(id);
+  if (!thread) return null;
+  if (rest === "") {
+    const status = thread.runtime.displayStatus;
+    return { ...thread, status, canEditMessages: false };
+  }
+  if (rest === "interactions" || rest === "queued-messages") return [];
+  if (rest !== "timeline" || params.has("segmentLimit")) return null;
+  const said = isCrowded ? saidInCrowd(id) : outputOf(id).output;
+  const timeline = quietTimeline(thread, said);
+  const { rows = [], ...step } = (isCrowded && stepInCrowd(id, 0)) || {};
+  return { ...timeline, ...step, rows: [...timeline.rows, ...rows] };
+}
+
 async function respond(request, response) {
+  const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
+  const isControl = request.url.startsWith("/stand-in/");
+  if (!isControl && fails(request, response, isApp)) return;
   const host = (request.headers.host ?? "").split(":")[0];
   if (await answerConnect(host, request, response)) return;
   const control = controlOf(request, response);
@@ -500,7 +546,6 @@ async function respond(request, response) {
     await control();
     return;
   }
-  const isApp = request.headers["user-agent"]?.includes("CFNetwork") ?? false;
   if (isApp && patience > 0) await setTimeout(patience);
   const [path] = request.url.split("?");
   const { searchParams } = new URL(request.url, "http://localhost");
@@ -595,6 +640,17 @@ async function respond(request, response) {
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
+    const index = searchParams.get("contextIndex");
+    if (index !== null) {
+      const [threadId, itemId] = ["threadId", "itemId"].map((name) =>
+        searchParams.get(name),
+      );
+      const picture = pictureAt(contextPath(threadId, itemId, Number(index)));
+      if (!picture) answer(response, { code: "not_found" }, 404);
+      else
+        response.writeHead(200, { "content-type": "image/png" }).end(picture);
+      return;
+    }
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/cover-picture") {
@@ -706,6 +762,14 @@ async function respond(request, response) {
     const picture = pictureAt(decodeURIComponent(file[1]));
     if (!picture) answer(response, { code: "not_found" }, 404);
     else response.writeHead(200, { "content-type": "image/png" }).end(picture);
+    return;
+  }
+  const isOwn =
+    isApp && request.method === "GET" && !thread?.[1].startsWith("thr_demo");
+  const listed =
+    isOwn && thread && answerListed(thread[1], thread[2], searchParams);
+  if (listed) {
+    answer(response, listed);
     return;
   }
   const detail =

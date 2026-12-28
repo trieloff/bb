@@ -30,6 +30,29 @@ struct TalkScriptTests {
         page.messages.compactMap { if case .talk(let report) = $0 { report } else { nil } }
     }
 
+    @Test func beginsOnceThePageCanAndOpensAllOfIt() async throws {
+        let talk = PageTalk()
+        var asked = 0
+        var told: [String] = []
+        talk.ask = { _ in
+            asked += 1
+            return asked > 2
+        }
+        talk.page = { function, _ in told.append(function) }
+        #expect(await talk.begin())
+        #expect(asked == 3 && told == ["start"])
+        let page = try await page().0
+        try await page.wait { !reports(page).isEmpty }
+        reports(page).forEach(talk.receive)
+        #expect(talk.isFull)
+        // During one, it only opens it.
+        talk.isFull = false
+        #expect(await talk.begin())
+        #expect(talk.isFull && told == ["start"])
+        #expect(try await page.run("result = window.__bbVisionTalk.isReady()") == "true")
+        #expect(try await page.run("detach(); result = window.__bbVisionTalk.isReady()") == "false")
+    }
+
     @Test func reportsTheCallAndThenOnlyTheLinesThatChanged() async throws {
         let (page, talk) = try await page()
         try await page.wait { !reports(page).isEmpty }

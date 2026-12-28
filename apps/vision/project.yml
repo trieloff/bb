@@ -41,11 +41,18 @@ targets:
     supportedDestinations: [iOS, macCatalyst, visionOS]
     sources:
       - path: Sources
-        excludes: [Vision, Handheld]
+        excludes: [Vision, Handheld, Car]
       - path: Sources/Vision
         destinationFilters: [visionOS]
       - path: Sources/Handheld
         destinationFilters: [iOS, macCatalyst]
+      # CarPlay, with the watch's own way to talk: a page has no microphone while the
+      # iPhone is locked.
+      - path: Sources/Car
+        destinationFilters: [iOS]
+      - path: Watch/Talk
+        excludes: [Trial.swift]
+        destinationFilters: [iOS]
       # Only for the tests, which can't look into the widgets.
       - path: Widgets
         includes: [FlockActivityViews.swift]
@@ -70,6 +77,10 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2,6,7"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
+        # Apple has to allow an app in CarPlay, and its profile has to say so. Without
+        # that, the app for a device could not be signed. The Simulator takes any.
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]": Config/$(BB_VISION_IPHONE_ENTITLEMENTS).entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]": Config/Car.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Config/Mac.entitlements
         "PRODUCT_NAME[sdk=macosx*]": DoubbleVision
         "PRODUCT_MODULE_NAME": BBVision

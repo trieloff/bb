@@ -23,8 +23,7 @@ struct MessageBox: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
     let place: Place
-    /// What waited for an answer here, to know which one to take back.
-    @State private var known: Set<Attention.Entry.ID> = []
+    @State private var known = BoxNews.Known()
     /// What the person wants to read of what the page says.
     @State private var lifted: PageNotices.Notice.ID?
 
@@ -42,8 +41,8 @@ struct MessageBox: View {
     var body: some View {
         let news = isOnShow
             ? BoxNews(
-                shell, at: place, isCrowded: isCrowded, hasWords: composer.hasText, known: known,
-                lifted: lifted) : nil
+                shell, at: place, isCrowded: isCrowded, hasWords: composer.hasText,
+                known: known.entries(at: place), lifted: lifted) : nil
         let content = content
         VStack(spacing: 8) {
             if news?.isEmpty == false || content.isThere {
@@ -88,7 +87,9 @@ struct MessageBox: View {
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
         .fixedSize(horizontal: false, vertical: true)
-        .onChange(of: news?.entries ?? [], initial: true) { _, ids in known.formUnion(ids) }
+        .onChange(of: Waiting(place: place, entries: news?.entries ?? []), initial: true) { _, waiting in
+            known.note(waiting.entries, at: waiting.place)
+        }
         .task(id: Subject(place: place, about: conversation?.about)) { await composer.readOptions() }
         .task(id: sharing) { if shell.phase == .ready { await composer.meetPage() } }
         .onChange(of: isOnShow && shell.box.state?.layers.isEmpty == false) { _, isCovered in
@@ -97,6 +98,11 @@ struct MessageBox: View {
     }
 
     private var conversation: Conversation? { composer.conversation() }
+
+    private struct Waiting: Equatable {
+        let place: Place
+        let entries: [Attention.Entry.ID]
+    }
 
     /// Threads of one project may have all that's known about them in common.
     private struct Subject: Equatable {
@@ -139,7 +145,9 @@ struct MessageBox: View {
     }
 
     private var content: Content {
-        if conversation?.about?.isArchived == true { return .nothing }
+        if conversation?.about?.isClosed == true || conversation?.phase == .gone {
+            return .nothing
+        }
         guard isOnShow else { return .writing }
         if shell.askEntry != nil || shell.hasAnsweredAsk || shell.isPageAsking { return .nothing }
         if let ask = shell.ask, let conversation { return .ask(ask, conversation) }

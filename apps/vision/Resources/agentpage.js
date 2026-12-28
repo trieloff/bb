@@ -54,14 +54,15 @@ function installAgentpage() {
   };
 
   window.__bbVisionAgentPage = {
-    show: function (html, look, scale) {
+    show: function (html, look, scale, address) {
       theme = look;
       var page = document.createElement("iframe");
       page.setAttribute("sandbox", "allow-scripts allow-forms");
       page.addEventListener("load", dress);
       if (!look) page.style.background = "white";
       size(page, scale);
-      page.srcdoc = html;
+      if (address) page.src = address;
+      else page.srcdoc = html;
       document.body.replaceChildren(page);
     },
     dress: function (look) {

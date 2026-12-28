@@ -202,9 +202,13 @@ private struct SideFilePage: View {
     init(html: String, file: SideFile, room: SideRoom) {
         self.html = html
         _files = State(
-            initialValue: PageFiles(folder: file.folder ?? "") { path in
+            initialValue: PageFiles(folder: file.folder ?? "", page: file.name) { path in
                 guard let request = file.other(path).request else { throw URLError(.badURL) }
                 return try await room.send(request)
+            } readPart: { path, range in
+                guard var request = file.other(path).request else { throw URLError(.badURL) }
+                request.range = range
+                return try await room.sendPart?(request)
             })
     }
 

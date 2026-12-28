@@ -78,6 +78,8 @@ struct DecisionInbox: Equatable, Sendable {
             var recommended: String?
             /// One per option: addresses, or files on the thread's machine.
             var images: [String]?
+            /// What a question is about.
+            var contextImages: [Attention.Entry.ContextImage]?
             let state: State
             var answer: String?
             /// The person put it off until then, in milliseconds since 1970.

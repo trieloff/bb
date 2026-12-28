@@ -114,9 +114,13 @@ struct AnchoredButton<Label: View>: View {
     }
 }
 
-/// Opens bb's menu for the thread, with the app's own items around it.
+/// Opens bb's menu for the thread, with the app's own items around it. Until the page is
+/// there it has what the lists offer for the thread.
 struct ThreadMenuButton<Label: View>: View {
+    @Environment(\.openURL) private var openURL
     let shell: WebShell
+    let thread: ThreadReference
+    let hand: ThreadHand
     /// What comes first in it.
     var first: [UIAction] = []
     /// Where the button is, if that's known without looking.
@@ -131,13 +135,22 @@ struct ThreadMenuButton<Label: View>: View {
                 AnchoredButton(action: open) { label }
             }
         }
-        .disabledInBar(shell.phase != .ready)
-        .accessibilityIdentifier("thread-actions")
+        .disabledInBar(!hasPage && family == nil)
+        .accessibilityIdentifier(hasPage ? "thread-actions" : "thread-actions-own")
     }
 
+    private var hasPage: Bool { shell.phase == .ready }
+    private var family: ThreadFamily? { hand.board.family(of: thread.threadID) }
+
     private func open(at frame: CGRect) {
-        guard shell.phase == .ready else { return }
-        shell.openThreadMenu(at: frame, after: first, adding: additions(frame))
+        let exits = ThreadExits(link: shell.link, openURL: { openURL($0) }, openInWindow: nil)
+        var parts = family.map { hand.menu(for: $0, exits, select: nil) { nil } } ?? []
+        #if !os(visionOS)
+            parts.append(
+                .section([.deed(Deed(title: "Reload", symbol: "arrow.clockwise") { reload() })]))
+        #endif
+        shell.openThreadMenu(
+            at: frame, after: first, adding: additions(frame), otherwise: parts)
     }
 
     private func reload() { shell.reloadAll() }

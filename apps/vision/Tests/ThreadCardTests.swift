@@ -5,16 +5,25 @@ import Testing
 
 @MainActor
 struct ThreadCardTests {
+    private let shell = WebShell(
+        profile: ServerProfile(
+            id: "p", label: "P", serverURL: URL(string: "http://card.example.test")!,
+            mode: .direct),
+        path: "/threads/a",
+        model: AppModel(
+            defaults: UserDefaults(suiteName: "ThreadCardTests")!,
+            credentials: CredentialStore(service: "ThreadCardTests")),
+        style: PageStyle(usesGlass: false))
+
+    /// A tap on a mention did nothing until the list was there.
+    @Test func opensAThreadTheListDoesNotHaveYet() {
+        #expect(!shell.model.board.hasLoaded)
+        shell.open(threadID: "b", message: 4)
+        #expect(shell.path == "/threads/b")
+    }
+
     /// The tray opens a thread with its card, before the page has got there.
     @Test func asksForTheCardOfOneThreadOnly() {
-        let model = AppModel(
-            defaults: UserDefaults(suiteName: "ThreadCardTests")!,
-            credentials: CredentialStore(service: "ThreadCardTests"))
-        let shell = WebShell(
-            profile: ServerProfile(
-                id: "p", label: "P", serverURL: URL(string: "http://card.example.test")!,
-                mode: .direct),
-            path: "/threads/a", model: model, style: PageStyle(usesGlass: false))
         shell.open(.init(path: "/threads/b", showsCard: true))
         #expect(shell.path == "/threads/b" && shell.isShowingCard)
 

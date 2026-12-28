@@ -816,6 +816,77 @@ describe("messages nobody typed", () => {
   ])("aren't these: %s", (message) => expect(read(message)).toBe("user"));
 });
 
+describe("a message a plugin sent", () => {
+  const asked = (seq: number, plugin?: string) => ({
+    seq,
+    data: plugin === undefined ? {} : { originPluginId: plugin },
+  });
+  const event =
+    "GitHub issue_comment on https://github.com/example/shop/pull/7";
+  const rows = [
+    question(3, "Go"),
+    question(5, event),
+    question(7, "The nightly report is ready."),
+    question(9, "Say it aloud"),
+  ];
+
+  it("is told by who sent it, and not by its words", () => {
+    const timeline = started(rows);
+    expect(render(timeline).rows.map(({ kind }) => kind)).toEqual(
+      rows.map(() => "user"),
+    );
+    expect(JSON.parse(timeline.originsQuery() ?? "null")).toMatchObject({
+      afterSeq: "2",
+      beforeSeq: "10",
+      types: "client/turn/requested",
+    });
+    timeline.addOrigins(
+      JSON.stringify([
+        asked(3),
+        asked(5, "decisions"),
+        asked(7, "night-report"),
+        asked(9, "audio"),
+      ]),
+    );
+    expect(timeline.originsQuery()).toBeNull();
+    const update = render(timeline);
+    const [mail] = update.rows;
+    expect(update.order).toEqual(["row-3", "mail:row-5", "row-9"]);
+    expect(mail).toMatchObject({
+      messages: [
+        {
+          sort: "pull",
+          title: { plain: "Comment on #7" },
+          text: "[example/shop#7](https://github.com/example/shop/pull/7)",
+          beside: "",
+        },
+        {
+          sort: "automation",
+          title: { plain: "Night report" },
+          text: "The nightly report is ready.",
+        },
+      ],
+    });
+  });
+
+  it("is only asked for once, and page by page", () => {
+    const timeline = started(rows);
+    timeline.addOrigins(
+      JSON.stringify(Array.from({ length: 100 }, () => asked(5))),
+    );
+    expect(JSON.parse(timeline.originsQuery() ?? "null")).toMatchObject({
+      afterSeq: "6",
+    });
+    timeline.addOrigins("[]");
+    expect(timeline.originsQuery()).toBeNull();
+    timeline.receive(snapshot(11, [...rows, question(11, "More")]));
+    expect(JSON.parse(timeline.originsQuery() ?? "null")).toMatchObject({
+      afterSeq: "10",
+      beforeSeq: "12",
+    });
+  });
+});
+
 describe("a link to a message", () => {
   const found = (timeline: Timeline, seq: number) =>
     JSON.parse(timeline.reveal(seq));

@@ -62,6 +62,14 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
     /// The thread it's listed under.
     var familyID: String? { isFork ? nil : parentID }
 
+    /// The person was there.
+    mutating func read(at date: Date) {
+        readAt = date
+        guard attentionAt <= date else { return }
+        isUnread = false
+        if state == .unread || state == .failed { state = .idle }
+    }
+
     /// Worth showing among the live agents. A thread another one started
     /// reports to that one, so it counts only when it needs the person.
     var isLive: Bool { state != .idle && (familyID == nil || state == .needsYou) }
@@ -85,6 +93,14 @@ struct ProjectSummary: Identifiable, Hashable, Sendable {
 }
 
 extension [ProjectSummary] {
+    mutating func read(_ id: String, at date: Date) {
+        for project in indices {
+            for index in self[project].threads.indices where self[project].threads[index].id == id {
+                self[project].threads[index].read(at: date)
+            }
+        }
+    }
+
     /// Those with something in them, the one used last first.
     var recent: [ProjectSummary] {
         filter { !$0.isPersonal }

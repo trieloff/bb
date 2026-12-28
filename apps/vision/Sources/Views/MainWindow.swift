@@ -20,6 +20,7 @@ struct MainWindow: View {
             }
         }
         .modifier(TalkStage(shell: shell))
+        .modifier(GrantsTalks(shell: shell))
         .environment(places)
         .focusedSceneValue(places)
         #if os(iOS)

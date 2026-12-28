@@ -47,6 +47,11 @@ struct AppTabs: View {
         .task { await model.board.watchInbox() }
         // The page loads before anyone gets to it.
         .task(id: ObjectIdentifier(shell)) { await shell.startOnce() }
+        .onChange(of: shell.isSignedIn) { _, isSignedIn in
+            guard isSignedIn else { return }
+            Task { await shell.signedIn() }
+            Task { await model.board.refresh() }
+        }
     }
 
     /// Whether a list and its thread come one after the other.
@@ -124,7 +129,8 @@ private struct ListsKeepUp: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onChange(of: standing) { _, standing in
-            if standing != nil { Task { await model.board.refresh() } }
+            guard let standing else { return }
+            Task { await model.board.learn(standing.threadID, readAt: standing.readAt) }
         }
     }
 

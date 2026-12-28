@@ -1,3 +1,5 @@
+import { contextImage } from "./stand-in-pictures.mjs";
+
 const MINUTE = 60_000;
 const project = { projectId: "proj_demo00000001", projectName: "demo-app" };
 
@@ -80,6 +82,7 @@ const waiting = () => ({
           id: "q2",
           kind: "question",
           text: "Should the toggle follow the system until someone changes it?",
+          contextImages: [contextImage("home-dark")],
           options: ["Follow the system", "Start light"],
           recommended: "Follow the system",
           state: "open",
@@ -192,6 +195,7 @@ export const leaveCardOut = (threadId) => {
   leftOut.push(...inbox.cards.filter((entry) => entry.threadId === threadId));
   return drop(threadId, ["cards"]);
 };
+export const itemsOf = (threadId) => cardOf(threadId)?.items ?? [];
 const cardOf = (threadId) =>
   [...inbox.cards, ...leftOut].find((entry) => entry.threadId === threadId);
 export const notesOf = (threadId) => {

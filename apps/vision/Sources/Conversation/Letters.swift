@@ -44,7 +44,7 @@ struct LetterRow: View {
             VStack(alignment: .leading, spacing: 0) {
                 LetterHead(letter: letter, leads: true)
                 VStack(alignment: .leading, spacing: 8) {
-                    if !letter.text.source.isEmpty {
+                    if !letter.words(in: conversation).source.isEmpty {
                         Folded(most: 170) { MessageTextView(text: letter.words(in: conversation), isSmall: true) }
                             .environment(\.messageMenu, .letter(letter))
                     }

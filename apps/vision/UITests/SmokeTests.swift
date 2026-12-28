@@ -57,8 +57,8 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Whether it stops to. A list beside the thread asks for news every few seconds.
-    func stopsSaying(_ words: String, _ title: String) -> Bool {
-        until(within: 15) {
+    func stopsSaying(_ words: String, _ title: String, within seconds: Double = 15) -> Bool {
+        until(within: seconds) {
             guard let value = (try? thread(title).snapshot())?.value as? String else { return false }
             return !value.contains(words)
         }
@@ -176,7 +176,9 @@ final class SmokeTests: XCTestCase {
     /// In the bar over a thread. It opens the thread's header.
     var threadTitle: XCUIElement { app.buttons["thread-title"].firstMatch }
     /// In that header.
-    var threadActions: XCUIElement { app.buttons["thread-actions"].firstMatch }
+    var threadActions: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'thread-actions'")).firstMatch
+    }
     var threadHeader: XCUIElement {
         app.descendants(matching: .any)["thread-header"].firstMatch
     }
@@ -206,7 +208,12 @@ final class SmokeTests: XCTestCase {
     /// It's the page's menu, which has to be there.
     func openThreadActions() {
         openHeader()
-        XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
+        // Until then it has only what the app knows of the thread.
+        expect(app.buttons["thread-actions"].firstMatch, "The page doesn't load")
+        pressThreadActions()
+    }
+
+    func pressThreadActions() {
         #if os(visionOS)
             threadActions.tap()
         #else

@@ -39,6 +39,13 @@ final class Side {
             guard let session else { throw CancellationError() }
             return try await ThreadBoard.send(request, session)
         }
+        room.sendPart = { request in
+            guard let session else { throw CancellationError() }
+            let (data, response) = try await ThreadBoard.answer(to: request, session)
+            guard response?.statusCode == 206, let place = response?.value(forHTTPHeaderField: "content-range")
+            else { return nil }
+            return PageFiles.Part(data: data, place: place)
+        }
         room.pages = pages
         rooms[thread.threadID] = room
         return room
@@ -118,8 +125,12 @@ final class SideRoom {
     /// The names of the plugins the server has, by id.
     private(set) var plugins: [String: String] = [:]
     var failure: String?
+    /// Whether the person is to say which web page to open.
+    var asksForAddress = false
 
     @ObservationIgnored let send: (ThreadBoard.Request) async throws -> Data
+    /// The same for a part of a file; nil if the server gives none.
+    @ObservationIgnored var sendPart: ((ThreadBoard.Request) async throws -> PageFiles.Part?)?
     @ObservationIgnored fileprivate(set) var pages: SidePages?
 
     init(thread: ThreadReference, send: @escaping (ThreadBoard.Request) async throws -> Data) {

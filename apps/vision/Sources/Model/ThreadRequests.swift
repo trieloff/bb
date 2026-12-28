@@ -39,6 +39,8 @@ extension ThreadBoard {
         var query: [URLQueryItem] = []
         var body: Data?
         var bodyType = "application/json"
+        /// Which part of a file it's for, as HTTP has it.
+        var range: String?
     }
 
     private struct Message: Encodable {
@@ -153,6 +155,13 @@ extension ThreadBoard {
     }
 
     static func send(_ call: Request, _ session: ServerSession) async throws -> Data {
+        try await answer(to: call, session).data
+    }
+
+    /// The same with what the server says of it.
+    static func answer(
+        to call: Request, _ session: ServerSession
+    ) async throws -> (data: Data, response: HTTPURLResponse?) {
         await session.prepare()
         let url = session.profile.serverURL.appending(path: "api/v1/\(call.path)")
         var request = URLRequest(url: call.query.isEmpty ? url : url.appending(queryItems: call.query))
@@ -163,6 +172,7 @@ extension ThreadBoard {
         if call.method != "GET" {
             request.setValue(call.bodyType, forHTTPHeaderField: "content-type")
         }
+        if let range = call.range { request.setValue(range, forHTTPHeaderField: "range") }
         if let cookies = await session.cookieHeader() {
             request.setValue(cookies, forHTTPHeaderField: "cookie")
         }
@@ -178,6 +188,6 @@ extension ThreadBoard {
         guard (200..<300).contains(status) else {
             throw RequestFailure(status: status, answer: data)
         }
-        return data
+        return (data, response as? HTTPURLResponse)
     }
 }

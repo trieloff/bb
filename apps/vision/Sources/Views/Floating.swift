@@ -116,11 +116,14 @@ extension View {
 
 #if targetEnvironment(macCatalyst)
     extension UIImage {
-        /// A sign for a button in the toolbar, faint for one that does nothing now. The picture
-        /// has the colour: a tint would give each button a ground of its own.
+        /// A sign for a button in the toolbar, faint for one that does nothing now. Only a faint
+        /// one has a colour of its own, in the picture: a tint would give each button a ground.
+        /// The system has the others grey while the window is in the background.
         static func inBar(_ sign: String, isFaint: Bool, in scheme: ColorScheme) -> UIImage {
-            let colour = UIColor(Color.signs(isOnPicture: false, in: scheme).opacity(isFaint ? 0.3 : 1))
-            return UIImage(sign: sign)?.withTintColor(colour, renderingMode: .alwaysOriginal) ?? UIImage()
+            guard let picture = UIImage(sign: sign) else { return UIImage() }
+            guard isFaint else { return picture }
+            let colour = UIColor(Color.signs(isOnPicture: false, in: scheme).opacity(0.3))
+            return picture.withTintColor(colour, renderingMode: .alwaysOriginal)
         }
     }
 #endif

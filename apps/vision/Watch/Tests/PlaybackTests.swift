@@ -119,7 +119,7 @@ struct VoiceTapeTests {
         let sent = try #require(AVAudioFormat(standardFormatWithSampleRate: LineFormat.rate, channels: 1))
         let played = try #require(AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 2))
         try engine.enableManualRenderingMode(.offline, format: played, maximumFrameCount: 960)
-        let voice = WatchSound.voice(tape, sent)
+        let voice = DeviceSound.voice(tape, sent)
         engine.attach(voice)
         engine.connect(voice, to: engine.mainMixerNode, format: sent)
         try engine.start()

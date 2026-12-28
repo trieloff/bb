@@ -348,7 +348,9 @@ With the [Decisions](#plugins) plugin on the server:
   small things only you can do. Answer with a tap, or in your own words, typed or
   spoken. The next card follows, and for five seconds the answer can be taken
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
-  Options with pictures stand side by side, as large as there's room. Tap one to
+  Pictures of what's asked about stand above the answers, as large as leaves the first
+  answer in view, and open as those in a thread do. The place of each is there before it
+  loads. Options with pictures stand side by side, as large as there's room. Tap one to
   see it on the whole screen, or in a window of its own on Vision Pro. There you
   can switch between them, take one, or draw on it with the system's tools: what
   you draw goes along with your answer, which needs a bb-decisions that takes
@@ -627,6 +629,50 @@ with a TestFlight build and the plugin installed:
 - Switched off in the sliders' menu, it stays away.
 - After a night with the Mac asleep it says how old it is, and catches up in the morning.
 
+## In the car
+
+"Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
+itself and fills the screen, as it does whenever the app comes to that screen. "7 for you"
+leads to what can be decided while driving, without keys, passwords and small things to do.
+Designs and colours are there as large pictures, and a tap on one is the answer; the others
+are rows, and open a card with the answers that take one tap. For five seconds there's Undo.
+What a question is about is pictured above its answers, on its card. Meanwhile the talk
+goes on in a corner, and "Talk" gives it the whole screen again. It also goes on while the
+map is in front.
+
+- `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its
+  templates: CarPlay draws them, the app only fills them in. Before iOS 27 there's no corner
+  for the talk, so going to the list ends it.
+- `CarDesk` has the talk and what waits. It asks the server itself, as the app may have no
+  window on the iPhone. `CarPlan` decides what to show and say.
+- The talk is the watch's (`Watch/Talk`), and not the page's: a page gets no microphone
+  while the iPhone is locked.
+
+Apple has to allow an app in CarPlay, and only from iOS 26.4 on for apps to talk with:
+
+1. Ask for it at [developer.apple.com/carplay](https://developer.apple.com/carplay/), as a
+   voice-based conversational app.
+2. Once it's granted, turn on the capability for the App ID, and make its App Store profile
+   anew.
+3. Add `BB_VISION_IPHONE_ENTITLEMENTS = Car` to `Config/Local.xcconfig`.
+
+Until then the app is signed without it and isn't in CarPlay. A build for the Simulator
+always has it. It's silent there, as on the watch.
+
+## Siri and Shortcuts
+
+`Sources/Siri/SiriIntents.swift` has what Siri can do, on every device but the watch:
+
+| Say                                            | What happens                                        |
+| ---------------------------------------------- | --------------------------------------------------- |
+| "Start DoubbleVision", "Talk to DoubbleVision" | The app opens with a talk                           |
+| "What's waiting in DoubbleVision"              | Siri says how many things wait, and the first three |
+| "Answer the next question in DoubbleVision"    | Siri reads it and takes one of its answers          |
+| "Open the Inbox in DoubbleVision"              | The app opens there                                 |
+
+`INAlternativeAppNames` in `Config/Info.plist` tells Siri that the name is said "double
+vision". Each phrase has to have the app's name in it.
+
 ## Links
 
 | Link                             | Opens                                                           |
@@ -661,6 +707,8 @@ const remove = toolbar?.set("voice", {
 - `symbol` names one of Apple's SF Symbols, `icon` one of bb's icons for when
   there's no such symbol.
 - `isOn`, `isDisabled` and `isDestructive` change how it looks.
+- The app keeps a button's place for the next start, so offer it within ten seconds of the
+  page's. What's pressed before that runs once it's there.
 - Tapping the button calls `onSelect(null)`. Holding it opens `menu`, and
   `onSelect` gets the `id` of what is chosen there.
 - `setLevel(id, 0…1)` fills symbols that can show a level, such as `waveform`, as
@@ -804,6 +852,11 @@ to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
 (`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
 
+For a test of what happens without an answer, `fail` in `UITests/Rehearsing.swift` has it
+refuse what the app asks for at an address, or break off the connection
+(`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
+for what bb's page asks for.
+
 Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
 notes it. The stand-in server writes that into its own.
 
@@ -816,6 +869,9 @@ is kept with the results and the app is launched again. Nothing is animated or g
 on after a drag, unless you pass `--animated`.
 Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
+
+`typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
+up. `typeText("\n")` does arrive, as the on-screen Return.
 
 To run them from Xcode, start the servers yourself and name them in the scheme's
 environment:
@@ -1001,6 +1057,9 @@ the width that leaves and enlarges it as a whole, as most pages have sizes in pi
 part of it runs inside of the page, unseen by its scripts, and tells once that someone put
 something in. The page then stays, however far away it is.
 
+SVG pictures are drawn by WebKit (`DrawnPicture`), as the system reads none, and are PNGs from
+then on. Badges are left out.
+
 A connection to the provider that's lost and found again leaves nothing in the thread. While it
 is lost, the running step says so.
 
@@ -1008,7 +1067,9 @@ bb's timeline doesn't say when a script or a plugin sent a message in the person
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
 "Callback: …", "[watch] …", "Daily check (automated reminder …)", "Shop janitor: …", and the
 two of the Decisions plugin. bb notes which plugin sent one (`originPluginId`), but only in the
-thread's events, and nothing at all for a script that runs `bb thread tell`.
+thread's events, so the app asks for those of the messages it shows (`src/origins.ts`). Some
+plugins pass on what the person said or tapped, such as Audio and Decisions, and theirs stay
+the person's own. Of a script that runs `bb thread tell` bb notes nothing.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
@@ -1020,6 +1081,11 @@ Vision Pro they are in front, and go behind the page while something of its own
 covers them, such as a dialog. They keep clear of the strip the "Thread context"
 card takes. A thread the app can't load, and one beside another in the
 page, stay the page's.
+
+A thread that couldn't be read is read again, after two seconds and then ever less often,
+for as long as somebody looks at it. The box says so after a few times. Only what the app
+can't make sense of goes to the page (`Conversation.Outlook`), and of a thread the server
+doesn't have the app says so itself.
 
 `Sources/Conversation/Pending.swift` has what a thread waits with: what its
 agents ask and the messages queued. The package puts both into words too, in
@@ -1252,7 +1318,8 @@ page when they don't recognise it. When the web app changes, look here first.
 - An HTML file runs in the frame that pages in messages have, without cookies or a way
   to the app. `Sources/Conversation/PageFiles.swift` hands it the files beside it at
   `bb-file://`. It can show them all, but its scripts can only read what pages are made
-  of, scripts, styles and fonts, from its own folder. `filePage` in
+  of, scripts, styles and fonts, from its own folder. The page itself is at an address there
+  too, or its scripts could `import()` nothing, and films go to it in parts. `filePage` in
   `packages/vision-timeline` leaves a page's looks alone, unless it's a part of one or
   uses the colours of bb's theme.
 - `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,

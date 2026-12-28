@@ -1,0 +1,171 @@
+import SwiftUI
+
+/// What a question is about, above its answers. One tapped opens large, with the others
+/// beside it.
+struct QuestionGallery: View {
+    @Environment(\.sideRoom) private var sideRoom
+    let board: ThreadBoard
+    let question: QuestionPictures
+    let width: Double
+    /// How high they may be.
+    let most: Double
+    var alignment = HorizontalAlignment.leading
+    @State private var show = PictureShow()
+
+    private struct Place: Identifiable {
+        let index: Int
+        var id: Int { index }
+    }
+
+    /// How much of the next one shows.
+    private static let glimpse = 36.0
+    /// Enough to be tapped, whatever its shape.
+    private static let least = 60.0
+
+    var body: some View {
+        GalleryStrip(items: question.images.indices.map(Place.init), alignment: alignment) {
+            cardWidth($0.index)
+        } card: { place in
+            QuestionPicture(
+                board: board, question: question, index: place.index,
+                size: CGSize(width: cardWidth(place.index), height: height)
+            ) { open(place.index, $0) }
+            .grows(slide(place.index).id)
+        }
+        // Others are loaded anew.
+        .id(question)
+        .environment(\.threadColumn, column)
+        .opensPictures(in: show)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("question-pictures")
+    }
+
+    private var column: ThreadColumn {
+        var column = ThreadColumn()
+        (column.width, column.lead, column.trail) = (width, sideRoom, sideRoom)
+        return column
+    }
+
+    /// The same for all, and as much as there's room for the widest.
+    private var height: Double {
+        let widest = question.images.map(\.shape).max() ?? 1
+        let room = width - (question.images.count > 1 ? Self.glimpse : 0)
+        return max(Self.least, min(most, room / widest))
+    }
+
+    private func cardWidth(_ index: Int) -> Double {
+        min(max(Self.least, height * question.images[index].shape), width)
+    }
+
+    // MARK: - Large
+
+    private func slide(_ index: Int) -> PictureShow.Slide {
+        let name = PictureShow.Slide(place: "", source: question.images[index].image).title
+        return .init(place: "\(question.threadID)/\(question.itemID)", source: String(index), label: name)
+    }
+
+    private func open(_ index: Int, _ look: UIImage?) {
+        show.open(slide(index).id, among: question.images.indices.map(slide), look: look) {
+            [board, question] source in
+            guard let index = Int(source), let file = await board.picture(index, of: question),
+                let shape = await PictureReader.shape(of: file)
+            else { return .gone }
+            return .there(file, shape: shape)
+        }
+    }
+}
+
+private struct QuestionPicture: View {
+    @Environment(\.displayScale) private var displayScale
+    let board: ThreadBoard
+    let question: QuestionPictures
+    let index: Int
+    let size: CGSize
+    let open: (UIImage?) -> Void
+    @State private var image: UIImage?
+    @State private var isMissing = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        Button { open(image) } label: {
+            PicturePlace(image: image, isMissing: isMissing)
+                .frame(width: size.width, height: size.height)
+                .clipShape(shape)
+                .overlay { shape.strokeBorder(.separator, lineWidth: 0.5) }
+                .contentShape(shape)
+                .lightsUp(in: shape)
+        }
+        .buttonStyle(.plain)
+        .disabled(image == nil)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier("question-picture")
+        .task {
+            guard image == nil else { return }
+            var found: UIImage?
+            if let file = await board.picture(index, of: question) {
+                let side = max(size.width, size.height, 500) * displayScale
+                found = await PictureReader.image(in: file, fitting: side)
+            }
+            guard !Task.isCancelled else { return }
+            (image, isMissing) = (found, found == nil)
+        }
+    }
+
+    private var label: String {
+        if isMissing { return "Picture unavailable" }
+        let count = question.images.count
+        return count > 1 ? "Picture \(index + 1) of \(count)" : "Picture"
+    }
+}
+
+/// Where a picture is or will be, whole, or a sign that it can't be had.
+struct PicturePlace: View {
+    let image: UIImage?
+    let isMissing: Bool
+
+    var body: some View {
+        Rectangle().fill(Shade.hollow)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit()
+                } else if isMissing {
+                    Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
+                        .accessibilityLabel("Picture unavailable")
+                } else {
+                    ProgressView()
+                }
+            }
+    }
+}
+
+/// The same as high as leaves the answers below it in view.
+struct FittedQuestionGallery: View {
+    /// What scrolls with it, from the top of which it's measured.
+    static let space = "question"
+
+    @Environment(AppModel.self) private var model
+    let question: QuestionPictures
+    /// Where it has to end in that.
+    let end: Double
+    var alignment = HorizontalAlignment.leading
+    @State private var place: CGRect?
+
+    private static let least = 100.0
+
+    var body: some View {
+        ZStack {
+            if let place, place.width > 0 {
+                QuestionGallery(
+                    board: model.board, question: question, width: place.width,
+                    most: max(Self.least, end - place.minY), alignment: alignment)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .onGeometryChange(for: CGRect.self) { proxy in
+            let frame = proxy.frame(in: .named(Self.space))
+            return CGRect(x: 0, y: frame.minY, width: frame.width, height: 0)
+        } action: {
+            place = $0
+        }
+    }
+}
