@@ -11,7 +11,6 @@ struct AllThreadsList: View {
 
     var body: some View {
         let days = days
-        let counted = count(of: days)
         let rowPlaces = rowPlaces
         ThreadList(tab: .search, families: days.families, onRefresh: restart, onLeave: forget) {
             top
@@ -19,7 +18,7 @@ struct AllThreadsList: View {
                 Section {
                     ThreadRows(families: day.families, places: rowPlaces, haveDiscs: true)
                 } header: {
-                    SearchHeading(title: day.title, count: day.id == days.days.first?.id ? counted : nil)
+                    SearchHeading(title: day.title, count: count(of: day, in: days))
                 }
             }
             if hasArchive, hasMore || archive.failure != nil { rest }
@@ -80,20 +79,9 @@ struct AllThreadsList: View {
         if isReady { await model.board.refresh() }
     }
 
-    /// All there are, as the server counts them, or as many as are listed.
-    private func count(of days: ThreadDays) -> String? {
-        func threads(_ families: [ThreadFamily]) -> Int {
-            families.reduce(0) { $0 + 1 + threads($1.members) }
-        }
-        let count: Int? =
-            if places.scope == .all, tokens.isEmpty {
-                archive.total
-            } else if hasArchive, hasMore {
-                nil
-            } else {
-                threads(days.families)
-            }
-        return count.map {
+    /// How much is below the heading of a day, unless older pages may add to it.
+    private func count(of day: ThreadDays.Day, in days: ThreadDays) -> String? {
+        days.count(of: day, isGrowing: hasArchive && hasMore).map {
             switch places.scope {
             case .snoozed: "\($0.formatted()) snoozed"
             default: "\($0.formatted()) thread\($0 == 1 ? "" : "s")"

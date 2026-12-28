@@ -25,8 +25,11 @@ extension SmokeTests {
         try begin()
         let today = app.staticTexts["Today"].firstMatch
         expect(today, "There's no heading for the day")
-        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2[0-9]{2} threads'"))
-        expect(count.firstMatch, "It doesn't say how many threads there are")
+        // There are more than 200 in all.
+        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{1,2} threads'"))
+        expect(count.firstMatch, "It doesn't say how many threads the day has")
+        let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{3,} threads'"))
+        XCTAssertFalse(total.firstMatch.exists, "A day has the count of all threads")
         // Settled long ago, so the first page has none of it.
         _ = listed("Sort the paint colors")
         choose(scope: "Snoozed")
