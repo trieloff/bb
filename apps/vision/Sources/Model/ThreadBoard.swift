@@ -64,6 +64,11 @@ final class ThreadBoard {
     @ObservationIgnored private var pinning: Task<Void, Never>?
     @ObservationIgnored private var pinsUnderWay = 0
     @ObservationIgnored private var pinsMade = 0
+    /// Up to when threads were read, as their conversations heard, and when they did. An
+    /// answer from before that is out of date.
+    @ObservationIgnored private var reads: [String: (upTo: Date, time: ContinuousClock.Instant)] = [:]
+    /// How often the first list of coordinators was lost.
+    @ObservationIgnored private var losses = 0
 
     /// When to ask the plugin again.
     @ObservationIgnored private var nextDecisions = ContinuousClock.now
@@ -132,6 +137,8 @@ final class ThreadBoard {
         decisionFailures = [:]
         hasLoaded = false
         knowsCoordinators = false
+        reads = [:]
+        losses = 0
         failure = nil
         actionFailure = nil
         clearUndo()
@@ -160,7 +167,7 @@ final class ThreadBoard {
             polling = Task { [weak self] in
                 while !Task.isCancelled {
                     await self?.poll()
-                    try? await Task.sleep(for: Self.interval)
+                    try? await Task.sleep(for: self?.pause ?? Self.interval)
                 }
             }
         } else if viewers == 1 {
@@ -168,6 +175,12 @@ final class ThreadBoard {
             await refresh()
         }
         while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
+    /// The time until the next reading. What's missing altogether comes sooner than news.
+    private var pause: Duration {
+        guard losses > 0 else { return Self.interval }
+        return min(Self.interval, max(.seconds(1), nextDecisions - .now))
     }
 
     private func stopUnwatched() {
@@ -213,6 +226,7 @@ final class ThreadBoard {
         do {
             let isDue = isDecisionsDue
             let arePullsDue = ContinuousClock.now >= nextPullRequests
+            let began = ContinuousClock.now
             let folds = foldsMade
             let pins = pinsMade
             async let plugin = isDue ? Self.decisions(session) : nil
@@ -241,7 +255,9 @@ final class ThreadBoard {
             }
             // What was asked before the person moved a card has it in its old place.
             let isPinLate = pinsUnderWay > 0 || pinsMade != pins
-            let placed = isPinLate ? projects.with(self.projects.pins) : projects
+            var placed = isPinLate ? projects.with(self.projects.pins) : projects
+            reads = reads.filter { $0.value.time > began }
+            for (id, read) in reads { placed.read(id, at: read.upTo) }
             // The list is drawn anew for each of these, so only for a change.
             if placed != self.projects { self.projects = placed }
             if time.timeIntervalSince(self.time) > 30 { self.time = time }
@@ -468,6 +484,7 @@ final class ThreadBoard {
         case .success(let decisions):
             if decisions != self.decisions { self.decisions = decisions }
             knowsCoordinators = true
+            losses = 0
             nextDecisions = .now + Self.decisionsInterval
         case .failure(let error):
             let isMissing = (error as? RequestFailure)?.isMissing == true
@@ -476,10 +493,12 @@ final class ThreadBoard {
                 decisions = nil
                 knowsCoordinators = true
             }
-            nextDecisions =
-                .now
-                + (isMissing || error is DecodingError
-                    ? Self.decisionsPause : Self.decisionsInterval)
+            let isFinal = isMissing || error is DecodingError
+            losses = isFinal || knowsCoordinators ? 0 : losses + 1
+            let pause = losses > 0
+                ? min(.seconds(pow(2, Double(losses))), Self.decisionsInterval)
+                : isFinal ? Self.decisionsPause : Self.decisionsInterval
+            nextDecisions = .now + pause
         }
     }
 
@@ -829,6 +848,17 @@ final class ThreadBoard {
     private func clearUndo() {
         undoExpiry?.cancel()
         undoable = nil
+    }
+
+    /// Something became of a thread the person is at, which its conversation hears of first.
+    func learn(_ id: String, readAt time: Double?) async {
+        if let date = time.map(Date.init(milliseconds:)),
+            let known = threads.first(where: { $0.id == id }), date > known.readAt ?? .distantPast
+        {
+            reads[id] = (date, .now)
+            projects.read(id, at: date)
+        }
+        await reload()
     }
 
     /// Reads the list again after a change, and with `plugin` what the plugin

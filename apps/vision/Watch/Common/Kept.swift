@@ -5,6 +5,8 @@ import Foundation
 struct Kept: Sendable {
     enum Item: String, CaseIterable, Sendable {
         case queue, coordinators, work
+        /// What the person said that didn't get to the server.
+        case unsent
     }
 
     struct Piece: Sendable {
@@ -41,6 +43,8 @@ struct Kept: Sendable {
         try? data.write(
             to: file(item), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
+
+    func remove(_ item: Item) { try? FileManager.default.removeItem(at: file(item)) }
 
     /// Of a server that's gone.
     func clear() { try? FileManager.default.removeItem(at: folder) }

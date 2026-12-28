@@ -850,6 +850,11 @@ to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
 (`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
 
+For a test of what happens without an answer, `fail` in `UITests/Rehearsing.swift` has it
+refuse what the app asks for at an address, or break off the connection
+(`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
+for what bb's page asks for.
+
 Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
 notes it. The stand-in server writes that into its own.
 
@@ -1069,6 +1074,11 @@ Vision Pro they are in front, and go behind the page while something of its own
 covers them, such as a dialog. They keep clear of the strip the "Thread context"
 card takes. A thread the app can't load, and one beside another in the
 page, stay the page's.
+
+A thread that couldn't be read is read again, after two seconds and then ever less often,
+for as long as somebody looks at it. The box says so after a few times. Only what the app
+can't make sense of goes to the page (`Conversation.Outlook`), and of a thread the server
+doesn't have the app says so itself.
 
 `Sources/Conversation/Pending.swift` has what a thread waits with: what its
 agents ask and the messages queued. The package puts both into words too, in

@@ -90,7 +90,8 @@ private actor FakeServer: WristServer {
         return AttentionReceipt(ok: true)
     }
 
-    func say(_ words: String, to threadID: String, at time: Date) -> String? {
+    func say(_ words: String, to threadID: String, at time: Date) throws -> String? {
+        if let failure { throw failure }
         log.append("say \(words) to \(threadID)")
         return "qmsg"
     }
@@ -279,6 +280,46 @@ struct WristDeskTests {
                 "answer a Rather blue", "say Why that? to thr_harbor",
                 "say Good night to thr_pier", "unsay qmsg",
             ])
+    }
+
+    /// Spoken words would have to be spoken again.
+    @Test func keepsWhatWasSaidUntilItIsOut() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(server, holdTime: 0.05)
+        await server.fail(URLError(.notConnectedToInternet))
+        await desk.say("Good night", to: "thr_pier", called: "Pier")
+        #expect(desk.sent == nil && desk.failure != nil)
+        #expect(desk.unsent?.text == "Good night" && desk.unsent?.name == "Pier")
+
+        // The app may be gone by the time there's a connection.
+        await server.fail(nil)
+        let next = await self.desk(server, holdTime: 0.05)
+        #expect(next.unsent == desk.unsent && next.failure != nil)
+        await next.sendAgain()
+        await until { next.sent == nil }
+        #expect(await server.log == ["say Good night to thr_pier"])
+        #expect(next.unsent == nil)
+        #expect(await self.desk(server).unsent == nil, "It would go out twice")
+    }
+
+    @Test func keepsAnAnswerInOnesOwnWords() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        let desk = await desk(server, holdTime: 0.05)
+        await server.fail(URLError(.timedOut))
+        await desk.say("Rather blue", about: try entry(desk, "a"))
+        #expect(desk.unsent?.text == "Rather blue" && desk.stops.map(\.id) == ["a"])
+        await desk.sendAgain()
+        #expect(desk.unsent?.text == "Rather blue", "It's lost the second time")
+        await server.fail(nil)
+        await desk.sendAgain()
+        #expect(desk.unsent == nil)
+        #expect(await server.log == ["answer a Rather blue"])
+
+        await server.fail(URLError(.timedOut))
+        await desk.say("Never mind", to: "thr_pier", called: "Pier")
+        // Another message still has its time to be taken back.
+        desk.forgetUnsent()
+        #expect(await self.desk(server).unsent == nil)
     }
 
     @Test func tapsTheWristForWhatIsNew() async {

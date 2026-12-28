@@ -60,6 +60,15 @@ final class WristDesk {
         fileprivate let number: Int
     }
 
+    /// The person's own words, and whom they're for.
+    struct Words: Codable, Equatable {
+        let text: String
+        /// What they answer, if they do.
+        var entryID: Attention.Entry.ID?
+        let threadID: String
+        let name: String
+    }
+
     enum Problem: Equatable {
         /// This watch has lost its way in, which only the iPhone can give it.
         case needsPhone
@@ -80,6 +89,8 @@ final class WristDesk {
     private(set) var sent: Sent?
     /// Why something didn't go out, or couldn't be taken back.
     var failure: String?
+    /// What didn't go out, to be sent once more. It stays on the watch until then.
+    private(set) var unsent: Words?
     var page = Page.talk
     var path: [Place] = []
     #if DEBUG
@@ -121,6 +132,7 @@ final class WristDesk {
         var entryID: Attention.Entry.ID?
         /// Where the person was, to be there again after taking it back.
         let page: Page
+        var words: Words?
         var isTakenBack = false
         /// Nil until the server has it.
         var takeBack: (@MainActor () async throws -> String?)?
@@ -143,6 +155,8 @@ final class WristDesk {
         readAt = latest == nil ? nil : kept.read(.queue)?.time
         coordinators = server == nil ? [] : kept.coordinators
         water = nil
+        unsent = server == nil ? nil : kept.unsent
+        if unsent != nil { failure = "Not sent." }
         if let server, let work = kept.read(.work)?.data { Task { await show(work, of: server) } }
         attention = nil
         show()
@@ -341,12 +355,36 @@ final class WristDesk {
     /// Answers in the person's own words. Where words aren't an answer, they go to
     /// the coordinator.
     func say(_ words: String, about entry: Attention.Entry) async {
-        guard let words = words.trimmed else { return }
-        if let answer = entry.reply(words) {
-            await give(answer, to: entry, as: "To \(entry.name)", words: words)
+        guard let text = words.trimmed else { return }
+        if let answer = entry.reply(text) {
+            await give(
+                answer, to: entry, as: "To \(entry.name)",
+                words: Words(text: text, entryID: entry.id, threadID: entry.ownerID, name: entry.name))
         } else {
-            await say(words, to: entry.ownerID, called: entry.name)
+            await say(text, to: entry.ownerID, called: entry.name)
         }
+    }
+
+    /// Tries once more what didn't go out. A question that's gone by now was for whoever
+    /// asked it.
+    func sendAgain() async {
+        guard let words = unsent else { return }
+        forgetUnsent()
+        if let entry = attention?.entries.first(where: { $0.id == words.entryID }) {
+            await say(words.text, about: entry)
+        } else {
+            await say(words.text, to: words.threadID, called: words.name)
+        }
+    }
+
+    func forgetUnsent() {
+        unsent = nil
+        kept.remove(.unsent)
+    }
+
+    private func keep(_ words: Words) {
+        unsent = words
+        if let data = try? JSONEncoder().encode(words) { kept.write(data, as: .unsent) }
     }
 
     func writeDown(_ sound: Data) async throws -> String {
@@ -355,11 +393,13 @@ final class WristDesk {
     }
 
     func say(_ words: String, to threadID: String, called name: String) async {
-        guard let words = words.trimmed, let server, sent == nil else { return }
+        guard let words = words.trimmed.map({ Words(text: $0, threadID: threadID, name: name) })
+        else { return }
+        guard let server, sent == nil else { return refuse(words) }
         let number = begin(nil, as: "To \(name)", words: words, water: water?.own[threadID])
         await run(number) { [holdTime] in
             let time = Date.now.addingTimeInterval(holdTime)
-            guard let id = try await server.say(words, to: threadID, at: time) else { return nil }
+            guard let id = try await server.say(words.text, to: threadID, at: time) else { return nil }
             return {
                 try await server.unsay(id, to: threadID)
                 return nil
@@ -368,9 +408,12 @@ final class WristDesk {
     }
 
     private func give(
-        _ answer: AttentionAnswer, to entry: Attention.Entry, as title: String, words: String?
+        _ answer: AttentionAnswer, to entry: Attention.Entry, as title: String, words: Words?
     ) async {
-        guard let server, sent == nil, answered[entry.id] == nil else { return }
+        guard let server, sent == nil, answered[entry.id] == nil else {
+            if let words { refuse(words) }
+            return
+        }
         answered[entry.id] = .underWay
         let number = begin(entry.id, as: title, words: words, water: water?.own[entry.ownerID])
         await run(number) { [weak self] in
@@ -393,17 +436,17 @@ final class WristDesk {
     }
 
     private func begin(
-        _ entryID: Attention.Entry.ID?, as title: String, words: String?, water: WaterLayers?
+        _ entryID: Attention.Entry.ID?, as title: String, words: Words?, water: WaterLayers?
     ) -> Int {
         count += 1
         failure = nil
-        hold = Hold(number: count, entryID: entryID, page: page)
+        hold = Hold(number: count, entryID: entryID, page: page, words: words)
         // Moves on to the next card, which stands behind it.
         if entryID != nil { show() }
         let next: Attention.Stop? =
             if case .stop(let id) = page { stops.first { $0.id == id } } else { nil }
         sent = Sent(
-            title: title, words: words, next: entryID == nil ? nil : next?.name, water: water,
+            title: title, words: words?.text, next: entryID == nil ? nil : next?.name, water: water,
             number: count)
         return count
     }
@@ -426,6 +469,7 @@ final class WristDesk {
         } catch {
             guard let hold, hold.number == number else { return }
             // One taken back that didn't get through is what the person wanted.
+            if !hold.isTakenBack, let words = hold.words { keep(words) }
             restore(hold, because: hold.isTakenBack ? nil : error.localizedDescription)
         }
     }
@@ -469,8 +513,20 @@ final class WristDesk {
         reason.map(fail)
     }
 
+    /// Nothing can go out right now.
+    private func refuse(_ words: Words) {
+        keep(words)
+        fail("Not sent.")
+    }
+
     private func fail(_ reason: String) {
         failure = reason
         feel(.failed)
+    }
+}
+
+extension Kept {
+    fileprivate var unsent: WristDesk.Words? {
+        read(.unsent).flatMap { try? JSONDecoder().decode(WristDesk.Words.self, from: $0.data) }
     }
 }

@@ -10,6 +10,8 @@ private final class ConnectStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var isRevoked = false
     /// How many answers of the plugin get lost on the way.
     nonisolated(unsafe) static var losses = 0
+    /// Whether bb connect can't be reached.
+    nonisolated(unsafe) static var isAway = false
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -20,6 +22,10 @@ private final class ConnectStub: URLProtocol, @unchecked Sendable {
         if Self.losses > 0, url.path().contains("/rpc/") {
             Self.losses -= 1
             client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost))
+            return
+        }
+        if Self.isAway, url.path() == "/api/connect/desktop-session" {
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
             return
         }
         let isPaired =
@@ -56,7 +62,37 @@ private final class ConnectStub: URLProtocol, @unchecked Sendable {
 }
 
 @MainActor
+@Suite(.serialized)
 struct SessionTests {
+    /// It said so until somebody asked for something, and a page that was to load never did.
+    @Test func signsInOnceTheNetworkIsBack() async throws {
+        ConnectStub.isRevoked = false
+        ConnectStub.isAway = true
+        defer { ConnectStub.isAway = false }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [ConnectStub.self]
+        let suite = "SessionTests-\(UUID().uuidString)"
+        let credentials = CredentialStore(service: suite)
+        let profile = ServerProfile(
+            id: "away", label: "Away", serverURL: URL(string: "https://stub.example.test")!, mode: .connect)
+        try credentials.write("device-secret", for: profile.id)
+        defer { credentials.remove(profile.id) }
+        let session = ServerSession(
+            profile: profile, credentials: credentials,
+            client: ConnectClient(session: URLSession(configuration: configuration)))
+        defer { session.stop() }
+        session.patience = 0.1
+
+        await session.prepare()
+        guard case .failed = session.state else {
+            Issue.record("\(session.state)")
+            return
+        }
+        ConnectStub.isAway = false
+        for _ in 0..<100 where session.state != .ready { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(session.state == .ready, "Nobody asks, and it doesn't try by itself")
+    }
+
     /// Pairs, signs pages and the native list in, and notices a revoked device.
     @Test func pairsAndSignsIn() async throws {
         ConnectStub.sessions = 0

@@ -141,6 +141,31 @@ const base = (threadId, seq, at) => ({
 
 const answer = (text) => ({ role: "assistant", text, turnRequest: null });
 
+export const quietTimeline = ({ id, latestAttentionAt }, text) => ({
+  contextBoundarySeq: null,
+  completedTurnDisplay: "flat",
+  maxSeq: 1,
+  tag: `stand-in:${id}:1`,
+  activePromptMode: null,
+  activeThinking: null,
+  activeWorkflows: [],
+  activeBackgroundCommands: [],
+  pendingSteers: [],
+  pendingTodos: null,
+  extensionStates: {},
+  providerCommands: null,
+  sessionOptions: null,
+  modelFallback: null,
+  contextWindowUsage: null,
+  timelinePage: {
+    returnedSegmentCount: 1,
+    olderCursor: null,
+    historySnapshot: "stand-in",
+    olderRowsSourceSeqEnd: null,
+  },
+  rows: text ? [{ ...base(id, 1, latestAttentionAt), ...answer(text) }] : [],
+});
+
 const letter = ([senderThreadId, text]) => ({
   role: "user",
   text,
