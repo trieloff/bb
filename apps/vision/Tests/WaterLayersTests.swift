@@ -87,7 +87,7 @@ struct WaterLayersTests {
         }
         #expect(course.radii.joined().allSatisfy { $0 >= 20 - 1e-9 && $0 <= 30 + 1e-9 })
         #expect(abs((course.radii[0].max() ?? 0) - 30) < 1e-9)
-        let band = course.band(of: 0, isAlone: false, around: CGPoint(x: 30, y: 30))
+        let band = course.band(of: 0, isAlone: false, around: CGPoint(x: 30, y: 30)).cgPath
         #expect(!band.contains(CGPoint(x: 30, y: 30)))
         #expect(!band.contains(CGPoint(x: 30, y: 5)), "The gap at the top")
     }
