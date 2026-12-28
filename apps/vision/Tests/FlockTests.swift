@@ -21,8 +21,7 @@ private struct Samples: Decodable {
     var time: Date { Date(timeIntervalSince1970: now / 1000) }
 
     static let all: Samples = {
-        let file = URL(filePath: #filePath).deletingLastPathComponent()
-            .appending(path: "../push/samples/states.json")
+        let file = AppFiles.folder.appending(path: "push/samples/states.json")
         return try! JSONDecoder().decode(Samples.self, from: Data(contentsOf: file))
     }()
 
