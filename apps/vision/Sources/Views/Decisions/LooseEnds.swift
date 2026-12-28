@@ -12,16 +12,21 @@ struct LooseEnds<Card: View>: View {
     let pile: PileStrip?
     @ViewBuilder let card: Card
 
+    /// So few of them, and nothing else, that there's room for what comes.
+    private var isNearlyEmpty: Bool {
+        part == .all && focus.stops.count == 1 && entries.count <= 3 && places.inboxFirst == nil
+    }
+
     var body: some View {
         List {
-            if let pile {
+            if let pile, !isNearlyEmpty {
                 Section { pile }
                     // It goes from one edge to the other.
                     .listSectionMargins([.top, .horizontal], 0)
                     .listSectionSpacing(6)
                     .modifier(BareRow())
             }
-            if part != .answers { Section { card }.modifier(BareRow()).modifier(dimming) }
+            if part != .answers, !isNearlyEmpty { Section { card }.modifier(BareRow()).modifier(dimming) }
             if part != .card {
                 Section {
                     ForEach(entries) { row($0) }
@@ -30,7 +35,8 @@ struct LooseEnds<Card: View>: View {
                 }
                 .modifier(dimming)
             }
-            if part == .all, places.isStacked { SnoozedLine(focus: focus).modifier(BareRow()) }
+            if isNearlyEmpty { UpNextView().padding(.top, 8).modifier(BareRow()) }
+            if part == .all, places.isStacked || isNearlyEmpty { SnoozedLine(focus: focus).modifier(BareRow()) }
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(InboxSize.gap)

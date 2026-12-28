@@ -173,6 +173,23 @@ const SESSION = "bbs=signed-in";
 const CONNECT_HOST = "localhost";
 const PAIRED_HOST = "bee.localhost";
 
+const automations_overview = () => ({
+  automations: [
+    ["Nightly look", "agent", 3, "thr_demo00000002"],
+    ["Collect the numbers", "agent", 26, undefined],
+    ["Tidy the caches", "script", 1, undefined],
+  ].map(([name, mode, hours, targetThreadId], index) => ({
+    automation: {
+      id: `auto_next${index}`,
+      name,
+      enabled: true,
+      nextRunAt: Date.now() + hours * 3600e3,
+      execution: { mode, targetThreadId },
+    },
+    project: { id: "proj_demo00000001", name: "Demo" },
+  })),
+});
+
 const pluginAnswers = {
   "bb--git": { status: gitStatus, ...gitAnswers },
   "bb--github-pr-status": pullRequestAnswers,
@@ -191,6 +208,7 @@ const pluginAnswers = {
     searchWork,
   },
   automations: {
+    automations_overview,
     automations_list: ({ targetThreadId }) =>
       targetThreadId === "thr_demo00000002"
         ? [{ id: "auto_demo1", name: "Nightly look", enabled: false }]

@@ -43,6 +43,8 @@ final class ThreadBoard {
     let others = OtherThreads()
     /// What they're about.
     let topics = ThreadTopics()
+    /// When automations are due.
+    let agenda = Agenda()
     let projectPictures = ProjectPictures()
 
     @ObservationIgnored private(set) var session: ServerSession?
@@ -123,6 +125,7 @@ final class ThreadBoard {
         covers.attach(session)
         water.attach(session)
         others.attach(session)
+        agenda.attach(session)
         projectPictures.attach(session)
         topics.attach(sending, of: session?.profile.id)
         deciding = [:]
@@ -188,6 +191,7 @@ final class ThreadBoard {
         nextInbox = .now
         nextQueue = .now
         nextPullRequests = .now
+        agenda.readSoon()
         await refresh()
     }
 
