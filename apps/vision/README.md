@@ -25,16 +25,18 @@ want on the server, and the app finds them by itself:
 | [Decisions](https://github.com/ai-ecoverse/bb-decisions) | The Inbox with its answers, coordinators, snooze and settle, search in all pull requests and issues, coordinators in the room on Apple Vision Pro | The Inbox has the threads that ask or failed, Projects has no coordinators, the volume shows projects |
 | [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with bb](#talking-with-bb)                                                                                                               | No Talk button                                                                                        |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                                                                   | Links are only in the text                                                                            |
-| A2UI, not published yet                                  | Agents answer with [surfaces](#whats-native-everywhere): cards, charts, forms                                                                     | Agents make none, and buttons in older ones send nothing                                              |
-| Rex, not published yet                                   | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                                      | No terminal                                                                                           |
+| [A2UI](https://github.com/ai-ecoverse/bb-a2ui)           | Agents answer with [surfaces](#whats-native-everywhere): cards, charts, forms                                                                     | Agents make none, and buttons in older ones send nothing                                              |
+| [Rex](https://github.com/ai-ecoverse/bb-rex)             | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                                                                      | No terminal                                                                                           |
 
 ```sh
 bb plugin install git:github.com/ai-ecoverse/bb-decisions
 bb plugin install git:github.com/ai-ecoverse/bb-audio
 bb plugin install git:github.com/ai-ecoverse/bb-unfurl
+bb plugin install git:github.com/ai-ecoverse/bb-a2ui
+bb plugin install git:github.com/ai-ecoverse/bb-rex
 ```
 
-Audio and Unfurl need bb 0.52, Decisions 0.51. Take Decisions and Audio from their
+Decisions needs bb 0.51, the others 0.52. Take Decisions and Audio from their
 main branch, as above; a released version may lack what the app asks for.
 
 These come with bb. Turn one off, and what it does is missing in the app too:
