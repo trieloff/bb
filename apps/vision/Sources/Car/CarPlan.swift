@@ -21,9 +21,10 @@ enum CarPlan {
                 }
         }
 
+        /// Apple allows nothing here that sends a driver to the iPhone.
         var words: String {
             switch self {
-            case .needsPhone: "Open bb on your iPhone"
+            case .needsPhone: "Not connected to bb"
             case .noQueue: "Needs bb’s Decisions plugin"
             case .unreachable: "No connection"
             }
