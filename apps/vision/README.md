@@ -589,14 +589,17 @@ with a TestFlight build and the plugin installed:
 ## In the car
 
 "Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
-itself, as it does whenever the app comes to that screen. Behind the talk is a list
-of what can be decided while driving, without keys, passwords and small things to do. A
-tap on one has the talk go on about it and offers the answers that
-take one tap; for five seconds there's Undo. The talk goes on while the map is in front.
+itself and fills the screen, as it does whenever the app comes to that screen. "7 for you"
+leads to what can be decided while driving, without keys, passwords and small things to do.
+Designs and colours are there as large pictures, and a tap on one is the answer; the others
+are rows, and open a card with the answers that take one tap. For five seconds there's Undo.
+What a question is about is pictured above its answers, on its card. Meanwhile the talk
+goes on in a corner, and "Talk" gives it the whole screen again. It also goes on while the
+map is in front.
 
 - `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its
-  templates: CarPlay draws them, the app only fills them in. From iOS 27 on, the talk lies
-  over the list; before, it covers it.
+  templates: CarPlay draws them, the app only fills them in. Before iOS 27 there's no corner
+  for the talk, so going to the list ends it.
 - `CarDesk` has the talk and what waits. It asks the server itself, as the app may have no
   window on the iPhone. `CarPlan` decides what to show and say.
 - The talk is the watch's (`Watch/Talk`), and not the page's: a page gets no microphone

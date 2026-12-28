@@ -2,8 +2,8 @@ import CarPlay
 import Observation
 import SwiftUI
 
-/// The templates on the car's screen: a list of what waits, one card of it with its
-/// answers, and the talk over either.
+/// The templates on the car's screen. The talk fills it, as it does the watch. Behind it is
+/// what waits, with large pictures to choose from, and there the talk goes on in a corner.
 @MainActor
 final class CarScreen: NSObject {
     /// Whether a car shows the app, where the talk belongs then.
@@ -12,10 +12,20 @@ final class CarScreen: NSObject {
     private let controller: CPInterfaceController
     private let desk: CarDesk
     private let list = CPListTemplate(title: "DoubbleVision", sections: [])
-    private var voice: CPVoiceControlTemplate?
-    private var card: (entry: Attention.Entry.ID, template: CPListTemplate)?
-    private var shown: [CarPlan.Row]?
+    private var voice: (template: CPVoiceControlTemplate, isLarge: Bool)?
+    /// Whether the talk has the whole screen, rather than a corner of it.
+    private var isLarge = true
+    /// While one template makes room for another, CarPlay takes no third.
+    private var isMoving = false
+    private var alert: CPAlertTemplate?
+    private var card: (entry: Attention.Entry, template: CPListTemplate)?
+    private var shown: Shown?
     private var following: [Task<Void, Never>] = []
+
+    private struct Shown: Equatable {
+        let rows: [CarPlan.Row]
+        let pictures: [CarDesk.Picture: UIImage]
+    }
 
     /// Somebody can see it, so it should be right.
     var isSeen = false { didSet { if isSeen != oldValue { desk.follow(isSeen) } } }
@@ -32,9 +42,9 @@ final class CarScreen: NSObject {
         controller.delegate = self
         controller.setRootTemplate(list, animated: false, completion: nil)
         following = [
-            follow({ [desk] in (desk.stops, desk.problem) }) { [weak self] in self?.showList() },
-            follow({ [desk] in CarPlan.Voice(desk.line) }) { [weak self] in self?.showVoice() },
-            follow({ [desk] in (desk.line.reason, desk.desk.failure?.reason) }) { [weak self] in self?.showTrouble() },
+            follow({ [desk] in (desk.stops, desk.problem, desk.pictures) }) { [weak self] in self?.showList() },
+            follow({ [desk] in CarPlan.Voice(desk.line) }) { [weak self] in self?.showTalk() },
+            follow({ [desk] in (desk.line.reason, desk.desk.failure?.reason) }) { [weak self] in self?.showTalk() },
             follow({ [desk] in (desk.desk.undoable?.text, desk.line.answers) }) { [weak self] in self?.showButtons() },
         ]
         talk()
@@ -47,7 +57,22 @@ final class CarScreen: NSObject {
         desk.close()
     }
 
-    func talk() { if !desk.line.isLive { Task { await desk.talk() } } }
+    /// Leaves a talk that goes on as it is.
+    func talk() {
+        guard !desk.line.isLive else { return }
+        isLarge = true
+        Task { await desk.talk() }
+    }
+
+    /// The whole screen for it, whether or not it has begun.
+    private func talk(about entry: Attention.Entry?) {
+        isLarge = true
+        if desk.line.isLive {
+            showTalk()
+        } else {
+            Task { await desk.talk(about: entry) }
+        }
+    }
 
     private func follow<Value>(
         _ value: @escaping @MainActor () -> Value, _ show: @escaping @MainActor () -> Void
@@ -60,49 +85,122 @@ final class CarScreen: NSObject {
     private func showList() {
         if let stops = desk.stops {
             let rows = CarPlan.rows(stops, most: Int(CPListTemplate.maximumItemCount))
-            if rows != shown {
-                shown = rows
+            let now = Shown(rows: rows, pictures: desk.pictures)
+            if now != shown {
+                shown = now
                 list.updateSections(rows.isEmpty ? [] : [CPListSection(items: rows.map(item))])
+                if let card { card.template.updateSections(sections(of: card.entry)) }
             }
-            if let card, !rows.contains(where: { $0.id == card.entry }) { leave(card.template) }
+            if let card, !rows.contains(where: { $0.id == card.entry.id }) { leave(card.template) }
         }
         let words = desk.stops != nil ? "Nothing for you" : desk.problem?.words
         list.showsSpinnerWhileEmpty = words == nil
         list.emptyViewTitleVariants = words.map { [$0] } ?? []
+        showButtons()
     }
 
-    private func item(_ row: CarPlan.Row) -> CPListItem {
-        let item = CPListItem(text: row.title, detailText: row.detail)
-        item.accessoryType = .disclosureIndicator
-        item.handler = { [weak self] _, done in
+    /// Designs and colours to choose from are there at once, the rest a tap away.
+    private func item(_ row: CarPlan.Row) -> any CPListTemplateItem {
+        let open: (any CPSelectableListItem, @escaping () -> Void) -> Void = { [weak self] _, done in
             self?.open(row.entry)
             done()
         }
+        if CarPlan.isVisual(row.entry) {
+            let item = pictures(row.title, of: row.entry, inOneRow: true)
+            item.handler = open
+            return item
+        }
+        let item = CPListItem(text: row.title, detailText: row.detail)
+        item.accessoryType = .disclosureIndicator
+        item.handler = open
         return item
     }
 
     /// Its card, and the talk goes on about it.
     private func open(_ entry: Attention.Entry) {
-        // Rows, as the talk would lie over buttons at the bottom.
-        let answers = CarPlan.answers(to: entry, most: 4).map { item($0, on: entry) }
-        let section = CPListSection(items: answers, header: entry.text, sectionIndexTitle: nil)
-        let template = CPListTemplate(title: entry.name, sections: [section])
-        card = (entry.id, template)
+        let template = CPListTemplate(
+            title: isFull(entry) ? CarPlan.Row(entry).title : entry.name, sections: sections(of: entry))
+        card = (entry, template)
+        showButtons()
         controller.pushTemplate(template, animated: true, completion: nil)
-        let subject = OpenLine.Subject(threadID: entry.threadID, entryID: entry.id)
-        if desk.line.isLive { desk.line.look(at: subject) } else { Task { await desk.talk(about: entry) } }
+        desk.line.look(at: OpenLine.Subject(threadID: entry.threadID, entryID: entry.id))
+    }
+
+    /// Rows and pictures, as the talk would lie over buttons at the bottom.
+    private func sections(of entry: Attention.Entry) -> [CPListSection] {
+        let others = CarPlan.answers(to: entry, most: 4).filter { !CarPlan.isVisual($0) }
+        var items: [any CPListTemplateItem] = others.map { item($0, on: entry) }
+        if CarPlan.isVisual(entry) { items.insert(pictures(nil, of: entry, inOneRow: false), at: 0) }
+        if let row = questionPictures(of: entry) { items.insert(row, at: 0) }
+        return [CPListSection(items: items, header: isFull(entry) ? nil : entry.text, sectionIndexTitle: nil)]
+    }
+
+    private func pictures(
+        _ title: String?, of entry: Attention.Entry, inOneRow: Bool
+    ) -> CPListImageRowItem {
+        let choices = CarPlan.answers(to: entry, most: CPMaximumNumberOfGridImages).filter(CarPlan.isVisual)
+        let cards = choices.map { choice in
+            let picture = desk.pictures[CarDesk.Picture(.choice(choice.id), on: entry)]
+            return card(
+                picture, choice.swatch, CarPlan.title(of: choice), choice.isMain ? "Suggested" : nil)
+        }
+        let item = CPListImageRowItem(text: title, cardElements: cards, allowsMultipleLines: !inOneRow)
+        item.listImageRowHandler = { [weak self] _, index, done in
+            done()
+            if choices.indices.contains(index) { self?.give(choices[index], to: entry) }
+        }
+        return item
+    }
+
+    /// Two rows of pictures leave no room for the question but in the page's title. Else
+    /// the talk's corner would cover the names of the answers.
+    private func isFull(_ entry: Attention.Entry) -> Bool {
+        CarPlan.isVisual(entry) && !CarPlan.questionPictures(of: entry).isEmpty
+    }
+
+    /// What it's about, over the answers, and only to look at.
+    private func questionPictures(of entry: Attention.Entry) -> CPListImageRowItem? {
+        let cards = CarPlan.questionPictures(of: entry).map { index, _ in
+            card(desk.pictures[CarDesk.Picture(.question(index), on: entry)], nil, nil, nil)
+        }
+        guard !cards.isEmpty else { return nil }
+        let item = CPListImageRowItem(text: nil, cardElements: cards, allowsMultipleLines: false)
+        item.listImageRowHandler = { _, _, done in done() }
+        return item
+    }
+
+    /// As wide as three fit beside each other, which is the largest CarPlay has.
+    private func card(
+        _ picture: UIImage?, _ swatch: String?, _ title: String?, _ subtitle: String?
+    ) -> CPListImageRowItemCardElement {
+        let isNamed = title != nil
+        guard #available(iOS 26.4, *) else {
+            return CPListImageRowItemCardElement(
+                image: CarSign.card(
+                    picture, swatch, CPListImageRowItemCardElement.maximumFullHeightImageSize,
+                    isNamed: isNamed),
+                showsImageFullHeight: true, title: title, subtitle: subtitle, tintColor: nil)
+        }
+        var size = CGSize(width: 360, height: 225)
+        if #available(iOS 27, *) { size = CPThumbnailImage.maximumImageSize(forAspectRatio: 1.6) }
+        return CPListImageRowItemCardElement(
+            thumbnail: CPThumbnailImage(image: CarSign.card(picture, swatch, size, isNamed: isNamed)),
+            title: title, subtitle: subtitle, tintColor: nil)
     }
 
     private func item(_ choice: AttentionChoice, on entry: Attention.Entry) -> CPListItem {
         let item = CPListItem(
-            text: CarPlan.title(of: choice), detailText: choice.isMain ? "Suggested" : nil,
-            image: choice.swatch.flatMap(CarSign.dot))
+            text: CarPlan.title(of: choice), detailText: choice.isMain ? "Suggested" : nil)
         item.handler = { [weak self] _, done in
             done()
-            guard let self, case .answer(let answer) = choice.effect else { return }
-            Task { await self.desk.give(answer, to: entry, saying: choice.receipt) }
+            self?.give(choice, to: entry)
         }
         return item
+    }
+
+    private func give(_ choice: AttentionChoice, to entry: Attention.Entry) {
+        guard case .answer(let answer) = choice.effect else { return }
+        Task { await desk.give(answer, to: entry, saying: choice.receipt) }
     }
 
     /// It was answered, here or by voice.
@@ -121,60 +219,101 @@ final class CarScreen: NSObject {
         } else if let answer = desk.line.answers.last {
             buttons.append(CPBarButton(title: "Undo") { [desk] _ in desk.line.undo(answer) })
         }
-        if !desk.line.isLive, desk.hasServer {
-            buttons.append(CPBarButton(title: "Talk") { [weak self] _ in self?.talk() })
+        if desk.hasServer {
+            let subject = card?.entry
+            card?.template.trailingNavigationBarButtons = [
+                CPBarButton(title: "Talk") { [weak self] _ in self?.talk(about: subject) }
+            ]
+            buttons.append(CPBarButton(title: "Talk") { [weak self] _ in self?.talk(about: nil) })
         }
         list.trailingNavigationBarButtons = buttons
+        showVoiceButtons()
     }
 
     // MARK: - The talk
 
-    private func showVoice() {
+    /// Has the talk where it belongs, or why it's over. One step at a time, and the next
+    /// once CarPlay is done with it.
+    private func showTalk() {
         showButtons()
-        guard let state = CarPlan.Voice(desk.line) else { return hideVoice() }
-        if let voice {
-            voice.activateVoiceControlState(withIdentifier: state.rawValue)
+        guard !isMoving else { return }
+        let state = CarPlan.Voice(desk.line)
+        guard voice?.isLarge == state.map({ _ in isLarge }) else {
+            if voice != nil { hideVoice() } else if alert == nil { showVoice() }
             return
         }
-        let voice = CPVoiceControlTemplate(voiceControlStates: CarPlan.Voice.allCases.map(look))
-        self.voice = voice
-        let begin: (Bool, (any Error)?) -> Void = { [weak self] _, _ in
-            guard let self, let now = CarPlan.Voice(desk.line) else { return }
-            self.voice?.activateVoiceControlState(withIdentifier: now.rawValue)
+        if let voice, let state { voice.template.activateVoiceControlState(withIdentifier: state.rawValue) }
+        if alert == nil, voice?.isLarge != true { showTrouble() }
+    }
+
+    private func showVoice() {
+        let template = CPVoiceControlTemplate(voiceControlStates: CarPlan.Voice.allCases.map(look))
+        voice = (template, isLarge)
+        isMoving = true
+        showVoiceButtons()
+        let done: (Bool, (any Error)?) -> Void = { [weak self] isThere, _ in
+            guard let self else { return }
+            isMoving = false
+            guard isThere else { return voice = nil }
+            showTalk()
         }
-        if #available(iOS 27, *) {
-            controller.showOverlayTemplate(voice, animated: true, completion: begin)
+        if #available(iOS 27, *), !isLarge {
+            controller.showOverlayTemplate(template, animated: true, completion: done)
         } else {
-            controller.presentTemplate(voice, animated: true, completion: begin)
+            controller.presentTemplate(template, animated: true, completion: done)
         }
     }
 
     private func hideVoice() {
-        guard voice != nil else { return }
+        guard let old = voice else { return }
         voice = nil
-        if #available(iOS 27, *) {
-            controller.hideOverlayTemplate(animated: true, completion: nil)
+        isMoving = true
+        let done: (Bool, (any Error)?) -> Void = { [weak self] _, _ in
+            self?.isMoving = false
+            self?.showTalk()
+        }
+        if #available(iOS 27, *), !old.isLarge {
+            controller.hideOverlayTemplate(animated: true, completion: done)
         } else {
-            controller.dismissTemplate(animated: true, completion: nil)
+            controller.dismissTemplate(animated: true, completion: done)
         }
     }
 
+    /// Around the large talk: its end, its microphone, and the way to what waits.
+    private func showVoiceButtons() {
+        guard #available(iOS 26.4, *), let voice, voice.isLarge else { return }
+        voice.template.leadingNavigationBarButtons = [
+            CPBarButton(title: "End") { [desk] _ in desk.line.hangUp() }
+        ]
+        var buttons: [CPBarButton] = []
+        let state = CarPlan.Voice(desk.line)
+        if let state, state != .connecting {
+            let isMuted = desk.line.isMuted
+            buttons.append(
+                CPBarButton(title: isMuted ? "Unmute" : "Mute") { [desk] _ in desk.line.setMuted(!isMuted) })
+        }
+        if let count = shown?.rows.count, count > 0 {
+            buttons.append(CPBarButton(title: "\(count) for you") { [weak self] _ in self?.goToList() })
+        }
+        voice.template.trailingNavigationBarButtons = buttons
+    }
+
+    /// Before iOS 27 the talk has no corner to go to, and Apple wants it seen while it goes on.
+    private func goToList() {
+        isLarge = false
+        if #available(iOS 27, *) { showTalk() } else { desk.line.hangUp() }
+    }
+
     private func look(_ state: CarPlan.Voice) -> CPVoiceControlState {
-        let look = CPVoiceControlState(
+        guard isLarge, #available(iOS 27, *) else {
+            // In its corner it has CarPlay's own button to end it.
+            return CPVoiceControlState(
+                identifier: state.rawValue, titleVariants: [state.words], image: CarSign.voice(state),
+                repeats: true)
+        }
+        return CPVoiceControlState(
             identifier: state.rawValue, titleVariants: [state.words], image: CarSign.voice(state),
-            repeats: true)
-        guard #available(iOS 26.4, *) else { return look }
-        let end = CPButton(image: CarSign.button("phone.down.fill")) { [desk] _ in
-            desk.line.hangUp()
-        }
-        end.title = "End"
-        let isMuted = state == .muted
-        let mute = CPButton(image: CarSign.button(isMuted ? "microphone.fill" : "microphone.slash.fill")) {
-            [desk] _ in desk.line.setMuted(!isMuted)
-        }
-        mute.title = isMuted ? "Unmute" : "Mute"
-        look.actionButtons = state == .connecting ? [end] : [mute, end]
-        return look
+            backgroundImage: CarSign.backdrop, repeats: true)
     }
 
     /// Why the talk is over, or why an answer didn't go out.
@@ -185,11 +324,17 @@ final class CarScreen: NSObject {
         let alert = CPAlertTemplate(
             titleVariants: [words],
             actions: [
-                CPAlertAction(title: "OK", style: .cancel) { [controller] _ in
-                    controller.dismissTemplate(animated: true, completion: nil)
+                CPAlertAction(title: "OK", style: .cancel) { [weak self] _ in
+                    self?.controller.dismissTemplate(animated: true) { _, _ in
+                        self?.alert = nil
+                        self?.showTalk()
+                    }
                 }
             ])
-        controller.presentTemplate(alert, animated: true, completion: { _, _ in })
+        self.alert = alert
+        controller.presentTemplate(alert, animated: true) { [weak self] isThere, _ in
+            if !isThere { self?.alert = nil }
+        }
     }
 }
 
@@ -197,7 +342,7 @@ extension CarScreen: CPInterfaceControllerDelegate {
     /// Closed by hand, the talk is over. Behind the map it goes on.
     nonisolated func templateDidDisappear(_ template: CPTemplate, animated: Bool) {
         MainActor.assumeIsolated {
-            guard template === voice, isSeen else { return }
+            guard template === voice?.template, isSeen, !isMoving else { return }
             voice = nil
             desk.line.hangUp()
         }

@@ -31,6 +31,28 @@
             #expect(CarPlan.answers(to: question, most: 3).map(CarPlan.title) == ["Teal", "#5AD8B4", "Neither"])
         }
 
+        @Test func showsDesignsAndColoursLarge() {
+            var question = entry("a", .question)
+            question.options = ["Yes", "No"].map { .init(value: $0, label: $0) }
+            #expect(!CarPlan.isVisual(question))
+            question.options.append(.init(value: "Teal", label: "Teal #14B8A6"))
+            #expect(CarPlan.isVisual(question))
+            question.options = [.init(value: "Round", label: "Round", image: "round.png")]
+            #expect(CarPlan.isVisual(question))
+        }
+
+        @Test func looksForThePicturesOfAQuestionAndItsAnswers() {
+            var question = entry("a", .question)
+            question.source = .card(itemID: "q1")
+            question.contextImages = ["1", "2", "3", "4"].map { .init(image: $0) }
+            question.options = [
+                .init(value: "Plain", label: "Plain"), .init(value: "Round", label: "Round", image: "round.png"),
+            ]
+            let pictures = CarPlan.pictures(of: question)
+            #expect(pictures.map(\.address) == ["1", "2", "3", "round.png"])
+            #expect(pictures.map(\.place) == [.context(0), .context(1), .context(2), .option(1)])
+        }
+
         @Test func neverLeavesOutTheSuggestedAnswer() {
             var question = entry("a", .question)
             question.options = ["1", "2", "3", "4"].map { .init(value: $0, label: $0) }

@@ -85,6 +85,50 @@ enum CarPlan {
         return direct.filter { kept.contains($0.id) }
     }
 
+    /// Where one of an entry's pictures comes from.
+    struct PictureSource {
+        let entry: Attention.Entry
+        let itemID: String
+        let address: String
+        let place: ThreadBoard.CardPicture
+        let picture: CarDesk.Picture
+    }
+
+    static func pictures(of entry: Attention.Entry) -> [PictureSource] {
+        guard case .card(let itemID) = entry.source else { return [] }
+        let about = questionPictures(of: entry).map { index, image in
+            PictureSource(
+                entry: entry, itemID: itemID, address: image.image, place: .context(index),
+                picture: .init(.question(index), on: entry))
+        }
+        let options = entry.options.enumerated().compactMap { index, option in
+            option.image.map {
+                PictureSource(
+                    entry: entry, itemID: itemID, address: $0, place: .option(index),
+                    picture: .init(.choice(option.value), on: entry))
+            }
+        }
+        return about + options
+    }
+
+    /// What a question is about, as many as fit into a row: the answers are below, and
+    /// nobody should have to scroll to them while driving.
+    static func questionPictures(
+        of entry: Attention.Entry
+    ) -> [(index: Int, image: Attention.Entry.ContextImage)] {
+        guard entry.questionPictures != nil else { return [] }
+        return entry.contextImages.enumerated().prefix(3).map { ($0.offset, $0.element) }
+    }
+
+    /// Whether the answers are to be looked at, as designs and colours are.
+    static func isVisual(_ entry: Attention.Entry) -> Bool {
+        answers(to: entry, most: .max).contains(where: isVisual)
+    }
+
+    static func isVisual(_ choice: AttentionChoice) -> Bool {
+        choice.picture != nil || choice.swatch != nil
+    }
+
     /// Without the code of a colour, which is shown instead.
     static func title(of choice: AttentionChoice) -> String {
         guard let code = choice.swatch else { return choice.title }

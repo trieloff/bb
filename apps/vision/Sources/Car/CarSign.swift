@@ -4,38 +4,115 @@ import SwiftUI
 /// The pictures on the car's screen, for light and dark.
 @MainActor
 enum CarSign {
-    /// A colour to choose, written as #RRGGBB.
-    static func dot(_ code: String) -> UIImage? {
-        guard let hex = UInt32(code.dropFirst(), radix: 16) else { return nil }
-        return UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { context in
-            UIColor(Color(hex: hex)).setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 24, height: 24))
-        }
-    }
+    // MARK: - The talk
 
-    /// CarPlay fills the whole button with it, so it needs room around it.
-    static func button(_ name: String) -> UIImage { symbol(name, size: 16, side: 40, in: .words) }
-
+    /// As on the watch: a disc that's largest while bb speaks. CarPlay takes 150 points.
     static func voice(_ state: CarPlan.Voice) -> UIImage {
         switch state {
-        case .connecting: symbol("ellipsis", size: 60, in: .softWords)
-        case .listening: symbol("waveform", size: 60, in: .words)
-        case .speaking: symbol("waveform", size: 60, in: .news)
-        case .muted: symbol("microphone.slash.fill", size: 60, in: .softWords)
+        case .connecting: disc("ellipsis", 116, in: quiet)
+        case .listening: disc("waveform", 128, in: .suggestion)
+        case .speaking: disc("waveform", 150, in: .suggestion)
+        case .muted: disc("microphone.slash.fill", 116, in: quiet)
         }
     }
 
-    /// In a square, so that rows line up. CarPlay draws it elsewhere and can't work out a
-    /// colour there, so it gets one picture for light and one for dark.
-    private static func symbol(_ name: String, size: Double, side: Double? = nil, in shade: Shade) -> UIImage {
-        let both = UIImageAsset()
-        for style in [UIUserInterfaceStyle.light, .dark] {
-            let color = UIColor(shade.color(in: style == .dark ? .dark : .light))
-            both.register(draw(name, size: size, side: side ?? size * 1.4, color), with: UITraitCollection(userInterfaceStyle: style))
+    private static let quiet = Shade(Color(hex: 0x5B6B78), dark: Color(hex: 0x4A5865))
+
+    private static func disc(_ name: String, _ size: Double, in shade: Shade) -> UIImage {
+        both { style in
+            let sign = draw(name, size: size * 0.36, side: size, .white)
+            return UIGraphicsImageRenderer(size: CGSize(width: 150, height: 150)).image { context in
+                let place = CGRect(x: (150 - size) / 2, y: (150 - size) / 2, width: size, height: size)
+                UIColor(shade.color(in: style)).setFill()
+                context.cgContext.fillEllipse(in: place)
+                sign.draw(in: place)
+            }
         }
+    }
+
+    /// The icon's blue and green, softly behind the talk.
+    static let backdrop = both { style in
+        let isDark = style == .dark
+        let size = CGSize(width: 960, height: 540)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(Color(hex: isDark ? 0x07131D : 0xF1F7FB)).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            let lights: [(UInt32, Double, Double)] =
+                isDark
+                ? [(0x0C4F82, 0.1, 0), (0x0A5C5A, 0.95, 0.25), (0x123A66, 0.5, 1.1)]
+                : [(0x8CC8F2, 0.1, 0), (0x9FE3D6, 0.95, 0.25), (0xB9CDF5, 0.5, 1.1)]
+            for (hex, x, y) in lights {
+                let color = UIColor(Color(hex: hex))
+                let colors = [color.cgColor, color.withAlphaComponent(0).cgColor] as CFArray
+                guard let light = CGGradient(colorsSpace: nil, colors: colors, locations: nil) else { continue }
+                let middle = CGPoint(x: size.width * x, y: size.height * y)
+                context.cgContext.drawRadialGradient(
+                    light, startCenter: middle, startRadius: 0, endCenter: middle,
+                    endRadius: size.width * 0.6, options: [])
+            }
+        }
+    }
+
+    // MARK: - What to choose from
+
+    /// A picture as large as the card, or the colour written as #RRGGBB. Where too much of
+    /// the picture would be cut off, all of it is there, on the mean of its colours. With a name
+    /// on it, it's darker below.
+    static func card(_ picture: UIImage?, _ code: String?, _ size: CGSize, isNamed: Bool) -> UIImage {
+        let whole = CGRect(origin: .zero, size: size)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            UIColor(code.flatMap { Color(code: $0) } ?? Color(hex: 0x3A444D)).setFill()
+            context.fill(whole)
+            if let picture {
+                let (wide, high) = (size.width / picture.size.width, size.height / picture.size.height)
+                let (small, large) = (min(wide, high), max(wide, high))
+                if small / large < 0.7 {
+                    mean(picture).draw(in: whole.insetBy(dx: -size.width, dy: -size.height))
+                    picture.draw(in: place(of: picture, small, in: size))
+                } else {
+                    picture.draw(in: place(of: picture, large, in: size))
+                }
+            }
+            guard isNamed else { return }
+            let shade = [UIColor.clear.cgColor, UIColor.black.withAlphaComponent(0.75).cgColor] as CFArray
+            guard let foot = CGGradient(colorsSpace: nil, colors: shade, locations: nil) else { return }
+            context.cgContext.drawLinearGradient(
+                foot, start: CGPoint(x: 0, y: size.height * 0.45), end: CGPoint(x: 0, y: size.height),
+                options: [])
+        }
+    }
+
+    private static func place(of picture: UIImage, _ scale: Double, in size: CGSize) -> CGRect {
+        let (width, height) = (picture.size.width * scale, picture.size.height * scale)
+        return CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+    }
+
+    /// One dot of all its colours, which is even once it's drawn large.
+    private static func mean(_ picture: UIImage) -> UIImage {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let dot = CGRect(x: 0, y: 0, width: 1, height: 1)
+        return UIGraphicsImageRenderer(size: dot.size, format: format).image { context in
+            UIColor(Color(hex: 0x3A444D)).setFill()
+            context.fill(dot)
+            picture.draw(in: dot)
+        }
+    }
+
+    // MARK: - For light and dark
+
+    /// CarPlay draws it elsewhere and can't work out a colour there, so it gets one
+    /// picture for light and one for dark.
+    private static func both(_ picture: (ColorScheme) -> UIImage) -> UIImage {
+        let both = UIImageAsset()
+        both.register(picture(.light), with: UITraitCollection(userInterfaceStyle: .light))
+        both.register(picture(.dark), with: UITraitCollection(userInterfaceStyle: .dark))
         return both.image(with: .current)
     }
 
+    /// In the middle of a square.
     private static func draw(_ name: String, size: Double, side: Double, _ color: UIColor) -> UIImage {
         let look = UIImage.SymbolConfiguration(pointSize: size, weight: .semibold)
         guard let sign = UIImage(systemName: name, withConfiguration: look)?.withTintColor(color) else { return UIImage() }
