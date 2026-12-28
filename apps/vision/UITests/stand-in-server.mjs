@@ -195,6 +195,15 @@ const automations_overview = () => ({
   })),
 });
 
+const listShares = () =>
+  [4631, 5173].map((port) => ({
+    hostId: "host_studio",
+    hostName: "Studio",
+    port,
+    createdAt: 1,
+    url: `https://demo--${port}.example.com`,
+  }));
+
 const pluginAnswers = {
   "bb--git": { status: gitStatus, ...gitAnswers },
   "bb--github-pr-status": pullRequestAnswers,
@@ -202,6 +211,7 @@ const pluginAnswers = {
   "push-notifications": notificationAnswers,
   unfurl: linkAnswers,
   rex: { open: rexSession },
+  connect: { listShares },
   a2ui: surfaceCalls,
   decisions: {
     ...decisionAnswers,

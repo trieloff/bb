@@ -41,17 +41,17 @@ main branch, as above; a released version may lack what the app asks for.
 
 These come with bb. Turn one off, and what it does is missing in the app too:
 
-| Plugin                 | In the app                              |
-| ---------------------- | --------------------------------------- |
-| `bb--git`              | A thread's changes                      |
-| `bb--github-pr-status` | Pull requests in lists and details      |
-| `inline-vis`           | Pages in messages                       |
-| `side-chat`            | Side chats                              |
-| `secrets`              | The form for keys and passwords         |
-| `automations`          | When a thread's automation runs next    |
-| `push-notifications`   | How loud a thread is                    |
-| `ask-user-question`    | Questions an agent asks                 |
-| `connect`              | Pairing, and reaching bb from elsewhere |
+| Plugin                 | In the app                                                  |
+| ---------------------- | ----------------------------------------------------------- |
+| `bb--git`              | A thread's changes                                          |
+| `bb--github-pr-status` | Pull requests in lists and details                          |
+| `inline-vis`           | Pages in messages                                           |
+| `side-chat`            | Side chats                                                  |
+| `secrets`              | The form for keys and passwords                             |
+| `automations`          | When a thread's automation runs next                        |
+| `push-notifications`   | How loud a thread is                                        |
+| `ask-user-question`    | Questions an agent asks                                     |
+| `connect`              | Pairing, reaching bb from elsewhere, and a thread's servers |
 
 ## What's native everywhere
 
@@ -259,9 +259,14 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
 - **Details**: open decisions, pull requests in words, the threads a thread started,
-  its changes, the pages and pictures in it, its machine, model, memory and
-  notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
+  the servers it shares, its changes, the pages and pictures in it, its machine, model,
+  memory and notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
+- **Servers** a thread shares through bb connect are in its details, each with its port and
+  address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
+  thread shared one, so the app takes those the loaded messages link to or have a
+  `bb connect expose` for (`Details/SharedServers.swift`). One is listed until it's
+  unexposed, whether it still answers or not.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other
   windows. The app shows changes and files itself: diffs and code in colours, with
   their line numbers, Markdown laid out with its pictures, HTML as a live page with

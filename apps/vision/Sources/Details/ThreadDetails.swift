@@ -26,12 +26,15 @@ struct ThreadDetails: View {
 
     var body: some View {
         let thread = thread
+        let traces = ServerTraces(shell.conversation.current?.entries.map(\.row) ?? [])
         VStack(alignment: .leading, spacing: 20) {
             if let thread {
                 waiting
                 pulls(of: thread)
                 family(of: thread)
             }
+            let servers = traces.servers(among: facts.servers, on: room.place.hostID)
+            if !servers.isEmpty { DetailsServers(servers: servers) }
             changes
             SideTabRows(room: room)
             header
@@ -49,6 +52,11 @@ struct ThreadDetails: View {
             await facts.load(id, environmentIDs, model.session(for: shell.profile))
             if let thread, let changes = facts.changes { board.news.learn(changes, of: thread) }
         }
+        // Once more when the agent is done, as it may have stopped one.
+        .task(id: ServerNeed(traces: traces, isRunning: thread?.state == .running)) {
+            guard traces != ServerTraces([]) else { return }
+            await facts.loadServers(model.session(for: shell.profile))
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("thread-details")
     }
@@ -56,6 +64,11 @@ struct ThreadDetails: View {
     private struct Need: Equatable {
         let threadID: String?
         let environmentIDs: [String]
+    }
+
+    private struct ServerNeed: Equatable {
+        let traces: ServerTraces
+        let isRunning: Bool
     }
 
     private var environmentIDs: [String] { thread?.environmentIDs ?? [] }

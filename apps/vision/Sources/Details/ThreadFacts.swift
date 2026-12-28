@@ -51,6 +51,8 @@ final class ThreadFacts {
     private(set) var changes: Changes?
     /// Nil on a server without the plugin.
     private(set) var loudness: Loudness?
+    /// All that bb connect shares; none on a server without the plugin.
+    private(set) var servers: [SharedServer] = []
     private(set) var isCompacting = false
     /// Pull requests on their way, by environment.
     private(set) var merging: Set<String> = []
@@ -81,6 +83,16 @@ final class ThreadFacts {
     }
 
     // MARK: - Reading
+
+    /// The method takes no input, and bb wants to see that it's null.
+    func loadServers(_ session: ServerSession) async {
+        guard
+            let data = try? await ThreadBoard.send(
+                Self.rpc("connect", "listShares", String?.none), session),
+            let servers = try? SharedServer.listed(in: data), !Task.isCancelled
+        else { return }
+        self.servers = servers
+    }
 
     private static func rpc(_ plugin: String, _ method: String, _ input: some Encodable)
         -> ThreadBoard.Request
