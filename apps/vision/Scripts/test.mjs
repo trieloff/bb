@@ -431,6 +431,14 @@ async function stopScreenTime(udid) {
   });
 }
 
+async function skipKeyboardTour(udid) {
+  const shown = ["KeyboardDidShowProductivityTutorial", "-bool", "true"];
+  const write = ["defaults", "write", "com.apple.keyboard.preferences"];
+  await run(XCRUN, ["simctl", "spawn", udid, ...write, ...shown], {
+    patience: 30 * SECOND,
+  });
+}
+
 async function deleteSimulators() {
   await putAwayAll();
   for (const { name, udid } of await ownSimulators()) {
@@ -709,6 +717,7 @@ async function test(name, port, build, { only, skip }, suffix) {
     );
     await letAppearanceChange(udid);
     await stopScreenTime(udid);
+    await skipKeyboardTour(udid);
     await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>
       run(

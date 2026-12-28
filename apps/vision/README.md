@@ -855,7 +855,8 @@ wallpapers for minutes. The app goes before each run, with all it kept. A simula
 has grown past 3 GB is erased, and so is each that's shut down while the Mac has less
 than 50 GB free. Screen Time's service is stopped once a simulator has started:
 WebKit asks it about every web page and waits, and on iOS 27.1 it can hang from the start,
-which holds up the whole app.
+which holds up the whole app. iOS's introduction to the iPad's keyboard counts as seen, as it
+would swallow what a test types.
 
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
