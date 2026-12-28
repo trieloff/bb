@@ -50,7 +50,7 @@ extension SmokeTests {
         XCTAssertTrue(failed.exists, "What failed doesn't look like it")
         assertOneHeight()
 
-        let mention = conversation.buttons.matching(identifier: "mention")
+        let mention = conversation.descendants(matching: .any).matching(identifier: "mention")
         reach(mention.firstMatch, in: conversation)
         XCTAssertTrue(until { mention.count == 3 }, "\(mention.count) threads are mentioned")
         let named = conversation.staticTexts.matching(

@@ -14,6 +14,8 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     /// Whether the person left it at its end.
     @State private var isAtEnd = true
     @State private var phase = ScrollPhase.idle
+    /// When it, or what's in it, last took another size.
+    @State private var sized = ContinuousClock.now
     /// The cards that showed, or nearly.
     @State private var made: Set<Item.ID> = []
 
@@ -117,9 +119,11 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .onScrollGeometryChange(for: Extent.self) {
                 Extent($0, count: items.count)
             } action: { old, new in
-                // Someone who pulls at it moves it before its phase says so.
-                guard staysAtEnd, isAtEnd, !new.isAtEnd, !new.isSized(as: old),
-                    phase == .idle || phase == .animating
+                if !new.isSized(as: old) { sized = .now }
+                // With another size it may take its place some steps later. At any other time
+                // it's someone who pulls at it, which moves it before its phase says so.
+                guard staysAtEnd, isAtEnd, !new.isAtEnd, phase == .idle || phase == .animating,
+                    sized.duration(to: .now) < .milliseconds(500)
                 else { return }
                 let isNew = new.count > old.count
                 withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) {
