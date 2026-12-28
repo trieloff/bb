@@ -1025,7 +1025,9 @@ count. Letters in order go on within a word or at the start of the next. A word 
 four letters for a mistake, the first one right or swapped with the second, and with
 fewer than six it's compared with whole words. Mistakes only count if nothing is found
 without one, in any list: a wrong guess is worse than none. Among equals, what's
-closest to the thread is first, then the latest, and archived threads are last.
+closest to the thread is first, then the latest. An archived thread comes below all
+that's live, however well it matches, unless that's only a guess, and it's the first to
+go when there are too many.
 
 Threads, projects and sections are in the app, so each letter finds them at once.
 Files and what plugins have come from the server a moment later, and stay below what's

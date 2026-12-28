@@ -191,9 +191,37 @@ describe("what's found after an @", () => {
       "Kettle",
       "Kettle icons in the sidebar",
       "Fix the kettle whistle",
-      "Fix the kettle lid",
       "teakettle museum",
+      "Fix the kettle lid",
     ]);
+  });
+
+  it("has archived threads below live ones, however well they match", () => {
+    const archived = Array.from({ length: 9 }, (_, index) => ({
+      title: `Oven light, part ${index}`,
+      archivedAt: 1,
+    }));
+    const live = { title: "Clean the bread oven", ago: 99 };
+    learn([{ title: "Now" }, live], archived);
+    const [threads] = suggest("oven").groups;
+    expect(threads?.items).toHaveLength(8);
+    expect(threads?.items[0]?.title).toBe(live.title);
+  });
+
+  it("has projects above threads that are all archived", () => {
+    learn([{ title: "Now" }], [{ title: "Lighthouse", archivedAt: 1 }]);
+    expect(suggest("lighth").groups.map(({ title }) => title)).toEqual([
+      "Projects",
+      "Threads",
+    ]);
+  });
+
+  it("prefers an archived thread to a live one that's only a guess", () => {
+    learn(
+      [{ title: "Now" }, { title: "Better bread" }],
+      [{ title: "Btr mix", archivedAt: 1 }],
+    );
+    expect(titles("btr")).toEqual(["Btr mix", "Better bread"]);
   });
 
   it("puts what belongs to the thread before what's later", () => {
