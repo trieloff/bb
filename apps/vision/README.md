@@ -61,8 +61,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   something to read. On a phone each tab
   remembers the thread open in it, and choosing it again goes back to its list.
   Where the thread is beside the list, it stays when you go to another tab, with
-  what you were writing. Only the Inbox shows the thread of what waits instead, and
-  you find yours again after it. On an iPad the tabs are at the bottom of the
+  what you were writing. Only the Inbox shows the thread of what waits instead, or on a
+  Mac its card, and you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
 - **The sliders** over a list have bb's other pages, the servers, Reload, and the open
@@ -102,9 +102,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   bb's code is asked for anything (`Handheld/Palette.swift`).
 - **Back and forward** (⌘[ and ⌘]) go through the threads the window has shown, on a Mac
   and an iPad with the list beside the thread. Hold a button for where it leads. A step is
-  a thread, and the Inbox with what it waits for is another; the tab comes along. A page in
-  a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed over until
-  that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
+  a thread, and the Inbox with what it waits for is another, a card too; the tab comes
+  along. A page in a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed
+  over until that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -364,8 +364,8 @@ With the [Decisions](#plugins) plugin on the server:
   ask or failed.
 - **What a thread waits for** is at the head of its message box, with the
   suggested answer on it if there's room. An answer can be taken back for five
-  seconds in the same place. The rest of the line leads to all of the thread's questions: on an iPhone
-  in the Inbox, elsewhere it unfolds right there. A snoozed
+  seconds in the same place. The rest of the line leads to all of the thread's questions: on an
+  iPhone and a Mac in the Inbox, elsewhere it unfolds right there. A snoozed
   thread says there until when, and can be woken. The page hides its own card. The
   inbox leaves out the card of a thread you snoozed, but the thread still shows
   it.
@@ -682,7 +682,11 @@ the talk goes on whatever the app shows.
   title, and an inspector. The floating sidebars are the iPad's.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
-  there and can be drawn wider.
+  beside a thread and can be drawn wider.
+- The Inbox has the whole card beside its list, as an open iPhone Duo does, not the thread
+  with a panel in its message box (`AppPlaces.answersInThreads`). What waits leads there from
+  the details, the line over the message box and the decision in the conversation. Back
+  leads from there to the thread, and from a card's thread to the card.
 - What's in a window is made for a pointer (`Reach.swift`).
 - AppKit has the toolbar, and ends the app if it's changed at the wrong moment. So its
   buttons are never disabled (`disabledInBar`), and lists have no control for pulling

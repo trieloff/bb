@@ -6,11 +6,14 @@ struct Journey: Equatable {
     struct Stop: Equatable {
         var thread: ThreadReference
         var tab: AppTab
+        /// Whether it's the card in the Inbox with what the thread waits for.
+        var isCard = false
 
         /// The Inbox shows a thread for what it waits for, which is another place. Of the
         /// lists it stands beside, the last one counts.
         func isPlace(of other: Stop) -> Bool {
             thread.threadID == other.thread.threadID && (tab == .inbox) == (other.tab == .inbox)
+                && isCard == other.isCard
         }
     }
 
@@ -36,7 +39,7 @@ struct Journey: Equatable {
     mutating func visit(_ stop: Stop?) {
         guard let stop else { return isAway = true }
         isAway = false
-        remember(stop.thread)
+        if !stop.isCard { remember(stop.thread) }
         if stops.indices.contains(index) {
             if stops[index].isPlace(of: stop) { return stops[index] = stop }
             stops.removeSubrange((index + 1)...)
@@ -82,13 +85,13 @@ struct Journey: Equatable {
         return ways
     }
 
-    /// - Parameter tab: where the thread is now, if it isn't there any more.
-    mutating func go(to index: Int, in tab: AppTab? = nil) {
+    /// - Parameter stop: where the thread is now, if it isn't there any more.
+    mutating func go(to index: Int, as stop: Stop? = nil) {
         guard stops.indices.contains(index) else { return }
         self.index = index
         isAway = false
-        if let tab { stops[index].tab = tab }
-        remember(stops[index].thread)
+        if let stop { stops[index] = stop }
+        if !stops[index].isCard { remember(stops[index].thread) }
     }
 }
 
@@ -104,7 +107,11 @@ extension AppPlaces {
     }
 
     /// What's in view, as a step on the way.
-    var stop: Journey.Stop? { thread.map { .init(thread: $0, tab: tab) } }
+    var stop: Journey.Stop? {
+        if let thread { return .init(thread: thread, tab: tab) }
+        guard tab == .inbox, !isStacked else { return nil }
+        return cardInInbox.map { .init(thread: $0, tab: .inbox, isCard: true) }
+    }
 
     enum Turn { case back, forward }
 

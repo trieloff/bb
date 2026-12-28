@@ -60,6 +60,11 @@ struct ThreadMessages: View {
             }
         }
         actions.card = {
+            #if targetEnvironment(macCatalyst)
+                if let entry = shell.waiting.first(where: { $0.threadID == thread.threadID && $0.isOnCard }) {
+                    return shell.show(entry)
+                }
+            #endif
             shell.composer.requestFocus(false)
             shell.isShowingCard = shell.hasOpenCard
         }

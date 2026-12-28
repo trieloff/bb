@@ -34,9 +34,13 @@ struct AppTabs: View {
         .onChange(of: isStacked, initial: true) {
             places.isStacked = isStacked
             if !isPad || isStacked { places.dockSidebars() }
-            // An iPhone Duo keeps the cards, also when it's open.
-            places.answersInThreads =
-                !places.isStacked && UIDevice.current.userInterfaceIdiom != .phone
+            // An iPhone Duo keeps the cards, also when it's open. A Mac has room for them.
+            #if targetEnvironment(macCatalyst)
+                places.answersInThreads = false
+            #else
+                places.answersInThreads =
+                    !places.isStacked && UIDevice.current.userInterfaceIdiom != .phone
+            #endif
         }
         // The badge counts whatever tab shows.
         .task { await model.board.watch() }

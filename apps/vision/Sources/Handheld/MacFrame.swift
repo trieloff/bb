@@ -103,7 +103,7 @@
         }
     }
 
-    /// What there is to know about the thread in front, beside it for good.
+    /// What there is to know about the thread in front, always beside it.
     struct MacInspector: ViewModifier {
         @Environment(AppPlaces.self) private var places
         let shell: WebShell
@@ -111,7 +111,8 @@
 
         func body(content: Content) -> some View {
             content
-                .inspector(isPresented: .constant(true)) {
+                // A card has the room to itself.
+                .inspector(isPresented: .constant(tab != .inbox || places.thread != nil)) {
                     Group {
                         if places.isOnShow(in: tab), let thread = places.thread {
                             RightSidebar(shell: shell, thread: thread)

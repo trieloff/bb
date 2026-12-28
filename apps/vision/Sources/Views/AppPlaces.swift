@@ -155,9 +155,9 @@ final class AppPlaces {
     private var chosenInInbox: ThreadReference?
     private(set) var isInboxInThread = true
     /// Whether another thread is in place of what's chosen in the Inbox's list.
-    var isInboxAway: Bool {
-        answersInThreads && path(in: .inbox) != (chosenInInbox.map { [$0] } ?? [])
-    }
+    var isInboxAway: Bool { path(in: .inbox) != (chosenInInbox.map { [$0] } ?? []) }
+    /// The thread of the card in front in the Inbox, where it has cards.
+    var cardInInbox: ThreadReference?
     /// Who has the page. Nobody else may take it from there, and once nothing
     /// shows it, it stays until it's out of view.
     private(set) var holder: Pane?
@@ -288,7 +288,7 @@ final class AppPlaces {
     func showInbox(first thread: ThreadReference, entry: Attention.Entry.ID? = nil) {
         if let goesElsewhere { return goesElsewhere(.inbox(first: thread, entry: entry)) }
         origin = threads[tab].map { (tab, $0) }
-        if answersInThreads { returnToChosen() } else { threads[.inbox] = nil }
+        returnToChosen()
         tab = .inbox
         inboxFirst = thread
         inboxEntry = entry
@@ -321,14 +321,19 @@ final class AppPlaces {
         guard journey.stops.indices.contains(index) else { return }
         var stop = journey.stops[index]
         // The Inbox has only what waits. What was answered since is in the lists.
-        if stop.tab == .inbox, chooseInInbox?(stop.thread) != true { stop.tab = lastList ?? .work }
-        journey.go(to: index, in: stop.tab)
+        if stop.tab == .inbox, chooseInInbox?(stop.thread) != true {
+            stop.tab = lastList ?? .work
+            stop.isCard = false
+        }
+        journey.go(to: index, as: stop)
         page = nil
         origin = nil
         inboxFirst = nil
         // Another tab takes the thread along that was beside the last one.
         tab = stop.tab
-        if threads[stop.tab]?.threadID != stop.thread.threadID || trails[stop.tab] != nil {
+        if stop.isCard {
+            returnToChosen()
+        } else if threads[stop.tab]?.threadID != stop.thread.threadID || trails[stop.tab] != nil {
             trails[stop.tab] = nil
             threads[stop.tab] = stop.thread
         }

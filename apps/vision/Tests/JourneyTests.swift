@@ -139,6 +139,34 @@ struct JourneyPlacesTests {
         #expect(places.ways(.forward).count == 1)
     }
 
+    @Test func leadsFromACardToItsThreadAndBack() {
+        let places = AppPlaces(tab: .work)
+        places.isStacked = false
+        var waiting: Set = ["a"]
+        places.chooseInInbox = { waiting.contains($0.threadID) }
+        places.cardInInbox = thread("a")
+        visit("a", in: places)
+        places.showInbox(first: thread("a"))
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == nil)
+        visit("a", in: places)
+        places.go(.back)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == nil, "It isn't back at the card")
+        places.go(.back)
+        places.noteStop()
+        #expect(places.tab == .work && places.thread == thread("a"))
+        places.go(.forward)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == nil)
+
+        // Once it's answered, there's no card to go to.
+        places.go(.back)
+        waiting = []
+        places.go(.forward)
+        #expect(places.tab == .work && places.thread == thread("a"))
+    }
+
     @Test func remembersTheLastThreadsAfterALaunch() {
         let places = AppPlaces(tab: .work)
         visit("a", in: places)
