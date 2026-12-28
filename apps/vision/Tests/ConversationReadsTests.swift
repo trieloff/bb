@@ -10,12 +10,23 @@ private final class ReadsStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var trouble: [Int] = []
     nonisolated(unsafe) static var asked = 0
     nonisolated(unsafe) static var place = "ready"
+    /// Whether two messages came since the person was there.
+    nonisolated(unsafe) static var hasNews = false
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
-    private static let answers = [
+    private static let news = [(2, "user"), (3, "assistant")].map { seq, role in
+        """
+        ,{"id":"row_\(seq)","threadId":"thr_1","turnId":"turn_1","sourceSeqStart":\(seq),"sourceSeqEnd":\(seq),
+         "startedAt":\(seq),"createdAt":\(seq),"kind":"conversation","messageSeq":\(seq),"attachments":null,
+         "role":"\(role)","text":"The tide is in.","turnRequest":null,"initiator":"user","mentions":[],
+         "senderThreadId":null,"systemMessageKind":"unlabeled","systemMessageSubject":null}
+        """
+    }.joined()
+
+    private static var answers: [String: String] { [
         "timeline": """
             {"contextBoundarySeq":null,"completedTurnDisplay":"flat","maxSeq":1,"tag":"t:1",
              "activePromptMode":null,"activeThinking":null,"activeWorkflows":[],"activeBackgroundCommands":[],
@@ -24,11 +35,12 @@ private final class ReadsStub: URLProtocol, @unchecked Sendable {
              "timelinePage":{"returnedSegmentCount":1,"olderCursor":null,"historySnapshot":"s","olderRowsSourceSeqEnd":null},
              "rows":[{"id":"row_1","threadId":"thr_1","turnId":"turn_1","sourceSeqStart":1,"sourceSeqEnd":1,
               "startedAt":1,"createdAt":1,"kind":"conversation","messageSeq":1,"attachments":null,
-              "role":"assistant","text":"The tide is out.","turnRequest":null}]}
+              "role":"assistant","text":"The tide is out.","turnRequest":null}\(hasNews ? news : "")]}
             """,
         "interactions": "[]", "queued-messages": "[]", "providers": "[]",
         "shell-summary": #"{"plugins":[]}"#,
-    ]
+        "events": #"[{"seq":2,"data":{"originPluginId":null}}]"#,
+    ] }
 
     private var answer: (status: Int, body: String) {
         switch request.url!.lastPathComponent {
@@ -39,7 +51,7 @@ private final class ReadsStub: URLProtocol, @unchecked Sendable {
                 200,
                 """
                 {"id":"thr_1","projectId":"p","providerId":"codex","status":"idle",
-                 "runtime":{"displayStatus":"idle"},"updatedAt":1,"latestAttentionAt":1,"lastReadAt":1,
+                 "runtime":{"displayStatus":"idle"},"updatedAt":1,"latestAttentionAt":\(Self.hasNews ? 3 : 1),"lastReadAt":1,
                  "statusChangedAt":1,"archivedAt":null,"environmentId":"env_1"}
                 """
             )
@@ -76,6 +88,7 @@ final class ConversationReadsTests {
         ReadsStub.trouble = []
         ReadsStub.asked = 0
         ReadsStub.place = "ready"
+        ReadsStub.hasNews = false
         let model = AppModel(
             defaults: UserDefaults(suiteName: "ConversationReadsTests")!,
             credentials: CredentialStore(service: "ConversationReadsTests"))
@@ -105,6 +118,16 @@ final class ConversationReadsTests {
         try await until { conversation.phase == .ready }
         #expect(conversation.entries.map(\.id) == ["row_1"])
         #expect(ReadsStub.asked >= 3 && conversation.about?.isClosed == false)
+    }
+
+    /// It was done with arriving before it showed anything, and opened at its end.
+    @Test(arguments: 0..<6) func opensAtWhatIsNew(_: Int) async throws {
+        defer { following?.cancel() }
+        ReadsStub.hasNews = true
+        follow()
+        try await until { conversation.phase == .ready }
+        let new = conversation.entries.first { $0.isDivider }
+        #expect(new != nil && conversation.aim?.id == new?.id)
     }
 
     @Test func saysThatItIsCutOffOnlyAfterAWhile() async throws {

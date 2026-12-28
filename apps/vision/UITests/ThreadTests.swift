@@ -28,6 +28,8 @@ extension SmokeTests {
         ).firstMatch
         expect(new, "Nothing says where the person left off")
         new.rest()
+        XCTAssertGreaterThan(
+            new.frame.minY, app.navigationBars.firstMatch.frame.maxY, "It lies behind the bar")
         // It's at the top unless the rest doesn't fill the page.
         XCTAssertTrue(
             new.frame.minY < app.frame.midY
@@ -48,6 +50,21 @@ extension SmokeTests {
             "Not all of it is there", within: 5)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(sheet.goes(), "It stays open")
+    }
+
+    /// With more than a screen of news, the end is elsewhere.
+    func testBeginsWhereThePersonLeftOff() throws {
+        for _ in 0..<2 {
+            try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))
+            let new = conversation.staticTexts.matching(
+                NSPredicate(format: "label BEGINSWITH 'New since'")
+            ).firstMatch
+            expect(new, "Nothing says where the person left off")
+            new.rest()
+            let bar = app.navigationBars.firstMatch.frame.maxY
+            XCTAssertTrue(
+                (bar...bar + 60).contains(new.frame.minY), "It's at \(new.frame.minY), the bar ends at \(bar)")
+        }
     }
 
     func testTellsWhatNobodyTyped() throws {

@@ -130,7 +130,7 @@ final class Conversation {
     @ObservationIgnored private let pause = LiveFeed.Pause()
     @ObservationIgnored private var isSeeking = false
     @ObservationIgnored private var engine: TimelineEngine?
-    @ObservationIgnored private var isRendering = false
+    @ObservationIgnored private var drawing: Task<Void, Never>?
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var nextTry: Task<Void, Never>?
@@ -436,19 +436,23 @@ final class Conversation {
 
     // MARK: - Showing
 
-    /// Several changes at once are drawn once.
+    /// Several changes at once are drawn once. For all who asked, it's over when theirs shows.
     private func render() async {
         isStale = true
-        guard !isRendering, let engine else { return }
-        isRendering = true
-        defer { isRendering = false }
-        while isStale {
-            isStale = false
-            guard let update = try? await engine.render() else { continue }
-            show(update, isOpening: isOpening)
-            isOpening = false
-            for request in update.requests { load(request, engine) }
+        if let drawing { return await drawing.value }
+        guard let engine else { return }
+        let drawing = Task {
+            while isStale {
+                isStale = false
+                guard let update = try? await engine.render() else { continue }
+                show(update, isOpening: isOpening)
+                isOpening = false
+                for request in update.requests { load(request, engine) }
+            }
+            drawing = nil
         }
+        self.drawing = drawing
+        await drawing.value
     }
 
     func show(_ update: TimelineEngine.Update, isOpening: Bool = false) {
