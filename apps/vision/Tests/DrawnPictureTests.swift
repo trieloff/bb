@@ -33,6 +33,9 @@ struct DrawnPictureTests {
         context.draw(picture, in: CGRect(x: 0, y: 0, width: 2, height: 1))
         #expect(pixels[0] > 220 && pixels[3] > 220, "\(pixels)")
         #expect(pixels[7] < 30, "What's empty isn't: \(pixels)")
+        // Also at the top, where a window has its bar.
+        let half = CGRect(x: picture.width / 2 + 4, y: 0, width: picture.width / 2 - 4, height: picture.height)
+        #expect(await DrawnPicture.isClear(try #require(picture.cropping(to: half))))
     }
 
     @Test func leavesOutBadgesAndWhatIsBroken() async throws {
