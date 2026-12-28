@@ -151,16 +151,18 @@ struct OneCardPictureTests {
         private static let least = (small: 148.0, medium: 321.0, height: 148.0)
     #endif
 
-    @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxLarge, .xxxLarge])
-    func fitsWhereThereIsLeastRoom(_ type: DynamicTypeSize) {
+    /// Wherever the Mac is, with "1:22 PM" and with "13:22".
+    @Test(arguments: [DynamicTypeSize.xSmall, .large, .xxLarge, .xxxLarge], ["en_US", "en_GB"])
+    func fitsWhereThereIsLeastRoom(_ type: DynamicTypeSize, region: String) {
         for (name, face) in Self.states {
             for (width, isSmall) in [(Self.least.small, true), (Self.least.medium, false)] {
                 let view = OneCardBody(entry: .init(date: Self.now, face: face), isSmall: isSmall)
                     .dynamicTypeSize(type)
+                    .environment(\.locale, Locale(identifier: region))
                 let host = UIHostingController(rootView: view)
                 host.safeAreaRegions = []
                 let needed = host.sizeThatFits(in: CGSize(width: width, height: 1)).height
-                #expect(needed <= Self.least.height, "\(name) needs \(needed) at \(width)")
+                #expect(needed <= Self.least.height, "\(name) needs \(needed) at \(width) in \(region)")
             }
         }
     }
