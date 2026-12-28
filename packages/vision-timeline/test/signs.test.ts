@@ -83,8 +83,6 @@ it("has the signs the app can draw", () => {
     ),
     "utf8",
   );
-  const known = [...swift.matchAll(/^\s+"(\w+)": "/gmu)].map(
-    ([, name]) => name,
-  );
+  const known = [...swift.matchAll(/^\s+"(\w+)": /gmu)].map(([, name]) => name);
   expect(known).toEqual([...SIGNS]);
 });

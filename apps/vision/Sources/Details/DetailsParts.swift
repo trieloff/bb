@@ -112,6 +112,13 @@ struct DetailsRow<Trailing: View>: View {
     #endif
 }
 
+extension ButtonStyle where Self == AttentionButtonStyle {
+    /// At the end of a `DetailsRow`.
+    static var onDetailsRow: Self {
+        .init(tone: .plain, height: Reach.capsule, reach: Reach.hand)
+    }
+}
+
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(

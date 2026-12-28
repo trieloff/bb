@@ -35,7 +35,7 @@ struct MainWindow: View {
         .onOpenURL { follow($0) }
         #if DEBUG
             // The Simulator asks before it opens a link, so scripts pass theirs
-            // at launch: -openLinks "bbvision://overview bbvision://window/…".
+            // at launch: -openLinks "bbvision://projects bbvision://window/…".
             .task {
                 let links = UserDefaults.standard.string(forKey: "openLinks") ?? ""
                 for link in links.split(separator: " ") {
@@ -75,12 +75,6 @@ struct MainWindow: View {
         case .pair(let pairing):
             model.offeredPairing = pairing
             model.isShowingServers = true
-        case .overview:
-            #if os(visionOS)
-                openWindow(id: WindowID.overview, value: RoomKey.only)
-            #else
-                break
-            #endif
         case .visit(let visit):
             model.requestedVisit = visit
         case .thread(let path):

@@ -39,14 +39,14 @@ struct DetailsPulls: View {
                 Text("Merging…").font(.subheadline).foregroundStyle(Shade.softWords)
             } else if pull.canMerge {
                 Button("Merge") { asked = entry }
-                    .buttonStyle(AttentionButtonStyle(tone: .plain))
+                    .buttonStyle(.onDetailsRow)
                     .accessibilityLabel("Merge number \(pull.number)")
                     .accessibilityIdentifier("merge-\(pull.number)")
             } else if entry.threadID == threadID, pull.state != .merged, pull.state != .closed,
                 pull.checks.state == "failing" || pull.attention == "conflicts"
             {
                 Button("Fix it") { onFix(entry) }
-                    .buttonStyle(AttentionButtonStyle(tone: .plain))
+                    .buttonStyle(.onDetailsRow)
                     .accessibilityLabel("Have number \(pull.number) fixed")
             }
         }
