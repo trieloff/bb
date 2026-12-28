@@ -207,7 +207,6 @@ interface SidebarStateBridgeProps {
   children: ReactNode;
 }
 
-/** "New thread" and the history buttons do not fit side by side below this. */
 function useSidebarMinWidth(): number {
   const largeTouchTargets = useAtomValue(largeTouchTargetsAtom);
   const isTouchInput = useTouchInput();

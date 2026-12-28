@@ -18,7 +18,6 @@ function applyTouchTargets(): void {
   }
 }
 
-/** Returns a function that stops following the preference. */
 export function initializeTouchTargets(): () => void {
   applyTouchTargets();
   return getDefaultStore().sub(largeTouchTargetsAtom, applyTouchTargets);
