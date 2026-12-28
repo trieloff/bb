@@ -136,7 +136,10 @@ struct PostShotTests {
     }
 
     @Test func cutsRightWhereAPageSaysNoWidth() async throws {
-        let html = "<!doctype html><head></head><article>\(Self.face("mira"))<p>Done.</p>\(Self.photo)</article>"
+        // X hides the edges of a tall one.
+        let photo = "<div style='overflow: hidden; width: 300px; height: 130px'><div style='margin-top: -20px'>"
+        let post = "\(Self.face("mira"))<p>Done.</p>\(photo)\(Self.photo)</div></div>"
+        let html = "<!doctype html><head></head><article>\(post)</article>"
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 550, height: 1200))
         let staged = try Staged(view)
         view.loadHTMLString(html, baseURL: nil)
@@ -144,6 +147,7 @@ struct PostShotTests {
         withExtendedLifetime(staged) {}
         let shot = try #require(taken)
         #expect(abs(shot.photo.size.width - 298) < 2, "\(shot.photo.size)")
+        #expect(abs(shot.photo.size.height - 128) < 2, "\(shot.photo.size)")
         #expect(try isRed(shot.photo, at: 0.45) && !isRed(shot.photo, at: 0.55), "It's shifted")
     }
 

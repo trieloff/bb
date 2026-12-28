@@ -12,6 +12,17 @@ function lookAtPost() {
     const { x, y, width, height } = element.getBoundingClientRect();
     return [x, y, width, height];
   };
+  const inView = (element) => {
+    let { left, top, right, bottom } = element.getBoundingClientRect();
+    for (let around = element; around !== post; around = around.parentElement) {
+      if (getComputedStyle(around).overflow === "visible") continue;
+      const box = around.getBoundingClientRect();
+      [left, top] = [Math.max(left, box.left), Math.max(top, box.top)];
+      right = Math.min(right, box.right);
+      bottom = Math.min(bottom, box.bottom);
+    }
+    return [left, top, right - left, bottom - top];
+  };
   const face = '[data-testid^="UserAvatar"]';
   const [, quoted] = post.querySelectorAll(face);
   const isOwn = (element) =>
@@ -36,7 +47,7 @@ function lookAtPost() {
 
   const portrait = post.querySelector(`${face} img`);
   return JSON.stringify({
-    photo: frame(photo),
+    photo: inView(photo),
     face: portrait?.naturalWidth > 1 ? frame(portrait) : null,
     isVideo: Boolean(video),
     width: innerWidth,

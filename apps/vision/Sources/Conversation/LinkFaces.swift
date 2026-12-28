@@ -9,6 +9,9 @@ struct GitHubFace: View {
     /// The author.
     let face: UIImage?
 
+    @ScaledMetric(relativeTo: .caption) private var faceSize = 16.0
+    @ScaledMetric(relativeTo: .caption) private var dotSize = 7.0
+
     private var isComment: Bool { github.type == "comment" }
 
     var body: some View {
@@ -25,7 +28,7 @@ struct GitHubFace: View {
                         Circle().fill(.fill.tertiary)
                             .overlay { if let face { Image(uiImage: face).resizable().scaledToFill() } }
                             .clipShape(.circle)
-                            .frame(width: 16, height: 16)
+                            .frame(width: faceSize, height: faceSize)
                             .padding(.leading, 3)
                     }
                     Text(author)
@@ -60,7 +63,7 @@ struct GitHubFace: View {
         HStack(spacing: 8) {
             ForEach(labels.prefix(3), id: \.self) { label in
                 HStack(spacing: 4) {
-                    Circle().fill(Color(code: "#\(label.color)") ?? .secondary).frame(width: 7, height: 7)
+                    Circle().fill(Color(code: "#\(label.color)") ?? .secondary).frame(width: dotSize, height: dotSize)
                     Text(label.name)
                 }
             }
@@ -70,7 +73,18 @@ struct GitHubFace: View {
         .lineLimit(1)
     }
 
-    @ViewBuilder private var facts: some View {
+    /// As much of them as there's room for.
+    private var facts: some View {
+        ViewThatFits(in: .horizontal) {
+            facts(.all)
+            facts(.some)
+            facts(.few)
+        }
+    }
+
+    private enum Share { case all, some, few }
+
+    @ViewBuilder private func facts(_ share: Share) -> some View {
         let state = hasActions || isComment ? nil : github.standing
         let lines = github.additions.flatMap { added in github.deletions.map { (added, $0) } }
         let comments = github.comments ?? 0
@@ -83,7 +97,7 @@ struct GitHubFace: View {
                 if let word = github.checksWord {
                     HStack(spacing: 3) {
                         Image(systemName: github.checksSymbol)
-                        Text(word)
+                        if share == .all { Text(word) }
                     }
                     .foregroundStyle(github.checksShade)
                 }
@@ -95,8 +109,8 @@ struct GitHubFace: View {
                     .monospacedDigit()
                 }
                 if let stars = github.stars { fact(stars, "star") }
-                if comments > 0 { fact(comments, "text.bubble") }
-                if let date { Text(date) }
+                if comments > 0, share != .few { fact(comments, "text.bubble") }
+                if let date, share != .few || github.checks == nil { Text(date) }
                 if github.type == "repository", let language = preview.detail { Text(language) }
             }
             .font(.caption)
@@ -217,6 +231,8 @@ struct PostFace: View {
     let face, sign, picture: UIImage?
     /// Whether it has a place for one, and whether there's none after all.
     let hasPhoto, isVideo, isMissing: Bool
+    @ScaledMetric(relativeTo: .subheadline) private var faceSize = 34.0
+    @ScaledMetric(relativeTo: .subheadline) private var signSize = 16.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
@@ -228,7 +244,7 @@ struct PostFace: View {
                 }
                 Spacer(minLength: 0)
                 if let sign {
-                    Image(uiImage: sign).resizable().scaledToFit().frame(width: 16, height: 16)
+                    Image(uiImage: sign).resizable().scaledToFit().frame(width: signSize, height: signSize)
                         .clipShape(.rect(cornerRadius: 3))
                 }
             }
@@ -297,6 +313,6 @@ struct PostFace: View {
                 }
             }
             .clipShape(.circle)
-            .frame(width: 34, height: 34)
+            .frame(width: faceSize, height: faceSize)
     }
 }
