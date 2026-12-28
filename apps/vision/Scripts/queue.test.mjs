@@ -150,7 +150,17 @@ test("waits for a run of an older branch", async () => {
     "First in line, waiting for a run outside the queue",
   ]);
   assert.match(await whoIsThere(), /Has it: a run outside the queue/u);
+  const note = path.join(cache, "simulator.json");
+  for (const checkout of ["~/cart", "~/till"]) {
+    writeFileSync(
+      note,
+      JSON.stringify({ checkout, since: "09:41", pid: process.pid }),
+    );
+    const words = `First in line, waiting for ${checkout}, since 09:41`;
+    await until(() => said.at(-1) === words);
+  }
   assert.ok(!hasBegun);
+  rmSync(note);
   older.stdin.end();
   await (await waiting).leave();
 });
