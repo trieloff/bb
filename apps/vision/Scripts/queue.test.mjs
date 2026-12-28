@@ -17,8 +17,16 @@ import { setTimeout as pause } from "node:timers/promises";
 const cache = mkdtempSync(path.join(os.tmpdir(), "bb-vision-queue-"));
 process.env.BB_VISION_CACHE = cache;
 delete process.env.BB_VISION_TURN;
-const { LIMITS, livingOf, obstacle, takeTurn, thisProcess, whoIsThere } =
-  await import("./queue.mjs");
+delete process.env.CI;
+const {
+  LIMITS,
+  inTurn,
+  livingOf,
+  obstacle,
+  takeTurn,
+  thisProcess,
+  whoIsThere,
+} = await import("./queue.mjs");
 const tickets = path.join(cache, "queue");
 const lock = path.join(cache, "simulator.lock");
 const quick = { ...LIMITS, look: 20 };
@@ -205,4 +213,15 @@ test("starts on a busy Mac after ten minutes, but never on a full disk", () => {
   assert.equal(obstacle(busy, LIMITS.patience), null);
   const full = { idle: 1, free: LIMITS.leastFree - 1 };
   assert.match(obstacle(full, 100 * LIMITS.patience), /40 GB/u);
+});
+
+test("has no line in CI, where each run has a Mac to itself", async () => {
+  const turn = await takeTurn("test", calm);
+  process.env.CI = "true";
+  try {
+    assert.equal(await inTurn("test", ({ waited }) => waited, calm), 0);
+  } finally {
+    delete process.env.CI;
+    await turn.leave();
+  }
 });

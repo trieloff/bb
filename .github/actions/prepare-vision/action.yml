@@ -1,0 +1,43 @@
+name: Prepare a Mac for DoubbleVision
+description: Chooses Xcode and installs what apps/vision/Scripts/test.mjs needs.
+
+inputs:
+  xcode:
+    description: Xcode version to build and test with
+    required: true
+  node-version:
+    required: true
+    description: Node version to install
+  pnpm-version:
+    required: true
+    description: Pinned pnpm version
+
+runs:
+  using: composite
+  steps:
+    - name: Choose Xcode
+      shell: bash
+      env:
+        XCODE: ${{ inputs.xcode }}
+      run: |
+        sudo xcode-select --switch "/Applications/Xcode_$XCODE.app"
+        xcodebuild -version
+        xcrun simctl list runtimes
+        df -h / | tail -1
+        sysctl -n hw.ncpu hw.memsize
+    - uses: ./.github/actions/setup-workspace-tools
+      with:
+        node-version: ${{ inputs.node-version }}
+        pnpm-version: ${{ inputs.pnpm-version }}
+    - name: Install dependencies
+      shell: bash
+      run: >-
+        bash .github/actions/setup-workspace/install-dependencies.sh --ignore-scripts
+        --filter "@bb/vision-timeline..." --filter "@bb/demo-server"
+        --filter "@bb/domain..." --filter "@bb/server-contract..." --filter "@bb/text-utils..."
+    - name: Install XcodeGen
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: "1"
+        HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      run: command -v xcodegen || brew install --quiet xcodegen

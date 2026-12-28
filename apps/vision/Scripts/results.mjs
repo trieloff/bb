@@ -60,7 +60,11 @@ export function withLogged(cases, { ended }) {
   return [...cases, ...others.map(([, test]) => test)];
 }
 
-export function restOf(only, { cases, tests, unit }, { unitTests }) {
+export function restOf(
+  { only, skip: others = [] },
+  { cases, tests, unit },
+  { unitTests },
+) {
   const hasUnits = unit > 0 && cases.some(({ bundle }) => bundle === unitTests);
   const done = [
     ...(hasUnits ? [unitTests] : []),
@@ -73,7 +77,7 @@ export function restOf(only, { cases, tests, unit }, { unitTests }) {
   if (only.length > 0 && left.length === 0) return null;
   const skip =
     only.length === 0
-      ? done
+      ? [...others, ...done]
       : done.filter((end) => left.some((test) => isWithin(end, test)));
   return { only: left, skip };
 }

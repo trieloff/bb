@@ -28,6 +28,7 @@ import {
   versionsFor,
 } from "./builds.mjs";
 import { homeOf, withPnpm } from "./packages.mjs";
+import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
 import { CACHE, inTurn } from "./queue.mjs";
 import { followTests, joined, restOf, withLogged } from "./results.mjs";
 import { noteRun } from "./runs.mjs";
@@ -70,11 +71,13 @@ const APP_TESTS = {
   scheme: "BBVision",
   unitTests: "BBVisionTests",
   screenTests: "BBVisionUITests",
+  screens: "UITests",
 };
 const WATCH_TESTS = {
   scheme: "BBVisionWatch",
   unitTests: "BBVisionWatchTests",
   screenTests: "BBVisionWatchUITests",
+  screens: "Watch/UITests",
 };
 const IOS = {
   sdk: "iphonesimulator",
@@ -233,6 +236,7 @@ largest Apple Watch, with an app and tests of their own. mac is only built.
   --all                  every test on every simulator
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
                          of the watch app's only if you name watch or ultra
+  --part <1/3>           only the first of three parts of a simulator's tests
   --build-only           builds for all to share, without a test
   --from <build>         a build from any checkout: its commit, a branch or a folder
   --no-build             the last build of this checkout
@@ -245,6 +249,7 @@ const { values: options, positionals } = parseArgs({
   options: {
     all: { type: "boolean", default: false },
     only: { type: "string", multiple: true, default: [] },
+    part: { type: "string" },
     "build-only": { type: "boolean", default: false },
     from: { type: "string" },
     "no-build": { type: "boolean", default: false },
@@ -267,6 +272,7 @@ if (options.help || unknown.length > 0 || sources.length > 1) {
   console.log(USAGE);
   process.exit(options.help ? 0 : 1);
 }
+const part = options.part ? readPart(options.part) : null;
 const platforms = [...new Set(chosen.map((name) => PLATFORMS[name]))];
 const sdks = platforms.map(({ sdk }) => sdk);
 const tested = chosen.filter((name) => name in SIMULATORS);
@@ -622,6 +628,7 @@ async function startServers(app) {
 }
 
 function bundleOf(only, { unitTests, screenTests }) {
+  if (only === unitTests) return only;
   const isScreenTest = only.startsWith("SmokeTests");
   return `${isScreenTest ? screenTests : unitTests}/${only}`;
 }
@@ -631,10 +638,20 @@ function testsFor({ differs = [] }) {
   return options.all ? [] : differs;
 }
 
-function missingFrom(cases, { differs = [] }) {
-  if (options.only.length > 0 || options.all) return [];
+function selectionFor(simulator, app) {
+  const { unitTests, screens } = simulator.platform;
+  return selectionOf({
+    named: testsFor(simulator),
+    all: screenTestsIn(path.join(app ?? APP, screens)),
+    part,
+    unitTests,
+  });
+}
+
+function missingFrom(cases, only) {
+  if (options.only.length > 0) return [];
   const names = new Set(cases.map((test) => test.name.replace(/\(.*$/u, "")));
-  return differs
+  return only
     .map((test) => test.split("/")[1])
     .filter((test) => !names.has(test));
 }
@@ -793,14 +810,20 @@ async function testAll(name, port, build) {
       (suffix) => test(name, port, build, selection, `${part}${suffix}`),
       settings,
     );
-  const only = testsFor(SIMULATORS[name]).map((one) => bundleOf(one, platform));
-  const first = await attempt({ only, skip: [] }, "");
+  const selection = selectionFor(SIMULATORS[name], build.app);
+  const inBundles = (tests) => tests.map((one) => bundleOf(one, platform));
+  const only = inBundles(selection.only);
+  const skip = inBundles(selection.skip);
+  const first = { ...(await attempt({ only, skip }, "")), selection };
   const reason = first.tests.startsNoApp ? REASONS.blind : REASONS[first.cut];
-  const rest = reason && !isStopping && restOf(only, first, platform);
+  const rest = reason && !isStopping && restOf({ only, skip }, first, platform);
   if (!rest) return first;
   console.log(`  ${reason}. Going on with the rest after a restart.`);
   try {
-    return joined(first, await attempt(rest, "-rest"), platform);
+    return {
+      ...joined(first, await attempt(rest, "-rest"), platform),
+      selection,
+    };
   } catch (error) {
     if (isStopping) throw error;
     console.log(`  ${error.message.split("\n")[0]}`);
@@ -831,7 +854,7 @@ function summarize(outcome) {
     .filter((test) => /UITests$/u.test(test.bundle))
     .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
-  const missing = missingFrom(cases, outcome);
+  const missing = missingFrom(cases, outcome.selection.only);
   const isWhole = hasFinished && !cut && cases.length > 0;
   const isSound = isWhole && failed.length === 0 && missing.length === 0;
   const details = [
@@ -919,8 +942,7 @@ try {
     const { result, time } = await wait("simulator", () =>
       timed(() => testAll(name, port, { ...shared, app })),
     );
-    const { differs } = SIMULATORS[name];
-    const summary = summarize({ ...result, differs, total: time });
+    const summary = summarize({ ...result, total: time });
     summaries.push(summary);
     console.log([summary.row, ...summary.details].join("\n"));
   }
