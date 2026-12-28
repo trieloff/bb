@@ -60,6 +60,8 @@ final class Conversation {
     /// Whether the thread can go on from an earlier message, once or again.
     private(set) var canFork = false
     private(set) var canEdit = false
+    /// What the thread's agent is called, for who can't see whose words are where.
+    private(set) var agentName: String?
     /// The plugins the server runs, by id.
     private(set) var plugins: Set<String> = []
     /// The message the person just sent, until the server has it.
@@ -353,6 +355,7 @@ final class Conversation {
         leftAt = nil
         if lastReadAt != thread.lastReadAt { lastReadAt = thread.lastReadAt }
         let provider = await provider(thread.providerId)
+        if agentName != provider?.displayName { agentName = provider?.displayName }
         canFork =
             provider?.capabilities?.supportsFork == true && thread.environmentId != nil
             && thread.archivedAt == nil
@@ -385,6 +388,7 @@ final class Conversation {
     private struct Provider: Decodable {
         struct Capabilities: Decodable { let supportsFork: Bool? }
         let id: String
+        let displayName: String?
         let capabilities: Capabilities?
     }
 

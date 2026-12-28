@@ -147,10 +147,13 @@ private struct PictureScreen: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(slide.title.isEmpty ? "Picture" : slide.title)
+        .accessibilityLabel(slide.spoken)
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("large-picture")
         .accessibilityAction(.escape) { show.close() }
+        .accessibilityScrollAction { edge in
+            if edge == .trailing { show.go(1) } else if edge == .leading { show.go(-1) }
+        }
     }
 
     @ToolbarContentBuilder
@@ -182,11 +185,11 @@ private struct PictureScreen: View {
     /// For a keyboard, which the buttons say nothing of.
     private var keys: some View {
         ZStack {
-            Button("Previous") { withAnimation { show.go(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("Next") { withAnimation { show.go(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Previous") { withAnimation(.unlessStill()) { show.go(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Next") { withAnimation(.unlessStill()) { show.go(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
             Button("Close") { show.close() }.keyboardShortcut(.space, modifiers: [])
         }
         .opacity(0)
-        .accessibilityHidden(true)
+        .isSilent()
     }
 }

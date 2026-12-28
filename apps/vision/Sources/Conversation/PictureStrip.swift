@@ -86,7 +86,7 @@ struct PictureStrip: View {
     private var strip: some View {
         if !left.isEmpty {
             NearGate(height: Self.height, place: $place) {
-                GalleryStrip(items: left, alignment: alignment) { picture in
+                GalleryStrip(items: left, alignment: alignment, isOneStop: true) { picture in
                     width(picture)
                 } card: { picture in
                     PictureCard(
@@ -162,6 +162,11 @@ private struct PictureCard: View {
         }
         .accessibilityLabel(picture.label.isEmpty ? "Picture" : picture.label)
         .accessibilityIdentifier("picture")
+        .speaks(
+            SpokenCard(
+                label: picture.label.isEmpty ? "Picture" : picture.label,
+                value: fate == .unreachable ? "Unavailable" : "", traits: [.isButton, .isImage],
+                open: file == nil ? nil : { open(image) }))
     }
 
     private var file: URL? { if case .there(let file, _) = fate { file } else { nil } }

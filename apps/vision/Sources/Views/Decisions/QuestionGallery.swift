@@ -23,7 +23,7 @@ struct QuestionGallery: View {
     private static let least = 60.0
 
     var body: some View {
-        GalleryStrip(items: question.images.indices.map(Place.init), alignment: alignment) {
+        GalleryStrip(items: question.images.indices.map(Place.init), alignment: alignment, isOneStop: true) {
             cardWidth($0.index)
         } card: { place in
             QuestionPicture(
@@ -99,6 +99,11 @@ private struct QuestionPicture: View {
         .disabled(image == nil)
         .accessibilityLabel(label)
         .accessibilityIdentifier("question-picture")
+        // The strip says which one of them it is.
+        .speaks(
+            SpokenCard(
+                label: isMissing ? label : "Picture", traits: [.isButton, .isImage],
+                open: image == nil ? nil : { open(image) }))
         .task {
             guard image == nil else { return }
             var found: UIImage?

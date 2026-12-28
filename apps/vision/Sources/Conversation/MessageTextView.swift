@@ -54,7 +54,7 @@ struct MarkdownDocument: View {
                 guard let name else { return }
                 heading = nil
                 guard let place = text.place(of: name) else { return }
-                withAnimation { scroll.scrollTo(place, anchor: .top) }
+                withAnimation(.unlessStill()) { scroll.scrollTo(place, anchor: .top) }
             }
         }
         .environment(\.threadColumn, column)
@@ -123,6 +123,8 @@ private struct MessageBlock: View {
                 .environment(\.inlineCode, .init(style: level == 1 ? .title3 : .headline, isStrong: true))
                 .environment(\.isSoft, false)
                 .accessibilityAddTraits(.isHeader)
+                // Above them are those that begin a turn.
+                .accessibilityHeading(level == 1 ? .h2 : level == 2 ? .h3 : .h4)
         case .code(let language, let code):
             CodeBlock(language: language, code: code)
         case .quote(let blocks):
@@ -194,6 +196,7 @@ struct InlineText: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accents) private var accents
     @Environment(\.isSoft) private var isSoft
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     let text: AttributedString
     /// Not where holding it does something else, as it takes a while to set up for each text.
     var isSelectable = true
@@ -219,7 +222,10 @@ struct InlineText: View {
                     in: Shade.inWords.color(in: colorScheme, accents))
                 if name != nil, case .thread = link { named.link = url }
                 text.replaceSubrange(run.range, with: named)
-            } else if let intent = run.inlinePresentationIntent {
+                continue
+            }
+            if needsMoreThanColour, run.link != nil { text[run.range].underlineStyle = .single }
+            if let intent = run.inlinePresentationIntent {
                 let isBold = intent.contains(.stronglyEmphasized)
                 if intent.contains(.code) {
                     // With it, the system would set it in a font of its own.
@@ -319,6 +325,8 @@ struct CodeBlock: View {
     let code: String
     @State private var known: (code: String, drawn: AttributedString)?
 
+    private var name: String { language.map { "\($0) code" } ?? "Code" }
+
     /// What's new since it was read has no colours yet.
     private var drawn: AttributedString {
         guard let known, code.hasPrefix(known.code) else { return AttributedString(code) }
@@ -338,7 +346,19 @@ struct CodeBlock: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.fill.quaternary, in: GalleryCard.shape)
         .overlay(alignment: .topTrailing) { CopyButton(text: code).padding(4) }
-        .accessibilityLabel(language.map { "\($0) code" } ?? "Code")
+        .isOneStop(
+            SpokenCard(
+                label: name, value: code, traits: .isStaticText,
+                others: [
+                    .init(name: "Copy") {
+                        UIPasteboard.general.string = code
+                        AccessibilityNotification.Announcement("Copied").post()
+                    }
+                ])
+        )
+        .speechAlwaysIncludesPunctuation()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
         .task(id: code) {
             guard let language = language?.split(separator: " ").first else { return }
             if isBeingWritten, (try? await Task.sleep(for: .milliseconds(300))) == nil { return }

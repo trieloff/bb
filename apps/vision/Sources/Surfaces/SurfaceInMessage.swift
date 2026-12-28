@@ -210,9 +210,11 @@ struct SurfaceFileRow: View {
         Button { if let link { openURL(link) } } label: {
             HStack(spacing: 12) {
                 Image(systemName: "inset.filled.righthalf.rectangle").foregroundStyle(Shade.softWords)
+                    .accessibilityHidden(true)
                 Text(title).fontWeight(.medium).lineLimit(2).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.footnote.bold()).foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, GalleryCard.margin)
             .padding(.vertical, 12)

@@ -42,7 +42,7 @@ struct ThreadDetailsTests {
         let failing = try pull("open", "checks_failed", "failing", failed: 2, inMergeQueue: "true")
         #expect(failing.sign == .pullQueued && failing.status?.tone == .problem)
         #expect(failing.standing == "Queued, 2 failing")
-        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests")
+        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, one with a problem")
     }
 
     @Test func offersToMergeOnlyWhatGitHubTakes() throws {
@@ -70,7 +70,8 @@ struct ThreadDetailsTests {
         func figure(_ pulls: PullRequest...) -> ThreadFigure? { .pulls(pulls) }
         #expect(figure() == nil)
         #expect(figure(ready, merged)?.spoken == "1 open pull request")
-        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests")
+        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests, one with a problem")
+        #expect(figure(broken)?.spoken == "1 open pull request with a problem")
         #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.sign.shade)
         #expect(figure(merged)?.spoken == "1 pull request")
     }

@@ -35,7 +35,7 @@ struct ThreadDecisionPanel: View {
                         item.kind == .question && item.state != .open
                             && before.contains { $0.id == item.id && $0.state == .open }
                     }
-                    if let answered { withAnimation { list.scrollTo(answered.id) } }
+                    if let answered { withAnimation(.unlessStill()) { list.scrollTo(answered.id) } }
                 }
             }
             .navigationTitle("Decision")

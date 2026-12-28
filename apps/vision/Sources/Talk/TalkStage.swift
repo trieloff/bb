@@ -56,7 +56,7 @@ struct TalkStage: ViewModifier {
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
                 .onFoldChange { fold = $0 }
                 .overlay { if let shell, isFull, !coversAll { beside(shell) } }
-                .animation(.snappy, value: isFull)
+                .animation(.unlessStill(.snappy), value: isFull)
                 .fullScreenCover(isPresented: covering) {
                     if let shell { TalkCover(shell: shell) }
                 }

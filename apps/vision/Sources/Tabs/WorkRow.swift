@@ -166,6 +166,7 @@ struct NewsDot: View {
 
 /// Whom a thread works for, and to the right as many of its numbers as there's room for.
 private struct FittingFigures: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     let place: String
     let figures: [ThreadFigure]
 
@@ -187,6 +188,9 @@ private struct FittingFigures: View {
                     if let symbol = figure.symbol {
                         Image(sign: symbol).imageScale(.small)
                             .foregroundStyle(figure.shade.inRow)
+                    }
+                    if figure.isBroken, needsMoreThanColour {
+                        Image(systemName: "xmark").imageScale(.small).foregroundStyle(figure.shade.inRow)
                     }
                     ForEach(Array(figure.pieces.enumerated()), id: \.offset) { _, piece in
                         Text(piece.text).foregroundStyle((piece.shade ?? .softWords).inRow)

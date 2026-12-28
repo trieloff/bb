@@ -468,6 +468,7 @@ private struct SettingLabel: View {
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.footnote.bold())
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 14)

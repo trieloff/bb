@@ -21,7 +21,11 @@ struct LookCard: View {
             AutomationLook(call: call, look: automation, scale: scale, open: open)
         case .status(let headline): StatusLook(call: call, headline: headline, open: open)
         case .search(let search): SearchLook(call: call, look: search, open: open)
-        case nil: Rectangle().fill(Shade.paper).modifier(PaperCard())
+        case nil:
+            Rectangle().fill(Shade.paper).modifier(PaperCard())
+                .accessibilityElement()
+                .accessibilityLabel(call.title)
+                .speaks(SpokenCard(label: call.title, value: call.spokenState, open: open))
         }
     }
 }
@@ -70,15 +74,26 @@ struct LookFrame<Content: View>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(called ?? title)
-        .accessibilityValue([spoken, note?.text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityAction { (lead ?? others.first?.action ?? open)() }
+        .accessibilityValue(value)
+        .accessibilityAction(.default, leading)
         .accessibilityActions {
             ForEach(others.indices, id: \.self) { index in
                 Button(others[index].name, action: others[index].action)
             }
             Button("Show the call", action: open)
         }
+        .speaks(
+            SpokenCard(
+                label: called ?? title, value: value, open: leading,
+                others: others.map { .init(name: $0.name, action: $0.action) }
+                    + [.init(name: "Show the call", action: open)]))
     }
+
+    private var value: String {
+        [spoken, note?.text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    private var leading: () -> Void { lead ?? others.first?.action ?? open }
 
     private var room: some View {
         Color.clear

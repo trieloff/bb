@@ -16,7 +16,9 @@ struct ThreadFigure: Identifiable, Equatable {
     let pieces: [Piece]
     /// What it's a number of.
     let caption: String
-    let spoken: String
+    var spoken: String
+    /// Whether something is wrong with one, which otherwise only its colour says.
+    var isBroken = false
 
     var id: String { kind.rawValue }
 }
@@ -61,10 +63,15 @@ extension ThreadFigure {
         let shown = open.isEmpty ? pulls : open
         guard let first = shown.first else { return nil }
         let isBroken = open.contains { $0.state == .open && $0.status?.tone == .problem }
-        return .init(
+        var figure = Self(
             kind: .pulls, symbol: first.sign.symbol, shade: isBroken ? .alarming : first.sign.shade,
             count: shown.count, (open.isEmpty ? "" : "open ") + "pull request",
             open.isEmpty ? "PR" : "Open PR")
+        if isBroken {
+            figure.isBroken = true
+            figure.spoken += shown.count == 1 ? " with a problem" : ", one with a problem"
+        }
+        return figure
     }
 
     /// Those that need the person, or else those at work, or else all.

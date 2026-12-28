@@ -21,6 +21,7 @@ struct SurfaceChartView: View {
     enum Kind: String { case bar, line, area, point }
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     let data: SurfaceChartData
     let kind: Kind
     let title, unit: String
@@ -147,21 +148,36 @@ struct SurfaceChartView: View {
             }
             LineMark(x: x, y: y, series: .value("", mark.piece))
                 .foregroundStyle(by: series)
-                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+                .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round, dash: dash(mark.series)))
                 .accessibilityLabel(name(mark))
                 .accessibilityValue(SurfaceNumber.text(mark.value, unit: unit))
             // One between two gaps has no line.
             if data.xs.count <= 12 || mark.x == chosen {
-                PointMark(x: x, y: y).foregroundStyle(by: series).symbolSize(28).accessibilityHidden(true)
+                PointMark(x: x, y: y).foregroundStyle(by: series).symbol(shape(mark.series)).symbolSize(28)
+                    .accessibilityHidden(true)
             }
         case .point:
             PointMark(x: x, y: y)
                 .foregroundStyle(by: series)
+                .symbol(shape(mark.series))
                 .symbolSize(60)
                 .accessibilityLabel(name(mark))
                 .accessibilityValue(SurfaceNumber.text(mark.value, unit: unit))
         }
     }
+
+    // MARK: - Without colours
+
+    private static let shapes: [BasicChartSymbolShape] = [.circle, .square, .triangle, .diamond, .cross, .pentagon]
+    private static let dashes: [[CGFloat]] = [[], [7, 5], [2, 5], [12, 5], [12, 5, 2, 5], [4, 4]]
+
+    /// Its place among those that look different, where colours don't tell; always the first else.
+    private func look(_ series: String) -> Int {
+        needsMoreThanColour ? (data.series.firstIndex(of: series) ?? 0) % Self.shapes.count : 0
+    }
+
+    private func shape(_ series: String) -> BasicChartSymbolShape { Self.shapes[look(series)] }
+    private func dash(_ series: String) -> [CGFloat] { Self.dashes[look(series)] }
 
     private func bar(_ mark: Mark) -> BarMark {
         let thick = hasLegend ? MarkDimension.automatic : .fixed(isHorizontal ? 16 : min(34, slot * 0.7))
@@ -227,10 +243,33 @@ struct SurfaceChartView: View {
 
     private func key(_ index: Int, _ words: String) -> some View {
         HStack(spacing: 6) {
-            RoundedRectangle(cornerRadius: 3).fill(Self.colours[index]).frame(width: 11, height: 11)
+            if needsMoreThanColour, kind != .bar {
+                Group {
+                    if kind == .point {
+                        Self.shapes[index % Self.shapes.count].fill(Self.colours[index]).frame(width: 11)
+                    } else {
+                        Line().stroke(
+                            Self.colours[index],
+                            style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: Self.dashes[index % Self.dashes.count])
+                        ).frame(width: 30)
+                    }
+                }
+                .frame(height: 11)
+            } else {
+                RoundedRectangle(cornerRadius: 3).fill(Self.colours[index]).frame(width: 11, height: 11)
+            }
             Text(words)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private struct Line: Shape {
+        func path(in rect: CGRect) -> Path {
+            Path {
+                $0.move(to: CGPoint(x: rect.minX, y: rect.midY))
+                $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
+            }
+        }
     }
 
     private func tip(_ x: String) -> some View {

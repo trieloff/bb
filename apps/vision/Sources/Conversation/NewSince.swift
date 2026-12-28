@@ -19,6 +19,7 @@ struct NewSince: View {
         .anchorPreference(key: NewSinceLine.self, value: .bounds) { $0 }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+        .accessibilityHeading(.h1)
     }
 
     private var line: some View { Rectangle().fill(Shade.link.opacity(0.45)).frame(height: 1) }

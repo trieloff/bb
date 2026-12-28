@@ -1,3 +1,4 @@
+import Accessibility
 import Foundation
 import Observation
 import UIKit
@@ -36,6 +37,13 @@ final class AttentionDesk {
 
     /// How long an answer can be taken back. The server counts for itself.
     @ObservationIgnored var holdTime: Duration = .seconds(AttentionAnswer.holdTime)
+    /// Tells VoiceOver of a question that comes in, wherever in the app someone is.
+    @ObservationIgnored var announce: (String) -> Void = { words in
+        var words = AttributedString(words)
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
+    }
+    @ObservationIgnored private var arrivals = Arrivals()
     /// Sends a request to the server the desk is at.
     @ObservationIgnored private var send: Send?
     /// As it was read, with what was answered since.
@@ -84,6 +92,7 @@ final class AttentionDesk {
         self.send = send
         expiry?.cancel()
         attention = nil
+        arrivals = Arrivals()
         latest = nil
         undoable = nil
         failure = nil
@@ -101,6 +110,7 @@ final class AttentionDesk {
         }
         latest = attention
         show()
+        if let attention, let news = arrivals.news(in: attention) { announce(news) }
     }
 
     private func show() {

@@ -110,8 +110,13 @@ private struct LetterHead: View {
             Button { openURL(url) } label: { line(isLink: true) }
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens the thread")
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHeading(.h1)
         } else {
             line(isLink: false)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHeading(.h1)
         }
     }
 
@@ -186,11 +191,15 @@ struct LetterCard: View {
         .contextMenu { LetterMenuItems(letter: letter) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(
-            [letter.name(on: model.board), letter.from?.did]
-                .compactMap(\.self).joined(separator: ", "))
+        .accessibilityLabel(name)
         .accessibilityValue(String(letter.text.source.prefix(300)))
         .accessibilityIdentifier("letter-card")
+        // Also instead of what a letter has in it.
+        .speaks(SpokenCard(label: name, value: String(letter.text.source.prefix(300)), open: open))
+    }
+
+    private var name: String {
+        [letter.name(on: model.board), letter.from?.did].compactMap(\.self).joined(separator: ", ")
     }
 }
 

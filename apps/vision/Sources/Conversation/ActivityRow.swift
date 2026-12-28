@@ -142,6 +142,7 @@ private struct NoteText: View {
             Text(text).foregroundStyle(isBad ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
         case .since(let date):
             Text(date, style: .timer).monospacedDigit().foregroundStyle(.tertiary)
+                .accessibilityLabel("since \(date.moment(from: .now))")
         case .diff(let added, let removed):
             HStack(spacing: 4) {
                 if added > 0 { Text(verbatim: "+\(added)").foregroundStyle(.green) }

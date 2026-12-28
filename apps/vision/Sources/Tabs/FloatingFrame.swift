@@ -79,8 +79,8 @@
                     ) { details }
                 }
                 .background { Ground() }
-                .animation(.snappy, value: showsList)
-                .animation(.snappy, value: showsDetails)
+                .animation(.unlessStill(.snappy), value: showsList)
+                .animation(.unlessStill(.snappy), value: showsDetails)
                 .environment(\.floatingRoom, room)
                 .onChange(of: room, initial: true) { _, room in
                     places.floatSidebars(beside: room.isBeside)
@@ -104,6 +104,8 @@
                 .accessibilityElement()
                 .accessibilityLabel("Close sidebar")
                 .accessibilityAddTraits(.isButton)
+                // Its middle may be under a sidebar.
+                .accessibilityAction { places.uncoverThread() }
                 .transition(.opacity)
         }
 
