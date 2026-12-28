@@ -44,7 +44,7 @@ struct SignTests {
     /// Nothing else says that one is missing: the place for it stays empty. So every name
     /// in the code is looked for, wherever that lies on the Mac that runs this.
     @Test func hasEverySignTheCodeNames() throws {
-        let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let app = AppFiles.folder
         let names = try ["Sources", "Watch", "Widgets"].flatMap { try Self.signs(in: app.appending(path: $0)) }
         try #require(names.count > 200 || !FileManager.default.fileExists(atPath: app.path()))
         for (name, file) in names { #expect(UIImage(sign: name) != nil, "\(name) in \(file)") }
