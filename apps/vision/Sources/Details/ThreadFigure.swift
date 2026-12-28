@@ -41,7 +41,7 @@ extension ThreadBoard {
             .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
             .jobs(thread.jobCount + thread.agentCount),
             news.appointments[thread.id]?.first.map { .due($0.date, from: time) },
-            (changes ?? news.changes[thread.id]).flatMap { .changes($0) },
+            (changes ?? news.changes[thread.id]).flatMap { .magnitude(of: $0) },
             memory.map { .memory($0) },
         ].compactMap(\.self)
     }
@@ -118,6 +118,24 @@ extension ThreadFigure {
             ],
             caption: "Changes",
             spoken: "\(changes.insertions) lines added, \(changes.deletions) removed")
+    }
+
+    /// How big the changes are to the power of ten, for lists: "100K" from 100,000 lines up
+    /// to a million.
+    static func magnitude(of changes: ThreadFacts.Changes) -> Self? {
+        guard changes.files > 0 else { return nil }
+        let lines = changes.insertions + changes.deletions
+        var power = 1
+        while lines / power >= 10 { power *= 10 }
+        let isSmall = power == 1
+        return .init(
+            kind: .changes, symbol: "plusminus",
+            pieces: [
+                .init(text: isSmall ? "<10" : power.formatted(.number.notation(.compactName)))
+            ],
+            caption: "Changes",
+            spoken: isSmall
+                ? "Fewer than 10 lines changed" : "At least \(power.formatted()) lines changed")
     }
 
     static func memory(_ usage: ContextUsage) -> Self {

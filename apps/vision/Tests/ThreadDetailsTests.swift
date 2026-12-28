@@ -89,6 +89,20 @@ struct ThreadDetailsTests {
         #expect(many?.spoken == "12400 lines added, 0 removed")
         #expect((many?.pieces.first?.text.count ?? 9) <= 5)
     }
+
+    @Test("Lists tell only how big the changes are", arguments: [
+        (0, 0, "<10"), (6, 3, "<10"), (6, 4, "10"), (99, 0, "10"), (0, 384, "100"),
+        (999, 1, 1_000.formatted(.number.notation(.compactName))),
+        (125_000, 384, 100_000.formatted(.number.notation(.compactName))),
+    ])
+    func tellsMagnitude(added: Int, removed: Int, text: String) {
+        let changes = ThreadFacts.Changes(files: 1, insertions: added, deletions: removed)
+        #expect(ThreadFigure.magnitude(of: changes)?.pieces.map(\.text) == [text])
+    }
+
+    @Test func tellsNoMagnitudeWithoutChanges() {
+        #expect(ThreadFigure.magnitude(of: .init()) == nil)
+    }
 }
 
 @MainActor
