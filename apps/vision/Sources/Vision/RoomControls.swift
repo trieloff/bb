@@ -9,7 +9,6 @@ struct RoomControls: ToolbarContent {
         ToolbarItemGroup(placement: .bottomOrnament) {
             NewThreadButton(shell: shell)
             OwnWindowButton()
-            OverviewToggle()
             SettingsMenu(shell: shell)
         }
     }
@@ -25,31 +24,6 @@ private struct OwnWindowButton: View {
         }
         .disabled(places.thread == nil)
         .accessibilityIdentifier("open-current-thread-in-window")
-    }
-}
-
-/// Shows and hides the coordinators in the room.
-private struct OverviewToggle: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
-    @Environment(\.dismissWindow) private var dismissWindow
-
-    var body: some View {
-        Toggle(
-            model.board.decisions == nil ? "Projects" : "Coordinators",
-            systemImage: "square.stack.3d.up.fill", isOn: isOpen
-        )
-        .accessibilityIdentifier("overview")
-    }
-
-    private var isOpen: Binding<Bool> {
-        Binding { model.isOverviewOpen } set: { isOpen in
-            if isOpen {
-                openWindow(id: WindowID.overview, value: RoomKey.only)
-            } else {
-                dismissWindow(id: WindowID.overview, value: RoomKey.only)
-            }
-        }
     }
 }
 

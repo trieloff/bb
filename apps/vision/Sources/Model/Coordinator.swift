@@ -9,9 +9,8 @@ struct Coordinator: Identifiable, Hashable, Sendable {
         /// Of the open ones and the drafts.
         let failing: Int
         let issues: Int
-        /// How many issues were closed on an average day of the last two weeks.
-        var closedPerDay = 0.0
-        /// How long the open issues take at that rate; nil if none was closed.
+        /// How long the open issues take at the pace of the last two weeks; nil if none
+        /// was closed.
         var drainDays: Int?
     }
 
@@ -38,9 +37,6 @@ struct Coordinator: Identifiable, Hashable, Sendable {
     var archivedPulls: ArchivedPulls?
     /// How many of its workers were archived lately, where that is what counts.
     var archivedWorkers: Int?
-    /// How many threads were done with on an average day of the last two weeks,
-    /// for a project without a repository.
-    var threadsPerDay: Double?
     /// Each day's median hours to resolution, oldest first; nil without any.
     var resolutionHours: [Double?] = []
 

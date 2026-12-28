@@ -3,7 +3,6 @@ import SwiftUI
 enum WindowID {
     static let main = "main"
     static let thread = "thread"
-    static let overview = "overview"
     static let eye = "eye"
     static let design = "design"
     static let talk = "talk"
