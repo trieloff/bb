@@ -26,7 +26,7 @@
                 } minimal: {
                     IslandMinimal(news: news)
                 }
-                // The water goes from edge to edge.
+                // The water goes as far out as the system lets it.
                 .contentMargins([.horizontal, .bottom], 0, for: .expanded)
                 .widgetURL(news.link)
                 .keylineTint(news.shade.dark)
