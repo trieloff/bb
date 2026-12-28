@@ -115,6 +115,8 @@ installed there. Run the commands on the machine with the server:
 bb plugin install git:github.com/ai-ecoverse/bb-decisions
 bb plugin install git:github.com/ai-ecoverse/bb-audio
 bb plugin install git:github.com/ai-ecoverse/bb-unfurl
+bb plugin install git:github.com/ai-ecoverse/bb-a2ui
+bb plugin install git:github.com/ai-ecoverse/bb-rex
 bb plugin list
 ```
 
@@ -123,8 +125,11 @@ bb plugin list
 | [Decisions](https://github.com/ai-ecoverse/bb-decisions) | 0.51     | Answers in the Inbox, coordinators, snooze and settle, search in pull requests |
 | [Audio](https://github.com/ai-ecoverse/bb-audio)         | 0.52     | Talking with bb                                                                |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | 0.52     | Cards for links, with Merge and Close for pull requests                        |
+| [A2UI](https://github.com/ai-ecoverse/bb-a2ui)           | 0.52     | Cards, charts, tables and forms in answers                                     |
+| [Rex](https://github.com/ai-ecoverse/bb-rex)             | 0.52     | A thread's terminal, in the Rex app                                            |
 
-Two more, A2UI (surfaces in answers) and Rex (terminals), are not published yet.
+The Rex plugin also needs [Rex](https://www.superlogical.com/rex) itself, on the machine
+the thread runs on and on the device with the app.
 
 The same maintainers have plugins that the app doesn't need. They add agents and
 machines to bb itself:
