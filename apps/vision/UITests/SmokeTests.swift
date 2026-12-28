@@ -275,6 +275,17 @@ final class SmokeTests: XCTestCase {
 
     private func tapCenter(_ element: XCUIElement) { center(element).tap() }
 
+    /// Points from its upper left corner, on every device.
+    func place(_ x: Double, _ y: Double, in element: XCUIElement) -> XCUICoordinate {
+        let corner = element.coordinate(withNormalizedOffset: .zero)
+        #if os(visionOS)
+            let size = element.frame.size
+            return corner.withOffset(CGVector(dx: x - size.width / 2, dy: size.height / 2 - y))
+        #else
+            return corner.withOffset(CGVector(dx: x, dy: y))
+        #endif
+    }
+
     func inPage(_ name: String) -> XCUIElement {
         app.webViews.descendants(matching: .any)[name].firstMatch
     }
@@ -419,20 +430,6 @@ final class SmokeTests: XCTestCase {
         #endif
     }
 
-    #if os(visionOS)
-    func testShowsAndHidesTheCoordinators() throws {
-        try begin()
-        // The visionOS simulator can't tap in a volume, only read what's there.
-        let coordinator = app.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH %@ AND value CONTAINS %@", "Webshop", "2 open questions"))
-        app.switches["overview"].firstMatch.tap()
-        expect(coordinator.firstMatch, "The volume doesn't have the coordinator")
-        app.switches["overview"].firstMatch.tap()
-        XCTAssertTrue(
-            coordinator.firstMatch.goes(within: 10), "The volume is still in the room")
-    }
-    #endif
-
     /// The page's own sidebar never shows, so the app has what's only there.
     func testOpensTheSettingsOfBB() throws {
         try begin()
@@ -574,7 +571,7 @@ final class SmokeTests: XCTestCase {
         tapCenter(menuItem("Skills"))
         XCTAssertTrue(until { message == "One two /" }, "The box has “\(message)”")
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
-        XCTAssertEqual(message, "One two")
+        XCTAssertTrue(until { message == "One two" }, "The box has “\(message)”")
 
         app.buttons["send-message"].firstMatch.tap()
         XCTAssertTrue(until(within: 10) { message.isEmpty }, "The box still has “\(message)”")

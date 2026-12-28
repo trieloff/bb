@@ -26,7 +26,7 @@ struct CoordinatorTests {
         #expect(
             first.metrics
                 == .init(
-                    open: 3, draft: 1, failing: 2, issues: 90, closedPerDay: 4, drainDays: 20))
+                    open: 3, draft: 1, failing: 2, issues: 90, drainDays: 20))
         #expect(first.resolutionHours == [nil, 0.5, 30])
         #expect(first.load == 97)
         #expect(!first.isQuiet)

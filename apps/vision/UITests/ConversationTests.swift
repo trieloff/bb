@@ -119,7 +119,7 @@ extension SmokeTests {
         ).firstMatch
         expect(link, "The link isn't there")
         reach(link, in: conversation)
-        link.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 30, dy: 10)).tap()
+        place(30, 10, in: link).tap()
         let cart = large("The cart in the light")
         expect(cart, "It doesn't open large", within: 10)
         cart.rest()
