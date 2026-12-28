@@ -284,6 +284,7 @@ const thread = (id: string, title: string, rest = {}) => ({
   environmentBranchName: null,
   environmentHostId: null,
   visibility: "visible",
+  archivedAt: null,
   updatedAt: 1,
   latestAttentionAt: 1,
   ...rest,

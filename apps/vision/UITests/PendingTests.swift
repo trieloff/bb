@@ -572,7 +572,11 @@ extension SmokeTests {
         let first = app.scrollViews["suggestions"].buttons.firstMatch
         let words = ["mode drak": DemoThread.toggle, "chekcout": .checkout]
         for (typed, thread) in words.sorted(by: { $0.key < $1.key }) {
-            messageBox.typeText("@\(typed)")
+            messageBox.typeText("@\(typed.dropLast())")
+            // Return is only worth a try where the test can press a key at all.
+            app.typeKey(XCUIKeyboardKey(rawValue: String(typed.suffix(1))), modifierFlags: [])
+            let hasKeys = until(within: 3) { message.hasSuffix(typed) }
+            if !hasKeys { messageBox.typeText(String(typed.suffix(1))) }
             XCTAssertTrue(
                 until(within: 10) { first.exists && first.label.hasPrefix(thread.title) },
                 "@\(typed) doesn't lead to “\(thread.title)”")
@@ -581,8 +585,15 @@ extension SmokeTests {
                 try XCUIScreen.main.screenshot().pngRepresentation.write(
                     to: URL(filePath: folder).appending(path: "mention \(typed).png"))
             }
-            app.typeKey(.return, modifierFlags: [])
-            XCTAssertTrue(until { !message.contains("@\(typed)") }, "Return doesn't take it")
+            if hasKeys {
+                app.typeKey(.return, modifierFlags: [])
+            } else {
+                print("No key can be pressed here, so “\(thread.title)” is tapped.")
+                first.tap()
+            }
+            XCTAssertTrue(
+                until { !message.contains("@\(typed)") },
+                "\(hasKeys ? "Return" : "A tap") doesn't take it")
             XCTAssertTrue(first.goes(), "The list stays")
             XCTAssertNotEqual(message, "", "It's sent instead")
         }
