@@ -26,7 +26,7 @@ struct ThreadDetails: View {
 
     var body: some View {
         let thread = thread
-        let traces = ServerTraces(shell.conversation.current?.entries.map(\.row) ?? [])
+        let traces = shell.conversation.current?.serverTraces ?? ServerTraces()
         VStack(alignment: .leading, spacing: 20) {
             if let thread {
                 waiting
@@ -54,7 +54,7 @@ struct ThreadDetails: View {
         }
         // Once more when the agent is done, as it may have stopped one.
         .task(id: ServerNeed(traces: traces, isRunning: thread?.state == .running)) {
-            guard traces != ServerTraces([]) else { return }
+            guard !traces.isEmpty else { return }
             await facts.loadServers(model.session(for: shell.profile))
         }
         .accessibilityElement(children: .contain)

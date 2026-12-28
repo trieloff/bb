@@ -14,11 +14,11 @@ struct SharedServersTests {
             in: Data(#"{"ok":true,"result":[\#(shares.joined(separator: ","))]}"#.utf8))
     }
 
-    private func answer(_ text: String) throws -> TimelineRow {
+    private func answer(_ text: String, isLive: Bool = false) throws -> TimelineRow {
         try row(
             #"""
             {"kind":"answer","id":"a","startedAt":1,"text":"\#(text)",
-             "attachments":{"images":[],"files":[]},"isLive":false,"messageSeq":1,"seqEnd":1}
+             "attachments":{"images":[],"files":[]},"isLive":\#(isLive),"messageSeq":1,"seqEnd":1}
             """#)
     }
 
@@ -37,18 +37,21 @@ struct SharedServersTests {
 
     @Test func takesThoseItsAnswersLeadTo() throws {
         let all = try servers(share(4631), share(463), share(4631, on: "air"))
-        let traces = ServerTraces([try answer("**[Open it](https://studio--4631.example.com/a?b=1)**")])
+        let traces = ServerTraces(try answer("**[Open it](https://studio--4631.example.com/a?b=1)**"))
         #expect(traces.servers(among: all, on: nil).map(\.address) == ["studio--4631.example.com"])
     }
 
     @Test func takesThoseItExposedOnItsOwnMachine() throws {
         let all = try servers(share(8000, on: "air"), share(8000), share(3000), share(80))
-        let traces = ServerTraces([
-            try command("cd app; bb connect expose 8000; bb connect expose 3000 --json"),
-            try command("bb connect unexpose 80"),
-        ])
+        var traces = ServerTraces(
+            try command("cd app; bb connect expose 8000; bb connect expose 3000 --json"))
+        traces.add(ServerTraces(try command("bb connect unexpose 80")))
         #expect(traces.servers(among: all, on: "studio").map(\.port) == [3000, 8000])
         #expect(traces.servers(among: all, on: nil).isEmpty)
+    }
+
+    @Test func waitsForTheEndOfAnAnswer() throws {
+        #expect(ServerTraces(try answer("See https://studio--46", isLive: true)).isEmpty)
     }
 
     @Test func leavesOutWhatHasNoAddress() throws {

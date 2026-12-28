@@ -9,18 +9,11 @@ struct Showpiece: Identifiable, Equatable {
     let symbol: String
 
     var isPicture: Bool { symbol == "photo" }
-}
 
-extension Conversation {
-    /// Those in the messages that are here, the latest first.
-    var showpieces: [Showpiece] {
-        entries.reversed().flatMap { entry -> [Showpiece] in
-            guard case .answer(let answer) = entry.row else { return [] }
-            return answer.text.showpieces.enumerated().map { index, piece in
-                Showpiece(
-                    id: "\(entry.id)#\(index)", entryID: entry.id, title: piece.title,
-                    symbol: piece.symbol)
-            }
+    static func all(in row: TimelineRow) -> [Self] {
+        guard case .answer(let answer) = row else { return [] }
+        return answer.text.showpieces.enumerated().map { index, piece in
+            Self(id: "\(row.id)#\(index)", entryID: row.id, title: piece.title, symbol: piece.symbol)
         }
     }
 }

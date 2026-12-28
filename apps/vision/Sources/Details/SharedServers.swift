@@ -31,16 +31,24 @@ struct ServerTraces: Equatable {
     /// The ports it had bb connect share, on its own machine.
     private(set) var ports: Set<Int> = []
 
-    init(_ rows: some Sequence<TimelineRow>) {
-        for row in rows {
-            switch row {
-            case .answer(let answer):
-                hosts.formUnion(answer.text.links.compactMap { $0.url.host()?.lowercased() })
-            case .run(let run):
-                for call in run.calls where call.isCommand { ports.formUnion(Self.ports(in: call.title)) }
-            default: break
-            }
+    var isEmpty: Bool { hosts.isEmpty && ports.isEmpty }
+
+    init() {}
+
+    init(_ row: TimelineRow) {
+        switch row {
+        // The address in one still being written may not be all there.
+        case .answer(let answer) where !answer.isLive:
+            hosts = Set(answer.text.links.compactMap { $0.url.host()?.lowercased() })
+        case .run(let run):
+            for call in run.calls where call.isCommand { ports.formUnion(Self.ports(in: call.title)) }
+        default: break
         }
+    }
+
+    mutating func add(_ other: Self) {
+        hosts.formUnion(other.hosts)
+        ports.formUnion(other.ports)
     }
 
     static func ports(in command: String) -> [Int] {
