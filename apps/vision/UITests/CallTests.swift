@@ -73,7 +73,7 @@ extension SmokeTests {
         expect(asked, "The message has no names")
         asked.rest()
         // On the thread's name, after the first word.
-        asked.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 70, dy: 11)).tap()
+        place(70, 11, in: asked).tap()
         let message = "The checkout test fails about one run in five. Find out why."
         expect(conversation.staticTexts[message].firstMatch, "It doesn't lead to the thread")
     }

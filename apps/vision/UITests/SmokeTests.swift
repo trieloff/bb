@@ -275,6 +275,17 @@ final class SmokeTests: XCTestCase {
 
     private func tapCenter(_ element: XCUIElement) { center(element).tap() }
 
+    /// Points from its upper left corner, on every device.
+    func place(_ x: Double, _ y: Double, in element: XCUIElement) -> XCUICoordinate {
+        let corner = element.coordinate(withNormalizedOffset: .zero)
+        #if os(visionOS)
+            let size = element.frame.size
+            return corner.withOffset(CGVector(dx: x - size.width / 2, dy: size.height / 2 - y))
+        #else
+            return corner.withOffset(CGVector(dx: x, dy: y))
+        #endif
+    }
+
     func inPage(_ name: String) -> XCUIElement {
         app.webViews.descendants(matching: .any)[name].firstMatch
     }
