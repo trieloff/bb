@@ -5,25 +5,62 @@ import XCTest
 extension SmokeTests {
     // MARK: - The audit
 
-    /// Has the system look at what's on the screen now, and says all it finds at once.
+    /// How often to look again if rows were replaced under the audit.
+    private static let looks = 4
+
+    /// Has the system look at what's on the screen once it stands still, and says all it finds
+    /// at once.
     private func audit(
         _ screen: String, file: StaticString = #filePath, line: UInt = #line
     ) throws {
         var findings: [String] = []
-        let bars = bars
-        let flexible = flexible
-        try app.performAccessibilityAudit(for: Self.audited) { issue in
-            let element = try? issue.element?.snapshot()
-            if let element, self.isExcused(issue, element, bars: bars, flexible: flexible) { return true }
-            let place = element.map { "\($0.frame.integral)" }
-                ?? "\(issue.element == nil ? "no element" : "gone"): \(issue.detailedDescription)"
-            findings.append(
-                "\(issue.compactDescription) [\(issue.auditType.rawValue)]: “\(element?.label ?? "")” "
-                    + "\(element?.identifier ?? "") type \(element?.elementType.rawValue ?? 0) \(place)")
-            return true
+        for _ in 1...Self.looks {
+            standStill()
+            let (found, isWhole) = try look()
+            findings = found
+            if isWhole { break }
         }
         XCTAssertTrue(
             findings.isEmpty, "\(screen):\n" + findings.sorted().joined(separator: "\n"), file: file, line: line)
+    }
+
+    /// What one look finds, and whether all of it could be told. A list that's read again gives
+    /// its rows new elements, and a finding about an old one no longer says which words it means.
+    /// That's no excuse for it: it only counts for nothing if another look can tell.
+    private func look() throws -> (findings: [String], isWhole: Bool) {
+        var findings: [String] = []
+        var isWhole = true
+        let bars = bars
+        let flexible = flexible
+        try app.performAccessibilityAudit(for: Self.audited) { issue in
+            // To look for each one that's gone takes two seconds.
+            guard isWhole, let element = try? issue.element?.snapshot() else {
+                isWhole = false
+                findings.append("\(issue.compactDescription), of something that's gone: \(issue.detailedDescription)")
+                return true
+            }
+            if self.isExcused(issue, element, bars: bars, flexible: flexible) { return true }
+            findings.append(
+                "\(issue.compactDescription) [\(issue.auditType.rawValue)]: “\(element.label)” "
+                    + "\(element.identifier) type \(element.elementType.rawValue) \(element.frame.integral)")
+            return true
+        }
+        return (findings, isWhole)
+    }
+
+    /// Until all that's there has kept its words and its place for a second. A list still takes
+    /// in older threads and what its rows say after its first rows are there.
+    private func standStill() {
+        func words(_ element: any XCUIElementSnapshot) -> [String] {
+            ["\(element.label) \(element.frame)"] + element.children.flatMap(words)
+        }
+        var last: [String] = []
+        var since = Date.now
+        _ = until(within: 10) {
+            let next = (try? app.snapshot()).map(words) ?? []
+            if next != last { (last, since) = (next, .now) }
+            return !last.isEmpty && Date.now.timeIntervalSince(since) > 1
+        }
     }
 
     /// All but two kinds:
