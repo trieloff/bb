@@ -183,9 +183,7 @@ struct PileList: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(focus.stops) { stop in
-                PileRow(
-                    stop: stop, pace: paces.pace(of: stop), colours: model.board.colours(of: stop)
-                )
+                PileRow(stop: stop, pace: paces.pace(of: stop))
                     .holdsActions(of: stop, focus: focus, open: open)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
@@ -246,9 +244,13 @@ private struct UnframedRow: UIViewRepresentable {
 }
 
 private struct PileRow: View {
+    @Environment(AppModel.self) private var model
     let stop: Attention.Stop
     let pace: Pace?
-    let colours: SkyColours?
+
+    /// Only read here: if the list did it for each row, and the row went as its colour
+    /// changed, SwiftUI would look for it past the end of the list and end the app.
+    private var colours: SkyColours? { model.board.colours(of: stop) }
 
     /// What it's about: there's more room for it than in a chip.
     private func line(at now: Date) -> String {
