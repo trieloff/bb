@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TIMES, isOverdue, twiceIfNeeded } from "./attempts.mjs";
+import { TIMES, overdue, twiceIfNeeded } from "./attempts.mjs";
 
 const passed = { hasStarted: true, hasFinished: true };
 const failed = { hasStarted: true, hasFinished: false };
@@ -49,11 +49,11 @@ test("counts the 30 minutes from the first test", () => {
   const firstTest = TIMES.start - 1;
   const run = { began, firstTest, isPermitted: true };
   const end = firstTest + TIMES.tests;
-  assert.ok(!isOverdue({ ...run, latest: end }, end));
-  assert.ok(isOverdue({ ...run, latest: end }, end + 1));
+  assert.equal(overdue({ ...run, latest: end }, end), null);
+  assert.equal(overdue({ ...run, latest: end }, end + 1), "tests");
   const quiet = firstTest + TIMES.silence + 1;
-  assert.ok(isOverdue({ ...run, latest: firstTest }, quiet));
-  assert.ok(!isOverdue({ began, isPermitted: true }, TIMES.start));
-  assert.ok(isOverdue({ began, isPermitted: true }, TIMES.start + 1));
-  assert.ok(isOverdue({ began, isPermitted: false }, TIMES.start));
+  assert.equal(overdue({ ...run, latest: firstTest }, quiet), "silence");
+  assert.equal(overdue({ began, isPermitted: true }, TIMES.start), null);
+  assert.equal(overdue({ began, isPermitted: true }, TIMES.start + 1), "start");
+  assert.equal(overdue({ began, isPermitted: false }, TIMES.start), "start");
 });

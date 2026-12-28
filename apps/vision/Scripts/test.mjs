@@ -14,7 +14,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { TIMES, isOverdue, twiceIfNeeded } from "./attempts.mjs";
+import { TIMES, overdue, twiceIfNeeded } from "./attempts.mjs";
 import {
   buildOf,
   dayAndTime,
@@ -28,25 +28,19 @@ import {
   versionsFor,
 } from "./builds.mjs";
 import { homeOf, withPnpm } from "./packages.mjs";
-import {
-  CACHE,
-  inTurn,
-  livingOf,
-  readNote,
-  thisProcess,
-  writeWhole,
-} from "./queue.mjs";
+import { CACHE, inTurn } from "./queue.mjs";
+import { followTests, joined, restOf, withLogged } from "./results.mjs";
+import { noteRun } from "./runs.mjs";
 
 const APP = path.dirname(import.meta.dirname);
 const REPO = path.resolve(APP, "../..");
 const CHECKOUT = REPO.replace(os.homedir(), "~");
 const BUILD = path.join(APP, "build/test");
-const RUNS = path.join(BUILD, "runs");
 const RUN = path.join(
-  RUNS,
+  BUILD,
+  "runs",
   `${new Date().toLocaleString("sv").replace(/\D/gu, "-")}-${process.pid}`,
 );
-const RUNS_KEPT = 5;
 const SERVER_DATA = path.join(RUN, "demo-server");
 const DERIVED = path.join(RUN, "derived");
 const WORK = path.join(CACHE, "work");
@@ -667,26 +661,39 @@ function watchTests(state) {
   return (child) => {
     state.began = Date.now();
     let output = "";
+    const decoder = new TextDecoder();
     child.stdout.on("data", (chunk) => {
       state.latest = Date.now();
+      state.tests.read(decoder.decode(chunk, { stream: true }));
       if (state.firstTest) return;
       output += chunk;
       if (HAS_STARTED.test(output)) state.firstTest = state.latest;
     });
     const timer = setInterval(() => {
-      if (isOverdue({ ...state, isPermitted }, Date.now())) stop(child);
+      const now = Date.now();
+      if (state.cut) {
+        if (now - state.cutAt > TIMES.stop) stop(child);
+        return;
+      }
+      state.cut = state.tests.startsNoApp
+        ? "blind"
+        : overdue({ ...state, isPermitted }, now);
+      if (!state.cut) return;
+      state.cutAt = now;
+      if (state.firstTest) child.kill("SIGINT");
+      else stop(child);
     }, SECOND);
     child.on("close", () => clearInterval(timer));
   };
 }
 
-async function test(name, port, build, suffix) {
+async function test(name, port, build, { only, skip }, suffix) {
   const { model, platform } = SIMULATORS[name];
   await putAwayAll();
   const udid = await simulatorFor(SIMULATORS[name]);
   const results = path.join(RUN, `${name}${suffix}.xcresult`);
   const testRun = await testRunOf(build, platform);
-  const state = {};
+  const state = { tests: followTests() };
   booted = udid;
   try {
     const boot = await timed(() =>
@@ -717,9 +724,8 @@ async function test(name, port, build, suffix) {
           String(TEST_LIMIT / SECOND),
           "-maximum-test-execution-time-allowance",
           String(TEST_LIMIT / SECOND),
-          ...testsFor(SIMULATORS[name]).map(
-            (only) => `-only-testing:${bundleOf(only, platform)}`,
-          ),
+          ...only.map((test) => `-only-testing:${test}`),
+          ...skip.map((test) => `-skip-testing:${test}`),
           "test-without-building",
         ],
         {
@@ -740,11 +746,11 @@ async function test(name, port, build, suffix) {
     );
     if (!state.firstTest && !isPermitted)
       throw new NoTestStarted(NO_PERMISSION);
-    const cases = await readResults(results);
     return {
       model,
-      cases,
-      missing: missingFrom(cases, SIMULATORS[name]),
+      cases: withLogged(await readResults(results), state.tests),
+      tests: state.tests,
+      cut: state.cut,
       hasStarted: Boolean(state.firstTest),
       hasFinished: tests.result.code === 0,
       boot: boot.time,
@@ -753,6 +759,37 @@ async function test(name, port, build, suffix) {
   } finally {
     await putAway(udid);
     booted = null;
+  }
+}
+
+const REASONS = {
+  blind: "The simulator starts no app any more",
+  tests: `${TIMES.tests / MINUTE} minutes are over`,
+};
+
+async function testAll(name, port, build) {
+  const { platform } = SIMULATORS[name];
+  const settings = {
+    mayRetry: (error) => !isStopping && !(error instanceof NoTestStarted),
+    tell: console.log,
+  };
+  const attempt = (selection, part) =>
+    twiceIfNeeded(
+      (suffix) => test(name, port, build, selection, `${part}${suffix}`),
+      settings,
+    );
+  const only = testsFor(SIMULATORS[name]).map((one) => bundleOf(one, platform));
+  const first = await attempt({ only, skip: [] }, "");
+  const reason = first.tests.startsNoApp ? REASONS.blind : REASONS[first.cut];
+  const rest = reason && !isStopping && restOf(only, first, platform);
+  if (!rest) return first;
+  console.log(`  ${reason}. Going on with the rest after a restart.`);
+  try {
+    return joined(first, await attempt(rest, "-rest"), platform);
+  } catch (error) {
+    if (isStopping) throw error;
+    console.log(`  ${error.message.split("\n")[0]}`);
+    return { ...first, cut: "start", hasFinished: false };
   }
 }
 
@@ -771,7 +808,7 @@ const clock = (time) => {
 };
 
 function summarize(outcome) {
-  const { model, cases, missing, hasStarted, hasFinished } = outcome;
+  const { model, cases, cut, again, hasStarted, hasFinished } = outcome;
   const { boot, unit, total } = outcome;
   const count = (result) =>
     cases.filter((test) => test.result === result).length;
@@ -779,15 +816,17 @@ function summarize(outcome) {
     .filter((test) => /UITests$/u.test(test.bundle))
     .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
-  const isWhole = hasFinished && cases.length > 0;
+  const missing = missingFrom(cases, outcome);
+  const isWhole = hasFinished && !cut && cases.length > 0;
   const isSound = isWhole && failed.length === 0 && missing.length === 0;
   const details = [
+    ...(again ? [`  ↻ ${again} needed a second chance`] : []),
     ...failed.flatMap((test) => [
       `  ✘ ${test.name}`,
       ...[...messages(test)].map((message) => `      ${message}`),
     ]),
     ...missing.map((test) => `  ✘ ${test} didn't run`),
-    ...(isWhole || failed.length > 0
+    ...(isWhole || (failed.length > 0 && !cut)
       ? []
       : [`  ✘ ${hasStarted ? "The run broke off" : "No test started"}`]),
   ];
@@ -816,17 +855,6 @@ process.on("exit", () => {
     rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 });
 
-async function clearOldRuns() {
-  const names = readdirSync(RUNS).sort().reverse().slice(RUNS_KEPT);
-  const runs = names.map((name) => ({
-    ...readNote(path.join(RUNS, name, "run.json")),
-    name,
-  }));
-  const living = await livingOf(runs);
-  for (const { name } of runs.filter((old) => !living.includes(old)))
-    rmSync(path.join(RUNS, name), { recursive: true, force: true });
-}
-
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, async () => {
     isStopping = true;
@@ -844,8 +872,7 @@ if (options.clean || options["delete-simulators"]) {
 
 const chosenBuild = chooseBuild();
 mkdirSync(RUN, { recursive: true });
-writeWhole(path.join(RUN, "run.json"), await thisProcess());
-await clearOldRuns();
+await noteRun(RUN);
 console.log(`Logs: ${path.relative(process.cwd(), RUN)}`);
 
 const shared = chosenBuild ?? (await build());
@@ -875,18 +902,10 @@ try {
   );
   for (const name of tested) {
     const { result, time } = await wait("simulator", () =>
-      timed(() =>
-        twiceIfNeeded(
-          (suffix) => test(name, port, { ...shared, app }, suffix),
-          {
-            mayRetry: (error) =>
-              !isStopping && !(error instanceof NoTestStarted),
-            tell: console.log,
-          },
-        ),
-      ),
+      timed(() => testAll(name, port, { ...shared, app })),
     );
-    const summary = summarize({ ...result, total: time });
+    const { differs } = SIMULATORS[name];
+    const summary = summarize({ ...result, differs, total: time });
     summaries.push(summary);
     console.log([summary.row, ...summary.details].join("\n"));
   }
