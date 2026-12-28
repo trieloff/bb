@@ -162,6 +162,7 @@ interface MentionQuestion {
 }
 
 interface Candidate extends Hit {
+  isArchived?: boolean;
   id: string;
   item: () => Omit<DisplaySuggestion, "marks">;
   text: Text;
@@ -181,7 +182,6 @@ function closeness(
   current: ThreadEntry | undefined,
   question: MentionQuestion,
 ): number {
-  if (thread.archivedAt !== null) return 5;
   const parent = current?.parentThreadId ?? null;
   if (thread.id === parent) return 0;
   if (thread.parentThreadId !== null) {
@@ -216,22 +216,23 @@ function threadCandidates(
       const hit =
         findId(thread.id, query) ?? find(query, text, project?.text, forgives);
       if (hit === null) return [];
-      const rank = closeness(thread, current?.thread, question);
-      return [{ ...one, hit, rank, project }];
+      const distance = closeness(thread, current?.thread, question);
+      const isArchived = thread.archivedAt !== null;
+      return [{ ...one, hit, distance, project, isArchived }];
     })
     .sort(
       (left, right) =>
         left.hit.tier - right.hit.tier ||
-        left.rank - right.rank ||
+        left.distance - right.distance ||
         right.thread.updatedAt - left.thread.updatedAt ||
         compareCodepoint(left.thread.id, right.thread.id),
     )
-    .map(({ thread, title, text, hit, project }) => {
+    .map(({ thread, title, text, hit, project, isArchived }) => {
       const detail = [
         ...(project === undefined || thread.projectId === question.projectId
           ? []
           : [project.name]),
-        ...(thread.archivedAt === null ? [] : ["Archived"]),
+        ...(isArchived ? ["Archived"] : []),
       ].join(" · ");
       return {
         ...hit,
@@ -249,6 +250,7 @@ function threadCandidates(
           detail === "" ? null : detail,
         ),
         text,
+        isArchived,
         group: "threads",
         label: "Threads",
       };
@@ -572,6 +574,10 @@ function candidates(question: MentionQuestion, forgives: boolean): Candidate[] {
     : [...files, ...threads, ...named, ...paths, ...plugins];
 }
 
+function rankOf({ tier, isArchived }: Candidate): number {
+  return isArchived ? Math.max(tier, MIDDLE) + 0.5 : tier;
+}
+
 function grouped(
   found: readonly Candidate[],
   shown: readonly string[],
@@ -589,7 +595,7 @@ function grouped(
       const items = group
         .sort(
           (left, right) =>
-            placeOf(left) - placeOf(right) || left.tier - right.tier,
+            placeOf(left) - placeOf(right) || rankOf(left) - rankOf(right),
         )
         .slice(0, MOST);
       const [first] = items;
@@ -597,10 +603,10 @@ function grouped(
         title: group[0]?.label ?? "",
         items,
         place: first === undefined ? shown.length : placeOf(first),
-        tier: Math.min(...items.map(({ tier }) => tier)),
+        rank: Math.min(...items.map(rankOf)),
       };
     })
-    .sort((left, right) => left.place - right.place || left.tier - right.tier)
+    .sort((left, right) => left.place - right.place || left.rank - right.rank)
     .map(({ title, items }) => ({
       title,
       items: items.map(({ item, text, spans }) => ({
