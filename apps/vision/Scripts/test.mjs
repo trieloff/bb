@@ -403,6 +403,13 @@ async function putAwayAll() {
   for (const { udid } of await ownSimulators()) await putAway(udid);
 }
 
+function copiesOf(app, installed) {
+  const name = app.slice(app.indexOf(".bbvision"));
+  return [...installed.matchAll(/^ {4}"([^"]+)" = +\{$/gmu)]
+    .map(([, id]) => id)
+    .filter((id) => id !== app && id.endsWith(name));
+}
+
 async function forgetLastRun(udid, testRun, { unitTests }) {
   const app = await need("/usr/bin/plutil", [
     "-extract",
@@ -411,6 +418,8 @@ async function forgetLastRun(udid, testRun, { unitTests }) {
     testRun,
   ]);
   await simctl("uninstall", udid, app.trim());
+  for (const copy of copiesOf(app.trim(), await simctl("listapps", udid)))
+    await simctl("uninstall", udid, copy);
   await simctl("keychain", udid, "reset");
 }
 

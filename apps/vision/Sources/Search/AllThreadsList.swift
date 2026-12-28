@@ -22,8 +22,8 @@ struct AllThreadsList: View {
                     SearchHeading(title: day.title, count: day.id == days.days.first?.id ? counted : nil)
                 }
             }
-            if hasArchive, archive.hasMore || archive.failure != nil { rest }
-            if days.days.isEmpty, !hasArchive || !archive.hasMore { nothing.modifier(ListRemark()) }
+            if hasArchive, hasMore || archive.failure != nil { rest }
+            if days.days.isEmpty, !hasArchive || !hasMore { nothing.modifier(ListRemark()) }
         }
         .listStyle(.sidebar)
         .task(id: filter) { await restart() }
@@ -47,7 +47,7 @@ struct AllThreadsList: View {
         let settled = settled
         return ThreadDays(
             open: board.threads, archived: places.scope == .open ? [] : settled,
-            horizon: hasArchive ? archive.horizon : nil, decisions: board.decisions,
+            horizon: hasArchive ? archive.horizon(for: filter) : nil, decisions: board.decisions,
             scope: places.scope,
             sieve: ThreadSieve(tokens, among: board.threads + settled, at: board.time),
             at: board.time)
@@ -60,8 +60,11 @@ struct AllThreadsList: View {
 
     private var filter: ThreadArchive.Filter {
         let sieve = ThreadSieve(tokens, among: [], at: model.board.time)
-        return .init(projectID: sieve.projectID, parentID: sieve.coordinatorID)
+        return .init(
+            projectID: sieve.projectID, parentID: sieve.coordinatorID, threadIDs: sieve.threadIDs)
     }
+
+    private var hasMore: Bool { archive.hasMore(for: filter) }
 
     private var names: [String: String] {
         Dictionary(model.board.projects.map { ($0.id, $0.name) }) { first, _ in first }
@@ -70,8 +73,11 @@ struct AllThreadsList: View {
     private func restart() async {
         guard let send = model.board.sending else { return }
         // Projects have names once the list is there.
-        await model.board.refresh()
+        let isReady = filter.threadIDs != nil && model.board.hasLoaded
+        if !isReady { await model.board.refresh() }
         await archive.restart(filter, names: names, send: send)
+        // A topic is shown all at once, and doesn't wait for more than its own threads.
+        if isReady { await model.board.refresh() }
     }
 
     /// All there are, as the server counts them, or as many as are listed.
@@ -82,7 +88,7 @@ struct AllThreadsList: View {
         let count: Int? =
             if places.scope == .all, tokens.isEmpty {
                 archive.total
-            } else if hasArchive, archive.hasMore {
+            } else if hasArchive, hasMore {
                 nil
             } else {
                 threads(days.families)

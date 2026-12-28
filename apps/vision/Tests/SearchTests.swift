@@ -19,6 +19,12 @@ private func thread(
         archivedAt: settledDaysAgo.map { now - $0 * day })
 }
 
+private func topic(
+    _ name: String, _ threads: [String], in projects: [String] = ["a"], days: [Int] = [0, 1]
+) -> Topic {
+    Topic(id: name, name: name, threadIds: threads, projectIds: projects, days: days)
+}
+
 struct MarkedTextTests {
     private func marks(_ text: MarkedText) -> [String] { text.marks.map { String(text.text[$0]) } }
 
@@ -66,6 +72,30 @@ struct SearchTokenTests {
         }
         #expect(offers("dark") == ["In mail", "From Harbor", "This week", "Unread"])
         #expect(offers("sho", besides: [.week]) == ["In shop", "From Harbor", "Unread"])
+    }
+
+    @Test func leavesTheThreadsOfATopic() {
+        let threads = [thread("1"), thread("2", settledDaysAgo: 90), thread("3")]
+        let sieve = ThreadSieve([SearchToken(topic("Kites", ["2", "3", "gone"]))], among: threads, at: now)
+        #expect(threads.filter(sieve.leaves).map(\.id) == ["2", "3"])
+    }
+}
+
+struct TopicTests {
+    @Test func saysHowMuchThereIs() {
+        let one = topic("Kites", ["1", "2"], in: ["a"], days: [3, 1, 0, 2, 2, 1])
+        #expect(one.size(["a": "Shop"]) == "2 threads, Shop" && one.size([:]) == "2 threads, 1 project")
+        #expect(topic("Kites", ["1"], in: ["a", "b"]).size(["a": "Shop"]) == "1 thread, 2 projects")
+        #expect(one.trend == "more than last week")
+        #expect(topic("Kites", [], days: [4, 1]).trend == "less than last week")
+        #expect(topic("Kites", [], days: [0, 0]).trend == "as much as last week")
+    }
+
+    @Test func itsLineGoesFromNothingToItsBusiestDay() {
+        let heights = Pace(topic("Kites", [], days: [0, 2, 4])).hours.compactMap { $0.map(Pace.height) }
+        let expected = [Pace.height(of: 0.1), 0.5, Pace.height(of: 100)]
+        #expect(zip(heights, expected).allSatisfy { abs($0 - $1) < 0.001 } && heights.count == 3)
+        #expect(Pace(topic("Kites", [], days: [0, 0])).hours == [0.1, 0.1])
     }
 }
 
@@ -265,6 +295,157 @@ struct SearcherTests {
         await find(.init(""))
         #expect(searcher.parts.isEmpty)
     }
+
+    // MARK: - Suggestions
+
+    private static func words(_ text: String, _ topic: Topic? = nil) -> Suggestion {
+        Suggestion(text: text, threads: 4, topic: topic)
+    }
+
+    private func find(_ query: Searcher.Query, suggesting suggest: @escaping Searcher.Suggest) async {
+        await searcher.search(for: query, known: known, suggest: suggest, send: server.send)
+    }
+
+    @Test func suggestsOneTopicAndThreeSearches() async {
+        searcher.pause = .milliseconds(60)
+        let kites = topic("Kites", ["1"]), sails = topic("Sails", ["2"])
+        await find(.init("dark")) { _ in
+            [Self.words("Kites", kites), Self.words("Sails", sails)]
+                + ["Dark", "dark mode", "dark theme", "dark logos", "dark cart"].map { Self.words($0) }
+        }
+        #expect(searcher.suggestions.map(\.text) == ["Kites", "dark mode", "dark theme", "dark logos"])
+        // Their numbers are those of all threads.
+        await find(.init("dark", scope: .open)) { _ in [Self.words("dark mode")] }
+        #expect(searcher.suggestions.isEmpty)
+    }
+
+    @Test func aLateSuggestionIsLeftOut() async {
+        let gate = Gate()
+        await find(.init("dark")) { _ in
+            await gate.wait()
+            return [Self.words("dark mode")]
+        }
+        #expect(ids(.threads) == [.thread("t1")], "What's found waits for the suggestions")
+        gate.open()
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(searcher.suggestions.isEmpty)
+    }
+
+    @Test func suggestionsForOtherLettersDoNotCount() async {
+        searcher.pause = .milliseconds(60)
+        let gate = Gate()
+        let first = Task {
+            await find(.init("da")) { _ in
+                await gate.wait()
+                return [Self.words("dawn")]
+            }
+        }
+        while !gate.isAwaited { await Task.yield() }
+        first.cancel()
+        await first.value
+        await find(.init("dark")) { _ in
+            gate.open()
+            return [Self.words("dark mode")]
+        }
+        #expect(searcher.suggestions.map(\.text) == ["dark mode"])
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(searcher.suggestions.map(\.text) == ["dark mode"])
+        // With other letters they stay until something else is found.
+        server.set("threads/search", .failure(URLError(.timedOut)))
+        await find(.init("darker")) { _ in [] }
+        #expect(searcher.suggestions.isEmpty)
+    }
+}
+
+/// Holds an answer back.
+@MainActor
+private final class Gate {
+    private(set) var isAwaited = false
+    private var isOpen = false
+
+    func open() { isOpen = true }
+
+    func wait() async {
+        isAwaited = true
+        while !isOpen { await Task.yield() }
+    }
+}
+
+@MainActor
+struct ThreadTopicsTests {
+    private static let list = "\(DecisionsAnswer.plugin)/listTopics"
+    private static let suggest = "\(DecisionsAnswer.plugin)/suggestSearch"
+    private static let kites = """
+        {"id":"k","name":"Kites","phrase":"kite","threadIds":["1","2"],"projectIds":["a"],
+         "threadsThisWeek":2,"days":[0,0,0,0,0,0,0,0,0,0,0,1,2,2]}
+        """
+    private let profile = "test-\(UUID())"
+
+    private func answer(_ result: String) -> Result<String, any Error> {
+        .success(#"{"ok":true,"result":\#(result)}"#)
+    }
+
+    @Test func theLastOnesAreThereFromTheStart() async {
+        defer { ThreadTopics.forget(profile) }
+        let server = Server([Self.list: answer(#"{"topics":[\#(Self.kites)],"foundAt":1}"#)])
+        let topics = ThreadTopics()
+        topics.attach(server.send, of: profile)
+        #expect(topics.rising.isEmpty)
+        await topics.read()
+        #expect(topics.rising.map(\.name) == ["Kites"] && topics.rising.first?.days.count == 14)
+        await topics.read()
+        #expect(server.paths.count == 1, "It asks too often")
+        let later = ThreadTopics()
+        let offline = Server([Self.list: .failure(URLError(.notConnectedToInternet))])
+        later.attach(offline.send, of: profile)
+        #expect(later.rising == topics.rising)
+        await later.read()
+        #expect(later.rising == topics.rising)
+        later.attach(offline.send, of: "another")
+        #expect(later.rising.isEmpty)
+    }
+
+    @Test func aServerWithoutThemIsLeftAlone() async {
+        defer { ThreadTopics.forget(profile) }
+        let topics = ThreadTopics()
+        let new = Server([Self.list: answer(#"{"topics":[\#(Self.kites)],"foundAt":1}"#)])
+        topics.attach(new.send, of: profile)
+        await topics.read()
+        let old = Server([:])
+        topics.attach(old.send, of: profile)
+        await topics.read()
+        #expect(topics.rising.isEmpty, "It still shows those of before")
+        #expect(await topics.suggestions(for: "ki").isEmpty)
+        await topics.read()
+        #expect(old.paths == [Self.list])
+        topics.attach(old.send, of: profile)
+        #expect(topics.rising.isEmpty)
+    }
+
+    @Test func noneAreFoundYet() async {
+        defer { ThreadTopics.forget(profile) }
+        let topics = ThreadTopics()
+        topics.attach(Server([Self.list: answer(#"{"topics":[],"foundAt":null}"#)]).send, of: profile)
+        await topics.read()
+        #expect(topics.rising.isEmpty)
+    }
+
+    @Test func readsSuggestions() async {
+        let server = Server([
+            Self.suggest: answer(
+                #"""
+                {"suggestions":[{"text":"Kites","threads":2,"topic":\#(Self.kites)},
+                                {"text":"kite","threads":5,"topic":null}]}
+                """#)
+        ])
+        let topics = ThreadTopics()
+        topics.attach(server.send, of: nil)
+        let suggestions = await topics.suggestions(for: "ki")
+        #expect(suggestions.map(\.topic?.id) == ["k", nil] && suggestions.last?.threads == 5)
+        server.set(Self.suggest, .failure(URLError(.timedOut)))
+        #expect(await topics.suggestions(for: "kit").isEmpty)
+        #expect(server.paths.count == 2)
+    }
 }
 
 @MainActor
@@ -294,6 +475,38 @@ struct ThreadArchiveTests {
         server.set("threads", .failure(URLError(.notConnectedToInternet)))
         await archive.restart(names: [:], send: server.send)
         #expect(archive.threads.count == 130 && archive.failure != nil)
+    }
+
+    @Test func readsTheThreadsOfATopicAtOnce() async {
+        func rows(_ ids: [String]) -> String {
+            let rows = ids.map {
+                """
+                {"id":"\($0)","projectId":"a","title":"Old","runtime":{"displayStatus":"idle"},
+                 "latestAttentionAt":1,"updatedAt":1,"archivedAt":1}
+                """
+            }
+            return "[\(rows.joined(separator: ","))]"
+        }
+        // An older server sends others, too.
+        let server = Server(["threads": .success(rows(["s1", "other", "s2"]))])
+        let archive = ThreadArchive()
+        let filter = ThreadArchive.Filter(threadIDs: ["s2", "s1", "open"])
+        #expect(archive.horizon(for: filter) == .distantFuture && archive.hasMore(for: filter))
+        await archive.restart(filter, names: [:], send: server.send)
+        #expect(archive.threads.map(\.id) == ["s1", "s2"])
+        #expect(archive.horizon(for: filter) == nil && !archive.hasMore(for: filter))
+        #expect(server.paths.contains { $0.contains("threadIds=open,s1,s2") && !$0.contains("offset") })
+        let another = ThreadArchive.Filter(threadIDs: ["s3"])
+        #expect(archive.horizon(for: another) == .distantFuture, "It would show the ones before")
+        server.set("threads", .failure(URLError(.notConnectedToInternet)))
+        await archive.restart(another, names: [:], send: server.send)
+        #expect(archive.failure != nil && archive.horizon(for: another) == nil, "The open ones wait")
+        // Without the topic there's more to come again.
+        #expect(archive.hasMore(for: .init()))
+        server.set("threads", .success("[]"))
+        let many = ThreadArchive.Filter(threadIDs: Set((0..<450).map { "t\($0)" }))
+        await archive.restart(many, names: [:], send: server.send)
+        #expect(server.paths.filter { $0.contains("threadIds=t") }.count == 3)
     }
 }
 

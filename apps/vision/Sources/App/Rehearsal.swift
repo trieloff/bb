@@ -113,9 +113,10 @@
             if order.looks != looks {
                 looks = order.looks
                 Self.windows.forEach { Self.show(looks, in: $0) }
-                // SwiftUI's list ends the app if it's emptied before it has them all.
-                await rest()
             }
+            // SwiftUI's list ends the app if it's emptied while it still has something to
+            // draw anew, as after a turn of the device.
+            await rest()
             model?.board.attach(nil)
 
             DraftStore.forgetAll()
@@ -125,6 +126,7 @@
             RecentSearches.shared.clear()
             ThreadCovers.forget("test")
             ProjectPictures.forget("test")
+            ThreadTopics.forget("test")
             if let server = order.server {
                 let profile = ServerProfile(
                     id: "test", label: "Test", serverURL: server, mode: .direct)

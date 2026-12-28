@@ -90,6 +90,83 @@ extension SmokeTests {
         expect(finding("coupons.ts"), "The project's files aren't found", within: 10)
     }
 
+    /// Goes into the field without writing anything.
+    private func enterField() -> XCUIElement {
+        let field = app.searchFields.firstMatch
+        expect(field, "There's no field to search in")
+        field.tap()
+        XCTAssertTrue(
+            until { field.value(forKey: "hasKeyboardFocus") as? Bool == true }, "It has no focus")
+        return field
+    }
+
+    private func element(_ beginning: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", beginning)).firstMatch
+    }
+
+    func testListsTheThreadsOfATopic() throws {
+        try begin()
+        _ = app.staticTexts["Today"].firstMatch.comes(within: 10)
+        choose(scope: "Snoozed")
+        let field = enterField()
+        let topic = element("Dark theme, 7 threads, 2 projects, more than last week")
+        expect(topic, "What rises isn't there", within: 10)
+        XCTAssertTrue(app.staticTexts["Rising this week"].firstMatch.exists)
+        topic.tap()
+        XCTAssertTrue(topic.goes(), "It's still offered")
+        expect(app.staticTexts["7 threads"].firstMatch, "Its threads aren't listed", within: 10)
+        // Settled so long ago that it's on the third page of all.
+        _ = listed("Dark theme for mail, part 26")
+        XCTAssertFalse(thread("Sort the paint colors").exists, "Another one is listed")
+        #if os(iOS)
+            let button = app.buttons["Without “Dark theme”"].firstMatch
+            if button.exists { button.tap() } else { empty(field) }
+        #else
+            empty(field)
+        #endif
+        let all = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2[0-9]{2} threads'"))
+        expect(all.firstMatch, "The others don't come back", within: 10)
+    }
+
+    /// Takes the token out of it.
+    private func empty(_ field: XCUIElement) {
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+    }
+
+    func testCompletesWhatIsTyped() throws {
+        try begin()
+        let field = enterField()
+        field.typeText("dark")
+        // Just after the app's start they may come later than the threads, and are left out.
+        if !element("dark mode, 3 threads").comes(within: 3) {
+            field.typeText(XCUIKeyboardKey.delete.rawValue + "k")
+        }
+        expect(element("dark mode, 3 threads"), "Nothing is suggested", within: 10)
+        XCTAssertTrue(element("Dark theme, 7 threads").exists, "The topic isn't suggested")
+        XCTAssertTrue(finding("Dark theme for mail").exists, "What was found waits")
+        element("dark mode, 3 threads").tap()
+        XCTAssertTrue(element("dark mode, 3 threads").goes(), "It's still suggested")
+        XCTAssertEqual(field.value as? String, "dark mode")
+        expect(finding("Add a dark mode toggle"), "It doesn't search for it", within: 10)
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 9))
+        let last = element("dark mode")
+        expect(last, "It isn't among the last searches", within: 10)
+        last.tap()
+        expect(finding("Add a dark mode toggle"), "It doesn't search for it again", within: 10)
+    }
+
+    func testDoesWithoutTopics() throws {
+        try begin(having: .none)
+        let field = enterField()
+        XCTAssertFalse(app.staticTexts["Rising this week"].firstMatch.comes(within: 1))
+        field.typeText("dark")
+        expect(finding("Dark theme for mail"), "It isn't found", within: 10)
+        XCTAssertFalse(app.staticTexts["Suggestions"].firstMatch.exists)
+    }
+
     #if os(iOS)
         func testGoesToTheFieldWithTheKeyboard() throws {
             try XCTSkipUnless(

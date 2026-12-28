@@ -164,6 +164,7 @@ final class AppModel {
         ThreadPictures.forget(profile.id)
         ThreadCovers.forget(profile.id)
         ProjectPictures.forget(profile.id)
+        ThreadTopics.forget(profile.id)
         guard let host = profile.serverURL.host() else { return }
         PageCookies.shared.forget(host: host)
         Task {

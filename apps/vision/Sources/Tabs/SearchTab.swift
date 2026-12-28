@@ -8,6 +8,37 @@ final class SearchState {
     var tokens: [SearchToken] = []
     let searcher = Searcher()
     let archive = ThreadArchive()
+    /// What was sent off or suggested. There's nothing more to suggest for it.
+    private var chosen: String?
+
+    private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// For as long as the person writes.
+    var suggestions: [Suggestion] { isWriting ? searcher.suggestions : [] }
+    var isWriting: Bool { chosen != words }
+
+    func choose(_ suggestion: Suggestion) {
+        if let topic = suggestion.topic {
+            choose(topic)
+        } else {
+            text = suggestion.text
+            finish()
+        }
+    }
+
+    /// Lists its threads.
+    func choose(_ topic: Topic) {
+        text = ""
+        tokens = [SearchToken(topic)]
+    }
+
+    func finish() {
+        chosen = words
+        RecentSearches.shared.add(text)
+    }
+
+    /// Once there are other letters, the ones from before are new again.
+    func writeOn() { if isWriting { chosen = nil } }
 }
 
 /// All threads by day, and whatever the person looks for in bb.
@@ -35,6 +66,12 @@ struct SearchTab: View {
         }
         .task(id: query) { await search() }
         .onChange(of: places.scope, initial: true) { _, scope in take(scope) }
+        // It has open and settled threads, whichever were listed before.
+        .onChange(of: topic) { _, topic in
+            guard topic != nil else { return }
+            places.scope = .all
+            isFocused = false
+        }
         #if !targetEnvironment(macCatalyst)
             .task(id: places.wantsSearchField) { await focus() }
         #endif
@@ -43,23 +80,16 @@ struct SearchTab: View {
     @ViewBuilder
     private func narrowed(_ list: some View) -> some View {
         #if os(iOS)
-            if places.isStacked {
-                list.modifier(SearchBox(state: state, isFocused: $isFocused))
-            } else {
-                searchable(list)
-            }
+            list.modifier(SearchBox(state: state, isFocused: $isFocused))
         #else
-            searchable(list)
+            // Left to itself, the system shows no field in the list of such a tab.
+            list
+                .modifier(SearchField(state: state, placement: .navigationBarDrawer(displayMode: .always)))
+                .searchFocused($isFocused)
         #endif
     }
 
-    /// Left to itself, the system shows no field in the list of such a tab on Apple Vision
-    /// Pro, and elsewhere only once one pulls the list down.
-    private func searchable(_ list: some View) -> some View {
-        list
-            .modifier(SearchField(state: state, placement: .navigationBarDrawer(displayMode: .always)))
-            .searchFocused($isFocused)
-    }
+    private var topic: SearchToken? { state.tokens.first { $0.kind == SearchToken.topicKind } }
 
     private var query: Searcher.Query {
         .init(state.text, tokens: state.tokens, scope: model.board.decisions == nil ? .all : places.scope)
@@ -79,9 +109,16 @@ struct SearchTab: View {
     private var list: some View {
         if query.isEmpty {
             AllThreadsList(top: narrowing, archive: state.archive, tokens: state.tokens)
+                // A topic begins at its top, however far down one was among all.
+                .id(topic)
         } else {
             FindingsList(
                 top: narrowing, shell: shell, searcher: state.searcher, query: query,
+                suggestions: state.suggestions,
+                onChoose: { suggestion in
+                    state.choose(suggestion)
+                    isFocused = false
+                },
                 onOpen: { recents.add(state.text) },
                 onWiden: {
                     state.tokens = []
@@ -104,7 +141,10 @@ struct SearchTab: View {
                 board.pullRequests(of: thread).map { (thread, $0) }
             },
             decisions: board.decisions, time: .now)
-        await state.searcher.search(for: query, known: known, send: board.sending)
+        state.writeOn()
+        let suggest: Searcher.Suggest = { await board.topics.suggestions(for: $0) }
+        await state.searcher.search(
+            for: query, known: known, suggest: state.isWriting ? suggest : nil, send: board.sending)
     }
 
     // MARK: - Narrowing it down
@@ -138,8 +178,9 @@ struct SearchTab: View {
     }
 }
 
-/// The field to search in, with what narrows it down.
+/// The system's field to search in, with what narrows it down: on Apple Vision Pro and a Mac.
 struct SearchField: ViewModifier {
+    @Environment(AppModel.self) private var model
     @Bindable var state: SearchState
     let placement: SearchFieldPlacement
     private let recents = RecentSearches.shared
@@ -156,9 +197,12 @@ struct SearchField: ViewModifier {
                 prompt: "Threads, PRs, files"
             ) { Label($0.title, systemImage: $0.symbol) }
             .searchSuggestions {
-                if state.text.isEmpty, state.tokens.isEmpty { RecentSearchItems(recents: recents) }
+                if state.text.isEmpty, state.tokens.isEmpty {
+                    RisingTopicItems(state: state, topics: model.board.topics.rising)
+                    RecentSearchItems(recents: recents)
+                }
             }
-            .onSubmit(of: .search) { recents.add(state.text) }
+            .onSubmit(of: .search) { state.finish() }
     }
 }
 
@@ -237,6 +281,32 @@ private struct TokenChips: View {
         }
         .scrollIndicators(.hidden)
         .accessibilityIdentifier("narrow")
+    }
+}
+
+/// What there's more and more about, while the field is empty.
+private struct RisingTopicItems: View {
+    let state: SearchState
+    let topics: [Topic]
+
+    var body: some View {
+        if !topics.isEmpty {
+            Section("Rising this week") {
+                ForEach(topics.prefix(ThreadTopics.most)) { topic in
+                    Button {
+                        state.choose(topic)
+                    } label: {
+                        #if targetEnvironment(macCatalyst)
+                            // It's a menu there, which only has words and signs.
+                            Label(topic.name, systemImage: SearchToken(topic).symbol)
+                        #else
+                            TopicRow(topic: topic, side: .line)
+                        #endif
+                    }
+                    .foregroundStyle(.primary)
+                }
+            }
+        }
     }
 }
 
