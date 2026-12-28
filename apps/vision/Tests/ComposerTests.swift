@@ -241,9 +241,14 @@ struct ComposerTests {
             }
             let view = ComposerTextView()
             view.composer = composer
-            #expect(view.take(.keyboardK, modifiers: .command, character: "k"))
+            #expect(view.take(.keyboardJ, modifiers: .command, character: "j"))
             #expect(view.take(.keyboardO, modifiers: [.command, .shift], character: "O"))
-            #expect(keys == ["k metaKey", "o metaKey shiftKey"])
+            #expect(keys == ["j metaKey", "o metaKey shiftKey"])
+            // The app has these itself.
+            #expect(!view.take(.keyboardK, modifiers: .command, character: "k"))
+            #expect(!view.take(.keyboardN, modifiers: [.command, .shift], character: "N"))
+            #expect(!view.take(.keyboardP, modifiers: [.command, .shift], character: "P"))
+            #expect(!view.take(.keyboardS, modifiers: [.command, .control], character: "s"))
             #expect(!view.take(.keyboardReturnOrEnter, modifiers: .shift, character: "\r"))
             #expect(!view.take(.keyboardC, modifiers: .command, character: "c"))
             #expect(!view.take(.keyboardK, modifiers: [], character: "k"))

@@ -8,7 +8,7 @@ struct ProjectRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(item.project.name).font(.headline).lineLimit(1)
+                Text(item.project.name).font(.headline).foregroundStyle(Shade.words.inRow).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let threads { CountLabel(count: threads) }
             }

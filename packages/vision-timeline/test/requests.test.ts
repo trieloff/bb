@@ -383,4 +383,40 @@ describe("the queue", () => {
     });
     expect(editQueued(JSON.stringify([message]), "gone", "x")).toBeNull();
   });
+
+  it.each([
+    ["[bb automation due:auto_1]\n\n", {}],
+    [
+      "[bb message from thread:thr_other]\n\n",
+      { initiator: "agent", senderThreadId: "thr_other" },
+    ],
+  ] as const)("keeps %j out of sight while one edits", (lead, from) => {
+    const resource = {
+      kind: "project" as const,
+      projectId: "proj_demo",
+      label: "demo",
+    };
+    const start = lead.length + 5;
+    const message = queued("m", {
+      ...from,
+      content: [
+        {
+          type: "text",
+          text: `${lead}Tidy @demo`,
+          mentions: [{ start, end: start + 5, resource }],
+        },
+      ],
+    });
+    expect(queue(message)[0]?.text).toBe("Tidy @demo");
+    const edit = (text: string) =>
+      JSON.parse(editQueued(JSON.stringify([message]), "m", text) ?? "null");
+    expect(edit("Please tidy @demo").input).toEqual([
+      {
+        type: "text",
+        text: `${lead}Please tidy @demo`,
+        mentions: [{ start: start + 7, end: start + 12, resource }],
+      },
+    ]);
+    expect(edit(" ").input).toEqual([]);
+  });
 });

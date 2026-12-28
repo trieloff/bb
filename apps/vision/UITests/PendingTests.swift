@@ -154,7 +154,7 @@ extension SmokeTests {
         add.press(forDuration: 1.2)
         let cancel = app.buttons.matching(NSPredicate(format: "label IN[c] {'Cancel', 'Close'}")).firstMatch
         expect(cancel, "The photos don't open", within: 15)
-        XCTAssertFalse(menuItem("Mention").exists, "It opens the menu too")
+        XCTAssertFalse(menuItem("Files").exists, "It opens the menu too")
         // It takes no taps while it comes up.
         let isClosed = until(within: 15) {
             if cancel.exists { cancel.tap() }
@@ -280,11 +280,11 @@ extension SmokeTests {
             expect(keyboard, "It's gone after the memory", within: 5)
 
             openMenu()
-            let mention = app.buttons["Mention"].firstMatch
-            expect(mention, "The menu doesn't open", within: 5)
+            let files = app.buttons["Files"].firstMatch
+            expect(files, "The menu doesn't open", within: 5)
             // Beside the menu.
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.3)).tap()
-            XCTAssertTrue(mention.goes(), "The menu stays")
+            XCTAssertTrue(files.goes(), "The menu stays")
             expect(keyboard, "It's gone after the menu", within: 5)
 
             app.buttons["send-message"].firstMatch.tap()
@@ -374,8 +374,18 @@ extension SmokeTests {
         let add = app.buttons["composer-add"].firstMatch
         XCTAssertTrue(until { add.isHittable }, "Something lies over the box")
         add.tap()
-        expect(menuItem("Mention"), "The menu doesn't open", within: 5)
-        menuItem("Mention").rest()
+        expect(menuItem("Files"), "The menu doesn't open", within: 5)
+        menuItem("Files").rest()
+    }
+
+    func testLeavesNoTileAloneInTheMenu() throws {
+        #if os(iOS)
+            try begin(in: .toggle)
+            openMenu()
+            let tiles = ["Skills", "Plan first", "Goal"].map { menuItem($0) }
+            for tile in tiles { XCTAssertTrue(tile.exists, "One is missing") }
+            XCTAssertEqual(Set(tiles.map { $0.frame.midY.rounded() }).count, 1, "They aren't in one row")
+        #endif
     }
 
     /// In the menu of the plus button.
@@ -572,28 +582,16 @@ extension SmokeTests {
         let first = app.scrollViews["suggestions"].buttons.firstMatch
         let words = ["mode drak": DemoThread.toggle, "chekcout": .checkout]
         for (typed, thread) in words.sorted(by: { $0.key < $1.key }) {
-            messageBox.typeText("@\(typed.dropLast())")
-            // Return is only worth a try where the test can press a key at all.
-            app.typeKey(XCUIKeyboardKey(rawValue: String(typed.suffix(1))), modifierFlags: [])
-            let hasKeys = until(within: 3) { message.hasSuffix(typed) }
-            if !hasKeys { messageBox.typeText(String(typed.suffix(1))) }
+            messageBox.typeText("@\(typed)")
             XCTAssertTrue(
                 until(within: 10) { first.exists && first.label.hasPrefix(thread.title) },
                 "@\(typed) doesn't lead to “\(thread.title)”")
             XCTAssertTrue(first.isSelected, "Return would take another")
-            if let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] {
-                try XCUIScreen.main.screenshot().pngRepresentation.write(
-                    to: URL(filePath: folder).appending(path: "mention \(typed).png"))
-            }
-            if hasKeys {
-                app.typeKey(.return, modifierFlags: [])
-            } else {
-                print("No key can be pressed here, so “\(thread.title)” is tapped.")
-                first.tap()
-            }
-            XCTAssertTrue(
-                until { !message.contains("@\(typed)") },
-                "\(hasKeys ? "Return" : "A tap") doesn't take it")
+            // XCTest's own Return doesn't reach the box, so `ComposerTests` presses that. The
+            // list still grows while more is found.
+            first.rest()
+            first.tap()
+            XCTAssertTrue(until { !message.contains("@\(typed)") }, "It isn't taken")
             XCTAssertTrue(first.goes(), "The list stays")
             XCTAssertNotEqual(message, "", "It's sent instead")
         }
@@ -609,6 +607,8 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH 'Add a dark mode toggle'")
         ).firstMatch
         expect(thread, "No thread is suggested")
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken")
         let height = messageBox.frame.height
@@ -618,6 +618,8 @@ extension SmokeTests {
         XCTAssertEqual(messageBox.frame.height, height, accuracy: 1, "It makes the box higher")
         messageBox.typeText("@dark")
         expect(thread, "It isn't suggested again")
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken again")
 
@@ -626,6 +628,8 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH '/recipe-30'")
         ).firstMatch
         expect(command, "No command is suggested", within: 5)
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        command.rest()
         command.tap()
         XCTAssertTrue(command.goes(), "The list stays")
 

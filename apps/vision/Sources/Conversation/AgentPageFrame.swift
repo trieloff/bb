@@ -4,7 +4,7 @@ import WebKit
 /// Runs a page an agent wrote, kept apart from everything else as bb's web app
 /// does: in a frame without an origin, in a web view that knows no cookies, no
 /// bridge and none of the app's scripts. All it can do is say how high it is,
-/// and ask to follow a link the person tapped.
+/// and ask to follow a link the person tapped. It's as large as the device's text.
 struct AgentPageFrame: UIViewRepresentable {
     /// The whole document, as `packages/vision-timeline` puts it together.
     let document: String
@@ -13,8 +13,12 @@ struct AgentPageFrame: UIViewRepresentable {
     let theme: String
     /// What's around it, if it's a file itself.
     var files: PageFiles?
+    /// How high it is before it's made larger.
     var onHeight: (Double) -> Void = { _ in }
+    /// The person put something into it.
+    var onTouch: () -> Void = {}
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -29,8 +33,12 @@ struct AgentPageFrame: UIViewRepresentable {
         if let source = Self.script {
             configuration.userContentController.addUserScript(
                 WKUserScript(
-                    source: source, injectionTime: .atDocumentStart, forMainFrameOnly: true,
-                    in: Self.world))
+                    source: source + "\ninstallAgentpage();", injectionTime: .atDocumentStart,
+                    forMainFrameOnly: true, in: Self.world))
+            configuration.userContentController.addUserScript(
+                WKUserScript(
+                    source: source + "\ninstallAgentpageInside();", injectionTime: .atDocumentStart,
+                    forMainFrameOnly: false, in: Self.world))
         }
         if let files { configuration.setURLSchemeHandler(files, forURLScheme: PageFiles.scheme) }
         let view = WKWebView(frame: .zero, configuration: configuration)
@@ -51,10 +59,10 @@ struct AgentPageFrame: UIViewRepresentable {
 
     func updateUIView(_ view: WKWebView, context: Context) {
         let coordinator = context.coordinator
-        coordinator.onHeight = onHeight
+        (coordinator.onHeight, coordinator.onTouch) = (onHeight, onTouch)
         let schemes = ["http", "https"] + (files == nil ? [] : [PageFiles.scheme])
         coordinator.onLink = { if schemes.contains($0.scheme ?? "") { openURL($0) } }
-        coordinator.show(document, theme, in: view)
+        coordinator.show(document, theme, scale: PageStyle.scale(for: typeSize), in: view)
     }
 
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
@@ -67,7 +75,6 @@ struct AgentPageFrame: UIViewRepresentable {
 
     private static let script = Bundle.main.url(forResource: "agentpage", withExtension: "js")
         .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-        .map { $0 + "\ninstallAgentpage();" }
 
     /// What the frame stands in.
     private static let around = """
@@ -81,23 +88,27 @@ struct AgentPageFrame: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate, WKUIDelegate {
         fileprivate var onHeight: (Double) -> Void = { _ in }
+        fileprivate var onTouch: () -> Void = {}
         fileprivate var onLink: (URL) -> Void = { _ in }
         private var isLoaded = false
         private var document: String?
         private var theme: String?
+        private var scale = 1.0
         private var shown: String?
 
-        fileprivate func show(_ document: String, _ theme: String, in view: WKWebView) {
-            let isOther = theme != self.theme
-            self.document = document
-            self.theme = theme
+        fileprivate func show(_ document: String, _ theme: String, scale: Double, in view: WKWebView) {
+            let (isOther, isResized) = (theme != self.theme, scale != self.scale)
+            (self.document, self.theme, self.scale) = (document, theme, scale)
             guard isLoaded else { return }
             if document != shown {
                 shown = document
-                call("show(html, JSON.parse(theme))", ["html": document, "theme": theme], view)
-            } else if isOther {
-                call("dress(JSON.parse(theme))", ["theme": theme], view)
+                call(
+                    "show(html, JSON.parse(theme), scale)",
+                    ["html": document, "theme": theme, "scale": scale], view)
+                return
             }
+            if isOther { call("dress(JSON.parse(theme))", ["theme": theme], view) }
+            if isResized { call("resize(scale)", ["scale": scale], view) }
         }
 
         private func call(_ function: String, _ values: [String: Any], _ view: WKWebView) {
@@ -108,7 +119,7 @@ struct AgentPageFrame: UIViewRepresentable {
 
         func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
             isLoaded = true
-            if let document, let theme { show(document, theme, in: view) }
+            if let document, let theme { show(document, theme, scale: scale, in: view) }
         }
 
         func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
@@ -139,9 +150,13 @@ struct AgentPageFrame: UIViewRepresentable {
                 let height: Double?
                 let url: URL?
             }
-            guard message.frameInfo.isMainFrame, let json = message.body as? String,
+            guard let json = message.body as? String,
                 let report = try? JSONDecoder().decode(Report.self, from: Data(json.utf8))
             else { return }
+            guard message.frameInfo.isMainFrame else {
+                if report.type == "touched" { onTouch() }
+                return
+            }
             switch report.type {
             case "height": if let height = report.height { onHeight(height) }
             case "link": if let url = report.url { onLink(url) }

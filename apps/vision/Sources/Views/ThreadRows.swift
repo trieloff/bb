@@ -141,7 +141,7 @@ struct ThreadRow: View {
     private var name: Text {
         // The sign before its project says that it's a coordinator.
         let ownName = isCoordinator ? thread.title.withoutCoordinator : thread.title
-        let words = Text(title ?? AttributedString(ownName))
+        let words = Text(title ?? AttributedString(ownName)).foregroundStyle(Shade.words.inRow)
         // The sign stays with the last word.
         return sign.map { Text("\(words)\u{00A0}\(text(of: $0))") } ?? words
     }
@@ -184,13 +184,14 @@ struct ThreadRow: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .learnsNames(in: model.board.news.steps[subject.id])
         }
     }
 
     /// Of a family, which of its threads works.
     private var step: String? {
         if subject.id != thread.id { return subject.title }
-        return model.board.news.steps[subject.id]
+        return model.board.news.steps[subject.id].map(model.board.told)
     }
 
     /// Large words need a line each.

@@ -113,6 +113,8 @@ extension SmokeTests {
         let field = any("reply")
         press(field, "There's nowhere to write")
         field.typeText("Everyone")
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        app.buttons["send-reply"].firstMatch.rest()
         press(app.buttons["send-reply"].firstMatch, "It doesn't take words")
         let send = app.buttons["send-answers"].firstMatch
         expect(send, "They can't be sent", within: 5)

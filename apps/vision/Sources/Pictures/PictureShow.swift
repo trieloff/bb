@@ -58,6 +58,16 @@ final class PictureShow {
 
     func close() { isOpen = false }
 
+    /// How many there are behind the one in front.
+    var left: Int {
+        slides.firstIndex { $0.id == current }.map { slides.count - 1 - $0 } ?? 0
+    }
+
+    /// Puts more behind those there are.
+    func add(_ more: Slide) {
+        if isOpen, !slides.contains(where: { $0.id == more.id }) { slides.append(more) }
+    }
+
     var slide: Slide? { slides.first { $0.id == current } }
 
     /// As "3 of 12".

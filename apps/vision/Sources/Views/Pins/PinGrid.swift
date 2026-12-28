@@ -323,10 +323,11 @@ private struct PinButtonCard: View {
         .accessibilityLabel(thread.title)
         .accessibilityValue(
             [
-                board.decisions?.coordinators[thread.id]?.spoken(
-                    sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
-                    project: thread.projectName, water: water?.spoken), place,
-            ].compactMap(\.self).joined(separator: ", "))
+                board.told(
+                    board.decisions?.coordinators[thread.id]?.spoken(
+                        sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
+                        project: thread.projectName, water: water?.spoken) ?? ""), place,
+            ].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityIdentifier("pinned")
         .accessibilityAction { links?.open(thread) }
         .accessibilityActions {

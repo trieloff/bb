@@ -102,6 +102,7 @@
     /// What can be done with the thread in front, in the last button of the toolbar.
     struct ThreadMenuItem: View {
         @Environment(AppPlaces.self) private var places
+        @Environment(\.colorScheme) private var colorScheme
         let shell: WebShell
         let thread: ThreadReference
 
@@ -112,7 +113,9 @@
                 first: origin.map { [shell.way(to: $0, from: thread, in: places)] } ?? [],
                 place: { corner }
             ) {
-                Label("Thread", systemImage: "ellipsis")
+                Label { Text("Thread") } icon: {
+                    Image(uiImage: .inBar("ellipsis", isFaint: shell.phase != .ready, in: colorScheme))
+                }
             }
             .help("Thread actions")
         }

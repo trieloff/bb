@@ -34,9 +34,20 @@ export type ThoughtRow = Extract<
 > & { operationKind: "reasoning"; reasoningId?: string };
 
 const LONGEST_TITLE = 300;
+const LONGEST_READ = 4000;
 const COMMON_GLYPHS = new Set(["Puzzle", "Terminal", "Toolbox"]);
 const ENTERS_FOLDER =
   /^\s*cd\s+(?:"[^"]*"|'[^']*'|[^\s;&|"']+)\s*(?:&&|;|\n)\s*(?=\S)/u;
+const VARIABLE =
+  /\w+(?:\+?=(?:"(?:\\[\s\S]|[^"\\])*"|'[^']*'|`[^`]*`|\$\((?:[^()]|\([^()]*\))*\)|\\[\s\S]|[^\s;&|()"'`\\])*)/u
+    .source;
+const SETS_VARIABLES = new RegExp(
+  "^\\s*(?:" +
+    `(?:export|local|readonly|unset)(?:[ \\t]+(?:${VARIABLE}|\\w+))+` +
+    `|${VARIABLE}(?:[ \\t]+${VARIABLE})*` +
+    ")\\s*(?:&&|;|\\n)\\s*(?=\\S)",
+  "u",
+);
 
 export function isCall(row: TimelineRow): row is CallRow {
   return (
@@ -59,9 +70,17 @@ export function wholeCommand(command: string): string {
   return extractShellCommandFromString(command) ?? command;
 }
 
+function withoutPreparation(command: string): string {
+  let rest = command;
+  for (;;) {
+    const next = rest.replace(ENTERS_FOLDER, "").replace(SETS_VARIABLES, "");
+    if (next === rest) return rest;
+    rest = next;
+  }
+}
+
 function shortCommand(command: string): string {
-  return wholeCommand(command)
-    .replace(ENTERS_FOLDER, "")
+  return withoutPreparation(wholeCommand(command).slice(0, LONGEST_READ))
     .replace(/\s+/gu, " ")
     .trim()
     .slice(0, LONGEST_TITLE);

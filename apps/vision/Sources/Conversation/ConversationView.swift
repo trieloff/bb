@@ -159,7 +159,8 @@ struct ConversationView: View {
                 - ScrollKeeper.slack
         } action: { _, isAtEnd in
             self.isAtEnd = isAtEnd
-            if isAtEnd { conversation.release() }
+            // Older ones go then, and what the person wrote there would go with them.
+            if isAtEnd, !keeper.sight.hasWriting { conversation.release() }
         }
         .onScrollGeometryChange(for: EdgeInsets.self, of: \.contentInsets) { _, _ in
             keeper.roomChanged()

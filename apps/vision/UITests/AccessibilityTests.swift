@@ -15,7 +15,8 @@ extension SmokeTests {
         try app.performAccessibilityAudit(for: Self.audited) { issue in
             let element = try? issue.element?.snapshot()
             if let element, self.isExcused(issue, element, bars: bars, flexible: flexible) { return true }
-            let place = element.map { "\($0.frame.integral)" } ?? "nowhere"
+            let place = element.map { "\($0.frame.integral)" }
+                ?? "\(issue.element == nil ? "no element" : "gone"): \(issue.detailedDescription)"
             findings.append(
                 "\(issue.compactDescription) [\(issue.auditType.rawValue)]: “\(element?.label ?? "")” "
                     + "\(element?.identifier ?? "") type \(element?.elementType.rawValue ?? 0) \(place)")
@@ -86,6 +87,7 @@ extension SmokeTests {
     }
 
     func testAuditsTheInbox() throws {
+        layDown()
         try begin(at: "Inbox", having: .queue)
         let card = NSPredicate(format: "identifier IN {'card', 'panel'}")
         expect(app.descendants(matching: .any).matching(card).firstMatch, "Nothing waits")
@@ -93,30 +95,35 @@ extension SmokeTests {
     }
 
     func testAuditsTheEmptyInbox() throws {
+        layDown()
         try begin(at: "Inbox", having: .calm)
         expect(app.descendants(matching: .any)["up-next-automation"].firstMatch, "Nothing comes")
         try audit("The Inbox when nothing waits")
     }
 
     func testAuditsWork() throws {
+        layDown()
         try begin(at: "Work", inACrowd: true)
         expect(thread("Weekly numbers"), "There's no work")
         try audit("Work")
     }
 
     func testAuditsProjects() throws {
+        layDown()
         try begin(at: "Projects", inACrowd: true, pinning: ["thr_coord_harbor", "thr_coord_cedar"])
         expect(threads.buttons["pinned"].firstMatch, "There are no cards")
         try audit("Projects")
     }
 
     func testAuditsSearch() throws {
+        layDown()
         try begin()
         expect(threads.cells.firstMatch, "The native list didn't load")
         try audit("Search")
     }
 
     func testAuditsAThread() throws {
+        layDown()
         try begin(in: .toggle, waitingWith: Pending(rows: ["pictures", "links", "table-load", "report", "steps"]))
         expect(conversation, "The app doesn't show the messages")
         expect(conversation.descendants(matching: .any)["run"].firstMatch, "Nothing was done")
@@ -124,12 +131,15 @@ extension SmokeTests {
     }
 
     func testAuditsTheDetails() throws {
+        layDown()
         try begin(in: .toggle)
         openDetails()
+        details.rest()
         try audit("A thread's details")
     }
 
     func testAuditsAPicture() throws {
+        layDown()
         try begin(in: .toggle, waitingWith: Pending(rows: ["pictures"]))
         let picture = conversation.buttons["picture"].firstMatch
         expect(picture, "There are no pictures")
@@ -143,6 +153,7 @@ extension SmokeTests {
     #if os(iOS)
         func testAuditsThePalette() throws {
             try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "A phone has the search instead.")
+            layDown()
             try begin(in: .toggle)
             expect(messageBox, "The thread didn't open")
             app.typeKey("k", modifierFlags: .command)

@@ -85,8 +85,20 @@ private struct PluginToolbarButton: View {
         Label {
             Text(item.title)
         } icon: {
-            Image(sign: item.image, variableValue: shell.toolbar.levels[item.id] ?? 1)
-                .contentTransition(.symbolEffect(.replace))
+            #if targetEnvironment(macCatalyst)
+                if item.isDisabled {
+                    Image(uiImage: .inBar(item.image, isFaint: true, in: colorScheme))
+                } else {
+                    sign
+                }
+            #else
+                sign
+            #endif
         }
+    }
+
+    private var sign: some View {
+        Image(sign: item.image, variableValue: shell.toolbar.levels[item.id] ?? 1)
+            .contentTransition(.symbolEffect(.replace))
     }
 }

@@ -68,7 +68,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **The sliders** over a list have bb's other pages, the servers, Reload, and the open
   source software in the app. Add what you build in to `OpenSourceView.swift`.
 - **Search** starts with every thread by day, archived ones too, which load as you
-  scroll. With bb-decisions you choose between all, open, snoozed (by the day they
+  scroll. Each day says how many threads it has, once all of them are there.
+  With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
   issues, and files, each in a section of its own. Chips narrow it down to a
   project, a coordinator, this week or unread threads. A message opens its thread
@@ -138,7 +139,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
   other pages do, so you're back where you were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
-  taken back, and so does why an answer didn't go out. On an iPad it's below the list.
+  taken back, and so does why an answer didn't go out. On a Mac it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
   works. Links to files open beside the thread. Earlier messages load as you scroll
   up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
@@ -698,9 +699,9 @@ the talk goes on whatever the app shows.
   leads from there to the thread, and from a card's thread to the card.
 - What's in a window is made for a pointer (`Reach.swift`).
 - AppKit has the toolbar, and ends the app if it's changed at the wrong moment. So its
-  buttons are never disabled (`disabledInBar`), and lists have no control for pulling
-  (`refreshedByPulling`); ⌘R loads them again. bb's theme is given to the window itself
-  (`windowTheme`), or its title would keep the Mac's.
+  buttons are never disabled (`disabledInBar`), only faint (`UIImage.inBar`), and lists have
+  no control for pulling (`refreshedByPulling`); ⌘R loads them again. bb's theme is given to
+  the window itself (`windowTheme`), or its title would keep the Mac's.
 - In the message box, Return sends, and with Shift, Option, Control or Command it begins a
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
@@ -774,11 +775,19 @@ the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
   folder. `--no-build` takes this checkout's last one.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's logs and results. Each run has a folder of its own
-  for them in `build/test/runs`, and the last five stay.
+  for them in `build/test/runs`, and the last ten that have any stay.
 - `--delete-simulators` deletes the simulators, for all checkouts.
 
 If the simulator didn't start, or the app couldn't be installed, there's one more try. Once
-a test has run there's none. A run may take 30 minutes from its first test.
+a test has run there's none.
+
+A simulator can stop seeing apps start, and then every UI test waits a minute and fails with
+"does not have a process ID" or "Failed to get background assertion". After two of those in a
+row the run stops, starts the simulator anew and goes on with the tests that failed that way
+and those still to come. The same happens to the rest when 30 minutes are over, counted from
+the first test. It happens once for each simulator, and what failed for another reason isn't
+repeated. Each test counts once, with its last result, and the table says how many needed
+their second chance. The logs of the second part end in `-rest`.
 
 A run only shuts its simulator down, as a new one is busy with previews of widgets and
 wallpapers for minutes. The app goes before each run, with all it kept. A simulator that
@@ -845,15 +854,17 @@ installed. The tree has links to those, but its own code of the repository's pac
 has no pnpm: run what's in `node_modules/.bin`. Run `pnpm install` only in the checkout it
 links to.
 
-**Types without a build**, in about a minute for each platform:
+**Types without a build**, in a bit more than a minute for each platform:
 
 ```sh
 node Scripts/check.mjs ios
 ```
 
-or `mac`, `vision`, `watch` and `widgets`; all of them without a name. It needs the
-packages' modules, which each build puts in `modules`. If they're missing, or `project.yml`
-or Xcode has other versions by now, the check fails and says which build brings them.
+or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for those alone. It
+checks every target `project.yml` has for the platform, unit and UI tests too, so a new
+target or folder needs nothing here. It takes the packages' modules, which each build puts
+in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
+check fails and says which build brings them.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
@@ -985,10 +996,19 @@ of a table once it's read, such as which columns are of numbers. While an agent 
 its rows come whole, and the columns stay as they are for as long as that will do. The same
 view draws the tables of files, letters, decisions and surfaces.
 
+A page an agent wrote is as large as the device's text: `agentpage.js` lays its frame out in
+the width that leaves and enlarges it as a whole, as most pages have sizes in pixels. A second
+part of it runs inside of the page, unseen by its scripts, and tells once that someone put
+something in. The page then stays, however far away it is.
+
+A connection to the provider that's lost and found again leaves nothing in the thread. While it
+is lost, the running step says so.
+
 bb's timeline doesn't say when a script or a plugin sent a message in the person's
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
-"Callback: …", "[watch] …", "Daily check (automated reminder …)", and the two of the
-Decisions plugin.
+"Callback: …", "[watch] …", "Daily check (automated reminder …)", "Shop janitor: …", and the
+two of the Decisions plugin. bb notes which plugin sent one (`originPluginId`), but only in the
+thread's events, and nothing at all for a script that runs `bb thread tell`.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
@@ -1025,6 +1045,9 @@ for it with the page's box.
   its thread opens or has answered. They and their pictures stay in the caches folder, so
   a thread is drawn with the last ones at once. Without the plugin there's the hue of the
   name, which is worked out the same way in both.
+- A picture of the open header leads on to all others in the thread. `PictureSearch.swift`
+  finds them in its timeline and leaves out those of the cover, which it knows by their looks:
+  the plugin doesn't say where its copies are from.
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
   `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast

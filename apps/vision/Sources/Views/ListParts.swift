@@ -57,7 +57,9 @@ struct ListStatus<Placeholder: View>: View {
 }
 
 /// A shade in a row that may be selected. On the accent colour the system gives
-/// those beside a thread, only its own words' colour can be read.
+/// those beside a thread, only its own words' colour can be read. Names have one as well: a
+/// Mac makes words without a colour pale while the window is in the background, but not the
+/// numbers and signs beside them.
 struct RowShade: ShapeStyle {
     let shade: Shade
 
