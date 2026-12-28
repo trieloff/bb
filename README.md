@@ -98,6 +98,45 @@ path, a private git or npm source, or a third-party marketplace report no name. 
 `BB_TELEMETRY=false`. See
 [`apps/server/src/services/system/telemetry.ts`](./apps/server/src/services/system/telemetry.ts).
 
+## DoubbleVision
+
+This fork is the home of DoubbleVision, a native bb app for Apple Vision Pro,
+iPhone, iPad, Mac and Apple Watch. It is a community prototype, not the official
+bb app. The code is in `apps/vision`, with a README of its own. Until the first
+release is merged into `main`, find it on the
+[`feat/mac`](https://github.com/trieloff/bb/tree/feat/mac/apps/vision) branch.
+
+### Plugins for your bb server
+
+The app works with any bb server, and finds these plugins by itself once they are
+installed there. Run the commands on the machine with the server:
+
+```sh
+bb plugin install git:github.com/ai-ecoverse/bb-decisions
+bb plugin install git:github.com/ai-ecoverse/bb-audio
+bb plugin install git:github.com/ai-ecoverse/bb-unfurl
+bb plugin list
+```
+
+| Plugin                                                   | Needs bb | What the app uses it for                                                       |
+| -------------------------------------------------------- | -------- | ------------------------------------------------------------------------------ |
+| [Decisions](https://github.com/ai-ecoverse/bb-decisions) | 0.51     | Answers in the Inbox, coordinators, snooze and settle, search in pull requests |
+| [Audio](https://github.com/ai-ecoverse/bb-audio)         | 0.52     | Talking with bb                                                                |
+| [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | 0.52     | Cards for links, with Merge and Close for pull requests                        |
+
+Two more, A2UI (surfaces in answers) and Rex (terminals), are not published yet.
+
+The same maintainers have plugins that the app doesn't need. They add agents and
+machines to bb itself:
+
+| Plugin                                                         | What it adds                                              | Install                                                                         |
+| -------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| [Auggie](https://github.com/ai-ecoverse/bb-auggie)             | Augment Code's Auggie as an agent                         | `bb plugin install https://github.com/ai-ecoverse/bb-auggie`                    |
+| [Droid](https://github.com/ai-ecoverse/bb-droid)               | Factory Droid as an agent                                 | `bb plugin install https://github.com/ai-ecoverse/bb-droid`                     |
+| [GitHub Copilot](https://github.com/ai-ecoverse/bb-gh-copilot) | GitHub Copilot CLI as an agent                            | `bb plugin install git:https://github.com/ai-ecoverse/bb-gh-copilot.git@^1.0.0` |
+| [Preservere](https://github.com/ai-ecoverse/bb-preservere)     | The next model takes over when a content filter stops one | `bb plugin install preservere@bb-community`                                     |
+| [Boat](https://github.com/ai-ecoverse/bb-boat)                 | Threads on boat.dev sandboxes                             | `bb plugin install git:github.com/ai-ecoverse/bb-boat`                          |
+
 ## Development
 
 A source checkout needs Node.js 22.19 or newer and pnpm 12.26.0 on your `PATH`.
