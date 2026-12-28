@@ -244,13 +244,16 @@ export function searchPalette(json: string): string {
     ? sure
     : look(true);
   const kept = Math.min(commands.filter(isSure).length, LEAST_COMMANDS);
-  const shown = places.slice(0, Math.max(question.most - kept, 0));
-  const rest = commands.slice(0, question.most - shown.length);
-  const rows = [
-    ...shown.filter(isSure),
-    ...rest.filter(isSure),
-    ...shown.filter((found) => !isSure(found)),
-    ...rest.filter((found) => !isSure(found)),
+  const isOld = ({ row }: Found) => row.isArchived;
+  const live = places.filter((found) => !isOld(found));
+  const found = [
+    ...live.slice(0, Math.max(question.most - kept, 0)),
+    ...commands,
+    ...places.filter(isOld),
   ];
+  const rows = [
+    ...found.filter(isSure),
+    ...found.filter((one) => !isSure(one)),
+  ].slice(0, question.most);
   return JSON.stringify(rows.map(({ row }) => row));
 }
