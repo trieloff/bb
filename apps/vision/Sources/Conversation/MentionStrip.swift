@@ -39,12 +39,12 @@ private struct MentionCard: View {
     @Environment(\.openURL) private var openURL
     let id: String
 
+    private func follow() { if let url = MessageLink.thread(id).url { openURL(url) } }
+
     var body: some View {
         let thread = model.board.anyThread(id)
         let title = thread?.title ?? (model.board.others.gone.contains(id) ? "A thread that’s gone" : " ")
-        Button {
-            if let url = MessageLink.thread(id).url { openURL(url) }
-        } label: {
+        Button(action: follow) {
             ThreadLine(thread: thread, title: title)
                 .padding(.horizontal, 8)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -57,5 +57,9 @@ private struct MentionCard: View {
         .accessibilityLabel(title)
         .accessibilityValue(thread?.standing.label ?? "")
         .accessibilityIdentifier("mention")
+        .speaks(
+            SpokenCard(
+                label: title, value: thread?.standing.label ?? "", traits: .isLink,
+                open: thread == nil ? nil : { follow() }))
     }
 }

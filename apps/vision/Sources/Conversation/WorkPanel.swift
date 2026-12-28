@@ -69,6 +69,7 @@ private struct WorkItem: View {
                             if let detail = item.detail { Text(detail) }
                             if let start = item.start {
                                 Text(start, style: .timer).monospacedDigit()
+                                    .accessibilityLabel("since \(start.moment(from: .now))")
                             }
                         }
                         .font(.footnote)
@@ -128,6 +129,7 @@ private struct ChildRow: View {
                 Image(systemName: "chevron.forward")
                     .font(.footnote.bold())
                     .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
             }
             .frame(minHeight: Reach.hand)
             .contentShape(.rect)

@@ -17,6 +17,8 @@ struct MessageTable: View {
     @State private var given: Double?
     @State private var isLarge = false
     @State private var isSelecting = false
+    /// The row VoiceOver is at.
+    @State private var heard = 0
 
     /// More would hold up the scrolling of all that's around it.
     private static let most = 40
@@ -54,6 +56,7 @@ struct MessageTable: View {
         }
         .padding(.vertical, 4)
         .fixedSize(horizontal: false, vertical: true)
+        .isOneStop(spoken(row: heard, look.names), place: place)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Table, \(table.body.count) \(table.body.count == 1 ? "row" : "rows")")
         .accessibilityIdentifier("table")
@@ -68,6 +71,29 @@ struct MessageTable: View {
             TextSelectionSheet(text: TableCopy(table, names: model.board.names(in: table)).markdown)
         }
         .holdsRow(isLarge || isSelecting)
+    }
+
+    // MARK: - For who can't see it
+
+    private var place: SpokenPlace? {
+        table.body.isEmpty
+            ? nil
+            : SpokenPlace(index: min(heard, table.body.count - 1), count: table.body.count) { heard += $0 }
+    }
+
+    /// A row at a time, each cell with the name of its column. By themselves the cells are in the
+    /// large one.
+    private func spoken(row: Int, _ names: [URL: String]) -> SpokenCard {
+        let cells = table.body.isEmpty ? table.rows.first ?? [] : Array(table.body)[min(row, table.body.count - 1)]
+        let links = cells.flatMap(\.addresses)
+        return SpokenCard(
+            label: table.spoken(cells, names), traits: [], open: { isLarge = true },
+            others: links.map { url in
+                .init(name: "Open \(names[url] ?? url.host() ?? "link")") { openURL(url) }
+            } + [
+                .init(name: "Open large") { isLarge = true },
+                .init(name: "Copy table") { TableCopy(table, names: names).copy() },
+            ])
     }
 
     private func rows(_ fit: TableCells.Fit, _ look: TableLook) -> some View {
@@ -116,6 +142,18 @@ struct MessageTable: View {
         if !["http", "https", "mailto"].contains(url.scheme?.lowercased()) { isLarge = false }
         openURL(url)
         return .handled
+    }
+}
+
+extension MessageText.Table {
+    /// "Way, Courier; Cost, 5".
+    func spoken(_ cells: [AttributedString], _ names: [URL: String]) -> String {
+        let headings = hasHeader && !body.isEmpty ? rows[0].map { $0.spoken(names) } : []
+        return cells.enumerated().map { column, cell in
+            let words = cell.spoken(names)
+            guard headings.indices.contains(column), !headings[column].isEmpty else { return words }
+            return "\(headings[column]), \(words.isEmpty ? "empty" : words)"
+        }.joined(separator: "; ")
     }
 }
 

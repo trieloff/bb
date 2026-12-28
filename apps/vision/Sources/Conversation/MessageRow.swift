@@ -59,6 +59,7 @@ extension TimelineRow {
 private struct UserMessageRow: View {
     @Environment(\.threadColumn) private var column
     @Environment(\.sky) private var sky
+    @Environment(\.groupsForVoiceOver) private var groups
     let message: UserMessage
 
     var body: some View {
@@ -73,11 +74,13 @@ private struct UserMessageRow: View {
                     .background(sky?.bubble ?? .paper, in: .rect(cornerRadius: 20))
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                     .contextMenu { UserMessageMenuItems(message: message) }
+                    // `TurnHeading` says it.
+                    .accessibilityHidden(groups && message.isOneStop)
                     .padding(.leading, 48)
             }
             LinkStrip(text: message.text, alignment: .trailing)
             if let label = message.label {
-                Text(label).font(.caption).foregroundStyle(.secondary)
+                Text(label).font(.caption).foregroundStyle(.secondary).accessibilityHidden(groups)
             }
         }
         .opacity(message.isPending ? 0.6 : 1)
@@ -108,7 +111,10 @@ struct EchoRow: View {
         .padding(.leading, 48)
         .padding(.top, Rhythm.turn)
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("You: \(String(echo.text(links: .primary).characters))")
+        .accessibilityValue("Sending")
         .accessibilityIdentifier("echo")
     }
 }
@@ -129,6 +135,8 @@ extension Conversation.Echo {
 }
 
 private struct AnswerRow: View {
+    @Environment(Conversation.self) private var conversation
+    @Environment(\.groupsForVoiceOver) private var groups
     let answer: Answer
 
     var body: some View {
@@ -146,6 +154,9 @@ private struct AnswerRow: View {
             // Its links are only certain once it's written.
             if !answer.isLive { LinkStrip(text: answer.text) }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(conversation.agentName ?? "Agent")
+        .accessibilityActions { if groups { AnswerMenuItems(answer: answer) } }
     }
 }
 

@@ -38,7 +38,7 @@ struct TalkView: View {
         .accessibilityIdentifier("talk")
     }
 
-    private func makeSmall() { withAnimation(.snappy) { talk.isFull = false } }
+    private func makeSmall() { withAnimation(.unlessStill(.snappy)) { talk.isFull = false } }
 
     // MARK: - Layouts
 

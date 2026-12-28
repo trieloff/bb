@@ -196,10 +196,10 @@ struct ConversationView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 12 + lift)
-                .animation(.snappy(duration: 0.2), value: lift > 0)
+                .animation(.unlessStill(.snappy(duration: 0.2)), value: lift > 0)
             }
         }
-        .animation(.snappy(duration: 0.2), value: isAtEnd)
+        .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
         .overlay {
             if conversation.phase == .loading { ProgressView() }
         }
@@ -270,8 +270,23 @@ private struct EntryPlace: View {
     let conversation: Conversation
     let keeper: ScrollKeeper
     let focus: AccessibilityFocusState<Conversation.Entry.ID?>.Binding
+    @Environment(\.groupsForVoiceOver) private var groups
 
     var body: some View {
+        if groups, case .message(let message) = entry.row {
+            room
+                .overlay(alignment: .top) {
+                    TurnHeading(message: message)
+                        .padding(.top, gap)
+                        .accessibilityFocused(focus, equals: entry.id)
+                }
+                .accessibilityElement(children: .contain)
+        } else {
+            room.accessibilityFocused(focus, equals: entry.id)
+        }
+    }
+
+    private var room: some View {
         Room(height: place.isMade ? nil : (place.height ?? 0) + gap) {
             if place.isMade {
                 EntryView(entry: entry)
@@ -279,7 +294,6 @@ private struct EntryPlace: View {
                         keeper.sight.note(entry, height: $0)
                     }
                     .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
-                    .accessibilityFocused(focus, equals: entry.id)
                     .environment(\.rowPlace, place)
                     .padding(.top, gap)
                     .transition(.identity)
@@ -468,6 +482,7 @@ struct EndButton: View {
                 .frame(width: Self.side, height: Self.side)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(isRunning ? "The agent is working" : "")
         .floats(in: .circle, isButton: true)
         .overlay(alignment: .topTrailing) {
             if isRunning { Circle().fill(Shade.link).frame(width: 10, height: 10) }

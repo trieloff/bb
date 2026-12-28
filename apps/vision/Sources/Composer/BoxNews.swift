@@ -174,6 +174,17 @@ extension BoxNews.Subject {
         }
     }
 
+    /// The same where colours aren't told apart: what its colour alone would say has a sign.
+    var plainSymbol: String {
+        switch self {
+        case .entry(_, _, hasFailed: true): "exclamationmark.triangle.fill"
+        case .queue(let messages) where messages.contains(where: \.isBad): "exclamationmark.triangle.fill"
+        case .notice(let notice) where notice.isAlert == true: "exclamationmark.triangle.fill"
+        case .agents(_, _, needsYou: true): Attention.Entry.Kind.question.symbol
+        default: symbol
+        }
+    }
+
     var shade: Shade {
         switch self {
         case .panel(let entry, _): entry.kind.shade
@@ -218,7 +229,8 @@ extension BoxNews.Subject {
             messages.contains(where: \.isBad)
                 ? "\(Self.shown(messages).count) not sent" : "\(messages.count) queued"
         case .jobs(let items): items.count == 1 ? "1 job" : "\(items.count) jobs"
-        case .agents(let count, let title, _): "\(count == 1 ? "1 agent" : "\(count) agents"), \(title)"
+        case .agents(let count, let title, let needsYou):
+            "\(count == 1 ? "1 agent" : "\(count) agents")\(needsYou ? ", needs you" : ""), \(title)"
         case .chip(let chip): chip.title
         }
     }
@@ -342,14 +354,14 @@ extension BoxNews {
     private func unfold(_ entry: Attention.Entry) {
         guard let thread = shell.thread else { return }
         shell.composer.requestFocus(false)
-        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy) {
+        withAnimation(.unlessStill(.snappy)) {
             focus.unfold(entry.id, in: thread.threadID)
         }
     }
 
     private func openTalk() {
         shell.composer.requestFocus(false)
-        withAnimation(.snappy) { shell.talk.isFull = true }
+        withAnimation(.unlessStill(.snappy)) { shell.talk.isFull = true }
     }
 
     func undo() { Task { await board.desk.undo() } }

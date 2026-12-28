@@ -10,6 +10,12 @@ struct CoordinatorFigures {
         var shade = Shade.softWords
         let value: Int
         var id: String { label }
+
+        /// "1 open issue", as the labels are for several.
+        var spoken: String {
+            let label = value == 1 ? label.replacing(/(request|issue|question|worker)s/) { $0.1 } : label
+            return "\(value) \(label)"
+        }
     }
 
     /// Only what there is any of, in the order of the plugin's own sidebar.
@@ -66,6 +72,6 @@ struct CountLabel: View {
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()
-        .accessibilityLabel("\(count.value) \(count.label)")
+        .accessibilityLabel(count.spoken)
     }
 }

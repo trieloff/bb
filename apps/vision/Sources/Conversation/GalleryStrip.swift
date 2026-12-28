@@ -5,6 +5,7 @@ import SwiftUI
 struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashable & Sendable {
     @Environment(\.threadColumn) private var column
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.groupsForVoiceOver) private var groups
     let items: [Item]
     let alignment: HorizontalAlignment
     /// Whether to begin at the end, and go along with what's added there.
@@ -18,6 +19,9 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     @State private var sized = ContinuousClock.now
     /// The cards that showed, or nearly.
     @State private var made: Set<Item.ID> = []
+
+    /// The one VoiceOver is at; nil for where the strip begins.
+    @State private var heard: Item.ID?
 
     /// As it was when the strip came; what it's about may change while it's in view.
     @State private var beganAtEnd: Bool
@@ -34,11 +38,39 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     private var staysAtEnd: Bool { isLive || beganAtEnd || alignment == .trailing }
 
     var body: some View {
+        cards
+            .accessibilityHidden(groups)
+            .overlayPreferenceValue(SpokenCards.self) { spoken in if groups { stop(spoken) } }
+            // It's no card of something around it.
+            .transformPreference(SpokenCards.self) { $0 = [] }
+    }
+
+    /// All of it as one thing to go to, which is the card in front. A swipe up or down goes on
+    /// to the next.
+    @ViewBuilder
+    private func stop(_ spoken: [SpokenCards.Named]) -> some View {
+        let index = items.firstIndex { $0.id == heard } ?? (staysAtEnd ? items.count - 1 : 0)
+        if items.indices.contains(index) {
+            let id = AnyHashable(items[index].id)
+            SpokenStop(
+                card: spoken.first { $0.id == id }?.card ?? SpokenCard(label: "Loading", traits: []),
+                place: SpokenPlace(index: index, count: items.count) { steps in
+                    let next = index + steps
+                    // Those beside it are to be there by the time they're asked for.
+                    made.formUnion(items[max(0, next - 2)...min(items.count - 1, next + 2)].map(\.id))
+                    isAtEnd = next == items.count - 1
+                    heard = items[next].id
+                })
+        }
+    }
+
+    @ViewBuilder
+    private var cards: some View {
         if items.count == 1, let item = items.first {
-            card(item).frame(maxWidth: .infinity, alignment: .init(horizontal: alignment, vertical: .center))
+            card(item).speaks(as: item.id).frame(maxWidth: .infinity, alignment: .init(horizontal: alignment, vertical: .center))
         } else if alignment == .trailing {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: GalleryCard.gap) { ForEach(items) { card($0) } }
+                HStack(spacing: GalleryCard.gap) { ForEach(items) { card($0).speaks(as: $0.id) } }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 strip
             }
@@ -103,7 +135,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
                 HStack(spacing: GalleryCard.gap) {
                     ForEach(items) { item in
                         Room(width: width(item)) {
-                            if made.contains(item.id) || isSoon(item) { card(item) }
+                            if made.contains(item.id) || isSoon(item) { card(item).speaks(as: item.id) }
                         }
                     }
                 }
@@ -113,6 +145,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .onScrollGeometryChange(for: [Item.ID].self) { near($0.visibleRect) } action: { _, near in
                 made.formUnion(near)
             }
+            .onChange(of: heard) { _, id in if let id { reader.scrollTo(id, anchor: .center) } }
             .scrollIndicators(.hidden)
             .contentMargins(.leading, column.lead, for: .scrollContent)
             .contentMargins(.trailing, column.trail, for: .scrollContent)

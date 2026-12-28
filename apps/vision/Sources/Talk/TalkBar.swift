@@ -56,7 +56,7 @@ struct TalkBar: View {
         HStack(spacing: 4) {
             Button {
                 shell.composer.requestFocus(false)
-                withAnimation(.snappy) { talk.isFull = true }
+                withAnimation(.unlessStill(.snappy)) { talk.isFull = true }
             } label: {
                 HStack(spacing: 11) {
                     TalkWave(talk: talk, isOnPaper: isInBox)

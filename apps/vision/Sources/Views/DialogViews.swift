@@ -219,6 +219,7 @@ private struct DialogSheet: View {
                     Image(systemName: "chevron.forward")
                         .font(.footnote.bold())
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
                 .contentShape(.rect)
             }
@@ -379,6 +380,7 @@ private struct FolderBar: View {
                 Image(systemName: "internaldrive")
                 Text(drive.title).bold().lineLimit(1)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    .accessibilityHidden(true)
             }
             .padding(.horizontal, 6)
             .frame(minHeight: 44)
@@ -422,6 +424,7 @@ private struct MenuRow: View {
                     .font(.footnote.bold())
                     .foregroundStyle(.secondary)
                     .background { anchor }
+                    .accessibilityHidden(true)
             }
             .contentShape(.rect)
         }

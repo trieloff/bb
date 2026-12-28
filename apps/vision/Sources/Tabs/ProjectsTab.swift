@@ -308,6 +308,7 @@ private struct OrderMenu: View {
             HStack(spacing: 5) {
                 Text(order.title).font(.title3.bold())
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(Shade.words)
             .frame(minHeight: RowSize.least)

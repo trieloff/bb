@@ -25,7 +25,8 @@
             /// Whether the system ends the page while the app is in the background, as
             /// it does when others need the memory.
             let losesPage: Bool
-            /// How the person has their device: "dark", "large" and "contrast".
+            /// How the person has their device: "dark", "large", "contrast" and "voice", which has
+            /// strips and tables be one thing each as with VoiceOver.
             let looks: Set<String>
         }
 
@@ -45,6 +46,7 @@
         private(set) var isHurried = false
         @ObservationIgnored private var losesPage = false
         @ObservationIgnored private var looks: Set<String> = []
+        fileprivate var hasVoiceOver: Bool { looks.contains("voice") }
 
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
@@ -258,6 +260,7 @@
             content
                 .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
                 .environment(model)
+                .environment(\.pretendsVoiceOver, Rehearsal.shared.hasVoiceOver)
                 .transaction { if Rehearsal.shared.isHurried { $0.disablesAnimations = true } }
                 .id(ObjectIdentifier(model))
                 .onAppear { if !isMain { Rehearsal.shared.others += 1 } }

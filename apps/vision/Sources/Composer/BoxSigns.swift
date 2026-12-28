@@ -18,6 +18,7 @@ enum Pill: String, CaseIterable, Identifiable {
 /// arrow. They say how many there are if there's room, and the last of them go into a
 /// menu if there's hardly any.
 struct BoxSigns: View {
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var needsMoreThanColour
     let news: BoxNews
     let lift: (PageNotices.Notice.ID) -> Void
 
@@ -68,7 +69,8 @@ struct BoxSigns: View {
     }
 
     private func face(_ subject: BoxNews.Subject, hasLabel: Bool) -> some View {
-        SignFace(symbol: subject.symbol, shade: subject.shade, label: hasLabel ? subject.label : nil)
+        SignFace(
+            symbol: needsMoreThanColour ? subject.plainSymbol : subject.symbol, shade: subject.shade, label: hasLabel ? subject.label : nil)
     }
 
     private func more(_ subjects: [BoxNews.Subject]) -> some View {
@@ -77,7 +79,7 @@ struct BoxSigns: View {
                 if case .asleep = subject {
                     Section(subject.spoken) { Button("Wake") { news.open(subject, lift: lift) } }
                 } else {
-                    Button(subject.spoken, sign: subject.symbol) { news.open(subject, lift: lift) }
+                    Button(subject.spoken, sign: needsMoreThanColour ? subject.plainSymbol : subject.symbol) { news.open(subject, lift: lift) }
                 }
             }
         } label: {

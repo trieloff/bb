@@ -27,7 +27,7 @@ struct DeskLayout<Page: View, Desk: View>: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .animation(.default, value: fold)
+            .animation(.unlessStill(), value: fold)
         }
         // The flat half has the keyboard. Without one, the page makes room for it.
         .ignoresSafeArea(fold == nil ? [] : .keyboard)

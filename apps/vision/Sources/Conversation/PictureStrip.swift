@@ -162,6 +162,11 @@ private struct PictureCard: View {
         }
         .accessibilityLabel(picture.label.isEmpty ? "Picture" : picture.label)
         .accessibilityIdentifier("picture")
+        .speaks(
+            SpokenCard(
+                label: picture.label.isEmpty ? "Picture" : picture.label,
+                value: fate == .unreachable ? "Unavailable" : "", traits: [.isButton, .isImage],
+                open: file == nil ? nil : { open(image) }))
     }
 
     private var file: URL? { if case .there(let file, _) = fate { file } else { nil } }

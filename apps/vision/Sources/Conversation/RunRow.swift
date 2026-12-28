@@ -122,6 +122,7 @@ struct CallCard: View {
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(call.title)
         .accessibilityValue(call.spokenState)
+        .speaks(SpokenCard(label: call.title, value: call.spokenState, open: open))
     }
 
     static func width(_ call: AgentCall, _ scale: Double, in column: ThreadColumn) -> Double {
@@ -179,6 +180,7 @@ struct CallTitle: View {
                 if call.removed > 0 { Text(verbatim: "−\(call.removed)").foregroundStyle(ink(.red)) }
                 if call.state == .running {
                     Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 } else if let length = call.length {
                     Text(length, format: .units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2))
                         .foregroundStyle(.secondary)

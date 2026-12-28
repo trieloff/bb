@@ -9,16 +9,21 @@ struct ListHeading<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            #if targetEnvironment(macCatalyst)
-                Text(title).font(.subheadline.bold()).foregroundStyle(Shade.softWords)
-            #else
-                Text(title).font(.title3.bold()).foregroundStyle(Shade.words)
-            #endif
+            Group {
+                #if targetEnvironment(macCatalyst)
+                    Text(title).font(.subheadline.bold()).foregroundStyle(Shade.softWords)
+                #else
+                    Text(title).font(.title3.bold()).foregroundStyle(Shade.words)
+                #endif
+            }
+            .accessibilityValue(count > 0 ? count.formatted() : "")
+            .accessibilityAddTraits(.isHeader)
             if count > 0 {
                 Text(count, format: .number)
                     .font(.subheadline)
                     .monospacedDigit()
                     .foregroundStyle(Shade.softWords)
+                    .accessibilityHidden(true)
             }
             Spacer(minLength: 8)
             trailing.font(.subheadline).foregroundStyle(Shade.link)

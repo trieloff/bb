@@ -10,6 +10,15 @@ enum CodeFont: String, CaseIterable {
     case plain = "FiraCodeNF-Ret"
     case strong = "FiraCodeNF-SemBd"
 
+    /// With Bold Text everything is strong. The system only does that for its own fonts.
+    static func face(isStrong: Bool) -> CodeFont { isStrong || isBoldTextOn ? .strong : .plain }
+
+    #if os(watchOS)
+        private static var isBoldTextOn: Bool { false }
+    #else
+        private static var isBoldTextOn: Bool { UITraitCollection.current.legibilityWeight == .bold }
+    #endif
+
     #if !os(watchOS)
         /// As large as San Francisco is in this style. At the standard size, as it grows from there.
         static func size(_ style: Font.TextStyle) -> Double {
@@ -34,16 +43,16 @@ enum CodeFont: String, CaseIterable {
 extension Font {
     static func code(_ style: TextStyle, isStrong: Bool = false) -> Font {
         .custom(
-            (isStrong ? CodeFont.strong : .plain).rawValue, size: CodeFont.size(style), relativeTo: style)
+            CodeFont.face(isStrong: isStrong).rawValue, size: CodeFont.size(style), relativeTo: style)
     }
 
     /// The same whatever size of text the person has chosen.
-    static func code(size: Double) -> Font { .custom(CodeFont.plain.rawValue, fixedSize: size) }
+    static func code(size: Double) -> Font { .custom(CodeFont.face(isStrong: false).rawValue, fixedSize: size) }
 }
 
 extension UIFont {
     static func code(size: Double, isStrong: Bool) -> UIFont {
-        UIFont(name: (isStrong ? CodeFont.strong : .plain).rawValue, size: size)
+        UIFont(name: CodeFont.face(isStrong: isStrong).rawValue, size: size)
             ?? .monospacedSystemFont(ofSize: size, weight: isStrong ? .semibold : .regular)
     }
 }

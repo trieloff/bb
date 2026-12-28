@@ -270,6 +270,7 @@ private struct CompactRow: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.down.right.and.arrow.up.left").imageScale(.small)
+                    .accessibilityHidden(true)
                 Text(
                     composer.keepsHistory
                         ? "Reads \(tokens.formatted(.number.notation(.compactName))) tokens again"
@@ -279,6 +280,7 @@ private struct CompactRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    .accessibilityHidden(true)
             }
             .font(.subheadline)
             .foregroundStyle(Shade.softWords)

@@ -172,6 +172,10 @@ struct LinkCard: View {
             .accessibilityAddTraits(.isLink)
             .accessibilityLabel(sentence)
             .accessibilityIdentifier("link-card")
+            .speaks(
+                SpokenCard(
+                    label: sentence, traits: .isLink, open: { openURL(url) },
+                    others: [.init(name: "Copy link") { UIPasteboard.general.url = url }]))
             if let pull {
                 PullActions(pull: pull, known: preview?.github?.sign)
                     .padding(.horizontal, GalleryCard.margin)
@@ -352,6 +356,7 @@ private struct PullActions: View {
         .lineLimit(1)
         .frame(minHeight: Self.row)
         .holdsRow(asked != nil || outcome != nil)
+        .speaks(spoken)
         .task { await previews.loadState(of: pull, conversation.session) }
         .confirmationDialog(
             asked.map { "\($0.title) \(pull.name)?" } ?? "",
@@ -363,6 +368,25 @@ private struct PullActions: View {
         } message: { _ in
             Text("This thread’s agent does it.")
         }
+    }
+
+    private var spoken: SpokenCard {
+        var state = sign?.spoken ?? ""
+        var others: [SpokenCard.Other] = []
+        switch outcome {
+        case .asking: break
+        case .sent(let action, let waits): state = "Asked to \(action.rawValue)\(waits ? " after this turn" : "")"
+        case .failed(let reason): state = reason
+        case nil:
+            // What GitHub says of it is in the card's sentence, unless that's only a name.
+            if known != nil, sign == known { state = "" }
+            if previews.wishes?.prActions == true {
+                others = PullRequestLink.Action.offered(for: sign).map { action in
+                    .init(name: "\(action.title) \(pull.name)") { asked = action }
+                }
+            }
+        }
+        return SpokenCard(label: state, others: others)
     }
 
     private func ask(_ action: PullRequestLink.Action) {

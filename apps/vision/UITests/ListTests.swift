@@ -109,9 +109,9 @@ extension SmokeTests {
         XCTAssertTrue(until { strip.label != first }, "It doesn't fill up: \(first)")
         _ = until(within: 40) {
             threads.firstMatch.swipeUp(velocity: .fast)
-            return strip.label == "\(all) of \(all)"
+            return strip.label.hasPrefix("\(all) of \(all)")
         }
-        XCTAssertEqual(strip.label, "\(all) of \(all)")
+        XCTAssertEqual(strip.label, "\(all) of \(all) open, down to here")
         _ = until(within: 20) {
             threads.firstMatch.swipeDown(velocity: .fast)
             return !strip.exists
