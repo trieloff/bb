@@ -5,7 +5,7 @@ import {
 import { describe, expect, it } from "vitest";
 import type { DisplayPlaces } from "../src/places.js";
 import type { DisplayOptions, OptionsQuestion } from "../src/prompt.js";
-import type { DisplaySuggestions } from "../src/suggestions.js";
+import type { SuggestionAnswer } from "../src/suggestions.js";
 import {
   createBody,
   describeHistory,
@@ -320,9 +320,16 @@ const bootstrap = {
   },
 };
 
-function mentions(rest = {}): DisplaySuggestions[] {
+interface MentionRest {
+  paths?: object[];
+  trigger?: string;
+  query?: string;
+  attachments?: object[];
+}
+
+function mentions({ paths = [], ...rest }: MentionRest = {}) {
   learnThreads("demo", JSON.stringify(bootstrap));
-  return JSON.parse(
+  const answer = JSON.parse(
     suggestMentions(
       JSON.stringify({
         server: "demo",
@@ -332,13 +339,14 @@ function mentions(rest = {}): DisplaySuggestions[] {
         projectId: "p1",
         environmentId: null,
         attachments: [],
-        paths: [],
-        storage: [],
-        plugins: [],
+        finds: [{ asked: "theme", paths, storage: [], plugins: [] }],
+        shown: [],
+        isAll: true,
         ...rest,
       }),
     ),
-  ) as DisplaySuggestions[];
+  ) as SuggestionAnswer;
+  return answer.groups;
 }
 
 describe("suggestions", () => {
@@ -424,13 +432,14 @@ describe("suggestions", () => {
               ...rest,
             }),
           ),
-        ) as DisplaySuggestions[]
-      )
+        ) as SuggestionAnswer
+      ).groups
         .flatMap(({ items }) => items)
         .map(({ title }) => title);
     expect(suggest({}).sort()).toEqual(["/compact", "/plan", "/release"]);
     expect(suggest({ isNew: true }).sort()).toEqual(["/plan", "/release"]);
     expect(suggest({ trigger: "$" })).toEqual(["$release"]);
+    expect(suggest({ query: "relaese" })).toEqual(["/release"]);
   });
 });
 
