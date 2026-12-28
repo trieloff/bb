@@ -45,6 +45,9 @@ struct MessageTableTests {
     private func overlaps(_ frames: [CGRect]) -> Int {
         frames.enumerated().reduce(0) { count, one in
             count + frames[(one.offset + 1)...].count {
+                // Apple Vision Pro draws a link by itself, over the words of its cell. Only
+                // that cell begins a point further out.
+                if one.element.minX < 0, $0.minX < 0 { return false }
                 let shared = one.element.intersection($0)
                 return !shared.isNull && shared.height > 4 && shared.width > 4
             }
