@@ -25,8 +25,11 @@ extension SmokeTests {
         try begin()
         let today = app.staticTexts["Today"].firstMatch
         expect(today, "There's no heading for the day")
-        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2[0-9]{2} threads'"))
-        expect(count.firstMatch, "It doesn't say how many threads there are")
+        // There are more than 200 in all.
+        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{1,2} threads'"))
+        expect(count.firstMatch, "It doesn't say how many threads the day has")
+        let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{3,} threads'"))
+        XCTAssertFalse(total.firstMatch.exists, "A day has the count of all threads")
         // Settled long ago, so the first page has none of it.
         _ = listed("Sort the paint colors")
         choose(scope: "Snoozed")
@@ -115,7 +118,8 @@ extension SmokeTests {
         XCTAssertTrue(app.staticTexts["Rising"].firstMatch.exists)
         topic.tap()
         XCTAssertTrue(topic.goes(), "It's still offered")
-        expect(app.staticTexts["7 threads"].firstMatch, "Its threads aren't listed", within: 10)
+        let other = thread(DemoThread.checkout.title)
+        XCTAssertTrue(until(within: 10) { !other.exists }, "Another one is listed")
         // Settled so long ago that it's on the third page of all.
         _ = listed("Dark theme for mail, part 26")
         XCTAssertFalse(thread("Sort the paint colors").exists, "Another one is listed")
@@ -125,8 +129,8 @@ extension SmokeTests {
         #else
             empty(field)
         #endif
-        let all = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2[0-9]{2} threads'"))
-        expect(all.firstMatch, "The others don't come back", within: 10)
+        _ = other.comes(within: 10)
+        _ = listed(DemoThread.checkout.title)
     }
 
     /// Takes the token out of it.
@@ -172,6 +176,8 @@ extension SmokeTests {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
             try begin(at: "Work")
+            // The app has only just begun anew, and turned.
+            threads.firstMatch.rest()
             app.typeKey("f", modifierFlags: .command)
             let field = app.searchFields.firstMatch
             expect(field, "⌘F doesn't lead to the search", within: 5)

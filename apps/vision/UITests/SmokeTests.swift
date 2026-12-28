@@ -534,11 +534,10 @@ final class SmokeTests: XCTestCase {
             // It opens in the room, away from the window.
             XCTAssertTrue(until { hasKeyboard }, "There's no keyboard")
         #else
-        let keyboard = app.keyboards.firstMatch
-        expect(keyboard, "There's no keyboard", within: 5)
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
         let send = app.buttons["send-message"].firstMatch
         XCTAssertTrue(
-            until { send.frame.maxY < keyboard.frame.minY }, "The keyboard covers the box")
+            until { send.frame.maxY < app.keyboards.firstMatch.frame.minY }, "The keyboard covers the box")
         #endif
     }
 

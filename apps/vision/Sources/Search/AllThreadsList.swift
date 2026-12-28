@@ -11,7 +11,6 @@ struct AllThreadsList: View {
 
     var body: some View {
         let days = days
-        let counted = count(of: days)
         let rowPlaces = rowPlaces
         ThreadList(tab: .search, families: days.families, onRefresh: restart, onLeave: forget) {
             top
@@ -19,7 +18,7 @@ struct AllThreadsList: View {
                 Section {
                     ThreadRows(families: day.families, places: rowPlaces, haveDiscs: true)
                 } header: {
-                    let count = day.id == days.days.first?.id ? counted : nil
+                    let count = days.count(of: day, isGrowing: hasArchive && hasMore)
                     SearchHeading(
                         title: day.title, count: count?.formatted(), spoken: count.map(words(for:)))
                 }
@@ -80,20 +79,6 @@ struct AllThreadsList: View {
         await archive.restart(filter, names: names, send: send)
         // A topic is shown all at once, and doesn't wait for more than its own threads.
         if isReady { await model.board.refresh() }
-    }
-
-    /// All there are, as the server counts them, or as many as are listed.
-    private func count(of days: ThreadDays) -> Int? {
-        func threads(_ families: [ThreadFamily]) -> Int {
-            families.reduce(0) { $0 + 1 + threads($1.members) }
-        }
-        return if places.scope == .all, tokens.isEmpty {
-            archive.total
-        } else if hasArchive, hasMore {
-            nil
-        } else {
-            threads(days.families)
-        }
     }
 
     /// What the number is of, for VoiceOver.

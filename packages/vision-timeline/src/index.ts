@@ -24,6 +24,7 @@ import {
   type ThreadTimelineReadResponse,
   type ThreadTimelineResponse,
   type ThreadTimelineSignal,
+  type TimelineNonOperationSystemRow,
   type TimelineRow,
   type TimelineTurnSummaryDetailsResponse,
 } from "@bb/server-contract";
@@ -477,6 +478,14 @@ class Timeline {
     latest: ThreadTimelineResponse,
     rows: readonly TimelineRow[],
   ): Pick<DisplayWorking, "details" | "label"> {
+    const lost = latestReconnect(rows);
+    if (
+      lost !== null &&
+      (latest.activeThinking?.updatedAt ?? 0) <= lost.startedAt
+    ) {
+      const details = [lost.title, lost.detail].filter(Boolean).join("\n\n");
+      return { label: "Reconnecting…", details };
+    }
     const thought = latest.activeThinking ?? latestThought(rows);
     if (thought === null) return { label: "Working…", details: null };
     const isActive = "text" in thought;
@@ -527,7 +536,7 @@ class Timeline {
       step = [];
     };
     for (const row of rows) {
-      if (isSentPicture(row, this.#sentPictures)) continue;
+      if (isSentPicture(row, this.#sentPictures) || isReconnect(row)) continue;
       if (isCall(row) || isThought(row)) {
         step.push(row);
         continue;
@@ -847,6 +856,20 @@ function pathTo(rows: readonly TimelineRow[], seq: number): TimelineRow[] {
       seq <= row.sourceSeqEnd,
   );
   return folded === undefined ? [] : [folded];
+}
+
+function isReconnect(row: TimelineRow): row is TimelineNonOperationSystemRow {
+  return row.kind === "system" && row.systemKind === "reconnect";
+}
+
+function latestReconnect(
+  rows: readonly TimelineRow[],
+): TimelineNonOperationSystemRow | null {
+  const last = rows.filter((row) => !isPendingMessage(row)).at(-1);
+  if (last?.kind === "turn" && last.status === "pending") {
+    return latestReconnect(last.children ?? []);
+  }
+  return last !== undefined && isReconnect(last) ? last : null;
 }
 
 function streamingMessageId(rows: readonly TimelineRow[]): string | null {

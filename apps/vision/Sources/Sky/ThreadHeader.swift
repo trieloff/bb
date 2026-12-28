@@ -26,6 +26,8 @@ struct ThreadHeader: View {
     @State private var asked: FamilyPull?
     @State private var isChoosing = false
     @State private var show = PictureShow()
+    /// Looks for the pictures that the cover doesn't have.
+    @State private var finding: Task<Void, Never>?
     /// Its pictures as of when it was opened.
     @State private var opened: Cover?
 
@@ -59,6 +61,7 @@ struct ThreadHeader: View {
         }
         .opensPictures(in: show)
         .onAppear { opened = cover }
+        .onChange(of: show.isOpen) { _, isOpen in if !isOpen { finding?.cancel() } }
         .task(id: thread.threadID) {
             await facts.load(
                 thread.threadID, summary?.environmentIDs ?? [], model.session(for: shell.profile))
@@ -210,7 +213,8 @@ struct ThreadHeader: View {
         .allowsHitTesting(false)
     }
 
-    /// All of them, to look at one after the other.
+    /// All of them, to look at one after the other. The cover has only the first few, so the
+    /// thread's others come after them as they're found.
     private func open(_ picture: Cover.Picture, _ look: UIImage?) {
         let title = board.title(of: thread) ?? ""
         let slides = cover.pictures.map {
@@ -218,11 +222,26 @@ struct ThreadHeader: View {
         }
         let covers = board.covers
         let shapes = Dictionary(cover.pictures.map { ($0.hash, $0.width / max(1, $0.height)) }) { $1 }
-        show.open(HeaderTiles.slide(picture), among: slides, look: look) { hash in
-            guard let file = await covers.file(of: hash) else { return .unreachable }
-            return .there(file, shape: shapes[hash] ?? 1)
+        let conversation = shell.conversation.current.flatMap { $0.threadID == thread.threadID ? $0 : nil }
+        show.open(HeaderTiles.slide(picture), among: slides, look: look) { source in
+            guard let shape = shapes[source] else { return await conversation?.fate(of: source) ?? .gone }
+            guard let file = await covers.file(of: source) else { return .unreachable }
+            return .there(file, shape: shape)
+        }
+        guard let conversation, (cover.total ?? 0) > slides.count else { return }
+        finding?.cancel()
+        finding = Task { [weak show] in
+            await conversation.findPictures(
+                besides: slides.map(\.id.source), from: covers,
+                isWanted: { show.map { $0.slides.count < Self.fewPictures || $0.left < 4 } ?? true }
+            ) { source in
+                show?.add(.init(place: HeaderTiles.place, source: source))
+            }
         }
     }
+
+    /// More are only looked for as the person comes to them.
+    private static let fewPictures = 20
 
     private var chooseAsCover: (Cover.Picture) -> (() -> Void)? {
         { picture in

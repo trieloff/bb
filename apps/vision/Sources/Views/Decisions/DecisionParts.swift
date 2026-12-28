@@ -154,11 +154,14 @@ struct ReplySheet: View {
     private var answer: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
-/// Something with more to it than its place has room for.
+/// Something with more to it than its place has room for. It's handed what its parts read,
+/// such as pictures and pages: a Mac's sheet gets nothing of what's around the thread.
 struct ReadingSheet: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let text: MessageText
+    let model: AppModel
+    let conversation: Conversation
 
     var body: some View {
         NavigationStack {
@@ -168,6 +171,8 @@ struct ReadingSheet: View {
                     .padding(20)
                     .frame(maxWidth: .infinity)
             }
+            .environment(model)
+            .environment(conversation)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

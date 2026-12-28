@@ -21,7 +21,7 @@ struct PlusMenu {
                 children: [ShotSwitch(shell: shell, composer: composer).action]),
             UIMenu(
                 options: .displayInline, preferredElementSize: Self.size,
-                children: [mention] + (composer.options?.actions ?? []).map(action)),
+                children: (composer.options?.actions ?? []).map(action)),
             UIMenu(options: .displayInline, children: settings),
             UIMenu(options: .displayInline, children: added),
         ]
@@ -38,10 +38,6 @@ struct PlusMenu {
         UIAction(title: source.title, image: UIImage(systemName: source.symbol)) { _ in
             AttachmentPicker.present(source, for: composer, in: shell, from: frame)
         }
-    }
-
-    private var mention: UIAction {
-        UIAction(title: "Mention", image: UIImage(systemName: "at")) { _ in composer.insert("@") }
     }
 
     private func action(_ action: PromptOptions.Action) -> UIAction {

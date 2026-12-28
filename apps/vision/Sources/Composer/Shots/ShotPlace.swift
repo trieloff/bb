@@ -1,8 +1,29 @@
 import SwiftUI
 
-/// Hangs the tray over the messages, from edge to edge above the message box. So nothing
+/// Closes the tray over what it hangs over, once that is touched or goes away.
+struct ClosesShots: ViewModifier {
+    let shell: WebShell
+    let place: MessageBox.Place
+
+    func body(content: Content) -> some View {
+        let composer = shell.composer(at: place)
+        content
+            // The box has other uses for a touch.
+            .simultaneousGesture(
+                SpatialTapGesture(coordinateSpace: .global).onEnded {
+                    if $0.location.y < composer.frame.minY { composer.tray.close() }
+                }, isEnabled: composer.tray.isOpen)
+            .onDisappear { composer.tray.close() }
+    }
+}
+
+/// Has the tray over the messages, from edge to edge above the message box. So nothing
 /// moves as it comes and goes.
-struct ShotPlace: ViewModifier {
+///
+/// It belongs above bb's page. Before the app is asked, the system gives a touch to the
+/// process that has the topmost layer there, and that the page lets it through comes too
+/// late for the system's picker.
+struct ShotPlace: View {
     let shell: WebShell
     let place: MessageBox.Place
 
@@ -18,33 +39,24 @@ struct ShotPlace: ViewModifier {
     /// tell one from another.
     private static let least = 56.0
 
-    func body(content: Content) -> some View {
+    var body: some View {
         let composer = shell.composer(at: place)
-        content
-            // The box has other uses for a touch.
-            .simultaneousGesture(
-                SpatialTapGesture(coordinateSpace: .global).onEnded {
-                    if $0.location.y < composer.frame.minY { composer.tray.close() }
-                }, isEnabled: composer.tray.isOpen)
-            .overlay {
-                if composer.tray.isOpen {
-                    GeometryReader { proxy in
-                        let area = proxy.frame(in: .global)
-                        let end = composer.frame.minY - area.minY - Self.gap
-                        let height = min(Self.height, end - Self.gap)
-                        if height >= Self.least {
-                            ShotTrayView(
-                                shell: shell, composer: composer, height: height,
-                                lead: composer.frame.minX - area.minX,
-                                trail: area.maxX - composer.frame.maxX
-                            )
-                            .frame(width: area.width, height: height)
-                            .offset(y: end - height)
-                        }
-                    }
+        if composer.tray.isOpen {
+            GeometryReader { proxy in
+                let area = proxy.frame(in: .global)
+                let end = composer.frame.minY - area.minY - Self.gap
+                let height = min(Self.height, end - Self.gap)
+                if height >= Self.least {
+                    ShotTrayView(
+                        shell: shell, composer: composer, height: height,
+                        lead: composer.frame.minX - area.minX,
+                        trail: area.maxX - composer.frame.maxX
+                    )
+                    .frame(width: area.width, height: height)
+                    .offset(y: end - height)
                 }
             }
-            .onDisappear { composer.tray.close() }
+        }
     }
 }
 

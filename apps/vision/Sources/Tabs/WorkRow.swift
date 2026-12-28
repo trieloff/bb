@@ -43,7 +43,8 @@ private struct WorkRow: View {
 
     var body: some View {
         let figures = board.figures(of: thread)
-        let state = state
+        let words = state
+        let state = words.map(board.told)
         HStack(alignment: .top, spacing: 12) {
             // Large words need all the room.
             if !typeSize.isAccessibilitySize {
@@ -61,6 +62,7 @@ private struct WorkRow: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(2, reservesSpace: true)
+                    .learnsNames(in: words)
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
@@ -98,7 +100,7 @@ private struct WorkRow: View {
 
     private var heading: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(thread.title).font(.headline).lineLimit(1)
+            Text(thread.title).font(.headline).foregroundStyle(Shade.words.inRow).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(time)
                 .font(.subheadline)

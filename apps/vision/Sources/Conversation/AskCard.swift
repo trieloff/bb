@@ -66,7 +66,8 @@ struct AskCard: View {
                         .accessibilityHint("Ends the run instead of answering")
                 case .plan(let ask):
                     Button("Read", systemImage: "arrow.up.left.and.arrow.down.right") {
-                        shell.request = .text(ask.title, MessageText(ask.plan))
+                        guard let conversation = shell.conversation.current else { return }
+                        shell.request = .text(ask.title, MessageText(ask.plan), shell.model, conversation)
                     }
                 case .approval, .secrets, .page: EmptyView()
                 }

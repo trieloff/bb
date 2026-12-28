@@ -9,8 +9,6 @@ final class ThreadArchive {
     private(set) var threads: [ThreadSummary] = []
     private(set) var hasMore = true
     private(set) var failure: String?
-    /// How many threads there are at all; nil if the server can't say.
-    private(set) var total: Int?
     /// Changes with every page, for the end of the list to ask for another.
     private(set) var pages = 0
 
@@ -60,11 +58,7 @@ final class ThreadArchive {
             pages = 0
         }
         self.filter = filter
-        let round = round
-        async let count = Self.count(send)
         await load(from: 0, names: names, send: send)
-        let total = await count
-        if round == self.round { self.total = total }
     }
 
     func more(names: [String: String], send: @escaping Send) async {
@@ -131,14 +125,5 @@ final class ThreadArchive {
             threads += try await read(query + more).filter { ids.contains($0.id) }
         }
         return threads
-    }
-
-    private static func count(_ send: @escaping Send) async -> Int? {
-        struct Answer: Decodable { let total: Int }
-        let call = ThreadBoard.Request(
-            method: "GET", path: "threads/count",
-            query: [URLQueryItem(name: "includeArchived", value: "true")])
-        guard let data = try? await send(call) else { return nil }
-        return try? JSONDecoder().decode(Answer.self, from: data).total
     }
 }

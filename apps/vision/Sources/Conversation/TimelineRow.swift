@@ -174,6 +174,8 @@ struct Notice: Decodable, Equatable, Identifiable, Sendable {
     let automationId: String?
     let title: TimelineTitle
     let text: MessageText
+    /// What it says where a card of the page it's about shows; nil if that's the same.
+    var beside: MessageText?
     let attachments: TimelineAttachments
     let isOpen: Bool
 }

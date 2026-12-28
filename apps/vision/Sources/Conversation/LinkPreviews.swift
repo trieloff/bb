@@ -119,6 +119,16 @@ final class LinkPreviews {
             from: text.links.filter { Self.isPublic($0.url) && $0.url.host() != server.host() })
     }
 
+    /// Whether its card says what a pull request is called, as far as that's known yet. Of one
+    /// that isn't public it may only have the number.
+    func tellsTitle(_ url: URL) -> Bool {
+        switch answers[url] {
+        case .some(.preview(let preview)): preview.title != PullRequestLink(url)?.name
+        case .some(.none): false
+        case nil: true
+        }
+    }
+
     /// Whether what's known of it may no longer be so.
     private func isOld(_ url: URL) -> Bool {
         guard case .preview(let preview) = answers[url], let after = preview.refreshAfter, let asked = asked[url]

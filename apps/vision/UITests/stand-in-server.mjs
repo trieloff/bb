@@ -98,7 +98,6 @@ import { hasWater, restoreWater, setWater } from "./stand-in-water.mjs";
 import {
   aboutThread,
   archivedThreads,
-  countThreads,
   foundThreads,
   gitStatus,
   leaveUnread,
@@ -223,7 +222,6 @@ const pluginAnswers = {
 
 const threadLists = {
   "/api/v1/threads": archivedThreads,
-  "/api/v1/threads/count": countThreads,
   "/api/v1/threads/search": foundThreads,
 };
 let isCrowded = false;

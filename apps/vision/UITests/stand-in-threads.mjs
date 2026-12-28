@@ -247,10 +247,6 @@ export function archivedThreads(params) {
     .slice(offset, offset + limit);
 }
 
-export const countThreads = () => ({
-  total: allThreads().filter((thread) => !thread.isDeleted).length,
-});
-
 export const foundThreads = (params) =>
   searchThreads(
     allThreads().filter((thread) => !thread.isDeleted),

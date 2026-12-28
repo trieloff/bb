@@ -215,6 +215,7 @@ export interface DisplayNotice extends DisplayBase {
   automationId: string | null;
   title: DisplayTitle;
   text: string;
+  beside: string | null;
   attachments: DisplayAttachments;
   isOpen: boolean;
 }
