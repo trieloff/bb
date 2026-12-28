@@ -6,6 +6,7 @@
     /// about the thread in an inspector that's always there.
     struct MacFrame: View {
         @Environment(AppPlaces.self) private var places
+        @Environment(\.colorScheme) private var colorScheme
         let shell: WebShell
         let search: SearchState
 
@@ -50,6 +51,7 @@
                 .toolbar { controls }
                 .navigationDestination(for: ThreadReference.self) { thread in
                     pane(thread).showsOnlyBarButtons().toolbar { controls }
+                        .navigationBarBackButtonHidden()
                 }
             }
         }
@@ -60,9 +62,7 @@
 
         @ToolbarContentBuilder
         private var controls: some ToolbarContent {
-            if places.tab == .inbox, let origin = places.origin {
-                ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
-            }
+            JourneyButtons(tint: .signs(isOnPicture: false, in: colorScheme))
             ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
             PluginToolbarItems(shell: shell, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) { NewThreadButton(shell: shell) }

@@ -30,6 +30,7 @@
                 .modifier(FloatingControls(shell: shell, tab: places.tab))
                 .navigationDestination(for: ThreadReference.self) { thread in
                     pane(thread).modifier(FloatingControls(shell: shell, tab: places.tab))
+                        .navigationBarBackButtonHidden()
                 }
             }
         }
@@ -188,14 +189,10 @@
                 }
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) { ListToggle().tint(signs) }
+                    JourneyButtons(tint: signs)
                     if !places.showsList {
-                        ToolbarItem(placement: .topBarLeading) { NewThreadButton(shell: shell).tint(signs) }
-                    }
-                    if tab == .inbox, let origin = places.origin {
                         ToolbarSpacer(.fixed, placement: .topBarLeading)
-                        ToolbarItem(placement: .topBarLeading) {
-                            BackToOrigin(thread: origin.thread).tint(signs)
-                        }
+                        ToolbarItem(placement: .topBarLeading) { NewThreadButton(shell: shell).tint(signs) }
                     }
                     PluginToolbarItems(shell: shell, placement: .topBarTrailing, tint: signs)
                 }

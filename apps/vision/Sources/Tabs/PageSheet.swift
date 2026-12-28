@@ -20,6 +20,9 @@ struct PageSheet: ViewModifier {
                     PageControls(shell: shell)
                 }
             }
+            #if os(iOS)
+                .modifier(PalettePlace(shell: shell, isInSheet: true))
+            #endif
             .modifier(TalkStage(shell: shell, isInSheet: true))
             // On the Mac a sheet doesn't get what a window gives the views in it.
             .environment(places)
