@@ -7,7 +7,8 @@ struct ProjectTile: View {
     @ScaledMetric(relativeTo: .headline) private var scale = 1.0
     let id: String
     let name: String
-    /// Those behind its letters. Without any it's the colour that the name gives.
+    /// Behind its letters, or for an icon it shares. Without any it's the colour that the
+    /// name gives.
     var colours: SkyColours?
     /// How large it is beside a single line; nil in a row of a list.
     var side: Double?
@@ -16,11 +17,10 @@ struct ProjectTile: View {
     private static let usual = 44.0
 
     var body: some View {
-        let look = model.board.projectPictures.looks[id]
-        let tile = ThreadTile(
-            image: look?.tile, place: name, colours: colours ?? SkyColours(hue: Cover.hue(of: name))
-        )
-        .animation(.easeOut(duration: 0.15), value: look == nil)
+        let colours = colours ?? SkyColours(hue: Cover.hue(of: name))
+        let look = model.board.projectPictures.look(of: id, hue: colours.hue)
+        let tile = ThreadTile(image: look?.tile, place: name, colours: colours)
+            .animation(.easeOut(duration: 0.15), value: look == nil)
         if let side {
             tile.scaleEffect(side / Self.usual).frame(width: side * scale, height: side * scale)
         } else {
