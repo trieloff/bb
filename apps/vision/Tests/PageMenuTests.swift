@@ -114,7 +114,7 @@ struct PageMenuTests {
               beside.onkeydown = function (event) { if (event.key === "Escape") { picker.level = null; drawPicker(); } };
             } else if (!isWide && beside) beside.remove();
           }
-          // Its contents arrive a moment after it opens.
+          // Its contents arrive a moment after it opens: `drawPicker`.
           function openModels() {
             document.body.insertAdjacentHTML("beforeend", '<div data-radix-popper-content-wrapper="">' +
               '<div role="dialog" data-state="open" id="picker"><div role="status" aria-label="Loading model picker"></div></div></div>');
@@ -129,7 +129,6 @@ struct PageMenuTests {
               else clicks.push(words);
               drawPicker();
             };
-            setTimeout(drawPicker, 200);
           }
           function closeMenus() {
             document.querySelectorAll("[data-radix-popper-content-wrapper]").forEach(function (w) {
@@ -319,6 +318,7 @@ struct PageMenuTests {
         try await run("openModels()")
         try await wait { try await hiddenMenus() == 1 }
         #expect(inbox.messages.isEmpty)
+        try await run("drawPicker()")
         try await wait { inbox.menu != nil }
         guard case .open(let token, _, let menu) = inbox.messages[0] else { throw TimedOut() }
         #expect(menu.title == "Model" && menu.isList && !menu.isFurther && menu.search == nil)
