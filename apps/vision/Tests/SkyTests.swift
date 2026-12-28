@@ -207,16 +207,31 @@ struct SkyTests {
                 context.fill(CGRect(x: 0, y: Double(row) * 100, width: 300, height: 100))
             }
         }
-        let band = try #require(
-            await SkyArt.band(picture, size: CGSize(width: 100, height: 100), scale: 1)?.cgImage)
+        let shown = CGSize(width: 100, height: 100)
+        let art = TextureArt(
+            texture: .grain, place: .band(bar: 60), hue: 225, isDark: false, size: shown, scale: 1)
+        let band = try #require(await SkyArt.image(art, of: [(.band("a", shown), picture)])?.cgImage)
         #expect((band.width, band.height) == (100, 100))
         // From the picture's upper part to its lower one.
-        let (top, middle, bottom) = try (Self.colour(band, 4), Self.colour(band, 48), Self.colour(band, 96))
+        let (top, middle, bottom) = try (Self.colour(band, 4), Self.colour(band, 50), Self.colour(band, 76))
         #expect(top[0] > top[1] && top[0] > top[2], "\(top)")
         #expect(middle[1] > middle[0] && middle[1] > middle[2], "\(middle)")
         #expect(bottom[2] > bottom[0] && bottom[2] > bottom[1], "\(bottom)")
-        #expect(top[0] < 170, "It's no darker there")
-        #expect(await SkyArt.band(Data(), size: size, scale: 1) == nil)
+        #expect(middle[1] < 170, "It's no darker there")
+        #expect(await SkyArt.image(art, of: [(.band("a", shown), Data())]) == nil)
+
+        // Two of an open header's, one above the other.
+        let tiles = [0.0, 50].map {
+            SkyArt.Tile(hash: "a", frame: CGRect(x: 0, y: $0, width: 100, height: 50))
+        }
+        var bare = art
+        bare.texture = nil
+        bare.place = .band(bar: 0)
+        let both = try #require(await SkyArt.image(bare, of: tiles.map { ($0, picture) })?.cgImage)
+        for y in [25, 75] {
+            let colour = try Self.colour(both, y)
+            #expect(colour[1] > 200 && colour[0] < 60 && colour[2] < 60, "\(y): \(colour)")
+        }
     }
 
     private static func colour(_ image: CGImage, _ y: Int) throws -> [Int] {
@@ -229,20 +244,6 @@ struct SkyTests {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(pixel, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         return parts.prefix(3).map(Int.init)
-    }
-
-    @Test("Hills are high where it worked, and there without any news") func drawsHills() {
-        let layer = Hills.layers[0]
-        let turns = Cover.Turns(from: 0, step: 1, counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 9])
-        let heights = Hills.heights(turns, layer)
-        #expect(heights.firstIndex(of: heights.max() ?? 0) ?? 0 > heights.count * 3 / 4)
-        for turns in [nil, Cover.Turns(from: 0, step: 1, counts: []), .init(from: 0, step: 1, counts: [0])] {
-            for layer in Hills.layers {
-                let heights = Hills.heights(turns, layer)
-                #expect(heights.allSatisfy { $0.isFinite && (0...1).contains($0) })
-                #expect(abs((heights.max() ?? 0) - layer.foot - layer.rise) < 0.001)
-            }
-        }
     }
 
     @Test("The first thing there's to do is the button") func choosesTheStep() throws {

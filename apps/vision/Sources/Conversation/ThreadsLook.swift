@@ -191,8 +191,8 @@ struct ThreadLine: View {
     }
 }
 
-/// What a thread looks like, as its header has it: the picture of its cover, or hills in
-/// its colour.
+/// What a thread looks like, as its header has it: the picture of its cover, or the hill
+/// in its colour.
 struct ThreadPicture: View {
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var displayScale
@@ -210,7 +210,12 @@ struct ThreadPicture: View {
                 if let image = drawn ?? model.board.news.pictures.images[thread.id] {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Hills(turns: cover.turns, colours: SkyColours(hue: cover.hue), hasRidges: hash == nil)
+                    let colours = SkyColours(hue: cover.hue)
+                    if hash == nil {
+                        Hill(texture: Texture(threadID: thread.id), turns: cover.turns, colours: colours)
+                    } else {
+                        PlainSky(colours: colours)
+                    }
                 }
             }
             .clipped()

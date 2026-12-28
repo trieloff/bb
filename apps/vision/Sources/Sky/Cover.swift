@@ -67,9 +67,6 @@ extension Cover {
 
     /// Threads of one project are near each other, but not the same.
     static func hue(_ hue: Int, within threadID: String) -> Int {
-        let sum = threadID.unicodeScalars.reduce(UInt32(2_166_136_261)) {
-            ($0 ^ $1.value) &* 16_777_619
-        }
-        return (hue + (Int(sum % 5) - 2) * 15 + 360) % 360
+        (hue + (Int(threadID.steadyHash % 5) - 2) * 15 + 360) % 360
     }
 }
