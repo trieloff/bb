@@ -208,6 +208,97 @@ struct ComposerServerTests {
         #expect(input?.first?["path"] as? String == "/a/a.txt")
     }
 
+    // MARK: - Screenshots
+
+    private func shots(_ names: String...) async throws -> (Composer, ShotFolder, ShotSamples) {
+        let samples = try ShotSamples()
+        for (minutes, name) in names.enumerated() { try samples.add(name, ago: Double(minutes)) }
+        let folder = ShotFolder(settings: settings)
+        try folder.keep(samples.folder)
+        let composer = Composer(
+            place: .thread(ThreadReference(profileID: "p", threadID: "thr_1", projectID: "proj_1")),
+            server: server, drafts: DraftStore(server: "p", settings: settings),
+            tray: ShotTray(folder: folder, settings: settings))
+        composer.tray.isOn = true
+        await composer.tray.open()
+        return (composer, folder, samples)
+    }
+
+    private func answerUpload(_ name: String) {
+        PromptStub.answers["POST projects/proj_1/attachments"] =
+            #"{"type":"localImage","path":"/a/\#(name)","name":"\#(name)","sizeBytes":2}"#
+    }
+
+    @Test func takesScreenshotsAlongAndBackAgain() async throws {
+        let (composer, folder, samples) = try await shots("a.png", "b.png")
+        defer { samples.remove() }
+        answerUpload("a.png")
+        composer.choose(folder.shots[0], in: folder)
+        // Marked at once, not once the server has it.
+        #expect(composer.chosenShots == [folder.shots[0].id] && !composer.isReady)
+        try await until { composer.uploads.isEmpty }
+        #expect(composer.attachments.map(\.name) == ["a.png"] && composer.isReady && composer.tray.isOpen)
+        answerUpload("b.png")
+        composer.choose(folder.shots[1], in: folder)
+        try await until { composer.uploads.isEmpty }
+        #expect(composer.chosenShots == Set(folder.shots.map(\.id)))
+        composer.choose(folder.shots[0], in: folder)
+        #expect(composer.attachments.map(\.name) == ["b.png"] && composer.chosenShots == [folder.shots[1].id])
+        // Taken out in the box, it isn't chosen in the tray either.
+        composer.remove(composer.attachments[0])
+        #expect(composer.chosenShots.isEmpty)
+        // One taken back before the server had it doesn't come after all.
+        composer.choose(folder.shots[0], in: folder)
+        composer.choose(folder.shots[0], in: folder)
+        await composer.tray.arriving?.value
+        #expect(composer.chosenShots.isEmpty && composer.attachments.isEmpty && composer.uploads.isEmpty)
+    }
+
+    @Test func saysSoIfAScreenshotIsGone() async throws {
+        let (composer, folder, samples) = try await shots("a.png", "b.png")
+        defer { samples.remove() }
+        answerUpload("b.png")
+        let shots = folder.shots
+        try FileManager.default.removeItem(at: shots[0].url)
+        composer.choose(shots[0], in: folder)
+        await composer.tray.arriving?.value
+        #expect(composer.problem?.hasPrefix("a.png") == true && composer.chosenShots.isEmpty)
+        composer.choose(shots[1], in: folder)
+        await composer.tray.arriving?.value
+        #expect(composer.chosenShots == [shots[1].id] && composer.attachments.map(\.name) == ["b.png"])
+    }
+
+    @Test func followsTheSystemsOwnView() async throws {
+        let (composer, folder, samples) = try await shots("a.png", "b.png")
+        defer { samples.remove() }
+        let providers = folder.shots.compactMap { NSItemProvider(contentsOf: $0.url) }
+        answerUpload("a.png")
+        composer.follow(shots: [("A", providers[0])])
+        await composer.tray.arriving?.value
+        answerUpload("b.png")
+        // It tells all of them each time.
+        composer.follow(shots: [("A", NSItemProvider()), ("B", providers[1])])
+        await composer.tray.arriving?.value
+        #expect(composer.chosenShots == ["A", "B"] && composer.attachments.count == 2)
+        composer.follow(shots: [("B", NSItemProvider())])
+        #expect(composer.chosenShots == ["B"] && composer.attachments.map(\.name) == ["b.png"])
+    }
+
+    @Test func closesTheTrayToWriteAndToSend() async throws {
+        PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"sent"}"#
+        let (composer, folder, samples) = try await shots("a.png")
+        defer { samples.remove() }
+        answerUpload("a.png")
+        composer.choose(folder.shots[0], in: folder)
+        await composer.tray.arriving?.value
+        write("Look", in: composer)
+        #expect(!composer.tray.isOpen && composer.attachments.count == 1)
+        await composer.tray.open()
+        composer.submit()
+        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(!composer.tray.isOpen && composer.chosenShots.isEmpty)
+    }
+
     @Test func startsAThread() async throws {
         PromptStub.answers.merge(Self.toBegin) { $1 }
         let composer = composer(at: .newThread)

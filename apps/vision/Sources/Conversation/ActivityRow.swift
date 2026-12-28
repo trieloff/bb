@@ -32,7 +32,7 @@ struct ActivityRow: View {
     private var inside: some View {
         VStack(alignment: .leading, spacing: 8) {
             if activity.load == .more || activity.load == .loadingMore {
-                Button("Show earlier steps") { conversation.loadDetail(activity.id) }
+                Button("Earlier steps") { conversation.loadDetail(activity.id) }
                     .font(.footnote)
                     .disabled(activity.load == .loadingMore)
             }
@@ -49,7 +49,7 @@ struct ActivityRow: View {
             case .loading:
                 ProgressView().controlSize(.small)
             case .failed:
-                Button("Couldn't load this. Try again", systemImage: "arrow.clockwise") {
+                Button("Couldn't load. Try again", systemImage: "arrow.clockwise") {
                     conversation.loadDetail(activity.id)
                 }
                 .font(.footnote)

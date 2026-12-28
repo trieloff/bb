@@ -32,7 +32,7 @@ extension SmokeTests {
         expect(messageBox, "There's no message box")
         try change(.toggle, to: Pending(asks: ["questions"]))
         expect(choice("Home"), "The questions don't show up")
-        let send = choice("Send answers")
+        let send = choice("Send")
         XCTAssertFalse(send.isEnabled)
         choice("In the header").tap()
         choice("Home").tap()
@@ -171,8 +171,8 @@ extension SmokeTests {
         let queued = app.buttons.matching(identifier: "Queued message")
         expect(queued.element(boundBy: 1), "There's no queue")
         queued.element(boundBy: 1).tap()
-        expect(menuItem("Send with those above"), "It can't go with the other", within: 5)
-        chooseMenuItem("Send with those above")
+        expect(menuItem("Send together"), "It can't go with the other", within: 5)
+        chooseMenuItem("Send together")
         XCTAssertTrue(
             until { (try? heard().contains("groupBoundaryQueuedMessageId")) == true },
             "The server wasn't asked")
@@ -211,11 +211,11 @@ extension SmokeTests {
     func testChangesWhatTheAgentMayDo() throws {
         try begin(in: .search)
         startWriting()
-        choose("Permission mode", saying: "Edits", "Full Access")
+        choose("Permissions", saying: "Edits", "Full Access")
         choose("Reasoning", saying: "", "Low")
         choose("Model", saying: "GPT-5.6-Sol", "GPT-5.6-Luna")
         openMenu()
-        XCTAssertTrue(setting("Permission mode").label.contains("Full"), setting("Permission mode").label)
+        XCTAssertTrue(setting("Permissions").label.contains("Full"), setting("Permissions").label)
         XCTAssertTrue(setting("Model").label.contains("GPT-5.6-Luna"), setting("Model").label)
 
         let memory = setting("Memory")
@@ -564,6 +564,39 @@ extension SmokeTests {
         XCTAssertTrue(
             until(within: 8) { pile.exists && pile.label.contains("Use the smaller index") },
             "The next one isn't there")
+    }
+
+    func testFindsAThreadDespiteAMistake() throws {
+        try begin(in: .search)
+        startWriting()
+        let first = app.scrollViews["suggestions"].buttons.firstMatch
+        let words = ["mode drak": DemoThread.toggle, "chekcout": .checkout]
+        for (typed, thread) in words.sorted(by: { $0.key < $1.key }) {
+            messageBox.typeText("@\(typed.dropLast())")
+            // Return is only worth a try where the test can press a key at all.
+            app.typeKey(XCUIKeyboardKey(rawValue: String(typed.suffix(1))), modifierFlags: [])
+            let hasKeys = until(within: 3) { message.hasSuffix(typed) }
+            if !hasKeys { messageBox.typeText(String(typed.suffix(1))) }
+            XCTAssertTrue(
+                until(within: 10) { first.exists && first.label.hasPrefix(thread.title) },
+                "@\(typed) doesn't lead to “\(thread.title)”")
+            XCTAssertTrue(first.isSelected, "Return would take another")
+            if let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] {
+                try XCUIScreen.main.screenshot().pngRepresentation.write(
+                    to: URL(filePath: folder).appending(path: "mention \(typed).png"))
+            }
+            if hasKeys {
+                app.typeKey(.return, modifierFlags: [])
+            } else {
+                print("No key can be pressed here, so “\(thread.title)” is tapped.")
+                first.tap()
+            }
+            XCTAssertTrue(
+                until { !message.contains("@\(typed)") },
+                "\(hasKeys ? "Return" : "A tap") doesn't take it")
+            XCTAssertTrue(first.goes(), "The list stays")
+            XCTAssertNotEqual(message, "", "It's sent instead")
+        }
     }
 
     func testTakesASuggestion() throws {

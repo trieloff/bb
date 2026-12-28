@@ -103,6 +103,13 @@ final class SmokeTests: XCTestCase {
             .firstMatch
     }
 
+    /// What's in the corner for the card in front.
+    private func sign(_ place: String) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == 'sign' AND label CONTAINS %@", place))
+            .firstMatch
+    }
+
     private func button(_ identifier: String) -> XCUIElement {
         app.buttons.matching(identifier: identifier).firstMatch
     }
@@ -138,14 +145,14 @@ final class SmokeTests: XCTestCase {
         try begin()
         openCards()
         expect(card("Main fails"), "What's stuck comes first")
-        XCTAssertTrue(card("Main fails").label.contains("1 of 9"))
+        XCTAssertTrue(sign("1 of 9").exists, "The sign doesn't say which it is")
         XCUIDevice.shared.rotateDigitalCrown(delta: 2)
         XCTAssertTrue(until { !isInView(card("Main fails")) }, "The Crown leads nowhere")
         // It goes past several.
         try begin()
         openCards()
         reach(card("When does release"), "The third card doesn't come")
-        XCTAssertTrue(card("When does release").label.contains("3 of 9"))
+        XCTAssertTrue(until { sign("3 of 9").exists }, "The sign doesn't say which it is")
     }
 
     func testAnswersAndGoesOn() throws {
@@ -274,7 +281,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(until { !button("talk-undo").exists }, "It can't be taken back: \((try? heard()) ?? "")")
         XCTAssertTrue(try heard().contains("\"line\":\"undo\",\"answerId\":\"answer_1\""))
         button("talk-mute").tap()
-        XCTAssertTrue(until { words.label.contains("You are muted") })
+        XCTAssertTrue(until { words.label.contains("Muted") })
         picture("talk-muted")
         // It goes on beside the card, and hears what's answered there by hand.
         words.tap()

@@ -1,7 +1,6 @@
 import Foundation
 
-/// What the person writes to have something suggested, such as `@` and a name,
-/// and which letters of a suggestion are those.
+/// What the person writes to have something suggested, such as `@` and a name.
 enum SuggestionMatch {
     struct Found: Equatable, Sendable {
         let trigger: Character
@@ -49,37 +48,5 @@ enum SuggestionMatch {
         guard index > 0 else { return true }
         let before = text.substring(with: NSRange(location: index - 1, length: 1))
         return before.allSatisfy { $0.isWhitespace || "([{".contains($0) }
-    }
-
-    /// Where `query` is in `title`: in one piece, at the start of a word if that's
-    /// possible, or else letter by letter.
-    static func ranges(of query: String, in title: String) -> [Range<String.Index>] {
-        guard !query.isEmpty else { return [] }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
-        var pieces: [Range<String.Index>] = []
-        var start = title.startIndex
-        while let found = title.range(of: query, options: options, range: start..<title.endIndex),
-            !found.isEmpty
-        {
-            pieces.append(found)
-            start = found.upperBound
-        }
-        let isWordStart = { (index: String.Index) in
-            index == title.startIndex || !title[title.index(before: index)].isLetter
-        }
-        if let best = pieces.first(where: { isWordStart($0.lowerBound) }) ?? pieces.first {
-            return [best]
-        }
-        var letters: [Range<String.Index>] = []
-        var from = title.startIndex
-        for letter in query where !letter.isWhitespace {
-            guard
-                let found = title.range(
-                    of: String(letter), options: options, range: from..<title.endIndex)
-            else { return [] }
-            letters.append(found)
-            from = found.upperBound
-        }
-        return letters
     }
 }

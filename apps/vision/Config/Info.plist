@@ -76,15 +76,15 @@
 		</dict>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>bb scans pairing codes, and attaches photos you take to your prompts.</string>
+	<string>To scan pairing codes and take photos.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>bb connects to a bb server on your local network or tailnet.</string>
+	<string>To reach your bb server.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>To talk to bb and dictate.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>bb saves pictures you choose to your photos.</string>
+	<string>To save pictures.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>bb attaches photos you pick to your prompts.</string>
+	<string>To attach photos.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>

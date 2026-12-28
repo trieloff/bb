@@ -33,7 +33,7 @@ function shapes(width, height, { card, text, main }) {
   ];
 }
 
-function chunk(type, data) {
+export function chunk(type, data) {
   const body = Buffer.concat([Buffer.from(type), data]);
   const size = Buffer.alloc(4);
   size.writeUInt32BE(data.length);

@@ -25,10 +25,9 @@ struct SnoozeLook: View {
                 Rectangle().fill(Self.night.opacity(0.13))
                     .overlay { Dial(start: start, end: end, shade: Self.night).padding(16) }
             } words: {
-                Text("Until").font(.footnote).foregroundStyle(.secondary)
                 Text(time).font(.title2.bold()).monospacedDigit().lineLimit(2).minimumScaleFactor(0.7)
                 if let pull {
-                    Text("or when \(pull.name) changes").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text("or \(pull.name) changes").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
         }
@@ -152,7 +151,8 @@ struct CommitLook: View {
 
     var body: some View {
         LookFrame(
-            call: call, symbol: "arrow.trianglehead.branch", title: look.branch == nil ? "Committed" : "Committed and pushed",
+            call: call, symbol: "arrow.trianglehead.branch", title: look.branch == nil ? "Committed" : "Pushed",
+            called: look.branch == nil ? nil : "Committed and pushed",
             spoken: [look.subject, size.isEmpty ? nil : size, look.branch.map { "to \($0)" }].compactMap(\.self).joined(separator: ", "),
             open: open
         ) {

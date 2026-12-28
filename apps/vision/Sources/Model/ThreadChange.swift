@@ -15,23 +15,24 @@ extension ThreadBoard {
             Self.archivedIDs(answer) ?? [change.thread.id]
         }
         let count = change.action == .archive ? archived.joined().count : done.count
-        let what = count == 1 ? "“\(change.thread.title)”" : "\(count) threads"
+        // Which one it was is seen in the list, or was a moment ago.
+        let say = { (did: String) in count == 1 ? did : "\(count) \(did.lowercased())" }
         let requests = done.flatMap { change, answer in
             Self.requests(toTakeBack: change, answer: answer)
         }
         guard !requests.isEmpty else { return nil }
         let message: String? =
             switch change.action {
-            case .archive: "\(decisions == nil ? "Archived" : "Settled") \(what)"
+            case .archive: say(decisions == nil ? "Archived" : "Settled")
             case .snooze(let until):
-                count == 1 ? Self.snoozed(until) : "Snoozed \(what)"
+                count == 1 ? Self.snoozed(until) : say("Snoozed")
             case .quickSnooze:
-                count == 1 ? Self.snoozed(DecisionsAnswer.wakeTime(answer)) : "Snoozed \(what)"
-            case .markRead: count == 1 ? "Marked as read" : "Marked \(what) as read"
-            case .markUnread: count == 1 ? "Marked as unread" : "Marked \(what) as unread"
-            case .pin: "Pinned \(what)"
-            case .unpin: "Unpinned \(what)"
-            case .move(let parentID): "\(parentID == nil ? "Took out" : "Moved") \(what)"
+                count == 1 ? Self.snoozed(DecisionsAnswer.wakeTime(answer)) : say("Snoozed")
+            case .markRead: say("Read")
+            case .markUnread: say("Unread")
+            case .pin: say("Pinned")
+            case .unpin: say("Unpinned")
+            case .move(let parentID): say(parentID == nil ? "Taken out" : "Moved")
             default: nil
             }
         return message.map {

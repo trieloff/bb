@@ -11,7 +11,7 @@ struct SnoozedLine: View {
         let things = model.board.desk.attention?.later ?? []
         VStack(spacing: 0) {
             if let next = things.first {
-                line("clock", "\(things.count) for later", next: next.until) { focus.sheet = .later }
+                line("clock", "\(things.count) later", next: next.until) { focus.sheet = .later }
                     .accessibilityIdentifier("put-off")
             }
             if let (count, next) = snoozed {
@@ -28,7 +28,7 @@ struct SnoozedLine: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: symbol).frame(width: 24)
-                let time = "next \(next.comeback())"
+                let time = next.wakeTime(from: .now)
                 ViewThatFits(in: .horizontal) {
                     Text("\(words), \(time)").lineLimit(1)
                     VStack(alignment: .leading, spacing: 0) {
@@ -47,6 +47,7 @@ struct SnoozedLine: View {
             .lightsUp(in: .rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("\(words), next \(next.comeback())")
     }
 
     private var snoozed: (Int, Date)? {

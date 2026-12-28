@@ -181,6 +181,19 @@ struct ComposerTests {
         #expect(composer.shown.from == 6 && composer.suggestions == nil)
     }
 
+    /// Whoever writes on and presses Return at once doesn't mean what's still there.
+    @Test func takesNothingThatWasForAnotherWord() {
+        let composer = composer()
+        composer.began()
+        write("@re", in: composer)
+        suggest("read.md", to: composer)
+        composer.suggestions?.about = .init(trigger: "@", query: "r", start: 0, end: 2)
+        #expect(composer.press(.enter) && composer.isTaking)
+        #expect(composer.shown.parts.isEmpty && composer.suggestions != nil)
+        write("@rea", in: composer)
+        #expect(!composer.isTaking)
+    }
+
     @Test func leavesAWordWithoutSuggestions() {
         let composer = composer()
         composer.began()
@@ -192,6 +205,34 @@ struct ComposerTests {
     }
 
     #if os(iOS)
+        /// Return as a keyboard sends it, all the way from the press.
+        @Test func takesASuggestionWithARealKey() {
+            let composer = composer()
+            composer.began()
+            write("@re", in: composer)
+            suggest("read.md", to: composer)
+            composer.suggestions?.about = composer.found
+            let view = ComposerTextView()
+            view.composer = composer
+            view.pressesBegan([ReturnPress()], with: nil)
+            #expect(
+                composer.written.parts.first
+                    == .mention(
+                        text: "@read.md", resource: #"{"kind":"path","label":"read.md"}"#,
+                        label: "read.md"))
+            #expect(composer.suggestions == nil)
+        }
+
+        private final class ReturnPress: UIPress {
+            private final class Key: UIKey {
+                override var keyCode: UIKeyboardHIDUsage { .keyboardReturnOrEnter }
+                override var modifierFlags: UIKeyModifierFlags { [] }
+                override var charactersIgnoringModifiers: String { "\r" }
+            }
+
+            override var key: UIKey? { Key() }
+        }
+
         @Test func leavesKeysForWritingAlone() {
             let composer = composer()
             var keys: [String] = []

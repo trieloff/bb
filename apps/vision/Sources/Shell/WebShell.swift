@@ -280,6 +280,9 @@ final class WebShell: NSObject {
     /// What's being written where the page is.
     var composer: Composer { composer(at: thread.map(MessageBox.Place.thread) ?? .newThread) }
 
+    /// Has bb's code know the archived threads, for the palette to find them, too.
+    func learnArchived(with engine: TimelineEngine) async { await server.learnArchived(with: engine) }
+
     func composer(at place: MessageBox.Place) -> Composer {
         if let known = composers[place.id] { return known }
         let composer = Composer(
@@ -806,7 +809,7 @@ extension WebShell: WKNavigationDelegate {
         guard response.isForMainFrame else { return .allow }
         if let http = response.response as? HTTPURLResponse {
             if http.statusCode >= 500 {
-                phase = .failed("The server answered HTTP \(http.statusCode).")
+                phase = .failed("Server error \(http.statusCode).")
                 return .cancel
             }
             let disposition = http.value(forHTTPHeaderField: "content-disposition") ?? ""

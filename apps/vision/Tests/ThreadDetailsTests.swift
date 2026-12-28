@@ -21,10 +21,10 @@ struct ThreadDetailsTests {
     }
 
     @Test func saysHowAPullRequestStands() throws {
-        #expect(try pull("open", "checks_failed", "failing", failed: 2).standing == "2 checks fail")
-        #expect(try pull("open", "ready_to_merge", "passing").standing == "Checks are green")
-        #expect(try pull("draft", "checks_pending", "pending").standing == "Draft, a check is running")
-        #expect(try pull("open", "conflicts", "passing").standing == "Conflicts with its base")
+        #expect(try pull("open", "checks_failed", "failing", failed: 2).standing == "2 failing")
+        #expect(try pull("open", "ready_to_merge", "passing").standing == "Passing")
+        #expect(try pull("draft", "checks_pending", "pending").standing == "Draft, 1 running")
+        #expect(try pull("open", "conflicts", "passing").standing == "Conflicts")
         #expect(try pull("merged", "merged", "passing").standing == "Merged")
     }
 
@@ -33,7 +33,7 @@ struct ThreadDetailsTests {
     @Test func knowsWhatIsInTheMergeQueue() throws {
         let queued = try pull("open", "queued", "passing", mergeability: "mergeable", inMergeQueue: "true")
         #expect(queued.sign == .pullQueued && queued.state == .open && !queued.isDone && !queued.canMerge)
-        #expect(queued.standing == "In the merge queue" && queued.spoken == "Pull request 1, in the merge queue")
+        #expect(queued.standing == "Queued" && queued.spoken == "Pull request 1, in the merge queue")
         let older = try pull("open", "queued", "passing")
         #expect(older.sign == .pullQueued)
         #expect(try pull("open", "queued", "passing", inMergeQueue: "false").sign == .pull)
@@ -41,7 +41,7 @@ struct ThreadDetailsTests {
         #expect(try pull("merged", "merged", "passing", inMergeQueue: "true").sign == .pullMerged)
         let failing = try pull("open", "checks_failed", "failing", failed: 2, inMergeQueue: "true")
         #expect(failing.sign == .pullQueued && failing.status?.tone == .problem)
-        #expect(failing.standing == "In the merge queue, 2 checks fail")
+        #expect(failing.standing == "Queued, 2 failing")
         #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests")
     }
 

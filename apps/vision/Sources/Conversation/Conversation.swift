@@ -535,7 +535,7 @@ final class Conversation {
             guard place.isOlder, await loadOlder() else { break }
         }
         wanted = nil
-        remark = "That message isn’t in this thread any more."
+        remark = "That message is gone."
     }
 
     /// Answers whether there was more.

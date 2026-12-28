@@ -382,36 +382,27 @@ private struct SurfaceBadge: View {
 
 private struct SurfaceTable: View {
     let node: Node
-    @State private var most = 20
 
     /// The same as in bb's web app.
     private static let limit = 500
-    private static let step = 100
 
     var body: some View {
         let columns = node.json("columns").array ?? []
         let rows = (node.json("rows").array ?? []).prefix(Self.limit).compactMap(\.array)
-        VStack(alignment: .leading, spacing: 4) {
-            MessageTextView(text: MessageText(table(columns, rows.prefix(most)), of: "\(node.place) \(rows.hashValue) \(most)"))
-            if rows.count > most {
-                Button("Show more") { most += Self.step }
-                    .font(.subheadline)
-                    .buttonStyle(RoomyButtonStyle(height: Reach.hand))
-                    .foregroundStyle(Shade.link)
-            }
-        }
+        MessageTextView(text: MessageText(table(columns, rows), of: "\(node.place) \(columns.hashValue) \(rows.hashValue)"))
     }
 
-    private func table(_ columns: [JSONValue], _ rows: ArraySlice<[JSONValue]>) -> MessageText.Table {
+    private func table(_ columns: [JSONValue], _ rows: [[JSONValue]]) -> MessageText.Table {
         let cells = rows.map { row in
             columns.indices.map { row.indices.contains($0) ? Self.words(row[$0].word ?? "") : AttributedString() }
         }
         return .init(
             alignments: columns.map { column in
                 switch column["align"]?.string {
+                case "start": .leading
                 case "end": .trailing
                 case "center": .center
-                default: .leading
+                default: nil
                 }
             },
             rows: [columns.map { AttributedString($0["label"]?.string ?? "") }] + cells, hasHeader: true)

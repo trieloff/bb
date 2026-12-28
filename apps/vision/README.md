@@ -61,8 +61,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   something to read. On a phone each tab
   remembers the thread open in it, and choosing it again goes back to its list.
   Where the thread is beside the list, it stays when you go to another tab, with
-  what you were writing. Only the Inbox shows the thread of what waits instead, and
-  you find yours again after it. On an iPad the tabs are at the bottom of the
+  what you were writing. Only the Inbox shows the thread of what waits instead, or on a
+  Mac its card, and you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
 - **The sliders** over a list have bb's other pages, the servers, Reload, and the open
@@ -72,8 +72,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
   issues, and files, each in a section of its own. Chips narrow it down to a
   project, a coordinator, this week or unread threads. A message opens its thread
-  at that place, and a file opens beside its thread. ⌘F and ⌘K lead to the
-  field. Pull requests and issues need bb-decisions with `searchWork`; without it,
+  at that place, and a file opens beside its thread. ⌘F leads to the field,
+  and so does ⌘K on an iPhone and Apple Vision Pro. Pull requests and issues need bb-decisions with `searchWork`; without it,
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
   backups, until you clear them. The field is the app's own (`SearchBox.swift`): on an
@@ -88,6 +88,23 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   are last searches, and three suggestions with the topic among them. Topics need
   bb-decisions with `listTopics`; a server without it isn't asked again for an hour
   (`ThreadTopics.swift`).
+- **The palette** opens with ⌘K (or ⇧⌘P, as in bb) on a Mac and an iPad with a keyboard,
+  over whatever is in the window; ⌘K or Escape closes it, and the cursor is back where it
+  was. It has the threads the window was in, the last one first and the one before
+  chosen: ⌘K, Return goes to and fro between two. Type to find threads and projects, and
+  after them commands, in any order of words and with small mistakes
+  (`packages/vision-timeline/src/palette.ts`, with the matcher of the `@` mentions). Of
+  what matches as well, threads you were in come first, then the latest, and the one in
+  view last; archived ones are below the commands. A project begins a new thread there. Commands are what the
+  app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
+  row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
+  ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
+  bb's code is asked for anything (`Handheld/Palette.swift`).
+- **Back and forward** (⌘[ and ⌘]) go through the threads the window has shown, on a Mac
+  and an iPad with the list beside the thread. Hold a button for where it leads. A step is
+  a thread, and the Inbox with what it waits for is another, a card too; the tab comes
+  along. A page in a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed
+  over until that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -129,6 +146,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Long answers** can be skimmed: what an agent says first, its headings and its bold
   words are bright, and the rest is softer, unless Increase Contrast is on. Code in a
   line has the colour of a link. A list's marks stand in the margin.
+- **Tables** have columns as wide as what's in them asks for: short ones never wrap, long
+  ones share what's left, and numbers stand on the right. Two or three always fit a phone.
+  If there are too many, the table is pushed aside, and what its rows are about stays. That
+  one, and one of more than 15 rows, has a button that opens it large. Hold a table, or
+  click it on the right, to copy it: as a table for Mail and Numbers, and as Markdown.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
   edits, searches and the other tools, all of one size. The sign of each tells what
@@ -184,7 +206,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   dictation and paste. It's one row, also while you write, and grows by a few lines
   before it scrolls. You can write at once, before bb's page is there. What you
   don't send stays with its thread, across launches too. What `@`, `/` and `#` find
-  is in a list above the box. Quotes and files are above the text, each with a
+  is in a list above the box: by a few letters, by words in any order, or with a
+  mistake in one, and a thread also by its project and a word of its title. Archived
+  threads are among them. Quotes and files are above the text, each with a
   button that takes it out. With a real keyboard, Return sends, Shift-Return starts
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
@@ -218,7 +242,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   background jobs, sub-agents, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
 - **The title** says which thread this one belongs to, or else its project. Behind it
-  is the thread's picture, or without one, hills that are high where it worked much.
+  is the thread's picture, or without one, a hill that is high where it worked much.
   The thread has its colour from there. Touch the title or pull it down for the rest:
   all its pictures, how it stands, the thread it belongs to, a button for what's next,
   such as Merge or its changes, one that settles it, and its menu. The text below
@@ -250,6 +274,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   way they're written; hold one in the details to put them in order.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
+- **Screenshots** is off until you switch it on in that menu, on each device. Then
+  the plus button shows your latest screenshots over the messages, the newest first. Tap
+  one to attach it and again to take it out, as many as you like, and write on: the tray
+  goes as you do, or with a tap beside it. Meanwhile the button has three dots, which open
+  the menu.
 - **Model, permissions and memory** are in the menu of the plus button, each with
   what's chosen now. Memory tells how full the agent's context is, what of, what it
   cost, and compacts it.
@@ -300,9 +329,11 @@ With the [Decisions](#plugins) plugin on the server:
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
   Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the
-  colour its thread has, with its water at the foot and its name riding on that. On the right are
-  an amber sign for what it asks, a red one if it stands still, a white dot for news, and a green
-  one where the water is now while it works. Hold a row to pin it, and once there are cards, drag
+  colour its thread has, with its water at the foot and its name riding on that. The water is in
+  the card's colour too, light where work is new and deep where it's old (`WaterTint.own`), and so
+  it is below a coordinator's picture. On the right are an amber sign for what it asks, a red one
+  if it stands still, a white dot for news, and a green one where the water is now while it works.
+  Hold a row to pin it, and once there are cards, drag
   it up to them. Dragging changes their order, as does a card's menu, and it's the same in bb.
   `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and how low the
   water has to be for it, and `CardGround` is a card's ground in the thread's hue.
@@ -327,14 +358,23 @@ With the [Decisions](#plugins) plugin on the server:
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded in the message box.
   With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile
-  and ⌘Z takes back. When nothing waits, the Inbox shows the water of all
-  coordinators, and who is at work. With a bb-decisions that has no queue yet,
+  and ⌘Z takes back. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
+- **Up next** fills the Inbox when nothing waits, or no more than three small things: the
+  threads at work, and below them on one line of time the automations that start an
+  agent and the snoozes that end. Each thread at work has a strip in its colour that goes
+  down the page and fades as it gets less likely to be still at it. The guess is Lindy's: what
+  has gone on for an hour goes on for about another, "~17:30". On two weeks of turns, trained
+  models did no better, and a guess is off by more than half or double most of the
+  time. A moon marks the snoozes, whose time is the latest: most threads are back sooner, and
+  VoiceOver says "by". Those that wake around the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
+  automations: bb answers with every one there ever was, so it's asked every five minutes at
+  most, and only while the page shows.
 - **What a thread waits for** is at the head of its message box, with the
   suggested answer on it if there's room. An answer can be taken back for five
-  seconds in the same place. The rest of the line leads to all of the thread's questions: on an iPhone
-  in the Inbox, elsewhere it unfolds right there. A snoozed
+  seconds in the same place. The rest of the line leads to all of the thread's questions: on an
+  iPhone and a Mac in the Inbox, elsewhere it unfolds right there. A snoozed
   thread says there until when, and can be woken. The page hides its own card. The
   inbox leaves out the card of a thread you snoozed, but the thread still shows
   it.
@@ -695,7 +735,11 @@ the talk goes on whatever the app shows.
   title, and an inspector. The floating sidebars are the iPad's.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
-  there and can be drawn wider.
+  beside a thread and can be drawn wider.
+- The Inbox has the whole card beside its list, as an open iPhone Duo does, not the thread
+  with a panel in its message box (`AppPlaces.answersInThreads`). What waits leads there from
+  the details, the line over the message box and the decision in the conversation. Back
+  leads from there to the thread, and from a card's thread to the card.
 - What's in a window is made for a pointer (`Reach.swift`).
 - AppKit has the toolbar, and ends the app if it's changed at the wrong moment. So its
   buttons are never disabled (`disabledInBar`), and lists have no control for pulling
@@ -705,10 +749,21 @@ the talk goes on whatever the app shows.
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
-  servers and the sidebar (`AppCommands.swift`).
+  servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
+  (`AppCommands.swift`).
+- Back and forward stand beside the sidebar's button. The system would put its own title
+  between them, so the main window writes its title itself (`WindowTitle`). A button that
+  leads nowhere can't be disabled, so it's only faint, and as holding one would need an
+  arrow of its own, the lists are in the menu bar (`JourneyButtons.swift`).
 - A sheet there doesn't get the objects a window gives its views. Hand it those it needs
   with `.environment`, or it crashes.
 - It has no widgets, and pairing takes the code instead of the camera.
+- A window there is large, and with every step of a scroll SwiftUI goes through all that's made
+  in it. So each entry of a conversation has a view of UIKit's to itself (`Apart.swift`), which
+  is out of the window while it's more than a screen away. SwiftUI tells nothing across its
+  edge: `RowSight` says how near it is (`tellsNearness`), it says how high it is itself, and
+  `panels` says what the sidebars cover. Pages, surfaces and dividers ask more than that and
+  stay with the rest. `entriesStandApart` turns it on, in the tests on a simulator as well.
 
 ## Building
 
@@ -785,8 +840,12 @@ The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
 what agents ask, queued messages and work under way (`stand-in-pending.mjs`), things
-to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), calls of each
+to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
+(`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
+
+Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
+notes it. The stand-in server writes that into its own.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -903,6 +962,17 @@ is worth showing. The plugin only knows that a post on X has a photo. So the cam
 opens X's embed of it, without cookies and asking not to be tracked, and cuts out what
 `postlook.js` finds: the photo and the picture of who wrote it.
 
+A table is measured before any of it is laid out. `TableCells.swift` sets each cell on one
+line with UIKit and finds its widest word, `TableWidths.swift` makes widths of that, and
+`MessageTableView.swift` gives each cell its own. So a cell is laid out once and a row is as
+high as its highest cell from the start; a `Grid` in a scroll view measured cells before
+they wrapped. The fonts in `TableCells` have to be those of `TableRow`. Of code or an address
+that's too long for its column, only the drawn text has signs that say where it may
+break, and none where someone can select a part of it. `MessageTable.swift` has what's known
+of a table once it's read, such as which columns are of numbers. While an agent writes one,
+its rows come whole, and the columns stay as they are for as long as that will do. The same
+view draws the tables of files, letters, decisions and surfaces.
+
 bb's timeline doesn't say when a script or a plugin sent a message in the person's
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
 "Callback: …", "[watch] …", "Daily check (automated reminder …)", and the two of the
@@ -959,8 +1029,17 @@ for it with the page's box.
   in the box. Signs keep their colours on it.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
+- A thread has one of three textures by its ID, whatever its pictures are: grain, print or
+  ribbed glass (`Texture`). It's in the band, the open header and, ever weaker, in the first
+  150 points behind the messages (`ThreadGround`). `TextureArt` draws each once at whole
+  pixels, off the main thread, and `Textured` shows it; until then there's the plain colour.
+  Nothing is drawn again while one scrolls. The hill in it is high where the thread was
+  asked much.
+- A picture is darker behind the bar only where it's light, so that white is legible on it
+  (`TextureArt.most`). Print has it in the thread's colour, light in the light, so the signs
+  on it are dark there. With Increase Contrast there's no texture, with Reduce Transparency
+  none behind the messages.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
-  `SkyArt` draws the band's picture once, off the main thread.
 - The bar's signs are white over a picture and as dark or light as words elsewhere. Whoever
   puts one there gives it `Color.signs`: left to itself, the system keeps some of them white
   once the picture is gone or the device turns light.
@@ -982,6 +1061,26 @@ can run at. That's in `prompt.ts`, `suggestions.ts` and `places.ts` of
 `packages/vision-timeline`. `PromptRules.swift` has the same types, so change both
 together.
 
+`finding.ts` says what a word finds, the same for all there is to mention and for
+commands. The best is first, as Return takes it: the whole name, its beginning, the
+beginning of a word, several words in any order, the middle of a word, letters in
+order, and last a word with one mistake. Capitals, accents, spaces and hyphens don't
+count. Letters in order go on within a word or at the start of the next. A word needs
+four letters for a mistake, the first one right or swapped with the second, and with
+fewer than six it's compared with whole words. Mistakes only count if nothing is found
+without one, in any list: a wrong guess is worse than none. Among equals, what's
+closest to the thread is first, then the latest. An archived thread comes below all
+that's live, however well it matches, unless that's only a guess, and it's the first to
+go when there are too many.
+
+Threads, projects and sections are in the app, so each letter finds them at once.
+Files and what plugins have come from the server a moment later, and stay below what's
+already there. Until all is in, guesses wait, and Return waits for the word as it is
+now. The server finds a file only by letters in order, and GitHub's plugin only by
+words as they stand. So for several words, or a mistake, the app asks again for less
+(`askLooser`) and looks through the answers itself. `test/suggestions.test.ts` has a
+table of what has to be found and what mustn't.
+
 `BoxNews.swift` puts all that goes on around a thread in one order, and gives the first
 that may have it the line at the head of the box; `BoxSigns.swift` has the rest. Whatever
 is new belongs there, not beside the box.
@@ -999,6 +1098,34 @@ add to its menus and beside it, and chooses or presses that. What only the page
 can show stays visible at its place, between the app's box and its edge: the form
 with which a plugin asks something, or a plugin's card or popup.
 
+### Screenshots
+
+`Sources/Composer/Shots` is the tray behind the plus button. While its switch is off, nothing
+in there runs. It's the app's only look at pictures nobody handed it, and it goes no further
+than this:
+
+- **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
+  with only screenshots. It runs outside the app, so the app asks for no permission, sees
+  nothing of it, and is given only what's chosen. The system says so itself in a card with an
+  OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
+  square. The app can't tell whether there are any, so without one the system's "No Photos" is
+  in the tray.
+- **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
+  system's panel when they switch the tray on, and a bookmark that only allows reading
+  remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
+  folder it is, so the panel begins with the desktop. The files are told by the mark macOS
+  gives them (`kMDItemIsScreenCapture`), not by their names. Without access, or with none
+  there, the menu is as it was and its entry says so. Switch it on again to choose another
+  folder.
+- The app watches the folder only while the tray is open, and keeps no thumbnails.
+- A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
+  Mac's Photos are under Photos in the menu.
+
+The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
+the box shows a first attachment only once the tray is gone. It hangs above bb's page, too
+(`ShotPlace`): the page may lie over the messages with nothing to be seen, and lets touches
+through to the app, but never to the system's picker, which is a process of its own.
+
 ## Fonts
 
 Everything is in San Francisco, pages in the app too. Code, commands, paths and what's in a
@@ -1008,6 +1135,23 @@ says which files that takes and where their names have to be. They're `FiraCodeN
 release 3.5.1; its other weights aren't in the app. Web pages get small ones of their own,
 which `Scripts/page-fonts.sh` makes. Tests print a widget, the Live Activity and a watch
 face and read which fonts are in them (`Tests/PrintedFonts.swift`).
+
+## Words
+
+As few as will do. What a sign, a colour or a place says needs no word on the screen,
+but VoiceOver still says it in full.
+
+1. Beside a drawing stands one number, or none. The drawing shows the trend.
+2. A time stands alone, without since, at, until or next.
+3. A sign shows the state. It gets a word only when you must act: Needs you, Failed.
+4. A card's title is one verb. What it's about is right below.
+5. A name on the screen isn't said again.
+6. A button and its receipt are one word, if that's clear. No "it", no "this one".
+7. A state has one word everywhere. Pull requests have those of `PullRequest.swift`.
+8. Where there's nothing, say so in two or three words, once per screen, or not at all.
+9. A setting has a title. A line below is only for cost, privacy, or what can't be undone.
+10. An error is one short clause: the reason, and the way out if there is one.
+11. No open, recent, last or background where everything in the list is that.
 
 ## Signs
 

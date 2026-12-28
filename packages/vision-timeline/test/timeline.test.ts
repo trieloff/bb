@@ -340,6 +340,35 @@ describe("what the agent did between two texts", () => {
     ]);
   });
 
+  it("doesn't show again what the person sent once the agent reads it", () => {
+    const sent = {
+      ...question(1, "Look"),
+      attachments: {
+        imageUrls: [],
+        localImagePaths: ["garden-17-ab.png"],
+        localFilePaths: [],
+        localFileDetails: [],
+        webImages: 0,
+        localImages: 1,
+        localFiles: 0,
+      },
+    } as TimelineRow;
+    const timeline = started([
+      sent,
+      picture(2, "/store/files/garden-17-ab.png"),
+      answer(3, "A garden."),
+      command(4, "one"),
+      picture(5, "/store/files/garden-17-ab.png"),
+      command(6, "two"),
+      picture(7, "/store/files/shed.png"),
+    ]);
+    const { order, rows } = render(timeline);
+    expect(order).toEqual(["row-1", "row-3", "run:row-4"]);
+    const { calls, pictures } = run(rows[2]);
+    expect(calls.map(({ title }) => title)).toEqual(["one", "two"]);
+    expect(pictures.map(({ path }) => path)).toEqual(["/store/files/shed.png"]);
+  });
+
   it("is one run, with its calls in their order and its pictures", () => {
     const timeline = started([
       question(1, "Look"),

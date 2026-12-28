@@ -27,7 +27,7 @@ struct ThreadPane<Page: View>: View {
         .modifier(
             ThreadBar(
                 shell: shell, tab: tab, thread: thread, isOnShow: isOnShow, look: look,
-                isOnPicture: cover?.pictures.isEmpty == false)
+                hasPicture: cover?.pictures.isEmpty == false)
         )
         .onChange(of: thread) { look.isOpen = false }
         .onChange(of: look.isOpen) { _, isOpen in if isOpen { UIApplication.stopWriting() } }
@@ -66,6 +66,7 @@ extension ThreadPane where Page == ThreadScreen {
 private struct ThreadBar: ViewModifier {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
@@ -74,7 +75,7 @@ private struct ThreadBar: ViewModifier {
     let thread: ThreadReference
     let isOnShow: Bool
     let look: SkyLook
-    let isOnPicture: Bool
+    let hasPicture: Bool
 
     func body(content: Content) -> some View {
         content
@@ -85,7 +86,7 @@ private struct ThreadBar: ViewModifier {
                 // The clock is only as light as the bar's signs over a ground of the bar's.
                 .toolbarBackground(.clear, for: .navigationBar)
                 .toolbarBackgroundVisibility(
-                    isOnPicture ? .visible : shell.conversation.current == nil ? .automatic : .hidden,
+                    hasPicture ? .visible : shell.conversation.current == nil ? .automatic : .hidden,
                     for: .navigationBar)
                 // With nil, it would stay as it was before.
                 .toolbarColorScheme(
@@ -94,7 +95,7 @@ private struct ThreadBar: ViewModifier {
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
             #if targetEnvironment(macCatalyst)
-                .background { WindowSubtitle(text: subtitle) }
+                .background { WindowSubtitle(text: shell.subtitle(of: thread)) }
                 .toolbarBackgroundVisibility(
                     shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
                 .toolbar {
@@ -120,20 +121,15 @@ private struct ThreadBar: ViewModifier {
             }
     }
 
-    #if targetEnvironment(macCatalyst)
-        /// The thread it belongs to, or else its project.
-        private var subtitle: String {
-            shell.origin(of: thread).map { "↩ \($0.title)" }
-                ?? model.board.thread(thread.threadID)?.projectName ?? ""
-        }
-    #endif
-
     private var signs: Color { .signs(isOnPicture: isBarOnPicture, in: colorScheme) }
 
     /// On a phone on its side the open header has its words below the bar's buttons. Those
     /// at the side of an iPhone Duo are beside the messages.
     private var isBarOnPicture: Bool {
-        isOnPicture && !barsRunDownSide && !(look.isOpen && verticalSizeClass == .compact)
+        guard hasPicture, !barsRunDownSide else { return false }
+        if look.isOpen { return verticalSizeClass != .compact }
+        // Printed, it's as light as the thread's paper.
+        return Texture(threadID: thread.threadID).shown(contrast) != .print
     }
 
     private var pill: some View {

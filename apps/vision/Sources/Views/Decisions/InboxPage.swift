@@ -26,7 +26,7 @@ struct InboxPage: View {
                         ? PileStrip(focus: focus, paces: paces, place: place, open: open) : nil,
                     open: open)
             } else if board.desk.attention != nil {
-                if part != .answers { CalmView(focus: focus, paces: paces) }
+                if part != .answers { CalmView(focus: focus) }
             } else if part != .answers {
                 unread
             }
@@ -194,13 +194,14 @@ struct CardView: View {
 
     var body: some View {
         AttentionCard(
-            stop: stop, place: place, water: model.board.water(of: stop),
+            stop: stop, water: model.board.water(of: stop),
             size: places.isStacked ? .regular : .large,
             disc: model.board.colours(of: stop)?.tile, open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
         .holdsActions(of: stop, focus: focus, open: open)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(place ?? "")
         .accessibilityIdentifier("card")
         .accessibilityActions {
             if case .one(let entry) = stop, entry.form == nil {
@@ -220,6 +221,7 @@ struct CardView: View {
         return { open(entry) }
     }
 
+    /// For VoiceOver. The chips above show it.
     private var place: String? {
         guard focus.stops.count > 1, let place = focus.place else { return nil }
         return "\(place) of \(focus.stops.count)"
@@ -325,10 +327,13 @@ private struct LatestWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let text, let conversation {
-                Text("\(entry.isWorkers ? entry.title : entry.name) writes")
-                    .font(.headline)
-                    .foregroundStyle(Shade.softWords)
-                    .accessibilityAddTraits(.isHeader)
+                // The card is by the coordinator, and names it.
+                if entry.isWorkers {
+                    Text("\(entry.title) writes")
+                        .font(.headline)
+                        .foregroundStyle(Shade.softWords)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 MessageTextView(text: text, isReport: true).environment(conversation)
                 Button("Open thread", systemImage: "arrow.up.right", action: open)
                     .buttonStyle(AttentionButtonStyle(tone: .plain, height: InboxSize.target))
@@ -336,6 +341,8 @@ private struct LatestWords: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(entry.isWorkers ? entry.title : entry.name) writes")
         .task(id: entry.threadID) {
             conversation = model.board.session.map {
                 Conversation(threadID: entry.threadID, projectID: entry.projectID, session: $0)
@@ -354,7 +361,8 @@ private struct MoreFrom: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("More from \(name)")
+            Text("More")
+                .accessibilityLabel("More from \(name)")
                 .font(.headline)
                 .foregroundStyle(Shade.softWords)
                 .padding(.horizontal, 16)
@@ -398,39 +406,27 @@ private struct MoreFrom: View {
 
     private func more(_ entry: Attention.Entry) -> String? {
         switch entry.kind {
-        case .loose: entry.headline
-        case .approval, .plan, .secret: nil
+        case .approval, .plan, .secret, .loose: nil
         default: entry.detail?.trimmed
         }
     }
 }
 
-/// When nothing waits: how it goes with all of them.
+/// When nothing waits: what goes on, and what comes.
 struct CalmView: View {
     @Environment(AppModel.self) private var model
     let focus: InboxFocus
-    let paces: [Pace]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Nothing for you").font(.title.bold())
-                        if let attention = model.board.desk.attention, attention.coordinators.total > 0 {
-                            Text(attention.calm).foregroundStyle(Shade.softWords)
-                        }
-                    }
-                    .padding(16)
-                    if let water = model.board.water() { WaterPiece(part: water).frame(height: 120) }
-                }
-                .foregroundStyle(Shade.words)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Shade.paper)
-                .clipShape(.rect(cornerRadius: 22, style: .continuous))
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("nothing-waits")
-                AtWork(paces: paces.filter { $0.state == .working })
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Nothing for you")
+                    .font(.title.bold())
+                    .foregroundStyle(Shade.words)
+                    .padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("nothing-waits")
+                UpNextView()
                 SnoozedLine(focus: focus)
             }
             .padding(.horizontal, 16)
@@ -439,83 +435,6 @@ struct CalmView: View {
             .frame(maxWidth: .infinity)
         }
         .refreshedByPulling { await model.board.refreshAll() }
-    }
-}
-
-/// Who works while nothing waits, each with what it says it's about.
-private struct AtWork: View {
-    @Environment(AppModel.self) private var model
-    @Environment(AppPlaces.self) private var places
-    let paces: [Pace]
-
-    /// As many as leave room for the rest of the page.
-    private static let limit = 3
-
-    var body: some View {
-        if !paces.isEmpty {
-            VStack(alignment: .leading, spacing: InboxSize.gap) {
-                Text("At work")
-                    .font(.title3.bold())
-                    .foregroundStyle(Shade.words)
-                    .padding(.horizontal, 16)
-                    .padding(.top, 4)
-                    .accessibilityAddTraits(.isHeader)
-                ForEach(paces.prefix(Self.limit)) { pace in
-                    if let thread = thread(pace.id) {
-                        row(
-                            (model.board.title(of: thread) ?? "Coordinator").withoutCoordinator,
-                            model.board.decisions?.coordinators[pace.id]?.headline,
-                            model.board.water(of: [pace.id])
-                        ) { places.open(thread) }
-                    }
-                }
-                let others = paces.count - Self.limit
-                if others > 0 {
-                    row(others == 1 ? "1 other" : "\(others) others", nil, nil) {
-                        places.choose(.projects)
-                    }
-                }
-            }
-        }
-    }
-
-    private func row(
-        _ name: String, _ headline: String?, _ water: WaterPart?, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name).bold().foregroundStyle(Shade.words)
-                    if let headline {
-                        Text(headline).foregroundStyle(Shade.softWords).lineLimit(2)
-                            .multilineTextAlignment(.leading)
-                    }
-                }
-                Spacer(minLength: 0)
-                if let water {
-                    SmallWater(part: water, width: 88, height: 30)
-                } else {
-                    Image(systemName: "chevron.forward").font(.caption.bold())
-                        .foregroundStyle(Shade.softWords)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .frame(minHeight: InboxSize.target + 10)
-            .background(Shade.paper, in: .rect(cornerRadius: 18, style: .continuous))
-            .contentShape(.rect(cornerRadius: 18))
-            .lightsUp(in: .rect(cornerRadius: 18))
-        }
-        .buttonStyle(.plain)
-        .accessibilityElement(children: .combine)
-    }
-
-    private func thread(_ id: String) -> ThreadReference? {
-        guard let profile = model.activeProfileID,
-            let thread = model.board.threads.first(where: { $0.id == id })
-        else { return nil }
-        return ThreadReference(profileID: profile, threadID: id, projectID: thread.projectID)
     }
 }
 

@@ -63,7 +63,7 @@ struct MessageBox: View {
                         // The place may change below it, as from one thread to the next. The
                         // system's views in it stay with the composer they were made for.
                         WritingBox(
-                            shell: shell, composer: composer, placeholder: placeholder,
+                            shell: shell, composer: composer, placeholder: placeholder, spoken: spoken,
                             signs: news.flatMap { news in
                                 news.signs.isEmpty ? nil : BoxSigns(news: news) { lifted = $0 }
                             }
@@ -147,10 +147,17 @@ struct MessageBox: View {
     }
 
     private var placeholder: String {
-        guard case .thread(let thread) = place else {
+        guard case .thread = place else {
             return composer.start?.makesCoordinator == true ? "Add to the brief" : "Ask anything"
         }
-        return shell.model.board.title(of: thread).map { "Message \($0)" } ?? "Message"
+        return "Message"
+    }
+
+    /// Names the thread, too, whose title is at the top for those who see it.
+    private var spoken: String {
+        guard case .thread(let thread) = place, let title = shell.model.board.title(of: thread)
+        else { return placeholder }
+        return "Message \(title)"
     }
 }
 
@@ -196,6 +203,8 @@ private struct WritingBox: View {
     let shell: WebShell
     let composer: Composer
     let placeholder: String
+    /// What the box is called for VoiceOver.
+    let spoken: String
     /// What goes on around the thread, before the arrow.
     let signs: BoxSigns?
 
@@ -213,7 +222,9 @@ private struct WritingBox: View {
         VStack(alignment: .leading, spacing: 0) {
             if let tokens = composer.tokensToCompact { CompactRow(composer: composer, tokens: tokens) }
             ForEach(composer.quotes) { QuoteRow(composer: composer, quote: $0) }
-            if !composer.attachments.isEmpty || !composer.uploads.isEmpty {
+            if !composer.attachments.isEmpty || !composer.uploads.isEmpty,
+                !(composer.tray.isOpen && composer.tray.hidesAttached)
+            {
                 AttachmentStrip(composer: composer)
             }
             if let problem = composer.problem {
@@ -228,7 +239,7 @@ private struct WritingBox: View {
                 ComposerText(
                     composer: composer, shown: composer.shown,
                     focusRequest: composer.focusRequest, insertion: composer.insertion,
-                    placeholder: placeholder, maximumHeight: shell.room * 0.36
+                    placeholder: placeholder, spoken: spoken, maximumHeight: shell.room * 0.36
                 )
                 .frame(minWidth: BoxSize.words)
                 .padding(.horizontal, 2)

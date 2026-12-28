@@ -279,7 +279,7 @@ private struct NextStep: View {
 
     @ViewBuilder
     private var actions: some View {
-        Button("Run it", systemImage: "play.fill") { act(.run) }
+        Button("Run", systemImage: "play.fill") { act(.run) }
         dismissal
     }
 

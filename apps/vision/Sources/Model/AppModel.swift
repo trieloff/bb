@@ -206,7 +206,7 @@ final class AppModel {
                 message: "Could not reach the server: \(error.localizedDescription)")
         }
         guard (try? JSONDecoder().decode(Health.self, from: data))?.ok == true else {
-            throw ServerAddress.Problem(message: "That address answered, but it isn't a bb server.")
+            throw ServerAddress.Problem(message: "That's not a bb server.")
         }
     }
 

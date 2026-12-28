@@ -82,7 +82,7 @@ extension SmokeTests {
         search(for: "coupons")
         expect(finding("Make the cart remember coupons"), "It isn't found", within: 10)
         choose(scope: "Settled")
-        expect(app.staticTexts["Nothing with “coupons”"].firstMatch, "It doesn't say so", within: 10)
+        expect(app.staticTexts["No results"].firstMatch, "It doesn't say so", within: 10)
         app.buttons["Search everywhere"].firstMatch.tap()
         expect(finding("Make the cart remember coupons"), "It isn't found again", within: 10)
         app.buttons["In storefront"].firstMatch.tap()
@@ -112,7 +112,7 @@ extension SmokeTests {
         let field = enterField()
         let topic = element("Dark theme, 7 threads, 2 projects, more than last week")
         expect(topic, "What rises isn't there", within: 10)
-        XCTAssertTrue(app.staticTexts["Rising this week"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Rising"].firstMatch.exists)
         topic.tap()
         XCTAssertTrue(topic.goes(), "It's still offered")
         expect(app.staticTexts["7 threads"].firstMatch, "Its threads aren't listed", within: 10)
@@ -161,7 +161,7 @@ extension SmokeTests {
     func testDoesWithoutTopics() throws {
         try begin(having: .none)
         let field = enterField()
-        XCTAssertFalse(app.staticTexts["Rising this week"].firstMatch.comes(within: 1))
+        XCTAssertFalse(app.staticTexts["Rising"].firstMatch.comes(within: 1))
         field.typeText("dark")
         expect(finding("Dark theme for mail"), "It isn't found", within: 10)
         XCTAssertFalse(app.staticTexts["Suggestions"].firstMatch.exists)
@@ -171,15 +171,13 @@ extension SmokeTests {
         func testGoesToTheFieldWithTheKeyboard() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
-            for key in ["f", "k"] {
-                try begin(at: "Work")
-                app.typeKey(key, modifierFlags: .command)
-                let field = app.searchFields.firstMatch
-                expect(field, "⌘\(key) doesn't lead to the search", within: 5)
-                XCTAssertTrue(
-                    until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },
-                    "⌘\(key) doesn't go into the field")
-            }
+            try begin(at: "Work")
+            app.typeKey("f", modifierFlags: .command)
+            let field = app.searchFields.firstMatch
+            expect(field, "⌘F doesn't lead to the search", within: 5)
+            XCTAssertTrue(
+                until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },
+                "⌘F doesn't go into the field")
         }
     #endif
 }

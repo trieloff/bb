@@ -43,6 +43,7 @@ struct NewThreadScreen: View {
                     .fadesWhatIsBehind()
             }
             .modifier(SuggestionPlace(shell: shell, place: .newThread))
+            .modifier(ClosesShots(shell: shell, place: .newThread))
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
         .task(id: shell.projectToBegin) { await open() }
@@ -94,7 +95,7 @@ struct NewThreadScreen: View {
             if let places = start.places {
                 if places.environment == nil {
                     SettingLabel(
-                        title: "No machine for it", symbol: "exclamationmark.triangle", value: nil)
+                        title: "No machine", symbol: "exclamationmark.triangle", value: nil)
                 }
                 SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
                     start.choose(place: $0)
@@ -127,7 +128,7 @@ struct NewThreadScreen: View {
                 SettingMenu("Reasoning", "lightbulb", options.efforts, options.effort) {
                     composer.choose($0, as: .effort)
                 }
-                SettingMenu("Permission mode", "hand.raised", options.modes, options.mode) {
+                SettingMenu("Permissions", "hand.raised", options.modes, options.mode) {
                     composer.choose($0, as: .mode)
                 }
                 if let problem = options.problem {
@@ -157,11 +158,6 @@ private struct ProjectTiles: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Project")
-                .font(.subheadline.bold())
-                .foregroundStyle(Shade.softWords)
-                .padding(.horizontal, 14)
-                .accessibilityAddTraits(.isHeader)
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
                 spacing: 10
@@ -393,7 +389,7 @@ private struct SettingMenu: View {
         if options.count + more.count > 1 {
             Menu {
                 items(options)
-                if !more.isEmpty { Menu("More models") { items(more) } }
+                if !more.isEmpty { Menu("More") { items(more) } }
             } label: {
                 SettingLabel(
                     title: title, symbol: symbol,

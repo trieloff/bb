@@ -41,8 +41,8 @@ struct WorkPanel: View {
 
     private var title: String {
         switch part {
-        case .todos: "To-do list"
-        case .jobs: "Background jobs"
+        case .todos: "To-do"
+        case .jobs: "Jobs"
         case .agents: "Sub-agents"
         }
     }
@@ -114,11 +114,15 @@ private struct ChildRow: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
-                    Text(thread.state.label)
-                        .font(.footnote)
-                        .foregroundStyle(
-                            thread.state == .needsYou
-                                ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        .accessibilityLabel("\(thread.title), \(thread.state.label)")
+                    if thread.state.wantsWord {
+                        Text(thread.state.label)
+                            .font(.footnote)
+                            .foregroundStyle(
+                                thread.state == .needsYou
+                                    ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                            .accessibilityHidden(true)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")

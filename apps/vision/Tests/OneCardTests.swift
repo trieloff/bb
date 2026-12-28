@@ -220,7 +220,7 @@ struct OneCardPlanTests {
     @Test func saysBrieflyThatAnAnswerDidNotGetThrough() {
         var memory = Stage(entries: [Stage.entry("q", "question")]).read()
         let trouble = OneCardMemory.Trouble(
-            name: "Harbor", words: "Not sent", reason: "The server is out of reach", at: now)
+            name: "Harbor", words: "Not sent", reason: "No connection", at: now)
         memory.trouble = trouble
         let entries = plan(memory).entries
         #expect(entries[0].face == .trouble(trouble))

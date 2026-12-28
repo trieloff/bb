@@ -66,6 +66,7 @@ private struct UserMessageRow: View {
             AttachmentsView(attachments: message.attachments, alignment: .trailing)
             if !message.text.source.isEmpty {
                 Folded { MessageTextView(text: message.text, isBubble: true) }
+                    .environment(\.messageMenu, .user(message))
                     .environment(\.threadColumn, column.enclosed(by: 80))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 11)
@@ -135,6 +136,7 @@ private struct AnswerRow: View {
             MessageTextView(text: answer.text, isReport: true)
                 .environment(\.isBeingWritten, answer.isLive)
                 .environment(\.surfaceMessage, answer.id)
+                .environment(\.messageMenu, .answer(answer))
                 // Behind it, as VoiceOver would take a shape of its own for the place of the only
                 // sentence, which then lies over a surface or a page below it.
                 .background { Color.clear.contentShape(.rect) }
@@ -269,13 +271,14 @@ struct Folded<Content: View>: View {
                 .clipped()
                 .fadesOut(isLong && !isOpen)
             if isLong {
-                Button(isOpen ? "Show less" : "Show more") {
+                Button(isOpen ? "Less" : "More") {
                     conversation.willUnfold()
                     isOpen.toggle()
                 }
                     .font(.footnote)
                     .buttonStyle(RoomyButtonStyle(height: 28))
                     .foregroundStyle(Shade.link)
+                    .accessibilityLabel(isOpen ? "Show less" : "Show more")
             }
         }
         .holdsRow(isOpen)

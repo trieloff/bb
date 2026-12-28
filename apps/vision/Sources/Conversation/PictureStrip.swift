@@ -170,7 +170,9 @@ private struct PictureCard: View {
 enum PictureReader {
     /// Its width by its height, the way it's held.
     @concurrent
-    static func shape(of file: URL) async -> Double? {
+    static func shape(of file: URL) async -> Double? { shapeNow(of: file) }
+
+    static func shapeNow(of file: URL) -> Double? {
         guard let source = CGImageSourceCreateWithURL(file as CFURL, nil),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Double,

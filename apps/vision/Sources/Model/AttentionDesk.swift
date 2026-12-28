@@ -134,7 +134,7 @@ final class AttentionDesk {
             let data = try await send(ThreadBoard.rpc("answerQueue", answer))
             let receipt = try PluginAnswer.result(AttentionReceipt.self, data)
             guard receipt.ok else {
-                giveUp(number, because: receipt.reason ?? "The server didn’t accept that.")
+                giveUp(number, because: receipt.reason ?? "The server refused it.")
                 return false
             }
             holds[number]?.answerID = receipt.answerId

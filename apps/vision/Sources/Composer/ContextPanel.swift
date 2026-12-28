@@ -20,20 +20,19 @@ struct ContextPanel: View {
     private func content(_ usage: ContextUsage) -> some View {
         let used = usage.categories(.used)
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(usage.share, format: .percent.precision(.fractionLength(0))) full")
-                .font(.title3.bold())
+            let share = usage.share.formatted(.percent.precision(.fractionLength(0)))
+            Text(share).font(.title3.bold()).accessibilityLabel("\(share) full")
             bar(usage, used)
-            Text(
-                "\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow)) tokens"
-                    + (usage.estimated ? ", estimated" : "")
-            )
+            let tokens = "\(Self.short(usage.usedTokens)) of \(Self.short(usage.modelContextWindow))"
+            Text(usage.estimated ? "~\(tokens)" : tokens)
+                .accessibilityLabel("\(tokens) tokens\(usage.estimated ? ", estimated" : "")")
             .font(.footnote)
             .foregroundStyle(.secondary)
         }
         .monospacedDigit()
         CompactButton(conversation: conversation)
         if let cost = usage.cost {
-            LabeledContent("Session cost", value: cost.text).font(.subheadline)
+            LabeledContent("Cost", value: cost.text).font(.subheadline)
         }
         if !used.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
@@ -52,7 +51,7 @@ struct ContextPanel: View {
         let deferred = usage.categories(.deferred)
         if !deferred.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                Text("Available on demand").font(.subheadline.bold())
+                Text("On demand").font(.subheadline.bold())
                     .padding(.bottom, 4)
                 ForEach(deferred) { CategoryRow(category: $0, capacity: nil, colour: nil) }
             }

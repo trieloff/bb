@@ -38,7 +38,7 @@ struct GitHubLook: View {
         let subjects = look.items.map(subject)
         let isOne = subjects.count == 1
         LookFrame(
-            call: call, symbol: look.did.symbol(of: look.items.first?.sort), title: title, spoken: spoken(subjects),
+            call: call, symbol: look.did.symbol(of: look.items.first?.sort), title: title, called: called, spoken: spoken(subjects),
             lead: isOne ? subjects.first?.url.map { url in { openURL(url) } } : nil,
             others: isOne ? [] : subjects.compactMap { subject in
                 subject.url.map { url in ("Open \(subject.name)", { openURL(url) }) }
@@ -109,7 +109,25 @@ struct GitHubLook: View {
         return URL(string: "https://github.com/\(repo)/\(item.sort == .pull ? "pull" : "issues")/\(item.number)")
     }
 
+    /// A word, as what it's about is below. Of several it's how many.
     private var title: String {
+        let count = look.items.count
+        let did =
+            switch look.did {
+            case .opened: "Opened"
+            case .merged: "Merged"
+            case .queued: "Queued"
+            case .sent: "Sent off"
+            case .ready: "Ready"
+            case .closed: "Closed"
+            case .commented: "Commented"
+            case .seen: "Read"
+            }
+        return count == 1 ? did : "\(did) \(count)"
+    }
+
+    /// The same as a sentence, for VoiceOver.
+    private var called: String {
         let sort = look.items.first?.sort ?? .pull
         let isAll = look.items.allSatisfy { $0.sort == sort }
         let what =
@@ -173,7 +191,7 @@ struct GitHubLook: View {
             }
             if shown.count < subjects.count {
                 Button(action: open) {
-                    Text("and \(subjects.count - shown.count) more")
+                    Text("\(subjects.count - shown.count) more")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

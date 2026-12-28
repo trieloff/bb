@@ -225,8 +225,8 @@ export function cadence(cron: string): string | null {
   if (!/^\d{1,2}$/u.test(hour)) return null;
   const time = `${hour}:${minute.padStart(2, "0")}`;
   return days === ""
-    ? `Every day at ${time}`
-    : `${days.slice(0, 1).toUpperCase()}${days.slice(1)} at ${time}`;
+    ? `Daily, ${time}`
+    : `${days.slice(0, 1).toUpperCase()}${days.slice(1)}, ${time}`;
 }
 
 export function automation(

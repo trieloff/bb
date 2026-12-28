@@ -66,7 +66,7 @@ struct NewProjectSheet: View {
     @ViewBuilder
     private var found: some View {
         if let repositories = folders.repositories, !repositories.isEmpty {
-            Section("Used lately") {
+            Section("Recent") {
                 ForEach(repositories) { repository in
                     NavigationLink(value: repository.path) {
                         VStack(alignment: .leading, spacing: 2) {

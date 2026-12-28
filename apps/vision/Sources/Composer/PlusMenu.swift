@@ -17,10 +17,13 @@ struct PlusMenu {
                 options: .displayInline, preferredElementSize: Self.size,
                 children: AttachmentPicker.Source.allCases.filter(\.isAvailable).map(action)),
             UIMenu(
+                options: .displayInline,
+                children: [ShotSwitch(shell: shell, composer: composer).action]),
+            UIMenu(
                 options: .displayInline, preferredElementSize: Self.size,
                 children: [mention] + (composer.options?.actions ?? []).map(action)),
             UIMenu(options: .displayInline, children: settings),
-            UIMenu(title: "From plugins", options: .displayInline, children: added),
+            UIMenu(options: .displayInline, children: added),
         ]
     }
 
@@ -60,7 +63,7 @@ struct PlusMenu {
         return [
             submenu("Model", "brain", options.models, options.model, .model, more: options.moreModels),
             submenu("Reasoning", "lightbulb", options.efforts, options.effort, .effort),
-            submenu("Permission mode", "hand.raised", options.modes, options.mode, .mode),
+            submenu("Permissions", "hand.raised", options.modes, options.mode, .mode),
             submenu("Speed", "gauge.with.dots.needle.67percent", options.tiers, options.tier, .tier),
             memory,
         ].compactMap(\.self)
@@ -75,7 +78,7 @@ struct PlusMenu {
         var children: [UIMenuElement] = choices.map { action($0, chosen, choice) }
         if !more.isEmpty {
             children.append(
-                UIMenu(title: "More models", children: more.map { action($0, chosen, choice) }))
+                UIMenu(title: "More", children: more.map { action($0, chosen, choice) }))
         }
         let menu = UIMenu(
             title: title, image: UIImage(systemName: symbol), options: .singleSelection,
@@ -97,7 +100,7 @@ struct PlusMenu {
         guard let usage = composer.conversation()?.context else { return nil }
         let share = usage.share.formatted(.percent.precision(.fractionLength(0)))
         return UIAction(
-            title: "Memory", subtitle: "\(share) full", image: UIImage(systemName: "memorychip")
+            title: "Memory", subtitle: share, image: UIImage(systemName: "memorychip")
         ) { _ in
             // The menu closes first.
             Task {
@@ -191,6 +194,7 @@ final class AttachmentPicker: NSObject {
         let picker = AttachmentPicker(composer: composer)
         guard let controller = picker.controller(for: source) else { return }
         current = picker
+        composer.tray.close()
         composer.interrupt()
         composer.follow(.files, isOpen: true)
         controller.presentationController?.delegate = picker

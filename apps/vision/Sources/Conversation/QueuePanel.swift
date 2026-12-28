@@ -10,7 +10,7 @@ struct QueuePanel: View {
 
     var body: some View {
         let pending = conversation.pending
-        PanelFrame(title: "Queued messages", height: 420) {
+        PanelFrame(title: "Queued", height: 420) {
             List {
                 Section {
                     ForEach(queue) { message in
@@ -106,8 +106,10 @@ private struct QueuedMessageRow: View {
                     Text(message.text ?? message.title).lineLimit(4)
                 }
                 HStack(spacing: 5) {
-                    Image(systemName: message.reason.symbol).accessibilityHidden(true)
-                    Text(caption)
+                    if let caption {
+                        Image(systemName: message.reason.symbol).accessibilityHidden(true)
+                        Text(caption)
+                    }
                     if message.attachments > 0 {
                         Label("\(message.attachments)", systemImage: "paperclip")
                             .labelIconToTitleSpacing(2)
@@ -130,7 +132,7 @@ private struct QueuedMessageRow: View {
             .hoverEffect()
             .padding(.trailing, -12)
             .accessibilityLabel("Queued message")
-            .accessibilityValue(caption)
+            .accessibilityValue(caption ?? "")
         }
         .padding(.vertical, 4)
         .contextMenu { actions }
@@ -143,7 +145,7 @@ private struct QueuedMessageRow: View {
         .accessibilityIdentifier("queued-message")
     }
 
-    private var caption: String { message.cause ?? message.caption() }
+    private var caption: String? { message.cause ?? message.caption() }
 
     private var sendNow: some View {
         Button(
@@ -176,7 +178,7 @@ private struct QueuedMessageRow: View {
                     Task { await pending.move(message, by: -place) }
                 }
                 Toggle(
-                    "Send with those above", systemImage: "square.stack.3d.up",
+                    "Send together", systemImage: "square.stack.3d.up",
                     isOn: Binding(
                         get: { pending.isTogether(upTo: message) },
                         set: { isOn in Task { await pending.group(upTo: message, isOn) } }))

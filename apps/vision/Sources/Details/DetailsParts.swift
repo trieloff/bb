@@ -54,6 +54,8 @@ struct DetailsRow<Trailing: View>: View {
     var disc: SkyColours?
     let title: String
     var detail: String?
+    /// All of it for VoiceOver, where the words leave something to the sign.
+    var spoken: String?
     /// What tapping it does; nil if it only says something.
     var action: (() -> Void)?
     @ViewBuilder var trailing: Trailing
@@ -103,6 +105,7 @@ struct DetailsRow<Trailing: View>: View {
         .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .leading)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(spoken ?? "", isEnabled: spoken != nil)
     }
 
     #if os(visionOS)
@@ -123,9 +126,11 @@ extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
         symbol: String, tint: Shade = .softWords, disc: SkyColours? = nil, title: String,
-        detail: String? = nil, action: @escaping () -> Void
+        detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
     ) {
-        self.init(symbol: symbol, tint: tint, disc: disc, title: title, detail: detail, action: action) {
+        self.init(
+            symbol: symbol, tint: tint, disc: disc, title: title, detail: detail, spoken: spoken, action: action
+        ) {
             DetailsChevron()
         }
     }

@@ -4,13 +4,12 @@ import SwiftUI
 struct StopPage: View {
     @Environment(WristDesk.self) private var desk
     let stop: Attention.Stop
-    let place: String?
     let water: WaterLayers?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                WristCard(water: water) { CardWords(stop: stop, place: place) }
+                WristCard(water: water) { CardWords(stop: stop) }
                     .accessibilityIdentifier("card")
                 ReadAt()
                 switch stop {
@@ -44,7 +43,7 @@ struct StopPage: View {
                 NavigationLink {
                     PlanPage(entry: entry)
                 } label: {
-                    WristLabel(title: "Read the plan", symbol: "text.alignleft")
+                    WristLabel(title: "Read", symbol: "text.alignleft")
                 }
                 .wristButton()
             }
@@ -57,7 +56,6 @@ struct StopPage: View {
 /// What the card says.
 private struct CardWords: View {
     let stop: Attention.Stop
-    var place: String?
 
     var body: some View {
         VStack(spacing: 4) {
@@ -71,23 +69,14 @@ private struct CardWords: View {
                 }
                 TimelineView(.everyMinute) { now in
                     let standing = entry.standing(at: now.date)
-                    // In one row if there's room for it.
                     ViewThatFits(in: .horizontal) {
-                        Text([standing, place].compactMap(\.self).joined(separator: " · ")).lineLimit(1)
-                        VStack(spacing: 0) {
-                            Text(standing).lineLimit(1)
-                            place.map { Text($0) }
-                        }
-                        VStack(spacing: 0) {
-                            Text(standing).font(.caption2)
-                            place.map { Text($0) }
-                        }
+                        Text(standing).lineLimit(1)
+                        Text(standing).font(.caption2)
                     }
+                    .accessibilityLabel(entry.spokenStanding(at: now.date))
                 }
                 .wristFont(.small)
                 .foregroundStyle(Shade.softWords)
-            } else if let place {
-                Text(place).wristFont(.small).foregroundStyle(Shade.softWords)
             }
         }
         .monospacedDigit()

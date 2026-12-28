@@ -270,10 +270,10 @@ struct LaterTimeTests {
 
     @Test func offersEachTimeOnce() throws {
         #expect(
-            try titles(3, 14) == ["In 1 hour", "This evening", "Tomorrow morning", "On Monday"])
-        #expect(try titles(3, 18) == ["In 1 hour", "Tomorrow morning", "On Monday"])
-        #expect(try titles(7, 20) == ["In 1 hour", "Tomorrow morning"])
-        #expect(try titles(8, 10).last == "On Monday")
+            try titles(3, 14) == ["1 hour", "Tonight", "Tomorrow", "Monday"])
+        #expect(try titles(3, 18) == ["1 hour", "Tomorrow", "Monday"])
+        #expect(try titles(7, 20) == ["1 hour", "Tomorrow"])
+        #expect(try titles(8, 10).last == "Monday")
     }
 }
 

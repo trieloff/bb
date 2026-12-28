@@ -33,6 +33,7 @@ struct ThreadsLook: View {
         let isOne = subjects.count == 1
         LookFrame(
             call: call, symbol: look.did.symbol, title: look.did.title(subjects.count, isRunning: call.state == .running),
+            called: look.did.called(subjects.count, isRunning: call.state == .running),
             spoken: spoken(subjects), lead: isOne ? subjects.first.flatMap(leads) : nil,
             others: isOne ? [] : subjects.compactMap { subject in
                 leads(to: subject).map { ("Open \(subject.title ?? "thread")", $0) }
@@ -91,7 +92,7 @@ struct ThreadsLook: View {
             }
             if shown.count < subjects.count {
                 Button(action: open) {
-                    Text("and \(subjects.count - shown.count) more")
+                    Text("\(subjects.count - shown.count) more")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -116,7 +117,22 @@ extension CallLook.Threads.Did {
         }
     }
 
+    /// A word, as the thread is below. Of several it's how many.
     fileprivate func title(_ count: Int, isRunning: Bool) -> String {
+        let did =
+            switch self {
+            case .started: "Started"
+            case .told: "Told"
+            case .archived: "Archived"
+            case .stopped: "Stopped"
+            case .waited: isRunning ? "Waits" : "Waited"
+            case .read: isRunning ? "Reads" : "Read"
+            }
+        return count == 1 ? did : "\(did) \(count)"
+    }
+
+    /// The same as a sentence, for VoiceOver.
+    fileprivate func called(_ count: Int, isRunning: Bool) -> String {
         let threads = count == 1 ? "a thread" : "\(count) threads"
         return switch self {
         case .started: "Started \(threads)"
@@ -151,8 +167,12 @@ struct ThreadStanding: View {
         HStack(spacing: 4) {
             if let thread {
                 let standing = thread.standing
+                // The sign says the rest, unless there's nothing else to say.
+                let tells = thread.state.wantsWord || thread.projectName.isEmpty
                 Image(systemName: standing.symbol).foregroundStyle(standing.color).imageScale(.small)
-                Text([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .accessibilityHidden(true)
+                Text([tells ? standing.label : "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .accessibilityLabel([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
             } else {
                 Text(verbatim: " ")
             }
@@ -191,8 +211,8 @@ struct ThreadLine: View {
     }
 }
 
-/// What a thread looks like, as its header has it: the picture of its cover, or hills in
-/// its colour.
+/// What a thread looks like, as its header has it: the picture of its cover, or the hill
+/// in its colour.
 struct ThreadPicture: View {
     @Environment(AppModel.self) private var model
     @Environment(\.displayScale) private var displayScale
@@ -210,7 +230,12 @@ struct ThreadPicture: View {
                 if let image = drawn ?? model.board.news.pictures.images[thread.id] {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Hills(turns: cover.turns, colours: SkyColours(hue: cover.hue), hasRidges: hash == nil)
+                    let colours = SkyColours(hue: cover.hue)
+                    if hash == nil {
+                        Hill(texture: Texture(threadID: thread.id), turns: cover.turns, colours: colours)
+                    } else {
+                        PlainSky(colours: colours)
+                    }
                 }
             }
             .clipped()

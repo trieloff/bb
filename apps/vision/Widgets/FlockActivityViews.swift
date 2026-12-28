@@ -23,7 +23,7 @@
 
         var heard: String {
             let time = Date(timeIntervalSince1970: Double(state.asOf))
-            return "Last heard \(time.formatted(date: .omitted, time: .shortened))"
+            return time.formatted(date: .omitted, time: .shortened)
         }
 
         var work: String { state.working == 0 ? "Nobody at work" : "\(state.working) at work" }
@@ -105,7 +105,7 @@
                     if news.isOld {
                         HStack(spacing: 6) {
                             Image(systemName: "clock.arrow.trianglehead.counterclockwise.rotate.90").accessibilityHidden(true)
-                            Text(news.heard)
+                            Text(news.heard).accessibilityLabel("Last heard \(news.heard)")
                         }
                         .font(news.hasCard ? .subheadline : .headline)
                         .foregroundStyle(Shade.softWords)
@@ -166,9 +166,11 @@
             HStack(spacing: 6) {
                 Image(systemName: news.symbol).foregroundStyle(news.shade)
                     .accessibilityHidden(true)
-                Text(news.headline)
+                Text(news.headline).accessibilityLabel("\(news.headline), \(news.work)")
                 Spacer(minLength: 8)
-                Text(news.work).font(.callout).foregroundStyle(Shade.softWords)
+                if news.state.working > 0 {
+                    Text(news.work).font(.callout).foregroundStyle(Shade.softWords).accessibilityHidden(true)
+                }
             }
             .font(.headline)
             .lineLimit(1)

@@ -38,6 +38,8 @@ final class Composer {
     let server: PromptServer
     /// What a new thread is given besides its message; nil for one there is.
     let start: ThreadStart?
+    /// The latest screenshots, to choose from.
+    let tray: ShotTray
 
     /// What the box was last told to show. What's typed since then isn't in it.
     private(set) var shown = Shown()
@@ -78,6 +80,10 @@ final class Composer {
     @ObservationIgnored var found: SuggestionMatch.Found?
     @ObservationIgnored var declined: SuggestionMatch.Found?
     @ObservationIgnored var lookup: Task<Void, Never>?
+    /// What the server found last, which is there before it answers again.
+    @ObservationIgnored var finds: [Finds] = []
+    /// Whether to take the first one, once it's known what that is.
+    @ObservationIgnored var isTaking = false
     @ObservationIgnored var past: PastMessages?
 
     /// What a button has the box write where the cursor is.
@@ -86,6 +92,7 @@ final class Composer {
     private(set) var isEditing = false
     /// Asks the box to take the keyboard, or let go of it.
     private(set) var focusRequest = FocusRequest(isFocused: false, count: 0)
+    @ObservationIgnored private var expectsWriting: ContinuousClock.Instant?
     /// What's written now, and where the cursor is.
     @ObservationIgnored private(set) var written = Shown()
     /// Where in the window the pills above the box are.
@@ -123,13 +130,14 @@ final class Composer {
     static let patience = Duration.seconds(1)
 
     init(
-        place: MessageBox.Place, server: PromptServer, drafts: DraftStore,
+        place: MessageBox.Place, server: PromptServer, drafts: DraftStore, tray: ShotTray = ShotTray(),
         page: @escaping DraftStore.Page = { _, _ in nil }
     ) {
         self.page = page
         self.place = place
         self.server = server
         self.drafts = drafts
+        self.tray = tray
         start = place == .newThread ? ThreadStart(server: server) : nil
         show(MessageDraft(stored: drafts.draft(at: place.id)))
         start?.onChange = { [weak self] in await self?.readOptions() }
@@ -166,6 +174,7 @@ final class Composer {
         written = Shown(version: shown.version, parts: parts, from: from, to: to)
         problem = nil
         past = nil
+        tray.close()
         noteText()
         save()
         lookUp()
@@ -283,6 +292,7 @@ final class Composer {
     // MARK: - The keyboard
 
     func began() {
+        expectsWriting = nil
         guard !isEditing else { return }
         isEditing = true
         isInterrupted = false
@@ -297,8 +307,20 @@ final class Composer {
         if saving != nil { saveNow() }
     }
 
+    /// Has the box take the keyboard, also if it's still to come.
+    func expectWriting() {
+        expectsWriting = .now
+        requestFocus(true)
+    }
+
+    /// Whether it's to take the keyboard as it comes into view.
+    var isExpected: Bool { expectsWriting.map { .now - $0 < .seconds(3) } ?? false }
+
     func requestFocus(_ isFocused: Bool) {
-        if !isFocused { leftSince = .now }
+        if !isFocused {
+            leftSince = .now
+            expectsWriting = nil
+        }
         focusRequest = FocusRequest(isFocused: isFocused, count: focusRequest.count + 1)
     }
 
@@ -546,6 +568,7 @@ final class Composer {
     private func clear() {
         problem = nil
         past = nil
+        tray.close()
         keepsHistory = false
         stopSuggesting()
         show(MessageDraft())

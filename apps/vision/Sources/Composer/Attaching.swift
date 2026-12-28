@@ -29,22 +29,25 @@ struct MessageFile: Sendable {
 final class FileUpload: Identifiable {
     nonisolated let id = UUID()
     let name: String
+    /// Which screenshot of the tray it is, if it's one.
+    let shot: String?
     /// How much of it the server has; nil until it's ready to go there.
     fileprivate(set) var share: Double?
     fileprivate(set) var picture: UIImage?
 
-    fileprivate init(name: String) { self.name = name }
+    fileprivate init(name: String, shot: String? = nil) { (self.name, self.shot) = (name, shot) }
 }
 
 extension Composer {
     /// Attaches what was chosen, pasted or dropped, as far as it's a file.
     @discardableResult
-    func attach(_ providers: [NSItemProvider]) -> Task<Void, Never>? {
+    func attach(_ providers: [NSItemProvider], shot: String? = nil) -> Task<Void, Never>? {
         let chosen = providers.compactMap { provider in
             provider.registeredContentTypes.first {
                 !$0.isDynamic && ($0.conforms(to: .image) || $0.conforms(to: .data))
             }.map { type in
-                (type, FileUpload(name: SharedPicture.name(provider.suggestedName, for: type)), provider)
+                let name = SharedPicture.name(provider.suggestedName, for: type)
+                return (type, FileUpload(name: name, shot: shot), provider)
             }
         }
         return attach(chosen.map { type, upload, provider in (upload, .item(provider, type)) })
@@ -55,8 +58,17 @@ extension Composer {
         attach([(FileUpload(name: file.name), .file(file))])
     }
 
+    /// One of the tray's that lies in a folder.
+    @discardableResult
+    func attach(
+        _ name: String, shot: String, reading read: @escaping @Sendable () async throws -> MessageFile
+    ) -> Task<Void, Never>? {
+        attach([(FileUpload(name: name, shot: shot), .later(read))])
+    }
+
     private enum Source {
         case file(MessageFile)
+        case later(@Sendable () async throws -> MessageFile)
         case item(NSItemProvider, UTType)
     }
 
@@ -71,13 +83,17 @@ extension Composer {
         }
         uploads += chosen.map(\.upload)
         problem = nil
-        return Task {
+        // Screenshots are chosen one by one, and stay in that order.
+        let earlier = chosen.contains { $0.upload.shot != nil } ? tray.arriving : nil
+        let task = Task {
+            await earlier?.value
             for (upload, source) in chosen {
                 guard isWanted(upload) else { continue }
                 do {
                     let file: MessageFile
                     switch source {
                     case .file(let ready): file = ready
+                    case .later(let read): file = try await read()
                     case .item(let provider, let type): file = try await provider.file(of: type)
                     }
                     let picture =
@@ -89,6 +105,7 @@ extension Composer {
                     // The person may have taken it out meanwhile.
                     guard isWanted(upload) else { continue }
                     if let picture { pictures[attachment.path] = picture }
+                    if let shot = upload.shot { tray.arrived[shot] = attachment.path }
                     attachments.append(attachment)
                 } catch {
                     if isWanted(upload) { problem = "\(upload.name): \(error.localizedDescription)" }
@@ -97,6 +114,8 @@ extension Composer {
                 save()
             }
         }
+        if chosen.contains(where: { $0.upload.shot != nil }) { tray.arriving = task }
+        return task
     }
 
     private func isWanted(_ upload: FileUpload) -> Bool { uploads.contains { $0.id == upload.id } }

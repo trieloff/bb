@@ -13,7 +13,7 @@ struct InboxTab: View {
         TabFrame(shell: shell, tab: .inbox, front: InboxFront(shell: shell, places: places)) { isDesk in
             items(isDesk)
                 .toolbar {
-                    if let origin = places.origin, !places.hasFloatingSidebars {
+                    if let origin = places.origin, !places.hasJourneyButtons {
                         ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
                     }
                 }
@@ -132,10 +132,12 @@ struct InboxPlace: ViewModifier {
                 focus.seek(places.inboxEntry, of: places.inboxFirst?.threadID)
             }
             .onChange(of: beside, initial: true) { _, beside in
+                places.cardInInbox = places.answersInThreads ? nil : beside?.thread
                 guard places.answersInThreads, attention != nil else { return }
                 places.putBesideInbox(beside?.thread)
             }
             .onChange(of: places.answersInThreads) { _, isBeside in
+                places.cardInInbox = isBeside ? nil : beside?.thread
                 places.putBesideInbox(isBeside ? beside?.thread : nil)
             }
     }

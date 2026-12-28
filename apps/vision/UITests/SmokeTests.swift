@@ -326,7 +326,7 @@ final class SmokeTests: XCTestCase {
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(thread("Migrate billing to the new API").exists)
 
-        choose("Regenerate title", for: "Migrate billing to the new API")
+        choose("New title", for: "Migrate billing to the new API")
         expect(
             app.alerts.staticTexts["No title service is available."],
             "The server's reason isn't shown", within: 5)

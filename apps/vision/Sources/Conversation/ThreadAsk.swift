@@ -176,7 +176,8 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
     /// What the person can edit; nil if there's nothing.
     let text: String?
     /// What it waits for, with `{time}` where `sendAt` goes.
-    private let wait: String
+    /// Nil if it only waits for its turn.
+    private let wait: String?
     /// What holds it up, though its thread could go on; nil if nothing does.
     let cause: String?
     private let sendAt: Double?
@@ -194,8 +195,8 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
     /// Whether it goes as soon as it can, and says something.
     var isInConversation: Bool { !isBad && sendAt == nil && (isOwn || notice != nil) }
 
-    func caption(now: Date = .now, calendar: Calendar = .current) -> String {
+    func caption(now: Date = .now, calendar: Calendar = .current) -> String? {
         guard let date else { return wait }
-        return wait.replacing("{time}", with: date.wakeTime(from: now, calendar: calendar))
+        return wait?.replacing("{time}", with: date.wakeTime(from: now, calendar: calendar)).capitalizedFirst
     }
 }
