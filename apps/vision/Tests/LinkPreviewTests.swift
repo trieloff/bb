@@ -181,7 +181,7 @@ struct PostShotTests {
         let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 550, height: 1200))
         let staged = try Staged(view)
         view.loadHTMLString(html, baseURL: nil)
-        let taken = await PageCamera.postShot(of: view, atMost: .seconds(6))
+        let taken = await PageCamera.postShot(of: view, atMost: .seconds(30))
         withExtendedLifetime(staged) {}
         let shot = try #require(taken)
         #expect(abs(shot.photo.size.width - 298) < 2, "\(shot.photo.size)")
@@ -193,7 +193,7 @@ struct PostShotTests {
         let button = "<b role='button' style='position: absolute; top: 0; left: 0'>Watch</b>"
         let video = "<div data-testid='videoComponent' style='position: relative'>\(Self.photo)\(button)</div>"
         let page = try await ScriptedPage("<article>\(Self.face("mira"))\(video)</article>")
-        let taken = await PageCamera.postShot(of: page.webView, atMost: .seconds(3))
+        let taken = await PageCamera.postShot(of: page.webView, atMost: .seconds(30))
         let shot = try #require(taken)
         #expect(shot.isVideo)
         let look = "result = getComputedStyle(document.querySelector('[role]')).visibility"

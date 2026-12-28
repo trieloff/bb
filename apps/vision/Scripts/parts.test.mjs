@@ -50,10 +50,10 @@ test("leaves out only what it's told to", () => {
     selectionOf({ named: [], all, leftOut, unitTests }).skip,
     leftOut,
   );
-  assert.deepEqual(
-    selectionOf({ named: all, all, leftOut, unitTests }).only,
-    rest,
-  );
+  assert.deepEqual(selectionOf({ named: all, all, leftOut, unitTests }), {
+    only: rest,
+    skip: leftOut,
+  });
 });
 
 test("finds the UI tests by their names", () => {

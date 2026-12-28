@@ -24,7 +24,7 @@ export function selectionOf({ named, all, leftOut = [], part, unitTests }) {
   if (named.length > 0) {
     const only = named.filter(isLeft).filter(isOurs);
     if (only.length === 0) throw new Error("There's no test in this part.");
-    return { only, skip: [] };
+    return { only, skip: leftOut };
   }
   const ours = part ? all.filter(isLeft).filter(isOurs) : all;
   return {

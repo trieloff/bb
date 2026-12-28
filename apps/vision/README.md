@@ -981,6 +981,8 @@ so this takes hours. It blocks nothing, and doesn't replace a round before a rel
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
   simulators, and waits three times as long before it gives up on one.
+- `LEFT_OUT_IN_CI` in `Scripts/test.mjs` names the tests left out there, with the reasons. Each
+  run lists them.
 - The logs and what was on the screen when a test failed stay with the run for a week.
 
 `.github/workflows/fork-reviews.yml` has Claude and Codex review the pull request, through

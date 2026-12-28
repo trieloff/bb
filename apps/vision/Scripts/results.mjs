@@ -78,7 +78,10 @@ export function restOf(
   const skip =
     only.length === 0
       ? [...others, ...done]
-      : done.filter((end) => left.some((test) => isWithin(end, test)));
+      : [
+          ...others,
+          ...done.filter((end) => left.some((test) => isWithin(end, test))),
+        ];
   return { only: left, skip };
 }
 
