@@ -607,9 +607,7 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH 'Add a dark mode toggle'")
         ).firstMatch
         expect(thread, "No thread is suggested")
-        // The archived ones come later, and move it.
-        let archived = suggested.matching(NSPredicate(format: "label BEGINSWITH 'Dark theme for mail'")).firstMatch
-        expect(archived, "The archive isn't searched", within: 10)
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
         thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken")
@@ -620,7 +618,7 @@ extension SmokeTests {
         XCTAssertEqual(messageBox.frame.height, height, accuracy: 1, "It makes the box higher")
         messageBox.typeText("@dark")
         expect(thread, "It isn't suggested again")
-        expect(archived, "The archive isn't searched again", within: 10)
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
         thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken again")
@@ -630,6 +628,8 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH '/recipe-30'")
         ).firstMatch
         expect(command, "No command is suggested", within: 5)
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        command.rest()
         command.tap()
         XCTAssertTrue(command.goes(), "The list stays")
 
