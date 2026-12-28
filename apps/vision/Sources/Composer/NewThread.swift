@@ -343,6 +343,8 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
         } label: {
             label
         }
+        // Without it, it isn't a button to those who listen on Apple Vision Pro.
+        .accessibilityLabel("All projects")
     }
 
     private func item(_ project: ThreadStart.Project) -> some View {
