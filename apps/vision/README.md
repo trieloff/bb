@@ -141,9 +141,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   Words in it can be selected. Pictures in the message box, beside the thread, on
   decision cards and in surfaces open the same way. One whose file is gone is left out.
 - **Link cards**: with the Unfurl plugin, all pages a message leads to are cards
-  below it. One that names no picture shows how it looks: the device opens it out of
-  sight, without cookies. A pull request's card says how it stands, and Merge and
-  Close ask the thread's agent for it once you confirm.
+  below it. A post on X reads like one, with its name, words and photo; the device
+  takes the photo from the page X has for showing posts elsewhere. Something on
+  GitHub says what it is and how it stands, and shows the lines or the comment that's
+  meant. A page that names no picture shows how it looks: the device opens it out of
+  sight, without cookies, and leaves the picture out if there's only a login or a
+  question about cookies to see. Merge and Close on a pull request's card ask the
+  thread's agent for it once you confirm.
 - **Messages nobody typed**: what another thread, an automation or a pull request
   you snoozed for wrote into a thread is a card that says who it's from, and leads
   there. Several that came one after the other are a strip, each in front of the
@@ -809,9 +813,17 @@ moves when something arrives.
 
 `LinkPreviews.swift` asks the Unfurl plugin, and keeps what it says for as long as
 the app runs. Its settings come along with a thread's first messages, so the cards
-have their place from the beginning. `PageCamera.swift` takes the pictures of pages
-that name none, one after the other. It leaves out private addresses, and those that
-look as if they were only good once.
+have their place from the beginning. Some of it is only true for a while, so a card
+that comes into view later asks again. `LinkFacts.swift` has what the plugin knows of
+GitHub and X, and `LinkFaces.swift` how that looks. An older plugin tells none of it,
+and its cards are those of any page.
+
+`PageCamera.swift` takes the pictures of pages that name none, one after the other. It
+leaves out private addresses, those that look as if they were only good once, and
+sites the plugin knows better. `pagelook.js` tells it whether a page has settled and
+is worth showing. The plugin only knows that a post on X has a photo. So the camera
+opens X's embed of it, without cookies and asking not to be tracked, and cuts out what
+`postlook.js` finds: the photo and the picture of who wrote it.
 
 bb's timeline doesn't say when a script or a plugin sent a message in the person's
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:

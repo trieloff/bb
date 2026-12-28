@@ -34,7 +34,7 @@ actor CodeReader {
         }
     }
 
-    private func runs(ofLines lines: [String], _ name: String) -> [[CodeRun]] {
+    func runs(ofEach lines: [String], _ name: String) -> [[CodeRun]] {
         Self.split(runs(of: lines.joined(separator: "\n"), name), at: lines.map(\.utf16.count))
     }
 
@@ -44,7 +44,7 @@ actor CodeReader {
         var found: [CodeLine.ID: [CodeRun]] = [:]
         for kind in [CodeLine.Kind.removed, .added] where kind == .added || lines.contains(where: { $0.kind == kind }) {
             let side = lines.filter { $0.kind == .plain || $0.kind == kind }
-            for (line, runs) in zip(side, runs(ofLines: side.map(\.text), name)) { found[line.id] = runs }
+            for (line, runs) in zip(side, runs(ofEach: side.map(\.text), name)) { found[line.id] = runs }
         }
         return found
     }
