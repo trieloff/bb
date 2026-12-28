@@ -279,7 +279,9 @@ final class ThreadBoard {
             Task { await water.read() }
             Task { await projectPictures.readAll() }
             Task { await topics.read() }
-            Task { await words.read() }
+            #if targetEnvironment(macCatalyst)
+                Task { await words.read() }
+            #endif
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

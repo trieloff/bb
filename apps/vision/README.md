@@ -762,9 +762,10 @@ the talk goes on whatever the app shows.
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
 - The Mac corrects a word without asking the text view first. So `WordKeeper.swift` puts a
-  known word back right after; elsewhere it refuses the correction. The words are those of
-  several threads (`ThreadWords.swift`), which bb-decisions with `listWords` finds once an
-  hour. A spelling picked from the menu stays. The message box has this, also for a new thread.
+  known word back right after. The words are those of several threads (`ThreadWords.swift`),
+  which bb-decisions with `listWords` finds once an hour. A spelling picked from the menu
+  stays. The message box has this, also for a new thread. An iPhone does ask, but a tap on a
+  word above its keyboard looks the same as a correction, so it isn't refused there.
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
   servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
   (`AppCommands.swift`).

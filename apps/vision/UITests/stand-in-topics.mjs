@@ -67,7 +67,6 @@ export const topicAnswers = {
     topics: topics.slice(0, limit),
     foundAt: Date.now(),
   }),
-  listWords: () => ({ words: ["kite", "cmake"], foundAt: Date.now() }),
   suggestSearch({ query = "", limit = 6 }) {
     const letters = query.trim().toLowerCase();
     if (!letters) return { suggestions: [] };
