@@ -18,7 +18,7 @@ struct SkyColours: Equatable, Sendable {
     var letter: Shade { shade((0.936, 0.026), (0.262, 0.042), glass: glass(0.55, 0.08, 0.36)) }
     /// Words in the thread's colour.
     var ink: Shade { shade((0.43, 0.085), (0.83, 0.075)) }
-    /// The hills, from the furthest to the closest, and what's behind them.
+    /// Three depths of it, from light to dark, and what a thread has until its texture is drawn.
     var hills: [Shade] {
         [
             shade((0.74, 0.085), (0.50, 0.075)), shade((0.64, 0.095), (0.41, 0.07)),
@@ -149,6 +149,25 @@ enum Oklab {
             -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
             -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s,
         ]
+    }
+
+    /// The same in sRGB, from 0 to 255. What a screen can't show is as strong as it can be.
+    static func screen(_ lightness: Double, _ chroma: Double, _ hue: Double) -> SIMD3<Float> {
+        func isShown(_ parts: [Double]) -> Bool { parts.allSatisfy { (-0.0005...1.0005).contains($0) } }
+        var parts = linear(lightness, chroma, hue)
+        if !isShown(parts) {
+            var (low, high) = (0.0, chroma)
+            for _ in 0..<18 {
+                let middle = (low + high) / 2
+                if isShown(linear(lightness, middle, hue)) { low = middle } else { high = middle }
+            }
+            parts = linear(lightness, low, hue)
+        }
+        let shown = parts.map { part -> Float in
+            let part = min(1, max(0, part))
+            return Float(255 * (part <= 0.0031308 ? 12.92 * part : 1.055 * pow(part, 1 / 2.4) - 0.055))
+        }
+        return SIMD3(shown[0], shown[1], shown[2])
     }
 
     /// The hue of a colour in sRGB, from 0 to 359.

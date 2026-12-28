@@ -11,6 +11,7 @@ struct ThreadHeader: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.floatingRoom) private var floatingRoom
+    @Environment(\.colorSchemeContrast) private var contrast
     let shell: WebShell
     let thread: ThreadReference
     /// What the band behind it has.
@@ -32,6 +33,7 @@ struct ThreadHeader: View {
     private var board: ThreadBoard { model.board }
     private var cover: Cover { opened ?? board.covers.covers[thread.threadID] ?? held }
     private var colours: SkyColours { SkyColours(hue: held.hue) }
+    private var texture: Texture { Texture(threadID: thread.threadID) }
     /// Beside each other, as on a phone on its side.
     private var isWide: Bool { verticalSizeClass == .compact }
     /// What the sidebars keep free, where it hangs between them.
@@ -156,7 +158,7 @@ struct ThreadHeader: View {
     private func pictures(width: Double, height: Double) -> some View {
         ZStack(alignment: .topLeading) {
             if cover.pictures.isEmpty {
-                Hills(turns: cover.turns, colours: colours)
+                Hill(texture: texture, turns: cover.turns, colours: colours)
             } else {
                 HeaderTiles(
                     pictures: cover.pictures, colours: colours,
@@ -165,21 +167,43 @@ struct ThreadHeader: View {
                     chooseAsCover(picture)
                 }
                 if SkyBand.strip == 0 {
-                    // For the clock and the bar over them.
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black.opacity(0.58), location: 0.1),
-                            .init(color: .black.opacity(0.2), location: 0.65),
-                            .init(color: .clear, location: 1),
-                        ], startPoint: .top, endPoint: .bottom
-                    )
-                    .frame(height: insets.top + 20)
+                    upperEdge(width: width, height: height)
+                }
+                if !isWide, let texture = texture.shown(contrast), texture != .ribs {
+                    Textured(
+                        texture: texture, place: .foot, colours: colours,
+                        size: CGSize(width: width, height: TextureArt.footHeight)
+                    ) {
+                    }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
                     .allowsHitTesting(false)
                 }
             }
         }
         .frame(width: width, height: height)
         .clipped()
+    }
+
+    /// For the clock and the bar over the pictures.
+    private func upperEdge(width: Double, height: Double) -> some View {
+        let size = CGSize(width: width, height: min(height, insets.top + SkyBand.below))
+        let frames = Tiles.frames(cover.pictures.count, in: CGSize(width: width, height: height))
+        let tiles = zip(cover.pictures, frames).filter { $1.minY < size.height }
+            .map { SkyArt.Tile(hash: $0.hash, frame: $1) }
+        return Textured(texture: texture, place: .top, colours: colours, size: size, tiles: tiles) {
+            LinearGradient(
+                stops: [
+                    .init(color: .black.opacity(0.58), location: 0.1),
+                    .init(color: .black.opacity(0.2), location: 0.65),
+                    .init(color: .clear, location: 1),
+                ], startPoint: .top, endPoint: .bottom)
+        }
+        .overlay(alignment: .bottom) {
+            if texture.shown(contrast) == .ribs {
+                Rectangle().fill(.white.opacity(0.35)).frame(height: 0.75)
+            }
+        }
+        .allowsHitTesting(false)
     }
 
     /// All of them, to look at one after the other.

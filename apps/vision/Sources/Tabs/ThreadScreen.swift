@@ -31,7 +31,7 @@ struct ThreadScreen: View {
             }
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
-        .background { ThreadGround() }
+        .background { ThreadGround(threadID: cover?.threadId) }
         .task(id: shell.coversBar) {
             if shell.coversBar { try? await Task.sleep(for: .seconds(0.6)) }
             if !Task.isCancelled { isBelowPage = shell.coversBar }

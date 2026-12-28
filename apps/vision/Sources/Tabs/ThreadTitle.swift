@@ -45,11 +45,17 @@ struct ThreadTitle: View {
         .accessibilityIdentifier("thread-title")
     }
 
+    /// Softer than the name, but legible on whatever is behind the bar: what the system has
+    /// for that is too faint on glass over a picture.
     private struct Below: ViewModifier {
+        @Environment(\.colorScheme) private var scheme
+
         func body(content: Content) -> some View {
-            content.font(.caption).foregroundStyle(.secondary)
+            content.font(.caption).foregroundStyle(.foreground.opacity(ThreadTitle.softness(in: scheme)))
         }
     }
+
+    static func softness(in scheme: ColorScheme) -> Double { scheme == .dark ? 0.88 : 0.75 }
 
     private var project: String? { model.board.thread(thread.threadID)?.projectName }
 }

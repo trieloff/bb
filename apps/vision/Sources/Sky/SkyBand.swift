@@ -1,11 +1,12 @@
 import SwiftUI
 
-/// What lies behind the bar over a thread: its picture, or its hills. What scrolls goes
-/// away under it.
+/// What lies behind the bar over a thread: its picture, or its hill, in its texture. What
+/// scrolls goes away under it.
 struct SkyBand: View {
     @Environment(AppModel.self) private var model
     let cover: Cover
     let colours: SkyColours
+    let texture: Texture
     /// How much of the window's top the bars take.
     let top: Double
     let width: Double
@@ -14,9 +15,6 @@ struct SkyBand: View {
     var isWorking = false
     /// What's free of sidebars, where the water goes.
     var sides = 0.0
-    @State private var drawn: Drawn?
-
-    private struct Drawn { let hash: String, size: CGSize, image: UIImage }
 
     /// The band ends a little below the bar.
     static let below = 4.0
@@ -51,7 +49,9 @@ struct SkyBand: View {
         art
             .frame(width: size.width, height: size.height)
             .clipped()
-            .overlay(alignment: .bottom) { Rectangle().fill(Shade.hairline).frame(height: 0.5) }
+            .overlay(alignment: .bottom) {
+                if hasEdge { Rectangle().fill(Shade.hairline).frame(height: 0.5) }
+            }
             .background(alignment: .bottom) {
                 LinearGradient(
                     colors: [mist, mist.opacity(0)], startPoint: .top, endPoint: .bottom
@@ -119,46 +119,58 @@ struct SkyBand: View {
     }
 
     @Environment(\.self) private var environment
-    @Environment(\.displayScale) private var scale
+    @Environment(\.colorSchemeContrast) private var contrast
 
-    private var mist: Color { colours.tint.resolve(in: environment) }
+    /// Grain has no edge: it crumbles into what's below.
+    private var hasEdge: Bool { texture.shown(contrast) != .grain }
+    private var mist: Color { (hasEdge ? colours.tint : colours.glow).resolve(in: environment) }
 
     @ViewBuilder
     private var art: some View {
+        let bar = Self.bar(edge)
+        let place = water == nil ? TextureArt.Place.band(bar: bar) : .sky(bar: bar)
         if let hash = cover.pictures.first?.hash {
-            let image = image(hash)
-            ZStack {
+            Textured(
+                texture: texture, place: place, colours: colours, size: size,
+                tiles: [.band(hash, size)]
+            ) {
                 // As dark as a picture is there, so that the bar looks the same on it.
-                Rectangle().fill(colours.hills[2].dark)
-                if let image { Image(uiImage: image).resizable().scaledToFill().transition(.opacity) }
-            }
-            .animation(.easeOut(duration: 0.15), value: image == nil)
-            .task(id: Need(hash: hash, size: size)) {
-                // Before the window is laid out it's not known how much the bars take.
-                guard top > 0, width > 0,
-                    let image = await model.board.covers.band(
-                        hash, size: size, scale: scale, isBare: Self.strip > 0),
-                    !Task.isCancelled
-                else { return }
-                drawn = Drawn(hash: hash, size: size, image: image)
+                Rectangle().fill(isPrinted ? colours.skyBelow.resolve(in: environment) : colours.hills[2].dark)
             }
         } else {
-            // The water has hills of its own.
-            Hills(turns: cover.turns, colours: colours, hasRidges: water == nil)
+            Textured(texture: texture, place: place, colours: colours, size: size, turns: cover.turns) {
+                PlainSky(colours: colours)
+            }
         }
     }
 
-    private struct Need: Equatable { let hash: String, size: CGSize }
+    private var isPrinted: Bool { texture.shown(contrast) == .print }
 
-    /// While the window is turned, the one from before will do.
-    private func image(_ hash: String) -> UIImage? {
-        if let drawn, drawn.hash == hash { return drawn.image }
-        return model.board.covers.knownBand(hash, size: size)
+    /// How far down a picture is darker, for what lies on it.
+    private static func bar(_ edge: Double) -> Double {
+        #if targetEnvironment(macCatalyst)
+            0
+        #elseif os(visionOS)
+            // There the title is close to the edge.
+            edge + 22
+        #else
+            edge - 6
+        #endif
+    }
+
+    /// Where the messages' ground begins.
+    static func end(under bars: Double, hasWater: Bool) -> Double {
+        (strip > 0 ? bars + strip : bars + below) + (hasWater ? rise - overlap : 0)
     }
 }
 
-/// What a thread stands on: its colour, as if the band shone on it.
+/// What a thread stands on: its colour, as if the band shone on it, and a bit of the band's
+/// texture. It stays where it is while the messages go over it.
 struct ThreadGround: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
+    /// Nil where there's no band.
+    var threadID: String?
     @Environment(\.sky) private var sky
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.colorScheme) private var colorScheme
@@ -169,6 +181,7 @@ struct ThreadGround: View {
         if let sky, contrast != .increased {
             // In the closure it would stay as it is when light and dark change.
             let bubble = sky.bubble.color(in: colorScheme)
+            let hasWater = threadID.flatMap { model.board.water(of: [$0]) } != nil
             GeometryReader { proxy in
                 ZStack(alignment: .top) {
                     #if os(visionOS)
@@ -176,18 +189,46 @@ struct ThreadGround: View {
                     #else
                         Rectangle().fill(sky.ground)
                     #endif
-                    LinearGradient(
+                    let glow = LinearGradient(
                         colors: [bubble.opacity(0.75), bubble.opacity(0)], startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(height: Self.glow)
-                    .padding(.top, proxy.safeAreaInsets.top + SkyBand.strip + SkyBand.below)
+                        endPoint: .bottom)
+                    let top = SkyBand.end(under: proxy.safeAreaInsets.top, hasWater: hasWater)
+                    #if !os(visionOS)
+                        glow.frame(height: Self.glow).padding(.top, top)
+                    #endif
+                    if let threadID, !reducesTransparency {
+                        let sides = Self.sides(proxy.safeAreaInsets)
+                        // As wide as the band, whose ribs go on in it.
+                        Textured(
+                            texture: Texture(threadID: threadID), place: .ground, colours: sky,
+                            size: CGSize(
+                                width: proxy.size.width + sides.leading + sides.trailing,
+                                height: TextureArt.groundHeight)
+                        ) {
+                        }
+                        .padding(.top, top)
+                        .padding(.leading, proxy.safeAreaInsets.leading - sides.leading)
+                        .padding(.trailing, proxy.safeAreaInsets.trailing - sides.trailing)
+                    } else {
+                        #if os(visionOS)
+                            glow.frame(height: Self.glow).padding(.top, top)
+                        #endif
+                    }
                 }
                 .ignoresSafeArea()
             }
         } else {
             Ground()
         }
+    }
+
+    /// What `ThreadSky` takes of them.
+    private static func sides(_ insets: EdgeInsets) -> (leading: Double, trailing: Double) {
+        #if os(visionOS) || targetEnvironment(macCatalyst)
+            (0, 0)
+        #else
+            (insets.leading, insets.trailing)
+        #endif
     }
 }
 
@@ -291,7 +332,8 @@ struct ThreadSky: View {
 
     private func skyBand(_ colours: SkyColours, top: Double, width: Double) -> SkyBand {
         SkyBand(
-            cover: cover, colours: colours, top: top, width: width,
+            cover: cover, colours: colours, texture: Texture(threadID: thread.threadID), top: top,
+            width: width,
             water: model.board.water(of: [thread.threadID]),
             isWorking: model.board.pace(of: thread.threadID)?.state == .working,
             sides: floatingRoom?.side ?? 0)

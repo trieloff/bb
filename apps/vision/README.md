@@ -218,7 +218,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   background jobs, sub-agents, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
 - **The title** says which thread this one belongs to, or else its project. Behind it
-  is the thread's picture, or without one, hills that are high where it worked much.
+  is the thread's picture, or without one, a hill that is high where it worked much.
   The thread has its colour from there. Touch the title or pull it down for the rest:
   all its pictures, how it stands, the thread it belongs to, a button for what's next,
   such as Merge or its changes, one that settles it, and its menu. The text below
@@ -915,8 +915,17 @@ for it with the page's box.
   in the box. Signs keep their colours on it.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
+- A thread has one of three textures by its ID, whatever its pictures are: grain, print or
+  ribbed glass (`Texture`). It's in the band, the open header and, ever weaker, in the first
+  150 points behind the messages (`ThreadGround`). `TextureArt` draws each once at whole
+  pixels, off the main thread, and `Textured` shows it; until then there's the plain colour.
+  Nothing is drawn again while one scrolls. The hill in it is high where the thread was
+  asked much.
+- A picture is darker behind the bar only where it's light, so that white is legible on it
+  (`TextureArt.most`). Print has it in the thread's colour, light in the light, so the signs
+  on it are dark there. With Increase Contrast there's no texture, with Reduce Transparency
+  none behind the messages.
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
-  `SkyArt` draws the band's picture once, off the main thread.
 - The bar's signs are white over a picture and as dark or light as words elsewhere. Whoever
   puts one there gives it `Color.signs`: left to itself, the system keeps some of them white
   once the picture is gone or the device turns light.
