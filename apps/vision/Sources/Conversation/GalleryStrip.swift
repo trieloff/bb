@@ -6,18 +6,32 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     @Environment(\.threadColumn) private var column
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let items: [Item]
-    var alignment = HorizontalAlignment.leading
+    let alignment: HorizontalAlignment
     /// Whether to begin at the end, and go along with what's added there.
-    var isLive = false
+    let isLive: Bool
     let width: (Item) -> Double
     @ViewBuilder let card: (Item) -> Card
     /// Whether the person left it at its end.
     @State private var isAtEnd = true
     @State private var phase = ScrollPhase.idle
+    /// When it, or what's in it, last took another size.
+    @State private var sized = ContinuousClock.now
     /// The cards that showed, or nearly.
     @State private var made: Set<Item.ID> = []
 
-    private var staysAtEnd: Bool { isLive || alignment == .trailing }
+    /// As it was when the strip came; what it's about may change while it's in view.
+    @State private var beganAtEnd: Bool
+
+    init(
+        items: [Item], alignment: HorizontalAlignment = .leading, isLive: Bool = false, beginsAtEnd: Bool = false,
+        width: @escaping (Item) -> Double, @ViewBuilder card: @escaping (Item) -> Card
+    ) {
+        (self.items, self.alignment, self.isLive) = (items, alignment, isLive)
+        (self.width, self.card) = (width, card)
+        _beganAtEnd = State(initialValue: isLive || beginsAtEnd)
+    }
+
+    private var staysAtEnd: Bool { isLive || beganAtEnd || alignment == .trailing }
 
     var body: some View {
         if items.count == 1, let item = items.first {
@@ -63,6 +77,10 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             let end = max(content + margins.trailing, room - margins.leading)
             isAtEnd = abs(geometry.visibleRect.maxX - end) <= 1
         }
+
+        func isSized(as other: Extent) -> Bool {
+            content == other.content && room == other.room && margins == other.margins && count == other.count
+        }
     }
 
     /// Every card has its place from the start. A `LazyHStack` guesses at the widths of
@@ -101,7 +119,12 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .onScrollGeometryChange(for: Extent.self) {
                 Extent($0, count: items.count)
             } action: { old, new in
-                guard staysAtEnd, isAtEnd, !new.isAtEnd, phase == .idle || phase == .animating else { return }
+                if !new.isSized(as: old) { sized = .now }
+                // With another size it may take its place some steps later. At any other time
+                // it's someone who pulls at it, which moves it before its phase says so.
+                guard staysAtEnd, isAtEnd, !new.isAtEnd, phase == .idle || phase == .animating,
+                    sized.duration(to: .now) < .milliseconds(500)
+                else { return }
                 let isNew = new.count > old.count
                 withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) {
                     if let last = items.last { reader.scrollTo(last.id, anchor: .trailing) }

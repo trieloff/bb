@@ -1,0 +1,240 @@
+import SwiftUI
+
+/// The pull requests or issues a call opened, merged or did something else with, as they
+/// stand by now.
+struct GitHubLook: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Conversation.self) private var conversation
+    @Environment(\.openURL) private var openURL
+    @Environment(\.displayScale) private var displayScale
+    let call: AgentCall
+    let look: CallLook.GitHub
+    let scale: Double
+    let open: () -> Void
+    /// The author of the only one.
+    @State private var face: UIImage?
+
+    /// As many as there's room for.
+    private static let most = 3
+
+    private var previews: LinkPreviews { conversation.session.links }
+
+    private struct Subject {
+        let item: CallLook.GitHub.Item
+        let url: URL?
+        let title: String?
+        let state: PullRequest.State?
+
+        var name: String {
+            let repo = url.map { $0.pathComponents[2] } ?? ""
+            return "\(repo)#\(item.number)"
+        }
+        var symbol: String {
+            item.sort == .issue ? "smallcircle.filled.circle" : state?.symbol ?? "arrow.triangle.pull"
+        }
+        var shade: Shade { state?.shade ?? .pullDraft }
+    }
+
+    var body: some View {
+        let subjects = look.items.map(subject)
+        let isOne = subjects.count == 1
+        LookFrame(
+            call: call, symbol: look.did.symbol, title: title, spoken: spoken(subjects),
+            lead: isOne ? subjects.first?.url.map { url in { openURL(url) } } : nil,
+            others: isOne ? [] : subjects.compactMap { subject in
+                subject.url.map { url in ("Open \(subject.name)", { openURL(url) }) }
+            },
+            open: open
+        ) {
+            if isOne, let subject = subjects.first {
+                if let (preview, github) = facts(of: subject) {
+                    GitHubFace(preview: preview, github: github, hasActions: false, face: face)
+                } else {
+                    one(subject)
+                }
+            } else {
+                several(subjects)
+            }
+        }
+        .task {
+            for url in subjects.prefix(Self.most).compactMap(\.url) {
+                if let pull = PullRequestLink(url) { await previews.loadState(of: pull, conversation.session) }
+                await previews.load(url, conversation.session)
+            }
+        }
+        .task(id: avatar) {
+            guard let avatar else { return }
+            face = await previews.image(avatar, fitting: 34 * displayScale, conversation.session)
+        }
+    }
+
+    // MARK: - What's known of them
+
+    private func subject(_ item: CallLook.GitHub.Item) -> Subject {
+        let url = address(of: item)
+        let known = url.flatMap { url in model.board.pullRequests.values.first { $0.url == url } }
+        var title = known?.title ?? item.title
+        if title == nil, let url, case .preview(let preview) = previews.answers[url] {
+            title = Self.withoutPlace(preview.title)
+        }
+        // What the board says may be from before the call.
+        let state = look.did == .merged ? .merged : url.flatMap { previews.states[$0] } ?? known?.state
+        return Subject(item: item, url: url, title: title, state: state)
+    }
+
+    /// All a link's card has to say of it, unless that's from before the call.
+    private func facts(of subject: Subject) -> (LinkPreviews.Preview, LinkPreviews.GitHub)? {
+        guard let url = subject.url, case .preview(let preview) = previews.answers[url], let github = preview.github,
+            look.did != .merged || github.pull == .merged
+        else { return nil }
+        return (preview, github)
+    }
+
+    private var avatar: String? {
+        guard look.items.count == 1, let item = look.items.first else { return nil }
+        return facts(of: subject(item))?.0.avatar
+    }
+
+    /// GitHub's pages have who wrote it, its number and the repository in their titles, too.
+    nonisolated static func withoutPlace(_ title: String) -> String {
+        title.replacing(/(?: by \S+)? · (?:Pull Request|Issue) #\d+.*$/, with: "")
+    }
+
+    /// A command in the repository's folder leaves out its name.
+    private func address(of item: CallLook.GitHub.Item) -> URL? {
+        guard let repo = item.repo ?? model.board.repository(of: item.number, in: conversation.projectID, look.folder)
+        else { return nil }
+        return URL(string: "https://github.com/\(repo)/\(item.sort == .pull ? "pull" : "issues")/\(item.number)")
+    }
+
+    private var title: String {
+        let sort = look.items.first?.sort ?? .pull
+        let isAll = look.items.allSatisfy { $0.sort == sort }
+        let what =
+            look.items.count == 1
+            ? (sort == .issue ? "an issue" : "a pull request")
+            : "\(look.items.count) \(isAll ? (sort == .issue ? "issues" : "pull requests") : "on GitHub")"
+        return switch look.did {
+        case .opened: "Opened \(what)"
+        case .merged: "Merged \(what)"
+        case .queued: "Queued \(what)"
+        case .sent: "Sent off \(what)"
+        case .ready: "Readied \(what)"
+        case .closed: "Closed \(what)"
+        case .commented: "Wrote on \(what)"
+        case .seen: "Looked at \(what)"
+        }
+    }
+
+    private func spoken(_ subjects: [Subject]) -> String {
+        if subjects.count == 1, let subject = subjects.first, let (preview, github) = facts(of: subject) {
+            return github.sentence(preview.title, by: preview.author)
+        }
+        return subjects.map { subject in
+            [subject.title, subject.name, subject.state?.rawValue].compactMap(\.self).joined(separator: ", ")
+        }.joined(separator: "; ")
+    }
+
+    // MARK: - Drawing
+
+    private func one(_ subject: Subject) -> some View {
+        LookColumns(scale: scale) {
+            LookSign(symbol: subject.symbol, shade: subject.shade)
+        } words: {
+            Text(subject.title ?? subject.name).font(.subheadline.bold()).lineLimit(4)
+            Text(subject.title == nil ? " " : subject.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            if let state = subject.state {
+                Text(state.rawValue.capitalized).font(.footnote).foregroundStyle(state.shade)
+            }
+        }
+    }
+
+    private func several(_ subjects: [Subject]) -> some View {
+        let shown = subjects.prefix(subjects.count > Self.most ? Self.most - 1 : Self.most)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(shown.indices, id: \.self) { index in
+                let subject = shown[index]
+                Button { subject.url.map { openURL($0) } ?? open() } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: subject.symbol).foregroundStyle(subject.shade).frame(width: 22)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(subject.title ?? subject.name).font(.footnote.bold())
+                            Text(subject.title == nil ? " " : subject.name).font(.caption).foregroundStyle(.secondary)
+                        }
+                        .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, GalleryCard.margin)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(.rect)
+                }
+            }
+            if shown.count < subjects.count {
+                Button(action: open) {
+                    Text("and \(subjects.count - shown.count) more")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .padding(.horizontal, GalleryCard.margin)
+                        .contentShape(.rect)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+extension CallLook.GitHub.Did {
+    fileprivate var symbol: String {
+        switch self {
+        case .opened: "plus.circle"
+        case .merged: "arrow.triangle.merge"
+        case .queued: "clock"
+        case .sent: "paperplane"
+        case .ready: "checkmark.circle"
+        case .closed: "xmark.circle"
+        case .commented: "text.bubble"
+        case .seen: "eye"
+        }
+    }
+}
+
+extension ThreadBoard {
+    /// Whose pull request or issue a bare number is. The folder it was called in may be
+    /// named after the repository, or be a copy for one thread with a name of its own.
+    func repository(of number: Int, in projectID: String?, _ folder: String?) -> String? {
+        let known = Set(
+            pullRequests.values.filter { $0.number == number }.compactMap { PullRequestLink($0.url)?.repository })
+        let project = projects.first { $0.id == projectID }
+        let own = project?.page?.host() == "github.com" ? project?.repository : nil
+        return Self.repository(among: known, own: own, ownFolder: project?.folder, folder: folder)
+    }
+
+    /// - Parameters:
+    ///   - known: those that have one with that number, as far as the board knows.
+    ///   - own: that of the thread's project.
+    nonisolated static func repository(
+        among known: Set<String>, own: String?, ownFolder: String?, folder: String?
+    ) -> String? {
+        let name = { (path: String) in path.split(separator: "/").last.map(String.init) }
+        if let folder {
+            let named = known.filter { name($0) == folder }
+            if named.count == 1 { return named.first }
+        }
+        guard let own else { return folder == nil && known.count == 1 ? known.first : nil }
+        let isOwn = folder == nil || folder == name(own) || folder == ownFolder.flatMap(name)
+        return isOwn || known.contains(own) ? own : nil
+    }
+
+    /// Whether there's more to say of them than their numbers.
+    func knows(_ look: CallLook.GitHub, in projectID: String?) -> Bool {
+        look.items.contains {
+            $0.title != nil || $0.repo != nil || repository(of: $0.number, in: projectID, look.folder) != nil
+        }
+    }
+}
+
+extension PullRequestLink {
+    /// "owner/name".
+    var repository: String { url.pathComponents.dropFirst().prefix(2).joined(separator: "/") }
+}

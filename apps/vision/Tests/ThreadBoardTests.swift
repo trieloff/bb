@@ -52,6 +52,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
                 #"{"result":{"snoozedUntil":2000,"rows":[{"threadId":"t","snoozedUntil":2000,"snoozedAt":1}]}}"#
             case "archive-all": #"{"ok":true,"archivedThreadIds":["t"]}"#
             case "unarchive": "{}"
+            case "elsewhere": Self.thread + "}"
             default: nil
             }
         switch method {
@@ -123,6 +124,17 @@ struct ThreadBoardTests {
         #expect(board.decisions?.coordinators["t"] != nil)
         await read.value
         #expect(board.decisions?.coordinators["t"] != nil)
+    }
+
+    /// A card that goes while it asks took the answer from all others that wanted it.
+    @Test func readsAThreadForThoseWhoStay() async throws {
+        BoardStub.delay = 0.3
+        let first = Task { board.readThreads(["elsewhere"]) }
+        try await Task.sleep(for: .seconds(0.1))
+        first.cancel()
+        board.readThreads(["elsewhere"])
+        for _ in 0..<50 where board.anyThread("elsewhere") == nil { try await Task.sleep(for: .seconds(0.1)) }
+        #expect(board.anyThread("elsewhere")?.title == "T")
     }
 
     @Test func settlesAThreadAndTakesItBack() async throws {

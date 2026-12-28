@@ -227,6 +227,7 @@ export function displayMessage(
       messageSeq,
       seqEnd: row.sourceSeqEnd,
       text: row.text,
+      threads: [],
       attachments,
       isLive: options.isLive,
     };

@@ -88,7 +88,85 @@ export type DisplayCallBody =
   | DisplayTool
   | DisplaySteps;
 
+export interface DisplayCardItem {
+  kind: "question" | "next" | "loose";
+  text: string;
+  options: string[];
+  recommended: string | null;
+  images: string[];
+  state: "open" | "answered" | "sent" | "handedBack";
+  answer: string | null;
+}
+
+export interface DisplayGitHubItem {
+  sort: "pull" | "issue";
+  number: number;
+  repo: string | null;
+  title: string | null;
+}
+
+export type DisplayLook =
+  | {
+      kind: "threads";
+      did: "started" | "told" | "archived" | "stopped" | "waited" | "read";
+      threads: { id: string; title: string | null }[];
+      text: string | null;
+    }
+  | {
+      kind: "decision";
+      summary: string;
+      items: DisplayCardItem[];
+      isReplaced: boolean;
+    }
+  | { kind: "snooze"; until: number; pull: string | null }
+  | {
+      kind: "github";
+      did:
+        | "opened"
+        | "merged"
+        | "queued"
+        | "sent"
+        | "ready"
+        | "closed"
+        | "commented"
+        | "seen";
+      items: DisplayGitHubItem[];
+      folder: string | null;
+    }
+  | {
+      kind: "results";
+      of: "tests" | "checks";
+      passed: number;
+      failed: number;
+      running: number;
+      skipped: number;
+      failures: string[];
+    }
+  | {
+      kind: "commit";
+      subject: string;
+      files: number | null;
+      added: number;
+      removed: number;
+      branch: string | null;
+    }
+  | {
+      kind: "automation";
+      did: "created" | "changed";
+      id: string | null;
+      name: string | null;
+      schedule: string | null;
+      next: number | null;
+    }
+  | { kind: "status"; headline: string }
+  | {
+      kind: "search";
+      query: string;
+      pages: { title: string; url: string }[];
+    };
+
 export interface DisplayCallContent {
+  look: DisplayLook | null;
   body: DisplayCallBody | null;
   thoughts: string[];
   requests: DisplayRequest[];
@@ -118,6 +196,7 @@ export interface DisplayAnswer extends DisplayBase {
   messageSeq: number;
   seqEnd: number;
   text: string;
+  threads: string[];
   attachments: DisplayAttachments;
   isLive: boolean;
 }
@@ -174,6 +253,8 @@ export interface DisplayCall {
   added: number;
   removed: number;
   hasContent: boolean;
+  hasLook: boolean;
+  threads: string[];
   version: string;
 }
 

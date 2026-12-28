@@ -11,6 +11,8 @@ struct MessageActions {
     var edit: ((UserMessage) -> Void)?
     /// Shows all that waits to be sent, from there in the window.
     var queue: ((CGRect) -> Void)?
+    /// Shows the card the thread has up for the person.
+    var card: (() -> Void)?
     /// The address of a message, by its number.
     var link: ((_ message: Int) -> URL?)?
 }

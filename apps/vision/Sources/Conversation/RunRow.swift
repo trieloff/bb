@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What an agent did between two things it said: its calls as little terminals, and
-/// the pictures it looked at.
+/// What an agent did between two things it said: its calls as little cards, and the
+/// pictures it looked at.
 struct RunRow: View {
     @ScaledMetric(relativeTo: .caption) private var scale = 1.0
     @Environment(\.threadColumn) private var column
@@ -16,7 +16,7 @@ struct RunRow: View {
         VStack(alignment: .leading, spacing: GalleryCard.gap) {
             if !run.calls.isEmpty {
                 NearGate(height: CallCard.height(scale), place: $place) {
-                    GalleryStrip(items: run.calls, isLive: run.isLive) { call in
+                    GalleryStrip(items: run.calls, isLive: run.isLive, beginsAtEnd: run.endsWithLook) { call in
                         CallCard.width(call, scale, in: column)
                     } card: { call in
                         CallCard(call: call, scale: scale) { opened = Opened(id: call.id) }
@@ -37,8 +37,10 @@ struct RunRow: View {
     }
 }
 
-/// A call as a small terminal, always of the same size.
+/// A call in small, always of the same size: as what it did if that's known, or else as
+/// a terminal.
 struct CallCard: View {
+    @Environment(AppModel.self) private var model
     @Environment(Conversation.self) private var conversation
     @Environment(\.threadColumn) private var column
     let call: AgentCall
@@ -49,16 +51,56 @@ struct CallCard: View {
 
     #if os(visionOS)
         private static let size = CGSize(width: 400, height: 220)
-        private static let bar = 44.0
+        static let bar = 44.0
     #else
         private static let size = CGSize(width: 312, height: 184)
-        private static let bar = 34.0
+        static let bar = 34.0
     #endif
 
     /// Along with the text in it, up to where there'd be nothing else to see.
     static func height(_ scale: Double) -> Double { size.height * min(max(scale, 0.9), 1.8) }
 
     var body: some View {
+        Group {
+            if look != nil || (content == nil && !isRead && call.hasLook == true && call.hasContent) {
+                LookCard(call: call, look: look, scale: scale, open: open)
+            } else {
+                terminal
+            }
+        }
+        .frame(width: Self.width(call, scale, in: column), height: Self.height(scale), alignment: .top)
+        .task(id: Need(version: call.version, card: cardOnShow)) {
+            guard call.hasContent else { return }
+            if let content = await conversation.content(of: call), !Task.isCancelled {
+                self.content = content
+            }
+            isRead = true
+        }
+        .accessibilityIdentifier("call")
+    }
+
+    /// To look at something of which only the number is known says less than the output.
+    private var look: CallLook? {
+        if case .github(let github) = content?.look, github.did == .seen,
+            !model.board.knows(github, in: conversation.projectID)
+        {
+            return nil
+        }
+        return content?.look
+    }
+
+    private struct Need: Equatable {
+        let version: String
+        let card: Date?
+    }
+
+    /// Once its card is gone, only the thread has what the person said to it.
+    private var cardOnShow: Date? {
+        guard case .decision = content?.look else { return nil }
+        return model.board.card(of: conversation.threadID)?.subject.date
+    }
+
+    private var terminal: some View {
         Button(action: open) {
             VStack(spacing: 0) {
                 CallTitle(call: call)
@@ -67,8 +109,7 @@ struct CallCard: View {
                     .background(TerminalText.Paper.bar)
                 screen
             }
-            .frame(
-                width: Self.width(call, scale, in: column), height: Self.height(scale), alignment: .top)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(TerminalText.Paper.color)
             .clipShape(GalleryCard.shape)
             .overlay { GalleryCard.shape.strokeBorder(TerminalText.Paper.edge, lineWidth: 0.5) }
@@ -77,18 +118,10 @@ struct CallCard: View {
         }
         .buttonStyle(.plain)
         .environment(\.colorScheme, .dark)
-        .task(id: call.version) {
-            guard call.hasContent else { return }
-            if let content = await conversation.content(of: call), !Task.isCancelled {
-                self.content = content
-            }
-            isRead = true
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(call.title)
         .accessibilityValue(call.spokenState)
-        .accessibilityIdentifier("call")
     }
 
     static func width(_ call: AgentCall, _ scale: Double, in column: ThreadColumn) -> Double {

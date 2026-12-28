@@ -30,27 +30,27 @@ extension SmokeTests {
 
     func testOpensWhatTheAgentDid() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["steps", "news"]))
-        let search = call("#333")
-        expect(search, "What the agent did isn't there")
-        reveal(search)
+        let failed = call("Tests")
+        expect(failed, "What the agent did isn't there")
+        reveal(failed)
         let run = conversation.descendants(matching: .any).matching(
             NSPredicate(format: "identifier == 'run' AND label == '6 steps'")
         ).firstMatch
         XCTAssertTrue(run.exists, "They aren't in one strip")
 
-        // The next ones are beside it.
-        let failed = call("pnpm test")
-        for _ in 0..<4 where !(failed.exists && failed.frame.maxX < app.frame.maxX) {
+        // It begins with what it came to, and the ones before are beside that.
+        for _ in 0..<4 where failed.frame.minX < app.frame.minX {
             // Its lower half may be under what waits in the thread.
-            run.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)).press(
+            run.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.1)).press(
                 forDuration: 0.05,
-                thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.1)),
+                thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.1)),
                 withVelocity: .slow, thenHoldForDuration: 0.1)
             run.rest()
         }
-        expect(failed, "They don't scroll", within: 5)
+        XCTAssertGreaterThanOrEqual(failed.frame.minX, app.frame.minX, "They don't scroll")
         failed.rest()
-        XCTAssertEqual(failed.value as? String, "Failed, Exit 1")
+        XCTAssertEqual(
+            failed.value as? String, "1 failed, 71 passed, src/header.test.ts > keeps the icon's contrast")
         failed.tap()
         XCTAssertTrue(until { output.contains("71 passed") }, "It doesn't open: \(output)")
         XCTAssertTrue(output.contains("$ cd /demo && pnpm test"), output)

@@ -186,6 +186,42 @@ function picture(seq: number, path: string): TimelineRow {
 }
 
 describe("what changed", () => {
+  it("leads to the threads an answer names, but not to those right above it", () => {
+    const timeline = createTimeline();
+    const [one, two] = ["thr_aaaaaaaaaa", "thr_bbbbbbbbbb"];
+    timeline.setThread(thread({ id: "thr_cccccccccc" }));
+    timeline.receive(
+      snapshot(4, [
+        question(1, "How is it going?"),
+        answer(
+          2,
+          `Ask @thread:${one} and @thread:${two}#msg=4, not @thread:thr_cccccccccc.\n\n\`\`\`\n@thread:thr_dddddddddd\n\`\`\``,
+        ),
+        report(3, "Done.", { senderThreadId: one }),
+        answer(4, `@thread:${one} is done, @thread:${two} isn't.`),
+      ]),
+    );
+    const { rows } = JSON.parse(timeline.render()) as DisplayUpdate;
+    expect(
+      rows.flatMap((row) => (row.kind === "answer" ? [row.threads] : [])),
+    ).toEqual([[one, two], [two]]);
+  });
+
+  it("doesn't lead to a thread the call right above started", () => {
+    const [started, named] = ["thr_aaaaaaaaaa", "thr_bbbbbbbbbb"];
+    const timeline = createTimeline();
+    timeline.receive(
+      snapshot(2, [
+        command(1, `bb thread spawn --prompt "As ${named} did"`, {
+          output: `Thread spawned: ${started}`,
+        }),
+        answer(2, `@thread:${started} goes on like @thread:${named}.`),
+      ]),
+    );
+    const { rows } = JSON.parse(timeline.render()) as DisplayUpdate;
+    expect(rows.at(-1)).toMatchObject({ threads: [named] });
+  });
+
   it("sends a row once, and again only after it changed", () => {
     const timeline = started([question(1, "Hello"), answer(2, "Hi")]);
     const first = render(timeline);
@@ -331,6 +367,7 @@ describe("what the agent did between two texts", () => {
     expect(pictures).toEqual([{ id: "row-5", path: "/demo/a.png" }]);
     expect(isLive).toBe(false);
     expect(call(timeline, "row-3", true)).toEqual({
+      look: null,
       body: {
         kind: "command",
         command: "cd /demo && ls -la",

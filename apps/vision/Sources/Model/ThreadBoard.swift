@@ -39,6 +39,8 @@ final class ThreadBoard {
     let covers = ThreadCovers()
     /// All that was open in the last week.
     let water = ThreadWater()
+    /// Those the list leaves out.
+    let others = OtherThreads()
     /// What they're about.
     let topics = ThreadTopics()
     let projectPictures = ProjectPictures()
@@ -120,6 +122,7 @@ final class ThreadBoard {
         news.attach(session)
         covers.attach(session)
         water.attach(session)
+        others.attach(session)
         projectPictures.attach(session)
         topics.attach(sending, of: session?.profile.id)
         deciding = [:]

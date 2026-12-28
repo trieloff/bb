@@ -227,7 +227,7 @@ private struct InlineText: View {
 
     private func name(of link: MessageLink) -> String? {
         switch link {
-        case .thread(let id, _): model.board.thread(id)?.title
+        case .thread(let id, _): model.board.anyThread(id)?.title
         case .project(let id): model.board.projects.first { $0.id == id }?.name
         }
     }

@@ -123,6 +123,8 @@ struct Answer: Decodable, Equatable, Sendable {
     /// Where in the thread it ends, for another one to start from there.
     let seqEnd: Int
     let text: MessageText
+    /// Those it names and nothing right above it shows.
+    var threads: [String]?
     let attachments: TimelineAttachments
     /// Whether the agent is still writing it.
     let isLive: Bool

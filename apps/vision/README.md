@@ -134,6 +134,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   made from what agents call most). One that runs shows its
   output and its time as it goes, one that failed its exit code. Touch one to read,
   select and copy all of it, with what the agent thought before.
+- **What came of it** shows instead of the output where the app can tell: the threads a
+  call started, told or put away, a decision with its options or pictures and what
+  you answered, a snooze and when it ends, pull requests and issues as they stand now,
+  tests and checks with the names of what failed, a commit, an automation, a
+  coordinator's status and what a web search found. Touch such a card to go to the
+  thread, the decision or the page. Its title line or a long press has the whole call.
+- **Threads an answer names** are small cards below it, with how they stand.
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of
   their own, in their own proportions. One opens as large as the window, and so does
   one that a message only links to. A swipe goes on to the next of the thread, two
@@ -740,7 +747,8 @@ The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
 what agents ask, queued messages and work under way (`stand-in-pending.mjs`), things
-to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), and a bb connect.
+to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), calls of each
+kind that has a look (`stand-in-looks.mjs`), and a bb connect.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -826,7 +834,22 @@ only what the terminals' title lines say. `RunRow.swift` asks for the rest of a 
 with `call` once the person comes near it, and for what the server left out of a
 long output then, too. `GalleryStrip.swift` is the strip for anything that goes
 from edge to edge. Its height never depends on what's in it, so nothing in a thread
-moves when something arrives.
+moves when something arrives. A run's strip begins with its first call, or at its end
+while there may be more to come or if the last call has a look (below).
+
+With the rest of a call comes its `look` (`src/looks`), if it did one of the things
+`DisplayLook` lists. The package reads that from the command, the tool's arguments and
+the output, and is sure or says nothing: a name in a variable, an output that was cut
+or a call that failed leaves the terminal. Only tests and checks that found
+something are shown although they failed. `src/shell.ts` takes commands apart, for this
+and for the signs. The title line only says that there will be a look, for the card to
+be on paper from the start. `LookCard.swift` has the paper, and each kind its own
+view, which adds what the app knows by now: how a thread or a pull request stands, or
+the card a thread has up. `CallLook.swift` decides what became of a decision. A new kind
+goes into `display.ts`, `CallLook.swift` and `UITests/stand-in-looks.mjs`.
+
+The list of threads leaves out most that were archived. `OtherThreads.swift` reads one
+of those once a card on show names it.
 
 `LinkPreviews.swift` asks the Unfurl plugin, and keeps what it says for as long as
 the app runs. Its settings come along with a thread's first messages, so the cards
