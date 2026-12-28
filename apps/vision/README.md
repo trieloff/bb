@@ -923,6 +923,9 @@ for it with the page's box.
   and names on it (`Stationery`).
 - `SkyBand` lies over the messages, and `ThreadHeader` over that, so neither moves them.
   `SkyArt` draws the band's picture once, off the main thread.
+- The bar's signs are white over a picture and as dark or light as words elsewhere. Whoever
+  puts one there gives it `Color.signs`: left to itself, the system keeps some of them white
+  once the picture is gone or the device turns light.
 - A coordinator's water (`WaterPiece`) is the lower edge of its band, and the end of its open
   header. `RoomForSky` keeps the first message clear of it.
 - Between an iPad's floating sidebars, the open header is a card.

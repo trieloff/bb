@@ -91,4 +91,47 @@ extension SmokeTests {
         XCTAssertTrue(app.buttons["Archive"].firstMatch.exists, "It can't be archived")
         XCTAssertFalse(picture.exists, "It has pictures")
     }
+
+    #if os(iOS)
+        /// Over a picture they're white. Once there's none, or the device turns light, they
+        /// aren't, whoever put them there.
+        func testKeepsTheBarsSignsLegible() throws {
+            XCUIDevice.shared.appearance = .dark
+            defer { XCUIDevice.shared.appearance = .light }
+            try open(.toggle)
+            let back = app.buttons["BackButton"].firstMatch
+            if back.exists { back.tap() }
+            listed(DemoThread.search.title).tap()
+            XCTAssertTrue(
+                until { messageBox.exists && messageBox.label.contains(DemoThread.search.title) },
+                "The thread without pictures didn't open")
+            uncover()
+            let signs = ["thread-title", "details", "Show Sidebar", "New thread"]
+                .map { app.buttons[$0].firstMatch }.filter(\.isHittable)
+            XCTAssertGreaterThan(signs.count, 1, "The bar is empty")
+            for look in [XCUIDevice.Appearance.light, .dark, .light] {
+                XCUIDevice.shared.appearance = look
+                for sign in signs {
+                    XCTAssertTrue(
+                        until { shows(sign, isDark: look == .light) },
+                        "“\(sign.label)” isn't legible in the \(look == .light ? "light" : "dark")")
+                }
+            }
+        }
+
+        /// Whether some of it is as dark, or as light, as words are.
+        private func shows(_ sign: XCUIElement, isDark: Bool) -> Bool {
+            guard let picture = sign.screenshot().image.cgImage else { return false }
+            let (width, height) = (picture.width, picture.height)
+            var greys = [UInt8](repeating: 0, count: width * height)
+            greys.withUnsafeMutableBytes { greys in
+                CGContext(
+                    data: greys.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width, space: CGColorSpaceCreateDeviceGray(),
+                    bitmapInfo: CGImageAlphaInfo.none.rawValue
+                )?.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+            }
+            return greys.count { isDark ? $0 < 50 : $0 > 215 } * 200 > greys.count
+        }
+    #endif
 }

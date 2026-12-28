@@ -65,13 +65,24 @@ struct ListControls: ViewModifier {
         }
     }
 
-    /// Beside a thread with pictures they'd stay as light or dark as they were when the
-    /// device goes from one to the other.
-    private var signs: Color? { barsRunDownSide ? Shade.words.color(in: colorScheme) : nil }
+    /// Where there's room for one, the thread comes with a bar of its own.
+    private var signs: Color {
+        .signs(
+            isOnPicture: !places.isStacked && places.thread != nil && shell.isBarOnPicture,
+            in: colorScheme)
+    }
 
     /// What was done needs the room on a phone, for a few seconds.
     private var isShort: Bool {
         places.isStacked && !barsRunDownSide && Said(model.board) != nil
+    }
+}
+
+extension Color {
+    /// What the signs in a bar have. On its own the system leaves some of them white once
+    /// the bar has come off a picture, or the device goes from dark to light.
+    static func signs(isOnPicture: Bool, in scheme: ColorScheme) -> Color {
+        Shade.words.color(in: isOnPicture ? .dark : scheme)
     }
 }
 

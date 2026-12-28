@@ -55,6 +55,8 @@ final class WebShell: NSObject {
     let side = Side()
     /// The colours of the thread on show, for what stands beside it.
     var sky: SkyColours?
+    /// Whether the bar over that thread lies on its picture.
+    var isBarOnPicture = false
     /// The colours and fonts of its theme.
     let look = PageLook()
     /// The thread whose card the person looks at, or wants to once it's there.

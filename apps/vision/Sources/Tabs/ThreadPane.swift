@@ -84,9 +84,9 @@ private struct ThreadBar: ViewModifier {
                 .toolbarBackgroundVisibility(
                     isOnPicture ? .visible : shell.conversation.current == nil ? .automatic : .hidden,
                     for: .navigationBar)
-                // With nil in between, it would stay as it was then.
+                // With nil, it would stay as it was before.
                 .toolbarColorScheme(
-                    isOnPicture ? (isBesidePictures ? colorScheme : .dark) : nil, for: .navigationBar)
+                    isBarOnPicture ? .dark : colorScheme, for: .navigationBar)
                 // Below the messages there's the box to write in.
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
@@ -112,6 +112,9 @@ private struct ThreadBar: ViewModifier {
             #endif
             .background { ReloadButton(shell: shell).hidden() }
             .modifier(TakesHeader(shell: shell, isOnShow: isOnShow, takesTitle: true))
+            .onChange(of: isOnShow ? isBarOnPicture : nil, initial: true) { _, isOnPicture in
+                if let isOnPicture { shell.isBarOnPicture = isOnPicture }
+            }
     }
 
     #if targetEnvironment(macCatalyst)
@@ -122,15 +125,12 @@ private struct ThreadBar: ViewModifier {
         }
     #endif
 
-    /// A sign keeps the light colour it had on a picture when the bar gets another one.
-    private var signs: Color? {
-        isOnPicture && isBesidePictures ? Shade.words.color(in: colorScheme) : nil
-    }
+    private var signs: Color { .signs(isOnPicture: isBarOnPicture, in: colorScheme) }
 
     /// On a phone on its side the open header has its words below the bar's buttons. Those
     /// at the side of an iPhone Duo are beside the messages.
-    private var isBesidePictures: Bool {
-        barsRunDownSide || look.isOpen && verticalSizeClass == .compact
+    private var isBarOnPicture: Bool {
+        isOnPicture && !barsRunDownSide && !(look.isOpen && verticalSizeClass == .compact)
     }
 
     private var pill: some View {
@@ -139,6 +139,7 @@ private struct ThreadBar: ViewModifier {
                 #if os(iOS)
                     .padding(.horizontal, 14)
                     .glassEffect(.regular.interactive(), in: .capsule)
+                    .environment(\.colorScheme, isBarOnPicture ? .dark : colorScheme)
                 #endif
                 // The open header says the same.
                 .opacity(look.isOpen ? 0 : 1)
