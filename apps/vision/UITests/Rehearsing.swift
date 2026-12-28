@@ -135,10 +135,17 @@ extension SmokeTests {
         if thread == nil, isConnected { choose(tab: tab) }
     }
 
-    /// It's there for XCTest before it's in the window, and what's above moves up with it.
+    /// Whether the keyboard is in the window, with what's above it moved up. XCTest finds it
+    /// before that, and what it types puts it away for a second. On Vision Pro it's elsewhere.
     func keyboardComes() -> Bool {
-        let keyboard = app.keyboards.firstMatch
-        return until(within: 5) { keyboard.exists && keyboard.frame.minY < app.frame.maxY - 50 }
+        #if os(visionOS)
+            true
+        #else
+            until(within: 5) {
+                let keyboard = app.keyboards.firstMatch
+                return keyboard.exists && keyboard.frame.minY < app.frame.maxY - 50
+            }
+        #endif
     }
 
     /// Upright, an iPad has its list over the thread, and only until something was
