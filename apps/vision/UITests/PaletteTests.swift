@@ -17,8 +17,6 @@
             XCTAssertTrue(field.comes(), "⌘K doesn't open the palette", file: file, line: line)
         }
 
-        private func press(_ key: XCUIKeyboardKey) { app.typeKey(key, modifierFlags: []) }
-
         private func expectInFront(
             _ thread: DemoThread, _ message: String, file: StaticString = #filePath, line: UInt = #line
         ) {
@@ -41,7 +39,7 @@
             visit(.toggle, .checkout)
             for thread in [DemoThread.toggle, .checkout] {
                 openPalette()
-                press(.return)
+                field.typeText("\n")
                 expectInFront(thread, "Return doesn't lead to the thread before")
                 XCTAssertTrue(field.goes(), "It stays open")
             }
@@ -73,7 +71,8 @@
             try begin(in: .toggle)
             startWriting()
             messageBox.typeText("Hello")
-            for close in [{ self.press(.escape) }, { self.app.typeKey("k", modifierFlags: .command) }] {
+            let beside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+            for close in [{ beside.tap() }, { self.app.typeKey("k", modifierFlags: .command) }] {
                 openPalette()
                 field.typeText("dark")
                 close()
@@ -100,7 +99,8 @@
             layDown()
             try begin()
             expect(back, "There's no button to go back")
-            XCTAssertFalse(back.isEnabled || forward.isEnabled, "They lead somewhere")
+            // Back may lead to the Inbox, where the app begins with what waits first.
+            XCTAssertFalse(forward.isEnabled, "There's a way forward already")
             let places = [back.frame, forward.frame]
             visit(.toggle, .checkout, .search)
             XCTAssertTrue(until { back.isEnabled } && !forward.isEnabled)
@@ -109,7 +109,7 @@
             expectInFront(.checkout, "The button doesn't go back")
             app.typeKey("[", modifierFlags: .command)
             expectInFront(.toggle, "⌘[ doesn't go back")
-            XCTAssertTrue(until { !back.isEnabled } && forward.isEnabled)
+            XCTAssertTrue(until { forward.isEnabled }, "There's no way forward")
             app.typeKey("]", modifierFlags: .command)
             expectInFront(.checkout, "⌘] doesn't go forward")
             XCTAssertEqual([back.frame, forward.frame], places, "They move")

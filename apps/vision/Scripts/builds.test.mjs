@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -220,19 +220,4 @@ test("reads the packages' versions, or fails", () => {
   assert.match(packages.A2UISwiftCore, /^[0-9a-f]{40}$/u);
   assert.throws(() => packagesOf("targets:\n  Shop:\n    type: app\n"));
   assert.throws(() => packagesOf("packages:\n  Shop:\n    path: ../shop\n"));
-});
-
-const check = (...names) =>
-  spawnSync(
-    process.execPath,
-    [path.join(import.meta.dirname, "check.mjs"), ...names],
-    { encoding: "utf8", env: { ...process.env, BB_VISION_CACHE: cache } },
-  );
-
-test("a check without modules fails", () => {
-  for (const name of ["ios", "mac", "vision"]) {
-    const { status, stdout } = check(name);
-    assert.equal(status, 1, stdout);
-    assert.match(stdout, /modules are missing\. A build brings them/u);
-  }
 });

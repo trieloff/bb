@@ -776,11 +776,19 @@ the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
   folder. `--no-build` takes this checkout's last one.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's logs and results. Each run has a folder of its own
-  for them in `build/test/runs`, and the last five stay.
+  for them in `build/test/runs`, and the last ten that have any stay.
 - `--delete-simulators` deletes the simulators, for all checkouts.
 
 If the simulator didn't start, or the app couldn't be installed, there's one more try. Once
-a test has run there's none. A run may take 30 minutes from its first test.
+a test has run there's none.
+
+A simulator can stop seeing apps start, and then every UI test waits a minute and fails with
+"does not have a process ID" or "Failed to get background assertion". After two of those in a
+row the run stops, starts the simulator anew and goes on with the tests that failed that way
+and those still to come. The same happens to the rest when 30 minutes are over, counted from
+the first test. It happens once for each simulator, and what failed for another reason isn't
+repeated. Each test counts once, with its last result, and the table says how many needed
+their second chance. The logs of the second part end in `-rest`.
 
 A run only shuts its simulator down, as a new one is busy with previews of widgets and
 wallpapers for minutes. The app goes before each run, with all it kept. A simulator that
@@ -847,15 +855,17 @@ installed. The tree has links to those, but its own code of the repository's pac
 has no pnpm: run what's in `node_modules/.bin`. Run `pnpm install` only in the checkout it
 links to.
 
-**Types without a build**, in about a minute for each platform:
+**Types without a build**, in a bit more than a minute for each platform:
 
 ```sh
 node Scripts/check.mjs ios
 ```
 
-or `mac`, `vision`, `watch` and `widgets`; all of them without a name. It needs the
-packages' modules, which each build puts in `modules`. If they're missing, or `project.yml`
-or Xcode has other versions by now, the check fails and says which build brings them.
+or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for those alone. It
+checks every target `project.yml` has for the platform, unit and UI tests too, so a new
+target or folder needs nothing here. It takes the packages' modules, which each build puts
+in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
+check fails and says which build brings them.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
@@ -1100,7 +1110,9 @@ count. Letters in order go on within a word or at the start of the next. A word 
 four letters for a mistake, the first one right or swapped with the second, and with
 fewer than six it's compared with whole words. Mistakes only count if nothing is found
 without one, in any list: a wrong guess is worse than none. Among equals, what's
-closest to the thread is first, then the latest, and archived threads are last.
+closest to the thread is first, then the latest. An archived thread comes below all
+that's live, however well it matches, unless that's only a guess, and it's the first to
+go when there are too many.
 
 Threads, projects and sections are in the app, so each letter finds them at once.
 Files and what plugins have come from the server a moment later, and stay below what's
@@ -1151,7 +1163,9 @@ than this:
   Mac's Photos are under Photos in the menu.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
-the box shows a first attachment only once the tray is gone.
+the box shows a first attachment only once the tray is gone. It hangs above bb's page, too
+(`ShotPlace`): the page may lie over the messages with nothing to be seen, and lets touches
+through to the app, but never to the system's picker, which is a process of its own.
 
 ## Fonts
 

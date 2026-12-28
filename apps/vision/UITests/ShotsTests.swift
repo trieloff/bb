@@ -20,9 +20,15 @@ extension SmokeTests {
         expect(menuItem("Screenshots"), "The menu has no screenshots", within: 5)
         chooseMenuItem("Screenshots")
         expect(tray, "The tray doesn't open")
-        // The first time, the system says what the app gets to see.
+        // Until one is chosen, the system says each time what the app gets to see.
         let ok = tray.buttons["OK"].firstMatch
-        if ok.comes(within: 3) { ok.tap() }
+        if ok.comes(within: 3) {
+            let isGone = until(within: 10) {
+                if ok.exists { ok.tap() }
+                return ok.goes(within: 2)
+            }
+            XCTAssertTrue(isGone, "The system's notice can't be closed: the tray gets no touches")
+        }
         expect(shots.firstMatch, "There are no screenshots")
         shots.firstMatch.rest()
     }
@@ -62,8 +68,13 @@ extension SmokeTests {
 
     func testHasTheMenuBehindTheTray() throws {
         try take("home-light")
-        try begin(in: .checkout)
+        try begin()
+        app.buttons["New thread"].firstMatch.tap()
+        expect(app.buttons["project"].firstMatch, "It isn't a new thread")
         switchThemOn()
+        let shot = shots.element(boundBy: 0)
+        shot.tap()
+        XCTAssertTrue(until { shot.isSelected }, "It isn't marked")
         add.tap()
         expect(menuItem("Photos"), "A second tap doesn't open the menu", within: 5)
         XCTAssertFalse(tray.exists, "The tray is under the menu")

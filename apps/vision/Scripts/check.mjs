@@ -1,101 +1,52 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
-import { globSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { lackOfModules, modulesFor, versionsFor } from "./builds.mjs";
+import { filesOf, readProject, targetsFor } from "./project.mjs";
 
 const APP = path.dirname(import.meta.dirname);
 const XCRUN = "/usr/bin/xcrun";
-const SERVER_FILES = [
-  "ServerProfile",
-  "ServerAddress",
-  "CredentialStore",
-  "ConnectClient",
-  "ConnectPairing",
-].map((name) => `Sources/Model/${name}.swift`);
-const SHARED = [
-  "Sources/Attention/**/*.swift",
-  "Sources/Shared/**/*.swift",
-  ...SERVER_FILES,
-];
-const APP_FILES = ["Sources/**/*.swift", "Widgets/OneCard*.swift"];
-const onMac = (sdk) => {
-  const support = `${sdk}/System/iOSSupport`;
-  const frameworks = `${support}/System/Library/Frameworks`;
-  return [
-    ...["-F", frameworks, "-Fsystem", frameworks],
-    ...["-I", `${support}/usr/lib/swift`],
-  ];
-};
-const CHECKS = {
+const PLATFORMS = {
   ios: {
+    destination: "iOS",
     sdk: "iphonesimulator",
-    target: "arm64-apple-ios26.0-simulator",
-    module: "BBVision",
-    files: [...APP_FILES, "Widgets/FlockActivityViews.swift"],
-    except: "Sources/Vision/",
-    needsModules: true,
+    triple: (system) => `arm64-apple-ios${system}-simulator`,
     build: "phone",
   },
   mac: {
+    destination: "macCatalyst",
     sdk: "macosx",
-    target: "arm64-apple-ios26.0-macabi",
-    module: "BBVision",
-    files: APP_FILES,
-    except: "Sources/Vision/",
-    needsModules: true,
+    triple: (system) => `arm64-apple-ios${system}-macabi`,
     build: "mac",
-    options: onMac,
   },
   vision: {
+    destination: "visionOS",
     sdk: "xrsimulator",
-    target: "arm64-apple-xros26.0-simulator",
-    module: "BBVision",
-    files: APP_FILES,
-    except: "Sources/Handheld/",
-    needsModules: true,
+    triple: (system) => `arm64-apple-xros${system}-simulator`,
     build: "vision",
   },
   watch: {
+    destination: "watchOS",
     sdk: "watchsimulator",
-    target: "arm64-apple-watchos26.0-simulator",
-    module: "BBVisionWatch",
-    files: [
-      "Watch/{App,Model,Views,Talk,Common}/**/*.swift",
-      "Sources/Shell/VoiceRecorder.swift",
-      ...SHARED,
-    ],
-  },
-  widgets: {
-    sdk: "iphonesimulator",
-    target: "arm64-apple-ios26.0-simulator",
-    module: "BBVisionWidgets",
-    files: ["Widgets/**/*.swift", ...SHARED],
-    options: () => ["-application-extension", "-parse-as-library"],
+    triple: (system) => `arm64-apple-watchos${system}-simulator`,
+    build: "watch",
   },
 };
+const DESTINATIONS = Object.values(PLATFORMS).map(
+  ({ destination }) => destination,
+);
+const NAMES = [...Object.keys(PLATFORMS), "widgets"];
 
 const names = process.argv.slice(2);
-const unknown = names.filter((name) => !(name in CHECKS));
-if (unknown.length > 0) {
-  console.log(`usage: node Scripts/check.mjs [${Object.keys(CHECKS).join("|")} …]
+if (names.some((name) => !NAMES.includes(name))) {
+  console.log(`usage: node Scripts/check.mjs [${NAMES.join("|")} …]
 
-Checks the types without a build, of all platforms or of those named. It takes the
-packages' modules from the last build for that platform, and fails without them.`);
+Checks the types without a build: of every target in project.yml with its tests, for all
+platforms or those named, or of the widgets alone. It takes the packages' modules from
+the last build for that platform, and fails without them.`);
   process.exit(names.includes("--help") ? 0 : 1);
-}
-
-function filesOf({ files, except }) {
-  const found = files.map((pattern) => [
-    pattern,
-    globSync(pattern, { cwd: APP }),
-  ]);
-  const empty = found.find(([, matches]) => matches.length === 0);
-  if (empty) throw new Error(`There's nothing at ${empty[0]}`);
-  return [...new Set(found.flatMap(([, matches]) => matches))]
-    .filter((file) => !except || !file.startsWith(except))
-    .sort();
 }
 
 function compile(args) {
@@ -114,50 +65,105 @@ function compile(args) {
   });
 }
 
-async function check(name) {
-  const { sdk, target, module, needsModules, build, options } = CHECKS[name];
-  const files = filesOf(CHECKS[name]);
-  const lack = needsModules && lackOfModules(name, versionsFor(APP));
+const ask = (...args) => execFileSync(XCRUN, args, { encoding: "utf8" }).trim();
+
+function optionsFor(name, sdk) {
+  const root = ask("--sdk", sdk, "--show-sdk-path");
+  const platform = ask("--sdk", sdk, "--show-sdk-platform-path");
+  const compiler = path.dirname(path.dirname(ask("-f", "swiftc")));
+  const support = `${root}/System/iOSSupport`;
+  const frameworks = `${support}/System/Library/Frameworks`;
+  return {
+    all: [
+      ...["-sdk", root],
+      ...(name === "mac"
+        ? [
+            ...["-F", frameworks, "-Fsystem", frameworks],
+            ...["-I", `${support}/usr/lib/swift`],
+          ]
+        : []),
+    ],
+    tests: [
+      ...["-F", `${platform}/Developer/Library/Frameworks`],
+      ...["-I", `${platform}/Developer/usr/lib`],
+      ...["-plugin-path", `${compiler}/lib/swift/host/plugins/testing`],
+    ],
+  };
+}
+
+async function check(name, target, options, folder) {
+  const { destination, triple, build } = PLATFORMS[name];
+  const files = filesOf(APP, target.name, target.target, destination);
+  const lack = target.needsPackages && lackOfModules(name, versionsFor(APP));
   if (lack)
     throw new Error(
       `${lack}. A build brings them: node Scripts/test.mjs --build-only ${build}`,
     );
-  const sdkPath = execFileSync(XCRUN, ["--sdk", sdk, "--show-sdk-path"], {
-    encoding: "utf8",
-  }).trim();
+  const { code, output } = await compile([
+    ...["swiftc", "-emit-sil", "-Onone", "-wmo", "-j", "4"],
+    ...["-o", path.join(folder, `${target.name}.sil`)],
+    ...["-target", triple(target.system), "-swift-version", target.swift],
+    ...["-module-name", target.module, "-D", "DEBUG"],
+    ...(target.isTested
+      ? [
+          "-enable-testing",
+          "-emit-module-path",
+          path.join(folder, `${target.module}.swiftmodule`),
+        ]
+      : []),
+    ...(target.isExtension ? ["-application-extension"] : []),
+    ...(files.some((file) => path.basename(file) === "main.swift")
+      ? []
+      : ["-parse-as-library"]),
+    ...(target.needsPackages ? ["-I", modulesFor(name)] : []),
+    ...(target.needs.length > 0 ? ["-I", folder] : []),
+    ...options.all,
+    ...(target.isTest ? options.tests : []),
+    ...files,
+  ]);
+  const found = output
+    .split("\n")
+    .filter((line) => /(^|: )(error|warning): /u.test(line));
+  const problems = [...new Set(found)].sort();
+  if (code === 0) return problems;
+  const isExplained = problems.some((line) => line.includes("error: "));
+  throw new Error(
+    (isExplained ? problems : output.split("\n").slice(-20)).join("\n"),
+  );
+}
+
+async function checkAll(name, targets) {
+  const options = optionsFor(name, PLATFORMS[name].sdk);
   const folder = mkdtempSync(path.join(os.tmpdir(), "bb-vision-check-"));
+  const failed = new Set();
   try {
-    const { code, output } = await compile([
-      ...["swiftc", "-emit-sil", "-Onone", "-wmo", "-j", "4"],
-      ...["-o", path.join(folder, "check.sil")],
-      ...["-sdk", sdkPath, "-target", target],
-      ...["-swift-version", "6", "-module-name", module, "-D", "DEBUG"],
-      ...(needsModules ? ["-I", modulesFor(name)] : []),
-      ...(options?.(sdkPath) ?? []),
-      ...files,
-    ]);
-    const found = output
-      .split("\n")
-      .filter((line) => /(^|: )(error|warning): /u.test(line));
-    const problems = [...new Set(found)].sort();
-    if (code === 0) return problems;
-    const isExplained = problems.some((line) => line.includes("error: "));
-    throw new Error(
-      (isExplained ? problems : output.split("\n").slice(-20)).join("\n"),
-    );
+    for (const target of targets) {
+      const began = Date.now();
+      const title = () =>
+        `${name} ${target.name}, ${Math.round((Date.now() - began) / 1000)} s`;
+      try {
+        const broken = target.needs.find((other) => failed.has(other));
+        if (broken) throw new Error(`Not checked, as ${broken} has errors`);
+        const warnings = await check(name, target, options, folder);
+        console.log([`✔ ${title()}`, ...warnings].join("\n"));
+      } catch (error) {
+        failed.add(target.name);
+        console.log(`✘ ${title()}\n${error.message}`);
+        process.exitCode = 1;
+      }
+    }
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
 }
 
-for (const name of names.length > 0 ? names : Object.keys(CHECKS)) {
-  const began = Date.now();
-  const time = () => `${Math.round((Date.now() - began) / 1000)} s`;
-  try {
-    const warnings = await check(name);
-    console.log([`✔ ${name}, ${time()}`, ...warnings].join("\n"));
-  } catch (error) {
-    console.log(`✘ ${name}, ${time()}\n${error.message}`);
-    process.exitCode = 1;
-  }
+const project = readProject(APP);
+const isWhole = (name) => names.length === 0 || names.includes(name);
+for (const [name, { destination }] of Object.entries(PLATFORMS)) {
+  const targets = targetsFor(project, destination, DESTINATIONS).filter(
+    ({ isExtension }) =>
+      isWhole(name) || (isExtension && names.includes("widgets")),
+  );
+  if (targets.length > 0) await checkAll(name, targets);
+  else if (isWhole(name)) throw new Error(`No target is for ${name}`);
 }

@@ -17,6 +17,26 @@ extension SmokeTests {
         element.rest()
     }
 
+    /// Brings something further down out from under the message box, and no further.
+    private func raise(_ element: XCUIElement) {
+        element.rest()
+        let frame = conversation.frame
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.7))
+        var last = Double.infinity
+        for _ in 0..<5 {
+            let rest = element.frame.maxY - (frame.minY + frame.height * 0.7)
+            // Or it's at the end.
+            guard rest > 0, rest < last - 1 else { return }
+            last = rest
+            let way = min(rest + 20, frame.height * 0.45)
+            start.press(
+                forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -way)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            element.rest()
+        }
+    }
+
     private func call(_ title: String) -> XCUIElement {
         conversation.buttons.matching(
             NSPredicate(format: "identifier == 'call' AND label CONTAINS %@", title)
@@ -200,9 +220,16 @@ extension SmokeTests {
         let courier = cell("Way, Courier")
         expect(courier, "A cell isn't read with the name of its column", within: 20)
 
+        // One with a thread among its words is as high as that takes.
+        let hose = cell("What (30-minute average), A hose named")
+        reveal(hose)
+        XCTAssertTrue(hose.label.contains("Fix the flaky checkout test"), hose.label)
+        XCTAssertLessThanOrEqual(
+            hose.frame.maxY, cell("What (30-minute average), Greenhouse").frame.minY, "The rows overlap")
+
         // Pushed aside, what a row is about stays.
+        raise(courier)
         if six.exists {
-            reveal(courier)
             let place = courier.frame.minX
             let tracking = cell("Tracking, yes, live")
             let before = tracking.frame.minX
@@ -213,24 +240,19 @@ extension SmokeTests {
             XCTAssertTrue(until { tracking.frame.minX < before - 60 }, "It isn't pushed aside")
             XCTAssertEqual(courier.frame.minX, place, accuracy: 1.5, "What the row is about goes, too")
 
+            raise(six)
             six.tap()
             let large = app.descendants(matching: .any)["large-table"].firstMatch
             expect(large, "It doesn't open large", within: 5)
             expect(cell("Best for, People around", in: large), "Not all of it is there")
             app.buttons["Close"].firstMatch.tap()
             XCTAssertTrue(large.goes(), "It doesn't close")
+            reveal(courier)
         }
         courier.press(forDuration: 0.8)
         expect(menuItem("Copy table"), "The table has no menu", within: 5)
         expect(menuItem("Select text…"), "It hides what can be done with the message", within: 5)
         chooseMenuItem("Copy table")
-
-        // One with a thread among its words is as high as that takes.
-        let hose = cell("What (30-minute average), A hose named")
-        reveal(hose)
-        XCTAssertTrue(hose.label.contains("Fix the flaky checkout test"), hose.label)
-        XCTAssertLessThanOrEqual(
-            hose.frame.maxY, cell("What (30-minute average), Greenhouse").frame.minY, "The rows overlap")
     }
 
     func testOffersWhatToDoWithAMessage() throws {

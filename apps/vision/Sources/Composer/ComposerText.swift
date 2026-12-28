@@ -330,6 +330,17 @@ final class ComposerTextView: UITextView {
 
     private static let editing = Set("abcefiuvxz")
 
+    /// Whether the app itself has something for it: the palette or the search, a new thread or
+    /// project, and the list. Its menus only get what nobody took on the way to them.
+    private static func isOurs(_ letter: Character, _ modifiers: UIKeyModifierFlags) -> Bool {
+        switch letter {
+        case "k", "n": true
+        case "p": modifiers.contains(.shift)
+        case "s": modifiers.contains(.control)
+        default: false
+        }
+    }
+
     /// Whether the key wasn't for writing.
     func take(
         _ code: UIKeyboardHIDUsage, modifiers: UIKeyModifierFlags, character: String
@@ -354,7 +365,8 @@ final class ComposerTextView: UITextView {
         default:
             guard modifiers.contains(.command),
                 let character = character.lowercased().first,
-                character.isLetter, !Self.editing.contains(character)
+                character.isLetter, !Self.editing.contains(character),
+                !Self.isOurs(character, modifiers)
             else { return false }
             composer.shortcut(
                 String(character),
