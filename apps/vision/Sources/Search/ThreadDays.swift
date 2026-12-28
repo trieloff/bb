@@ -9,11 +9,26 @@ struct ThreadDays: Equatable, Sendable {
         var families: [ThreadFamily]
 
         var id: Date { start }
+
+        /// Those folded into their parent's row, too.
+        var count: Int { Self.count(families) }
+
+        private static func count(_ families: [ThreadFamily]) -> Int {
+            families.reduce(0) { $0 + 1 + count($1.members) }
+        }
     }
 
     private(set) var days: [Day] = []
+    private let horizon: Date?
 
     var families: [ThreadFamily] { days.flatMap(\.families) }
+
+    /// How many threads a day has; nil while the pages still to come may have more of it.
+    func count(of day: Day, isGrowing: Bool) -> Int? {
+        guard isGrowing else { return day.count }
+        guard let horizon, day.start > horizon else { return nil }
+        return day.count
+    }
 
     /// `archived` begins with the latest and may go on: whatever is older than
     /// `horizon` waits, or it would end up between the rows there already.
@@ -21,6 +36,7 @@ struct ThreadDays: Equatable, Sendable {
         open: [ThreadSummary], archived: [ThreadSummary], horizon: Date?, decisions: Decisions?,
         scope: AppPlaces.Scope, sieve: ThreadSieve, at time: Date, calendar: Calendar = .current
     ) {
+        self.horizon = horizon
         let current = Set(open.map(\.id))
         var seen = current
         let settled = archived.filter { seen.insert($0.id).inserted }

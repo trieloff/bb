@@ -141,6 +141,21 @@ struct ThreadDaysTests {
         #expect(Array(next.prefix(3)) == start && next.count == 5)
     }
 
+    @Test func countsTheThreadsOfEachDayOnceTheyAreAllThere() {
+        let open = [thread("new"), thread("child", under: "new"), thread("old", daysAgo: 1)]
+        let archived = [thread("s1", settledDaysAgo: 1), thread("s2", settledDaysAgo: 2)]
+        func counts(horizon: Date?, isGrowing: Bool) -> [Int?] {
+            let days = ThreadDays(
+                open: open, archived: archived, horizon: horizon, decisions: Decisions(),
+                scope: .all, sieve: ThreadSieve([], among: open + archived, at: now), at: now,
+                calendar: calendar)
+            return days.days.map { days.count(of: $0, isGrowing: isGrowing) }
+        }
+        #expect(counts(horizon: nil, isGrowing: false) == [2, 2, 1])
+        #expect(counts(horizon: now - 2 * day, isGrowing: true) == [2, 2, nil])
+        #expect(counts(horizon: nil, isGrowing: true) == [nil, nil, nil], "No page is there yet")
+    }
+
     @Test func aFamilyIsSettledTogetherOrListedApart() {
         let together = [
             thread("p", settledDaysAgo: 1), thread("c", under: "p", settledDaysAgo: 1),
@@ -462,12 +477,10 @@ struct ThreadArchiveTests {
             }
             return "[\(rows.joined(separator: ","))]"
         }
-        let server = Server([
-            "threads": .success(page(0..<100)), "threads/count": .success(#"{"total":3204}"#),
-        ])
+        let server = Server(["threads": .success(page(0..<100))])
         let archive = ThreadArchive()
         await archive.restart(names: ["a": "Shop"], send: server.send)
-        #expect(archive.total == 3204 && archive.threads.count == 100 && archive.hasMore)
+        #expect(archive.threads.count == 100 && archive.hasMore)
         #expect(archive.horizon == archive.threads.last?.archivedAt)
         // One settled since moved the others down by one.
         server.set("threads", .success(page(99..<130)))

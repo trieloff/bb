@@ -57,7 +57,18 @@ struct ConversationViewTests {
         try await settle()
     }
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
+    /// Until nothing has moved for a while, as many tests begin at once and the first ones
+    /// are slow.
+    private func settle() async throws {
+        var last: [CGFloat] = []
+        var still = 0
+        for _ in 0..<50 where still < 4 {
+            try await Task.sleep(for: .milliseconds(100))
+            let now = found.map { [$0.contentSize.height, $0.contentOffset.y] } ?? []
+            still = now == last ? still + 1 : 0
+            last = now
+        }
+    }
 
     private func showFour() async throws {
         try await show(["a", "b", "c", "d"], ["a", "b", "c", "d"].map { Self.answer($0) })
@@ -66,6 +77,7 @@ struct ConversationViewTests {
             if found != nil, try abs(below) < 2 { break }
             try await Task.sleep(for: .milliseconds(100))
         }
+        try await settle()
     }
 
     private var found: UIScrollView? {
@@ -261,7 +273,8 @@ struct ConversationViewTests {
         lay(footer: 80, apart: true)
         try await comes { !stands.isEmpty }
         try await settle()
-        #expect(try abs(scroll.contentSize.height - height) < 1)
+        let apart = try scroll.contentSize.height
+        #expect(abs(apart - height) < 1)
     }
 
     private typealias Stand = UIViewController & RowStand
@@ -308,7 +321,8 @@ struct ConversationViewTests {
         try await showFour()
         let offset = try scroll.contentOffset.y
         try await show(nil, [Self.answer("d", lines: 20)], isOpening: true)
-        #expect(try abs(scroll.contentOffset.y - offset) < 2)
+        let opened = try scroll.contentOffset.y
+        #expect(abs(opened - offset) < 2)
         // Closed again, nothing empty is left below.
         try await show(nil, [Self.answer("d", lines: 2)], isOpening: true)
         #expect(try abs(below) < 2)

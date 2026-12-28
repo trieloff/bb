@@ -21,8 +21,8 @@ extension SmokeTests {
     private func raise(_ element: XCUIElement) {
         element.rest()
         let frame = conversation.frame
-        let start = app.coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: frame.midX, dy: frame.minY + frame.height * 0.7))
+        // A Vision Pro takes no drag that's told from the window's corner.
+        let start = conversation.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
         var last = Double.infinity
         for _ in 0..<5 {
             let rest = element.frame.maxY - (frame.minY + frame.height * 0.7)

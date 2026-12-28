@@ -48,14 +48,19 @@ extension SmokeTests {
         expect(messageBox, "The thread didn't open")
         openHeader()
         expect(picture, "It has no pictures", within: 5)
-        app.buttons["Picture 6"].firstMatch.tap()
+        // An iPhone Duo has its buttons over the middle of it.
+        app.buttons["Picture 6"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let close = app.buttons["close-picture"].firstMatch
         expect(close, "It doesn't open large", within: 5)
         let more = app.navigationBars.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH '6 of ' AND label != '6 of 6'")
         ).firstMatch
         XCTAssertTrue(until(within: 20) { more.exists }, "The others don't come")
-        app.descendants(matching: .any).matching(identifier: "large-picture").firstMatch.swipeLeft()
+        // Those beside it are there as well, outside the window.
+        let pages = app.descendants(matching: .any).matching(identifier: "large-picture")
+        let window = app.windows.containing(.button, identifier: "close-picture").firstMatch.frame
+        let page = pages.allElementsBoundByIndex.first { window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        try XCTUnwrap(page, "None of them is in the window").swipeLeft()
         let next = app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 of '")).firstMatch
         XCTAssertTrue(until { next.exists }, "A swipe doesn't go on to them")
         close.tap()

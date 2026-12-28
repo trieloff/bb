@@ -135,6 +135,12 @@ extension SmokeTests {
         if thread == nil, isConnected { choose(tab: tab) }
     }
 
+    /// It's there for XCTest before it's in the window, and what's above moves up with it.
+    func keyboardComes() -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        return until(within: 5) { keyboard.exists && keyboard.frame.minY < app.frame.maxY - 50 }
+    }
+
     /// Upright, an iPad has its list over the thread, and only until something was
     /// chosen from it.
     func showList() {
@@ -199,8 +205,8 @@ extension SmokeTests {
         // The system may bring back only a thread's own window of an earlier run.
         let other = app.buttons["Show in main window"].firstMatch
         if !until(within: 5, { tabButton("Inbox").exists }), other.exists { other.tap() }
-        // Or the thread in which a test failed.
-        if !conversation.exists {
+        // Or the thread in which a test ended, over an iPad's hidden list.
+        if !conversation.exists, !messageBox.exists {
             expect(tabButton("Inbox"), "The app doesn't open the server it kept")
         }
     }
