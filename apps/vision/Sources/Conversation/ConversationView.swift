@@ -81,7 +81,7 @@ struct ThreadMessages: View {
         if let link = MessageLink(url) {
             switch link {
             case .thread(let id, let message): shell.open(threadID: id, message: message)
-            case .project: break
+            case .project, .name: break
             }
             return .handled
         }

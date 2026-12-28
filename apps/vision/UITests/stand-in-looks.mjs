@@ -42,6 +42,16 @@ const said = (text) => ({
   turnRequest: { isGrouped: false, kind: "message", status: "accepted" },
 });
 
+const naming = (text, ...resources) => {
+  let end = 0;
+  const mentions = resources.map(({ words, ...resource }) => {
+    const start = text.indexOf(words, end);
+    end = start + words.length;
+    return { start, end, resource };
+  });
+  return { ...said(text), mentions };
+};
+
 const card = (args, rest) =>
   tool(
     "mcp__bb-bridge__post_decision_card",
@@ -95,6 +105,26 @@ export const looks = {
   "looks-mentions": () => [
     answer(
       `The test is with @thread:${CHECKOUT} now, and @thread:${SEARCH} goes on with the plurals. @thread:${PUT_AWAY} is done.`,
+    ),
+  ],
+  "looks-asked": () => [
+    naming(
+      `Ask @thread:${CHECKOUT} about @src/theme.ts, then go on.`,
+      {
+        words: `@thread:${CHECKOUT}`,
+        kind: "thread",
+        threadId: CHECKOUT,
+        projectId: "proj_demo",
+        label: "Fix the flaky checkout test",
+      },
+      {
+        words: "@src/theme.ts",
+        kind: "path",
+        source: "workspace",
+        entryKind: "file",
+        path: "src/theme.ts",
+        label: "theme.ts",
+      },
     ),
   ],
   "looks-decisions": () => [

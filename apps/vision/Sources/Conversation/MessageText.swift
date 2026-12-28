@@ -146,13 +146,24 @@ enum MessageLink: Equatable {
     /// With the number of a message in it, if it's about one.
     case thread(String, message: Int? = nil)
     case project(String)
+    /// Nowhere, as a file or a command that a message only names.
+    case name
 
     static let scheme = "bb-mention"
 
     init?(_ url: URL) {
         guard url.scheme == Self.scheme else { return nil }
         let id = url.lastPathComponent
-        self = url.host() == "project" ? .project(id) : .thread(id, message: Self.message(url.fragment()))
+        switch url.host() {
+        case "project": self = .project(id)
+        case "name": self = .name
+        default: self = .thread(id, message: Self.message(url.fragment()))
+        }
+    }
+
+    /// What `words` in a message stand for, such as "@thread:thr_…".
+    init(standingFor words: String) {
+        self = MessageLinks.links(in: words).first?.link ?? .name
     }
 
     /// Reads the end of an address, "msg=42".
@@ -165,6 +176,7 @@ enum MessageLink: Equatable {
         case .thread(let id, let message):
             URL(string: "\(Self.scheme)://thread/\(id)" + (message.map { "#msg=\($0)" } ?? ""))
         case .project(let id): URL(string: "\(Self.scheme)://project/\(id)")
+        case .name: URL(string: "\(Self.scheme)://name/")
         }
     }
 }
@@ -512,12 +524,18 @@ enum MessageLinks {
             guard let url = URL(string: String(found)) else { continue }
             mark(found.startIndex..<found.endIndex, of: plain, as: url, in: &text)
         }
-        for match in plain.matches(of: mention) {
+        for (link, range) in links(in: plain) where isWord(range, of: plain) {
+            guard let url = link.url else { continue }
+            mark(range, of: plain, as: url, in: &text)
+        }
+    }
+
+    fileprivate static func links(in plain: String) -> [(link: MessageLink, range: Range<String.Index>)] {
+        plain.matches(of: mention).compactMap { match in
             let link: MessageLink? =
                 match.1.map { .thread(String($0), message: match.2.flatMap { Int($0) }) }
                 ?? match.3.map { .project(String($0)) }
-            guard let url = link?.url, isWord(match.range, of: plain) else { continue }
-            mark(match.range, of: plain, as: url, in: &text)
+            return link.map { ($0, match.range) }
         }
     }
 

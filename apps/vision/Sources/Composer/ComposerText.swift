@@ -394,7 +394,8 @@ final class MentionAttachment: NSTextAttachment {
 
     @MainActor
     func dress(in colour: UIColor, _ traits: UITraitCollection) {
-        font = .preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let plain = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        font = plain.fontDescriptor.withSymbolicTraits(.traitBold).map { UIFont(descriptor: $0, size: 0) } ?? plain
         let cut = NSMutableParagraphStyle()
         cut.lineBreakMode = .byTruncatingTail
         words = NSAttributedString(

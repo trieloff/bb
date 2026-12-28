@@ -89,9 +89,10 @@ struct MentionTests {
         let echo = Conversation.Echo(parts: [.text(" Ask "), Self.garden, .text(" about "), Self.file, .text(" ")])
         let text = echo.text(links: .pink)
         #expect(String(text.characters) == "Ask Water the garden about read.md")
-        #expect(
-            text.runs.filter { $0.foregroundColor == .pink }.map { String(text[$0.range].characters) }
-                == ["Water the garden"])
+        let named = text.runs.filter {
+            $0.foregroundColor == .pink && $0.inlinePresentationIntent == .stronglyEmphasized
+        }
+        #expect(named.map { String(text[$0.range].characters) } == ["Water the garden", "read.md"])
     }
 
     @Test("Only a thread that's suggested has a thread's colour") func knowsThreads() throws {

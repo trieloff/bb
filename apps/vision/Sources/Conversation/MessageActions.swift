@@ -56,13 +56,13 @@ struct UserMessageMenuItems: View {
 
     var body: some View {
         MessageMenuSection(date: message.startedAt) {
-            ReplyItem(text: message.text.source)
+            ReplyItem(text: message.words)
             if message.isEditable, !message.isPending, let edit = actions.edit {
                 Button("Edit…", systemImage: "pencil") { edit(message) }
             }
-            CopyItems(text: message.text.source, message: message.messageSeq)
+            CopyItems(text: message.words, message: message.messageSeq)
         }
-        ShareLink(item: message.text.source)
+        ShareLink(item: message.words)
     }
 }
 

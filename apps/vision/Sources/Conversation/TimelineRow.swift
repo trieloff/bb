@@ -68,6 +68,8 @@ struct UserMessage: Equatable, Sendable {
     let messageSeq: Int
     /// What the person can edit, with files and threads as the server has them.
     let raw: String
+    /// The same with their names, to copy or quote.
+    let words: String
     let attachments: TimelineAttachments
     /// What became of it, such as being sent into a running turn.
     let label: String?
@@ -96,20 +98,30 @@ extension UserMessage: Decodable {
         messageSeq = try values.decode(Int.self, forKey: .messageSeq)
         isEditable = try values.decode(Bool.self, forKey: .isEditable)
         raw = try values.decode(String.self, forKey: .text)
-        text = MessageText(
-            Self.naming(try values.decode([Mention].self, forKey: .mentions), in: raw),
-            keepsBreaks: true)
+        let mentions = try values.decode([Mention].self, forKey: .mentions)
+        words = Self.naming(mentions, in: raw) { name, _ in name }
+        text = MessageText(Self.linking(mentions, in: raw), keepsBreaks: true)
     }
 
-    /// Has the names in place of what they stand for, in bold.
-    static func naming(_ mentions: [Mention], in text: String) -> String {
+    /// Has links with the names in place of what they stand for.
+    static func linking(_ mentions: [Mention], in text: String) -> String {
+        naming(mentions, in: text) { name, words in
+            let label = name.replacing(/[\\*_`\[\]<>]/) { "\\" + $0.output }
+            return MessageLink(standingFor: words).url.map { "[\(label)](\($0.absoluteString))" } ?? label
+        }
+    }
+
+    private static func naming(
+        _ mentions: [Mention], in text: String, as written: (_ name: String, _ words: String) -> String
+    ) -> String {
         let source = Array(text.utf16)
         var named = ""
         var end = 0
         for mention in mentions.sorted(by: { $0.start < $1.start })
         where mention.start >= end && mention.start < mention.end && mention.end <= source.count {
-            let label = mention.label.replacing(/[\\*_`\[\]<>]/) { "\\" + $0.output }
-            named += String(decoding: source[end..<mention.start], as: UTF16.self) + "**\(label)**"
+            named += String(decoding: source[end..<mention.start], as: UTF16.self)
+            named += written(
+                mention.label, String(decoding: source[mention.start..<mention.end], as: UTF16.self))
             end = mention.end
         }
         return named + String(decoding: source[end...], as: UTF16.self)

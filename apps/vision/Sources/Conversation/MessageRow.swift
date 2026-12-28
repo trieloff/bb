@@ -112,15 +112,12 @@ struct EchoRow: View {
 }
 
 extension Conversation.Echo {
-    /// With the names that will be links already in their colour.
+    /// With what's mentioned as it will stand there.
     func text(links: Color) -> AttributedString {
         var text = parts.reduce(into: AttributedString()) { text, part in
             switch part {
             case .text(let words): text += AttributedString(words)
-            case .mention(let words, _, let label):
-                var name = AttributedString(label)
-                if words.contains(/thr_|proj_/) { name.foregroundColor = links }
-                text += name
+            case .mention(_, _, let label): text += AttributedString(label).mentioned(in: links)
             }
         }
         while text.characters.last?.isWhitespace == true { text.characters.removeLast() }

@@ -65,6 +65,19 @@ extension SmokeTests {
         XCTAssertTrue(until { named.count == 1 }, "The answer has ids for names")
     }
 
+    func testOpensAThreadThePersonMentioned() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-asked"]))
+        let asked = conversation.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'Ask Fix the flaky checkout test about theme.ts'")
+        ).firstMatch
+        expect(asked, "The message has no names")
+        asked.rest()
+        // On the thread's name, after the first word.
+        asked.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 70, dy: 11)).tap()
+        let message = "The checkout test fails about one run in five. Find out why."
+        expect(conversation.staticTexts[message].firstMatch, "It doesn't lead to the thread")
+    }
+
     func testBeginsWithWhatATurnCameTo() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["looks-ended"]))
         let decision = call("1 question", "Should the theme go out today?")

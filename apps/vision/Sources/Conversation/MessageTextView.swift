@@ -201,12 +201,15 @@ private struct InlineText: View {
         for run in text.runs.reversed() {
             if let url = run.link, let link = MessageLink(url) {
                 // What the app can't open is no link either.
-                guard let name = name(of: link) else {
+                let name = name(of: link)
+                let words = String(text[run.range].characters)
+                guard name != nil || link == .name || MessageLink(standingFor: words) != link else {
                     text[run.range].link = nil
                     continue
                 }
-                var named = AttributedString(name)
-                if case .thread = link { named.link = url }
+                var named = AttributedString(name ?? words).mentioned(
+                    in: Shade.inWords.color(in: colorScheme, accents))
+                if name != nil, case .thread = link { named.link = url }
                 text.replaceSubrange(run.range, with: named)
             } else if let intent = run.inlinePresentationIntent {
                 let isBold = intent.contains(.stronglyEmphasized)
@@ -229,7 +232,18 @@ private struct InlineText: View {
         switch link {
         case .thread(let id, _): model.board.anyThread(id)?.title
         case .project(let id): model.board.projects.first { $0.id == id }?.name
+        case .name: nil
         }
+    }
+}
+
+extension AttributedString {
+    /// As something mentioned stands among other words, wherever it's written.
+    func mentioned(in colour: Color) -> Self {
+        var text = self
+        text.inlinePresentationIntent = .stronglyEmphasized
+        text.foregroundColor = colour
+        return text
     }
 }
 

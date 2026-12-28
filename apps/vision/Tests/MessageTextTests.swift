@@ -196,10 +196,22 @@ struct MessageTextTests {
                 == [.page(.file("a.html", source: nil, height: nil))])
     }
 
-    @Test func namesWhatAPersonMentioned() {
-        let named = UserMessage.naming(
-            [.init(start: 4, end: 16, label: "a_b.ts")], in: "Fix @file:a_b.ts 👍")
-        #expect(named == "Fix **a\\_b.ts** 👍")
+    @Test func linksToWhatAPersonMentioned() throws {
+        let mentions = [
+            UserMessage.Mention(start: 4, end: 16, label: "a_b.ts"),
+            UserMessage.Mention(start: 25, end: 47, label: "Water [it]"),
+        ]
+        let linked = UserMessage.linking(mentions, in: "Fix @file:a_b.ts 👍 with @thread:thr_garden0001.")
+        #expect(
+            linked == "Fix [a\\_b.ts](bb-mention://name/) 👍 with "
+                + "[Water \\[it\\]](bb-mention://thread/thr_garden0001).")
+        guard case .paragraph(let text) = MessageText(linked, keepsBreaks: true).blocks.first else {
+            Issue.record("It isn't one paragraph")
+            return
+        }
+        #expect(String(text.characters) == "Fix a_b.ts 👍 with Water [it].")
+        #expect(
+            text.runs.compactMap { $0.link.flatMap(MessageLink.init) } == [.name, .thread("thr_garden0001")])
     }
 
     // MARK: - Files
