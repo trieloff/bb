@@ -167,6 +167,23 @@ export const looks = {
       { startedAt: posted() - 40 * MINUTE },
     ),
   ],
+  "looks-ended": () => [
+    ...["format", "lint", "build", "size"].map((name) =>
+      command(`make ${name}`, `${name}: nothing to do`),
+    ),
+    card(
+      {
+        summary: "Everything is ready.",
+        questions: [
+          {
+            question: "Should the theme go out today?",
+            options: ["Today", "On Monday"],
+          },
+        ],
+      },
+      { startedAt: posted() - 70 * MINUTE },
+    ),
+  ],
   "looks-pull": () => [
     command(
       'gh pr comment 215 -R example/shop --body "The basket keeps them now."',

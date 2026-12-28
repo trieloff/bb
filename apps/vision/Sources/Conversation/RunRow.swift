@@ -16,7 +16,7 @@ struct RunRow: View {
         VStack(alignment: .leading, spacing: GalleryCard.gap) {
             if !run.calls.isEmpty {
                 NearGate(height: CallCard.height(scale), place: $place) {
-                    GalleryStrip(items: run.calls, isLive: run.isLive) { call in
+                    GalleryStrip(items: run.calls, isLive: run.isLive, beginsAtEnd: run.endsWithLook) { call in
                         CallCard.width(call, scale, in: column)
                     } card: { call in
                         CallCard(call: call, scale: scale) { opened = Opened(id: call.id) }

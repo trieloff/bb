@@ -12,12 +12,13 @@ extension SmokeTests {
 
     private func value(_ element: XCUIElement) -> String { (try? element.snapshot())?.value as? String ?? "" }
 
-    /// Brings a card of the last strip into view, from right to left.
-    private func bring(_ card: XCUIElement) {
+    /// Brings a card of the last strip into view. Which way to go, one that isn't made yet
+    /// can't tell.
+    private func bring(_ card: XCUIElement, back isBack: Bool = false) {
         let runs = conversation.descendants(matching: .any).matching(identifier: "run")
         let run = runs.element(boundBy: max(runs.count - 1, 0))
         for _ in 0..<8 where !(card.exists && card.frame.minX >= app.frame.minX - 1 && card.frame.maxX <= app.frame.maxX + 1) {
-            let isAhead = card.exists && card.frame.minX < app.frame.minX
+            let isAhead = card.exists ? card.frame.minX < app.frame.minX : isBack
             let (from, to) = isAhead ? (0.2, 0.8) : (0.8, 0.2)
             run.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.1)).press(
                 forDuration: 0.05, thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.1)),
@@ -57,6 +58,18 @@ extension SmokeTests {
         expect(conversation.staticTexts[message].firstMatch, "It doesn't lead to the thread")
     }
 
+    func testBeginsWithWhatATurnCameTo() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-ended"]))
+        let decision = call("1 question", "Should the theme go out today?")
+        expect(decision, "What it came to isn't there")
+        decision.rest()
+        XCTAssertGreaterThanOrEqual(decision.frame.minX, app.frame.minX, "It's only partly in view")
+        XCTAssertLessThanOrEqual(decision.frame.maxX, app.frame.maxX + 1, "It isn't in view")
+        let first = call("make format")
+        bring(first, back: true)
+        XCTAssertTrue(first.isHittable, "The strip doesn't go back to its first call")
+    }
+
     func testShowsDecisionsInSmall() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["looks-steps", "looks-decisions"]))
         let current = call("2 questions, 1 to do", "Open")
@@ -86,13 +99,15 @@ extension SmokeTests {
         XCTAssertTrue(call("Status", "The dark theme waits").exists, "The status isn't there")
         XCTAssertTrue(call("contrast of chart labels", "A palette of twelve").exists, "What was found isn't there")
         XCTAssertTrue(call("New automation", "Weekdays at 8:30").exists, "The automation isn't there")
+        // Each of these ends with one of them, so that's where its strip begins.
+        reach(call("Committed and pushed"), in: conversation, down: false)
         let tests = call("Tests", "2 failed, 71 passed, 3 skipped")
-        reach(tests, in: conversation, down: false)
         XCTAssertTrue(value(tests).contains("keeps the icon's contrast"), value(tests))
         XCTAssertTrue(call("Tests", "128 passed").exists, "Other tests aren't there")
         XCTAssertTrue(call("Committed and pushed", "6 files, 142 lines added").exists, "The commit isn't there")
-        let opened = call("Opened a pull request", "Add a dark theme to the settings")
-        reach(opened, in: conversation, down: false)
+        reach(call("Checks"), in: conversation, down: false)
+        XCTAssertTrue(
+            call("Opened a pull request", "Add a dark theme to the settings").exists, "What was opened isn't there")
         let merged = call("Merged a pull request", "Onboarding in three steps, demo#211")
         XCTAssertTrue(until { merged.exists }, "It doesn't know the pull request by its number")
         XCTAssertTrue(call("Closed 3").exists, "Several aren't there")

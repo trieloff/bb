@@ -6,9 +6,9 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     @Environment(\.threadColumn) private var column
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let items: [Item]
-    var alignment = HorizontalAlignment.leading
+    let alignment: HorizontalAlignment
     /// Whether to begin at the end, and go along with what's added there.
-    var isLive = false
+    let isLive: Bool
     let width: (Item) -> Double
     @ViewBuilder let card: (Item) -> Card
     /// Whether the person left it at its end.
@@ -17,7 +17,19 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     /// The cards that showed, or nearly.
     @State private var made: Set<Item.ID> = []
 
-    private var staysAtEnd: Bool { isLive || alignment == .trailing }
+    /// As it was when the strip came; what it's about may change while it's in view.
+    @State private var beganAtEnd: Bool
+
+    init(
+        items: [Item], alignment: HorizontalAlignment = .leading, isLive: Bool = false, beginsAtEnd: Bool = false,
+        width: @escaping (Item) -> Double, @ViewBuilder card: @escaping (Item) -> Card
+    ) {
+        (self.items, self.alignment, self.isLive) = (items, alignment, isLive)
+        (self.width, self.card) = (width, card)
+        _beganAtEnd = State(initialValue: isLive || beginsAtEnd)
+    }
+
+    private var staysAtEnd: Bool { isLive || beganAtEnd || alignment == .trailing }
 
     var body: some View {
         if items.count == 1, let item = items.first {

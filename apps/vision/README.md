@@ -817,7 +817,8 @@ only what the terminals' title lines say. `RunRow.swift` asks for the rest of a 
 with `call` once the person comes near it, and for what the server left out of a
 long output then, too. `GalleryStrip.swift` is the strip for anything that goes
 from edge to edge. Its height never depends on what's in it, so nothing in a thread
-moves when something arrives.
+moves when something arrives. A run's strip begins with its first call, or at its end
+while there may be more to come or if the last call has a look (below).
 
 With the rest of a call comes its `look` (`src/looks`), if it did one of the things
 `DisplayLook` lists. The package reads that from the command, the tool's arguments and

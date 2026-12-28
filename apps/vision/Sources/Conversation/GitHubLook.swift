@@ -32,7 +32,7 @@ struct GitHubLook: View {
         var symbol: String {
             item.sort == .issue ? "smallcircle.filled.circle" : state?.symbol ?? "arrow.triangle.pull"
         }
-        var shade: Shade { state?.shade ?? .quietLine }
+        var shade: Shade { state?.shade ?? .pullDraft }
     }
 
     var body: some View {

@@ -77,9 +77,9 @@ struct ResultsLook: View {
     private var parts: [Part] {
         [
             Part(count: look.failed, word: "failed", shade: .alarming),
-            Part(count: look.running, word: "running", shade: .slowLine),
+            Part(count: look.running, word: "running", shade: .asking),
             Part(count: look.passed, word: "passed", shade: .going),
-            Part(count: look.skipped, word: "skipped", shade: .quietLine),
+            Part(count: look.skipped, word: "skipped", shade: .pullDraft),
         ].filter { $0.count > 0 }
     }
 
@@ -158,7 +158,7 @@ struct CommitLook: View {
         ) {
             LookColumns(scale: scale) {
                 if look.files == nil {
-                    LookSign(symbol: "arrow.triangle.branch", shade: .quietLine)
+                    LookSign(symbol: "arrow.triangle.branch", shade: .pullDraft)
                 } else {
                     Rectangle().fill(.fill.quaternary).overlay { Size(added: look.added, removed: look.removed) }
                 }
@@ -194,7 +194,7 @@ struct CommitLook: View {
                 HStack(spacing: 3) {
                     ForEach(0..<Self.blocks, id: \.self) { index in
                         RoundedRectangle(cornerRadius: 2)
-                            .fill(total == 0 ? Shade.quietLine : index < green ? Shade.pullOpen : Shade.alarming)
+                            .fill(total == 0 ? Shade.pullDraft : index < green ? Shade.pullOpen : Shade.alarming)
                             .frame(width: 9, height: 9)
                     }
                 }

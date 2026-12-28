@@ -11,6 +11,9 @@ struct AgentRun: Decodable, Equatable, Sendable {
     let calls: [AgentCall]
     /// What it looked at or made.
     let pictures: [Picture]
+
+    /// Whether what it came to is worth seeing first.
+    var endsWithLook: Bool { calls.last?.hasLook == true }
 }
 
 /// A command, an edit, a search or whatever else an agent called.
