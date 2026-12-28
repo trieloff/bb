@@ -196,7 +196,7 @@ extension TimelineEngine {
         try call("learnArchived", server, threads, on: code)
     }
 
-    private func answer<Answer: Decodable>(
+    func answer<Answer: Decodable>(
         _ function: String, _ question: PromptQuestion
     ) throws -> Answer {
         try JSONDecoder().decode(

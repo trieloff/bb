@@ -171,15 +171,13 @@ extension SmokeTests {
         func testGoesToTheFieldWithTheKeyboard() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
-            for key in ["f", "k"] {
-                try begin(at: "Work")
-                app.typeKey(key, modifierFlags: .command)
-                let field = app.searchFields.firstMatch
-                expect(field, "⌘\(key) doesn't lead to the search", within: 5)
-                XCTAssertTrue(
-                    until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },
-                    "⌘\(key) doesn't go into the field")
-            }
+            try begin(at: "Work")
+            app.typeKey("f", modifierFlags: .command)
+            let field = app.searchFields.firstMatch
+            expect(field, "⌘F doesn't lead to the search", within: 5)
+            XCTAssertTrue(
+                until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },
+                "⌘F doesn't go into the field")
         }
     #endif
 }

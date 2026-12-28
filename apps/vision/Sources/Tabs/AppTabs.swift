@@ -20,6 +20,10 @@ struct AppTabs: View {
                 tabs
             #endif
         }
+        #if os(iOS)
+            .modifier(PalettePlace(shell: shell))
+            .background { JourneyKeeper(shell: shell, search: search) }
+        #endif
         .modifier(PageSheet(shell: shell))
         .modifier(NewProjectPlace(shell: shell))
         .modifier(PageFollower(shell: shell))

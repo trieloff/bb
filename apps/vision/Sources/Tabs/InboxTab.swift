@@ -13,7 +13,7 @@ struct InboxTab: View {
         TabFrame(shell: shell, tab: .inbox, front: InboxFront(shell: shell, places: places)) { isDesk in
             items(isDesk)
                 .toolbar {
-                    if let origin = places.origin, !places.hasFloatingSidebars {
+                    if let origin = places.origin, !places.hasJourneyButtons {
                         ToolbarItem(placement: .topBarLeading) { BackToOrigin(thread: origin.thread) }
                     }
                 }

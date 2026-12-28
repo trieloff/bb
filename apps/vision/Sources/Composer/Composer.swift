@@ -92,6 +92,7 @@ final class Composer {
     private(set) var isEditing = false
     /// Asks the box to take the keyboard, or let go of it.
     private(set) var focusRequest = FocusRequest(isFocused: false, count: 0)
+    @ObservationIgnored private var expectsWriting: ContinuousClock.Instant?
     /// What's written now, and where the cursor is.
     @ObservationIgnored private(set) var written = Shown()
     /// Where in the window the pills above the box are.
@@ -291,6 +292,7 @@ final class Composer {
     // MARK: - The keyboard
 
     func began() {
+        expectsWriting = nil
         guard !isEditing else { return }
         isEditing = true
         isInterrupted = false
@@ -305,8 +307,20 @@ final class Composer {
         if saving != nil { saveNow() }
     }
 
+    /// Has the box take the keyboard, also if it's still to come.
+    func expectWriting() {
+        expectsWriting = .now
+        requestFocus(true)
+    }
+
+    /// Whether it's to take the keyboard as it comes into view.
+    var isExpected: Bool { expectsWriting.map { .now - $0 < .seconds(3) } ?? false }
+
     func requestFocus(_ isFocused: Bool) {
-        if !isFocused { leftSince = .now }
+        if !isFocused {
+            leftSince = .now
+            expectsWriting = nil
+        }
         focusRequest = FocusRequest(isFocused: isFocused, count: focusRequest.count + 1)
     }
 

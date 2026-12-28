@@ -94,7 +94,7 @@ private struct ThreadBar: ViewModifier {
                 .toolbarVisibility(places.isStacked ? .hidden : .automatic, for: .tabBar)
             #endif
             #if targetEnvironment(macCatalyst)
-                .background { WindowSubtitle(text: subtitle) }
+                .background { WindowSubtitle(text: shell.subtitle(of: thread)) }
                 .toolbarBackgroundVisibility(
                     shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
                 .toolbar {
@@ -119,14 +119,6 @@ private struct ThreadBar: ViewModifier {
                 if let isOnPicture { shell.isBarOnPicture = isOnPicture }
             }
     }
-
-    #if targetEnvironment(macCatalyst)
-        /// The thread it belongs to, or else its project.
-        private var subtitle: String {
-            shell.origin(of: thread).map { "↩ \($0.title)" }
-                ?? model.board.thread(thread.threadID)?.projectName ?? ""
-        }
-    #endif
 
     private var signs: Color { .signs(isOnPicture: isBarOnPicture, in: colorScheme) }
 

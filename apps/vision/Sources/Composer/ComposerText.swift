@@ -128,6 +128,12 @@ struct ComposerText: UIViewRepresentable {
 
 final class ComposerTextView: UITextView {
     var composer: Composer?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil, composer?.isExpected == true { becomeFirstResponder() }
+    }
+
     var placeholder = "" { didSet { if placeholder != oldValue { updatePlaceholder() } } }
     private let hint = UILabel()
     /// What a mention is written in, as a link is in a message.

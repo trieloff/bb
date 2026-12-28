@@ -127,16 +127,21 @@ struct NewThreadButton: View {
     let shell: WebShell
 
     var body: some View {
-        Button("New thread", systemImage: "square.and.pencil") {
-            if let project { places.begin(in: project, with: shell) } else { places.page = "/" }
-        }
-        .keyboardShortcut("n", modifiers: .command)
+        Button("New thread", systemImage: "square.and.pencil") { places.beginThread(with: shell) }
+            .keyboardShortcut("n", modifiers: .command)
     }
+}
 
+extension AppPlaces {
     /// Where a thread has the window to itself, the next one is for its project.
-    private var project: String? {
-        guard !places.isStacked, !places.showsList, let thread = places.thread else { return nil }
-        return thread.projectID ?? shell.model.board.thread(thread.threadID)?.projectID
+    func beginThread(with shell: WebShell) {
+        if !isStacked, !showsList, let thread,
+            let project = thread.projectID ?? shell.model.board.thread(thread.threadID)?.projectID
+        {
+            begin(in: project, with: shell)
+        } else {
+            page = "/"
+        }
     }
 }
 

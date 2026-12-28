@@ -22,7 +22,7 @@ struct AppCommands: Commands {
         }
         CommandGroup(before: .sidebar) {
             ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { place, tab in
-                Button(tab.title, systemImage: tab.symbol) { go(to: tab) }
+                Button(tab.title, systemImage: tab.symbol) { places?.visit(tab) }
                     .keyboardShortcut(KeyEquivalent(Character("\(place + 1)")), modifiers: .command)
                     .disabled(places == nil)
             }
@@ -43,15 +43,41 @@ struct AppCommands: Commands {
             #endif
             Divider()
         }
+        CommandMenu("Go") {
+            Button("Back", systemImage: "chevron.backward") { places?.go(.back) }
+                .keyboardShortcut("[", modifiers: .command)
+                .disabled(places.map { $0.ways(.back).isEmpty && $0.page == nil } ?? true)
+            Button("Forward", systemImage: "chevron.forward") { places?.go(.forward) }
+                .keyboardShortcut("]", modifiers: .command)
+                .disabled(places?.ways(.forward).isEmpty ?? true)
+            #if targetEnvironment(macCatalyst)
+                Divider()
+                ways("Back To", .back)
+                ways("Forward To", .forward)
+            #endif
+            if UIDevice.current.isRoomy {
+                Divider()
+                Button("Open Quickly…", systemImage: "magnifyingglass") { togglePalette() }
+                    .keyboardShortcut("k", modifiers: .command)
+                    .disabled(places == nil)
+            }
+        }
     }
 
-    private func go(to tab: AppTab) {
-        guard let places else { return }
-        if tab == .search {
-            places.askForSearch()
-        } else {
-            places.showsList = true
-            places.choose(tab)
+    #if targetEnvironment(macCatalyst)
+        /// What holding a button lists elsewhere.
+        private func ways(_ title: String, _ turn: AppPlaces.Turn) -> some View {
+            Menu(title) {
+                if let places { JourneyWays(model: model, places: places, turn: turn) }
+            }
+            .disabled(places?.ways(turn).isEmpty ?? true)
         }
+    #endif
+
+    private func togglePalette() {
+        // These lie over the window, and would lie over the palette.
+        guard let places, !model.isShowingServers, !model.isShowingOpenSource, !places.isAddingProject
+        else { return }
+        places.showsPalette.toggle()
     }
 }

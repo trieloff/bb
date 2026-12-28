@@ -72,8 +72,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
   issues, and files, each in a section of its own. Chips narrow it down to a
   project, a coordinator, this week or unread threads. A message opens its thread
-  at that place, and a file opens beside its thread. ⌘F and ⌘K lead to the
-  field. Pull requests and issues need bb-decisions with `searchWork`; without it,
+  at that place, and a file opens beside its thread. ⌘F leads to the field,
+  and so does ⌘K on an iPhone and Apple Vision Pro. Pull requests and issues need bb-decisions with `searchWork`; without it,
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
   backups, until you clear them. The field is the app's own (`SearchBox.swift`): on an
@@ -88,6 +88,23 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   are last searches, and three suggestions with the topic among them. Topics need
   bb-decisions with `listTopics`; a server without it isn't asked again for an hour
   (`ThreadTopics.swift`).
+- **The palette** opens with ⌘K (or ⇧⌘P, as in bb) on a Mac and an iPad with a keyboard,
+  over whatever is in the window; ⌘K or Escape closes it, and the cursor is back where it
+  was. It has the threads the window was in, the last one first and the one before
+  chosen: ⌘K, Return goes to and fro between two. Type to find threads and projects, and
+  after them commands, in any order of words and with small mistakes
+  (`packages/vision-timeline/src/palette.ts`, with the matcher of the `@` mentions). Of
+  what matches as well, threads you were in come first, then the latest; archived ones and
+  the one in view come last. A project begins a new thread there. Commands are what the
+  app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
+  row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
+  ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
+  bb's code is asked for anything (`Handheld/Palette.swift`).
+- **Back and forward** (⌘[ and ⌘]) go through the threads the window has shown, on a Mac
+  and an iPad with the list beside the thread. Hold a button for where it leads. A step is
+  a thread, and the Inbox with what it waits for is another; the tab comes along. A page in
+  a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed over until
+  that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -673,7 +690,12 @@ the talk goes on whatever the app shows.
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
-  servers and the sidebar (`AppCommands.swift`).
+  servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
+  (`AppCommands.swift`).
+- Back and forward stand beside the sidebar's button. The system would put its own title
+  between them, so the main window writes its title itself (`WindowTitle`). A button that
+  leads nowhere can't be disabled, so it's only faint, and as holding one would need an
+  arrow of its own, the lists are in the menu bar (`JourneyButtons.swift`).
 - A sheet there doesn't get the objects a window gives its views. Hand it those it needs
   with `.environment`, or it crashes.
 - It has no widgets, and pairing takes the code instead of the camera.
