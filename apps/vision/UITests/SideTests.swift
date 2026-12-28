@@ -132,6 +132,17 @@ extension SmokeTests {
         XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "The details are that big")
     }
 
+    func testHasTheAddressOfAServer() throws {
+        layDown()
+        try begin(in: .toggle, waitingWith: Pending(rows: ["shared"]))
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        let server = row("Port 4631")
+        expect(server, "The server it shared isn't there", within: 5)
+        XCTAssertTrue(server.label.contains("demo--4631.example.com"), server.label)
+        XCTAssertFalse(row("Port 5173").exists, "One of another thread is there too")
+    }
+
     func testOpensItsSessionInRex() throws {
         layDown()
         try begin(in: .toggle)

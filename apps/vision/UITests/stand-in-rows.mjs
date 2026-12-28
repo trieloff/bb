@@ -37,6 +37,7 @@ One thing is left for you: the icon in the header works in teal, blue and pink, 
 ![Dark](/demo/pictures/home-dark.png)
 
 The labels are easy to read in both.`,
+  shared: `The preview runs. Open [the shop with the dark theme](https://demo--4631.example.com/cart) to try it.`,
   linked: `[The cart in the light](/demo/pictures/phone-light.png)`,
   report: `The coupons stay in the cart now, also after signing in. It's tested and yours to release.
 

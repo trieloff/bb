@@ -27,11 +27,30 @@ final class Conversation {
         }
     }
 
+    private struct Gist: Equatable {
+        let showpieces: [Showpiece]
+        let traces: ServerTraces
+        var isEmpty: Bool { showpieces.isEmpty && traces.isEmpty }
+
+        init(_ row: TimelineRow) {
+            showpieces = Showpiece.all(in: row)
+            traces = ServerTraces(row)
+        }
+    }
+
     let threadID: String
     let projectID: String?
     let pending: Pending
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
+    /// The pages, surfaces and pictures in the messages that are here, the latest first.
+    /// This and the next are kept, as the details and the header would else be made anew
+    /// with each piece of an answer.
+    private(set) var showpieces: [Showpiece] = []
+    /// What the messages say of servers.
+    private(set) var serverTraces = ServerTraces()
+    /// Those of each row that has any.
+    @ObservationIgnored private var gists: [Entry.ID: Gist] = [:]
     private(set) var working: TimelineEngine.Working?
     /// What the agent did, if nothing was said since.
     var lastRun: AgentRun? {
@@ -443,6 +462,7 @@ final class Conversation {
         }
         let first = entries.first?.id
         if let order = update.order { entries = order.compactMap { known[$0] } }
+        sumUp(update)
         let place = entries.firstIndex { $0.id == first } ?? 0
         growth = place > 0 ? .atStart : isOpening ? .inside : .atEnd
         if working != update.working { working = update.working }
@@ -451,7 +471,7 @@ final class Conversation {
             self.work = work
             stopping.formIntersection(work.flatMap(\.items).compactMap(\.stopId))
         }
-        if let context = update.context { self.context = context.usage }
+        if let context = update.context, context.usage != self.context { self.context = context.usage }
         noticeSent()
         if isArriving, wanted == nil, let new = entries.first(where: \.isDivider) {
             isArriving = false
@@ -459,6 +479,27 @@ final class Conversation {
         }
         isNewAbove = update.isNewAbove ?? false
         if phase != .ready { phase = .ready }
+    }
+
+    /// Works out what the details and the header say of the messages, and only looks at
+    /// the rows that changed.
+    private func sumUp(_ update: TimelineEngine.Update) {
+        let before = gists
+        for row in update.rows {
+            let gist = Gist(row)
+            gists[row.id] = gist.isEmpty ? nil : gist
+        }
+        if let order = update.order, !gists.isEmpty {
+            let ids = Set(order)
+            gists = gists.filter { ids.contains($0.key) }
+        }
+        // Another order alone may change that of the pieces.
+        guard update.order != nil || gists != before else { return }
+        let found = gists.isEmpty ? [] : entries.compactMap { gists[$0.id] }
+        let pieces = found.reversed().flatMap(\.showpieces)
+        if pieces != showpieces { showpieces = pieces }
+        let traces = found.reduce(into: ServerTraces()) { $0.add($1.traces) }
+        if traces != serverTraces { serverTraces = traces }
     }
 
     /// Where the latest change was. Earlier entries come in all at once, but
