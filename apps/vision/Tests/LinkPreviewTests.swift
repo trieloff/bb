@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+import UIKit
+import WebKit
 
 @testable import BBVision
 
@@ -92,21 +94,33 @@ struct LinkPreviewTests {
 
 @MainActor
 struct PostShotTests {
-    private static let photo = "<img src='\(drawn("red"))' width='300' height='150'>"
-
-    private static func drawn(_ colour: String) -> String {
-        "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22150%22>"
-            + "<rect width=%22300%22 height=%22150%22/>"
-            + "<rect width=%22150%22 height=%22150%22 fill=%22\(colour)%22/></svg>"
-    }
+    private static let photo = "<img src='\(drawn)' width='300' height='150'>"
+    /// Its left half is red, the other black.
+    private static let drawn =
+        "data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22300%22 height=%22150%22 "
+        + "viewBox=%220 0 300 150%22 preserveAspectRatio=%22none%22><rect width=%22300%22 height=%22150%22/>"
+        + "<rect width=%22150%22 height=%22150%22 fill=%22red%22/></svg>"
 
     private static func face(_ name: String) -> String {
-        "<b data-testid='UserAvatar-Container-\(name)'><img src='\(drawn("blue"))' width='48' height='48'></b>"
+        "<b data-testid='UserAvatar-Container-\(name)'><img src='\(drawn)' width='48' height='48'></b>"
     }
 
     private func shot(_ html: String) async throws -> PageCamera.PostShot? {
         let page = try await ScriptedPage(html)
-        return await PageCamera.postShot(of: page.webView, width: 200, atMost: .seconds(3))
+        return await PageCamera.postShot(of: page.webView, atMost: .seconds(3))
+    }
+
+    private func isRed(_ image: UIImage, at share: Double) throws -> Bool {
+        let pixels = try #require(image.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try #require(
+            CGContext(
+                data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let (width, height) = (Double(pixels.width), Double(pixels.height))
+        context.draw(pixels, in: CGRect(x: -width * share, y: -height / 2, width: width, height: height))
+        #expect(pixel[1] < 60 && pixel[2] < 60, "There's something else")
+        return pixel[0] > 180
     }
 
     @Test func cutsOutThePhotoAndTheFace() async throws {
@@ -114,14 +128,30 @@ struct PostShotTests {
         let taken = try await shot("<article>\(Self.face("mira"))\(words)\(Self.photo)</article>")
         let shot = try #require(taken)
         #expect(abs(shot.photo.size.width / shot.photo.size.height - 298.0 / 148) < 0.05, "\(shot.photo.size)")
-        #expect(shot.face != nil)
+        let face = try #require(shot.face)
+        for picture in [shot.photo, face] {
+            #expect(try isRed(picture, at: 0.02) && !isRed(picture, at: 0.98), "It's a wrong part")
+        }
+        #expect(try isRed(shot.photo, at: 0.45) && !isRed(shot.photo, at: 0.55), "It's shifted")
+    }
+
+    @Test func cutsRightWhereAPageSaysNoWidth() async throws {
+        let html = "<!doctype html><head></head><article>\(Self.face("mira"))<p>Done.</p>\(Self.photo)</article>"
+        let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 550, height: 1200))
+        let staged = try Staged(view)
+        view.loadHTMLString(html, baseURL: nil)
+        let taken = await PageCamera.postShot(of: view, atMost: .seconds(6))
+        withExtendedLifetime(staged) {}
+        let shot = try #require(taken)
+        #expect(abs(shot.photo.size.width - 298) < 2, "\(shot.photo.size)")
+        #expect(try isRed(shot.photo, at: 0.45) && !isRed(shot.photo, at: 0.55), "It's shifted")
     }
 
     @Test func takesTheStillOfAVideoWithoutWhatIsOnIt() async throws {
         let button = "<b role='button' style='position: absolute; top: 0; left: 0'>Watch</b>"
         let video = "<div data-testid='videoComponent' style='position: relative'>\(Self.photo)\(button)</div>"
         let page = try await ScriptedPage("<article>\(Self.face("mira"))\(video)</article>")
-        let taken = await PageCamera.postShot(of: page.webView, width: 200, atMost: .seconds(3))
+        let taken = await PageCamera.postShot(of: page.webView, atMost: .seconds(3))
         let shot = try #require(taken)
         #expect(shot.isVideo)
         let look = "result = getComputedStyle(document.querySelector('[role]')).visibility"

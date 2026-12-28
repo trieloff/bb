@@ -213,7 +213,7 @@ final class LinkPreviews {
             return .init(photo: image, face: images.object(forKey: face), isVideo: videos.contains(url))
         }
         guard !blanks.contains(url) else { return nil }
-        guard let shot = await camera.shootPost(url, width: LinkCard.widest) else {
+        guard let shot = await camera.shootPost(url) else {
             if !Task.isCancelled { blanks.insert(url) }
             return nil
         }
@@ -306,11 +306,11 @@ struct PullRequestLink: Equatable, Hashable, Sendable {
             let number = Int(parts[parts.startIndex + 3]), number > 0
         else { return nil }
         let (owner, project) = (parts[parts.startIndex], parts[parts.startIndex + 1])
-        guard let url = URL(string: "https://github.com/\(owner)/\(project)/pull/\(number)") else { return nil }
+        guard let whole = URL(string: "https://github.com/\(owner)/\(project)/pull/\(number)") else { return nil }
         name = "\(project)#\(number)"
         isOnlyPart = url.fragment()?.contains(/^(?:issuecomment|discussion_r|r\d|pullrequestreview)/) == true
             || parts.count >= 6 && parts[parts.startIndex + 4] == "commits"
-        self.url = url
+        self.url = whole
     }
 
     /// Whether a message is what the plugin wrote for one of its buttons. The person

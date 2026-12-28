@@ -1,6 +1,13 @@
 function lookAtPost() {
   const post = document.querySelector("article");
   if (!post) return null;
+  if (!document.querySelector('meta[name="viewport"]')) {
+    const size = document.createElement("meta");
+    size.name = "viewport";
+    size.content = "width=device-width";
+    document.head.append(size);
+    return null;
+  }
   const frame = (element) => {
     const { x, y, width, height } = element.getBoundingClientRect();
     return [x, y, width, height];
@@ -32,6 +39,7 @@ function lookAtPost() {
     photo: frame(photo),
     face: portrait?.naturalWidth > 1 ? frame(portrait) : null,
     isVideo: Boolean(video),
+    width: innerWidth,
     isWaiting: portrait?.complete === false,
   });
 }

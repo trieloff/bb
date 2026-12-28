@@ -36,11 +36,11 @@ final class PageCamera {
     }
 
     /// The photo of a post on X, from the page X has for showing it elsewhere.
-    func shootPost(_ url: URL, width: Double) async -> PostShot? {
+    func shootPost(_ url: URL) async -> PostShot? {
         await inTurn {
             let isDark = Self.window?.traitCollection.userInterfaceStyle == .dark
             guard let page = Self.embed(of: url, isDark: isDark) else { return nil }
-            return await self.open(page, size: Self.postSize) { await Self.postShot(of: $0, width: width) }
+            return await self.open(page, size: Self.postSize) { await Self.postShot(of: $0) }
         }
     }
 
@@ -102,15 +102,19 @@ final class PageCamera {
     private func take(_ url: URL, width: Double) async -> Shot? {
         await open(url, size: Self.size) { view in
             guard await Self.isWorthShowing(view),
-                let image = await Self.image(of: view.bounds, in: view, width: width), !Self.isBlank(image)
+                let image = await Self.image(of: view, width: width), !Self.isBlank(image)
             else { return nil }
             return Shot(image: image, title: view.title.flatMap { $0.isEmpty ? nil : $0 })
         }
     }
 
-    private static func image(of part: CGRect, in view: WKWebView, width: Double) async -> UIImage? {
+    private static func image(of view: WKWebView, width: Double) async -> UIImage? {
+        #if !os(visionOS)
+            // It would blur what's at the top.
+            view.scrollView.topEdgeEffect.isHidden = true
+        #endif
         let snapshot = WKSnapshotConfiguration()
-        snapshot.rect = part
+        snapshot.rect = view.bounds
         snapshot.snapshotWidth = NSNumber(value: width)
         return try? await view.takeSnapshot(configuration: snapshot)
     }
@@ -120,38 +124,54 @@ final class PageCamera {
         let photo: [Double]
         let face: [Double]?
         let isVideo: Bool
+        /// How wide the page is in its own measure.
+        let width: Double
         /// Whether the face is still on its way.
         let isWaiting: Bool
 
-        /// Without the line around it, and only what's in view.
-        @MainActor static func part(_ frame: [Double], of view: WKWebView) -> CGRect? {
-            guard frame.count == 4 else { return nil }
+        /// Cuts one out of a picture of the page, without the line around it.
+        func part(_ frame: [Double], of page: UIImage) -> UIImage? {
+            guard frame.count == 4, width > 0, let pixels = page.cgImage else { return nil }
+            let scale = Double(pixels.width) / width
             let part = CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3])
-                .insetBy(dx: 1, dy: 1).intersection(view.bounds)
-            return part.width >= 20 && part.height >= 20 ? part : nil
+                .insetBy(dx: 1, dy: 1).applying(.init(scaleX: scale, y: scale)).integral
+                .intersection(CGRect(x: 0, y: 0, width: pixels.width, height: pixels.height))
+            guard part.width >= 20 * scale, part.height >= 20 * scale else { return nil }
+            guard let cut = pixels.cropping(to: part) else { return nil }
+            // Drawn anew, or it keeps all of the page.
+            let size = CGSize(width: part.width / page.scale, height: part.height / page.scale)
+            let format = UIGraphicsImageRendererFormat()
+            (format.scale, format.opaque) = (page.scale, true)
+            return UIGraphicsImageRenderer(size: size, format: format).image { _ in
+                UIImage(cgImage: cut).draw(in: CGRect(origin: .zero, size: size))
+            }
         }
     }
 
     /// Waits for both to be there, and to stay where they are. One that's gone, or that X
     /// doesn't show to everyone, has none.
     static func postShot(
-        of view: WKWebView, width: Double, atMost limit: Duration = .seconds(15)
+        of view: WKWebView, atMost limit: Duration = .seconds(15)
     ) async -> PostShot? {
         let end = ContinuousClock.now + limit
         var last: PostLook?
         while .now < end {
             let look = await ask(postScript, view, PostLook.self)
-            if let look, look == last, !look.isWaiting { break }
+            // Without the face rather than without the photo.
+            let isReady = look?.isWaiting == false || .now + .seconds(1) > end
+            if let look, look == last, isReady, let page = await image(of: view, width: view.bounds.width),
+                // It may have moved meanwhile.
+                await ask(postScript, view, PostLook.self) == look
+            {
+                guard let photo = look.part(look.photo, of: page), !isBlank(photo) else { return nil }
+                let face = look.face.flatMap { look.part($0, of: page) }
+                return PostShot(photo: photo, face: face, isVideo: look.isVideo)
+            }
             last = look
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return nil }
         }
-        guard let last, let part = PostLook.part(last.photo, of: view),
-            let photo = await image(of: part, in: view, width: width), !isBlank(photo)
-        else { return nil }
-        let place = last.face.flatMap { PostLook.part($0, of: view) }
-        let face = if let place { await image(of: place, in: view, width: place.width) } else { UIImage?.none }
-        return PostShot(photo: photo, face: face, isVideo: last.isVideo)
+        return nil
     }
 
     /// What there is to see of a page right now.

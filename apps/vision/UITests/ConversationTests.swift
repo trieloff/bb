@@ -171,6 +171,7 @@ extension SmokeTests {
         try begin(in: .toggle, waitingWith: Pending(rows: ["kinds"]))
         let strip = conversation.descendants(matching: .any).matching(identifier: "links").firstMatch
         XCTAssertTrue(until(within: 20) { strip.exists && strip.label == "13 links" }, strip.exists ? strip.label : "")
+        reach(strip, in: conversation)
         let height = strip.frame.height
         for start in [
             "Mira Example on X: Dark mode is done.", "Jon Sample on X: The new settings, side by side., with a photo",
@@ -180,8 +181,11 @@ extension SmokeTests {
         ] {
             let card = strip.descendants(matching: .any)
                 .matching(NSPredicate(format: "identifier == 'link-card' AND label BEGINSWITH %@", start)).firstMatch
-            for _ in 0..<8 where !card.exists || !card.isHittable { strip.swipeLeft(velocity: .slow) }
-            XCTAssertTrue(card.exists, "There's no card that says “\(start)”")
+            func isInView() -> Bool {
+                card.exists && app.frame.contains(CGPoint(x: card.frame.midX, y: card.frame.midY))
+            }
+            for _ in 0..<8 where !isInView() { strip.swipeLeft(velocity: .slow) }
+            XCTAssertTrue(isInView(), "There's no card that says “\(start)”")
         }
         XCTAssertEqual(strip.frame.height, height, accuracy: 1, "What came changed the size of the cards")
     }
