@@ -674,6 +674,12 @@ the talk goes on whatever the app shows.
 - A sheet there doesn't get the objects a window gives its views. Hand it those it needs
   with `.environment`, or it crashes.
 - It has no widgets, and pairing takes the code instead of the camera.
+- A window there is large, and with every step of a scroll SwiftUI goes through all that's made
+  in it. So each entry of a conversation has a view of UIKit's to itself (`Apart.swift`), which
+  is out of the window while it's more than a screen away. SwiftUI tells nothing across its
+  edge: `RowSight` says how near it is (`tellsNearness`), it says how high it is itself, and
+  `panels` says what the sidebars cover. Pages, surfaces and dividers ask more than that and
+  stay with the rest. `entriesStandApart` turns it on, in the tests on a simulator as well.
 
 ## Building
 
