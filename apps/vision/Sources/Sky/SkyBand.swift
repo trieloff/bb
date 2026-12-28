@@ -161,12 +161,14 @@ struct SkyBand: View {
 struct ThreadGround: View {
     @Environment(\.sky) private var sky
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.self) private var environment
+    @Environment(\.colorScheme) private var colorScheme
 
     private static let glow = 110.0
 
     var body: some View {
         if let sky, contrast != .increased {
+            // In the closure it would stay as it is when light and dark change.
+            let bubble = sky.bubble.color(in: colorScheme)
             GeometryReader { proxy in
                 ZStack(alignment: .top) {
                     #if os(visionOS)
@@ -174,7 +176,6 @@ struct ThreadGround: View {
                     #else
                         Rectangle().fill(sky.ground)
                     #endif
-                    let bubble = sky.bubble.resolve(in: environment)
                     LinearGradient(
                         colors: [bubble.opacity(0.75), bubble.opacity(0)], startPoint: .top,
                         endPoint: .bottom
