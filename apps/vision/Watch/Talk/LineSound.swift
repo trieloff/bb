@@ -56,7 +56,7 @@ enum LineFormat {
 
 /// Not in the Simulator: it would play through the Mac's speakers.
 @MainActor
-final class WatchSound: LineSound {
+final class DeviceSound: LineSound {
     enum Failure: Error, LocalizedError {
         case noMicrophone
         var errorDescription: String? { "There’s no microphone to use." }
@@ -100,7 +100,11 @@ final class WatchSound: LineSound {
         let session = AVAudioSession.sharedInstance()
         if !isCall {
             try Self.prepare()
-            guard try await session.activate(options: []) else { throw VoiceRecorder.Failure.couldNotStart }
+            #if os(watchOS)
+                guard try await session.activate(options: []) else { throw VoiceRecorder.Failure.couldNotStart }
+            #else
+                try session.setActive(true)
+            #endif
         }
         do {
             try engine.inputNode.setVoiceProcessingEnabled(true)
@@ -126,18 +130,24 @@ final class WatchSound: LineSound {
         isRunning = true
         self.onNews = onNews
         watch(session)
-        guard !isCall else { return }
-        renewal = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: Self.renewalPause)
-                if !Task.isCancelled { await self?.renew() }
+        #if os(watchOS)
+            guard !isCall else { return }
+            renewal = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: Self.renewalPause)
+                    if !Task.isCancelled { await self?.renew() }
+                }
             }
-        }
+        #endif
     }
 
     func renew() async {
         guard !isCall, isRunning else { return }
-        _ = try? await AVAudioSession.sharedInstance().activate(options: [])
+        #if os(watchOS)
+            _ = try? await AVAudioSession.sharedInstance().activate(options: [])
+        #else
+            try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
     }
 
     /// Runs on the audio thread, too.

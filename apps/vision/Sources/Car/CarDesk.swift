@@ -1,0 +1,148 @@
+import Foundation
+import Observation
+import UIKit
+
+/// What the car needs of the app: the talk, what waits, and the answers. It asks the
+/// server itself, as the app may have no window on the iPhone.
+@MainActor
+@Observable
+final class CarDesk {
+    let line: OpenLine
+    let desk = AttentionDesk()
+    private(set) var problem: CarPlan.Problem?
+    @ObservationIgnored private let link: ServerLink?
+    /// The designs and photos one can choose from, small enough for the car's screen.
+    private(set) var pictures: [Picture: UIImage] = [:]
+    /// What isn't a picture, so that nobody asks for it over and over.
+    @ObservationIgnored private var useless: Set<Picture> = []
+    @ObservationIgnored private var fetching: Task<Void, Never>?
+    @ObservationIgnored private var reading: Task<Void, Never>?
+
+    struct Picture: Hashable {
+        enum Place: Hashable {
+            case choice(AttentionChoice.ID)
+            /// One of what the question is about.
+            case question(Int)
+        }
+
+        let entry: Attention.Entry.ID
+        /// The same question can come again, with other pictures.
+        let posted: Date
+        let place: Place
+
+        init(_ place: Place, on entry: Attention.Entry) {
+            (self.entry, posted, self.place) = (entry.id, entry.since, place)
+        }
+    }
+
+    /// How often it looks for news while someone does.
+    private static let pause = Duration.seconds(10)
+
+    init(link: ServerLink? = try? ServerLink.current(), line: OpenLine = OpenLine()) {
+        self.link = link
+        self.line = line
+        guard let link else {
+            problem = .needsPhone
+            return
+        }
+        desk.attach { request in
+            try await link.send(request.method, request.path, request.body, type: request.bodyType)
+        }
+        line.onAnswer = { [weak self] in Task { await self?.refresh() } }
+    }
+
+    var stops: [Attention.Stop]? { desk.attention?.stops }
+
+    var hasServer: Bool { link != nil }
+
+    func follow(_ isFollowing: Bool) {
+        reading?.cancel()
+        reading = nil
+        guard isFollowing else { return }
+        reading = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refresh()
+                try? await Task.sleep(for: Self.pause)
+            }
+        }
+    }
+
+    func refresh() async {
+        guard let link else { return }
+        let began = ContinuousClock.now
+        do {
+            let attention = try await link.attention()
+            problem = nil
+            desk.receive(attention, asOf: began)
+            fetchPictures()
+        } catch is CancellationError {
+        } catch let error as URLError where error.code == .cancelled {
+        } catch {
+            // What's there stays there through a tunnel.
+            problem = CarPlan.Problem(error)
+        }
+    }
+
+    /// Brings those that aren't here yet. One that didn't get through is tried again with
+    /// the next news.
+    private func fetchPictures() {
+        guard fetching == nil, let link, let stops else { return }
+        let entries = CarPlan.rows(stops, most: .max).map(\.entry)
+        let sources = entries.flatMap(CarPlan.pictures)
+        let wanted = Set(sources.map(\.picture))
+        pictures = pictures.filter { wanted.contains($0.key) }
+        useless.formIntersection(wanted)
+        fetching = Task { [weak self] in
+            for source in sources {
+                guard let self, !Task.isCancelled else { return }
+                let key = source.picture
+                guard pictures[key] == nil, !useless.contains(key),
+                    let data = try? await Self.data(source, from: link)
+                else { continue }
+                if let picture = await PictureReader.image(in: data, fitting: 900) {
+                    pictures[key] = picture
+                } else {
+                    useless.insert(key)
+                }
+            }
+            self?.fetching = nil
+        }
+    }
+
+    private static func data(_ source: CarPlan.PictureSource, from link: ServerLink) async throws -> Data {
+        if let request = ThreadBoard.webRequest(for: source.address) {
+            return try await URLSession.shared.data(for: request).0
+        }
+        let entry = source.entry
+        let request = ThreadBoard.request(
+            for: source.place, of: source.itemID, in: entry.threadID, posted: entry.since)
+        return try await link.send(request.method, request.path, query: request.query, canRepeat: true)
+    }
+
+    func talk(about entry: Attention.Entry? = nil) async {
+        let subject = entry.map { OpenLine.Subject(threadID: $0.threadID, entryID: $0.id) }
+        if hasServer { await line.start(about: subject) }
+    }
+
+    /// Gives an answer by hand, and has the voice know.
+    func give(_ answer: AttentionAnswer, to entry: Attention.Entry, saying receipt: String) async {
+        if await desk.answer(answer, saying: receipt) {
+            line.answered(entry.id, receipt, isUndone: false)
+        }
+        await refresh()
+    }
+
+    func undo() async {
+        guard let last = desk.undoable else { return }
+        await desk.undo()
+        line.answered(last.entryID, last.text, isUndone: true)
+        await refresh()
+    }
+
+    func close() {
+        follow(false)
+        line.hangUp()
+        // An answer that's still held goes out.
+        Task { [desk] in await desk.release() }
+    }
+}

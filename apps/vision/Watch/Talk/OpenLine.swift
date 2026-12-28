@@ -72,6 +72,23 @@ final class OpenLine {
     private static let path = "plugins/audio/http/voice"
     private static let wayKey = "line-way"
     private static let mostTries = 8
+    /// Only a watch has to make a call of it to keep a connection, and only there is
+    /// one to be made.
+    private static let mayCall: Bool = {
+        #if os(watchOS)
+            true
+        #else
+            false
+        #endif
+    }()
+    /// What the voice should know of where the person is.
+    private static let whereabouts: String = {
+        #if os(watchOS)
+            "The user is on their Apple Watch, which has no message box and shows no projects."
+        #else
+            "The user is driving. The car shows what waits, but no message box and no projects."
+        #endif
+    }()
     /// As many as a watch has room for.
     private static let mostLines = 4
     /// After as many without a connection it's tried another way.
@@ -100,7 +117,7 @@ final class OpenLine {
         #if targetEnvironment(simulator)
             PretendSound()
         #else
-            WatchSound(isCall: way == .call)
+            DeviceSound(isCall: way == .call)
         #endif
     }
 
@@ -115,7 +132,8 @@ final class OpenLine {
         (state, lines, deed, reason, endsAt) = (.connecting, [], nil, nil, nil)
         (voice, level, isMuted, answers) = (.nobody, 0, false, [])
         (tries, hasConnected, isEnding) = (0, false, false)
-        await begin(kept.string(forKey: Self.wayKey).flatMap(LineLog.Way.init) ?? .sound)
+        let way = kept.string(forKey: Self.wayKey).flatMap(LineLog.Way.init) ?? .sound
+        await begin(Self.mayCall ? way : .sound)
     }
 
     private func begin(_ way: LineLog.Way) async {
@@ -133,7 +151,7 @@ final class OpenLine {
 
     private func startCall() async throws {
         #if !targetEnvironment(simulator)
-            try WatchSound.prepare()
+            try DeviceSound.prepare()
         #endif
         let call = LineCall()
         self.call = call
@@ -277,7 +295,9 @@ final class OpenLine {
         tries += 1
         let before = log
         Task { [weak self] in
-            if self?.hasConnected == false, self?.tries == Self.triesPerWay, before?.way == .sound {
+            if Self.mayCall, self?.hasConnected == false, self?.tries == Self.triesPerWay,
+                before?.way == .sound
+            {
                 return await self?.goOnAsCall()
             }
             // The system may have taken the way to the network.
@@ -413,7 +433,7 @@ final class OpenLine {
         } else {
             tell([
                 "type": "ui_result", "id": id, "ok": false,
-                "detail": "The user is on their Apple Watch, which has no message box and shows no projects.",
+                "detail": Self.whereabouts,
             ])
         }
     }

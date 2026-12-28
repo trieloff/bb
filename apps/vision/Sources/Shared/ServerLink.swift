@@ -91,9 +91,10 @@ actor ServerLink {
     /// - Parameter canRepeat: whether it does no harm if the server gets it twice.
     func send(
         _ method: String, _ path: String, _ body: Data? = nil, type: String = "application/json",
-        patience: TimeInterval = 15, canRepeat: Bool = false
+        query: [URLQueryItem] = [], patience: TimeInterval = 15, canRepeat: Bool = false
     ) async throws -> Data {
-        var request = URLRequest(url: profile.serverURL.appending(path: "api/v1/\(path)"))
+        let url = profile.serverURL.appending(path: "api/v1/\(path)")
+        var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
         request.httpMethod = method
         request.httpBody = body
         request.httpShouldHandleCookies = false

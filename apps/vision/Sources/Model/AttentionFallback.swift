@@ -119,6 +119,7 @@ extension DecisionInbox {
                 var open = entry(card.subject, kind, item.id, item.text)
                 open.source = .card(itemID: item.id)
                 open.detail = card.summary
+                open.contextImages = item.contextImages ?? []
                 open.recommended = item.recommended
                 open.allowsText = item.kind == .question
                 open.options = (item.options ?? []).enumerated().map { index, option in
