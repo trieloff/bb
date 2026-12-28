@@ -1122,7 +1122,8 @@ than this:
   nothing of it, and is given only what's chosen. The system says so itself in a card with an
   OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
   square. The app can't tell whether there are any, so without one the system's "No Photos" is
-  in the tray.
+  in the tray. A new one is there when the person comes back from another app. While the tray
+  stays in front, the simulator's picker may take half a minute to show it.
 - **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
   system's panel when they switch the tray on, and a bookmark that only allows reading
   remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
