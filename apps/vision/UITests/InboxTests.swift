@@ -337,6 +337,8 @@ extension SmokeTests {
         XCTAssertTrue(
             until(within: 10) { autos.count == 2 },
             "There are \(autos.count) automations")
+        let waking = app.buttons["up-next-waking"].firstMatch
+        XCTAssertTrue(waking.label.contains("wakes by"), waking.label)
         try keepPicture("up-next")
         let snoozed = app.buttons["snoozed"].firstMatch
         expect(snoozed, "It doesn't say what's snoozed", within: 10)
