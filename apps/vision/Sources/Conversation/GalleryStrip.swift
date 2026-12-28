@@ -75,6 +75,10 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             let end = max(content + margins.trailing, room - margins.leading)
             isAtEnd = abs(geometry.visibleRect.maxX - end) <= 1
         }
+
+        func isSized(as other: Extent) -> Bool {
+            content == other.content && room == other.room && margins == other.margins && count == other.count
+        }
     }
 
     /// Every card has its place from the start. A `LazyHStack` guesses at the widths of
@@ -113,7 +117,10 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .onScrollGeometryChange(for: Extent.self) {
                 Extent($0, count: items.count)
             } action: { old, new in
-                guard staysAtEnd, isAtEnd, !new.isAtEnd, phase == .idle || phase == .animating else { return }
+                // Someone who pulls at it moves it before its phase says so.
+                guard staysAtEnd, isAtEnd, !new.isAtEnd, !new.isSized(as: old),
+                    phase == .idle || phase == .animating
+                else { return }
                 let isNew = new.count > old.count
                 withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) {
                     if let last = items.last { reader.scrollTo(last.id, anchor: .trailing) }

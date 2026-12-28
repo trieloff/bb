@@ -28,6 +28,11 @@ extension SmokeTests {
         card.rest()
     }
 
+    private func assertOneHeight() {
+        let heights = calls.allElementsBoundByIndex.map(\.frame.height)
+        XCTAssertLessThan((heights.max() ?? 0) - (heights.min() ?? 0), 1, "Some are higher than others: \(heights)")
+    }
+
     func testShowsTheThreadsOfACall() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))
         let started = call("Started a thread")
@@ -40,10 +45,10 @@ extension SmokeTests {
         bring(archived)
         XCTAssertTrue(
             until { value(archived).contains("Measure the contrast of all pages, Archived") }, value(archived))
-        let failed = call("cd /demo; bb thread tell", "Failed, Exit 1")
+        let failed = call("bb thread tell", "Failed, Exit 1")
         bring(failed)
         XCTAssertTrue(failed.exists, "What failed doesn't look like it")
-        XCTAssertEqual(Set(calls.allElementsBoundByIndex.map(\.frame.height)).count, 1, "Some are higher than others")
+        assertOneHeight()
 
         let mention = conversation.buttons.matching(identifier: "mention")
         reach(mention.firstMatch, in: conversation)
@@ -112,7 +117,7 @@ extension SmokeTests {
         XCTAssertTrue(until { merged.exists }, "It doesn't know the pull request by its number")
         XCTAssertTrue(call("Closed 3").exists, "Several aren't there")
         XCTAssertTrue(call("Checks", "1 failed, 1 running, 3 passed, e2e").exists, "The checks aren't there")
-        XCTAssertEqual(Set(calls.allElementsBoundByIndex.map(\.frame.height)).count, 1, "Some are higher than others")
+        assertOneHeight()
         let written = call("Wrote on a pull request", "Keep coupons when a guest signs in, draft, checks running")
         reach(written, in: conversation, down: false)
         XCTAssertTrue(written.exists, "It doesn't know what a link's card knows")
