@@ -8,7 +8,16 @@ import WidgetKit
 @MainActor
 struct FaceTests {
     private static let now = Date.now
-    private static let line: [Double?] = [2, 5, 3, 8, 4, nil, nil, 9, 14, 7, 10, 6, 12, 9]
+    private static let day = 24.0 * 60
+    /// Always the same week, most of it Harbor's.
+    private static let water = Water(
+        start: now - 30 * day * 60,
+        lines: (0..<160).map { index in
+            let opened = 30 * day - Double(index * 37 % 160) / 160 * 12 * day
+            let closed = opened + pow(10, 1 + Double(index * 31 % 40) / 11)
+            return Water.Line(
+                opened: opened, closed: closed > 30 * day ? .infinity : closed, group: index % 5)
+        }, groups: ["thr_harbor": [0, 1, 2], "thr_pier": [3], "thr_fern": [4]])
 
     private func attention(_ kind: String?, waiting: Int = 0) throws -> Attention {
         let entries: [[String: Any]] = ["a", "b"].compactMap { id in
@@ -32,15 +41,16 @@ struct FaceTests {
     }
 
     private func entry(
-        _ attention: Attention?, readAt: Date = now, isOld: Bool = false
+        _ attention: Attention?, readAt: Date = now, isOld: Bool = false, isDry: Bool = false
     ) -> WristWidgetEntry {
-        let list = ["thr_harbor", "thr_pier", "thr_fern"].enumerated().map { place, id in
-            (id, Self.line.map { $0.map { $0 / Double(place * 2 + 1) } })
-        }
-        let paces = attention?.paces(list, working: [], at: Self.now) ?? []
-        return WristWidgetEntry(
+        WristWidgetEntry(
             date: Self.now, attention: attention,
-            pace: attention?.stops.first?.pace(among: paces, at: Self.now), paces: paces,
+            water: attention == nil || isDry ? nil : WaterLayers(Self.water, at: Self.now),
+            own: isDry
+                ? nil
+                : attention?.stops.first?.ownerID.flatMap {
+                    WaterLayers(Self.water, of: $0, at: Self.now)
+                },
             readAt: readAt, isOld: isOld)
     }
 
@@ -50,6 +60,7 @@ struct FaceTests {
             ("stuck", entry(try attention("stuck"))),
             ("loose", entry(try attention("loose"))),
             ("calm", entry(try attention(nil))),
+            ("dry", entry(try attention("question"), isDry: true)),
             (
                 "old",
                 entry(try attention("question"), readAt: Self.now - 2 * 60 * 60, isOld: true)

@@ -1,3 +1,5 @@
+import { waterOf, type Water, type Work } from "./water.js";
+
 export interface QueueOption {
   value: string;
   label: string;
@@ -48,7 +50,7 @@ export interface Thing {
   things?: number;
 }
 
-export interface FlockState {
+export interface FlockState extends Partial<Water> {
   asOf: number;
   card?: Thing;
   waiting: number;
@@ -216,6 +218,7 @@ export function flockState(
   queue: Queue,
   coordinators: readonly CoordinatorLine[],
   now: number,
+  work: Work | null = null,
 ): FlockState {
   const entries = inOrder(queue.entries);
   const single = entries.filter(({ kind }) => kind !== "loose");
@@ -232,5 +235,6 @@ export function flockState(
       : {}),
     ...(typeof issues === "number" ? { issues } : {}),
     lines: linesOf(entries, coordinators),
+    ...(work && waterOf(work, now)),
   };
 }

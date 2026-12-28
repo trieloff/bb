@@ -3,8 +3,7 @@
     import SwiftUI
     import WidgetKit
 
-    /// All coordinators as one flock of lines, and in it the card of the one that
-    /// asks: on the Lock Screen, in the Dynamic Island, in the watch's Smart Stack
+    /// The card of the one that asks, and the week's water: on the Lock Screen, in the Dynamic Island, in the watch's Smart Stack
     /// and in CarPlay.
     struct FlockActivity: Widget {
         var body: some WidgetConfiguration {
@@ -13,8 +12,12 @@
             } dynamicIsland: { context in
                 let news = FlockNews(context.state, isStale: context.isStale)
                 return DynamicIsland {
-                    DynamicIslandExpandedRegion(.leading) { IslandSymbol(news: news) }
-                    DynamicIslandExpandedRegion(.trailing) { IslandWork(news: news) }
+                    DynamicIslandExpandedRegion(.leading) {
+                        IslandSymbol(news: news).padding(.leading, IslandCard.margin)
+                    }
+                    DynamicIslandExpandedRegion(.trailing) {
+                        IslandWork(news: news).padding(.trailing, IslandCard.margin)
+                    }
                     DynamicIslandExpandedRegion(.bottom) { IslandCard(news: news) }
                 } compactLeading: {
                     IslandSign(news: news)
@@ -23,6 +26,8 @@
                 } minimal: {
                     IslandMinimal(news: news)
                 }
+                // The water goes from edge to edge.
+                .contentMargins([.horizontal, .bottom], 0, for: .expanded)
                 .widgetURL(news.link)
                 .keylineTint(news.shade.dark)
             }

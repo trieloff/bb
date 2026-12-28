@@ -64,11 +64,8 @@
             return state.waiting > 0 ? AppLink.inbox : AppLink.projects
         }
 
-        /// The line that stands out, and in which colour.
-        var front: (mark: Int, shade: Shade)? {
-            if let undo { return undo.line.map { ($0, .going) } }
-            return state.asking.map { ($0, shade) }
-        }
+        /// Whether something is asked, or was just answered.
+        var hasCard: Bool { undo != nil || entry != nil }
     }
 
     // MARK: - Lock Screen
@@ -94,40 +91,70 @@
         }
     }
 
-    /// The words and the counts on all lines.
+    /// The words, the counts, and at the foot the week's water from edge to edge.
     struct LockedFlock: View {
         let news: FlockNews
+        @Environment(\.isActivityFullscreen) private var isFullscreen
 
         static let ground = Shade(Color(hex: 0xF9F9FB), dark: Color(hex: 0x14161D))
 
         var body: some View {
+            let layers = news.state.layers
             VStack(alignment: .leading, spacing: 0) {
-                if news.isOld {
-                    HStack(spacing: 6) {
-                        Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true)
-                        Text(news.heard)
+                Group {
+                    if news.isOld {
+                        HStack(spacing: 6) {
+                            Image(systemName: "clock.arrow.circlepath").accessibilityHidden(true)
+                            Text(news.heard)
+                        }
+                        .font(news.hasCard ? .subheadline : .headline)
+                        .foregroundStyle(Shade.softWords)
+                        .lineLimit(1)
                     }
-                    .font(news.hasCard ? .subheadline : .headline)
-                    .foregroundStyle(Shade.softWords)
-                    .lineLimit(1)
+                    if news.hasCard {
+                        FlockWords(news: news)
+                    } else if !news.isOld {
+                        CalmWords(news: news)
+                    }
                 }
-                if news.hasCard {
-                    FlockWords(news: news)
-                } else if !news.isOld {
-                    CalmWords(news: news)
-                }
-                Spacer(minLength: 0)
+                .padding(.horizontal, 16)
+                .layoutPriority(2)
+                Spacer(minLength: 2)
                 FlockCounts(news: news)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, layers == nil ? 13 : 6)
+                    .layoutPriority(2)
+                if let layers {
+                    FlockWater(news: news, layers: layers)
+                        // Larger words take their room from it.
+                        .frame(minHeight: 12, maxHeight: news.hasCard ? 55 : 68)
+                        // In StandBy it's black all around, and water may not end at the edge.
+                        .clipShape(.rect(cornerRadius: isFullscreen ? 8 : 0))
+                        .padding(.horizontal, isFullscreen ? 16 : 0)
+                        .layoutPriority(1)
+                }
             }
             .foregroundStyle(Shade.words)
             .padding(.top, news.isOld && news.hasCard ? 8 : 12)
-            .padding(.bottom, 13)
-            .padding(.horizontal, 16)
             // iOS cuts off what's higher than 160 points.
-            .frame(height: news.hasCard ? 160 : 132)
-            .background { FlockField(news: news) }
+            .frame(height: news.hasCard ? 160 : layers == nil ? 84 : 132)
             .clipped()
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+
+    /// The week's water, as it was when the server was last heard of.
+    private struct FlockWater: View {
+        let news: FlockNews
+        let layers: WaterLayers
+        var tint: WaterTint?
+
+        var body: some View {
+            LayeredWater(layers: layers, tint: tint)
+                .opacity(news.isOld ? 0.5 : 1)
+                .accessibilityElement()
+                .accessibilityLabel(news.state.backlog.map { "\($0) open in all" } ?? "")
+                .accessibilityHidden(news.state.backlog == nil)
         }
     }
 
@@ -372,7 +399,11 @@
                     }
                 } else {
                     ViewThatFits(in: .vertical) {
-                        words(namesWho: true, lines: 2, line.frame(height: 24))
+                        if !news.isOld, tone == .plain, let layers = news.state.layers {
+                            words(
+                                namesWho: true, lines: 1,
+                                LayeredWater(layers: layers, tail: 12).frame(minHeight: 24, maxHeight: 40))
+                        }
                         words(namesWho: true, lines: 2, EmptyView())
                     }
                     .padding(.top, 3)
@@ -443,36 +474,6 @@
             return news.isOld ? news.headline : news.what
         }
 
-        @ViewBuilder private var line: some View {
-            if !news.isOld, let front = news.front,
-                let line = news.state.flock.first(where: { Int($0.mark) == front.mark }),
-                line.pace.hasLine
-            {
-                Canvas { context, size in
-                    let days = CGSize(width: size.width - Self.margin, height: size.height - 3)
-                    guard days.width > 0 else { return }
-                    let shade = tone == .plain ? front.shade : tone.words
-                    let color = shade.resolve(in: environment)
-                    context.draw(line.pace, in: days, color.opacity(0.8), width: 2.4, fill: 0.3)
-                    let end = min(max(line.pace.end(in: days.height), 9), size.height - 10)
-                    let place = CGPoint(x: days.width + 13, y: end)
-                    if news.undo != nil {
-                        context.fill(
-                            Path(ellipseIn: CGRect(x: place.x - 5, y: place.y - 5, width: 10, height: 10)),
-                            with: .color(color))
-                    } else {
-                        context.draw(
-                            Text(Image(systemName: news.symbol))
-                                .font(.system(size: 15.5, weight: .semibold)).foregroundStyle(color),
-                            at: place)
-                    }
-                }
-            } else if tone == .plain {
-                Flock(paces: news.state.paces)
-            } else {
-                Color.clear
-            }
-        }
     }
 
     // MARK: - Dynamic Island
@@ -484,7 +485,7 @@
         }
     }
 
-    /// Beside the camera, how long it takes. Where nothing is known yet, what there is.
+    /// Beside the camera, a window on the water. Without any, what there is.
     struct IslandSign: View {
         let news: FlockNews
         @Environment(\.self) private var environment
@@ -492,10 +493,12 @@
         var body: some View {
             let isNarrow = environment.hasNarrowIsland
             Group {
-                if news.lead == nil {
-                    IslandSymbol(news: news)
+                if let layers = news.state.layers {
+                    LayeredWater(layers: layers, tint: .dark, tail: 2)
+                        .background(.white.opacity(0.15))
+                        .clipShape(.rect(cornerRadius: 6))
                 } else {
-                    FlockCourse(news: news, isSign: true)
+                    IslandSymbol(news: news)
                 }
             }
             .frame(width: isNarrow ? 26 : 34, height: isNarrow ? 19 : 23)
@@ -596,38 +599,42 @@
         }
     }
 
-    /// Held open: the words, and the counts on the same line, only larger.
+    /// Held open: the words and the counts, and the water at the foot of the island.
     struct IslandCard: View {
         let news: FlockNews
+        @Environment(\.dynamicTypeSize) private var typeSize
+
+        /// What iOS leaves free around the rest.
+        static let margin = 24.0
 
         var body: some View {
+            let layers = news.state.layers
             VStack(alignment: .leading, spacing: 0) {
-                if news.isOld {
-                    Text(news.heard).font(.subheadline).foregroundStyle(Shade.softWords)
-                }
-                if news.hasCard {
-                    FlockWords(news: news, hasSign: false)
-                } else if !news.isOld {
-                    Text(news.headline).font(.headline)
-                }
-                FlockCounts(news: news)
-                    .padding(.top, 27)
-                    .background {
-                        FlockCourse(news: news, foot: 18)
-                            .mask(
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: .black, location: 0.45),
-                                        .init(color: .black.opacity(0.35), location: 0.8),
-                                    ], startPoint: .top, endPoint: .bottom)
-                            )
-                            .opacity(news.isOld ? 0.5 : 1)
+                VStack(alignment: .leading, spacing: 0) {
+                    if news.isOld {
+                        Text(news.heard).font(.subheadline).foregroundStyle(Shade.softWords)
                     }
+                    if news.hasCard {
+                        FlockWords(news: news, hasSign: false)
+                    } else if !news.isOld {
+                        Text(news.headline).font(.headline)
+                    }
+                    FlockCounts(news: news).padding(.top, 5)
+                }
+                .padding(.horizontal, Self.margin)
+                .padding(.bottom, layers == nil ? 16 : 6)
+                if let layers {
+                    FlockWater(news: news, layers: layers, tint: .dark).frame(height: height)
+                }
             }
             .foregroundStyle(Shade.words)
-            .padding(.horizontal, 8)
             .dynamicTypeSize(...DynamicTypeSize.xLarge)
             .environment(\.colorScheme, .dark)
+        }
+
+        private var height: Double {
+            if !news.hasCard { return 46 }
+            return typeSize > .large || news.isOld ? 18 : 30
         }
     }
 #endif

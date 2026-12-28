@@ -102,17 +102,16 @@ private struct Pages: View {
     var body: some View {
         @Bindable var desk = desk
         let stops = desk.stops
-        let paces = desk.paces
         TabView(selection: $desk.page) {
-            TalkPage(paces: paces).tag(WristDesk.Page.talk)
+            TalkPage().tag(WristDesk.Page.talk)
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                 StopPage(
                     stop: stop, place: stops.count > 1 ? "\(index + 1) of \(stops.count)" : nil,
-                    pace: stop.pace(among: paces)
+                    water: stop.ownerID.flatMap { desk.water?.own[$0] }
                 )
                 .tag(WristDesk.Page.stop(stop.id))
             }
-            FlockPage(paces: paces).tag(WristDesk.Page.flock)
+            FlockPage().tag(WristDesk.Page.flock)
         }
         .tabViewStyle(.verticalPage)
         .navigationTitle(title)

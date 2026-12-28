@@ -447,12 +447,12 @@ for apps. In the Simulator nothing is recorded, played or felt.
 
 The watch app leaves words, names and buttons to the system's own places: the name stands
 under the time, and what one can do is in the corners at the bottom, the main thing in
-the middle. `Dial.swift` is the ring of all coordinators, a mark for each: those that
-stand still, those that ask, those at work, the others. The app opens with it, and the
-widget has it, too. On a card, the ring around the sign says how far one is through all
-that waits. An answer is in the bar only if its words fit there; if not, or if none is
-suggested, all of them stand under the card. With the wrist down everything stays in its
-place, without the words of a talk.
+the middle. The app opens with the week's water as a ring, and the widget has it, too: a week
+ago is at the top, now arrives there again, and the ring is as wide as there was work
+(`WaterRing`). On a card, the ring around the sign says how far one is through all that waits. An
+answer is in the bar only if its words fit there; if not, or if none is suggested, all of them
+stand under the card. With the wrist down everything stays in its place, without the words of a
+talk.
 
 [tn3135]: https://developer.apple.com/documentation/technotes/tn3135-low-level-networking-on-watchos
 
@@ -500,15 +500,19 @@ column. All pictures are made away from the main thread, once for each change:
 `WaterPieces` for all other places. A `WaterPiece` is one in any size, and a `WaterSurface` its
 upper edge, to clip with or to put a name on.
 
+Outside of the app there's room for less: `Sources/Attention/WaterLayers.swift` has how high
+the water stood at 64 moments, in six layers by how long things were open, one byte each. That's
+what the Live Activity gets, 384 bytes for any number of lines, and what the widgets and the
+watch make of the plugin's answer. Where the system paints in one colour, the layers differ by
+their strength.
+
 ### The Live Activity
 
-On the Lock Screen, all coordinators' last 14 days go from edge to edge as one flock of
-lines, and that of the one that asks glows. The Dynamic Island shows the same as a band,
-in which most of them are, with that one line in it; when nothing waits, it's the line
-in the middle of all. The button answers right there; for five seconds nothing is sent
-and Undo takes it back, then the next one comes. What takes more than a tap opens the
-app. The watch's Smart Stack and CarPlay show the card alone, with the same button. A
-tap beside it opens the watch app with that card in front, which is what
+On the Lock Screen, the week's water goes from edge to edge below what waits and the counts. The
+Dynamic Island has it as its sign, and at its foot when it's held open. The button answers right
+there; for five seconds nothing is sent and Undo takes it back, then the next one comes. What
+takes more than a tap opens the app. The watch's Smart Stack and CarPlay show the card alone,
+with the same button. A tap beside it opens the watch app with that card in front, which is what
 `WKSupportsLiveActivityLaunchAttributeTypes` in its Info.plist is for.
 
 The app starts it when it opens and something is going on, renews it each time it opens,
@@ -518,11 +522,10 @@ minutes without news the activity says when it last heard something.
 
 What it shows is a `FlockState`, `Sources/Shared/FlockAttributes.swift`: at most 4 KB,
 as that's all Apple passes on. It holds only facts; words, colours and choices come from
-`Sources/Attention`. `Widgets/FlockActivityViews.swift` shows it, and
-`Widgets/FlockCourse.swift` draws the lines, with the days themselves from
-`Sources/Attention/Course.swift`. iOS keeps these views as an archive and
-draws nothing at all if it doesn't like one part, so look at them in the Simulator too,
-not only at the pictures the tests take.
+`Sources/Attention`, and `Widgets/FlockActivityViews.swift` shows it. An app that doesn't know
+the water yet finds its `lines` in what `push/` sends, and one that hears of no water leaves it
+out. iOS keeps these views as an archive and draws nothing at all if it doesn't like one part, so
+look at them in the Simulator too, not only at the pictures the tests take.
 
 ### While the app is closed
 
@@ -554,9 +557,12 @@ and sends only what would look different:
 | ------------------------------------------------------------ | ------------------------------- |
 | a new question that holds up workers, or a coordinator stuck | with a sound, once each         |
 | the card, how many wait, how many pull requests fail         | silently, at most once a minute |
-| lines, dots and the other numbers                            | silently, every 5 minutes       |
+| the other numbers                                            | silently, every 5 minutes       |
 | nothing                                                      | silently, every 10 minutes      |
 | what the widgets show                                        | every 20 minutes, urgent sooner |
+
+The water comes along with whatever is sent, and isn't sent for itself. The plugin asks for it
+every five minutes.
 
 What waited already when the app was open makes no sound later. If no activity shows, only
 something with a sound starts one, at most every eight hours. While an answer can still be

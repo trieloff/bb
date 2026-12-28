@@ -13,6 +13,7 @@ import {
   registration,
   tokenOf,
 } from "./helpers.js";
+import type { Work } from "../src/water.js";
 
 let kv: ReturnType<typeof kvInMemory>;
 let devices: Devices;
@@ -20,6 +21,7 @@ let sender: ReturnType<typeof createSender>;
 let time: number;
 let waits: Queue;
 let lines: CoordinatorLine[];
+let work: Work | null;
 let looks: number;
 let pushes: (Push & { minute: number })[];
 let answer: (push: Push) => Outcome;
@@ -42,7 +44,7 @@ async function open() {
     look: async () => {
       looks += 1;
       if (isDown) throw new Error("No answer");
-      return { queue: waits, coordinators: lines };
+      return { queue: waits, coordinators: lines, work };
     },
     send: async (all) => {
       for (const push of all)
@@ -71,6 +73,7 @@ beforeEach(async () => {
   time = NOW;
   waits = queue([entry("one")]);
   lines = [line(3)];
+  work = null;
   looks = 0;
   pushes = [];
   answer = () => ({ kind: "sent" });
@@ -91,6 +94,25 @@ describe("when the sender sends", () => {
     expect(minutes()).toEqual([0, 10, 20]);
     expect(pushes.every(({ priority }) => priority === 5)).toBe(true);
     expect(aloud()).toEqual([]);
+  });
+
+  it("sends the water along, but not for its own sake", async () => {
+    const opened = (at: number) => ({
+      start: NOW - 90 * MINUTE,
+      groups: [
+        { issues: [0, -1, at, -1], pulls: [], dropped: [], threads: [] },
+      ],
+    });
+    work = opened(30);
+    await register();
+    await sender.round();
+    work = opened(60);
+    await pass(9);
+    expect(minutes()).toEqual([0]);
+    await pass(1);
+    const shown = pushes.map((push) => apsOf(push)["content-state"]);
+    expect(shown.map(({ backlog }) => backlog)).toEqual([2, 2]);
+    expect(shown[0].water).not.toBe(shown[1].water);
   });
 
   it("bundles what changes into one a minute", async () => {

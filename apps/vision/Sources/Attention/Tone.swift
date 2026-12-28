@@ -133,13 +133,6 @@ extension Shade {
     static let inWords = Shade(
         Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7)
     ).following(\.inWords)
-    /// The coordinators' lines, and where they're slow.
-    static let quietLine = Shade(
-        Color(hex: 0x6E6E7A), dark: Color(hex: 0xA4A4B0), glass: .white.opacity(0.7))
-    static let slowLine = Shade(
-        Color(hex: 0xE5A02E), dark: Color(hex: 0xEEB045), glass: Color(hex: 0xFFC970))
-    static let slowestLine = Shade(
-        Color(hex: 0xE25B52), dark: Color(hex: 0xEE6A61), glass: Color(hex: 0xFF9A92))
 
     /// Pull requests, as GitHub colours them.
     static let pullOpen = Shade(
@@ -198,8 +191,6 @@ enum Tone: Sendable {
     }
 
     var softWords: Shade { self == .plain ? .softWords : words.opacity(0.8) }
-
-    var line: Shade { self == .plain ? .quietLine : words.opacity(0.74) }
 
     /// Behind the suggested button on the card, and what it says.
     var mainGround: Shade {

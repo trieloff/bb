@@ -144,13 +144,12 @@
             else { return }
             isBusy = true
             defer { isBusy = false }
-            let line = before.card?.id == answer.entryID ? before.asking : nil
             do {
                 let server = try server()
                 let receipt = try await server.answer(answer)
                 var next: FlockState
                 if let attention = try? await server.attention() {
-                    next = before.updated(with: attention, answered: line, at: .now)
+                    next = before.updated(with: attention, at: .now)
                 } else {
                     next = before
                     next.isUnsent = nil
@@ -160,7 +159,7 @@
                 // Someone else may have been faster.
                 if receipt.ok, let id = receipt.answerId {
                     let until = Date.now.timeIntervalSince1970 + AttentionAnswer.holdTime
-                    next.undo = .init(answer: id, text: text, until: Int(until.rounded(.up)), line: line)
+                    next.undo = .init(answer: id, text: text, until: Int(until.rounded(.up)))
                 }
                 await stage.show(next)
                 if next.undo != nil { letGo(of: next) }

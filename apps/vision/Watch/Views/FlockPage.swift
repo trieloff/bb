@@ -1,20 +1,22 @@
 import SwiftUI
 
-/// All coordinators together: what there is to see when nothing waits, and after the
+/// The week's water once around: what there is to see when nothing waits, and after the
 /// last card.
 struct FlockPage: View {
     @Environment(WristDesk.self) private var desk
-    let paces: [Pace]
 
     var body: some View {
         let isCalm = desk.stops.isEmpty
-        Dial(paces: paces, width: 9)
-            .overlay { middle.padding(16) }
+        ZStack {
+            if let water = desk.water { WaterRing(layers: water.all, width: 14.5) }
+            middle.padding(16)
+        }
+        .aspectRatio(1, contentMode: .fit)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                [isCalm ? "Nothing for you" : nil, desk.attention?.calm].compactMap(\.self)
-                    .joined(separator: ". ")
+                [isCalm ? "Nothing for you" : nil, desk.attention?.calm, desk.water?.spoken]
+                    .compactMap(\.self).joined(separator: ". ")
             )
             .accessibilityIdentifier(isCalm ? "nothing-waits" : "flock")
     }
@@ -71,12 +73,9 @@ struct MatesPage: View {
                                 .lineLimit(2)
                                 .privacySensitive()
                         }
-                        if mate.pace.hasLine {
-                            PaceLine(
-                                pace: mate.pace, width: 1.7, mark: 0, fill: 0.14, margin: 2,
-                                saysTime: false
-                            )
-                            .frame(height: 18)
+                        if let water = mate.water {
+                            LayeredWater(layers: water, tail: 3).frame(height: 18)
+                                .clipShape(.rect(cornerRadius: 3))
                         }
                     }
                 }
@@ -107,13 +106,11 @@ struct MatePage: View {
     var body: some View {
         if let mate = desk.mates.first(where: { $0.id == id }) {
             ScrollView {
-                WristCard(pace: mate.pace) {
+                WristCard(water: mate.water) {
                     VStack(spacing: 4) {
                         Text(mate.headline ?? mate.name).wristFont(.question).privacySensitive()
                         if let caption = mate.pace.caption {
-                            // The line says it as well.
                             Text(caption).wristFont(.small).foregroundStyle(Shade.softWords)
-                                .accessibilityHidden(mate.pace.hasLine)
                         }
                     }
                 }

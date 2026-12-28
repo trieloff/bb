@@ -51,17 +51,18 @@ extension WristWidgetEntry {
     }
 }
 
-/// All coordinators once around, and in the middle the sign and number of what waits.
-private struct SignedDial: View {
+/// The week's water once around, and in the middle the sign and number of what waits.
+private struct SignedRing: View {
     let entry: WristWidgetEntry
+    /// Of the ring where it's widest.
     let width: Double
     /// In place of all colours.
     var only: Shade?
 
     var body: some View {
         ZStack {
-            if entry.attention != nil {
-                Dial(paces: entry.paces, width: width, only: only).widgetAccentable()
+            if entry.attention != nil, let water = entry.water {
+                WaterRing(layers: water, width: width, only: only).widgetAccentable()
             }
             VStack(spacing: -1) {
                 Image(systemName: entry.symbol)
@@ -73,7 +74,7 @@ private struct SignedDial: View {
                         .minimumScaleFactor(0.7)
                 }
             }
-            .padding(width + 2)
+            .padding(width)
         }
         // What it says may have changed since.
         .opacity(entry.isOld ? 0.55 : 1)
@@ -87,8 +88,7 @@ struct Round: View {
     var body: some View {
         ZStack {
             AccessoryWidgetBackground()
-            SignedDial(entry: entry, width: 4, only: mode == .fullColor ? nil : Shade(.white))
-                .padding(1)
+            SignedRing(entry: entry, width: 9, only: mode == .fullColor ? nil : Shade(.white))
         }
         .containerBackground(.clear, for: .widget)
         .accessibilityElement(children: .ignore)
@@ -132,8 +132,8 @@ struct WideCard: View {
         let stop = entry.attention?.stops.first
         let tone = (hasGround || drawsGround) && mode == .fullColor ? stop?.kind.tone ?? .plain : .plain
         HStack(spacing: 7) {
-            SignedDial(
-                entry: entry, width: 4,
+            SignedRing(
+                entry: entry, width: 7.5,
                 only: tone != .plain ? tone.words : mode == .fullColor ? nil : Shade(.white)
             )
             .frame(width: 40)
@@ -166,9 +166,8 @@ struct WideCard: View {
             if !entry.isOld, stop.kind != .loose {
                 TimelineView(.everyMinute) { now in
                     foot(stop.trailing(at: now.date), tone) {
-                        if let pace = entry.pace, pace.hasLine {
-                            PaceLine(
-                                pace: pace, tone: tone, width: 2, mark: 0, fill: 0.4, saysTime: false)
+                        if let own = entry.own {
+                            small(own, only: tone == .plain ? nil : tone.words)
                         }
                     }
                 }
@@ -186,7 +185,7 @@ struct WideCard: View {
             .foregroundStyle(tone.softWords)
             if !entry.isOld {
                 foot(entry.readAt?.moment(from: entry.date), tone) {
-                    Flock(paces: entry.paces, strength: 0.5, width: 0.9)
+                    if let water = entry.water { small(water) }
                 }
             }
         } else {
@@ -200,12 +199,17 @@ struct WideCard: View {
             .privacySensitive()
     }
 
-    /// The days, and beside them who waits, for how long, or from when it is.
+    private func small(_ layers: WaterLayers, only: Shade? = nil) -> some View {
+        LayeredWater(layers: layers, tint: .bright, tail: 3, only: only)
+            .clipShape(.rect(cornerRadius: 3)).widgetAccentable()
+    }
+
+    /// The water, and beside it who waits, for how long, or from when it is.
     private func foot(
-        _ words: String?, _ tone: Tone, @ViewBuilder days: () -> some View
+        _ words: String?, _ tone: Tone, @ViewBuilder water: () -> some View
     ) -> some View {
         HStack(spacing: 5) {
-            days()
+            water()
             if let words {
                 Text(words).font(.system(size: 13)).monospacedDigit().foregroundStyle(tone.softWords)
                     .fixedSize()

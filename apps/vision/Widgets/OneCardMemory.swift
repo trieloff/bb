@@ -58,6 +58,9 @@ struct OneCardMemory: Codable, Sendable {
     /// The answer about all coordinators, as it came.
     var flock: Data?
     var flockReadAt: Date?
+    /// The answer about the week's work, as it came. A server may have none.
+    var work: Data?
+    var workReadAt: Date?
     var given: [Given] = []
     var trouble: Trouble?
     /// What a widget shows now, by whose things it has; see `OneCardPlan.gist`.
@@ -70,6 +73,8 @@ struct OneCardMemory: Codable, Sendable {
     var coordinators: [ServerLink.Coordinator] {
         flock.flatMap { try? ServerLink.coordinators(in: $0) } ?? []
     }
+
+    var water: Water? { work.flatMap { try? ServerLink.water(in: $0) } }
 
     // MARK: - On the device
 
@@ -105,6 +110,7 @@ actor OneCardReader {
     /// changes with every turn.
     private static let flockAge: TimeInterval = 3 * 60 * 60
     private static let headlineAge: TimeInterval = 10 * 60
+    private static let workAge: TimeInterval = 60 * 60
 
     private var underWay: Task<OneCardMemory, Never>?
     /// Stays signed in for as long as the system lets the widgets run.
@@ -139,9 +145,16 @@ actor OneCardReader {
             let time = Date.now
             _ = try PluginAnswer.result(Attention.self, data)
             let isOld = before.flockReadAt.map { time.timeIntervalSince($0) > flockAge } ?? true
-            let flock = isOld ? try? await link.call("listCoordinators", [String: String]()) : nil
+            let isWorkOld = before.workReadAt.map { time.timeIntervalSince($0) > Self.workAge } ?? true
+            async let coordinators = isOld ? try? link.call("listCoordinators", [String: String]()) : nil
+            async let answer = isWorkOld ? try? link.call("listWork", [String: String]()) : nil
+            let (flock, work) = await (coordinators, answer)
             return change {
                 $0.receive(data, at: time)
+                if let work, (try? ServerLink.water(in: work)) != nil {
+                    $0.work = work
+                    $0.workReadAt = time
+                }
                 guard let flock, (try? ServerLink.coordinators(in: flock)) != nil else { return }
                 $0.flock = flock
                 $0.flockReadAt = time

@@ -149,49 +149,6 @@ struct AttentionTests {
 }
 
 struct PaceTests {
-    @Test func saysHowLongItTakesMostOfThem() {
-        let paces = [[1, nil, 4], [2, 3, nil], [90, 50, nil], [nil, nil, nil]].enumerated().map {
-            Pace(id: "\($0.offset)", hours: $0.element)
-        }
-        // Who closed nothing on a day counts as on the closest one they did.
-        #expect(paces.level(0.5).hours == [2, 3, 4])
-        #expect(paces.level(0).hours == [1, 1, 3] && paces.level(1).hours == [90, 50, 50])
-        #expect([Pace]().level(0.5).hours.isEmpty)
-    }
-
-    @Test func takesTwoDaysAsOne() {
-        let pace = Pace(id: "p", hours: [1, 100, nil, nil, 4, nil, 7])
-        let hours = pace.byTwos.hours
-        #expect(hours.count == 4 && hours[1] == nil && hours[2] == 4 && hours[3] == 7)
-        #expect(abs((hours[0] ?? 0) - 10) < 0.001, "As far from the one as from the other")
-    }
-
-    @Test func goesFromEdgeToEdge() {
-        let size = CGSize(width: 60, height: 100)
-        let box = Course(Pace(id: "p", hours: [nil, 1, 90, nil, 2, nil, nil]), in: size).line.boundingRect
-        #expect(box.minX == 0 && box.maxX == 60 && box.minY >= 0 && box.maxY <= 100)
-        #expect(Course(Pace(id: "p", hours: [nil]), in: size).line.isEmpty)
-        #expect(!Pace(id: "p", hours: [nil, 3, nil]).hasLine)
-    }
-
-    @Test func drawsACurveThatStaysBetweenItsDays() {
-        let size = CGSize(width: 60, height: 100)
-        let pace = Pace(id: "p", hours: [nil, 1, 90, 90, 1, 2, nil])
-        let (known, assumed) = pace.curve(in: size)
-        let heights = [1.0, 90].map { Pace.height(of: $0) * size.height }
-        #expect(abs(known.boundingRect.maxY - heights[0]) < 0.01)
-        #expect(abs(known.boundingRect.minY - heights[1]) < 0.01)
-        #expect(known.boundingRect.minX == 10 && known.boundingRect.maxX == 50)
-        #expect(assumed.boundingRect.minX == 0 && assumed.boundingRect.maxX == 60)
-        #expect(Pace(id: "p", hours: []).curve(in: size).known.isEmpty)
-    }
-
-    @Test func knowsHowLongThingsTakeLately() {
-        #expect(Pace(id: "p", hours: [90, 1, nil, 30, 2]).lately == 2, "One slow day is none too many")
-        #expect(Pace(id: "p", hours: [1, 30, 20, nil]).lately == 20)
-        #expect(Pace(id: "p", hours: [nil]).lately == nil)
-    }
-
     @Test func saysHowLongThingsTook() {
         #expect(Pace(id: "p", hours: [5, 28.8 * 2, nil]).caption == "Closed after \((2.4).formatted()) days")
         #expect(Pace(id: "p", hours: [0.5]).caption == "Closed after 30 min")
@@ -207,7 +164,6 @@ struct PaceTests {
         let paces = attention.paces(lines, working: ["busy", "harbor"])
         #expect(paces.map(\.id) == ["orchard", "harbor", "quiet", "busy"])
         #expect(paces.map(\.state) == [.waiting(.stuck), .waiting(.question), .resting, .working])
-        #expect(paces[0].stillFor != nil && paces[1].stillFor == nil)
     }
 }
 

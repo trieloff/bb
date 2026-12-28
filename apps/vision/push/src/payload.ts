@@ -80,10 +80,12 @@ function fitting(
     answer: undefined,
     what: cut(state.card.what, SHORT),
   };
-  return write(
-    { ...state, card, lines: "" },
-    alert && { ...alert, body: cut(alert.body, SHORT) },
-  );
+  const less = { ...state, card, lines: "" };
+  const words = alert && { ...alert, body: cut(alert.body, SHORT) };
+  const body = write(less, words);
+  return Buffer.byteLength(body) <= LARGEST
+    ? body
+    : write({ ...less, water: undefined }, words);
 }
 
 export const update = (state: FlockState, alert: Alert | null) =>

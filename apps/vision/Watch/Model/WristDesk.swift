@@ -45,6 +45,7 @@ final class WristDesk {
         let name: String
         let headline: String?
         let pace: Pace
+        var water: WaterLayers?
     }
 
     /// What just went to the server and can still be taken back.
@@ -55,7 +56,7 @@ final class WristDesk {
         var words: String?
         /// Who is next.
         var next: String?
-        var pace: Pace?
+        var water: WaterLayers?
         fileprivate let number: Int
     }
 
@@ -71,6 +72,8 @@ final class WristDesk {
     /// Without what was just answered. Nil until it was read.
     private(set) var attention: Attention?
     private(set) var coordinators: [ServerLink.Coordinator] = []
+    /// Nil for a server without it.
+    private(set) var water: WristWater?
     /// When the server last said what waits.
     private(set) var readAt: Date?
     private(set) var problem: Problem?
@@ -139,6 +142,8 @@ final class WristDesk {
         latest = server == nil ? nil : kept.attention
         readAt = latest == nil ? nil : kept.read(.queue)?.time
         coordinators = server == nil ? [] : kept.coordinators
+        water = nil
+        if let server, let work = kept.read(.work)?.data { Task { await show(work, of: server) } }
         attention = nil
         show()
         goToTalk()
@@ -156,7 +161,7 @@ final class WristDesk {
             known[pace.id].map {
                 Mate(
                     id: $0.id, name: ($0.title ?? "Coordinator").withoutCoordinator,
-                    headline: $0.headline, pace: pace)
+                    headline: $0.headline, pace: pace, water: water?.own[pace.id])
             }
         }
     }
@@ -250,6 +255,8 @@ final class WristDesk {
         if coordinators.isEmpty || (age ?? .infinity) > Self.coordinatorsAge {
             await refreshCoordinators()
         }
+        let workAge = kept.read(.work).map { -$0.time.timeIntervalSinceNow }
+        if water == nil || (workAge ?? .infinity) > Self.coordinatorsAge { await refreshWater() }
     }
 
     /// A watch may be handed another server while the last one still answers.
@@ -263,6 +270,19 @@ final class WristDesk {
         else { return }
         kept.write(data, as: .coordinators)
         coordinators = list
+    }
+
+    private func refreshWater() async {
+        guard let server, let data = try? await server.workList(),
+            (try? ServerLink.water(in: data)) != nil, isStill(server)
+        else { return }
+        kept.write(data, as: .work)
+        await show(data, of: server)
+    }
+
+    private func show(_ work: Data, of server: any WristServer) async {
+        let next = await WristWater.read(work)
+        if isStill(server), let next, next != water { water = next }
     }
 
     static func problem(_ error: any Error) -> Problem {
@@ -325,7 +345,7 @@ final class WristDesk {
         if let answer = entry.reply(words) {
             await give(answer, to: entry, as: "To \(entry.name)", words: words)
         } else {
-            await say(words, to: entry.lineID, called: entry.name)
+            await say(words, to: entry.ownerID, called: entry.name)
         }
     }
 
@@ -336,7 +356,7 @@ final class WristDesk {
 
     func say(_ words: String, to threadID: String, called name: String) async {
         guard let words = words.trimmed, let server, sent == nil else { return }
-        let number = begin(nil, as: "To \(name)", words: words, pace: pace(threadID))
+        let number = begin(nil, as: "To \(name)", words: words, water: water?.own[threadID])
         await run(number) { [holdTime] in
             let time = Date.now.addingTimeInterval(holdTime)
             guard let id = try await server.say(words, to: threadID, at: time) else { return nil }
@@ -352,7 +372,7 @@ final class WristDesk {
     ) async {
         guard let server, sent == nil, answered[entry.id] == nil else { return }
         answered[entry.id] = .underWay
-        let number = begin(entry.id, as: title, words: words, pace: pace(entry.lineID))
+        let number = begin(entry.id, as: title, words: words, water: water?.own[entry.ownerID])
         await run(number) { [weak self] in
             let receipt = try await server.answer(answer)
             guard receipt.ok else { throw Refusal(reason: receipt.reason) }
@@ -372,14 +392,8 @@ final class WristDesk {
         var errorDescription: String? { reason ?? "The server didn’t accept that." }
     }
 
-    private func pace(_ threadID: String) -> Pace? {
-        guard var pace = paces.first(where: { $0.id == threadID }) else { return nil }
-        pace.state = .working
-        return pace
-    }
-
     private func begin(
-        _ entryID: Attention.Entry.ID?, as title: String, words: String?, pace: Pace?
+        _ entryID: Attention.Entry.ID?, as title: String, words: String?, water: WaterLayers?
     ) -> Int {
         count += 1
         failure = nil
@@ -389,7 +403,7 @@ final class WristDesk {
         let next: Attention.Stop? =
             if case .stop(let id) = page { stops.first { $0.id == id } } else { nil }
         sent = Sent(
-            title: title, words: words, next: entryID == nil ? nil : next?.name, pace: pace,
+            title: title, words: words, next: entryID == nil ? nil : next?.name, water: water,
             number: count)
         return count
     }

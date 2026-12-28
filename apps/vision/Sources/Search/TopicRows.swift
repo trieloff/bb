@@ -66,10 +66,8 @@ struct TopicRow: View {
                 : AnyLayout(HStackLayout(spacing: 12))
             layout {
                 words(size)
-                PaceLine(
-                    pace: Pace(topic), shade: Shade(.accentColor), width: 1.7, mark: 0, saysTime: false
-                )
-                .frame(width: width, height: height)
+                PaceLine(pace: Pace(topic), shade: Shade(.accentColor), width: 1.7)
+                    .frame(width: width, height: height)
             }
         case .sign:
             Label {

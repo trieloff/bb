@@ -22,7 +22,10 @@ enum OneCardFace: Equatable, Sendable {
         /// How it's doing, in its own words.
         var headline: String?
         var coordinators: Int
-        var paces: [Pace]
+        /// "Closed after 1.2 days", for one without words of its own.
+        var caption: String?
+        /// The week's, of the one or of all.
+        var water: WaterLayers?
         let at: Date
     }
 }
@@ -200,15 +203,12 @@ private struct OneCardLook {
         }
         let one = coordinators.first { $0.id == coordinatorID }
         let isFresh = memory.flockReadAt.map { now.timeIntervalSince($0) < 60 * 60 } ?? false
-        let shown = coordinatorID == nil ? coordinators : coordinators.filter { $0.id == coordinatorID }
         return .calm(
             .init(
                 name: one?.title?.withoutCoordinator, headline: isFresh ? one?.headline : nil,
                 coordinators: attention.coordinators.total,
-                paces: attention.paces(
-                    shown.map { ($0.id, $0.hours) },
-                    working: Set(shown.filter { $0.isWorking == true }.map(\.id)), at: now),
-                at: memory.readAt ?? now))
+                caption: one.flatMap { Pace(id: $0.id, hours: $0.hours).caption },
+                water: memory.water.flatMap { WaterLayers($0, of: coordinatorID, at: now) }, at: memory.readAt ?? now))
     }
 }
 

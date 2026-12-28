@@ -6,8 +6,9 @@ struct WristWidgetEntry: TimelineEntry {
     let date: Date
     /// Nil if there's no news at all.
     var attention: Attention?
-    var pace: Pace?
-    var paces: [Pace] = []
+    /// Of all, and of who asks first.
+    var water: WaterLayers?
+    var own: WaterLayers?
     var readAt: Date?
     /// Whether the last news is too old to trust.
     var isOld = false
@@ -60,6 +61,12 @@ struct WristTimeline: TimelineProvider {
         {
             kept.write(data, as: .coordinators)
         }
+        let workAge = kept.read(.work).map { -$0.time.timeIntervalSinceNow } ?? .infinity
+        if workAge > 60 * 60, let data = try? await link.call("listWork", [String: String]()),
+            (try? ServerLink.water(in: data)) != nil
+        {
+            kept.write(data, as: .work)
+        }
     }
 
     /// What was read last, now and once it's old.
@@ -67,15 +74,18 @@ struct WristTimeline: TimelineProvider {
         guard let attention = kept.attention, let time = kept.read(.queue)?.time else {
             return [WristWidgetEntry(date: now)]
         }
-        let paces = attention.paces(of: kept.coordinators, at: now)
-        var entry = WristWidgetEntry(
-            date: now, attention: attention, pace: attention.stops.first?.pace(among: paces, at: now),
-            paces: paces, readAt: time, isOld: now.timeIntervalSince(time) >= old)
-        guard !entry.isOld else { return [entry] }
-        let first = entry
-        entry = WristWidgetEntry(
-            date: time + old, attention: attention, pace: first.pace, paces: paces, readAt: time,
-            isOld: true)
-        return [first, entry]
+        let water = kept.water
+        let first = WristWidgetEntry(
+            date: now, attention: attention, water: water.flatMap { WaterLayers($0, at: now) },
+            own: attention.stops.first?.ownerID.flatMap { id in
+                water.flatMap { WaterLayers($0, of: id, at: now) }
+            }, readAt: time, isOld: now.timeIntervalSince(time) >= old)
+        guard !first.isOld else { return [first] }
+        return [
+            first,
+            WristWidgetEntry(
+                date: time + old, attention: attention, water: first.water, own: first.own,
+                readAt: time, isOld: true),
+        ]
     }
 }

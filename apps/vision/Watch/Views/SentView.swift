@@ -9,7 +9,7 @@ struct SentView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                WristCard(pace: sent.pace) {
+                WristCard(water: sent.water) {
                     VStack(spacing: 4) {
                         Text(sent.title).wristFont(.question)
                         if let words = sent.words {

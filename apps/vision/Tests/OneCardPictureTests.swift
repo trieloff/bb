@@ -99,6 +99,7 @@ struct OneCardPictureTests {
             ("trouble", .trouble(
                 .init(name: "Harbor", words: "Not sent", reason: "The server is out of reach", at: now))),
             ("calm", face(Stage().read())),
+            ("calm-dry", face(Stage().read(hasWork: false))),
             ("calm-one", face(Stage().read(), only: "fern")),
             ("silent", .silent(since: Stage.at(-70))),
             ("no-server", .needs(.server)), ("signed-out", .needs(.signIn)),

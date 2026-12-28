@@ -67,12 +67,33 @@ struct OneCardStage {
         return Data(#"{"result":{"coordinators":[\#(rows.joined(separator: ","))]}}"#.utf8)
     }
 
+    /// Two weeks of each one's work. An older plugin says nothing of it.
+    static var work: Data {
+        let groups = names.indices.map { place in
+            let issues = (0..<30).map { index in
+                let time = [40, 900, 200, -1, 3000, 90, 7000][(index * 5 + place) % 7]
+                return "\((index * 37 + place * 11) % 60 * 20 + 80),\(time)"
+            }
+            return #"{"issues":[\#(issues.joined(separator: ","))],"pulls":[],"dropped":[],"threads":[]}"#
+        }
+        let coordinators = names.enumerated().map {
+            #"{"threadId":"\#($0.element.lowercased())","groups":[\#($0.offset)]}"#
+        }
+        return Data(
+            """
+            {"result":{"key":"k","readAt":0,"work":{"start":\(milliseconds(at(-14 * 24 * 60))),
+             "groups":[\(groups.joined(separator: ","))],
+             "coordinators":[\(coordinators.joined(separator: ","))]}}}
+            """.utf8)
+    }
+
     /// Read at this many minutes from now.
-    func read(_ minutes: Double = 0) -> OneCardMemory {
+    func read(_ minutes: Double = 0, hasWork: Bool = true) -> OneCardMemory {
         var memory = memory
         memory.receive(queue, at: Self.at(minutes))
         memory.flock = Self.flock
         memory.flockReadAt = Self.at(minutes)
+        if hasWork { memory.work = Self.work }
         return memory
     }
 }
@@ -276,7 +297,14 @@ struct OneCardPlanTests {
             return
         }
         #expect(calm.name == "Fern" && calm.headline == "Dark mode is in review")
-        #expect(calm.paces.map(\.id) == ["fern"] && calm.at == now)
+        #expect(calm.water != nil && calm.at == now)
+        guard case .calm(let all) = plan(Stage().read()).entries[0].face,
+            case .calm(let dry) = plan(Stage().read(hasWork: false)).entries[0].face
+        else {
+            Issue.record("Something waits")
+            return
+        }
+        #expect(all.water != nil && all.water != calm.water && dry.water == nil)
     }
 
     @Test func comparesWhatIsShownAndNothingElse() throws {

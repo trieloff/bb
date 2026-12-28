@@ -8,11 +8,13 @@ import {
   type Queue,
   type QueueEntry,
 } from "./flock.js";
+import type { Work } from "./water.js";
 import { alertFor, PATIENCE, REFRESH, start, update } from "./payload.js";
 
 export interface Look {
   queue: Queue;
   coordinators: CoordinatorLine[];
+  work: Work | null;
 }
 
 const SECOND = 1000;
@@ -21,6 +23,7 @@ const HOUR = 60 * MINUTE;
 
 export const PACE = {
   look: 30 * SECOND,
+  work: 5 * MINUTE,
   urgent: MINUTE,
   slight: 5 * MINUTE,
   signOfLife: 10 * MINUTE,
@@ -56,9 +59,9 @@ interface Plan {
   whenGone: (device: Device) => Partial<Device>;
 }
 
-function newsOf({ queue, coordinators }: Look, now: number): News {
-  const state = flockState(queue, coordinators, now);
-  const { asOf: _, ...shown } = state;
+function newsOf({ queue, coordinators, work }: Look, now: number): News {
+  const state = flockState(queue, coordinators, now, work);
+  const { asOf: _, water: _water, backlog: _backlog, ...shown } = state;
   const { card, waiting, failing } = shown;
   const entries = inOrder(queue.entries);
   return {

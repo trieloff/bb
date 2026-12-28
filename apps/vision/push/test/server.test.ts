@@ -24,7 +24,7 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 
-async function open(settings: Record<string, string>) {
+async function open(settings: Record<string, string>, hasWork = true) {
   const apple = await standInForApple();
   closing.push(apple.close);
   const asked: string[] = [];
@@ -41,6 +41,25 @@ async function open(settings: Record<string, string>) {
           pluginId: string;
         }) => {
           asked.push(`${pluginId}.${method}`);
+          if (method === "listWork") {
+            if (!hasWork) throw new Error("Unknown method");
+            const spans = {
+              issues: [0, -1],
+              pulls: [],
+              dropped: [],
+              threads: [],
+            };
+            return {
+              key: "one",
+              readAt: 1,
+              work: {
+                start: Date.now() - 3_600_000,
+                since: 0,
+                groups: [spans],
+                coordinators: [],
+              },
+            };
+          }
           return method === "listQueue"
             ? queue([entry("one")])
             : {
@@ -62,6 +81,8 @@ async function open(settings: Record<string, string>) {
   return { ...host, apple, asked };
 }
 
+const shownIn = (body = "") => JSON.parse(body).aps["content-state"];
+
 describe("the plugin", () => {
   it("sends to a phone that registered", async () => {
     const { harness, apple, asked } = await open(configured);
@@ -71,7 +92,9 @@ describe("the plugin", () => {
     expect(asked.sort()).toEqual([
       "decisions.listCoordinators",
       "decisions.listQueue",
+      "decisions.listWork",
     ]);
+    expect(shownIn(apple.heard[0]?.body).backlog).toBe(1);
     expect(apple.heard[0]?.path).toBe(`/3/device/${tokenOf("b")}`);
     await vi.waitFor(async () =>
       expect(await harness.behavior.callRpc("status", null)).toMatchObject({
@@ -80,6 +103,16 @@ describe("the plugin", () => {
         devices: [{ hasActivity: true, canStart: true, hasWidgets: false }],
       }),
     );
+  });
+
+  it("sends the rest without water from a Decisions that has none", async () => {
+    const { harness, apple } = await open(configured, false);
+    await harness.behavior.callRpc("register", registration());
+    harness.behavior.runService("sender");
+    await vi.waitFor(() => expect(apple.heard).toHaveLength(1));
+    const shown = shownIn(apple.heard[0]?.body);
+    expect(shown).toMatchObject({ waiting: 1, working: 3 });
+    expect(shown).not.toHaveProperty("water");
   });
 
   it("tells nobody the tokens or the key", async () => {

@@ -6,19 +6,16 @@ import Testing
 
 /// What the Mac's sender writes in its tests too; see `push/`.
 private struct Samples: Decodable {
-    struct Coordinator: Decodable {
-        let id: String
-        let hours: [Double?]
-    }
     struct Sample: Decodable {
         let name: String
         let queue: Attention
-        let working: Set<String>
         let state: FlockState
     }
 
     let now: Double
-    let coordinators: [Coordinator]
+    let work: Water.Work
+    let water: Data
+    let backlog: Int
     let samples: [Sample]
 
     var time: Date { Date(timeIntervalSince1970: now / 1000) }
@@ -29,13 +26,17 @@ private struct Samples: Decodable {
         return try! JSONDecoder().decode(Samples.self, from: Data(contentsOf: file))
     }()
 
-    func state(of sample: Sample) -> FlockState {
-        let lines = coordinators.map { (id: $0.id, hours: $0.hours) }
-        return FlockState(
-            sample.queue, paces: sample.queue.paces(lines, working: sample.working), at: time)
+    var news: WaterNews? { WaterNews(Water(work), at: time) }
+
+    /// As the sender writes it once it knows the week's work.
+    static func state(_ name: String) throws -> FlockState {
+        var state = try dry(name)
+        (state.water, state.backlog) = (all.water, all.backlog)
+        return state
     }
 
-    static func state(_ name: String) throws -> FlockState {
+    /// Without, as before that, and from an older sender.
+    static func dry(_ name: String) throws -> FlockState {
         try #require(all.samples.first { $0.name == name }).state
     }
 
@@ -47,31 +48,45 @@ private struct Samples: Decodable {
 struct FlockStateTests {
     @Test func saysTheSameAsTheMacsSender() throws {
         #expect(Samples.all.samples.count > 10)
+        let news = try #require(Samples.all.news)
+        #expect(news.layers.bytes == Samples.all.water && news.backlog == Samples.all.backlog)
         for sample in Samples.all.samples {
-            #expect(Samples.all.state(of: sample) == sample.state, "\(sample.name)")
+            let state = FlockState(sample.queue, water: news, at: Samples.all.time)
+            #expect(try state == Samples.state(sample.name), "\(sample.name)")
+            let dry = FlockState(sample.queue, at: Samples.all.time)
+            #expect(dry == sample.state, "\(sample.name)")
         }
     }
 
     @Test func fitsIntoAPush() throws {
         for sample in Samples.all.samples {
-            let size = try JSONEncoder().encode(sample.state).count
+            let size = try JSONEncoder().encode(Samples.state(sample.name)).count
             #expect(size < 1600, "\(sample.name) takes \(size) bytes")
         }
-        #expect(try Samples.state("many").lines.base64EncodedString().count < 1024)
-        let crowd = (0..<400).map { Pace(id: "\($0)", hours: Array(repeating: 3, count: 14)) }
-        let state = FlockState(try Samples.queue("many"), paces: crowd, at: .now)
-        #expect(try JSONEncoder().encode(state).count < 3000)
     }
 
-    @Test func keepsTheLinesCloseToWhatTheyWere() throws {
-        let hours: [Double?] = [0.1, nil, 0.5, 3, 7.9, 24, 100, 4000, 0.01]
-        let pace = FlockState.Line(Pace(id: "p", hours: hours, state: .waiting(.stuck))).pace
-        #expect(pace.state == .waiting(.stuck) && pace.hours.count == 14)
-        for (kept, known) in zip(pace.hours.suffix(hours.count), hours) {
-            #expect((kept == nil) == (known == nil))
-            guard let kept, let known else { continue }
-            #expect(abs(kept / min(100, max(0.1, known)) - 1) < 0.02)
-        }
+    /// Older senders and apps know lines, and this one's nothing they'd miss.
+    @Test func readsWhatOlderAndNewerSendersSay() throws {
+        let old = try JSONDecoder().decode(
+            FlockState.self,
+            from: Data(#"{"asOf":1800000000,"waiting":2,"working":3,"lines":"qYQBpreR"}"#.utf8))
+        #expect(old.waiting == 2 && old.layers == nil && old.backlog == nil)
+        let newer = try JSONDecoder().decode(
+            FlockState.self,
+            from: Data(#"{"asOf":1800000000,"waiting":0,"working":3,"water":"AAEC","tide":1}"#.utf8))
+        #expect(newer.layers == nil, "What can't be water isn't drawn")
+    }
+
+    /// Water alone is no news, or there'd be a push every few minutes.
+    @Test func isTheSameWithOtherWater() throws {
+        let state = try Samples.state("question")
+        var other = state
+        other.water = Data(repeating: 9, count: 384)
+        other.backlog = 27
+        #expect(state.isSame(as: other) && other.isSame(as: state))
+        #expect(try !state.isSame(as: Samples.dry("question")))
+        other.waiting += 1
+        #expect(!state.isSame(as: other))
     }
 
     @Test func offersWhatCanBeAnsweredFromTheLockScreen() throws {
@@ -102,16 +117,11 @@ struct FlockStateTests {
         #expect(newer?.entry == nil, "A newer sender's kind isn't shown, but doesn't break the rest")
     }
 
-    @Test func sendsWhoeverGotAnAnswerToWork() throws {
-        let before = try Samples.state("question")
-        let next = before.updated(
-            with: try Samples.queue("ready"), answered: before.asking, at: Samples.all.time)
-        #expect(next.card?.name == "Lantern" && next.waiting == 2)
-        let harbor = next.flock.first { Int($0.mark) == before.asking }
-        #expect(harbor?.state == .working)
-        #expect(next.flock.count == before.flock.count)
-        let calm = before.updated(with: try Samples.queue("calm"), at: Samples.all.time)
-        #expect(!calm.flock.contains { if case .waiting = $0.state { true } else { false } })
+    @Test func keepsTheWaterForTheNextCard() throws {
+        var before = try Samples.state("question")
+        before.isUnsent = true
+        let next = before.updated(with: try Samples.queue("ready"), at: Samples.all.time)
+        #expect(try next == Samples.state("ready"))
     }
 }
 
@@ -355,7 +365,7 @@ struct FlockStateTests {
         private func moments() throws -> [Moment] {
             var moments: [Moment] = []
             for sample in Samples.all.samples {
-                var state = sample.state
+                var state = try Samples.state(sample.name)
                 // The minutes count from now.
                 if let card = state.card, card.kind == "stuck" {
                     state.card = .init(
@@ -366,12 +376,14 @@ struct FlockStateTests {
                 moments.append(.init(name: sample.name, news: .init(state, isStale: false)))
                 if ["calm", "question"].contains(sample.name) {
                     moments.append(.init(name: "\(sample.name), old", news: .init(state, isStale: true)))
+                    moments.append(
+                        .init(name: "\(sample.name), dry", news: .init(sample.state, isStale: false)))
                 }
             }
             let question = try Samples.state("question")
             var answered = question.updated(
-                with: try Samples.queue("ready"), answered: question.asking, at: Samples.all.time)
-            answered.undo = .init(answer: "h", text: "Teal sent", until: 0, line: question.asking)
+                with: try Samples.queue("ready"), at: Samples.all.time)
+            answered.undo = .init(answer: "h", text: "Teal sent", until: 0)
             moments.append(.init(name: "answered", news: .init(answered, isStale: false)))
             var unsent = question
             unsent.isUnsent = true
@@ -390,7 +402,7 @@ struct FlockStateTests {
                     for width in [340.0, 371, 408] {
                         let height = height(LockedFlock(news: moment.news), width: width, size)
                         #expect(height <= 160, "\(moment.name), \(size), \(width) wide")
-                        // What stands on the lines may not be higher than the place it gets.
+                        // What stands above the water may not be higher than the place it gets.
                         let words = self.height(
                             VStack(spacing: 0) {
                                 if moment.news.isOld { Text(moment.news.heard).font(.subheadline) }
@@ -406,32 +418,11 @@ struct FlockStateTests {
         @Test func fitsIntoTheIslandHeldOpen() throws {
             for moment in try moments() {
                 for size in [DynamicTypeSize.large, .accessibility3] {
-                    // Of the 160 points, the row beside the camera takes the rest.
-                    #expect(height(IslandCard(news: moment.news), width: 340, size) <= 118, "\(moment.name)")
+                    // Of the 160 points, the row beside the camera takes the rest. The card goes
+                    // to the lower edge.
+                    #expect(height(IslandCard(news: moment.news), width: 371, size) <= 122, "\(moment.name)")
                 }
             }
-        }
-
-        @Test func followsTheLineOfWhoeverAsks() throws {
-            func lead(_ name: String) throws -> Pace? {
-                FlockNews(try Samples.state(name), isStale: false).lead
-            }
-            let question = try Samples.state("question")
-            #expect(try lead("question")?.id == question.asking.map { "\($0)" })
-            #expect(try lead("stuck")?.state == .waiting(.stuck))
-            // With nothing asked, or small things only, it's how all of them do.
-            let middle = question.paces.level(0.5).hours
-            #expect(try lead("calm")?.hours == middle && lead("one small thing")?.hours == middle)
-            var new = question
-            new.lines = Data(
-                question.flock.flatMap { line in
-                    Int(line.mark) == question.asking
-                        ? FlockState.Line(mark: line.mark, state: line.state, days: Array(repeating: 0, count: 14)).bytes
-                        : line.bytes
-                })
-            #expect(FlockNews(new, isStale: false).lead?.hours.contains { $0 != nil } == true)
-            new.lines = Data()
-            #expect(FlockNews(new, isStale: false).lead == nil)
         }
 
         @Test func isSetInSanFrancisco() throws {
@@ -441,7 +432,7 @@ struct FlockStateTests {
                     VStack {
                         LockedFlock(news: news).frame(width: 371)
                         SmallFlock(news: news).frame(width: 176, height: 72)
-                        IslandCard(news: news).frame(width: 340)
+                        IslandCard(news: news).frame(width: 371)
                         HStack {
                             IslandSign(news: news)
                             IslandCount(news: news)
@@ -522,11 +513,13 @@ struct FlockStateTests {
                         Spacer()
                         IslandWork(news: moment.news)
                     }
-                    IslandCard(news: moment.news).frame(width: 340)
+                    IslandCard(news: moment.news).frame(width: 371)
                 }
-                .frame(width: 355)
-                .padding(12)
+                .frame(width: 371)
                 .background(.black)
+                .clipShape(.rect(cornerRadius: 40))
+                .padding(12)
+                .background(.gray)
                 try draw(island, .dark, "island \(moment.name)", folder)
             }
         }

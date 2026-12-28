@@ -136,7 +136,7 @@
             guard board.decisions != nil else { return .unknown(server: profile.id) }
             // The keeper knows the time.
             let start = Date(timeIntervalSince1970: 0)
-            return .flock(server: profile.id, FlockState(attention, paces: board.paces, at: start))
+            return .flock(server: profile.id, FlockState(attention, water: board.water.news, at: start))
         }
     }
 

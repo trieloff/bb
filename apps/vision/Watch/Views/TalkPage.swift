@@ -3,10 +3,9 @@ import SwiftUI
 /// What the app opens with: a button to talk with bb, and the talk.
 struct TalkPage: View {
     @Environment(OpenLine.self) private var line
-    let paces: [Pace]
 
     var body: some View {
-        if line.isLive { LiveTalk() } else { TalkStart(paces: paces) }
+        if line.isLive { LiveTalk() } else { TalkStart() }
     }
 }
 
@@ -14,7 +13,6 @@ private struct TalkStart: View {
     @Environment(OpenLine.self) private var line
     @Environment(WristDesk.self) private var desk
     @WristDown private var isDim
-    let paces: [Pace]
     @State private var isTrial = false
 
     var body: some View {
@@ -25,8 +23,15 @@ private struct TalkStart: View {
                     button.frame(maxWidth: 76, maxHeight: 76)
                 }
             } else {
-                Dial(paces: paces, width: 9)
-                    .overlay { GeometryReader { button.padding($0.size.width * 0.19) } }
+                GeometryReader { place in
+                    let side = min(place.size.width, place.size.height)
+                    ZStack {
+                        if let water = desk.water { WaterRing(layers: water.all, width: side * 0.16) }
+                        button.padding(side * 0.19)
+                    }
+                    .frame(width: side, height: side)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

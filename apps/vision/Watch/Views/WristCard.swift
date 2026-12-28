@@ -54,17 +54,17 @@ extension View {
     }
 }
 
-/// What a page is about, in its middle: words, and below them the coordinator's days.
+/// What a page is about, in its middle: words, and below them the coordinator's week.
 struct WristCard<Words: View>: View {
-    var pace: Pace?
+    var water: WaterLayers?
     @ViewBuilder var words: Words
 
     var body: some View {
         VStack(spacing: 6) {
             words
-            if let pace, pace.hasLine {
-                PaceLine(pace: pace, width: 1.8, mark: 0, fill: 0.2, saysTime: false)
-                    .frame(width: 96, height: 16)
+            if let water {
+                LayeredWater(layers: water, tail: 3).frame(width: 96, height: 16)
+                    .clipShape(.rect(cornerRadius: 3))
             }
         }
         .multilineTextAlignment(.center)

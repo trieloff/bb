@@ -10,11 +10,16 @@ private actor FakeServer: WristServer {
     var entries: [Entry]
     var refusal: String?
     var failure: (any Error)?
+    /// Older plugins say nothing about it.
+    let hasWork: Bool
     /// How long an answer takes to arrive.
     var delay = Duration.zero
     private(set) var log: [String] = []
 
-    init(_ entries: [Entry]) { self.entries = entries }
+    init(_ entries: [Entry], hasWork: Bool = true) {
+        self.entries = entries
+        self.hasWork = hasWork
+    }
 
     func set(_ entries: [Entry]) { self.entries = entries }
     func refuse(_ reason: String?) { refusal = reason }
@@ -53,6 +58,20 @@ private actor FakeServer: WristServer {
               {"threadId": "thr_harbor", "title": "Harbor Coordinator", "isWorking": false,
                "headline": "Waits for a colour", "metrics": {"mttr": [2, 9, 3]}}
             ]}}
+            """.utf8)
+    }
+
+    /// One issue of Harbor's and one of Lantern's.
+    func workList() throws -> Data {
+        guard hasWork else { throw ServerLink.Failure.status(404) }
+        let start = Int((Date.now.timeIntervalSince1970 - 3 * 24 * 60 * 60) * 1000)
+        return Data(
+            """
+            {"result": {"key": "k", "readAt": 0, "work": {"start": \(start), "groups": [
+              {"issues": [60, -1], "pulls": [], "dropped": [], "threads": []},
+              {"issues": [2000, 900], "pulls": [], "dropped": [], "threads": []}],
+             "coordinators": [{"threadId": "thr_harbor", "groups": [0]},
+                              {"threadId": "thr_lantern", "groups": [1]}]}}}
             """.utf8)
     }
 
@@ -331,10 +350,20 @@ struct WristDeskTests {
         let kept = Kept(folder: folder)
         let entries = WristTimeline.entries(kept, at: .now)
         #expect(entries.map(\.isOld) == [false, true], "After an hour it says how old it is")
-        #expect(entries[0].pace?.id == "thr_harbor")
+        #expect(entries.allSatisfy { $0.water != nil && $0.own != nil && $0.water != $0.own })
         let later = WristTimeline.entries(kept, at: .now + 2 * 60 * 60)
         #expect(later.map(\.isOld) == [true])
         kept.clear()
         #expect(WristTimeline.entries(kept, at: .now)[0].attention == nil)
+    }
+
+    @Test func doesWithoutWater() async throws {
+        let entry = FakeServer.Entry(id: "a", kind: "question")
+        #expect(await desk(FakeServer([entry])).water?.own.keys.sorted() == ["thr_harbor", "thr_lantern"])
+        Kept(folder: folder).clear()
+        let dry = await desk(FakeServer([entry], hasWork: false))
+        #expect(dry.water == nil && dry.stops.map(\.id) == ["a"])
+        let entries = WristTimeline.entries(Kept(folder: folder), at: .now)
+        #expect(entries[0].attention != nil && entries[0].water == nil)
     }
 }

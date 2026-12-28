@@ -192,7 +192,7 @@ struct OneCardBody: View {
         let more =
             calm.name == nil
             ? "\(calm.coordinators) coordinator\(calm.coordinators == 1 ? "" : "s")"
-            : calm.headline ?? calm.paces.first?.caption
+            : calm.headline ?? calm.caption
         return VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .vertical) {
                 ForEach([2, 1], id: \.self) { lines in
@@ -217,18 +217,15 @@ struct OneCardBody: View {
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            lines(calm)
+            water(calm)
         }
     }
 
     /// From one edge to the other.
-    @ViewBuilder private func lines(_ calm: OneCardFace.Calm) -> some View {
-        if calm.name != nil, let pace = calm.paces.first, pace.hasLine {
-            PaceLine(pace: pace, tone: tone, width: 2.4, mark: 0, fill: 0.14, margin: 14)
-                .frame(minHeight: 26, maxHeight: 46).accessibilityHidden(true)
-        } else if calm.paces.contains(where: \.hasLine) {
-            Flock(paces: calm.paces, strength: 0.4, width: 1.1)
-                .frame(minHeight: 40, maxHeight: isSmall ? 72 : 88).accessibilityHidden(true)
+    @ViewBuilder private func water(_ calm: OneCardFace.Calm) -> some View {
+        if let layers = calm.water {
+            LayeredWater(layers: layers, only: look == .tinted ? tone.words : nil)
+                .frame(minHeight: 26, maxHeight: calm.name != nil ? 46 : isSmall ? 72 : 88)
         }
     }
 

@@ -35,8 +35,11 @@ struct FlockState: Codable, Hashable, Sendable {
     var open: Int?
     var draft: Int?
     var issues: Int?
-    /// See `Line`. As JSON it's base64.
-    var lines = Data()
+    /// The week's water; see `WaterLayers`. As JSON it's base64. Nil from a server that
+    /// doesn't say it, or doesn't know yet.
+    var water: Data?
+    /// How much is open in all: issues, pull requests and threads.
+    var backlog: Int?
 
     /// `Attention.Entry` without what there's no room for.
     struct Thing: Codable, Hashable, Sendable {
@@ -67,34 +70,24 @@ struct FlockState: Codable, Hashable, Sendable {
         /// "Teal sent"
         let text: String
         let until: Int
-        /// Whose line it is; see `Line.mark`.
-        var line: Int?
-    }
-
-    /// One coordinator in 17 bytes: two to know it by, one for what it does and
-    /// one for each of the last 14 days.
-    struct Line: Equatable, Sendable {
-        let mark: UInt16
-        var state: Pace.State
-        let days: [UInt8]
     }
 }
 
 // MARK: - From the queue
 
 extension FlockState {
-    static let mostLines = 100
     static let longestText = 90
     static let longestName = 40
     static let longestAnswer = 26
 
-    init(_ attention: Attention, paces: [Pace], at now: Date) {
+    init(_ attention: Attention, water: WaterNews? = nil, at now: Date) {
         asOf = Int(now.timeIntervalSince1970)
         read(attention)
-        write(paces.prefix(Self.mostLines).map(Line.init))
+        self.water = water?.layers.bytes
+        backlog = water?.backlog
     }
 
-    /// All but the lines.
+    /// All but the water.
     private mutating func read(_ attention: Attention) {
         let stops = attention.stops
         card = stops.first.flatMap(Thing.init)
@@ -106,54 +99,24 @@ extension FlockState {
         issues = attention.issues
     }
 
-    /// The same lines with what the server says now. Whoever just got an answer
-    /// goes to work.
-    func updated(with attention: Attention, answered: Int? = nil, at now: Date) -> Self {
+    /// The same water with what the server says now.
+    func updated(with attention: Attention, at now: Date) -> Self {
         var next = self
         next.asOf = Int(now.timeIntervalSince1970)
         next.undo = nil
         next.isUnsent = nil
         next.read(attention)
-        var wants: [Int: Attention.Entry.Kind] = [:]
-        for entry in attention.entries.sorted(by: Attention.Entry.comesBefore) {
-            for id in [entry.threadID, entry.coordinator?.threadID].compactMap(\.self)
-            where wants[Line.mark(of: id)] == nil {
-                wants[Line.mark(of: id)] = entry.kind
-            }
-        }
-        next.write(
-            flock.map { line in
-                var line = line
-                if let kind = wants[Int(line.mark)] {
-                    line.state = .waiting(kind)
-                } else if Int(line.mark) == answered {
-                    line.state = .working
-                } else if case .waiting = line.state {
-                    line.state = .resting
-                }
-                return line
-            })
         return next
     }
 
-    private mutating func write(_ flock: [Line]) { lines = Data(flock.flatMap(\.bytes)) }
+    var layers: WaterLayers? { WaterLayers(bytes: water) }
 
-    var flock: [Line] {
-        let bytes = [UInt8](lines)
-        return stride(from: 0, to: bytes.count, by: Line.size).compactMap {
-            Line(bytes: bytes[$0..<min($0 + Line.size, bytes.count)])
-        }
-    }
-
-    var paces: [Pace] { flock.map(\.pace) }
-
-    /// The line of the one that asks.
-    var asking: Int? { card.map { Line.mark(of: $0.coordinator ?? $0.thread) } }
-
-    /// Whether it says the same, whenever that was.
+    /// Whether it says the same, whenever that was. The water goes on all the time, and
+    /// comes along with what's new.
     func isSame(as other: Self) -> Bool {
         var other = other
         other.asOf = asOf
+        if water != nil, other.water != nil { (other.water, other.backlog) = (water, backlog) }
         return self == other
     }
 }
@@ -201,70 +164,6 @@ extension FlockState.Thing {
         guard things == nil, let choice = entry?.mainChoice, case .answer(let answer) = choice.effect
         else { return nil }
         return (choice, answer)
-    }
-}
-
-// MARK: - Lines
-
-extension FlockState.Line {
-    static let days = 14
-    static let size = 3 + days
-
-    init(_ pace: Pace) {
-        mark = UInt16(Self.mark(of: pace.id))
-        state = pace.state
-        let latest = pace.hours.suffix(Self.days).map(Self.byte)
-        days = Array(repeating: 0, count: Self.days - latest.count) + latest
-    }
-
-    init?(bytes: ArraySlice<UInt8>) {
-        guard bytes.count == Self.size else { return nil }
-        let bytes = Array(bytes)
-        mark = UInt16(bytes[0]) << 8 | UInt16(bytes[1])
-        state = Self.state(of: bytes[2])
-        days = Array(bytes[3...])
-    }
-
-    var bytes: [UInt8] { [UInt8(mark >> 8), UInt8(mark & 255), Self.byte(of: state)] + days }
-
-    var pace: Pace { Pace(id: "\(mark)", hours: days.map(Self.hours), state: state) }
-
-    /// FNV-1a, folded to two bytes. A whole id takes twice what the days do.
-    static func mark(of id: String) -> Int {
-        let hash = id.utf8.reduce(UInt32(2_166_136_261)) { ($0 ^ UInt32($1)) &* 16_777_619 }
-        return Int(hash >> 16 ^ hash & 0xFFFF)
-    }
-
-    /// 0 for a day without a value, or else from six minutes to a hundred hours, each
-    /// step as many times longer as the one before.
-    static func byte(_ hours: Double?) -> UInt8 {
-        guard let hours else { return 0 }
-        return UInt8(1 + ((log10(min(100, max(0.1, hours))) + 1) / 3 * 254).rounded())
-    }
-
-    static func hours(_ byte: UInt8) -> Double? {
-        byte == 0 ? nil : pow(10, Double(byte - 1) / 254 * 3 - 1)
-    }
-
-    /// In the order the server's sender has them too. New ones go to the end.
-    private static let kinds: [Attention.Entry.Kind] = [
-        .stuck, .failed, .question, .secret, .approval, .plan, .ready, .loose,
-    ]
-
-    private static func byte(of state: Pace.State) -> UInt8 {
-        switch state {
-        case .resting: 0
-        case .working: 1
-        case .waiting(let kind): UInt8(2 + (kinds.firstIndex(of: kind) ?? 0))
-        }
-    }
-
-    private static func state(of byte: UInt8) -> Pace.State {
-        switch Int(byte) {
-        case 1: .working
-        case 2..<(2 + kinds.count): .waiting(kinds[Int(byte) - 2])
-        default: .resting
-        }
     }
 }
 

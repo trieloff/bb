@@ -5,6 +5,7 @@ import Foundation
 protocol WristServer: AnyObject, Sendable {
     func queue() async throws -> Data
     func coordinatorList() async throws -> Data
+    func workList() async throws -> Data
     func answer(_ answer: AttentionAnswer) async throws -> AttentionReceipt
     func takeBack(_ answerID: String) async throws -> AttentionReceipt
     /// Has the server send a message at that time, whatever becomes of the watch.
@@ -21,6 +22,8 @@ extension ServerLink: WristServer {
     func coordinatorList() async throws -> Data {
         try await call("listCoordinators", [String: String]())
     }
+
+    func workList() async throws -> Data { try await call("listWork", [String: String]()) }
 
     func say(_ words: String, to threadID: String, at time: Date) async throws -> String? {
         struct Message: Encodable {

@@ -61,6 +61,23 @@ const coordinatorsSchema = z.object({
   ),
 });
 
+const spans = z.array(z.number());
+const workAnswerSchema = z.object({
+  work: z
+    .object({
+      start: z.number(),
+      groups: z.array(
+        z.object({
+          issues: spans,
+          pulls: spans,
+          dropped: spans,
+          threads: spans,
+        }),
+      ),
+    })
+    .nullable(),
+});
+
 const words = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong.";
 
@@ -123,13 +140,22 @@ export function visionPush(
         outputSchema,
         signal: AbortSignal.timeout(LOOK_PATIENCE),
       });
+    let lastWork = { at: -Infinity, work: null as Look["work"] };
+    const readWork = async () => {
+      if (Date.now() - lastWork.at < PACE.work) return lastWork.work;
+      const answer = await ask("listWork", workAnswerSchema).catch(() => null);
+      lastWork = { at: Date.now(), work: answer ? answer.work : lastWork.work };
+      return lastWork.work;
+    };
     const look = async (): Promise<Look> => {
-      const [queue, { coordinators }] = await Promise.all([
+      const [queue, { coordinators }, work] = await Promise.all([
         ask("listQueue", queueSchema),
         ask("listCoordinators", coordinatorsSchema),
+        readWork(),
       ]);
       return {
         queue,
+        work,
         coordinators: coordinators.map(
           ({ threadId, isWorking, metrics, threadStats }) => ({
             id: threadId,

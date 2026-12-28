@@ -161,7 +161,9 @@ private struct PlacedSign {
             ground = Self.alarm.color(in: scheme)
         case .news:
             let center = CGPoint(x: corner.x - size.height * 0.06, y: corner.y + side * 0.33)
-            box = Path(around: center, size.height * 0.05).boundingRect
+            let radius = size.height * 0.05
+            box = CGRect(
+                x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
             ground = .white
             parts = []
             return

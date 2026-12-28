@@ -5,12 +5,12 @@ struct StopPage: View {
     @Environment(WristDesk.self) private var desk
     let stop: Attention.Stop
     let place: String?
-    let pace: Pace?
+    let water: WaterLayers?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                WristCard(pace: pace) { CardWords(stop: stop, place: place) }
+                WristCard(water: water) { CardWords(stop: stop, place: place) }
                     .accessibilityIdentifier("card")
                 ReadAt()
                 switch stop {

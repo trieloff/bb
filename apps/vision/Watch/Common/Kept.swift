@@ -4,7 +4,7 @@ import Foundation
 /// gets no answer. It stays on the watch, in the folder both share.
 struct Kept: Sendable {
     enum Item: String, CaseIterable, Sendable {
-        case queue, coordinators
+        case queue, coordinators, work
     }
 
     struct Piece: Sendable {
@@ -48,6 +48,8 @@ struct Kept: Sendable {
     var attention: Attention? {
         read(.queue).flatMap { try? PluginAnswer.result(Attention.self, $0.data) }
     }
+
+    var water: Water? { read(.work).flatMap { try? ServerLink.water(in: $0.data) } }
 
     var coordinators: [ServerLink.Coordinator] {
         read(.coordinators).flatMap { try? ServerLink.coordinators(in: $0.data) } ?? []

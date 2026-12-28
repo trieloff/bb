@@ -74,6 +74,12 @@ actor ServerLink {
         return try PluginAnswer.result(Rows.self, answer).coordinators.elements
     }
 
+    /// Nil if the plugin hasn't read GitHub yet.
+    static func water(in answer: Data) throws -> Water? {
+        struct Answer: Decodable { let work: Water.Work? }
+        return try PluginAnswer.result(Answer.self, answer).work.map { Water($0) }
+    }
+
     /// One of the Decisions plugin's methods, with its answer still wrapped.
     func call(_ method: String, _ input: some Encodable & Sendable) async throws -> Data {
         try await send(

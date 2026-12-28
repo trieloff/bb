@@ -8,6 +8,8 @@ import Observation
 final class ThreadWater {
     /// Nil for a server without it, and before it has read GitHub for the first time.
     private(set) var water: Water?
+    /// The same for the Lock Screen, as of some time in the last quarter of an hour.
+    private(set) var news: WaterNews?
     /// Another for each water, also from server to server.
     @ObservationIgnored private(set) var count = 0
     private static var counted = 0
@@ -63,6 +65,25 @@ final class ThreadWater {
         return max(Date(timeIntervalSinceReferenceDate: start), readAt)
     }
 
+    /// Works it out for the Lock Screen if there's another water or it got too old.
+    private func renewNews() async {
+        guard let water else { return news = nil }
+        let date = date(at: .now)
+        guard newsOf?.count != count || newsOf?.date != date else { return }
+        let mark = (count: count, date: date)
+        let next = await Self.news(of: water, at: date)
+        guard mark.count == count else { return }
+        newsOf = mark
+        if next != news { news = next }
+    }
+
+    @ObservationIgnored private var newsOf: (count: Int, date: Date)?
+
+    @concurrent
+    nonisolated private static func news(of water: Water, at date: Date) async -> WaterNews? {
+        WaterNews(water, at: date)
+    }
+
     // MARK: - Reading
 
     private struct Known: Encodable { let known: String? }
@@ -79,6 +100,7 @@ final class ThreadWater {
     func read() async {
         guard let session, ContinuousClock.now >= nextRead else { return }
         nextRead = .now + Self.interval
+        defer { Task { await renewNews() } }
         do {
             let data = try await ThreadBoard.send(
                 ThreadBoard.rpc("listWork", Known(known: key)), session)
