@@ -33,14 +33,6 @@ struct MessageText: Equatable, Sendable {
         let blocks: [Block]
     }
 
-    struct Table: Equatable, Sendable {
-        enum Alignment: Equatable, Sendable { case leading, center, trailing }
-        let alignments: [Alignment]
-        let rows: [[AttributedString]]
-        /// Whether the first row names the columns.
-        let hasHeader: Bool
-    }
-
     let source: String
     let blocks: [Block]
     private(set) var links: [Link] = []
@@ -70,6 +62,26 @@ struct MessageText: Equatable, Sendable {
     init(_ table: Table, of source: String) {
         self.source = source
         blocks = [.table(table)]
+    }
+
+    /// What shows of one an agent is still writing. The rows of a table come one by one, each
+    /// when all of it is there, and a table once its columns are known.
+    var written: [Block] {
+        guard let last = blocks.last else { return blocks }
+        if case .paragraph = last { return isHeadOfTable ? blocks.dropLast() : blocks }
+        return source.last?.isNewline == true ? blocks : Block.withoutLastRow(blocks)
+    }
+
+    /// Whether it ends with the names of what will be columns, by all that's there.
+    private var isHeadOfTable: Bool {
+        let end = source.split(separator: "\n", omittingEmptySubsequences: false).suffix(4)
+        let lines = (end.last?.isEmpty == true ? end.dropLast() : end)
+            .map { $0.drop { $0 == " " } }.reversed().prefix { !$0.isEmpty }.map(String.init)
+        return switch lines.count {
+        case 1: lines[0].first == "|"
+        case 2: lines[1].first == "|" && lines[0].allSatisfy { "|:- ".contains($0) }
+        default: false
+        }
     }
 
     /// Its words, without anything around them.
@@ -121,6 +133,27 @@ struct MessageText: Equatable, Sendable {
 
 extension MessageText.Block {
     var isHeading: Bool { if case .heading = self { true } else { false } }
+
+    fileprivate func withoutLastRow() -> Self {
+        switch self {
+        // The line below the names is no row of its own.
+        case .table(let table) where table.rows.count > (table.hasHeader ? 1 : 0):
+            .table(table.dropLast())
+        case .quote(let blocks): .quote(Self.withoutLastRow(blocks))
+        case .list(let items):
+            .list(
+                items.enumerated().map { index, item in
+                    guard index == items.count - 1 else { return item }
+                    return .init(marker: item.marker, blocks: Self.withoutLastRow(item.blocks))
+                })
+        default: self
+        }
+    }
+
+    fileprivate static func withoutLastRow(_ blocks: [Self]) -> [Self] {
+        guard let last = blocks.last else { return blocks }
+        return blocks.dropLast() + [last.withoutLastRow()]
+    }
 
     /// With its pictures where `source` says they are.
     fileprivate func pictures(_ source: (String) -> String) -> Self {
@@ -282,6 +315,12 @@ private struct MessageTextParser {
     let keepsBreaks: Bool
     /// Whether it's only words, with nothing of its own in them.
     var isInSurface = false
+    /// What Foundation doesn't tell of the tables.
+    private var marks: TableMarks?
+
+    init(keepsBreaks: Bool, isInSurface: Bool = false) {
+        (self.keepsBreaks, self.isInSurface) = (keepsBreaks, isInSurface)
+    }
 
     private struct Run {
         let text: AttributedString
@@ -314,7 +353,9 @@ private struct MessageTextParser {
             let path = run.presentationIntent?.components.reversed() ?? []
             return Self.showingPictures(AttributedString(text[run.range])).map { Run(text: $0, path: path) }
         }
-        return blocks(runs[...], depth: 0)
+        var parser = self
+        parser.marks = TableMarks(source)
+        return parser.blocks(runs[...], depth: 0)
     }
 
     /// Those that HTML has among the text are ones like any other.
@@ -446,14 +487,7 @@ private struct MessageTextParser {
             }
             return cells
         }
-        let alignments = columns.map { column -> MessageText.Table.Alignment in
-            switch column.alignment {
-            case .center: .center
-            case .right: .trailing
-            default: .leading
-            }
-        }
-        return .init(alignments: alignments, rows: rows, hasHeader: hasHeader)
+        return .init(alignments: marks?.next(columns) ?? [], rows: rows, hasHeader: hasHeader)
     }
 
     // MARK: - Text

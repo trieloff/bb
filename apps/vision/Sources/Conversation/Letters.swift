@@ -45,6 +45,7 @@ struct LetterRow: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if !letter.text.source.isEmpty {
                         Folded(most: 170) { MessageTextView(text: letter.text, isSmall: true) }
+                            .environment(\.messageMenu, .letter(letter))
                     }
                     AttachmentsView(attachments: letter.attachments)
                 }

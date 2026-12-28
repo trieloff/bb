@@ -79,6 +79,23 @@ struct LetterMenuItems: View {
     }
 }
 
+/// The menu of the message something is in, for what has one of its own to have both.
+enum MessageMenu: View {
+    case answer(Answer), user(UserMessage), letter(Notice)
+
+    var body: some View {
+        switch self {
+        case .answer(let answer): AnswerMenuItems(answer: answer)
+        case .user(let message): UserMessageMenuItems(message: message)
+        case .letter(let letter): LetterMenuItems(letter: letter)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var messageMenu: MessageMenu?
+}
+
 private struct ReplyItem: View {
     @Environment(\.messageActions) private var actions
     let text: String
