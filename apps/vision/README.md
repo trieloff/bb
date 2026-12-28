@@ -861,6 +861,9 @@ on after a drag, unless you pass `--animated`.
 Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
 
+`typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
+up. `typeText("\n")` does arrive, as the on-screen Return.
+
 To run them from Xcode, start the servers yourself and name them in the scheme's
 environment:
 

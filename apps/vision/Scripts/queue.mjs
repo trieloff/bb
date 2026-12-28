@@ -116,15 +116,16 @@ function isTaken() {
   );
 }
 
-const named = ({ checkout, what, asked, began }) =>
-  began
-    ? `${checkout} (${what}, since ${clock(began)})`
-    : `${checkout} (${what}, waits since ${clock(asked)})`;
+function named({ checkout, what, asked, began, lack }) {
+  if (began) return `${checkout} (${what}, since ${clock(began)})`;
+  const reason = lack ? `for ${lack}` : `since ${clock(asked)}`;
+  return `${checkout} (${what}, waits ${reason})`;
+}
 
 export async function whoIsThere() {
   const tickets = await ticketsInLine();
-  const [holder] = tickets.filter(({ began }) => began);
-  const waiting = tickets.filter(({ began }) => !began);
+  const holder = tickets.find(({ began, lack }) => began || lack);
+  const waiting = tickets.filter((ticket) => ticket !== holder);
   const other = !holder && (await isTaken()) ? await outsider() : "nobody";
   return [
     `Has it: ${holder ? named(holder) : other}`,
@@ -280,9 +281,11 @@ export async function takeTurn(
       mine.delete(NOTE);
       await unlock();
     };
+    writeWhole(file, { ...ticket, lack: "a quiet Mac" });
     while (true) {
       const lack = obstacle(await measure(), Date.now() - front, limits);
       if (!lack) break;
+      writeWhole(file, { ...ticket, lack });
       say(`First in line, waiting for ${lack}`);
       await pause(limits.look);
     }
