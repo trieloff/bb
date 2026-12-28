@@ -104,11 +104,8 @@ struct Writer {
 
     /// Takes the keyboard away from whoever has it, so that what's typed next can't go
     /// there any more.
-    static func interrupt() -> Writer? {
-        UIResponder.found = nil
-        UIApplication.shared.sendAction(#selector(UIResponder.answerAsFirst), to: nil, from: nil, for: nil)
-        guard let responder = UIResponder.found else { return nil }
-        UIResponder.found = nil
+    static func interrupt(in window: UIWindow?) -> Writer? {
+        guard let responder = window?.firstResponder else { return nil }
         let writer = Writer(responder: responder, range: (responder as? UITextInput)?.selectedTextRange)
         responder.resignFirstResponder()
         return writer
@@ -127,14 +124,14 @@ struct Writer {
 }
 
 extension UIView {
+    /// Whoever of the views in it has the keyboard. The app itself only knows it for the
+    /// window in front.
+    fileprivate var firstResponder: UIView? {
+        isFirstResponder ? self : subviews.lazy.compactMap(\.firstResponder).first
+    }
+
     /// The page this is the inside of.
     fileprivate var page: PageWebView? {
         sequence(first: self) { $0.superview }.lazy.compactMap { $0 as? PageWebView }.first
     }
-}
-
-extension UIResponder {
-    fileprivate static weak var found: UIResponder?
-
-    @objc fileprivate func answerAsFirst() { UIResponder.found = self }
 }

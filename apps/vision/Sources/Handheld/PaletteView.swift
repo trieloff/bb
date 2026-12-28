@@ -42,7 +42,7 @@ struct PalettePlace: ViewModifier {
     // MARK: - Opening and closing
 
     private func begin() {
-        writer = Writer.interrupt()
+        writer = Writer.interrupt(in: shell.webView.window)
         let source = PaletteSource(shell: shell, places: places, isInSheet: isInSheet) {
             commands.all(isInSheet: isInSheet)
         }

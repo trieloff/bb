@@ -691,8 +691,10 @@ the talk goes on whatever the app shows.
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
   servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
   (`AppCommands.swift`).
-- A button that leads nowhere can't be disabled there, so it's only faint
-  (`JourneyButtons.swift`).
+- Back and forward stand beside the sidebar's button. The system would put its own title
+  between them, so the main window writes its title itself (`WindowTitle`). A button that
+  leads nowhere can't be disabled, so it's only faint, and as holding one would need an
+  arrow of its own, the lists are in the menu bar (`JourneyButtons.swift`).
 - A sheet there doesn't get the objects a window gives its views. Hand it those it needs
   with `.environment`, or it crashes.
 - It has no widgets, and pairing takes the code instead of the camera.

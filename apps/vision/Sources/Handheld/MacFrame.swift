@@ -9,6 +9,7 @@
         @Environment(\.colorScheme) private var colorScheme
         let shell: WebShell
         let search: SearchState
+        @State private var width = 0.0
 
         var body: some View {
             NavigationSplitView(columnVisibility: visibility) {
@@ -18,6 +19,7 @@
                 stack
             }
             .modifier(MacInspector(shell: shell, tab: places.tab))
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
             .onGeometryChange(for: Bool.self) { $0.size.width >= Self.roomy } action: { isRoomy in
                 places.showsList = isRoomy
             }
@@ -26,6 +28,8 @@
         /// How wide a window has to be for the thread to have room beside both sidebars.
         /// Below that the list would lie over it.
         private static let roomy = 1000.0
+        /// What the toolbar has besides the title.
+        private static let buttons = 600.0
 
         private var visibility: Binding<NavigationSplitViewVisibility> {
             Binding {
@@ -49,8 +53,9 @@
                 }
                 .showsOnlyBarButtons()
                 .toolbar { controls }
+                .toolbar(removing: .title)
                 .navigationDestination(for: ThreadReference.self) { thread in
-                    pane(thread).showsOnlyBarButtons().toolbar { controls }
+                    pane(thread).showsOnlyBarButtons().toolbar { controls }.toolbar(removing: .title)
                         .navigationBarBackButtonHidden()
                 }
             }
@@ -63,6 +68,12 @@
         @ToolbarContentBuilder
         private var controls: some ToolbarContent {
             JourneyButtons(tint: .signs(isOnPicture: false, in: colorScheme))
+            // The system has its own title before all buttons but the sidebar's, and would
+            // put these on the other side of the window.
+            ToolbarItem(placement: .topBarLeading) {
+                WindowTitle(shell: shell).frame(maxWidth: max(200, width - Self.buttons), alignment: .leading)
+            }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
             PluginToolbarItems(shell: shell, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) { NewThreadButton(shell: shell) }

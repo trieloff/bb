@@ -8,55 +8,89 @@ struct JourneyButtons: ToolbarContent {
     let tint: Color
 
     var body: some ToolbarContent {
-        #if !targetEnvironment(macCatalyst)
+        #if targetEnvironment(macCatalyst)
+            ToolbarItem(placement: .topBarLeading) { ControlGroup { buttons } }
+        #else
             ToolbarSpacer(.fixed, placement: .topBarLeading)
+            ToolbarItemGroup(placement: .topBarLeading) { buttons }
         #endif
-        ToolbarItemGroup(placement: .topBarLeading) {
-            JourneyButton(turn: .back, tint: tint)
-            JourneyButton(turn: .forward, tint: tint)
+    }
+
+    @ViewBuilder
+    private var buttons: some View {
+        JourneyButton(turn: .back, tint: tint)
+        JourneyButton(turn: .forward, tint: tint)
+    }
+}
+
+/// Where a turn leads, the nearest first.
+struct JourneyWays: View {
+    let model: AppModel
+    let places: AppPlaces
+    let turn: AppPlaces.Turn
+
+    var body: some View {
+        ForEach(places.ways(turn), id: \.self) { index in
+            let stop = places.journey.stops[index]
+            let title = model.board.anyThread(stop.thread.threadID)?.title ?? "Thread"
+            Button { places.go(to: index) } label: {
+                if stop.tab == .inbox {
+                    Label(title, systemImage: AppTab.inbox.symbol)
+                } else {
+                    Text(title)
+                }
+            }
         }
     }
 }
 
-/// Pressing it takes a step, holding it lists where it leads.
+/// Pressing it takes a step, holding it lists where it leads. A Mac's toolbar would give
+/// each an arrow for its list, so there the menu bar has the lists.
 private struct JourneyButton: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let turn: AppPlaces.Turn
     let tint: Color
 
+    private var isBack: Bool { turn == .back }
+
     var body: some View {
-        let ways = places.ways(turn)
-        Menu {
-            ForEach(ways, id: \.self) { index in
-                let stop = places.journey.stops[index]
-                Button { places.go(to: index) } label: {
-                    if stop.tab == .inbox {
-                        Label(title(of: stop), systemImage: AppTab.inbox.symbol)
-                    } else {
-                        Text(title(of: stop))
-                    }
-                }
+        let leadsNowhere = places.ways(turn).isEmpty
+        button(leadsNowhere)
+            .help(title)
+            .accessibilityIdentifier(isBack ? "go-back" : "go-forward")
+    }
+
+    #if targetEnvironment(macCatalyst)
+        /// It can't be disabled, so it has to look like it. The picture has the colour: a tint
+        /// would give each button a ground of its own.
+        private func button(_ leadsNowhere: Bool) -> some View {
+            let colour = UIColor(tint.opacity(leadsNowhere ? 0.3 : 1))
+            let picture = UIImage(systemName: symbol)?.withTintColor(colour, renderingMode: .alwaysOriginal)
+            return Button(action: go) {
+                Label { Text(title) } icon: { Image(uiImage: picture ?? UIImage()) }
             }
-        } label: {
-            Label(turn == .back ? "Back" : "Forward", systemImage: symbol)
-        } primaryAction: {
-            places.go(turn)
         }
-        .menuIndicator(.hidden)
-        .menuOrder(.fixed)
-        .disabledInBar(ways.isEmpty)
-        // A Mac's isn't disabled, so it has to look like it.
-        .tint(tint.opacity(ways.isEmpty ? 0.3 : 1))
-        .help(turn == .back ? "Back" : "Forward")
-        .accessibilityIdentifier(turn == .back ? "go-back" : "go-forward")
-    }
+    #else
+        private func button(_ leadsNowhere: Bool) -> some View {
+            Menu {
+                JourneyWays(model: model, places: places, turn: turn)
+            } label: {
+                Label(title, systemImage: symbol)
+            } primaryAction: {
+                go()
+            }
+            .menuIndicator(.hidden)
+            .menuOrder(.fixed)
+            .disabled(leadsNowhere)
+            .tint(tint)
+        }
+    #endif
 
-    private var symbol: String { turn == .back ? "chevron.backward" : "chevron.forward" }
+    private var title: String { isBack ? "Back" : "Forward" }
+    private var symbol: String { isBack ? "chevron.backward" : "chevron.forward" }
 
-    private func title(of stop: Journey.Stop) -> String {
-        model.board.anyThread(stop.thread.threadID)?.title ?? "Thread"
-    }
+    private func go() { places.go(turn) }
 }
 
 /// Keeps the way through the window's threads as they come and go.
