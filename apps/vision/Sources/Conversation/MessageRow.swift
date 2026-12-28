@@ -75,7 +75,7 @@ private struct UserMessageRow: View {
                     .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                     .contextMenu { UserMessageMenuItems(message: message) }
                     // `TurnHeading` says it.
-                    .accessibilityHidden(groups && message.isOneStop)
+                    .isSilent(groups && message.isOneStop)
                     .padding(.leading, 48)
             }
             LinkStrip(text: message.text, alignment: .trailing)

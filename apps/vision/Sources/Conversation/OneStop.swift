@@ -69,6 +69,13 @@ extension View {
         }
     }
 
+    /// Has nothing in it be said. To hide it isn't enough: what's in it may still be found, if
+    /// there's a container around it.
+    @ViewBuilder
+    func isSilent(_ isOn: Bool = true) -> some View {
+        if isOn { accessibilityElement(children: .ignore).accessibilityHidden(true) } else { self }
+    }
+
     /// One thing for VoiceOver, whatever is in it.
     func isOneStop(_ card: @autoclosure @escaping () -> SpokenCard, place: SpokenPlace? = nil) -> some View {
         modifier(OneStop(card: card, place: place))
@@ -94,7 +101,7 @@ private struct OneStop: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(isOn)
+            .isSilent(isOn)
             .overlay { if isOn { SpokenStop(card: card(), place: place) } }
     }
 }

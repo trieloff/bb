@@ -15,6 +15,13 @@ final class PictureShow {
         /// What it says of itself, or else what its file is called.
         let title: String
 
+        /// The same to listen to: "home light" for "home-light.png".
+        var spoken: String {
+            let words = title.replacing(/\.\w{2,5}$/, with: "")
+            guard words != title else { return title.isEmpty ? "Picture" : title }
+            return words.replacing(/[-_]+/, with: " ")
+        }
+
         init(place: String, source: String, label: String = "") {
             id = ID(place: place, source: source)
             let name = source.hasPrefix("data:") ? "" : (source as NSString).lastPathComponent

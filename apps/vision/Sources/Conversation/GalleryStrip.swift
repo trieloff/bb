@@ -39,7 +39,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
 
     var body: some View {
         cards
-            .accessibilityHidden(groups)
+            .isSilent(groups)
             .overlayPreferenceValue(SpokenCards.self) { spoken in if groups { stop(spoken) } }
             // It's no card of something around it.
             .transformPreference(SpokenCards.self) { $0 = [] }

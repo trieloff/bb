@@ -141,10 +141,13 @@ private struct PictureScreen: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(slide.title.isEmpty ? "Picture" : slide.title)
+        .accessibilityLabel(slide.spoken)
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("large-picture")
         .accessibilityAction(.escape) { show.close() }
+        .accessibilityScrollAction { edge in
+            if edge == .trailing { show.go(1) } else if edge == .leading { show.go(-1) }
+        }
     }
 
     @ToolbarContentBuilder
@@ -181,6 +184,6 @@ private struct PictureScreen: View {
             Button("Close") { show.close() }.keyboardShortcut(.space, modifiers: [])
         }
         .opacity(0)
-        .accessibilityHidden(true)
+        .isSilent()
     }
 }

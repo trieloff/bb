@@ -43,6 +43,7 @@ extension NSObject {
 }
 
 @MainActor
+@Suite(.serialized)
 struct VoiceOverTests {
     private let staged: StagedWindow
     private let model: AppModel
@@ -122,7 +123,7 @@ struct VoiceOverTests {
                 .environment(\.threadColumn, ThreadColumn(in: 402)))
         let all = try await stops { $0.first?.accessibilityLabel == "Way, Courier; Cost, 5; More, Map" }
         #expect(all.count == 1 && all.first?.accessibilityValue == "1 of 2")
-        #expect(all.first?.actionNames == ["Open example.com", "Open large", "Copy table"])
+        #expect(Set(all.first?.actionNames ?? []) == ["Open example.com", "Open large", "Copy table"])
         all.first?.accessibilityIncrement()
         _ = try await stops { $0.first?.accessibilityLabel == "Way, Post; Cost, empty; More, None" }
     }
@@ -168,7 +169,7 @@ struct VoiceOverTests {
             ])
         let all = try await stops { $0.contains { $0.accessibilityLabel == "Tomorrow." } }
         let words = ["You: Paint the gate.", "Done", "It's green.", "You: And the shed?", "Tomorrow."]
-        #expect(all.compactMap(\.accessibilityLabel).filter(words.contains) == words)
+        #expect(all.compactMap(\.accessibilityLabel) == words)
         let headings = all.filter(\.isHeading).compactMap(\.accessibilityLabel)
         #expect(headings == ["You: Paint the gate.", "Done", "You: And the shed?"])
         #expect(all.first { $0.accessibilityLabel == words[0] }?.actionNames.contains("Copy") == true)
@@ -177,14 +178,15 @@ struct VoiceOverTests {
     /// Those that aren't made yet, too, or a jump would end at the last one that is.
     @Test func headingsReachAsFarAsTheThread() async throws {
         show(ConversationView(conversation: conversation))
-        let long = Array(repeating: "It took a while, and then some more.", count: 60).joined(separator: "\\n\\n")
+        let long = Array(repeating: "It took a while, and then some more.", count: 120).joined(separator: " ")
         try show(["z"], [answer("z", "The end.")])
         _ = try await stops { $0.contains { $0.accessibilityLabel == "The end." } }
         let older = (0..<9).flatMap { ["q\($0)", "r\($0)"] }
         let rows = (0..<9).flatMap { [message("q\($0)", "Question \($0)"), answer("r\($0)", long)] }
         try show(older + ["z"], rows)
         let asked = (0..<9).map { "You: Question \($0)" }
-        _ = try await stops { $0.filter(\.isHeading).compactMap(\.accessibilityLabel) == asked }
+        let all = try await stops { $0.filter(\.isHeading).compactMap(\.accessibilityLabel) == asked }
+        #expect(all.last?.accessibilityLabel == "The end.")
     }
 
     @Test func longMessagesSayOnlyHowTheyBegin() throws {

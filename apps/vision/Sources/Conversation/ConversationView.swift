@@ -243,6 +243,7 @@ private struct TimelineRows: View {
     let conversation: Conversation
     let keeper: ScrollKeeper
     @AccessibilityFocusState private var focus: Conversation.Entry.ID?
+    @Environment(\.groupsForVoiceOver) private var groups
 
     var body: some View {
         let entries = conversation.entries
@@ -251,7 +252,10 @@ private struct TimelineRows: View {
             EntryPlace(
                 entry: entry, place: keeper.sight.place(of: entry, isOlder: index < known),
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
-                conversation: conversation, keeper: keeper, focus: $focus)
+                conversation: conversation, keeper: keeper, focus: $focus
+            )
+            // Those that aren't made yet would come after all that are.
+            .accessibilitySortPriority(groups ? Double(entries.count - index) : 0)
         }
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
@@ -281,6 +285,8 @@ private struct EntryPlace: View {
                         .accessibilityFocused(focus, equals: entry.id)
                 }
                 .accessibilityElement(children: .contain)
+        } else if groups {
+            room.accessibilityFocused(focus, equals: entry.id).accessibilityElement(children: .contain)
         } else {
             room.accessibilityFocused(focus, equals: entry.id)
         }
@@ -378,6 +384,9 @@ private struct OlderEntries: View {
                 if !Task.isCancelled { await conversation.loadOlder() }
             }
             .accessibilityLabel("Loading earlier messages")
+            .accessibilityHidden(!conversation.isLoadingOlder)
+            // Before all entries, which have their own.
+            .accessibilitySortPriority(.greatestFiniteMagnitude)
     }
 }
 
