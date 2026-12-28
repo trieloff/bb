@@ -140,6 +140,7 @@ const SIMULATORS = {
       "SmokeTests/testPicksAProject",
       "SmokeTests/testPutsOffOneThing",
       "SmokeTests/testPutsTheCardsInOrder",
+      "SmokeTests/testReadsATable",
       "SmokeTests/testReturnsToSmallThings",
       "SmokeTests/testShowsACoordinatorsDays",
       "SmokeTests/testShowsAThreadsFilesAndChanges",

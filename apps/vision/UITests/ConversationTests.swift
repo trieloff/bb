@@ -190,6 +190,49 @@ extension SmokeTests {
         XCTAssertEqual(strip.frame.height, height, accuracy: 1, "What came changed the size of the cards")
     }
 
+    private func cell(_ words: String, in place: XCUIElement? = nil) -> XCUIElement {
+        (place ?? conversation).staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+    }
+
+    func testReadsATable() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["table-load", "table-six"]))
+        let six = conversation.descendants(matching: .any)["open-large-table"].firstMatch
+        let courier = cell("Way, Courier")
+        expect(courier, "A cell isn't read with the name of its column", within: 20)
+
+        // Pushed aside, what a row is about stays.
+        if six.exists {
+            reveal(courier)
+            let place = courier.frame.minX
+            let tracking = cell("Tracking, yes, live")
+            let before = tracking.frame.minX
+            let row = courier.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            row.withOffset(CGVector(dx: 260, dy: 0)).press(
+                forDuration: 0.05, thenDragTo: row.withOffset(CGVector(dx: 120, dy: 0)),
+                withVelocity: .slow, thenHoldForDuration: 0.1)
+            XCTAssertTrue(until { tracking.frame.minX < before - 60 }, "It isn't pushed aside")
+            XCTAssertEqual(courier.frame.minX, place, accuracy: 1.5, "What the row is about goes, too")
+
+            six.tap()
+            let large = app.descendants(matching: .any)["large-table"].firstMatch
+            expect(large, "It doesn't open large", within: 5)
+            expect(cell("Best for, People around", in: large), "Not all of it is there")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(large.goes(), "It doesn't close")
+        }
+        courier.press(forDuration: 0.8)
+        expect(menuItem("Copy table"), "The table has no menu", within: 5)
+        expect(menuItem("Select text…"), "It hides what can be done with the message", within: 5)
+        chooseMenuItem("Copy table")
+
+        // One with a thread among its words is as high as that takes.
+        let hose = cell("What (30-minute average), A hose named")
+        reveal(hose)
+        XCTAssertTrue(hose.label.contains("Fix the flaky checkout test"), hose.label)
+        XCTAssertLessThanOrEqual(
+            hose.frame.maxY, cell("What (30-minute average), Greenhouse").frame.minY, "The rows overlap")
+    }
+
     func testOffersWhatToDoWithAMessage() throws {
         try open(.toggle)
         let message = conversation.staticTexts["Add a dark mode toggle to the settings screen."]

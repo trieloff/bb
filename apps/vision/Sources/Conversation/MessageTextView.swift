@@ -4,6 +4,7 @@ import SwiftUI
 struct MessageTextView: View {
     @Environment(\.threadColumn) private var column
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isBeingWritten) private var isBeingWritten
     let text: MessageText
     /// Whether it's an agent's, to skim: what it says first, its headings and its bold
     /// words are bright, and the rest is softer.
@@ -16,10 +17,11 @@ struct MessageTextView: View {
     var body: some View {
         // Others may be on a card that cuts off what stands in the margin.
         let column = isReport ? column : column.inset(by: 0)
-        MessageBlocks(blocks: text.blocks, lead: isReport && contrast != .increased ? text.lead : nil)
+        MessageBlocks(blocks: isBeingWritten ? text.written : text.blocks, lead: isReport && contrast != .increased ? text.lead : nil)
             .font(isSmall || isQuiet ? .subheadline : column.font)
             .environment(\.inlineCode, .init(style: isSmall || isQuiet ? .footnote : .subheadline))
             .environment(\.isQuiet, isQuiet)
+            .environment(\.isBubble, isBubble)
             .environment(\.threadColumn, column)
             .foregroundStyle(isQuiet ? .secondary : .primary)
             .frame(maxWidth: isBubble ? nil : .infinity, alignment: .leading)
@@ -76,7 +78,7 @@ private enum Space {
 /// How much larger than usual the text is. Room grows along, but not as far: with the
 /// largest text it's needed for the words.
 @propertyWrapper
-private struct TextScale: DynamicProperty {
+struct TextScale: DynamicProperty {
     @ScaledMetric(relativeTo: .body) private var scale = 1.0
     var wrappedValue: Double { min(scale, 1.5) }
 }
@@ -156,52 +158,58 @@ private struct MessageBlock: View {
 
 /// How code within a line is set. Its letters look larger than others of their size, so it's
 /// a step smaller than the text around it, other than in a heading.
-private struct InlineCode {
+struct InlineCode {
     var style = Font.TextStyle.subheadline
     var isStrong = false
 }
 
 extension EnvironmentValues {
-    @Entry fileprivate var inlineCode = InlineCode()
+    @Entry var inlineCode = InlineCode()
     /// Whether only the bold words are bright.
-    @Entry fileprivate var isSoft = false
+    @Entry var isSoft = false
     @Entry fileprivate var isQuiet = false
+    /// Whether it's no wider than its words.
+    @Entry var isBubble = false
 }
 
 extension View {
     /// Without a style it keeps the one around it, which setting `.foreground` would not.
     @ViewBuilder
-    fileprivate func ink(_ style: (some ShapeStyle)?) -> some View {
+    func ink(_ style: (some ShapeStyle)?) -> some View {
         if let style { foregroundStyle(style) } else { self }
     }
 }
 
 /// The colour of what goes along with the words: marks, quotes, the names of columns.
-private struct Aside: ShapeStyle {
+struct Aside: ShapeStyle {
     func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
         environment.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(Shade.softWords)
     }
 }
 
 /// Text with links, code and the names of threads in it.
-private struct InlineText: View {
+struct InlineText: View {
     @Environment(AppModel.self) private var model
     @Environment(\.inlineCode) private var inlineCode
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accents) private var accents
     @Environment(\.isSoft) private var isSoft
     let text: AttributedString
+    /// Not where holding it does something else, as it takes a while to set up for each text.
+    var isSelectable = true
 
     var body: some View {
-        Text(drawn).textSelection(.enabled).tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil)
+        if isSelectable { words.textSelection(.enabled) } else { words }
     }
+
+    private var words: some View { Text(drawn).tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil) }
 
     private var drawn: AttributedString {
         var text = text
         for run in text.runs.reversed() {
             if let url = run.link, let link = MessageLink(url) {
                 // What the app can't open is no link either.
-                let name = name(of: link)
+                let name = model.board.name(of: link)
                 let words = String(text[run.range].characters)
                 guard name != nil || link == .name || MessageLink(standingFor: words) != link else {
                     text[run.range].link = nil
@@ -227,11 +235,14 @@ private struct InlineText: View {
         }
         return text
     }
+}
 
-    private func name(of link: MessageLink) -> String? {
+extension ThreadBoard {
+    /// What a link in a message leads to is called, if that's known.
+    func name(of link: MessageLink) -> String? {
         switch link {
-        case .thread(let id, _): model.board.anyThread(id)?.title
-        case .project(let id): model.board.projects.first { $0.id == id }?.name
+        case .thread(let id, _): anyThread(id)?.title
+        case .project(let id): projects.first { $0.id == id }?.name
         case .name: nil
         }
     }
@@ -297,55 +308,6 @@ extension MessageText.Item.Marker {
         case .bullet: true
         case .number(let number): number < 10
         case .task: false
-        }
-    }
-}
-
-private struct MessageTable: View {
-    @Environment(\.isSoft) private var isSoft
-    let table: MessageText.Table
-
-    var body: some View {
-        // As wide as the text if that will do, and to be pushed aside if not.
-        ViewThatFits(in: .horizontal) {
-            grid(isWhole: true)
-            ScrollView(.horizontal) { grid(isWhole: false) }
-                .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        }
-    }
-
-    private func grid(isWhole: Bool) -> some View {
-        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 5) {
-            ForEach(Array(table.rows.enumerated()), id: \.offset) { index, row in
-                let isHeader = index == 0 && table.hasHeader
-                let isBelowLine = index == 1 && table.hasHeader
-                if isBelowLine { Divider().gridCellUnsizedAxes(.horizontal) }
-                GridRow {
-                    ForEach(Array(row.enumerated()), id: \.offset) { column, cell in
-                        InlineText(text: cell)
-                            .bold(isHeader)
-                            .ink(isHeader ? Aside() : nil)
-                            // What a row is about is known. What it says stands out.
-                            .environment(\.isSoft, isSoft && column == 0 && !isHeader)
-                            .frame(maxWidth: isWhole ? nil : 320, alignment: .leading)
-                            .fixedSize(horizontal: isWhole, vertical: true)
-                            .gridColumnAlignment(alignment(column))
-                            .padding(.top, index == 0 || isBelowLine ? 0 : 5)
-                    }
-                }
-            }
-        }
-        .font(.subheadline.monospacedDigit())
-        .environment(\.inlineCode, .init(style: .footnote))
-        .padding(.vertical, 4)
-    }
-
-    private func alignment(_ column: Int) -> HorizontalAlignment {
-        guard table.alignments.indices.contains(column) else { return .leading }
-        return switch table.alignments[column] {
-        case .leading: .leading
-        case .center: .center
-        case .trailing: .trailing
         }
     }
 }

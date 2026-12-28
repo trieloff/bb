@@ -127,6 +127,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Long answers** can be skimmed: what an agent says first, its headings and its bold
   words are bright, and the rest is softer, unless Increase Contrast is on. Code in a
   line has the colour of a link. A list's marks stand in the margin.
+- **Tables** have columns as wide as what's in them asks for: short ones never wrap, long
+  ones share what's left, and numbers stand on the right. Two or three always fit a phone.
+  If there are too many, the table is pushed aside, and what its rows are about stays. That
+  one, and one of more than 15 rows, has a button that opens it large. Hold a table, or
+  click it on the right, to copy it: as a table for Mail and Numbers, and as Markdown.
 - **What an agent did** between two things it said is a strip of little terminals
   that goes from edge to edge: commands with the end of their output in its colours,
   edits, searches and the other tools, all of one size. The sign of each tells what
@@ -865,6 +870,17 @@ sites the plugin knows better. `pagelook.js` tells it whether a page has settled
 is worth showing. The plugin only knows that a post on X has a photo. So the camera
 opens X's embed of it, without cookies and asking not to be tracked, and cuts out what
 `postlook.js` finds: the photo and the picture of who wrote it.
+
+A table is measured before any of it is laid out. `TableCells.swift` sets each cell on one
+line with UIKit and finds its widest word, `TableWidths.swift` makes widths of that, and
+`MessageTableView.swift` gives each cell its own. So a cell is laid out once and a row is as
+high as its highest cell from the start; a `Grid` in a scroll view measured cells before
+they wrapped. The fonts in `TableCells` have to be those of `TableRow`. Of code or an address
+that's too long for its column, only the drawn text has signs that say where it may
+break, and none where someone can select a part of it. `MessageTable.swift` has what's known
+of a table once it's read, such as which columns are of numbers. While an agent writes one,
+its rows come whole, and the columns stay as they are for as long as that will do. The same
+view draws the tables of files, letters, decisions and surfaces.
 
 bb's timeline doesn't say when a script or a plugin sent a message in the person's
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
