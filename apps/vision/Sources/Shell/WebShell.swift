@@ -53,6 +53,8 @@ final class WebShell: NSObject {
     let conversation: PageConversation
     /// What's open beside the thread.
     let side = Side()
+    /// The colours of the thread on show, for what stands beside it.
+    var sky: SkyColours?
     /// The colours and fonts of its theme.
     let look = PageLook()
     /// The thread whose card the person looks at, or wants to once it's there.

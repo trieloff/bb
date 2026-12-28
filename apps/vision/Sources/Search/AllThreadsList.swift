@@ -17,7 +17,7 @@ struct AllThreadsList: View {
             top
             ForEach(days.days) { day in
                 Section {
-                    ThreadRows(families: day.families, places: rowPlaces)
+                    ThreadRows(families: day.families, places: rowPlaces, haveDiscs: true)
                 } header: {
                     SearchHeading(title: day.title, count: day.id == days.days.first?.id ? counted : nil)
                 }

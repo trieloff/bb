@@ -21,6 +21,8 @@ final class ThreadStart {
     }
 
     private(set) var projects: [Project] = []
+    /// The same from A to Z, for a menu.
+    private(set) var projectsByName: [Project] = []
     private(set) var projectID: String?
     private(set) var places: PromptPlaces?
     /// Whether the server couldn't be asked.
@@ -86,6 +88,7 @@ final class ThreadStart {
         hasFailed = false
         self.bootstrap = bootstrap
         projects = list.projects.map { Project(id: $0.id, name: $0.name) }
+        projectsByName = projects.sorted(byName: \.name)
         let known = Set(projects.map(\.id)).union([ThreadReference.personalProjectID])
         let last = UserDefaults.standard.string(forKey: Self.projectKey)
         let before = projectID

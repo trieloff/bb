@@ -197,7 +197,8 @@ struct CardView: View {
     var body: some View {
         AttentionCard(
             stop: stop, place: place, pace: paces.pace(of: stop),
-            size: places.isStacked ? .regular : .large, open: opening
+            size: places.isStacked ? .regular : .large,
+            disc: model.board.colours(of: stop)?.tile, open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
         .holdsActions(of: stop, focus: focus, open: open)

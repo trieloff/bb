@@ -37,7 +37,9 @@ final class ThreadBoard {
     let news = ThreadNews()
     /// What threads are known by.
     let covers = ThreadCovers()
+    /// Those the list leaves out.
     let others = OtherThreads()
+    let projectPictures = ProjectPictures()
 
     @ObservationIgnored private(set) var session: ServerSession?
     /// Whether the server keeps all that waits in one queue.
@@ -116,6 +118,7 @@ final class ThreadBoard {
         news.attach(session)
         covers.attach(session)
         others.attach(session)
+        projectPictures.attach(session)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -242,6 +245,7 @@ final class ThreadBoard {
                 threads: self.threads, decisions: decisions, attention: nil, at: time)
             Task { await news.prepare(lists) }
             Task { await covers.readAll() }
+            Task { await projectPictures.readAll() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

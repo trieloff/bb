@@ -30,27 +30,95 @@ struct SkyColours: Equatable, Sendable {
     func line(on ground: Shade) -> Course.Tint {
         Course.Tint(quiet: ink, slow: .slowLine, slowest: .slowestLine, work: .going, ring: ground)
     }
-    /// The button for what's next, in the colour across from the thread's.
-    var main: Shade { shade((0.885, 0.058), (0.92, 0.045), turned: 180) }
-    var onMain: Shade { shade((0.27, 0.05), (0.22, 0.03), turned: 180) }
+    /// What stands for the thread among others: a tile or a disc, and letters on it.
+    var tile: Shade { shade((0.905, 0.045), (0.34, 0.05), glass: glass(0.5, 0.085, 0.6)) }
+    var onTile: Shade { shade((0.40, 0.085), (0.90, 0.05)) }
+
+    // MARK: - The colour across from it
+
+    /// For what one can act on: the colour across from the thread's. From red over amber to
+    /// green, colours mean something here, and what's between them is brown. If it's one of
+    /// those, it's turned on to the closer end of what's left, from cyan to rose.
+    var across: Int {
+        let opposite = (hue + 180) % 360
+        guard !Self.free.contains(opposite) else { return opposite }
+        let beyondRose = (opposite - Self.free.upperBound + 360) % 360
+        let beforeCyan = (Self.free.lowerBound - opposite + 360) % 360
+        return beyondRose <= beforeCyan ? Self.free.upperBound : Self.free.lowerBound
+    }
+    private static let free = 215...345
+
+    /// The button for what's next.
+    var main: Shade { shade((0.885, 0.058), (0.92, 0.045), hue: across) }
+    var onMain: Shade { shade((0.27, 0.05), (0.22, 0.03), hue: across) }
+
+    /// For everything the app has its own blue for elsewhere.
+    /// - Parameter isStrong: whether the person wants more contrast.
+    func accents(isStrong: Bool = false) -> Accents {
+        let words = isStrong
+            ? shade((0.35, 0.11), (0.92, 0.05), hue: across, glass: glass(0.95, 0.035, hue: across))
+            : shade((0.44, 0.12), (0.81, 0.10), hue: across, glass: glass(0.90, 0.06, hue: across))
+        return Accents(
+            suggestion: isStrong
+                ? shade((0.42, 0.12), (0.45, 0.12), hue: across)
+                : shade((0.52, 0.13), (0.54, 0.12), hue: across),
+            link: words,
+            linkGround: Shade(
+                glass(0.52, 0.13, 0.12, hue: across), dark: glass(0.70, 0.12, 0.26, hue: across),
+                glass: glass(0.75, 0.10, 0.3, hue: across)),
+            inWords: words)
+    }
 
     private typealias Tone = (lightness: Double, chroma: Double)
 
-    private func shade(_ light: Tone, _ dark: Tone, turned: Int = 0, glass: Color? = nil) -> Shade {
-        let hue = Double(hue + turned)
+    private func shade(_ light: Tone, _ dark: Tone, hue: Int? = nil, glass: Color? = nil) -> Shade {
+        let hue = Double(hue ?? self.hue)
         return Shade(
             Color(lightness: light.lightness, chroma: light.chroma, hue: hue),
             dark: Color(lightness: dark.lightness, chroma: dark.chroma, hue: hue), glass: glass)
     }
 
-    private func glass(_ lightness: Double, _ chroma: Double, _ opacity: Double) -> Color {
-        Color(lightness: lightness, chroma: chroma, hue: Double(hue)).opacity(opacity)
+    private func glass(
+        _ lightness: Double, _ chroma: Double, _ opacity: Double = 1, hue: Int? = nil
+    ) -> Color {
+        Color(lightness: lightness, chroma: chroma, hue: Double(hue ?? self.hue)).opacity(opacity)
     }
 }
 
 extension EnvironmentValues {
     /// The colours of the thread it's in; nil outside of one.
     @Entry var sky: SkyColours?
+}
+
+extension View {
+    /// Everything in it is in the colours of a thread. Without any it's in the app's own.
+    func colours(of sky: SkyColours?) -> some View {
+        tintedByThread().modifier(ThreadColours(sky: sky))
+    }
+
+    /// The same for what's above a bar, whose buttons are to stay as they are elsewhere. What's
+    /// in there is `tintedByThread`.
+    func coloursBesideBars(of sky: SkyColours?) -> some View { modifier(ThreadColours(sky: sky)) }
+
+    /// Has the system's own controls and links go along.
+    func tintedByThread() -> some View { modifier(ThreadTint()) }
+}
+
+private struct ThreadTint: ViewModifier {
+    @Environment(\.accents) private var accents
+
+    func body(content: Content) -> some View { content.tint(accents == nil ? nil : Shade.link) }
+}
+
+private struct ThreadColours: ViewModifier {
+    @Environment(\.colorSchemeContrast) private var contrast
+    let sky: SkyColours?
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.sky, sky)
+            .environment(\.accents, sky?.accents(isStrong: contrast == .increased))
+    }
 }
 
 extension Color {

@@ -89,11 +89,13 @@ private struct UserMessageRow: View {
 /// what arrived.
 struct EchoRow: View {
     @Environment(\.sky) private var sky
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accents) private var accents
     let echo: Conversation.Echo
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 6) {
-            Text(echo.text)
+            Text(echo.text(links: Shade.inWords.color(in: colorScheme, accents)))
                 .lineLimit(12)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 11)
@@ -106,6 +108,24 @@ struct EchoRow: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("echo")
+    }
+}
+
+extension Conversation.Echo {
+    /// With the names that will be links already in their colour.
+    func text(links: Color) -> AttributedString {
+        var text = parts.reduce(into: AttributedString()) { text, part in
+            switch part {
+            case .text(let words): text += AttributedString(words)
+            case .mention(let words, _, let label):
+                var name = AttributedString(label)
+                if words.contains(/thr_|proj_/) { name.foregroundColor = links }
+                text += name
+            }
+        }
+        while text.characters.last?.isWhitespace == true { text.characters.removeLast() }
+        while text.characters.first?.isWhitespace == true { text.characters.removeFirst() }
+        return text
     }
 }
 

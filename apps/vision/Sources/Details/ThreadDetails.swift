@@ -110,8 +110,9 @@ struct ThreadDetails: View {
                 ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.most))) { member in
                     TimelineView(.everyMinute) { time in
                         DetailsRow(
-                            symbol: member.state.detailsSymbol, tint: member.state.detailsShade,
-                            title: member.title,
+                            symbol: member.state.symbolOnDisc,
+                            tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,
+                            disc: board.colours(of: member), title: member.title,
                             detail: member.state == .running
                                 ? member.state.label
                                 : "\(member.state.label), \(member.updatedAt.age(at: time.date))"
@@ -263,7 +264,7 @@ struct ThreadDetails: View {
 }
 
 extension ThreadSummary.State {
-    fileprivate var detailsSymbol: String {
+    var symbolOnDisc: String {
         switch self {
         case .needsYou: "questionmark.circle.fill"
         case .failed: "exclamationmark.triangle.fill"
@@ -273,13 +274,14 @@ extension ThreadSummary.State {
         }
     }
 
-    fileprivate var detailsShade: Shade {
+    /// Nil if there's nothing to say, and the sign is in the thread's colour as well.
+    var shadeOnDisc: Shade? {
         switch self {
         case .needsYou: .asking
         case .failed: .alarming
         case .running: .going
-        case .unread: .link
-        case .idle: .softWords
+        case .unread: .news
+        case .idle: nil
         }
     }
 }

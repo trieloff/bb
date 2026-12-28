@@ -14,10 +14,15 @@ struct ThreadPane<Page: View>: View {
 
     var body: some View {
         let cover = look.cover(of: thread, on: model.board)
+        let sky = cover.map { SkyColours(hue: $0.hue) }
         layout(
             ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow, cover: cover, look: look)
         )
-        .environment(\.sky, cover.map { SkyColours(hue: $0.hue) })
+        .colours(of: sky)
+        .transaction(value: sky) { if look.fades { $0.animation = .easeOut(duration: 0.3) } }
+        .onChange(of: Beside(isOnShow: isOnShow, sky: sky), initial: true) { _, beside in
+            if beside.isOnShow, shell.sky != beside.sky { shell.sky = beside.sky }
+        }
         .onFoldChange { shell.isFoldedAcross = $0?.direction == .across }
         .modifier(
             ThreadBar(
@@ -35,6 +40,12 @@ struct ThreadPane<Page: View>: View {
     private struct Reading: Equatable {
         let threadID: String
         let date: Date?
+    }
+
+    /// What stands beside the thread is in its colours, too, but not in here.
+    private struct Beside: Equatable {
+        let isOnShow: Bool
+        let sky: SkyColours?
     }
 
     private var turnedAt: Date? { model.board.thread(thread.threadID)?.attentionAt }

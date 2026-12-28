@@ -170,15 +170,24 @@ struct ThreadLine: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ThreadTile(
-                image: thread.flatMap { model.board.news.pictures.images[$0.id] },
-                place: thread.map { $0.projectName.isEmpty ? $0.title : $0.projectName } ?? "")
+            tile
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.bold()).lineLimit(1)
                 ThreadStanding(thread: thread).font(.caption)
             }
             Spacer(minLength: 0)
         }
+    }
+
+    /// Of one that's still to be read, or gone, there's only the room for it.
+    private var tile: some View {
+        let known = thread.map { $0.projectName.isEmpty ? $0.title : $0.projectName }
+        let colours = thread.map { model.board.colours(of: $0) }
+        return ThreadTile(
+            image: thread.flatMap { model.board.news.pictures.images[$0.id] }, place: known ?? "",
+            colours: colours ?? SkyColours(hue: 0)
+        )
+        .opacity(thread == nil ? 0 : 1)
     }
 }
 

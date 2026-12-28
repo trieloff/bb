@@ -51,6 +51,11 @@ struct CoordinatorRow: View {
                 side
             }
         }
+        .modifier(
+            BesideProjectTile(
+                id: coordinator.projectID(of: row.family.thread), name: name,
+                colours: model.board.colours(of: row.family.thread))
+        )
         .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
     }
 

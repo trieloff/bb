@@ -5,6 +5,13 @@ struct Shade: ShapeStyle, Equatable {
     let light: Color
     let dark: Color
     let glass: Color
+    /// What it's for, if a thread has a colour of its own for that.
+    private var accent: Accent?
+
+    private struct Accent: Equatable {
+        let role: KeyPath<Accents, Shade> & Sendable
+        var opacity = 1.0
+    }
 
     init(_ light: Color, dark: Color, glass: Color? = nil) {
         self.light = light
@@ -14,8 +21,24 @@ struct Shade: ShapeStyle, Equatable {
 
     init(_ always: Color) { self.init(always, dark: always) }
 
-    func resolve(in environment: EnvironmentValues) -> Color { color(in: environment.colorScheme) }
+    /// The same, but in a thread it's as `role` has it there.
+    fileprivate func following(_ role: KeyPath<Accents, Shade> & Sendable) -> Self {
+        var shade = self
+        shade.accent = Accent(role: role)
+        return shade
+    }
 
+    func resolve(in environment: EnvironmentValues) -> Color {
+        color(in: environment.colorScheme, environment.accents)
+    }
+
+    func color(in scheme: ColorScheme, _ accents: Accents?) -> Color {
+        guard let accent, let accents else { return color(in: scheme) }
+        let own = accents[keyPath: accent.role].color(in: scheme)
+        return accent.opacity == 1 ? own : own.opacity(accent.opacity)
+    }
+
+    /// As it is outside of a thread.
     func color(in scheme: ColorScheme) -> Color {
         #if os(visionOS)
             glass
@@ -25,8 +48,27 @@ struct Shade: ShapeStyle, Equatable {
     }
 
     func opacity(_ opacity: Double) -> Self {
-        .init(light.opacity(opacity), dark: dark.opacity(opacity), glass: glass.opacity(opacity))
+        var shade = Self(
+            light.opacity(opacity), dark: dark.opacity(opacity), glass: glass.opacity(opacity))
+        shade.accent = accent.map { .init(role: $0.role, opacity: $0.opacity * opacity) }
+        return shade
     }
+}
+
+/// What the app has its own blue for, in the colours of a thread.
+struct Accents: Equatable, Sendable {
+    /// Behind the suggestion and the arrow that sends, with white on it.
+    let suggestion: Shade
+    /// Words one can tap.
+    let link: Shade
+    let linkGround: Shade
+    /// Code and links among other words.
+    let inWords: Shade
+}
+
+extension EnvironmentValues {
+    /// Those of the thread it's in; nil outside of one, where the app has its own.
+    @Entry var accents: Accents?
 }
 
 extension Color {
@@ -78,14 +120,19 @@ extension Shade {
 
     /// Behind the suggestion, with white on it.
     static let suggestion = Shade(Color(hex: 0x0C6CB0), dark: Color(hex: 0x2279B8))
+        .following(\.suggestion)
     /// Words one can tap.
-    static let link = Shade(Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: .white)
+    static let link = news.following(\.link)
+    /// Says that there's something new, which looks the same in every thread.
+    static let news = Shade(Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: .white)
     static let linkGround = Shade(
         Color(hex: 0x0C6CB0).opacity(0.12), dark: Color(hex: 0x5AAEEB).opacity(0.26),
-        glass: Color(hex: 0x6CB8F0).opacity(0.3))
+        glass: Color(hex: 0x6CB8F0).opacity(0.3)
+    ).following(\.linkGround)
     /// Code and links among other words.
     static let inWords = Shade(
-        Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7))
+        Color(hex: 0x0B5E9B), dark: Color(hex: 0x79BDF0), glass: Color(hex: 0xA9D6F7)
+    ).following(\.inWords)
     /// The coordinators' lines, and where they're slow.
     static let quietLine = Shade(
         Color(hex: 0x6E6E7A), dark: Color(hex: 0xA4A4B0), glass: .white.opacity(0.7))
