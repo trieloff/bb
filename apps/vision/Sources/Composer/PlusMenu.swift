@@ -17,6 +17,9 @@ struct PlusMenu {
                 options: .displayInline, preferredElementSize: Self.size,
                 children: AttachmentPicker.Source.allCases.filter(\.isAvailable).map(action)),
             UIMenu(
+                options: .displayInline,
+                children: [ShotSwitch(shell: shell, composer: composer).action]),
+            UIMenu(
                 options: .displayInline, preferredElementSize: Self.size,
                 children: [mention] + (composer.options?.actions ?? []).map(action)),
             UIMenu(options: .displayInline, children: settings),
@@ -191,6 +194,7 @@ final class AttachmentPicker: NSObject {
         let picker = AttachmentPicker(composer: composer)
         guard let controller = picker.controller(for: source) else { return }
         current = picker
+        composer.tray.close()
         composer.interrupt()
         composer.follow(.files, isOpen: true)
         controller.presentationController?.delegate = picker

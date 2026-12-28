@@ -94,6 +94,7 @@ struct ThreadScreen: View {
                     .fadesWhatIsBehind()
             }
             .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
+            .modifier(ShotPlace(shell: shell, place: .thread(thread)))
             .environment(\.threadColumn, column)
             .overlay { if isOnShow { status(conversation) } }
             .onChange(of: proxy.size.height, initial: true) { _, height in

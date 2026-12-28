@@ -43,11 +43,13 @@ struct PlusButton: UIViewRepresentable {
         } follow: { [weak composer] in
             composer?.follow(.menu, isOpen: $0)
         }
-        button.opensMenuOnTap { [weak shell, weak composer] frame in
+        button.opensMenuOnTap { [weak composer] open in
+            guard let composer else { return }
+            composer.tapPlus(openingMenu: open)
+        } onHold: { [weak shell, weak composer] frame in
             guard let shell, let composer else { return }
             AttachmentPicker.present(.photos, for: composer, in: shell, from: frame)
         }
-        button.accessibilityLabel = "Add"
         button.accessibilityHint = "Hold for your photos"
         button.accessibilityIdentifier = "composer-add"
         return button
@@ -55,7 +57,10 @@ struct PlusButton: UIViewRepresentable {
 
     func updateUIView(_ button: BoxButton, context: Context) {
         let side = min(icon, BoxSize.disc * 0.7)
-        button.show("plus", size: side, weight: .medium, colour: .label)
+        // The screenshots are there already, and the menu has the rest.
+        let hasMore = composer.tray.isOpen
+        button.show(hasMore ? "ellipsis" : "plus", size: side, weight: .medium, colour: .label)
+        button.accessibilityLabel = hasMore ? "More" : "Add"
         button.isEnabled = context.environment.isEnabled
     }
 
@@ -161,21 +166,26 @@ final class BoxButton: UIButton {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
 
-    /// A tap opens the menu, for holding the button to do something else, which is also
-    /// given where in the window it is.
-    func opensMenuOnTap(onHold: @escaping (CGRect) -> Void) {
+    /// A tap gets a way to open the menu, for holding the button to do something else, which
+    /// is given where in the window it is.
+    func opensMenuOnTap(
+        onTap: @escaping (_ openMenu: @escaping () -> Void) -> Void, onHold: @escaping (CGRect) -> Void
+    ) {
         self.onHold = onHold
         isContextMenuInteractionEnabled = false
         addAction(
             UIAction { [weak self] _ in
-                guard let self else { return }
-                // Only while it opens, or holding would open it too.
-                isContextMenuInteractionEnabled = true
-                showsMenuAsPrimaryAction = true
-                performPrimaryAction()
-                showsMenuAsPrimaryAction = false
+                onTap { self?.openMenu() }
             }, for: .touchUpInside)
         addGestureRecognizer(UILongPressGestureRecognizer(target: self, action: #selector(hold)))
+    }
+
+    private func openMenu() {
+        // Only while it opens, or holding would open it too.
+        isContextMenuInteractionEnabled = true
+        showsMenuAsPrimaryAction = true
+        performPrimaryAction()
+        showsMenuAsPrimaryAction = false
     }
 
     @objc private func hold(_ press: UILongPressGestureRecognizer) {

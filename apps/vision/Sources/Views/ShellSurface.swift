@@ -210,6 +210,8 @@ private struct AskPresenter: ViewModifier {
 enum Preference {
     static let glass = "glassBackground"
     static let liveActivity = "liveActivity"
+    /// Whether the plus button shows the latest screenshots.
+    static let screenshots = "recentScreenshots"
 }
 
 #if os(visionOS)

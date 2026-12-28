@@ -66,6 +66,7 @@ import {
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers, pageAt } from "./stand-in-links.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
+import { takeShots } from "./stand-in-shots.mjs";
 import { restoreSurfaces, surfaceCalls } from "./stand-in-surfaces.mjs";
 import {
   isAboutProjects,
@@ -383,6 +384,12 @@ function controlOf(request, response) {
   if (request.url === "/stand-in/refuse-pins" && request.method === "POST") {
     return async () => {
       refusePins();
+      answer(response, { ok: true });
+    };
+  }
+  if (request.url === "/stand-in/shots" && request.method === "POST") {
+    return async () => {
+      await takeShots(JSON.parse(await read(request)));
       answer(response, { ok: true });
     };
   }
