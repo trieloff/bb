@@ -123,7 +123,8 @@ extension ThreadBoard {
     static func readable(_ data: Data) async -> (Data, String)? {
         if let suffix = pictureSuffix(data) { return (data, suffix) }
         // An icon that's asked about may be as low as a badge.
-        guard DrawnPicture.isDrawing(data), let drawn = await DrawnPicture.png(of: data, least: 1) else { return nil }
+        guard DrawnPicture.isDrawing(data), let drawn = try? await DrawnPicture.png(of: data, least: 1)
+        else { return nil }
         return (drawn, "png")
     }
 

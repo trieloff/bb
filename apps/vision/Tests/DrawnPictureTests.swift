@@ -20,7 +20,7 @@ struct DrawnPictureTests {
     @Test func drawsOne() async throws {
         let data = svg(#"width="200" height="100""#)
         #expect(DrawnPicture.isDrawing(data))
-        let picture = try #require(await DrawnPicture.png(of: data).flatMap(UIImage.init(data:))?.cgImage)
+        let picture = try #require(try await DrawnPicture.png(of: data).flatMap(UIImage.init(data:))?.cgImage)
         #expect(abs(Double(picture.width) / Double(picture.height) - 2) < 0.02)
         #expect(picture.width > 1500)
         var pixels = [UInt8](repeating: 0, count: 8)
@@ -35,9 +35,31 @@ struct DrawnPictureTests {
         #expect(pixels[7] < 30, "What's empty isn't: \(pixels)")
     }
 
-    @Test func leavesOutBadgesAndWhatIsBroken() async {
-        #expect(await DrawnPicture.png(of: svg(#"width="90" height="20""#)) == nil)
-        #expect(await DrawnPicture.png(of: Data("<svg".utf8)) == nil)
+    @Test func leavesOutBadgesAndWhatIsBroken() async throws {
+        #expect(try await DrawnPicture.png(of: svg(#"width="90" height="20""#)) == nil)
+        #expect(try await DrawnPicture.png(of: Data("<svg".utf8)) == nil)
         #expect(!DrawnPicture.isDrawing(Data("<html><svg></svg></html>".utf8)))
+    }
+
+    /// It looks a few times, and ends.
+    @Test func handsOutNoEmptyPicture() async {
+        let empty = Data(#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"></svg>"#.utf8)
+        await #expect(throws: DrawnPicture.NothingShows.self) { try await DrawnPicture.png(of: empty) }
+        #expect(await ThreadBoard.readable(empty) == nil)
+    }
+
+    @Test(arguments: [CGPoint(x: 0, y: 0), CGPoint(x: 299, y: 0), CGPoint(x: 299, y: 199), CGPoint(x: 150, y: 90)])
+    func seesASinglePixel(at place: CGPoint) async throws {
+        func picture(_ marks: Bool) throws -> CGImage {
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200), format: format).image {
+                UIColor.black.setFill()
+                if marks { $0.fill(CGRect(origin: place, size: CGSize(width: 1, height: 1))) }
+            }
+            return try #require(image.cgImage)
+        }
+        #expect(await !DrawnPicture.isClear(try picture(true)))
+        #expect(await DrawnPicture.isClear(try picture(false)))
     }
 }

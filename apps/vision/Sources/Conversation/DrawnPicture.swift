@@ -15,8 +15,15 @@ enum DrawnPicture {
         return start.contains(/<svg[\s>]/.ignoresCase()) && !start.contains(/<html[\s>]/.ignoresCase())
     }
 
+    /// WebKit gave back nothing but clear pixels. It may do better another time, unless there's
+    /// nothing in the drawing.
+    struct NothingShows: Error {}
+
+    /// How long to wait before each further look at one that's still empty.
+    private static let waits: [Duration] = [.milliseconds(100), .milliseconds(300), .milliseconds(900)]
+
     /// As a PNG; nil for one that can't be drawn, or is lower than `least`.
-    static func png(of data: Data, least: Double = badge) async -> Data? {
+    static func png(of data: Data, least: Double = badge) async throws -> Data? {
         // Nothing is drawn outside of a window.
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first
         guard let window else { return nil }
@@ -40,11 +47,43 @@ enum DrawnPicture {
         guard let size = answer as? [Double], size.count == 2, size[0] > 0, size[1] >= least else { return nil }
         let scale = side / max(size[0], size[1]) / view.traitCollection.displayScale
         view.frame.size = CGSize(width: (size[0] * scale).rounded(), height: (size[1] * scale).rounded())
-        return try? await view.takeSnapshot(configuration: nil).pngData()
+        // On a busy device, WebKit may hand out a picture of the page before it has drawn it.
+        for wait in [.zero] + waits {
+            try await Task.sleep(for: wait)
+            _ = try? await view.callAsyncJavaScript(painted, in: nil, contentWorld: .defaultClient)
+            if let picture = try? await view.takeSnapshot(configuration: nil), let image = picture.cgImage,
+                await !isClear(image)
+            {
+                return picture.pngData()
+            }
+        }
+        throw NothingShows()
     }
+
+    /// Whether there's nothing to see in it.
+    @concurrent
+    nonisolated static func isClear(_ picture: CGImage) async -> Bool {
+        let (width, height) = (picture.width, picture.height)
+        let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue)
+        guard let context, let pixels = context.data else { return false }
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // The first is clear, and each is like the one before.
+        return pixels.load(as: UInt8.self) == 0 && memcmp(pixels, pixels + 1, width * height - 1) == 0
+    }
+
+    /// Two frames later what's there has been painted. A page that isn't shown gets no frames,
+    /// so it doesn't wait for them forever.
+    private static let painted = """
+        const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+        const twoFrames = frame().then(frame);
+        await Promise.race([twoFrames, new Promise((resolve) => setTimeout(resolve, 1000))]);
+        """
 
     private static let script = """
         const picture = new Image();
+        picture.decoding = "sync";
         picture.src = source;
         await picture.decode();
         document.body.style.margin = "0";
