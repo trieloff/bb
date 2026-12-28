@@ -243,7 +243,8 @@ private struct PileRow: View {
     @Environment(AppModel.self) private var model
     let stop: Attention.Stop
 
-    // Read here: the list would crash on news it hears of before its rows do.
+    /// Only read here: if the list did it for each row, and the row went as its colour
+    /// changed, SwiftUI would look for it past the end of the list and end the app.
     private var colours: SkyColours? { model.board.colours(of: stop) }
     private var water: WaterPart? { model.board.water(of: stop) }
 

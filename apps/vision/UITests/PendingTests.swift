@@ -13,6 +13,8 @@ extension SmokeTests {
         try change(.toggle, to: Pending(asks: ["question", "approval"]))
         expect(choice("In the settings"), "The question doesn't show up")
         XCTAssertTrue(messageBox.goes(), "The message box stays")
+        // The keyboard goes along with it.
+        choice("In the settings").rest()
         choice("In the settings").tap()
         expect(choice("Allow once"), "The next request doesn't show up")
         choice("Allow once").tap()
