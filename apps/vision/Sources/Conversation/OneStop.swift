@@ -69,8 +69,7 @@ extension View {
         }
     }
 
-    /// Has nothing in it be said. To hide it isn't enough: what's in it may still be found, if
-    /// there's a container around it.
+    /// Has nothing in it be said, as `SearchShortcuts` does for its keys.
     @ViewBuilder
     func isSilent(_ isOn: Bool = true) -> some View {
         if isOn { accessibilityElement(children: .ignore).accessibilityHidden(true) } else { self }

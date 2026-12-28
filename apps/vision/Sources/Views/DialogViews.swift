@@ -370,6 +370,8 @@ private struct FolderBar: View {
         }
         .tint(.primary)
         .disabled(folders.count < 2)
+        .accessibilityLabel(last.title)
+        .accessibilityHint("Leads to the folders around it")
     }
 
     private func button(for drive: PageDialog.Item) -> some View {

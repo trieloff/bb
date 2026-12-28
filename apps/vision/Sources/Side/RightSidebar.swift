@@ -227,6 +227,9 @@ private struct SideMenu: View {
             }
         }
         .disabled(room.isOpening)
+        // Apple Vision Pro takes no name from a menu's own label.
+        .accessibilityLabel(room.isOpening ? "Opening" : "Open")
+        .accessibilityHint("Terminal, side chat, files and more beside the thread")
         .accessibilityIdentifier("side-open")
     }
 }

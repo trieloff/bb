@@ -290,6 +290,10 @@ private struct CompactRow: View {
             .lightsUp(in: .rect(cornerRadius: BoxSize.radius))
         }
         .buttonStyle(.plain)
+        // Apple Vision Pro takes no name from a menu's own label.
+        .accessibilityLabel(
+            composer.keepsHistory
+                ? "Reads \(tokens.formatted(.number.notation(.compactName))) tokens again" : "Compacts first")
         .accessibilityIdentifier("compact-first")
     }
 }

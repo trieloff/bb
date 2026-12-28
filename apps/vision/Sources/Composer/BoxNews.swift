@@ -439,6 +439,7 @@ struct BoxHead: View {
                 Menu { actions(entry) } label: { Label("Actions", systemImage: "ellipsis") }
                     .labelStyle(.iconOnly)
                     .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
+                    .accessibilityLabel("Actions")
                     .accessibilityIdentifier("strip-actions")
             } else if let choice = entry.mainChoice {
                 Button { news.take(choice, for: entry) } label: {
