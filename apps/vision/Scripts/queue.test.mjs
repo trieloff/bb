@@ -167,6 +167,7 @@ test("waits for a run of an older branch", async () => {
 
 test("waits at the front until the Mac has room", async () => {
   const said = [];
+  const seen = [];
   const measured = [
     { idle: 0.1, free: LIMITS.free },
     { idle: 0.9, free: LIMITS.leastFree },
@@ -174,10 +175,23 @@ test("waits at the front until the Mac has room", async () => {
   ];
   const turn = await takeTurn("test", {
     limits: quick,
-    measure: async () => measured.shift(),
+    measure: async () => {
+      seen.push(await whoIsThere());
+      return measured.shift();
+    },
     tell: (words) => said.push(words),
   });
   await turn.leave();
+  const reasons = [
+    "a quiet Mac",
+    "30 % idle CPU, there is 10 %",
+    "45 GB of free disk, there are 40",
+  ];
+  assert.equal(seen.length, reasons.length);
+  for (const [index, reason] of reasons.entries()) {
+    assert.match(seen[index], /^Has it: [^\n]*$/u);
+    assert.ok(seen[index].endsWith(`(test, waits for ${reason})`), seen[index]);
+  }
   assert.deepEqual(said, [
     "First in line, waiting for 30 % idle CPU, there is 10 %",
     "First in line, waiting for 45 GB of free disk, there are 40",
