@@ -52,6 +52,7 @@ extension SmokeTests {
         return app.buttons.matching(isFlexible).allElementsBoundByIndex.compactMap(\.place)
     }
 
+    private static let days = Set(Calendar.current.shortWeekdaySymbols)
     private static let shortcuts: Set = ["Search", "Next card", "Card before", "Undo", "Previous", "Next", "Close"]
 
     private func isExcused(
@@ -77,7 +78,9 @@ extension SmokeTests {
             #if os(visionOS)
                 false
             #else
-                issue.auditType == .dynamicType && flexible.contains { $0.intersects(element.frame) }
+                // The days below the water are part of the drawing, which VoiceOver has in a sentence.
+                issue.auditType == .dynamicType
+                    && (flexible.contains { $0.intersects(element.frame) } || Self.days.contains(element.label))
             #endif
         }
     }

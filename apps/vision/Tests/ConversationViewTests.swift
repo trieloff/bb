@@ -246,7 +246,8 @@ struct ConversationViewTests {
         lay(footer: 80, apart: true)
         try await comes { !stands.isEmpty }
         try await settle()
-        #expect(try abs(scroll.contentSize.height - height) < 1)
+        let apart = try scroll.contentSize.height
+        #expect(abs(apart - height) < 1, "\(apart) instead of \(height)")
     }
 
     private typealias Stand = UIViewController & RowStand
