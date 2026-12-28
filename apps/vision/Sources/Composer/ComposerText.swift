@@ -57,9 +57,11 @@ struct ComposerText: UIViewRepresentable {
         private var focusCount = 0
         private var insertionCount = 0
         private var isShowing = false
+        private let keeper: WordKeeper
 
         init(composer: Composer) {
             self.composer = composer
+            keeper = WordKeeper { composer.knownWords() }
             focusCount = composer.focusRequest.count
             insertionCount = composer.insertion.count
         }
@@ -71,6 +73,7 @@ struct ComposerText: UIViewRepresentable {
             isShowing = true
             defer { isShowing = false }
             view.show(draft.parts, from: draft.from, to: draft.to)
+            keeper.begin(with: view)
         }
 
         func follow(_ request: Composer.FocusRequest, in view: ComposerTextView) {
@@ -107,8 +110,24 @@ struct ComposerText: UIViewRepresentable {
 
         func textViewDidEndEditing(_ view: UITextView) { composer.ended() }
 
+        /// The keyboard asks here before it corrects a word.
+        func textView(
+            _ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String
+        ) -> Bool {
+            keeper.allows(text, in: range, of: view)
+        }
+
+        /// The system's own menu, which may have other spellings.
+        func textView(
+            _ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
+        ) -> UIMenu? {
+            keeper.opensMenu()
+            return nil
+        }
+
         func textViewDidChange(_ view: UITextView) {
             guard !isShowing, let view = view as? ComposerTextView else { return }
+            keeper.changed(view)
             view.updatePlaceholder()
             // Half-written characters are none yet.
             guard view.markedTextRange == nil else { return }
@@ -117,6 +136,7 @@ struct ComposerText: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ view: UITextView) {
+            keeper.selected(in: view)
             guard !isShowing, view.isFirstResponder, view.markedTextRange == nil else { return }
             let range = view.selectedRange
             // Typing moves the cursor before the text counts as changed.

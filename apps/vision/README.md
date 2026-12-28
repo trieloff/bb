@@ -761,6 +761,10 @@ the talk goes on whatever the app shows.
 - In the message box, Return sends, and with Shift, Option, Control or Command it begins a
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
+- The Mac corrects a word without asking the text view first. So `WordKeeper.swift` puts a
+  known word back right after; elsewhere it refuses the correction. The words are those of
+  several threads (`ThreadWords.swift`), which bb-decisions with `listWords` finds once an
+  hour. A spelling picked from the menu stays. The message box has this, also for a new thread.
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
   servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
   (`AppCommands.swift`).

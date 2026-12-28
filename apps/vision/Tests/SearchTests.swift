@@ -538,3 +538,47 @@ struct RecentSearchesTests {
         #expect(RecentSearches(file: file).searches.isEmpty)
     }
 }
+
+@MainActor
+struct ThreadWordsTests {
+    private static let method = "\(DecisionsAnswer.plugin)/listWords"
+    private let profile = "test-\(UUID())"
+
+    private func answer(_ result: String) -> Result<String, any Error> {
+        .success(#"{"ok":true,"result":\#(result)}"#)
+    }
+
+    private func knows(_ words: ThreadWords) -> Bool {
+        words.known.lost(from: "cdp ", to: "cup ") != nil
+    }
+
+    @Test func theLastOnesAreThereFromTheStart() async {
+        defer { ThreadWords.forget(profile) }
+        let server = Server([Self.method: answer(#"{"words":["cdp"],"foundAt":1}"#)])
+        let words = ThreadWords()
+        words.attach(server.send, of: profile)
+        #expect(!knows(words))
+        await words.read()
+        #expect(knows(words))
+        await words.read()
+        #expect(server.paths.count == 1, "It asks too often")
+        let later = ThreadWords()
+        later.attach(Server([:]).send, of: profile)
+        await later.read()
+        #expect(knows(later))
+        later.attach(nil, of: "another")
+        #expect(!knows(later))
+    }
+
+    @Test func aServerThatHasNotLookedYetTakesNoneAway() async {
+        defer { ThreadWords.forget(profile) }
+        let words = ThreadWords()
+        words.attach(
+            Server([Self.method: answer(#"{"words":["cdp"],"foundAt":1}"#)]).send, of: profile)
+        await words.read()
+        words.attach(
+            Server([Self.method: answer(#"{"words":[],"foundAt":null}"#)]).send, of: profile)
+        await words.read()
+        #expect(knows(words))
+    }
+}
