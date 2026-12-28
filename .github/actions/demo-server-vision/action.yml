@@ -1,0 +1,19 @@
+name: Build bb's demo server
+description: Builds on Linux what the UI tests of DoubbleVision talk to, as an artifact.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-workspace
+      with:
+        node-version: "22.x"
+        pnpm-version: "12.26.0"
+        cache-prefix: fork-demo-server
+    - shell: bash
+      run: pnpm exec turbo run build --cache-dir=.turbo/cache --filter=@bb/demo-server
+    - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: demo-server
+        path: apps/demo-server/dist
+        include-hidden-files: true
+        retention-days: 1

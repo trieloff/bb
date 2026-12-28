@@ -11,7 +11,6 @@ on:
       - "apps/vision/**"
       - "packages/vision-timeline/**"
       - ".github/workflows/fork-ci.yml"
-      - ".github/workflows/fork-build.yml"
       - ".github/actions/*-vision/**"
   push:
     branches: [merge/after, feat/mac]
@@ -52,25 +51,52 @@ jobs:
           pnpm exec turbo run build --cache-dir=.turbo/cache --filter=@get-bb/plugin-sdk
           pnpm exec turbo run test --cache-dir=.turbo/cache --filter=@bb/vision-timeline --filter=bb-plugin-vision-push
 
-  build:
-    name: Build
-    uses: ./.github/workflows/fork-build.yml
+  demo-server:
+    name: Demo server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/demo-server-vision
 
-  test:
-    name: Test on ${{ matrix.name }}
-    needs: build
+  build:
+    name: Build for ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: iPhone, build: phone, tests: phone }
-          - { name: Apple Watch, build: watch, tests: watch }
+          - { name: Apple Vision Pro, device: vision }
+          - { name: Mac, device: mac }
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build-vision
+        with:
+          device: ${{ matrix.device }}
+      # They try the queue with macOS's own lockf, so they can't run on Linux.
+      - name: Test the scripts
+        if: matrix.device == 'mac'
+        run: node --test apps/vision/Scripts/*.test.mjs
+
+  # Each builds and tests on the same Mac, which saves a second wait for one.
+  test:
+    name: Build and test on ${{ matrix.name }}
+    needs: demo-server
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iPhone, device: phone }
+          - { name: Apple Watch, device: watch }
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build-vision
+        with:
+          device: ${{ matrix.device }}
       - uses: ./.github/actions/test-vision
         with:
-          build: ${{ matrix.build }}
-          tests: --brief --retry ${{ matrix.tests }}
-          name: ${{ matrix.tests }}
+          tests: --brief --retry ${{ matrix.device }}
+          name: ${{ matrix.device }}

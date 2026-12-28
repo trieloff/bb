@@ -1,10 +1,10 @@
 name: Test DoubbleVision
-description: Runs apps/vision/Scripts/test.mjs with a build of fork-build.yml.
+description: Runs apps/vision/Scripts/test.mjs after build-vision, in the same job or another.
 
 inputs:
   build:
-    required: true
-    description: The device whose build to test
+    default: ""
+    description: The artifact with the build, if another job made it
   tests:
     required: true
     description: What test.mjs is to run
@@ -15,24 +15,30 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: ./.github/actions/prepare-vision
+    - if: inputs.build != ''
+      uses: ./.github/actions/prepare-vision
     - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
       with:
         name: demo-server
         path: apps/demo-server/dist
-    - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+    - if: inputs.build != ''
+      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
       with:
-        name: build-${{ inputs.build }}
+        name: ${{ inputs.build }}
         path: ${{ runner.temp }}
     - name: Test
       shell: bash
       env:
         TESTS: ${{ inputs.tests }}
       run: |
-        mkdir -p "$RUNNER_TEMP/builds"
-        tar -C "$RUNNER_TEMP/builds" -xzf "$RUNNER_TEMP/build.tgz"
+        build=(--no-build)
+        if [[ -f "$RUNNER_TEMP/build.tgz" ]]; then
+          mkdir -p "$RUNNER_TEMP/builds"
+          tar -C "$RUNNER_TEMP/builds" -xzf "$RUNNER_TEMP/build.tgz"
+          build=(--from "$RUNNER_TEMP"/builds/*)
+        fi
         read -ra tests <<< "$TESTS"
-        node apps/vision/Scripts/test.mjs --from "$RUNNER_TEMP"/builds/* "${tests[@]}"
+        node apps/vision/Scripts/test.mjs "${build[@]}" "${tests[@]}"
     - name: Take the pictures out of the results
       if: always()
       shell: bash

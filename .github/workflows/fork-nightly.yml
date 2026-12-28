@@ -16,14 +16,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    name: Build
+  demo-server:
+    name: Demo server
     if: github.repository == 'trieloff/bb'
-    uses: ./.github/workflows/fork-build.yml
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/demo-server-vision
+
+  build:
+    name: Build for ${{ matrix.device }}
+    if: github.repository == 'trieloff/bb'
+    strategy:
+      matrix:
+        device: [phone, watch, vision]
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build-vision
+        with:
+          device: ${{ matrix.device }}
+      # An artifact by itself loses links and what may be executed.
+      - name: Pack
+        run: tar -C "$HOME/Library/Caches/bb-vision-tests/builds" -czf "$RUNNER_TEMP/build.tgz" .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-${{ matrix.device }}
+          path: ${{ runner.temp }}/build.tgz
+          compression-level: 0
+          retention-days: 1
 
   test:
     name: ${{ matrix.name }}
-    needs: build
+    needs: [demo-server, build]
     strategy:
       fail-fast: false
       # Five Macs run at once. One is left for pull requests.
@@ -152,6 +179,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/test-vision
         with:
-          build: ${{ matrix.build }}
+          build: build-${{ matrix.build }}
           tests: --all --retry ${{ matrix.tests }}
           name: ${{ matrix.log }}
