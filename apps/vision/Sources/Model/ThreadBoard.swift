@@ -45,6 +45,8 @@ final class ThreadBoard {
     let topics = ThreadTopics()
     /// When automations are due.
     let agenda = Agenda()
+    /// What the message box doesn't let be corrected.
+    let words = ThreadWords()
     let projectPictures = ProjectPictures()
 
     @ObservationIgnored private(set) var session: ServerSession?
@@ -133,6 +135,7 @@ final class ThreadBoard {
         agenda.attach(session)
         projectPictures.attach(session)
         topics.attach(sending, of: session?.profile.id)
+        words.attach(sending, of: session?.profile.id)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -276,6 +279,7 @@ final class ThreadBoard {
             Task { await water.read() }
             Task { await projectPictures.readAll() }
             Task { await topics.read() }
+            Task { await words.read() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

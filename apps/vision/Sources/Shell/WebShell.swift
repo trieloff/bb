@@ -303,6 +303,7 @@ final class WebShell: NSObject {
         if case .thread(let thread) = place {
             composer.conversation = { [weak self] in self?.conversation.known(thread.threadID) }
         }
+        composer.knownWords = { [weak self] in self?.model.board.words.known ?? KnownWords([]) }
         composer.onStart = { [weak self] thread, problem in
             guard let self else { return }
             open(thread.path)
