@@ -176,6 +176,8 @@ extension SmokeTests {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
             try begin(at: "Work")
+            // The app has only just begun anew, and turned.
+            threads.firstMatch.rest()
             app.typeKey("f", modifierFlags: .command)
             let field = app.searchFields.firstMatch
             expect(field, "⌘F doesn't lead to the search", within: 5)
