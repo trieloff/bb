@@ -91,7 +91,9 @@ extension SmokeTests {
         fault.rest()
         fault.tap()
         expect(whole, "All of it can't be read", within: 5)
-        fault.tap()
+        // The way down to the end may lie over its middle now.
+        fault.rest()
+        fault.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
         XCTAssertTrue(whole.goes(), "It stays open")
     }
 
