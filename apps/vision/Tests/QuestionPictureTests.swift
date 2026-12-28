@@ -63,6 +63,27 @@ struct QuestionPictureTests {
         #expect(query(.option(1)) == ["threadId=t", "itemId=q0", "index=1", "v=4000"])
     }
 
+    /// Also an icon that's as low as a badge.
+    @Test(arguments: [240, 24]) @MainActor
+    func showsADrawing(width: Int) async throws {
+        let lamp = """
+            <svg xmlns="http://www.w3.org/2000/svg" width="\(width)" height="\(width / 2)" viewBox="0 0 2 1">
+              <rect width="2" height="1" fill="#0f766e"/>
+            </svg>
+            """
+        #expect(ThreadBoard.pictureSuffix(Data(lamp.utf8)) == nil)
+        let (data, suffix) = try #require(await ThreadBoard.readable(Data(lamp.utf8)))
+        #expect(suffix == "png")
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = try ThreadBoard.keep(data, as: "Picture 1.png", in: folder)
+        let shape = try #require(PictureReader.shapeNow(of: file))
+        #expect(abs(shape - 2) < 0.02)
+        // What's a picture already stays as it is.
+        #expect(await ThreadBoard.readable(data)?.0 == data)
+        #expect(await ThreadBoard.readable(Data("No picture".utf8)) == nil)
+    }
+
     @Test func loadsAnAddressAsItIs() {
         let request = ThreadBoard.webRequest(for: "https://example.com/lamp.png?size=2")
         #expect(request?.url?.absoluteString == "https://example.com/lamp.png?size=2")

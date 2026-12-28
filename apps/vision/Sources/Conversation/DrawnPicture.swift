@@ -8,15 +8,15 @@ enum DrawnPicture {
     /// How many pixels its long side gets.
     private static let side = 1800.0
     /// What's lower is a badge, and says nothing as large as a picture.
-    private static let least = 40.0
+    static let badge = 40.0
 
     nonisolated static func isDrawing(_ data: Data) -> Bool {
         let start = String(decoding: data.prefix(4096), as: UTF8.self)
         return start.contains(/<svg[\s>]/.ignoresCase()) && !start.contains(/<html[\s>]/.ignoresCase())
     }
 
-    /// As a PNG; nil for one that can't be drawn.
-    static func png(of data: Data) async -> Data? {
+    /// As a PNG; nil for one that can't be drawn, or is lower than `least`.
+    static func png(of data: Data, least: Double = badge) async -> Data? {
         // Nothing is drawn outside of a window.
         let window = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows).first
         guard let window else { return nil }

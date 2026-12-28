@@ -1,4 +1,5 @@
 import { hear } from "./stand-in-pending.mjs";
+import { contextImage, sketch } from "./stand-in-pictures.mjs";
 
 const coordinator = (threadId, title) => ({ threadId, title });
 
@@ -10,6 +11,7 @@ const entry = (id, kind, threadId, minutes, fields) => ({
   projectName: "demo-app",
   short: null,
   detail: null,
+  contextImages: [],
   options: [],
   recommended: null,
   multiSelect: false,
@@ -27,6 +29,7 @@ const entries = () => [
     coordinator: coordinator("thr_coordinator_0", "Harbor Coordinator"),
     text: "Which colour should the new icon have?",
     short: "Which colour?",
+    contextImages: isPictured ? [sketch, contextImage("phone-light")] : [],
     options: ["Teal #12A594", "Blue #1FA2C9", "Pink #D6409F"].map(
       (label, index) => ({
         value: label.split(" ")[0],
@@ -49,12 +52,21 @@ const entries = () => [
 ];
 
 let isOn = false;
+let isPictured = false;
 let answered = new Map();
 
-export function setTalk(isWanted) {
+export function setTalk(isWanted, hasPictures = false) {
   isOn = isWanted;
+  isPictured = hasPictures;
   answered = new Map();
 }
+
+export const talkContextPath = (threadId, itemId, index) =>
+  isOn
+    ? entries().find(
+        (one) => one.threadId === threadId && one.source.itemId === itemId,
+      )?.contextImages[index]?.image
+    : undefined;
 
 const answers = {
   listQueue: () => ({

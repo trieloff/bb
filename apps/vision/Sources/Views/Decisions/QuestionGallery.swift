@@ -46,11 +46,13 @@ struct QuestionGallery: View {
         return column
     }
 
+    private var height: Double { Self.height(of: question, width: width, most: most) }
+
     /// The same for all, and as much as there's room for the widest.
-    private var height: Double {
+    static func height(of question: QuestionPictures, width: Double, most: Double) -> Double {
         let widest = question.images.map(\.shape).max() ?? 1
-        let room = width - (question.images.count > 1 ? Self.glimpse : 0)
-        return max(Self.least, min(most, room / widest))
+        let room = width - (question.images.count > 1 ? glimpse : 0)
+        return max(least, min(most, room / widest))
     }
 
     private func cardWidth(_ index: Int) -> Double {
@@ -135,6 +137,37 @@ struct PicturePlace: View {
                     ProgressView()
                 }
             }
+    }
+}
+
+/// The same in all the width there is, with its height from the start: a scroll view that
+/// stays at its end would move with it.
+struct WideQuestionGallery: View {
+    let board: ThreadBoard
+    let question: QuestionPictures
+    let most: Double
+
+    var body: some View {
+        Room(question: question, most: most) {
+            GeometryReader { proxy in
+                QuestionGallery(
+                    board: board, question: question, width: proxy.size.width, most: most, alignment: .center)
+            }
+        }
+    }
+
+    private struct Room: Layout {
+        let question: QuestionPictures
+        let most: Double
+
+        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+            let width = proposal.replacingUnspecifiedDimensions(by: CGSize(width: 320, height: 0)).width
+            return CGSize(width: width, height: QuestionGallery.height(of: question, width: width, most: most))
+        }
+
+        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+            for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+        }
     }
 }
 

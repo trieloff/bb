@@ -84,7 +84,7 @@ extension ThreadBoard {
                 data = try await Self.send(
                     Self.request(for: picture, of: itemID, in: threadID, posted: date), session)
             }
-            guard let suffix = Self.pictureSuffix(data) else { return nil }
+            guard let (data, suffix) = await Self.readable(data) else { return nil }
             return try Self.keep(data, as: "\(title ?? "Picture \(index + 1)").\(suffix)", in: folder)
         } catch {
             return nil
@@ -118,6 +118,14 @@ extension ThreadBoard {
     }
 
     private nonisolated static func version(_ date: Date) -> Int { Int(date.timeIntervalSince1970 * 1000) }
+
+    /// The picture and its file's ending, with an SVG drawn; nil if it can't be shown.
+    static func readable(_ data: Data) async -> (Data, String)? {
+        if let suffix = pictureSuffix(data) { return (data, suffix) }
+        // An icon that's asked about may be as low as a badge.
+        guard DrawnPicture.isDrawing(data), let drawn = await DrawnPicture.png(of: data, least: 1) else { return nil }
+        return (drawn, "png")
+    }
 
     /// Nil for what isn't a picture the system knows.
     nonisolated static func pictureSuffix(_ data: Data) -> String? {

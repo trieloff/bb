@@ -74,7 +74,14 @@ export function encoded(width, height, pixels) {
   ]);
 }
 
+const drawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <rect width="400" height="300" fill="#fff"/>
+  <rect x="40" y="40" width="320" height="220" rx="24" fill="none" stroke="#4b4edb" stroke-width="8"/>
+  <circle cx="200" cy="150" r="56" fill="#0f766e"/>
+</svg>`;
+
 const pictures = {
+  "/demo/pictures/sketch.svg": () => Buffer.from(drawing),
   "/demo/pictures/home-light.png": () => page(1200, 760, "light"),
   "/demo/pictures/home-dark.png": () => page(1200, 760, "dark"),
   "/demo/pictures/phone-light.png": () => page(590, 1280, "light"),
@@ -87,5 +94,7 @@ export const contextImage = (name) => {
   const [width, height] = SIZES[name.split("-")[0]] ?? [1600, 1000];
   return { image: `/demo/pictures/${name}.png`, size: { width, height } };
 };
+
+export const sketch = { image: "/demo/pictures/sketch.svg", size: null };
 
 export const pictureAt = (path) => pictures[path]?.() ?? null;

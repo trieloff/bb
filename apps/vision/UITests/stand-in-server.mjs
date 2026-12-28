@@ -94,7 +94,12 @@ import {
   openElsewhere,
   restoreSide,
 } from "./stand-in-side.mjs";
-import { queueAnswer, setTalk, talkPlugin } from "./stand-in-talk.mjs";
+import {
+  queueAnswer,
+  setTalk,
+  talkContextPath,
+  talkPlugin,
+} from "./stand-in-talk.mjs";
 import { hasWater, restoreWater, setWater } from "./stand-in-water.mjs";
 import {
   aboutThread,
@@ -381,7 +386,7 @@ function controlOf(request, response) {
       restoreLine(talks);
       patience = 0;
       setFailures(failing);
-      setTalk(talks === true);
+      setTalk(talks === true, waiting === "pictures");
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
       setWater(dry !== true);
@@ -645,10 +650,12 @@ async function respond(request, response) {
       const [threadId, itemId] = ["threadId", "itemId"].map((name) =>
         searchParams.get(name),
       );
-      const picture = pictureAt(contextPath(threadId, itemId, Number(index)));
+      const place = [threadId, itemId, Number(index)];
+      const picture = pictureAt(
+        talkContextPath(...place) ?? contextPath(...place),
+      );
       if (!picture) answer(response, { code: "not_found" }, 404);
-      else
-        response.writeHead(200, { "content-type": "image/png" }).end(picture);
+      else response.writeHead(200, { "content-type": "image/*" }).end(picture);
       return;
     }
     request.url = decisionImage(Number(searchParams.get("index")));
