@@ -39,9 +39,12 @@ extension ThreadBoard {
     /// Also one that isn't in the list, if it was read.
     func anyThread(_ id: String) -> ThreadSummary? { thread(id) ?? others.threads[id] }
 
-    /// Reads those that aren't in the list.
-    func readThreads(_ ids: [String]) async {
+    /// Reads those that aren't in the list. It goes on if what asked for it goes, as others
+    /// that want the same meanwhile count on it.
+    func readThreads(_ ids: [String]) {
         guard hasLoaded else { return }
-        for id in ids where thread(id) == nil { await others.read(id, in: projects) }
+        let ids = ids.filter { thread($0) == nil }
+        guard !ids.isEmpty else { return }
+        Task { for id in ids { await others.read(id, in: projects) } }
     }
 }

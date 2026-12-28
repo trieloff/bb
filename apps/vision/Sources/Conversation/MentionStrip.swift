@@ -24,7 +24,7 @@ struct MentionStrip: View {
             }
         }
         .task(id: Need(isNear: place != .far, hasLoaded: model.board.hasLoaded)) {
-            if place != .far { await model.board.readThreads(ids) }
+            if place != .far { model.board.readThreads(ids) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(ids.count == 1 ? "1 thread" : "\(ids.count) threads")

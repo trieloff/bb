@@ -41,7 +41,7 @@ struct ThreadsLook: View {
         ) {
             if isOne, let subject = subjects.first { one(subject) } else { several(subjects) }
         }
-        .task(id: board.hasLoaded) { await board.readThreads(look.threads.map(\.id)) }
+        .task(id: board.hasLoaded) { board.readThreads(look.threads.map(\.id)) }
     }
 
     private func leads(to subject: Subject) -> (() -> Void)? {
