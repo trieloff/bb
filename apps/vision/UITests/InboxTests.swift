@@ -331,12 +331,43 @@ extension SmokeTests {
         try begin(at: "Inbox", having: .calm)
         let calm = any("nothing-waits")
         expect(calm, "It doesn't say that nothing waits")
-        XCTAssertTrue(calm.label.contains("3 just merged"), calm.label)
+        let next = { self.app.buttons.matching(identifier: $0) }
+        let autos = app.descendants(matching: .any).matching(identifier: "up-next-automation")
+        XCTAssertTrue(until { next("up-next-run").count > 2 }, "It doesn't say who's at work")
+        XCTAssertTrue(
+            until(within: 10) { autos.count == 2 },
+            "There are \(autos.count) automations")
+        try keepPicture("up-next")
         let snoozed = app.buttons["snoozed"].firstMatch
         expect(snoozed, "It doesn't say what's snoozed", within: 10)
         snoozed.tap()
         XCTAssertTrue(
             until { app.buttons["Snoozed"].firstMatch.isSelected }, "It doesn't lead to what's snoozed")
+    }
+
+    /// For someone to look at, if TEST_RUNNER_BB_PICTURES names a folder.
+    private func keepPicture(_ name: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else { return }
+        #if os(visionOS)
+            // XCTest takes no pictures there. This is the time for `simctl io screenshot`.
+            if !folder.isEmpty { RunLoop.current.run(until: .now + 4) }
+        #else
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "pad" : "phone"
+            try app.screenshot().pngRepresentation.write(
+                to: URL(filePath: folder).appending(path: "\(device)-\(name).png"))
+        #endif
+    }
+
+    func testSaysWhatComesBelowAFewSmallThings() throws {
+        try begin(at: "Inbox", having: .things)
+        let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
+        XCTAssertTrue(until(within: 10) { ends.count > 0 }, "The small things aren't there")
+        let run = app.buttons["up-next-run"].firstMatch
+        expect(run, "It doesn't say who's at work", within: 10)
+        XCTAssertFalse(any("card").exists, "The card takes the room")
+        try keepPicture("up-next-things")
+        run.tap()
+        XCTAssertTrue(run.goes(), "It doesn't lead to the thread")
     }
 
     /// A server whose plugin has no queue yet, and one without the plugin.

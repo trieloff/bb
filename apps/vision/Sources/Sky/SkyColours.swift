@@ -31,6 +31,8 @@ struct SkyColours: Equatable, Sendable {
     var glow: Shade { shade((0.921, 0.027), (0.278, 0.037), glass: .clear) }
     /// What stands for the thread among others: a tile or a disc, and letters on it.
     var tile: Shade { shade((0.905, 0.045), (0.34, 0.05), glass: glass(0.5, 0.085, 0.6)) }
+    /// A line that stands for it, on a card or the ground.
+    var strip: Shade { shade((0.58, 0.15), (0.72, 0.13)) }
     var onTile: Shade { shade((0.40, 0.085), (0.90, 0.05)) }
 
     // MARK: - The colour across from it

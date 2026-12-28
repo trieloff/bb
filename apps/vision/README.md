@@ -327,10 +327,19 @@ With the [Decisions](#plugins) plugin on the server:
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded in the message box.
   With a keyboard, ⌘Return takes the suggestion, the arrows go through the pile
-  and ⌘Z takes back. When nothing waits, the Inbox shows the water of all
-  coordinators, and who is at work. With a bb-decisions that has no queue yet,
+  and ⌘Z takes back. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
+- **Up next** fills the Inbox when nothing waits, or no more than three small things: the
+  threads at work, and below them on one line of time the automations that start an
+  agent and the snoozes that end. Each thread at work has a strip in its colour that goes
+  down the page and fades as it gets less likely to be still at it. The guess is Lindy's: what
+  has gone on for an hour goes on for about another, "~17:30". On two weeks of turns, trained
+  models did no better, and a guess is off by more than half or double most of the
+  time. A snooze ends "by" its time, as most threads are back sooner. Those that wake around
+  the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
+  automations: bb answers with every one there ever was, so it's asked every five minutes at
+  most, and only while the page shows.
 - **What a thread waits for** is at the head of its message box, with the
   suggested answer on it if there's room. An answer can be taken back for five
   seconds in the same place. The rest of the line leads to all of the thread's questions: on an iPhone
