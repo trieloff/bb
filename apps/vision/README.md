@@ -68,7 +68,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **The sliders** over a list have bb's other pages, the servers, Reload, and the open
   source software in the app. Add what you build in to `OpenSourceView.swift`.
 - **Search** starts with every thread by day, archived ones too, which load as you
-  scroll. With bb-decisions you choose between all, open, snoozed (by the day they
+  scroll. Each day says how many threads it has, once all of them are there.
+  With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
   issues, and files, each in a section of its own. Chips narrow it down to a
   project, a coordinator, this week or unread threads. A message opens its thread
