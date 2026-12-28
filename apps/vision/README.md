@@ -350,7 +350,7 @@ With the [Decisions](#plugins) plugin on the server:
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Pictures of what's asked about stand above the answers, as large as leaves the first
   answer in view, and open as those in a thread do. The place of each is there before it
-  loads. Options with pictures stand side by side, as large as there's room. Tap one to
+  loads. A talk's card has them, too. Options with pictures stand side by side, as large as there's room. Tap one to
   see it on the whole screen, or in a window of its own on Vision Pro. There you
   can switch between them, take one, or draw on it with the system's tools: what
   you draw goes along with your answer, which needs a bb-decisions that takes

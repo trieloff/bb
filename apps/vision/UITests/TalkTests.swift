@@ -20,8 +20,8 @@ extension SmokeTests {
             .firstMatch
     }
 
-    private func beginTalk() throws {
-        try begin(in: .toggle, talks: true)
+    private func beginTalk(having waiting: Waiting = .lists) throws {
+        try begin(in: .toggle, having: waiting, talks: true)
         expect(talkButton, "The page's button to talk isn't in the bar")
         talkButton.tap()
         XCTAssertTrue(talkButton.goes(), "The button stays during the talk")
@@ -89,6 +89,30 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains("\"talk-teal\""))
         undoAnswer()
         expect(said("You took back"), "The voice wasn't told that it's undone")
+    }
+
+    /// One of them is an SVG. The pretend call breaks off if a picture takes the page out of
+    /// its window.
+    func testShowsWhatAQuestionIsAboutDuringATalk() throws {
+        try beginTalk(having: .pictures)
+        openAll()
+        let picture = app.buttons["Picture 1 of 2"].firstMatch
+        let teal = app.buttons["answer-Teal"].firstMatch
+        XCTAssertTrue(
+            until(within: 15) { picture.exists && picture.isEnabled },
+            "The drawing doesn't show\n\(app.debugDescription)")
+        XCTAssertTrue(
+            until { picture.isHittable && teal.isHittable && picture.frame.maxY <= teal.frame.minY },
+            "They aren't both in view: \(picture.frame), \(teal.frame)")
+        try keepPicture("question-talk")
+        picture.tap()
+        let large = app.descendants(matching: .any)["large-picture"].firstMatch
+        expect(large, "It doesn't open")
+        app.buttons["close-picture"].firstMatch.tap()
+        XCTAssertTrue(large.goes(), "It doesn't close")
+        teal.rest()
+        teal.tap()
+        expect(said("Teal is on its way"), "The talk broke off")
     }
 
     func testEntersAKeyDuringATalk() throws {

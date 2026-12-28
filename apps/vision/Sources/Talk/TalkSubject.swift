@@ -8,6 +8,8 @@ struct TalkSubject: View {
     let shell: WebShell
     /// The compact one goes without the answers.
     var size = AttentionCard.Size.regular
+    /// How high the pictures of a question may be.
+    var picturesHeight = 150.0
     @State private var request: DecisionRequest?
 
     private var talk: PageTalk { shell.talk }
@@ -24,6 +26,10 @@ struct TalkSubject: View {
                     stop: .one(entry), water: board.water(of: .one(entry)), size: size,
                     open: { open(entry.threadID) })
                 if size != .compact {
+                    if let question = entry.questionPictures {
+                        WideQuestionGallery(board: board, question: question, most: picturesHeight)
+                            .environment(\.soundingShell, shell)
+                    }
                     TalkChoices(entry: entry, board: board) { act($0, on: entry) }
                 }
             } else if let id = talk.call?.subject?.threadId, let thread = board.thread(id) {
