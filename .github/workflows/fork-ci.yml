@@ -46,9 +46,10 @@ jobs:
           pnpm exec oxlint apps/vision packages/vision-timeline
           node scripts/check-repo-rules.mjs
       - name: Test the timeline and the push plugin
-        run: >-
-          pnpm exec turbo run test --cache-dir=.turbo/cache
-          --filter=@bb/vision-timeline --filter=bb-plugin-vision-push
+        run: |
+          pnpm run ensure-native-modules
+          pnpm exec turbo run build --cache-dir=.turbo/cache --filter=@get-bb/plugin-sdk
+          pnpm exec turbo run test --cache-dir=.turbo/cache --filter=@bb/vision-timeline --filter=bb-plugin-vision-push
 
   demo-server:
     name: Demo server
