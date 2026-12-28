@@ -109,6 +109,11 @@ struct LinkCard: View {
     let scale: Double
     @State private var picture: UIImage?
     @State private var sign: UIImage?
+    @State private var face: UIImage?
+    @State private var isVideo = false
+    /// Whether it began with a place for a picture. It keeps that while it's there, so
+    /// its words stay where they are when there's none after all.
+    @State private var isHeld = false
 
     #if os(visionOS)
         private static let size = CGSize(width: 380, height: 280)
@@ -129,7 +134,7 @@ struct LinkCard: View {
     }
 
     private var previews: LinkPreviews { conversation.session.links }
-    private var pull: PullRequestLink? { PullRequestLink(url) }
+    private var pull: PullRequestLink? { PullRequestLink(url).flatMap { $0.isOnlyPart ? nil : $0 } }
 
     private var preview: LinkPreviews.Preview? {
         if case .preview(let preview) = previews.answers[url] { preview } else { nil }
@@ -137,16 +142,27 @@ struct LinkCard: View {
 
     /// What a pull request is about matters more than the picture GitHub makes of it.
     private var hasPicture: Bool {
-        guard let preview, pull == nil else { return false }
-        return preview.image != nil || (preview.isPage && !previews.blanks.contains(url))
+        guard let preview, pull == nil, preview.github == nil else { return false }
+        return preview.image != nil || isHeld || previews.isPictured(preview, url)
+            || previews.hasPhoto(preview, url)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button { openURL(url) } label: {
-                VStack(alignment: .leading, spacing: 0) {
-                    if hasPicture { image }
-                    words
+                Group {
+                    if let preview, let post = preview.post {
+                        PostFace(
+                            preview: preview, post: post, face: face, sign: sign, picture: picture,
+                            hasPhoto: hasPicture, isVideo: isVideo, isMissing: previews.blanks.contains(url))
+                    } else if let preview, let github = preview.github {
+                        GitHubFace(preview: preview, github: github, hasActions: pull != nil, face: face)
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            if hasPicture { image }
+                            words
+                        }
+                    }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .contentShape(.rect)
@@ -154,11 +170,10 @@ struct LinkCard: View {
             .buttonStyle(.plain)
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isLink)
-            .accessibilityLabel(title)
-            .accessibilityValue(preview?.description ?? "")
+            .accessibilityLabel(sentence)
             .accessibilityIdentifier("link-card")
             if let pull {
-                PullActions(pull: pull)
+                PullActions(pull: pull, known: preview?.github?.pull)
                     .padding(.horizontal, GalleryCard.margin)
                     .padding(.bottom, 8)
             }
@@ -172,14 +187,26 @@ struct LinkCard: View {
         .task(id: preview) {
             guard let preview else { return }
             let side = Self.size.width * scale * displayScale
-            async let sign = image(preview.favicon, fitting: 32 * displayScale)
-            if hasPicture {
-                picture =
-                    preview.isPage
-                    ? await previews.picture(ofPage: url) : await image(preview.image?.src, fitting: side)
-            }
+            async let sign = preview.github == nil ? image(preview.favicon, fitting: 32 * displayScale) : nil
+            async let face = image(preview.avatar, fitting: 34 * displayScale)
+            if hasPicture { isHeld = true }
+            async let shown = pictures(of: preview, fitting: side)
             self.sign = await sign
+            self.face = await face
+            (picture, isVideo) = await (shown.picture, shown.isVideo)
+            if let face = await shown.face { self.face = face }
         }
+    }
+
+    /// The one it shows, and that of who wrote it if it comes along.
+    private func pictures(
+        of preview: LinkPreviews.Preview, fitting side: Double
+    ) async -> (picture: UIImage?, face: UIImage?, isVideo: Bool) {
+        guard hasPicture else { return (nil, nil, false) }
+        if preview.image != nil { return (await image(preview.image?.src, fitting: side), nil, false) }
+        if preview.post == nil { return (await previews.picture(ofPage: url), nil, false) }
+        let shot = await previews.pictures(ofPost: url)
+        return (shot?.photo, shot?.face, shot?.isVideo == true)
     }
 
     private func image(_ source: String?, fitting side: Double) async -> UIImage? {
@@ -192,6 +219,11 @@ struct LinkCard: View {
             .overlay(alignment: preview?.isPage == true ? .top : .center) {
                 if let picture { Image(uiImage: picture).resizable().scaledToFill() }
             }
+            .overlay {
+                if previews.blanks.contains(url) {
+                    Image(systemName: "globe").font(.largeTitle).fontWeight(.light).foregroundStyle(.tertiary)
+                }
+            }
             .frame(height: Self.height(scale) * Self.pictureShare)
             .clipped()
     }
@@ -201,6 +233,14 @@ struct LinkCard: View {
         if let preview { return preview.title }
         let path = url.path(percentEncoded: false)
         return pull?.name ?? (path.count > 1 ? path : url.host() ?? url.absoluteString)
+    }
+
+    /// What it says to someone who listens.
+    private var sentence: String {
+        guard let preview else { return title }
+        if let post = preview.post { return post.sentence }
+        if let github = preview.github { return github.sentence(preview.title, by: preview.author) }
+        return [preview.title, site, preview.description].compactMap(\.self).joined(separator: ", ")
     }
 
     private var words: some View {
@@ -224,7 +264,9 @@ struct LinkCard: View {
                 Text(description)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .lineLimit(preview?.code == nil ? nil : 3)
             }
+            if let code = preview?.code { CodeFace(code: code) }
         }
         .multilineTextAlignment(.leading)
         .padding(.horizontal, GalleryCard.margin)
@@ -253,6 +295,8 @@ struct PaperCard: ViewModifier {
 private struct PullActions: View {
     @Environment(Conversation.self) private var conversation
     let pull: PullRequestLink
+    /// As its card came.
+    let known: PullRequest.State?
     @State private var asked: PullRequestLink.Action?
     @State private var outcome: Outcome?
 
@@ -269,7 +313,12 @@ private struct PullActions: View {
     }
 
     private var previews: LinkPreviews { conversation.session.links }
-    private var state: PullRequest.State? { previews.states[pull.url] }
+
+    /// What's asked for each minute is newer, but doesn't know of drafts.
+    private var state: PullRequest.State? {
+        guard let state = previews.states[pull.url] else { return known }
+        return state == .open && known == .draft ? .draft : state
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -286,7 +335,7 @@ private struct PullActions: View {
                     .foregroundStyle(.secondary)
             case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming)
             case nil:
-                if previews.wishes?.prActions == true, state == nil || state == .open {
+                if previews.wishes?.prActions == true, state == nil || state == .open || state == .draft {
                     ForEach(PullRequestLink.Action.allCases.reversed()) { action in
                         Button(action.title) { asked = action }
                             .buttonStyle(AttentionButtonStyle(tone: .plain, height: Self.button))

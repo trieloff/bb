@@ -113,11 +113,9 @@
             if order.looks != looks {
                 looks = order.looks
                 Self.windows.forEach { Self.show(looks, in: $0) }
+                await rest()
             }
-            // SwiftUI's list ends the app if it's emptied while it still has something to
-            // draw anew, as after a turn of the device.
-            await rest()
-            model?.board.attach(nil)
+            let last = self.model
 
             DraftStore.forgetAll()
             let defaults = UserDefaults.standard
@@ -150,6 +148,9 @@
                 self.model = model
             }
             await rest()
+            // Only now that its views are gone: SwiftUI's list ends the app if it's emptied
+            // and replaced at once.
+            last?.board.attach(nil)
             await otherWindowsClose()
             // As a link does, which goes from the list to the page on a phone.
             if order.path != "/" { model.requestedPage = .init(path: order.path) }

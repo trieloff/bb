@@ -26,14 +26,47 @@ final class LinkPreviews {
             let alt: String?
         }
         let domain, title: String
-        let description, siteName, detail: String?
-        let image: Image?
-        let favicon: String?
+        private(set) var description, siteName, detail, author: String?
+        private(set) var image: Image?
+        private(set) var favicon: String?
         let kind: String?
+        /// What only newer plugins tell.
+        private(set) var avatar: String?
+        private(set) var published: Date?
+        private(set) var github: GitHub?
+        private(set) var post: Post?
+        private(set) var code: Code?
+        /// After how many seconds it may have changed.
+        private(set) var refreshAfter: Double?
 
         init(domain: String, title: String, kind: String?) {
             (self.domain, self.title, self.kind) = (domain, title, kind)
-            (description, siteName, detail, image, favicon) = (nil, nil, nil, nil, nil)
+        }
+
+        private enum CodingKeys: CodingKey {
+            case domain, title, description, siteName, detail, author, image, favicon, kind
+            case avatar, publishedAt, github, post, code, refreshAfter
+        }
+
+        init(from decoder: any Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            func optional<Value: Decodable>(_ type: Value.Type, _ key: CodingKeys) -> Value? {
+                (try? values.decodeIfPresent(type, forKey: key)) ?? nil
+            }
+            domain = try values.decode(String.self, forKey: .domain)
+            title = try values.decode(String.self, forKey: .title)
+            (description, siteName) = (optional(String.self, .description), optional(String.self, .siteName))
+            (detail, author) = (optional(String.self, .detail), optional(String.self, .author))
+            (image, favicon) = (optional(Image.self, .image), optional(String.self, .favicon))
+            (kind, avatar) = (optional(String.self, .kind), optional(String.self, .avatar))
+            published = optional(String.self, .publishedAt).flatMap(Self.date)
+            (github, post) = (optional(GitHub.self, .github), optional(Post.self, .post))
+            (code, refreshAfter) = (optional(Code.self, .code), optional(Double.self, .refreshAfter))
+        }
+
+        static func date(_ text: String) -> Date? {
+            (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+                ?? (try? Date(text, strategy: .iso8601))
         }
 
         /// What there is to see of one without a picture is the page itself.
@@ -52,6 +85,8 @@ final class LinkPreviews {
     /// Pages there's no picture of.
     private(set) var blanks: Set<URL> = []
     @ObservationIgnored private var askedWishes: Date?
+    @ObservationIgnored private var asked: [URL: Date] = [:]
+    @ObservationIgnored private var videos: Set<URL> = []
     @ObservationIgnored private var going: [URL: Task<Void, Never>] = [:]
     @ObservationIgnored private var askedState: [URL: Date] = [:]
     @ObservationIgnored private var titles: [URL: String] = [:]
@@ -84,8 +119,15 @@ final class LinkPreviews {
             from: text.links.filter { Self.isPublic($0.url) && $0.url.host() != server.host() })
     }
 
+    /// Whether what's known of it may no longer be so.
+    private func isOld(_ url: URL) -> Bool {
+        guard case .preview(let preview) = answers[url], let after = preview.refreshAfter, let asked = asked[url]
+        else { return false }
+        return asked.timeIntervalSinceNow < -after
+    }
+
     func load(_ url: URL, _ session: ServerSession) async {
-        guard answers[url] == nil else { return }
+        guard answers[url] == nil || isOld(url) else { return }
         let task = going[url] ?? Task {
             struct Input: Encodable { let url: String }
             struct Result: Decodable {
@@ -96,9 +138,17 @@ final class LinkPreviews {
             // One that can't be reached is asked for again another time.
             if let result = try? await Self.call("unfurl", input, Result.self, session) {
                 var preview = result.preview
-                if let reason = result.reason, Self.isWorthATry(reason) { preview = await look(at: url) }
+                if answers[url] == nil, let reason = result.reason, Self.isWorthATry(reason) {
+                    preview = await look(at: url)
+                }
                 if preview == nil, let pull = PullRequestLink(url) { preview = await known(pull, session) }
-                answers[url] = preview.map(Answer.preview) ?? Answer.none
+                asked[url] = .now
+                // One that showed doesn't go again.
+                if let preview, answers[url] != .preview(preview) {
+                    answers[url] = .preview(preview)
+                } else if answers[url] == nil {
+                    answers[url] = Answer.none
+                }
             }
             going[url] = nil
         }
@@ -109,6 +159,24 @@ final class LinkPreviews {
     /// Whether a page may show to a browser what it doesn't tell the plugin.
     nonisolated static func isWorthATry(_ reason: String) -> Bool {
         ["no-metadata", "timeout", "http-403", "http-429"].contains(reason)
+    }
+
+    /// Whether the plugin knows such pages by other means, or they show nothing to one
+    /// without an account. A picture of those tells less than their address.
+    nonisolated static func isBetterRead(_ url: URL) -> Bool {
+        let host = url.host()?.lowercased().replacing(/^(?:www|mobile|m)\./, with: "") ?? ""
+        return ["github.com", "gist.github.com", "x.com", "twitter.com", "npmjs.com"].contains(host)
+            || host == "developer.apple.com" && url.path().hasPrefix("/documentation")
+    }
+
+    /// Whether its picture is one of the page itself, taken here.
+    func isPictured(_ preview: Preview, _ url: URL) -> Bool {
+        preview.isPage && !blanks.contains(url) && !Self.isBetterRead(url) && PageCamera.mayOpen(url)
+    }
+
+    /// Whether it's a post whose photo the plugin only knows of. X shows it to this device.
+    func hasPhoto(_ preview: Preview, _ url: URL) -> Bool {
+        preview.post?.media != nil && preview.image == nil && !blanks.contains(url) && PageCamera.embed(of: url) != nil
     }
 
     private func look(at url: URL) async -> Preview? {
@@ -128,13 +196,31 @@ final class LinkPreviews {
         let key = "page \(url.absoluteString)" as NSString
         if let image = images.object(forKey: key) { return image }
         guard !blanks.contains(url) else { return nil }
-        guard PageCamera.mayOpen(url), let shot = await camera.shoot(url, width: LinkCard.widest) else {
+        guard PageCamera.mayOpen(url), !Self.isBetterRead(url),
+            let shot = await camera.shoot(url, width: LinkCard.widest)
+        else {
             if !Task.isCancelled { blanks.insert(url) }
             return nil
         }
         titles[url] = shot.title
         images.setObject(shot.image, forKey: key)
         return shot.image
+    }
+
+    func pictures(ofPost url: URL) async -> PageCamera.PostShot? {
+        let (photo, face) = ("photo \(url.absoluteString)" as NSString, "face \(url.absoluteString)" as NSString)
+        if let image = images.object(forKey: photo) {
+            return .init(photo: image, face: images.object(forKey: face), isVideo: videos.contains(url))
+        }
+        guard !blanks.contains(url) else { return nil }
+        guard let shot = await camera.shootPost(url) else {
+            if !Task.isCancelled { blanks.insert(url) }
+            return nil
+        }
+        images.setObject(shot.photo, forKey: photo)
+        if shot.isVideo { videos.insert(url) }
+        if let image = shot.face { images.setObject(image, forKey: face) }
+        return shot
     }
 
     /// Asks again for one that may have changed since.
@@ -210,6 +296,8 @@ struct PullRequestLink: Equatable, Hashable, Sendable {
 
     let name: String
     let url: URL
+    /// Whether the address is that of a comment or a commit in it.
+    let isOnlyPart: Bool
 
     init?(_ url: URL) {
         guard ["github.com", "www.github.com"].contains(url.host()?.lowercased()) else { return nil }
@@ -218,9 +306,11 @@ struct PullRequestLink: Equatable, Hashable, Sendable {
             let number = Int(parts[parts.startIndex + 3]), number > 0
         else { return nil }
         let (owner, project) = (parts[parts.startIndex], parts[parts.startIndex + 1])
-        guard let url = URL(string: "https://github.com/\(owner)/\(project)/pull/\(number)") else { return nil }
+        guard let whole = URL(string: "https://github.com/\(owner)/\(project)/pull/\(number)") else { return nil }
         name = "\(project)#\(number)"
-        self.url = url
+        isOnlyPart = url.fragment()?.contains(/^(?:issuecomment|discussion_r|r\d|pullrequestreview)/) == true
+            || parts.count >= 6 && parts[parts.startIndex + 4] == "commits"
+        self.url = whole
     }
 
     /// Whether a message is what the plugin wrote for one of its buttons. The person
@@ -269,8 +359,12 @@ extension MessageText {
         return links
     }
 
+    /// Only on GitHub it says what is meant: which lines, or which comment.
     private static func withoutFragment(_ url: URL) -> URL? {
-        guard url.fragment() != nil, var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        guard let fragment = url.fragment() else { return url }
+        let isMeant = /^(?:L\d|issuecomment-\d|discussion_r\d|r\d|pullrequestreview-\d)/
+        if url.host()?.lowercased() == "github.com", fragment.contains(isMeant) { return url }
+        guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         else { return url }
         parts.fragment = nil
         return parts.url
