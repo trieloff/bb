@@ -101,8 +101,8 @@ enum DecisionRequest {
     case reply(String, (String) -> Void)
     /// Pictures to look at, and the one to begin with.
     case pictures([URL], URL)
-    /// Something longer to read, with a title.
-    case text(String, MessageText)
+    /// Something longer to read from a thread, with a title.
+    case text(String, MessageText, AppModel, Conversation)
     /// What an agent needs entered, and the thread that waits for it.
     case secrets(ThreadAsk.Secrets, Pending)
 }
@@ -123,7 +123,9 @@ private struct DecisionPresenter: ViewModifier {
             .sheet(item: reply) { reply in
                 ReplySheet(question: reply.id, send: reply.send)
             }
-            .sheet(item: reading) { ReadingSheet(title: $0.id, text: $0.text) }
+            .sheet(item: reading) {
+                ReadingSheet(title: $0.id, text: $0.text, model: $0.model, conversation: $0.conversation)
+            }
             .sheet(item: entry) { SecretSheet(ask: $0.ask, pending: $0.pending) }
             .opensPictures(in: show)
             .onChange(of: isShowing) { if isShowing { look() } }
@@ -150,11 +152,17 @@ private struct DecisionPresenter: ViewModifier {
     private struct Reading: Identifiable {
         let id: String
         let text: MessageText
+        let model: AppModel
+        let conversation: Conversation
     }
 
     private var reading: Binding<Reading?> {
         Binding {
-            if case .text(let title, let text) = request { Reading(id: title, text: text) } else { nil }
+            if case .text(let title, let text, let model, let conversation) = request {
+                Reading(id: title, text: text, model: model, conversation: conversation)
+            } else {
+                nil
+            }
         } set: { if $0 == nil { request = nil } }
     }
 
