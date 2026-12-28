@@ -18,7 +18,8 @@ struct ThreadControls: ToolbarContent {
                 PluginToolbarItems(
                     shell: shell, placement: .topBarTrailing,
                     showsOnlyActive: places.isStacked && !barsRunDownSide
-                        && Said(model.board) != nil)
+                        && Said(model.board) != nil,
+                    tint: tint)
             }
             #if !targetEnvironment(macCatalyst)
                 ToolbarItem(placement: .topBarTrailing) {

@@ -36,6 +36,7 @@ struct ListControls: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
+    @Environment(\.colorScheme) private var colorScheme
     let shell: WebShell
     let tab: AppTab
 
@@ -53,16 +54,20 @@ struct ListControls: ViewModifier {
             #if os(visionOS)
                 RoomControls(shell: shell)
             #else
-                ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell) }
+                ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell).tint(signs) }
                     .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
-                    shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort)
-                ToolbarItem(placement: .topBarTrailing) { NewButton(shell: shell, tab: tab) }
+                    shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort, tint: signs)
+                ToolbarItem(placement: .topBarTrailing) { NewButton(shell: shell, tab: tab).tint(signs) }
                     .runningDownSide()
             #endif
         }
     }
+
+    /// Beside a thread with pictures they'd stay as light or dark as they were when the
+    /// device goes from one to the other.
+    private var signs: Color? { barsRunDownSide ? Shade.words.color(in: colorScheme) : nil }
 
     /// What was done needs the room on a phone, for a few seconds.
     private var isShort: Bool {

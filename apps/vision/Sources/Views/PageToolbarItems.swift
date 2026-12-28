@@ -6,11 +6,15 @@ struct PluginToolbarItems: ToolbarContent {
     var placement: ToolbarItemPlacement = .primaryAction
     /// Leaves out what isn't on.
     var showsOnlyActive = false
+    /// Of those that are off, where the bar doesn't see to it.
+    var tint: Color?
 
     var body: some ToolbarContent {
         ForEach(shell.toolbar.items.filter { $0.isOn || !showsOnlyActive }) { item in
-            ToolbarItem(placement: placement) { PluginToolbarButton(shell: shell, offered: item) }
-                .runningDownSide()
+            ToolbarItem(placement: placement) {
+                PluginToolbarButton(shell: shell, offered: item, tint: tint)
+            }
+            .runningDownSide()
         }
     }
 }
@@ -32,6 +36,7 @@ extension ToolbarContent {
 private struct PluginToolbarButton: View {
     let shell: WebShell
     let offered: PageToolbar.Item
+    let tint: Color?
 
     /// As it is now: a bar isn't told when only what's in an item changes.
     private var item: PageToolbar.Item {
@@ -63,7 +68,7 @@ private struct PluginToolbarButton: View {
             }
         }
         .disabledInBar(item.isDisabled)
-        .tint(item.isDestructive ? .red : item.isOn ? .accentColor : nil)
+        .tint(item.isDestructive ? .red : item.isOn ? .accentColor : tint)
         .accessibilityAddTraits(item.isOn ? .isSelected : [])
         .help(item.title)
     }
