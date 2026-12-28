@@ -50,6 +50,19 @@ private struct Beginning: Encodable {
     var hasLiveActivity = false
     var losesPage = false
     var looks: [String] = []
+    var failing: [Failure] = []
+}
+
+/// Requests the server doesn't answer as it should, in the order of asking.
+struct Failure: Encodable {
+    /// A regular expression for the address.
+    let path: String
+    /// Without one, the connection breaks off.
+    var status: Int?
+    /// Without a number, all of them.
+    var times: Int?
+    /// Whether that's what bb's page asks for, and not the app.
+    var isForPage = false
 }
 
 /// What the server's Decisions plugin has, by the names stand-in-queue.mjs gives.
@@ -112,7 +125,7 @@ extension SmokeTests {
         pinning pinned: [String] = [],
         having waiting: Waiting = .lists, talks: Bool = false,
         hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false,
-        looking looks: [String] = []
+        looking looks: [String] = [], failing: [Failure] = []
     ) throws {
         let server = try address("BB_SERVER")
         if Self.isLaunched {
@@ -126,7 +139,8 @@ extension SmokeTests {
             undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
             leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, dry: isDry,
             pinned: pinned,
-            waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks)
+            waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks,
+            failing: failing)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
@@ -231,6 +245,11 @@ extension SmokeTests {
     func change(_ thread: DemoThread, to pending: Pending) throws {
         try ask("pending/\(thread.id)", JSONEncoder().encode(pending))
     }
+
+    /// Has the server fail from now on, until `recover`.
+    func fail(_ failure: Failure) throws { try ask("fail", JSONEncoder().encode(failure)) }
+
+    func recover() throws { try ask("recover", Data()) }
 
     /// The bodies of the requests the server got about what waits, as text.
     func heard() throws -> String { String(decoding: try ask("heard"), as: UTF8.self) }

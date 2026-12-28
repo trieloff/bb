@@ -2,6 +2,7 @@ const archived = new Set();
 const withoutPlace = new Set();
 
 export const ARCHIVED = ["archived-changed"];
+export const MOVED = ["environment-changed"];
 
 export function restoreArchive() {
   archived.clear();
@@ -15,7 +16,12 @@ export function setArchived(id, isArchived) {
 
 export function loseEnvironment(id) {
   setArchived(id, true);
-  withoutPlace.add(id);
+  setPlace(id, false);
+}
+
+export function setPlace(id, isThere) {
+  if (isThere) withoutPlace.delete(id);
+  else withoutPlace.add(id);
 }
 
 export function lostEnvironment(path) {

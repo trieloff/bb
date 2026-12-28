@@ -335,6 +335,20 @@ export const notificationAnswers = {
   },
 };
 
+const putAway = {
+  id: PUT_AWAY,
+  title: "Measure the contrast of all pages",
+  age: 300,
+  settledFor: 290,
+};
+
+export const listedThread = (id) =>
+  id === PUT_AWAY
+    ? threadOf(putAway)
+    : [...allThreads(), ...[...flock, ...flockWorkers].map(threadOf)].find(
+        (thread) => thread.id === id && !thread.isDeleted,
+      );
+
 export function aboutThread(path) {
   if (path === "/api/v1/hosts")
     return [
@@ -345,13 +359,6 @@ export function aboutThread(path) {
         status: "connected",
       },
     ];
-  if (path === `/api/v1/threads/${PUT_AWAY}`)
-    return threadOf({
-      id: PUT_AWAY,
-      title: "Measure the contrast of all pages",
-      age: 300,
-      settledFor: 290,
-    });
   if (!path.startsWith("/api/v1/environments/")) return null;
   return {
     hostId: "host_studio",

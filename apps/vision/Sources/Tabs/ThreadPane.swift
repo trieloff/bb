@@ -76,6 +76,9 @@ private struct ThreadBar: ViewModifier {
     let isOnShow: Bool
     let look: SkyLook
     let hasPicture: Bool
+    #if targetEnvironment(macCatalyst)
+        @State private var prompt: ThreadPrompt?
+    #endif
 
     func body(content: Content) -> some View {
         content
@@ -100,8 +103,11 @@ private struct ThreadBar: ViewModifier {
                     shell.conversation.current == nil ? .automatic : .hidden, for: .navigationBar)
                 .toolbar {
                     ThreadControls(shell: shell, tab: tab)
-                    ToolbarItem(placement: .topBarTrailing) { ThreadMenuItem(shell: shell, thread: thread) }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        ThreadMenuItem(shell: shell, thread: thread, prompt: $prompt)
+                    }
                 }
+                .modifier(ThreadActionPrompts(prompt: $prompt) { _, _ in places.leave() })
             #else
             .toolbar {
                 if !barsRunDownSide {

@@ -141,6 +141,7 @@ const SIMULATORS = {
       "SmokeTests/testKeepsTheThreadFromTabToTab",
       "SmokeTests/testKeepsTheThreadInItsPlaceBesideTheSidebars",
       "SmokeTests/testLaysTheListOverAnUprightThread",
+      "SmokeTests/testMarksAThreadAsReadBesideIt",
       "SmokeTests/testMaximizesWhatIsOpen",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
       "SmokeTests/testOpensAndClosesTabs",

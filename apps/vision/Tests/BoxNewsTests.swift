@@ -41,6 +41,23 @@ struct BoxNewsTests {
         #expect(names(subjects, hasWords: true).signs == ["pill-notice", "pill-jobs", "pill-agents"])
     }
 
+    /// The box goes on to the next thread as it is. An answer given in the last one isn't to be
+    /// taken back there.
+    @Test func forgetsWhatWaitedInTheLastThread() {
+        func place(_ id: String) -> MessageBox.Place {
+            .thread(ThreadReference(profileID: "p", threadID: id, projectID: nil))
+        }
+        var known = BoxNews.Known()
+        known.note(["a", "b"], at: place("one"))
+        // Once it's answered it doesn't wait any more.
+        known.note(["b"], at: place("one"))
+        #expect(known.entries(at: place("one")) == ["a", "b"])
+        #expect(known.entries(at: place("two")).isEmpty)
+        known.note(["c"], at: place("two"))
+        #expect(known.entries(at: place("two")) == ["c"])
+        #expect(known.entries(at: place("one")).isEmpty)
+    }
+
     @Test func keepsWhatCannotWaitWhileOneWrites() {
         #expect(names([.talk, agents], isCrowded: true, hasWords: true).head == "pill-talk")
         let alert = notice(isAlert: true, message: "Start it to go on with this thread.")

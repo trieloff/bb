@@ -241,6 +241,19 @@ final class PageMenuPresenter {
     /// The next menu the page opens is this button's.
     func expect(from opener: Opener) { self.opener = opener }
 
+    /// Shows a menu that has nothing of the page's, as if a button of the app's own opened it.
+    func show(ours first: [UIMenuElement], _ children: [UIMenuElement], at frame: CGRect) {
+        end()
+        guard let webView, webView.window != nil else { return }
+        let top = first.isEmpty ? [] : [UIMenu(options: .displayInline, children: first)]
+        present(
+            UIMenu(children: top + children), token: Self.own,
+            at: webView.convert(frame, from: nil), over: webView, for: nil)
+    }
+
+    /// What the app's own menus have for a token. The page counts from one.
+    private static let own = 0
+
     /// `scale` is how much the page is enlarged: its points are the page's
     /// pixels times this.
     func receive(_ message: PageMenuMessage, scale: Double) {
@@ -288,13 +301,21 @@ final class PageMenuPresenter {
                 page: page)
             return
         }
+        present(
+            self.menu(menu, token: token, for: opener), token: token, at: frame, over: surface,
+            for: opener)
+    }
+
+    private func present(
+        _ menu: UIMenu, token: Int, at frame: CGRect, over surface: UIView, for opener: Opener?
+    ) {
         let anchor = Anchor(type: .custom)
         anchor.frame = frame
         anchor.hoverStyle = nil
         anchor.isAccessibilityElement = false
         anchor.preferredMenuElementOrder = .fixed
         anchor.showsMenuAsPrimaryAction = true
-        anchor.menu = self.menu(menu, token: token, for: opener)
+        anchor.menu = menu
         anchor.onEnd = { [weak self] in self?.ended(token) }
         surface.addSubview(anchor)
         current = Presentation(token: token, anchor: anchor, opener: opener)
@@ -318,7 +339,7 @@ final class PageMenuPresenter {
             guard let current, current.token == token else { return }
             self.current = nil
             current.anchor.removeFromSuperview()
-            if !current.hasChosen { _ = await page("dismiss", [token]) }
+            if token != Self.own, !current.hasChosen { _ = await page("dismiss", [token]) }
         }
     }
 

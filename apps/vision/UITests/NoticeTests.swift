@@ -41,6 +41,17 @@ extension SmokeTests {
         expect(more.firstMatch, "It doesn't tell more")
     }
 
+    /// It's on the list as ever, but the place it worked at is gone.
+    func testHasNoMessageBoxWhileItsPlaceIsGone() throws {
+        try begin(in: .search)
+        expect(messageBox, "There's no message box")
+        try ask("place/\(DemoThread.search.id)/gone", Data())
+        XCTAssertTrue(messageBox.goes(), "There's still a message box")
+        expect(app.buttons["Environment unavailable"].firstMatch, "Nothing says why")
+        try ask("place/\(DemoThread.search.id)/back", Data())
+        expect(messageBox, "It doesn't come back")
+    }
+
     func testBringsBackAnArchivedThread() throws {
         try begin(in: .toggle)
         expect(messageBox, "The thread didn't open")

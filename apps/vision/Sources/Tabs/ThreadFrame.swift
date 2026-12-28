@@ -25,6 +25,7 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
         .modifier(SaysAloud())
         .modifier(InboxSheets(focus: shell.inbox) { shell.open(threadID: $0.threadID) })
         .onAppear { places.isStacked = false }
+        .onChange(of: shell.isSignedIn) { Task { await shell.signedIn() } }
         .onChange(of: ObjectIdentifier(shell), initial: true) { shell.inbox.unfolds = true }
     }
 

@@ -104,11 +104,14 @@
         @Environment(AppPlaces.self) private var places
         let shell: WebShell
         let thread: ThreadReference
+        /// What it asks before it does something.
+        @Binding var prompt: ThreadPrompt?
 
         var body: some View {
             let origin = shell.origin(of: thread)
             ThreadMenuButton(
-                shell: shell,
+                shell: shell, thread: thread,
+                hand: ThreadHand(board: shell.model.board, prompt: $prompt) { _, _ in places.leave() },
                 first: origin.map { [shell.way(to: $0, from: thread, in: places)] } ?? [],
                 place: { corner }
             ) {

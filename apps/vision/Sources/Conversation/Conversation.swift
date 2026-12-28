@@ -7,7 +7,10 @@ import Observation
 final class Conversation {
     enum Phase: Equatable {
         case loading, ready
+        /// The app can't make anything of it, but the page may.
         case failed(String)
+        /// The server has no such thread.
+        case gone
     }
 
     /// An entry that keeps its place while what it shows changes, so that one
@@ -42,7 +45,10 @@ final class Conversation {
     private(set) var stopFailure: String?
     private(set) var hasOlder = false
     /// Whether the server can't be reached for longer than a moment.
-    private(set) var isCutOff = false
+    var isCutOff: Bool { isFeedLost || lostReads > Self.fewReads }
+    private var isFeedLost = false
+    /// How often in a row it couldn't be read.
+    private var lostReads = 0
     private(set) var isLoadingOlder = false
     /// Counts the messages the person sent since the conversation opened, for
     /// the view to go to the end with each.
@@ -64,8 +70,12 @@ final class Conversation {
     struct About: Equatable, Sendable {
         let projectID, providerID: String
         let environmentID: String?
-        /// Whether nothing more can be said in it.
         let isArchived: Bool
+        /// Whether the place it worked at is gone.
+        var hasLostPlace = false
+
+        /// Whether nothing more can be said in it.
+        var isClosed: Bool { isArchived || hasLostPlace }
     }
 
     struct Aim: Equatable {
@@ -103,6 +113,15 @@ final class Conversation {
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var nextTry: Task<Void, Never>?
+    /// The time until the first of those, which doubles with each.
+    @ObservationIgnored var patience = Duration.seconds(2)
+    private static let mostPatience = Duration.seconds(60)
+    private static let fewReads = 2
+    /// How many views follow it. Going from one to the next, there are two for a moment.
+    @ObservationIgnored private var followers = 0
+    /// Whether to look again if its place is still there.
+    @ObservationIgnored private var doubtsPlace = true
+    @ObservationIgnored private var knowsPlugins = false
     /// What the person opened that still has to load.
     @ObservationIgnored private var awaited: Set<String> = []
     @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
@@ -120,11 +139,18 @@ final class Conversation {
         }
     }
 
-    /// Follows the thread until the caller stops.
+    /// Follows the thread until the caller stops, however long the server is away.
     func follow() async {
+        followers += 1
+        defer {
+            followers -= 1
+            if followers == 0 { nextTry?.cancel() }
+        }
         do {
             let engine = try engine ?? TimelineEngine()
             self.engine = engine
+            if phase != .ready { phase = .loading }
+            doubtsPlace = true
             let left = max(readBefore().map { Double($0.milliseconds) } ?? 0, lastReadAt ?? 0)
             leftAt = left > 0 ? left : nil
             isArriving = true
@@ -132,29 +158,28 @@ final class Conversation {
             if wanted == nil { aim = nil }
             try await engine.visit()
             // The page shows up sooner than the live connection stands.
-            try await read(engine)
-            await arrive()
-            Task { await readPlugins() }
+            await catchUp(engine)
             for await event in LiveFeed.events(session, threadID: threadID, pause: pause) {
                 try Task.checkCancellation()
                 await take(event, engine)
             }
         } catch is CancellationError {
-        } catch let error as URLError where error.code == .cancelled {
         } catch {
-            if entries.isEmpty { phase = .failed(error.localizedDescription) }
+            if phase != .ready { phase = .failed(error.localizedDescription) }
         }
     }
 
     private func take(_ event: LiveFeed.Event, _ engine: TimelineEngine) async {
         switch event {
-        case .lost: isCutOff = true
+        case .lost: isFeedLost = true
         case .connected:
-            isCutOff = false
+            isFeedLost = false
+            doubtsPlace = true
             onTabsChange()
             await catchUp(engine)
         case .message(let json):
             if json.contains("\"tabs-changed\"") { onTabsChange() }
+            if json.contains("\"environment-changed\"") { doubtsPlace = true }
             switch try? await engine.hear(json) {
             case .applied: await render()
             case .thread, .refetch: await catchUp(engine)
@@ -175,17 +200,67 @@ final class Conversation {
         String(decoding: try await get(path, query), as: UTF8.self)
     }
 
-    /// Reads what changed, and once more a little later if that didn't work: the
+    /// Reads what changed, and again a little later as long as that doesn't work: the
     /// next change may be long in coming.
     private func catchUp(_ engine: TimelineEngine) async {
         nextTry?.cancel()
         nextTry = nil
-        let isRead = (try? await read(engine)) != nil
-        guard !isRead || pending.isStale, !Task.isCancelled, nextTry == nil else { return }
-        nextTry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            try? await self?.read(engine)
+        guard await !hasRead(engine), !Task.isCancelled, nextTry == nil else { return }
+        nextTry = Task { [weak self, patience] in
+            var pause = patience
+            while true {
+                try? await Task.sleep(for: pause)
+                guard !Task.isCancelled, let self, await !hasRead(engine) else { return }
+                pause = min(pause * 2, Self.mostPatience)
+            }
+        }
+    }
+
+    /// Answers whether there's no more to be had for now.
+    private func hasRead(_ engine: TimelineEngine) async -> Bool {
+        do {
+            try await read(engine)
+        } catch {
+            guard !Task.isCancelled else { return false }
+            let outlook = Outlook(after: error, signsInItself: session.profile.mode == .connect)
+            if outlook == .later {
+                lostReads += 1
+                return false
+            }
+            // What's here stays, whatever the server says of it now.
+            if phase != .ready {
+                phase = outlook == .never ? .gone : .failed(error.localizedDescription)
+            }
+            return true
+        }
+        if lostReads > 0 { lostReads = 0 }
+        if doubtsPlace { Task { await readPlace() } }
+        Task { await readPlugins() }
+        await arrive()
+        return !pending.isStale
+    }
+
+    /// What's to be expected of a thread that couldn't be read.
+    enum Outlook: Equatable {
+        /// It may come once the server can be reached again.
+        case later
+        case never
+        /// Only the page may know what to do.
+        case page
+
+        init(after error: any Error, signsInItself: Bool) {
+            switch error {
+            case is CancellationError, is URLError: self = .later
+            case let failure as ThreadBoard.RequestFailure:
+                self =
+                    switch failure.status {
+                    case _ where failure.isMissing: .never
+                    case 401, 403: signsInItself ? .later : .page
+                    case 408, 425, 429, 500...: .later
+                    default: .page
+                    }
+            default: self = .page
+            }
         }
     }
 
@@ -229,9 +304,12 @@ final class Conversation {
             lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
         // What the person just wrote waits, and shows as that.
         if hasNew { echo = nil }
+        let isSamePlace = about?.environmentID == thread.environmentId
         let about = About(
             projectID: thread.projectId, providerID: thread.providerId,
-            environmentID: thread.environmentId, isArchived: thread.archivedAt != nil)
+            environmentID: thread.environmentId, isArchived: thread.archivedAt != nil,
+            hasLostPlace: isSamePlace && self.about?.hasLostPlace == true)
+        if !isSamePlace { doubtsPlace = true }
         if about != self.about { self.about = about }
         let readAt = [leftAt, thread.lastReadAt].compactMap(\.self).min()
         leftAt = nil
@@ -246,6 +324,24 @@ final class Conversation {
                 id: thread.id, status: thread.status, displayStatus: thread.runtime.displayStatus,
                 hasPendingInteraction: pending.asks?.isEmpty == false, updatedAt: thread.updatedAt,
                 statusChangedAt: thread.statusChangedAt, lastReadAt: readAt, latestAttentionAt: thread.latestAttentionAt))
+    }
+
+    /// The server refuses to say more in a thread whose place it took down.
+    private func readPlace() async {
+        struct Place: Decodable {
+            let status, hostLifecycle: String?
+            var isGone: Bool { status == "destroyed" || (hostLifecycle ?? "active") != "active" }
+        }
+        doubtsPlace = false
+        guard let id = about?.environmentID else { return }
+        guard let data = try? await get("environments/\(id)"),
+            let place = try? JSONDecoder().decode(Place.self, from: data)
+        else {
+            doubtsPlace = true
+            return
+        }
+        guard about?.environmentID == id, about?.hasLostPlace != place.isGone else { return }
+        about?.hasLostPlace = place.isGone
     }
 
     private struct Provider: Decodable {
@@ -270,9 +366,10 @@ final class Conversation {
             }
             let plugins: [Plugin]
         }
-        guard plugins.isEmpty, let data = try? await get("plugins/shell-summary"),
+        guard !knowsPlugins, let data = try? await get("plugins/shell-summary"),
             let summary = try? JSONDecoder().decode(Summary.self, from: data)
         else { return }
+        knowsPlugins = true
         plugins = Set(summary.plugins.filter { $0.status == "running" }.map(\.id))
     }
 
@@ -399,7 +496,10 @@ final class Conversation {
     }
 
     /// Doesn't wait for the next attempt to reach the server.
-    func reconnect() { pause.end() }
+    func reconnect() {
+        pause.end()
+        if lostReads > 0, let engine { Task { await catchUp(engine) } }
+    }
 
     /// Lets go of older entries, once the person is back at the end.
     func release() {

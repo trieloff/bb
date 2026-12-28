@@ -37,7 +37,7 @@ struct ThreadMessages: View {
     /// Only what the page, its server and the agent can do.
     private var actions: MessageActions {
         var actions = MessageActions()
-        if conversation.about?.isArchived == false {
+        if conversation.about?.isClosed == false {
             actions.reply = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {
@@ -201,7 +201,12 @@ struct ConversationView: View {
         }
         .animation(.snappy(duration: 0.2), value: isAtEnd)
         .overlay {
-            if conversation.phase == .loading { ProgressView() }
+            switch conversation.phase {
+            case .loading: ProgressView()
+            case .gone:
+                ContentUnavailableView("Thread is gone", systemImage: "bubble.left.and.bubble.right")
+            case .ready, .failed: EmptyView()
+            }
         }
         .environment(\.selectText, SelectTextAction { selected = Selected(text: $0) })
         .environment(\.messageActions, ownActions)

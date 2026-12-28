@@ -35,8 +35,13 @@ struct WristView: View {
         .alert(
             "That didn’t work", isPresented: .init { desk.failure != nil } set: { _ in desk.failure = nil }
         ) {
+            if desk.unsent != nil {
+                Button("Try again") { Task { await desk.sendAgain() } }
+                Button("Discard", role: .destructive) { desk.forgetUnsent() }
+            }
         } message: {
-            Text(desk.failure ?? "")
+            let words = desk.unsent.map { "“\($0.text)”" }
+            Text([words, desk.failure].compactMap(\.self).joined(separator: "\n"))
         }
         .onOpenURL { desk.open(.init($0)) }
         // From a Live Activity whose link got lost.

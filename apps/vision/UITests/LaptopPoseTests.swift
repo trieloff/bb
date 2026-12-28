@@ -61,7 +61,7 @@
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The fold is only pretended on iPads.")
             layDown()
-            try begin(fold: 5000)
+            try begin(fold: 5000, failing: [Failure(path: "/threads/thr_coordinator_0($|/)", status: 400)])
             listed("Webshop Coordinator").tap()
             expect(messageBox, "The thread has no message box")
             messageBox.rest()

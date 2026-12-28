@@ -79,7 +79,8 @@ struct ThreadHeader: View {
 
     private func leave() {
         close()
-        if board.thread(thread.threadID)?.archivedAt != nil || places.isStacked { places.leave() }
+        let isListed = board.thread(thread.threadID).map { $0.archivedAt == nil } ?? false
+        if !isListed || places.isStacked { places.leave() }
     }
 
     // MARK: - Layout
@@ -307,19 +308,21 @@ struct ThreadHeader: View {
     private func others(_ family: ThreadFamily?, besides step: HeaderStep?) -> some View {
         HStack(spacing: 12) {
             if let family {
-                HeaderParking(
-                    family: family, hand: ThreadHand(board: board, prompt: $prompt) { _, _ in leave() }
-                )
+                HeaderParking(family: family, hand: hand)
                 .labelStyle(HeaderLabelStyle(showsTitle: step == nil))
                 .buttonStyle(
                     HeaderButtonStyle(ground: .hollow, words: .words, isRound: step != nil))
             }
             if step == nil, family == nil { Spacer(minLength: 0) }
-            ThreadMenuButton(shell: shell, first: menu) {
+            ThreadMenuButton(shell: shell, thread: thread, hand: hand, first: menu) {
                 Label("More", systemImage: "ellipsis").labelStyle(.iconOnly)
             }
             .buttonStyle(HeaderButtonStyle(ground: .hollow, words: .words, isRound: true))
         }
+    }
+
+    private var hand: ThreadHand {
+        ThreadHand(board: board, prompt: $prompt) { _, _ in leave() }
     }
 
     private var menu: [UIAction] {
