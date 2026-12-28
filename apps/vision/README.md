@@ -774,11 +774,19 @@ the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
   folder. `--no-build` takes this checkout's last one.
 - `--animated` leaves the system's animations at their own speed.
 - `--clean` deletes this checkout's logs and results. Each run has a folder of its own
-  for them in `build/test/runs`, and the last five stay.
+  for them in `build/test/runs`, and the last ten that have any stay.
 - `--delete-simulators` deletes the simulators, for all checkouts.
 
 If the simulator didn't start, or the app couldn't be installed, there's one more try. Once
-a test has run there's none. A run may take 30 minutes from its first test.
+a test has run there's none.
+
+A simulator can stop seeing apps start, and then every UI test waits a minute and fails with
+"does not have a process ID" or "Failed to get background assertion". After two of those in a
+row the run stops, starts the simulator anew and goes on with the tests that failed that way
+and those still to come. The same happens to the rest when 30 minutes are over, counted from
+the first test. It happens once for each simulator, and what failed for another reason isn't
+repeated. Each test counts once, with its last result, and the table says how many needed
+their second chance. The logs of the second part end in `-rest`.
 
 A run only shuts its simulator down, as a new one is busy with previews of widgets and
 wallpapers for minutes. The app goes before each run, with all it kept. A simulator that
