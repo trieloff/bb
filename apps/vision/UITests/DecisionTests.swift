@@ -66,6 +66,10 @@ extension SmokeTests {
         answer.typeText("Orange")
         button("Send").tap()
         expect(app.staticTexts["Orange"].firstMatch, "The answer didn't count", within: 5)
+        let picture = app.buttons["question-picture"].firstMatch
+        reach(picture, in: app.collectionViews["decision-card"].firstMatch)
+        XCTAssertTrue(until { picture.isEnabled }, "It doesn't show what a question is about")
+        try keepPicture("question-card")
     }
 
     /// Its coordinator counts the question all the same, and the tray shows it.

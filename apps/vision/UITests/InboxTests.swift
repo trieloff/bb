@@ -126,6 +126,62 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""selected":["Blog","Changelog"]"#))
     }
 
+    /// They're above the answers, and open large.
+    func testShowsWhatAQuestionIsAbout() throws {
+        try begin(at: "Inbox", having: .pictures)
+        let pictures = app.buttons.matching(identifier: "question-picture")
+        let picture = pictures.firstMatch
+        let yes = answer("Approve")
+        /// Whether it's between the question and its first answer, and both are in view.
+        func expectAbove(_ message: String) {
+            XCTAssertTrue(
+                until(within: 8) {
+                    guard yes.exists, picture.exists, yes.isHittable else { return false }
+                    return picture.frame.height >= 100 && picture.frame.minY >= card.frame.maxY - 1
+                        && picture.frame.maxY <= yes.frame.minY
+                }, "\(message)\n\(app.debugDescription)")
+        }
+
+        expectCard("Is the new start page right?", "Nothing waits")
+        expectAbove("The picture isn't there, or takes the room of the answers")
+        XCTAssertTrue(until { picture.isEnabled }, "It doesn't load")
+        XCTAssertEqual(pictures.count, 1)
+        try keepPicture("question-one", inBothLooks: true)
+        picture.tap()
+        expect(any("large-picture"), "It doesn't open", within: 5)
+        try keepPicture("question-large")
+        app.buttons["close-picture"].firstMatch.tap()
+        XCTAssertTrue(any("large-picture").goes(), "It doesn't close")
+
+        go(to: "Willow")
+        expectCard("Can these three screens go out?", "It doesn't go there")
+        expectAbove("The pictures aren't there, or take the room of the answers")
+        XCTAssertTrue(until { pictures.count == 3 && picture.isEnabled }, "There are \(pictures.count)")
+        XCTAssertEqual(picture.label, "Picture 1 of 3")
+        try keepPicture("question-three", inBothLooks: true)
+        let second = app.buttons["Picture 2 of 3"].firstMatch
+        XCTAssertTrue(second.frame.height > second.frame.width * 2, "It isn't tall: \(second.frame)")
+        picture.swipeLeft()
+        second.rest()
+        second.tap()
+        expect(app.staticTexts["2 of 3"].firstMatch, "It doesn't begin with the one tapped", within: 5)
+        app.buttons["close-picture"].firstMatch.tap()
+
+        go(to: "Maple")
+        expectCard("Does the lost sketch still count?", "It doesn't go there")
+        expectAbove("What can't be had leaves no place")
+        XCTAssertTrue(until { picture.label == "Picture unavailable" }, picture.label)
+        try keepPicture("question-lost")
+
+        go(to: "Comet")
+        expectCard("Which icon suits this page?", "It doesn't go there")
+        XCTAssertTrue(
+            until(within: 8) {
+                picture.exists && picture.isEnabled && answer("Teal").exists && answer("Teal").isHittable
+            }, "There's no room for both\n\(app.debugDescription)")
+        try keepPicture("question-both")
+    }
+
     /// What's drawn on one goes along with the answer.
     func testDrawsOnADesign() throws {
         try begin(at: "Inbox", having: .queue)
@@ -351,8 +407,17 @@ extension SmokeTests {
     }
 
     /// For someone to look at, if TEST_RUNNER_BB_PICTURES names a folder.
-    private func keepPicture(_ name: String) throws {
+    func keepPicture(_ name: String, inBothLooks: Bool = false) throws {
         guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else { return }
+        #if os(iOS)
+            if inBothLooks {
+                XCUIDevice.shared.appearance = .dark
+                RunLoop.current.run(until: .now + 1)
+                try keepPicture("\(name)-dark")
+                XCUIDevice.shared.appearance = .light
+                RunLoop.current.run(until: .now + 1)
+            }
+        #endif
         #if os(visionOS)
             // XCTest takes no pictures there. This is the time for `simctl io screenshot`.
             if !folder.isEmpty { RunLoop.current.run(until: .now + 4) }

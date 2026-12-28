@@ -26,8 +26,12 @@ struct InboxPanel: View {
             FittingScroll(limit: limit) {
                 VStack(alignment: .leading, spacing: 12) {
                     words
+                    if let question = entry.questionPictures {
+                        FittedQuestionGallery(question: question, end: limit - roomForAnswers)
+                    }
                     answers
                 }
+                .coordinateSpace(.named(FittedQuestionGallery.space))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 4)
             }
@@ -39,7 +43,7 @@ struct InboxPanel: View {
         .opacity(isDone ? 0.45 : 1)
         .environment(\.isInPanel, true)
         // The rest is for the question, the names and what's below them.
-        .environment(\.designHeight, min(max(140, limit - 165), 260))
+        .environment(\.designHeight, designHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.contextMenuPreview, shape)
         .contextMenu { EntryActions(focus: focus, entry: entry, open: opening) }
@@ -49,8 +53,19 @@ struct InboxPanel: View {
 
     private var shape: RoundedRectangle { .init(cornerRadius: BoxSize.radius, style: .continuous) }
 
-    /// Designs are there to be looked at, and get more of the room.
-    private var limit: Double { max(115, shell.room * (entry.hasPictures ? 0.6 : 0.45) - 70) }
+    /// Pictures are there to be looked at, and get more of the room.
+    private var limit: Double {
+        max(115, shell.room * (entry.hasPictures || entry.questionPictures != nil ? 0.6 : 0.45) - 70)
+    }
+
+    private var designHeight: Double {
+        entry.questionPictures == nil ? min(max(140, limit - 165), 260) : 140
+    }
+
+    /// For the first of them to be in view.
+    private var roomForAnswers: Double {
+        (entry.hasPictures ? designHeight + 16 : 0) + InboxSize.target + 28
+    }
 
     // MARK: - What it's about
 

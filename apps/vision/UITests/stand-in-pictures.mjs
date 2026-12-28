@@ -81,4 +81,11 @@ const pictures = {
   "/demo/pictures/phone-dark.png": () => page(590, 1280, "dark"),
 };
 
+const SIZES = { home: [1200, 760], phone: [590, 1280] };
+
+export const contextImage = (name) => {
+  const [width, height] = SIZES[name.split("-")[0]] ?? [1600, 1000];
+  return { image: `/demo/pictures/${name}.png`, size: { width, height } };
+};
+
 export const pictureAt = (path) => pictures[path]?.() ?? null;

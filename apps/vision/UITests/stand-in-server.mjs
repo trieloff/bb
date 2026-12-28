@@ -35,6 +35,7 @@ import { homeSection } from "./stand-in-home.mjs";
 import { holdLine, isLine, restoreLine } from "./stand-in-line.mjs";
 import {
   answerOf,
+  contextPath,
   hasPlugin,
   hasVoice,
   setWaiting,
@@ -595,6 +596,17 @@ async function respond(request, response) {
     return;
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/decision-image") {
+    const index = searchParams.get("contextIndex");
+    if (index !== null) {
+      const [threadId, itemId] = ["threadId", "itemId"].map((name) =>
+        searchParams.get(name),
+      );
+      const picture = pictureAt(contextPath(threadId, itemId, Number(index)));
+      if (!picture) answer(response, { code: "not_found" }, 404);
+      else
+        response.writeHead(200, { "content-type": "image/png" }).end(picture);
+      return;
+    }
     request.url = decisionImage(Number(searchParams.get("index")));
   }
   if (isApp && path === "/api/v1/plugins/decisions/http/cover-picture") {
