@@ -167,6 +167,12 @@ export const looks = {
       { startedAt: posted() - 40 * MINUTE },
     ),
   ],
+  "looks-pull": () => [
+    command(
+      'gh pr comment 215 -R example/shop --body "The basket keeps them now."',
+      "https://github.com/example/shop/pull/215#issuecomment-91",
+    ),
+  ],
   "looks-github": () => [
     command(
       `gh pr create --title "Add a dark theme to the settings" --body-file body.md`,

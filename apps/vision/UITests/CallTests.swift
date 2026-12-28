@@ -77,7 +77,8 @@ extension SmokeTests {
     }
 
     func testShowsWhatOtherCallsDid() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-github", "news", "looks-work", "news", "looks-waiting"]))
+        try begin(in: .toggle, waitingWith: Pending(
+            rows: ["looks-pull", "news", "looks-github", "news", "looks-work", "news", "looks-waiting"]))
         let snoozed = call("Snoozed", "or when demo#211 changes")
         // Where there's little room, it opens at the first of what's new.
         reach(snoozed, in: conversation)
@@ -97,5 +98,8 @@ extension SmokeTests {
         XCTAssertTrue(call("Closed 3").exists, "Several aren't there")
         XCTAssertTrue(call("Checks", "1 failed, 1 running, 3 passed, e2e").exists, "The checks aren't there")
         XCTAssertEqual(Set(calls.allElementsBoundByIndex.map(\.frame.height)).count, 1, "Some are higher than others")
+        let written = call("Wrote on a pull request", "Keep coupons when a guest signs in, draft, checks running")
+        reach(written, in: conversation, down: false)
+        XCTAssertTrue(written.exists, "It doesn't know what a link's card knows")
     }
 }

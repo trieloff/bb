@@ -6,10 +6,13 @@ struct GitHubLook: View {
     @Environment(AppModel.self) private var model
     @Environment(Conversation.self) private var conversation
     @Environment(\.openURL) private var openURL
+    @Environment(\.displayScale) private var displayScale
     let call: AgentCall
     let look: CallLook.GitHub
     let scale: Double
     let open: () -> Void
+    /// The author of the only one.
+    @State private var face: UIImage?
 
     /// As many as there's room for.
     private static let most = 3
@@ -43,13 +46,25 @@ struct GitHubLook: View {
             },
             open: open
         ) {
-            if isOne, let subject = subjects.first { one(subject) } else { several(subjects) }
+            if isOne, let subject = subjects.first {
+                if let (preview, github) = facts(of: subject) {
+                    GitHubFace(preview: preview, github: github, hasActions: false, face: face)
+                } else {
+                    one(subject)
+                }
+            } else {
+                several(subjects)
+            }
         }
         .task {
             for url in subjects.prefix(Self.most).compactMap(\.url) {
                 if let pull = PullRequestLink(url) { await previews.loadState(of: pull, conversation.session) }
                 await previews.load(url, conversation.session)
             }
+        }
+        .task(id: avatar) {
+            guard let avatar else { return }
+            face = await previews.image(avatar, fitting: 34 * displayScale, conversation.session)
         }
     }
 
@@ -65,6 +80,19 @@ struct GitHubLook: View {
         // What the board says may be from before the call.
         let state = look.did == .merged ? .merged : url.flatMap { previews.states[$0] } ?? known?.state
         return Subject(item: item, url: url, title: title, state: state)
+    }
+
+    /// All a link's card has to say of it, unless that's from before the call.
+    private func facts(of subject: Subject) -> (LinkPreviews.Preview, LinkPreviews.GitHub)? {
+        guard let url = subject.url, case .preview(let preview) = previews.answers[url], let github = preview.github,
+            look.did != .merged || github.pull == .merged
+        else { return nil }
+        return (preview, github)
+    }
+
+    private var avatar: String? {
+        guard look.items.count == 1, let item = look.items.first else { return nil }
+        return facts(of: subject(item))?.0.avatar
     }
 
     /// GitHub's pages have who wrote it, its number and the repository in their titles, too.
@@ -99,7 +127,10 @@ struct GitHubLook: View {
     }
 
     private func spoken(_ subjects: [Subject]) -> String {
-        subjects.map { subject in
+        if subjects.count == 1, let subject = subjects.first, let (preview, github) = facts(of: subject) {
+            return github.sentence(preview.title, by: preview.author)
+        }
+        return subjects.map { subject in
             [subject.title, subject.name, subject.state?.rawValue].compactMap(\.self).joined(separator: ", ")
         }.joined(separator: "; ")
     }
