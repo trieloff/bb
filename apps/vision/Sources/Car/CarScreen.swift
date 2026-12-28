@@ -66,7 +66,7 @@ final class CarScreen: NSObject {
             }
             if let card, !rows.contains(where: { $0.id == card.entry }) { leave(card.template) }
         }
-        let words = desk.stops != nil ? "Nothing needs you" : desk.problem?.words
+        let words = desk.stops != nil ? "Nothing for you" : desk.problem?.words
         list.showsSpinnerWhileEmpty = words == nil
         list.emptyViewTitleVariants = words.map { [$0] } ?? []
     }

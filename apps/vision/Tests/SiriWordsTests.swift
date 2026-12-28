@@ -10,7 +10,7 @@ private func entry(_ id: String, _ kind: Attention.Entry.Kind, _ text: String = 
 
 struct SiriWordsTests {
     @Test func saysHowManyWaitAndTheFirstOfThem() {
-        #expect(SiriWords.waiting([]) == "Nothing needs you.")
+        #expect(SiriWords.waiting([]) == "Nothing for you.")
         #expect(SiriWords.waiting([entry("a", .question)]) == "1 thing waits. Harbor asks: Which teal?")
         let many = (0..<5).map { entry("\($0)", .stuck, "Main fails") }
         let one = "Harbor is stuck: Main fails."

@@ -80,7 +80,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>bb connects to a bb server on your local network or tailnet.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>bb listens while you talk to it, and writes down what you say.</string>
+	<string>To talk to bb and dictate.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>bb saves pictures you choose to your photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

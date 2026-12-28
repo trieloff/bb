@@ -58,7 +58,7 @@ struct AnswerNext: AppIntent {
         let receipt = try await link.answer(answer)
         return .result(
             dialog: receipt.ok
-                ? "\(choice.receipt)." : "\(receipt.reason ?? "The server didn’t accept that.")")
+                ? "\(choice.receipt)." : "\(receipt.reason ?? "The server refused it.")")
     }
 }
 
