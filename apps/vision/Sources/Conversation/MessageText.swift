@@ -500,7 +500,7 @@ private struct MessageTextParser {
 enum MessageLinks {
     private nonisolated(unsafe) static let address = /https?:\/\/[^\s<>"'`]+/
     private nonisolated(unsafe) static let mention =
-        /@?(?:thread:)?(thr_[a-z0-9]{10})(?:#msg=(\d+))?|@?(?:project:)?(proj_[a-z0-9]{10})/
+        /@?(?:thread:)?(thr_[a-z0-9]{10,})(?:#msg=(\d+))?|@?(?:project:)?(proj_[a-z0-9]{10})/
 
     static func find(in text: inout AttributedString) {
         let plain = String(text.characters)

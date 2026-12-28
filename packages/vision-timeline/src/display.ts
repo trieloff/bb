@@ -254,6 +254,7 @@ export interface DisplayCall {
   removed: number;
   hasContent: boolean;
   hasLook: boolean;
+  threads: string[];
   version: string;
 }
 

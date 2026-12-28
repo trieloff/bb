@@ -19,7 +19,7 @@ function shows(row: DisplayRow | undefined, id: string): boolean {
     case "notice":
       return row.from?.threadId === id;
     case "run":
-      return row.calls.some((call) => call.title.includes(id));
+      return row.calls.some((call) => call.threads.includes(id));
     default:
       return false;
   }

@@ -9,7 +9,7 @@ import {
   workRowPresentation,
 } from "@bb/thread-view";
 import type { DisplayCall, DisplayPicture } from "./display.js";
-import { expectsLook } from "./looks/index.js";
+import { expectedLook } from "./looks/index.js";
 import { type Sign, signOfCommand, signOfTool } from "./signs.js";
 
 const CALL_KINDS = [
@@ -235,7 +235,7 @@ export function displayCall(row: CallRow): DisplayCall {
     added: isEdit ? row.change.diffStats.added : 0,
     removed: isEdit ? row.change.diffStats.removed : 0,
     hasContent: hasContent(row),
-    hasLook: expectsLook(row),
+    ...expectedLook(row),
     version: [row.status, sizeOf(row), steps].join(":"),
   };
 }

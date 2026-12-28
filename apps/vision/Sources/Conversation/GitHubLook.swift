@@ -60,7 +60,9 @@ struct GitHubLook: View {
         let known = url.flatMap { url in model.board.pullRequests.values.first { $0.url == url } }
         var title = known?.title ?? item.title
         if title == nil, let url, case .preview(let preview) = previews.answers[url] { title = preview.title }
-        return Subject(item: item, url: url, title: title, state: url.flatMap { previews.states[$0] } ?? known?.state)
+        // What the board says may be from before the call.
+        let state = look.did == .merged ? .merged : url.flatMap { previews.states[$0] } ?? known?.state
+        return Subject(item: item, url: url, title: title, state: state)
     }
 
     /// A command in the repository's folder leaves out its name.

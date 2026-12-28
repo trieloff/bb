@@ -61,12 +61,21 @@ export function lookOf(
   );
 }
 
-const expected = new WeakMap<CallRow, boolean>();
+interface Expected {
+  hasLook: boolean;
+  threads: string[];
+}
 
-export function expectsLook(row: CallRow): boolean {
+const expected = new WeakMap<CallRow, Expected>();
+
+export function expectedLook(row: CallRow): Expected {
   const known = expected.get(row);
   if (known !== undefined) return known;
-  const isExpected = lookOf(row, []) !== null;
-  expected.set(row, isExpected);
-  return isExpected;
+  const look = lookOf(row, []);
+  const found = {
+    hasLook: look !== null,
+    threads: look?.kind === "threads" ? look.threads.map(({ id }) => id) : [],
+  };
+  expected.set(row, found);
+  return found;
 }

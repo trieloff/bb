@@ -5,17 +5,17 @@ extension SmokeTests {
     private var calls: XCUIElementQuery { conversation.buttons.matching(identifier: "call") }
 
     private func call(_ title: String, _ value: String = "") -> XCUIElement {
-        conversation.buttons.matching(
-            NSPredicate(
-                format: "identifier == 'call' AND label BEGINSWITH %@ AND value CONTAINS %@", title, value)
-        ).firstMatch
+        // Nothing contains an empty text, for a predicate.
+        let format = "identifier == 'call' AND label BEGINSWITH %@" + (value.isEmpty ? "" : " AND value CONTAINS %@")
+        return conversation.buttons.matching(NSPredicate(format: format, argumentArray: [title, value])).firstMatch
     }
 
     private func value(_ element: XCUIElement) -> String { (try? element.snapshot())?.value as? String ?? "" }
 
-    /// Brings a card of a strip into view, from right to left.
-    private func bring(_ card: XCUIElement, of strip: Int = 0) {
-        let run = conversation.descendants(matching: .any).matching(identifier: "run").element(boundBy: strip)
+    /// Brings a card of the last strip into view, from right to left.
+    private func bring(_ card: XCUIElement) {
+        let runs = conversation.descendants(matching: .any).matching(identifier: "run")
+        let run = runs.element(boundBy: max(runs.count - 1, 0))
         for _ in 0..<8 where !(card.exists && card.frame.minX >= app.frame.minX - 1 && card.frame.maxX <= app.frame.maxX + 1) {
             let isAhead = card.exists && card.frame.minX < app.frame.minX
             let (from, to) = isAhead ? (0.2, 0.8) : (0.8, 0.2)
@@ -28,7 +28,7 @@ extension SmokeTests {
     }
 
     func testShowsTheThreadsOfACall() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "looks-mentions"]))
+        try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))
         let started = call("Started a thread")
         expect(started, "The thread that was started isn't there")
         XCTAssertTrue(
@@ -45,7 +45,12 @@ extension SmokeTests {
         XCTAssertEqual(Set(calls.allElementsBoundByIndex.map(\.frame.height)).count, 1, "Some are higher than others")
 
         let mention = conversation.buttons.matching(identifier: "mention")
+        reach(mention.firstMatch, in: conversation)
         XCTAssertTrue(until { mention.count == 3 }, "\(mention.count) threads are mentioned")
+        let named = conversation.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'The test is with Fix the flaky checkout test now'"))
+        XCTAssertTrue(until { named.count == 1 }, "The answer has ids for names")
+        reach(started, in: conversation, down: false)
         bring(started)
         started.tap()
         let message = "The checkout test fails about one run in five. Find out why."
@@ -74,6 +79,8 @@ extension SmokeTests {
     func testShowsWhatOtherCallsDid() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["looks-github", "news", "looks-work", "news", "looks-waiting"]))
         let snoozed = call("Snoozed", "or when demo#211 changes")
+        // Where there's little room, it opens at the first of what's new.
+        reach(snoozed, in: conversation)
         expect(snoozed, "Nothing says until when it sleeps")
         XCTAssertTrue(call("Status", "The dark theme waits").exists, "The status isn't there")
         XCTAssertTrue(call("contrast of chart labels", "A palette of twelve").exists, "What was found isn't there")

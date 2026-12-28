@@ -207,6 +207,21 @@ describe("what changed", () => {
     ).toEqual([[one, two], [two]]);
   });
 
+  it("doesn't lead to a thread the call right above started", () => {
+    const [started, named] = ["thr_aaaaaaaaaa", "thr_bbbbbbbbbb"];
+    const timeline = createTimeline();
+    timeline.receive(
+      snapshot(2, [
+        command(1, `bb thread spawn --prompt "As ${named} did"`, {
+          output: `Thread spawned: ${started}`,
+        }),
+        answer(2, `@thread:${started} goes on like @thread:${named}.`),
+      ]),
+    );
+    const { rows } = JSON.parse(timeline.render()) as DisplayUpdate;
+    expect(rows.at(-1)).toMatchObject({ threads: [named] });
+  });
+
   it("sends a row once, and again only after it changed", () => {
     const timeline = started([question(1, "Hello"), answer(2, "Hi")]);
     const first = render(timeline);
