@@ -84,8 +84,25 @@ extension SmokeTests {
         app.alerts.buttons["Mark as read"].tap()
         XCTAssertTrue(thread("Fix the login redirect").goes(), "It's still unread")
         expect(app.buttons["Undo"], "Reading all can't be taken back", within: 5)
+        let title = app.navigationBars.staticTexts["Work"].firstMatch
+        XCTAssertFalse(
+            title.exists && title.frame.intersects(app.buttons["Undo"].firstMatch.frame.insetBy(dx: -120, dy: 0)),
+            "What was done lies over the title")
         app.buttons["Undo"].firstMatch.tap()
         _ = listed("Fix the login redirect")
+    }
+
+    /// An iPad's bar leaves the system's title out above a field.
+    func testNamesTheSearch() throws {
+        #if os(iOS)
+            try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Elsewhere it's the system's own.")
+            try begin()
+            showList()
+            let title = app.staticTexts["list-title"].firstMatch
+            expect(title, "Nothing says what the list is", within: 5)
+            XCTAssertEqual(title.label, "Search")
+            XCTAssertLessThan(title.frame.maxX, app.buttons["settings"].firstMatch.frame.minX, "It's under the buttons")
+        #endif
     }
 
     private var openThisWeek: XCUIElement {
@@ -153,10 +170,10 @@ extension SmokeTests {
         XCTAssertTrue(thread("New cart page").goes(), "The coordinator's threads stay")
 
         app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("By name")
+        chooseMenuItem("Name")
         expect(thread("Alder Coordinator"), "They aren't sorted by name", within: 5)
         app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("Hardest first")
+        chooseMenuItem("Hardest")
         XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't at the end")
 
         _ = listed("Moss Coordinator")

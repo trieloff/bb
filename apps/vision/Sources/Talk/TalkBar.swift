@@ -96,7 +96,7 @@ struct TalkBar: View {
             Image(systemName: call.state == .failed ? "exclamationmark.triangle.fill" : "phone.down.fill")
                 .foregroundStyle(call.state == .failed ? Shade.asking : isInBox ? .words : Shade(.white))
                 .accessibilityHidden(true)
-            Text(call.reason ?? "The talk is over.")
+            Text(call.reason ?? "Ended")
                 .font(.subheadline.bold())
                 .minimumScaleFactor(isAboveTabs ? 0.7 : 1)
                 .fixedSize(horizontal: false, vertical: !isAboveTabs)
@@ -167,11 +167,11 @@ extension TalkCall {
     func brief(at date: Date) -> String {
         switch state {
         case .connecting: return "Connecting…"
-        case .reconnecting: return "Connecting again…"
+        case .reconnecting: return "Reconnecting…"
         default: break
         }
         if let silence = silence(at: date) { return silence }
-        if muted, state != .speaking { return "You are muted" }
+        if muted, state != .speaking { return "Muted" }
         return lines.last?.text ?? "Say something"
     }
 }

@@ -70,26 +70,24 @@ extension PullRequest {
         return isQueued && attention != "queued" ? "\(Self.queued), \(words.lowercasedFirst)" : words
     }
 
-    private static let queued = "In the merge queue"
+    private static let queued = "Queued"
 
     private var openWords: String {
         switch attention {
         case "changes_requested": "Changes requested"
-        case "conflicts": "Conflicts with its base"
+        case "conflicts": "Conflicts"
         case "blocked": checks.state == "failing" ? checksWords ?? "Blocked" : "Blocked"
-        case "review_requested": "Waits for a review"
+        case "review_requested": "Needs review"
         case "queued": Self.queued
-        default: checksWords ?? (canMerge ? "Ready to merge" : "Open")
+        default: checksWords ?? (canMerge ? "Ready" : "Open")
         }
     }
 
     private var checksWords: String? {
         switch checks.state {
-        case "failing":
-            checks.failedCount > 1 ? "\(checks.failedCount) checks fail" : "A check fails"
-        case "pending":
-            checks.pendingCount > 1 ? "\(checks.pendingCount) checks are running" : "A check is running"
-        case "passing": "Checks are green"
+        case "failing": "\(max(1, checks.failedCount)) failing"
+        case "pending": "\(max(1, checks.pendingCount)) running"
+        case "passing": "Passing"
         default: nil
         }
     }

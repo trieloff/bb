@@ -27,7 +27,8 @@ extension SmokeTests {
         app.buttons["Picture 3"].firstMatch.tap()
         let close = app.buttons["close-picture"].firstMatch
         expect(close, "It doesn't open large", within: 5)
-        XCTAssertTrue(app.navigationBars.staticTexts["3 of 6"].firstMatch.exists, "It's another one")
+        let count = app.navigationBars.staticTexts.matching(.init(format: "label BEGINSWITH '3 of '")).firstMatch
+        XCTAssertTrue(count.exists, "It's another one")
         close.tap()
         XCTAssertTrue(close.goes(), "It stays open")
         XCTAssertTrue(threadHeader.exists, "The header went as well")
@@ -39,6 +40,31 @@ extension SmokeTests {
         openHeader()
         threadHeader.swipeUp()
         XCTAssertTrue(threadHeader.goes(), "It doesn't go up")
+    }
+
+    /// The cover has six, and the thread's own come after them.
+    func testGoesOnToTheThreadsOtherPictures() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["pictures"]))
+        expect(messageBox, "The thread didn't open")
+        openHeader()
+        expect(picture, "It has no pictures", within: 5)
+        // An iPhone Duo has its buttons over the middle of it.
+        app.buttons["Picture 6"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        let close = app.buttons["close-picture"].firstMatch
+        expect(close, "It doesn't open large", within: 5)
+        let more = app.navigationBars.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH '6 of ' AND label != '6 of 6'")
+        ).firstMatch
+        XCTAssertTrue(until(within: 20) { more.exists }, "The others don't come")
+        // Those beside it are there as well, outside the window.
+        let pages = app.descendants(matching: .any).matching(identifier: "large-picture")
+        let window = app.windows.containing(.button, identifier: "close-picture").firstMatch.frame
+        let page = pages.allElementsBoundByIndex.first { window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        try XCTUnwrap(page, "None of them is in the window").swipeLeft()
+        let next = app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 of '")).firstMatch
+        XCTAssertTrue(until { next.exists }, "A swipe doesn't go on to them")
+        close.tap()
+        XCTAssertTrue(close.goes(), "It stays open")
     }
 
     /// The colour is the server's, and the person can always go back to it.

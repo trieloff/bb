@@ -41,8 +41,8 @@ struct WorkPanel: View {
 
     private var title: String {
         switch part {
-        case .todos: "To-do list"
-        case .jobs: "Background jobs"
+        case .todos: "To-do"
+        case .jobs: "Jobs"
         case .agents: "Sub-agents"
         }
     }
@@ -57,14 +57,15 @@ struct WorkPanel: View {
 
 private struct WorkItem: View {
     @Environment(Conversation.self) private var conversation
+    @Environment(AppModel.self) private var model
     let item: ActiveWork.Item
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let title = item.title {
+            if let title = item.title.map(model.board.told) {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.subheadline)
+                        Text(title).font(.subheadline).learnsNames(in: item.title)
                         HStack(spacing: 6) {
                             if let detail = item.detail { Text(detail) }
                             if let start = item.start {
@@ -88,7 +89,8 @@ private struct WorkItem: View {
                 }
             }
             ForEach(item.notes, id: \.self) { note in
-                Text(note).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                Text(model.board.told(note)).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                    .learnsNames(in: note)
             }
             ForEach(Array(item.bodies.enumerated()), id: \.offset) { _, body in
                 ActivityContent(content: body)
@@ -114,11 +116,15 @@ private struct ChildRow: View {
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
-                    Text(thread.state.label)
-                        .font(.footnote)
-                        .foregroundStyle(
-                            thread.state == .needsYou
-                                ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                        .accessibilityLabel("\(thread.title), \(thread.state.label)")
+                    if thread.state.wantsWord {
+                        Text(thread.state.label)
+                            .font(.footnote)
+                            .foregroundStyle(
+                                thread.state == .needsYou
+                                    ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                            .accessibilityHidden(true)
+                    }
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward")

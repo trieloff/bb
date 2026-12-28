@@ -6,6 +6,7 @@ import SwiftUI
 /// in the message box.
 struct RunningRow: View {
     @Environment(Conversation.self) private var conversation
+    @Environment(AppModel.self) private var model: AppModel?
     @State private var showsThoughts = false
     @State private var showsWork = false
     /// Whether a call ended only just now. The next one often follows at once.
@@ -15,7 +16,7 @@ struct RunningRow: View {
 
     var body: some View {
         let outline = conversation.work.part(.todos).first?.progress
-            .map { "To-do \($0.done) of \($0.total)" }
+            .map { (words: "To-do \($0.done)/\($0.total)", spoken: "To-do \($0.done) of \($0.total)") }
         if conversation.working != nil || outline != nil {
             let run = conversation.lastRun
             let runsCall = run?.calls.contains { $0.state == .running } == true
@@ -54,7 +55,7 @@ struct RunningRow: View {
                 Image(systemName: "brain").font(.footnote).frame(minWidth: 18)
                     .accessibilityHidden(true)
                 // The time goes along with the last word of a long line.
-                Text("\(working.words)\(time(since: working.start))")
+                Text("\(model?.board.told(working.words) ?? working.words)\(time(since: working.start))")
                     .monospacedDigit()
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
@@ -66,6 +67,7 @@ struct RunningRow: View {
         }
         .buttonStyle(.plain)
         .disabled(working.details == nil)
+        .learnsNames(in: working.words)
         .accessibilityHint(working.details == nil ? "" : "Shows what it thinks")
         .accessibilityIdentifier("working")
     }
@@ -75,10 +77,10 @@ struct RunningRow: View {
         return Text(", \(Text(start, style: .timer))")
     }
 
-    private func more(_ outline: String) -> some View {
+    private func more(_ outline: (words: String, spoken: String)) -> some View {
         Button { showsWork = true } label: {
             HStack(spacing: 5) {
-                Text(outline).multilineTextAlignment(.leading)
+                Text(outline.words).multilineTextAlignment(.leading).accessibilityLabel(outline.spoken)
                 Image(systemName: "chevron.forward").font(.caption.bold())
                     .accessibilityHidden(true)
             }

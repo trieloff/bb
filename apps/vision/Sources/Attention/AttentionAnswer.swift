@@ -111,7 +111,7 @@ extension Attention.Entry {
         case .ready:
             [
                 .init(
-                    id: "run", title: "Run it", short: "Run", symbol: "play.fill", isMain: true,
+                    id: "run", title: "Run", symbol: "play.fill", isMain: true,
                     effect: .answer(act(.run)), receipt: "\(name) starts"),
                 .init(
                     id: "handBack", title: "Dismiss", symbol: "xmark",
@@ -135,7 +135,7 @@ extension Attention.Entry {
                     effect: .answer(act(.retry)), receipt: "Tries again"),
                 .init(
                     id: "done", title: "Leave it", symbol: "checkmark",
-                    effect: .answer(act(.done)), receipt: "Left as it is"),
+                    effect: .answer(act(.done)), receipt: "Left"),
                 openThread,
             ]
         }
@@ -180,8 +180,8 @@ extension Attention.Entry {
         if let questions, questions.count > 1 {
             return [
                 .init(
-                    id: "questions", title: "Answer \(questions.count) questions", short: "Answer",
-                    symbol: "list.bullet", isMain: true, effect: .answerQuestions)
+                    id: "questions", title: "Answer", symbol: "list.bullet", isMain: true,
+                    effect: .answerQuestions)
             ]
         }
         if multiSelect {
@@ -200,7 +200,7 @@ extension Attention.Entry {
                 subtitle: option.description, symbol: "checkmark", picture: option.image,
                 swatch: option.label.colorCode, isMain: option.value == recommended,
                 effect: .answer(pick([option.value])),
-                receipt: option.label.count > 18 ? "Answer sent" : "\(option.label) sent")
+                receipt: option.label.count > 18 ? "Sent" : "\(option.label) sent")
         }
     }
 
@@ -246,7 +246,7 @@ extension Attention.Entry {
                 id: "allow", title: "Start", symbol: "play.fill", isMain: true,
                 effect: .answer(act(.allow)), receipt: "Plan started"),
             .init(
-                id: "plan", title: "Read the plan", short: "Read", symbol: "text.alignleft",
+                id: "plan", title: "Read", symbol: "text.alignleft",
                 effect: .readPlan),
         ]
             + (accepts.contains("deny")

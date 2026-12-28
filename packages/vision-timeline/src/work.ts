@@ -34,6 +34,13 @@ const NOUNS: Record<Background, string> = {
   mixed: "task",
 };
 
+const TITLES: Record<Background, string> = {
+  agent: "Agents",
+  command: "Commands",
+  script: "Scripts",
+  mixed: "Tasks",
+};
+
 function counted(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
@@ -114,9 +121,7 @@ function scriptNotes({ script }: TimelineWorkflowWorkRow): string[] {
     script.currentCall === null ? null : `Waiting for ${script.currentCall}`,
     script.lastNotice === null ? null : `Said ${script.lastNotice}`,
   ].filter((note) => note !== null);
-  return notes.length === 0 && script.outputTail === null
-    ? ["Nothing printed yet"]
-    : notes;
+  return notes;
 }
 
 function backgroundItem(row: TimelineWorkflowWorkRow): DisplayWorkItem {
@@ -140,7 +145,7 @@ function background(rows: TimelineWorkflowWorkRow[]): DisplayWork | null {
   const shared = others.length === 0 ? kind : "mixed";
   return {
     kind: shared,
-    title: `Background ${NOUNS[shared]}s`,
+    title: TITLES[shared],
     label: counted(rows.length, NOUNS[shared]),
     progress: null,
     items: rows.map(backgroundItem),

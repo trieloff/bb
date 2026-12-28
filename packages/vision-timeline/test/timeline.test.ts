@@ -340,6 +340,35 @@ describe("what the agent did between two texts", () => {
     ]);
   });
 
+  it("doesn't show again what the person sent once the agent reads it", () => {
+    const sent = {
+      ...question(1, "Look"),
+      attachments: {
+        imageUrls: [],
+        localImagePaths: ["garden-17-ab.png"],
+        localFilePaths: [],
+        localFileDetails: [],
+        webImages: 0,
+        localImages: 1,
+        localFiles: 0,
+      },
+    } as TimelineRow;
+    const timeline = started([
+      sent,
+      picture(2, "/store/files/garden-17-ab.png"),
+      answer(3, "A garden."),
+      command(4, "one"),
+      picture(5, "/store/files/garden-17-ab.png"),
+      command(6, "two"),
+      picture(7, "/store/files/shed.png"),
+    ]);
+    const { order, rows } = render(timeline);
+    expect(order).toEqual(["row-1", "row-3", "run:row-4"]);
+    const { calls, pictures } = run(rows[2]);
+    expect(calls.map(({ title }) => title)).toEqual(["one", "two"]);
+    expect(pictures.map(({ path }) => path)).toEqual(["/store/files/shed.png"]);
+  });
+
   it("is one run, with its calls in their order and its pictures", () => {
     const timeline = started([
       question(1, "Look"),
@@ -636,6 +665,87 @@ describe("messages from other threads", () => {
   });
 });
 
+describe("a lost connection to the provider", () => {
+  const lost = (seq: number): TimelineRow => ({
+    ...base(seq),
+    kind: "system",
+    systemKind: "reconnect",
+    title: "Reconnecting... 2/5",
+    detail: "The stream ended",
+    status: null,
+  });
+
+  it("is said by the running step, and leaves nothing behind", () => {
+    const running = { status: "active", displayStatus: "active" } as const;
+    const rows = [question(1, "Go"), command(2, "make lamps"), lost(3)];
+    const timeline = started(rows, running);
+    const first = render(timeline);
+    expect(first.order).toEqual(["row-1", "run:row-2"]);
+    expect(first.working).toMatchObject({
+      label: "Reconnecting…",
+      details: "Reconnecting... 2/5\n\nThe stream ended",
+    });
+    timeline.receive(snapshot(11, [...rows, command(4, "make chairs")]));
+    const next = render(timeline);
+    expect(next.working?.label).toBe("Working…");
+    expect(next.rows).toHaveLength(1);
+    expect((next.rows[0] as DisplayRun).calls).toHaveLength(2);
+  });
+
+  it("isn't said again once the agent thinks", () => {
+    const timeline = started([question(1, "Go"), lost(3)], {
+      status: "active",
+      displayStatus: "active",
+    });
+    timeline.receive(
+      snapshot(11, [question(1, "Go"), lost(3)], {
+        activeThinking: {
+          id: "thought",
+          text: "",
+          startedAt: START,
+          updatedAt: START + 9000,
+        },
+      }),
+    );
+    expect(render(timeline).working?.label).toBe("Thinking…");
+  });
+
+  it("leaves nothing in a thread that ended with it", () => {
+    const update = render(started([question(1, "Go"), lost(3)]));
+    expect(update.order).toEqual(["row-1"]);
+    expect(update.working).toBeNull();
+  });
+});
+
+describe("a terminal's title", () => {
+  const title = (text: string) => {
+    const { rows } = render(started([question(1, "Go"), command(2, text)]));
+    return rows.flatMap((row) => (row.kind === "run" ? row.calls : []))[0]
+      ?.title;
+  };
+
+  it.each([
+    ["export HOME=/tmp/a; make lamps", "make lamps"],
+    ["export A=1 B='x; y' && make lamps", "make lamps"],
+    ['S=$(mktemp -d); T="$S/a b"\nmake lamps', "make lamps"],
+    ["cd /demo && S=a; cd lamps; make", "make"],
+    ["unset A B; make lamps", "make lamps"],
+    ["S=1 make lamps; ls", "S=1 make lamps; ls"],
+    ["S=$(wc -l < $(ls)); ls", "ls"],
+    ["export HOME=/tmp/a", "export HOME=/tmp/a"],
+    ["export HOME=/tmp/a;", "export HOME=/tmp/a;"],
+    ["exports=1 make; ls", "exports=1 make; ls"],
+  ])("leaves out what only sets variables: %s", (text, shown) => {
+    expect(title(text)).toBe(shown);
+  });
+
+  it("is found at once in a long command that never ends its quotes", () => {
+    const start = performance.now();
+    title(`A=${"a".repeat(3000)} B="${"b ".repeat(20000)}`);
+    expect(performance.now() - start).toBeLessThan(500);
+  });
+});
+
 describe("messages nobody typed", () => {
   const read = (text: string) => {
     const [row] = render(started([question(1, text)])).rows;
@@ -648,6 +758,11 @@ describe("messages nobody typed", () => {
     ["Callback: #12 is green.", "Callback", "#12 is green."],
     ["Callback (one time): look again.", "Callback", "Look again."],
     ["[watch] The review has ended.", "Watch", "The review has ended."],
+    [
+      "Shop janitor: your scratch folder is 2 GB. Clean up: now.",
+      "Shop janitor",
+      "Your scratch folder is 2 GB. Clean up: now.",
+    ],
     [
       "Daily check (automated reminder from the lead, thr_lead). Look around.",
       "Daily check",
@@ -670,6 +785,10 @@ describe("messages nobody typed", () => {
       title: "#214 changed",
       text: "[fix(\\*): Add \\[dark\\] theme](https://example.com/pull/214)\n\n- checks FAILURE → SUCCESS\n- new review",
     });
+    const [row] = render(started([question(1, message("Lamps\n"))])).rows;
+    expect(row).toMatchObject({
+      beside: "- checks FAILURE → SUCCESS\n- new review",
+    });
     expect(read(message(""))).toMatchObject({
       text: expect.stringMatching(
         /^\[https:\/\/example\.com\/pull\/214\]\(https/u,
@@ -687,6 +806,9 @@ describe("messages nobody typed", () => {
   it.each([
     "Question: does it work?",
     "Callback functions are missing",
+    "Task: fix the login",
+    "Look at the watcher: it hangs",
+    "Watcher: it hangs",
     "[x] done",
     "[see here](https://example.com)",
     "[Dark theme] looks good",

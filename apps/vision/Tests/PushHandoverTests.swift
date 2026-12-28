@@ -51,8 +51,7 @@ final class PushHandoverTests {
     }
 
     @Test func writesWhatTheServerReads() throws {
-        let file = URL(filePath: #filePath).deletingLastPathComponent()
-            .appending(path: "../push/samples/registration.json")
+        let file = AppFiles.folder.appending(path: "push/samples/registration.json")
         let sample = try Data(contentsOf: file)
         let registration = try JSONDecoder().decode(PushRegistration.self, from: sample)
         #expect(registration.activity == nil && registration.widgets?.count == 64)

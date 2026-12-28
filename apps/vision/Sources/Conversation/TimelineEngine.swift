@@ -163,6 +163,12 @@ actor TimelineEngine {
         return try JSONDecoder().decode([String].self, from: Data(pictures.utf8))
     }
 
+    /// The same of a part of its timeline, however many there are.
+    func pictures(_ json: String, most: Int) throws -> [String] {
+        let pictures = try call("describePictures", json, most, on: code).toString() ?? ""
+        return try JSONDecoder().decode([String].self, from: Data(pictures.utf8))
+    }
+
     /// The messages still to be sent, from the server's list.
     func queue(_ json: String, status: String) throws -> [QueuedMessage] {
         let queue = try call("describeQueue", json, status, on: code).toString() ?? ""

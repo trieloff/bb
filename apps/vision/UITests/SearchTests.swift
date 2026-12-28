@@ -25,8 +25,11 @@ extension SmokeTests {
         try begin()
         let today = app.staticTexts["Today"].firstMatch
         expect(today, "There's no heading for the day")
-        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2[0-9]{2} threads'"))
-        expect(count.firstMatch, "It doesn't say how many threads there are")
+        // There are more than 200 in all.
+        let count = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{1,2} threads'"))
+        expect(count.firstMatch, "It doesn't say how many threads the day has")
+        let total = app.staticTexts.matching(NSPredicate(format: "label MATCHES '[0-9]{3,} threads'"))
+        XCTAssertFalse(total.firstMatch.exists, "A day has the count of all threads")
         // Settled long ago, so the first page has none of it.
         _ = listed("Sort the paint colors")
         choose(scope: "Snoozed")
@@ -82,7 +85,7 @@ extension SmokeTests {
         search(for: "coupons")
         expect(finding("Make the cart remember coupons"), "It isn't found", within: 10)
         choose(scope: "Settled")
-        expect(app.staticTexts["Nothing with “coupons”"].firstMatch, "It doesn't say so", within: 10)
+        expect(app.staticTexts["No results"].firstMatch, "It doesn't say so", within: 10)
         app.buttons["Search everywhere"].firstMatch.tap()
         expect(finding("Make the cart remember coupons"), "It isn't found again", within: 10)
         app.buttons["In storefront"].firstMatch.tap()
@@ -112,10 +115,11 @@ extension SmokeTests {
         let field = enterField()
         let topic = element("Dark theme, 7 threads, 2 projects, more than last week")
         expect(topic, "What rises isn't there", within: 10)
-        XCTAssertTrue(app.staticTexts["Rising this week"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["Rising"].firstMatch.exists)
         topic.tap()
         XCTAssertTrue(topic.goes(), "It's still offered")
-        expect(app.staticTexts["7 threads"].firstMatch, "Its threads aren't listed", within: 10)
+        let other = thread(DemoThread.checkout.title)
+        XCTAssertTrue(until(within: 10) { !other.exists }, "Another one is listed")
         // Settled so long ago that it's on the third page of all.
         _ = listed("Dark theme for mail, part 26")
         XCTAssertFalse(thread("Sort the paint colors").exists, "Another one is listed")
@@ -125,8 +129,8 @@ extension SmokeTests {
         #else
             empty(field)
         #endif
-        let all = app.staticTexts.matching(NSPredicate(format: "label MATCHES '2[0-9]{2} threads'"))
-        expect(all.firstMatch, "The others don't come back", within: 10)
+        _ = other.comes(within: 10)
+        _ = listed(DemoThread.checkout.title)
     }
 
     /// Takes the token out of it.
@@ -161,7 +165,7 @@ extension SmokeTests {
     func testDoesWithoutTopics() throws {
         try begin(having: .none)
         let field = enterField()
-        XCTAssertFalse(app.staticTexts["Rising this week"].firstMatch.comes(within: 1))
+        XCTAssertFalse(app.staticTexts["Rising"].firstMatch.comes(within: 1))
         field.typeText("dark")
         expect(finding("Dark theme for mail"), "It isn't found", within: 10)
         XCTAssertFalse(app.staticTexts["Suggestions"].firstMatch.exists)
@@ -171,15 +175,15 @@ extension SmokeTests {
         func testGoesToTheFieldWithTheKeyboard() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
-            for key in ["f", "k"] {
-                try begin(at: "Work")
-                app.typeKey(key, modifierFlags: .command)
-                let field = app.searchFields.firstMatch
-                expect(field, "⌘\(key) doesn't lead to the search", within: 5)
-                XCTAssertTrue(
-                    until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },
-                    "⌘\(key) doesn't go into the field")
-            }
+            try begin(at: "Work")
+            // The app has only just begun anew, and turned.
+            threads.firstMatch.rest()
+            app.typeKey("f", modifierFlags: .command)
+            let field = app.searchFields.firstMatch
+            expect(field, "⌘F doesn't lead to the search", within: 5)
+            XCTAssertTrue(
+                until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },
+                "⌘F doesn't go into the field")
         }
     #endif
 }

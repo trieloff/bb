@@ -155,9 +155,9 @@ final class AppPlaces {
     private var chosenInInbox: ThreadReference?
     private(set) var isInboxInThread = true
     /// Whether another thread is in place of what's chosen in the Inbox's list.
-    var isInboxAway: Bool {
-        answersInThreads && path(in: .inbox) != (chosenInInbox.map { [$0] } ?? [])
-    }
+    var isInboxAway: Bool { path(in: .inbox) != (chosenInInbox.map { [$0] } ?? []) }
+    /// The thread of the card in front in the Inbox, where it has cards.
+    var cardInInbox: ThreadReference?
     /// Who has the page. Nobody else may take it from there, and once nothing
     /// shows it, it stays until it's out of view.
     private(set) var holder: Pane?
@@ -169,6 +169,15 @@ final class AppPlaces {
         case tab(AppTab)
     }
     @ObservationIgnored var goesElsewhere: ((Visit) -> Void)?
+
+    /// The way through the window's threads.
+    private(set) var journey = Journey()
+    /// Puts what a thread waits for in front in the Inbox, and says whether it still waits.
+    @ObservationIgnored var chooseInInbox: ((ThreadReference) -> Bool)?
+    /// Whether the palette lies over the window.
+    var showsPalette = false
+    /// Has the search look for something, with nothing to narrow it down.
+    @ObservationIgnored var looksFor: ((String) -> Void)?
 
     init(tab: AppTab = .inbox, settings: UserDefaults = .standard) {
         self.tab = tab
@@ -279,7 +288,7 @@ final class AppPlaces {
     func showInbox(first thread: ThreadReference, entry: Attention.Entry.ID? = nil) {
         if let goesElsewhere { return goesElsewhere(.inbox(first: thread, entry: entry)) }
         origin = threads[tab].map { (tab, $0) }
-        if answersInThreads { returnToChosen() } else { threads[.inbox] = nil }
+        returnToChosen()
         tab = .inbox
         inboxFirst = thread
         inboxEntry = entry
@@ -292,6 +301,42 @@ final class AppPlaces {
         inboxFirst = nil
         threads[origin.tab] = origin.thread
         tab = origin.tab
+        uncoverThread()
+    }
+
+    /// Takes a step on the way, once the window shows where it leads.
+    func noteStop() {
+        let stop = stop
+        if stop != nil || !journey.isAway { journey.visit(stop) }
+    }
+
+    func note(_ threads: Set<String>) {
+        var next = journey
+        next.note(threads)
+        if next != journey { journey = next }
+    }
+
+    /// To a thread the window has shown, in the place it had there.
+    func go(to index: Int) {
+        guard journey.stops.indices.contains(index) else { return }
+        var stop = journey.stops[index]
+        // The Inbox has only what waits. What was answered since is in the lists.
+        if stop.tab == .inbox, chooseInInbox?(stop.thread) != true {
+            stop.tab = lastList ?? .work
+            stop.isCard = false
+        }
+        journey.go(to: index, as: stop)
+        page = nil
+        origin = nil
+        inboxFirst = nil
+        // Another tab takes the thread along that was beside the last one.
+        tab = stop.tab
+        if stop.isCard {
+            returnToChosen()
+        } else if threads[stop.tab]?.threadID != stop.thread.threadID || trails[stop.tab] != nil {
+            trails[stop.tab] = nil
+            threads[stop.tab] = stop.thread
+        }
         uncoverThread()
     }
 
@@ -323,6 +368,13 @@ final class AppPlaces {
         showsList = true
         tab = .search
         wantsSearchField = true
+    }
+
+    /// To one of the four, from the menu bar or the palette.
+    func visit(_ tab: AppTab) {
+        if tab == .search { return askForSearch() }
+        showsList = true
+        choose(tab)
     }
 
     func go(on visit: Visit) {
@@ -364,11 +416,13 @@ final class AppPlaces {
         let server: String
         let tab: AppTab
         let threads: [String: ThreadReference]
+        var recent: [ThreadReference]?
     }
 
     func kept(for server: String) -> String {
         let threads = Dictionary(uniqueKeysWithValues: threads.map { ($0.key.rawValue, $0.value) })
-        let data = try? JSONEncoder().encode(Kept(server: server, tab: tab, threads: threads))
+        let data = try? JSONEncoder().encode(
+            Kept(server: server, tab: tab, threads: threads, recent: journey.recent))
         return data.map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
 
@@ -380,6 +434,7 @@ final class AppPlaces {
             return
         }
         self.init(tab: kept.tab)
+        journey.recall(kept.recent ?? [])
         for (name, thread) in kept.threads { AppTab(rawValue: name).map { threads[$0] = thread } }
     }
 }

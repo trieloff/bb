@@ -97,7 +97,7 @@ struct OneCardPictureTests {
             ("ticked", face(ticked.read())),
             ("sent", face(sent.read())),
             ("trouble", .trouble(
-                .init(name: "Harbor", words: "Not sent", reason: "The server is out of reach", at: now))),
+                .init(name: "Harbor", words: "Not sent", reason: "No connection", at: now))),
             ("calm", face(Stage().read())),
             ("calm-dry", face(Stage().read(hasWork: false))),
             ("calm-one", face(Stage().read(), only: "fern")),

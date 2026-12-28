@@ -10,6 +10,7 @@ struct ComposerText: UIViewRepresentable {
     let focusRequest: Composer.FocusRequest
     let insertion: Composer.Insertion
     let placeholder: String
+    let spoken: String
     /// It scrolls beyond that, or once it has more than a few lines.
     let maximumHeight: Double
     private static let maximumLines = 6.0
@@ -27,6 +28,7 @@ struct ComposerText: UIViewRepresentable {
 
     func updateUIView(_ view: ComposerTextView, context: Context) {
         view.placeholder = placeholder
+        view.accessibilityLabel = spoken
         view.take(
             UIColor(Shade.inWords.resolve(in: context.environment)),
             caret: context.environment.accents == nil ? nil : UIColor(Shade.link.resolve(in: context.environment)),
@@ -128,6 +130,12 @@ struct ComposerText: UIViewRepresentable {
 
 final class ComposerTextView: UITextView {
     var composer: Composer?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil, composer?.isExpected == true { becomeFirstResponder() }
+    }
+
     var placeholder = "" { didSet { if placeholder != oldValue { updatePlaceholder() } } }
     private let hint = UILabel()
     /// What a mention is written in, as a link is in a message.
@@ -176,7 +184,6 @@ final class ComposerTextView: UITextView {
     func updatePlaceholder() {
         setNeedsLayout()
         hint.isHidden = textStorage.length > 0
-        accessibilityLabel = placeholder
     }
 
     // MARK: - Parts
@@ -323,6 +330,17 @@ final class ComposerTextView: UITextView {
 
     private static let editing = Set("abcefiuvxz")
 
+    /// Whether the app itself has something for it: the palette or the search, a new thread or
+    /// project, and the list. Its menus only get what nobody took on the way to them.
+    private static func isOurs(_ letter: Character, _ modifiers: UIKeyModifierFlags) -> Bool {
+        switch letter {
+        case "k", "n": true
+        case "p": modifiers.contains(.shift)
+        case "s": modifiers.contains(.control)
+        default: false
+        }
+    }
+
     /// Whether the key wasn't for writing.
     func take(
         _ code: UIKeyboardHIDUsage, modifiers: UIKeyModifierFlags, character: String
@@ -347,7 +365,8 @@ final class ComposerTextView: UITextView {
         default:
             guard modifiers.contains(.command),
                 let character = character.lowercased().first,
-                character.isLetter, !Self.editing.contains(character)
+                character.isLetter, !Self.editing.contains(character),
+                !Self.isOurs(character, modifiers)
             else { return false }
             composer.shortcut(
                 String(character),

@@ -65,9 +65,44 @@
         }
     }
 
+    /// What the main window shows, as the system writes a title and the line below it.
+    struct WindowTitle: View {
+        @Environment(AppModel.self) private var model
+        @Environment(AppPlaces.self) private var places
+        let shell: WebShell
+
+        var body: some View {
+            let thread = places.path(in: places.tab).last
+            VStack(alignment: .leading, spacing: 0) {
+                Text(thread.map { shell.title(of: $0) } ?? places.tab.title)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                if let line = thread.map(shell.subtitle), !line.isEmpty {
+                    Text(line).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .lineLimit(1)
+            // The window is moved by it.
+            .allowsHitTesting(false)
+        }
+    }
+
+    extension WebShell {
+        func title(of thread: ThreadReference) -> String {
+            model.board.title(of: thread) ?? toolbar.header?.title ?? ""
+        }
+
+        /// The thread it belongs to, or else its project.
+        func subtitle(of thread: ThreadReference) -> String {
+            origin(of: thread).map { "↩ \($0.title)" }
+                ?? model.board.thread(thread.threadID)?.projectName ?? ""
+        }
+    }
+
     /// What can be done with the thread in front, in the last button of the toolbar.
     struct ThreadMenuItem: View {
         @Environment(AppPlaces.self) private var places
+        @Environment(\.colorScheme) private var colorScheme
         let shell: WebShell
         let thread: ThreadReference
 
@@ -78,7 +113,9 @@
                 first: origin.map { [shell.way(to: $0, from: thread, in: places)] } ?? [],
                 place: { corner }
             ) {
-                Label("Thread", systemImage: "ellipsis")
+                Label { Text("Thread") } icon: {
+                    Image(uiImage: .inBar("ellipsis", isFaint: shell.phase != .ready, in: colorScheme))
+                }
             }
             .help("Thread actions")
         }

@@ -4,14 +4,17 @@ import SwiftUI
 /// can be taken back.
 struct ListBar: ViewModifier {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
     let tab: AppTab
 
     func body(content: Content) -> some View {
         let said = barsRunDownSide ? nil : Said(model.board)
+        // With a field right below an iPad's bar, the system leaves its own out.
+        let hasOwnTitle = tab == .search && places.hasFloatingSidebars
         content
-            .navigationTitle(said == nil ? tab.title : "")
+            .navigationTitle(said != nil || hasOwnTitle ? "" : makesWay ? Self.blank : tab.title)
             #if os(iOS)
                 .toolbarTitleDisplayMode(.inlineLarge)
             #endif
@@ -20,6 +23,21 @@ struct ListBar: ViewModifier {
                 if let said {
                     ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }
                 }
+                #if os(iOS)
+                    if said == nil, hasOwnTitle {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Text(tab.title)
+                                .font(.largeTitle.bold())
+                                .lineLimit(1)
+                                .fixedSize()
+                                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                                .foregroundStyle(Shade.words)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("list-title")
+                        }
+                        .sharedBackgroundVisibility(.hidden)
+                    }
+                #endif
                 #if os(visionOS)
                     // The ornament has the rest.
                     if tab == .projects {
@@ -28,6 +46,14 @@ struct ListBar: ViewModifier {
                 #endif
             }
     }
+
+    /// Whether `SaidOverlay` has the title's place.
+    private var makesWay: Bool {
+        barsRunDownSide && !places.isOnShow(in: places.tab) && Said(model.board) != nil
+    }
+
+    /// Keeps the title's room, which the list would move into.
+    private static let blank = "\u{00A0}"
 }
 
 /// What a window offers wherever one is in it: the person's own things, talking
@@ -127,16 +153,21 @@ struct NewThreadButton: View {
     let shell: WebShell
 
     var body: some View {
-        Button("New thread", systemImage: "square.and.pencil") {
-            if let project { places.begin(in: project, with: shell) } else { places.page = "/" }
-        }
-        .keyboardShortcut("n", modifiers: .command)
+        Button("New thread", systemImage: "square.and.pencil") { places.beginThread(with: shell) }
+            .keyboardShortcut("n", modifiers: .command)
     }
+}
 
+extension AppPlaces {
     /// Where a thread has the window to itself, the next one is for its project.
-    private var project: String? {
-        guard !places.isStacked, !places.showsList, let thread = places.thread else { return nil }
-        return thread.projectID ?? shell.model.board.thread(thread.threadID)?.projectID
+    func beginThread(with shell: WebShell) {
+        if !isStacked, !showsList, let thread,
+            let project = thread.projectID ?? shell.model.board.thread(thread.threadID)?.projectID
+        {
+            begin(in: project, with: shell)
+        } else {
+            page = "/"
+        }
     }
 }
 
@@ -156,7 +187,7 @@ struct SettingsMenu: View {
                     }
                     .pickerStyle(.menu)
                 }
-                Button("Manage servers…", systemImage: "slider.horizontal.3") {
+                Button("Servers…", systemImage: "slider.horizontal.3") {
                     model.isShowingServers = true
                 }
             }

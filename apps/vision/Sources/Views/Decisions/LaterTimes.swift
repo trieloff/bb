@@ -15,15 +15,15 @@ struct LaterTime: Equatable, Identifiable {
             calendar.date(bySettingHour: hour, minute: 0, second: 0, of: day)
         }
         var times = [
-            LaterTime(title: "In 1 hour", symbol: "hourglass", date: now.addingTimeInterval(3600))
+            LaterTime(title: "1 hour", symbol: "hourglass", date: now.addingTimeInterval(3600))
         ]
         // Not where it's about the same as in an hour.
         if let evening = at(evening, now), evening.timeIntervalSince(now) > 5400 {
-            times.append(.init(title: "This evening", symbol: "moon", date: evening))
+            times.append(.init(title: "Tonight", symbol: "moon", date: evening))
         }
         guard let tomorrow = calendar.date(byAdding: .day, value: 1, to: now) else { return times }
         if let date = at(morning, tomorrow) {
-            times.append(.init(title: "Tomorrow morning", symbol: "sun.max", date: date))
+            times.append(.init(title: "Tomorrow", symbol: "sun.max", date: date))
         }
         let monday = DateComponents(hour: morning, minute: 0, weekday: 2)
         if calendar.component(.weekday, from: tomorrow) != 2,
@@ -31,7 +31,7 @@ struct LaterTime: Equatable, Identifiable {
                 after: calendar.startOfDay(for: tomorrow), matching: monday,
                 matchingPolicy: .nextTime)
         {
-            times.append(.init(title: "On Monday", symbol: "calendar", date: date))
+            times.append(.init(title: "Monday", symbol: "calendar", date: date))
         }
         return times
     }

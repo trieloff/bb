@@ -66,7 +66,8 @@ struct AskCard: View {
                         .accessibilityHint("Ends the run instead of answering")
                 case .plan(let ask):
                     Button("Read", systemImage: "arrow.up.left.and.arrow.down.right") {
-                        shell.request = .text(ask.title, MessageText(ask.plan))
+                        guard let conversation = shell.conversation.current else { return }
+                        shell.request = .text(ask.title, MessageText(ask.plan), shell.model, conversation)
                     }
                 case .approval, .secrets, .page: EmptyView()
                 }
@@ -80,9 +81,9 @@ struct AskCard: View {
     private var name: String {
         switch ask {
         case .questions(let ask): ask.questions.count == 1 ? "Question" : "Questions"
-        case .approval: "Approval needed"
-        case .plan: "Plan to review"
-        case .secrets(let ask): ask.form.fields.count == 1 ? "Secret needed" : "Secrets needed"
+        case .approval: "Approval"
+        case .plan: "Plan"
+        case .secrets(let ask): ask.form.fields.count == 1 ? "Key" : "Keys"
         case .page: ""
         }
     }

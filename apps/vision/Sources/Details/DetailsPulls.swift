@@ -45,7 +45,7 @@ struct DetailsPulls: View {
             } else if entry.threadID == threadID, pull.state != .merged, pull.state != .closed,
                 pull.checks.state == "failing" || pull.attention == "conflicts"
             {
-                Button("Fix it") { onFix(entry) }
+                Button("Fix") { onFix(entry) }
                     .buttonStyle(.onDetailsRow)
                     .accessibilityLabel("Have number \(pull.number) fixed")
             }

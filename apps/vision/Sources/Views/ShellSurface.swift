@@ -69,7 +69,10 @@ struct ShellSurface: View {
                 .opacity(showsPage ? 1 : 0)
                 .accessibilityHidden(!showsPage)
                 .zIndex(shell.beginsThread && showsPage ? 2 : 0)
-            if begins { NewThreadScreen(shell: shell).zIndex(1) }
+            if begins {
+                NewThreadScreen(shell: shell).zIndex(1)
+                ShotPlace(shell: shell, place: .newThread).zIndex(2.5)
+            }
             if shell.phase == .ready {
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)
@@ -166,12 +169,12 @@ struct ShellStatus: View {
         case .ready:
             EmptyView()
         case .connecting:
-            ProgressView("Connecting to \(shell.profile.label)…")
+            ProgressView("Connecting…").accessibilityLabel("Connecting to \(shell.profile.label)…")
         case .loading:
-            ProgressView("Opening bb…")
+            ProgressView().accessibilityLabel("Opening bb…")
         case .needsPairing:
             ContentUnavailableView {
-                Label("Pair this device again", systemImage: "link.badge.plus")
+                Label("No longer paired", systemImage: "link.badge.plus")
             } description: {
                 Text(shell.profile.label)
             } actions: {
@@ -210,6 +213,8 @@ private struct AskPresenter: ViewModifier {
 enum Preference {
     static let glass = "glassBackground"
     static let liveActivity = "liveActivity"
+    /// Whether the plus button shows the latest screenshots.
+    static let screenshots = "recentScreenshots"
 }
 
 #if os(visionOS)
@@ -218,7 +223,7 @@ enum Preference {
         @AppStorage(Preference.glass) private var usesGlass = true
 
         var body: some View {
-            Toggle("Glass background", systemImage: "square.on.square.dashed", isOn: $usesGlass)
+            Toggle("Glass", systemImage: "square.on.square.dashed", isOn: $usesGlass)
         }
     }
 #endif

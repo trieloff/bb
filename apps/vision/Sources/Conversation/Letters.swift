@@ -35,6 +35,7 @@ struct Stationery: ViewModifier {
 
 /// What another thread, an automation or a pull request wrote into this one.
 struct LetterRow: View {
+    @Environment(Conversation.self) private var conversation
     @Environment(\.threadColumn) private var column
     let letter: Notice
 
@@ -44,7 +45,8 @@ struct LetterRow: View {
                 LetterHead(letter: letter, leads: true)
                 VStack(alignment: .leading, spacing: 8) {
                     if !letter.text.source.isEmpty {
-                        Folded(most: 170) { MessageTextView(text: letter.text, isSmall: true) }
+                        Folded(most: 170) { MessageTextView(text: letter.words(in: conversation), isSmall: true) }
+                            .environment(\.messageMenu, .letter(letter))
                     }
                     AttachmentsView(attachments: letter.attachments)
                 }
@@ -137,6 +139,15 @@ extension Notice {
         return automationId.flatMap { board.news.automations[$0] } ?? title.plain
     }
 
+    /// Without what the card of its page says.
+    @MainActor
+    func words(in conversation: Conversation) -> MessageText {
+        guard let beside else { return text }
+        let links = conversation.session.links
+        let hasCard = links.cards(for: text, on: conversation.session.profile.serverURL).contains(where: links.tellsTitle)
+        return hasCard ? beside : text
+    }
+
     /// Those of the thread that sent it.
     @MainActor
     func colours(on board: ThreadBoard) -> SkyColours? { from.flatMap { board.colours(of: $0.threadId) } }
@@ -144,6 +155,7 @@ extension Notice {
 
 /// The beginning of one among several, always of the same size.
 struct LetterCard: View {
+    @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
     @Environment(\.threadColumn) private var column
     @Environment(\.sky) private var around
@@ -157,7 +169,7 @@ struct LetterCard: View {
             VStack(alignment: .leading, spacing: 0) {
                 LetterHead(letter: letter)
                 Color.clear.overlay(alignment: .topLeading) {
-                    MessageTextView(text: letter.text, isSmall: true)
+                    MessageTextView(text: letter.words(in: conversation), isSmall: true)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .clipped()
@@ -184,6 +196,7 @@ struct LetterCard: View {
 
 /// All of one, with the pages it leads to.
 struct LetterSheet: View {
+    @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -198,7 +211,7 @@ struct LetterSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    MessageTextView(text: letter.text, isReport: true)
+                    MessageTextView(text: letter.words(in: conversation), isReport: true)
                     AttachmentsView(attachments: letter.attachments)
                     LinkStrip(text: letter.text)
                 }

@@ -11,7 +11,6 @@ struct AllThreadsList: View {
 
     var body: some View {
         let days = days
-        let counted = count(of: days)
         let rowPlaces = rowPlaces
         ThreadList(tab: .search, families: days.families, onRefresh: restart, onLeave: forget) {
             top
@@ -19,7 +18,9 @@ struct AllThreadsList: View {
                 Section {
                     ThreadRows(families: day.families, places: rowPlaces, haveDiscs: true)
                 } header: {
-                    SearchHeading(title: day.title, count: day.id == days.days.first?.id ? counted : nil)
+                    let count = days.count(of: day, isGrowing: hasArchive && hasMore)
+                    SearchHeading(
+                        title: day.title, count: count?.formatted(), spoken: count.map(words(for:)))
                 }
             }
             if hasArchive, hasMore || archive.failure != nil { rest }
@@ -80,25 +81,10 @@ struct AllThreadsList: View {
         if isReady { await model.board.refresh() }
     }
 
-    /// All there are, as the server counts them, or as many as are listed.
-    private func count(of days: ThreadDays) -> String? {
-        func threads(_ families: [ThreadFamily]) -> Int {
-            families.reduce(0) { $0 + 1 + threads($1.members) }
-        }
-        let count: Int? =
-            if places.scope == .all, tokens.isEmpty {
-                archive.total
-            } else if hasArchive, hasMore {
-                nil
-            } else {
-                threads(days.families)
-            }
-        return count.map {
-            switch places.scope {
-            case .snoozed: "\($0.formatted()) snoozed"
-            default: "\($0.formatted()) thread\($0 == 1 ? "" : "s")"
-            }
-        }
+    /// What the number is of, for VoiceOver.
+    private func words(for count: Int) -> String {
+        places.scope == .snoozed
+            ? "\(count.formatted()) snoozed" : "\(count.formatted()) thread\(count == 1 ? "" : "s")"
     }
 
     /// Reads on once it comes into view.
@@ -171,6 +157,8 @@ struct ListRemark: ViewModifier {
 struct SearchHeading<Extra: View>: View {
     let title: String
     let count: String?
+    /// The count for VoiceOver, where that says more.
+    var spoken: String?
     @ViewBuilder let extra: Extra
 
     var body: some View {
@@ -182,6 +170,7 @@ struct SearchHeading<Extra: View>: View {
                     .foregroundStyle(Color.primary)
                 if let count {
                     Text(count).font(.subheadline).monospacedDigit().foregroundStyle(Color.secondary)
+                        .accessibilityLabel(spoken ?? count)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -194,7 +183,7 @@ struct SearchHeading<Extra: View>: View {
 }
 
 extension SearchHeading where Extra == EmptyView {
-    init(title: String, count: String?) {
-        self.init(title: title, count: count) { EmptyView() }
+    init(title: String, count: String?, spoken: String? = nil) {
+        self.init(title: title, count: count, spoken: spoken) { EmptyView() }
     }
 }

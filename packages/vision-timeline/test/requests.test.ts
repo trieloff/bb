@@ -88,7 +88,7 @@ describe("requests", () => {
     );
     expect(ask).toMatchObject({
       kind: "approval",
-      title: "Do you want to run this command?",
+      title: "Run this command?",
       command: "pnpm test",
     });
     if (ask?.kind !== "approval") throw new Error("not an approval");
@@ -199,11 +199,11 @@ describe("the queue", () => {
       queued("last"),
     );
     expect(messages.map(({ reason, wait }) => [reason, wait])).toEqual([
-      ["busy", "Next, after this answer"],
-      ["busy", "Together with the one above"],
+      ["busy", "Next"],
+      ["busy", "With the one above"],
       ["busy", "After the one above"],
-      ["time", "Scheduled for {time}"],
-      ["busy", "Next, after this answer"],
+      ["time", "{time}"],
+      ["busy", "Next"],
     ]);
     expect(messages[0]?.isWithNext).toBe(true);
   });
@@ -223,10 +223,10 @@ describe("the queue", () => {
       queued("broken", { failureReason: "Host is gone" }),
     );
     expect(messages.map(({ wait, canSend }) => [wait, canSend])).toEqual([
-      ["Next, after this answer", true],
-      ["Scheduled for {time}", true],
+      ["Next", true],
+      ["{time}", true],
       ["Held by Thread limit · 3 of 3 running", true],
-      ["Waiting for your reply", false],
+      ["After your answer", false],
       ["Host is gone", true],
     ]);
     expect(messages.at(-1)?.isBad).toBe(true);
@@ -382,5 +382,41 @@ describe("the queue", () => {
       ],
     });
     expect(editQueued(JSON.stringify([message]), "gone", "x")).toBeNull();
+  });
+
+  it.each([
+    ["[bb automation due:auto_1]\n\n", {}],
+    [
+      "[bb message from thread:thr_other]\n\n",
+      { initiator: "agent", senderThreadId: "thr_other" },
+    ],
+  ] as const)("keeps %j out of sight while one edits", (lead, from) => {
+    const resource = {
+      kind: "project" as const,
+      projectId: "proj_demo",
+      label: "demo",
+    };
+    const start = lead.length + 5;
+    const message = queued("m", {
+      ...from,
+      content: [
+        {
+          type: "text",
+          text: `${lead}Tidy @demo`,
+          mentions: [{ start, end: start + 5, resource }],
+        },
+      ],
+    });
+    expect(queue(message)[0]?.text).toBe("Tidy @demo");
+    const edit = (text: string) =>
+      JSON.parse(editQueued(JSON.stringify([message]), "m", text) ?? "null");
+    expect(edit("Please tidy @demo").input).toEqual([
+      {
+        type: "text",
+        text: `${lead}Please tidy @demo`,
+        mentions: [{ start: start + 7, end: start + 12, resource }],
+      },
+    ]);
+    expect(edit(" ").input).toEqual([]);
   });
 });

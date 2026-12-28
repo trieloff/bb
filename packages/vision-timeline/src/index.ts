@@ -24,6 +24,7 @@ import {
   type ThreadTimelineReadResponse,
   type ThreadTimelineResponse,
   type ThreadTimelineSignal,
+  type TimelineNonOperationSystemRow,
   type TimelineRow,
   type TimelineTurnSummaryDetailsResponse,
 } from "@bb/server-contract";
@@ -74,6 +75,7 @@ import {
   type ThoughtRow,
   thoughtLabel,
 } from "./runs.js";
+import { isSentPicture, sentPictures } from "./sent.js";
 import { lookOf } from "./looks/index.js";
 import { describeWork } from "./work.js";
 
@@ -135,6 +137,7 @@ class Timeline {
   #cutoff: { attentionAt: number; at: number | null } | null = null;
   #chosen = new Map<string, boolean>();
   #autoOpen = new Set<string>();
+  #sentPictures: readonly string[] = [];
   #keptOpen = new Set<string>();
   #details = new Map<string, Detail>();
   #requests = new Map<string, DisplayRequest>();
@@ -295,7 +298,9 @@ class Timeline {
     if (last !== undefined && last.kind !== "conversation") {
       this.#chosen.set(last.id, true);
     }
-    const rows = this.#rows(this.#rawRows(), { isActive: false, source: null });
+    const rawRows = this.#rawRows();
+    this.#sentPictures = sentPictures(rawRows);
+    const rows = this.#rows(rawRows, { isActive: false, source: null });
     const mail = gatherMail(rows, this.#cutoff?.at ?? null).find(
       (row) => row.kind === "mail" && row.messages.some(({ id }) => id === top),
     );
@@ -317,6 +322,7 @@ class Timeline {
       thread !== null &&
       isRunningThreadRuntimeDisplayStatus(thread.displayStatus);
     const rows = this.#rawRows();
+    this.#sentPictures = sentPictures(rows);
     const working =
       latest !== null &&
       isRunning &&
@@ -472,6 +478,14 @@ class Timeline {
     latest: ThreadTimelineResponse,
     rows: readonly TimelineRow[],
   ): Pick<DisplayWorking, "details" | "label"> {
+    const lost = latestReconnect(rows);
+    if (
+      lost !== null &&
+      (latest.activeThinking?.updatedAt ?? 0) <= lost.startedAt
+    ) {
+      const details = [lost.title, lost.detail].filter(Boolean).join("\n\n");
+      return { label: "Reconnecting…", details };
+    }
     const thought = latest.activeThinking ?? latestThought(rows);
     if (thought === null) return { label: "Working…", details: null };
     const isActive = "text" in thought;
@@ -522,6 +536,7 @@ class Timeline {
       step = [];
     };
     for (const row of rows) {
+      if (isSentPicture(row, this.#sentPictures) || isReconnect(row)) continue;
       if (isCall(row) || isThought(row)) {
         step.push(row);
         continue;
@@ -843,6 +858,20 @@ function pathTo(rows: readonly TimelineRow[], seq: number): TimelineRow[] {
   return folded === undefined ? [] : [folded];
 }
 
+function isReconnect(row: TimelineRow): row is TimelineNonOperationSystemRow {
+  return row.kind === "system" && row.systemKind === "reconnect";
+}
+
+function latestReconnect(
+  rows: readonly TimelineRow[],
+): TimelineNonOperationSystemRow | null {
+  const last = rows.filter((row) => !isPendingMessage(row)).at(-1);
+  if (last?.kind === "turn" && last.status === "pending") {
+    return latestReconnect(last.children ?? []);
+  }
+  return last !== undefined && isReconnect(last) ? last : null;
+}
+
 function streamingMessageId(rows: readonly TimelineRow[]): string | null {
   let candidates = rows;
   for (;;) {
@@ -869,6 +898,7 @@ function streamingMessageId(rows: readonly TimelineRow[]): string | null {
 export function createTimeline(): Timeline {
   return new Timeline();
 }
+export { learnPlaces, searchPalette } from "./palette.js";
 export { pageDocument, pageTheme, pageTokens } from "./pages.js";
 export { describePlaces } from "./places.js";
 export {
@@ -883,6 +913,8 @@ export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
 export { describeStep } from "./step.js";
 export {
+  askLooser,
+  learnArchived,
   learnThreads,
   suggestCommands,
   suggestMentions,

@@ -195,7 +195,8 @@ struct WaterTests {
 
     /// Each step is darker than the one before, and on black even the darkest can be seen.
     @Test func getsDarkerWithTime() {
-        for tint in [WaterTint.light, .dark, .bright] {
+        let own = [WaterTint.Ground.light, .dark, .card, .darkCard].map { WaterTint.own(hue: 26, on: $0) }
+        for tint in [WaterTint.light, .dark, .bright] + own {
             let shades = (0...20).map { tint.color(at: Double($0) / 20) }.map(luminance)
             #expect(zip(shades, shades.dropFirst()).allSatisfy { $0 > $1 })
         }

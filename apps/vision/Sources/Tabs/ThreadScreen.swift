@@ -24,6 +24,10 @@ struct ThreadScreen: View {
         ZStack {
             if isOnShow { page(isAlone: conversation == nil).zIndex(needsPage ? 1 : -1) }
             front(conversation).accessibilityHidden(look.isOpen)
+            ShotPlace(shell: shell, place: .thread(thread))
+                .ignoresSafeArea(.container, edges: floatingRoom == nil ? [] : .horizontal)
+                .accessibilityHidden(look.isOpen)
+                .zIndex(1.2)
             if let cover {
                 // A dialog of the page's lies over this as well.
                 ThreadSky(shell: shell, thread: thread, cover: cover, look: look)
@@ -31,7 +35,7 @@ struct ThreadScreen: View {
             }
             if isOnShow { ToastLayer(notices: shell.notices).zIndex(2) }
         }
-        .background { ThreadGround() }
+        .background { ThreadGround(threadID: cover?.threadId) }
         .task(id: shell.coversBar) {
             if shell.coversBar { try? await Task.sleep(for: .seconds(0.6)) }
             if !Task.isCancelled { isBelowPage = shell.coversBar }
@@ -94,6 +98,7 @@ struct ThreadScreen: View {
                     .fadesWhatIsBehind()
             }
             .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
+            .modifier(ClosesShots(shell: shell, place: .thread(thread)))
             .environment(\.threadColumn, column)
             .overlay { if isOnShow { status(conversation) } }
             .onChange(of: proxy.size.height, initial: true) { _, height in

@@ -59,7 +59,7 @@ extension SmokeTests {
     func testAnswersCardAfterCard() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails, 4 workers have stopped", "What stands still isn't first")
-        if !hasPanel { XCTAssertTrue(card.label.contains("1 of 9"), card.label) }
+        if !hasPanel { XCTAssertTrue(card.value as? String == "1 of 9", "\(card.value ?? "")") }
 
         press(answer("ask"), "There's no way to ask")
         expectCard("Which teal", "It doesn't go on to the next one")
@@ -72,7 +72,7 @@ extension SmokeTests {
         undo.rest()
         undo.tap()
         expect(any("pile-Orchard"), "It doesn't come back", within: 5)
-        if !hasPanel { XCTAssertTrue(until { card.label.contains("2 of 9") }, card.label) }
+        if !hasPanel { XCTAssertTrue(until { card.value as? String == "2 of 9" }, "\(card.value ?? "")") }
 
         press(answer("Teal #14B8A6"), "There's no Teal")
         expectCard("When does release 3.2 go out?", "It doesn't go on to the questions")
@@ -113,6 +113,8 @@ extension SmokeTests {
         let field = any("reply")
         press(field, "There's nowhere to write")
         field.typeText("Everyone")
+        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        app.buttons["send-reply"].firstMatch.rest()
         press(app.buttons["send-reply"].firstMatch, "It doesn't take words")
         let send = app.buttons["send-answers"].firstMatch
         expect(send, "They can't be sent", within: 5)
@@ -230,7 +232,7 @@ extension SmokeTests {
         expectCard("Publish the new guide", "It isn't in front")
         XCTAssertFalse(answer("run").exists, "It starts at a tap")
         press(any("actions"), "There's nothing to do about it")
-        expect(app.buttons["Run it"].firstMatch, "It can't be started", within: 5)
+        expect(app.buttons["Run"].firstMatch, "It can't be started", within: 5)
         let way = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Dismiss'")).firstMatch
         way.rest()
         way.tap()
@@ -247,7 +249,7 @@ extension SmokeTests {
         press(any("actions"), "There's nothing to do about it")
         press(app.buttons["Later"].firstMatch, "It can't wait")
         press(
-            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow morning'")).firstMatch,
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Tomorrow'")).firstMatch,
             "There are no times")
         XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
         XCTAssertTrue(try heard().contains(#""action":"later""#), (try? heard()) ?? "")
@@ -266,7 +268,7 @@ extension SmokeTests {
             any("pile").swipeUp()
         #endif
         XCTAssertTrue(
-            until(within: 20) { line.exists && line.label.contains("2 for later") },
+            until(within: 20) { line.exists && line.label.contains("2 later") },
             "It doesn't say what's for later")
         press(line, "It's out of reach")
         let back = app.buttons.matching(NSPredicate(format: "label == 'Bring back now'"))
@@ -331,12 +333,45 @@ extension SmokeTests {
         try begin(at: "Inbox", having: .calm)
         let calm = any("nothing-waits")
         expect(calm, "It doesn't say that nothing waits")
-        XCTAssertTrue(calm.label.contains("3 just merged"), calm.label)
+        let next = { self.app.buttons.matching(identifier: $0) }
+        let autos = app.descendants(matching: .any).matching(identifier: "up-next-automation")
+        XCTAssertTrue(until { next("up-next-run").count > 2 }, "It doesn't say who's at work")
+        XCTAssertTrue(
+            until(within: 10) { autos.count == 2 },
+            "There are \(autos.count) automations")
+        let waking = app.buttons["up-next-waking"].firstMatch
+        XCTAssertTrue(waking.label.contains("wakes by"), waking.label)
+        try keepPicture("up-next")
         let snoozed = app.buttons["snoozed"].firstMatch
         expect(snoozed, "It doesn't say what's snoozed", within: 10)
         snoozed.tap()
         XCTAssertTrue(
             until { app.buttons["Snoozed"].firstMatch.isSelected }, "It doesn't lead to what's snoozed")
+    }
+
+    /// For someone to look at, if TEST_RUNNER_BB_PICTURES names a folder.
+    private func keepPicture(_ name: String) throws {
+        guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else { return }
+        #if os(visionOS)
+            // XCTest takes no pictures there. This is the time for `simctl io screenshot`.
+            if !folder.isEmpty { RunLoop.current.run(until: .now + 4) }
+        #else
+            let device = UIDevice.current.userInterfaceIdiom == .pad ? "pad" : "phone"
+            try app.screenshot().pngRepresentation.write(
+                to: URL(filePath: folder).appending(path: "\(device)-\(name).png"))
+        #endif
+    }
+
+    func testSaysWhatComesBelowAFewSmallThings() throws {
+        try begin(at: "Inbox", having: .things)
+        let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
+        XCTAssertTrue(until(within: 10) { ends.count > 0 }, "The small things aren't there")
+        let run = app.buttons["up-next-run"].firstMatch
+        expect(run, "It doesn't say who's at work", within: 10)
+        XCTAssertFalse(any("card").exists, "The card takes the room")
+        try keepPicture("up-next-things")
+        run.tap()
+        XCTAssertTrue(run.goes(), "It doesn't lead to the thread")
     }
 
     /// A server whose plugin has no queue yet, and one without the plugin.

@@ -30,18 +30,30 @@ struct SuggestionMatchTests {
         #expect(SuggestionMatch.find(in: parts, at: 1) == nil)
     }
 
-    @Test(arguments: [
-        ("dar", "Add a dark mode toggle", ["dar"]), ("DAR", "darkroom", ["dar"]),
-        ("so", "A person's song", ["so"]), ("dmt", "Dark mode toggle", ["D", "m", "t"]),
-        ("xyz", "Dark mode", []), ("", "Dark mode", []),
-    ])
-    func marksWhatWasFound(query: String, title: String, letters: [String]) {
-        #expect(SuggestionMatch.ranges(of: query, in: title).map { String(title[$0]) } == letters)
-    }
-
-    @Test func prefersTheStartOfAWord() throws {
-        let title = "A person's song"
-        let range = try #require(SuggestionMatch.ranges(of: "so", in: title).first)
-        #expect(title[range.lowerBound...] == "song")
+    /// The engine counts letters the way a title here does.
+    @Test func marksWhatWasFoundInWhateverWay() async throws {
+        let engine = try TimelineEngine()
+        try await engine.learnThreads(
+            of: "p",
+            #"""
+            {"sections":[],"projects":[],"personalProject":{"id":"proj_personal",
+            "name":"No project","threads":[{"id":"t1","title":"🥐 Crème brûlée tables",
+            "projectId":"proj_personal","parentThreadId":null,"environmentId":null,
+            "visibility":"visible","archivedAt":null,"updatedAt":1}]}}
+            """#)
+        try await engine.learnArchived(of: "p", "[]")
+        for (query, letters) in [
+            ("brulee", ["brûlée"]), ("talbes", ["tables"]), ("tab crem", ["Crèm", "tab"]),
+        ] {
+            let answer = try await engine.mentions(
+                .init([
+                    "server": .of("p"), "trigger": .of("@"), "query": .of(query),
+                    "threadId": .raw(nil), "projectId": .raw(nil), "environmentId": .raw(nil),
+                    "attachments": .raw("[]"), "finds": .raw("[]"), "shown": .raw("[]"),
+                    "isAll": .of(true),
+                ]))
+            let item = try #require(answer.groups.first?.items.first)
+            #expect(item.marked.map { String(item.title[$0]) } == letters)
+        }
     }
 }

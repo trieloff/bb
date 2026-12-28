@@ -249,7 +249,7 @@ extension OneCardMemory.Given {
         self.init(
             answerID: held.id, entryID: held.entryID, threadID: held.threadID,
             name: coordinators.first { $0.id == held.threadID }?.title?.withoutCoordinator ?? "",
-            words: held.label.count > 18 ? "Answer sent" : held.label.withoutColorCode,
+            words: held.label.count > 18 ? "Sent" : held.label.withoutColorCode,
             sendsAt: held.sendsAt, at: held.sendsAt - AttentionAnswer.holdTime)
     }
 }

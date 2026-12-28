@@ -52,7 +52,7 @@ struct LongCode: View {
             .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             if lines.count > Self.few {
                 Divider()
-                Button(isWhole ? "Show less" : "Show all \(lines.count) lines") {
+                Button(isWhole ? "Less" : "All \(lines.count) lines") {
                     conversation.willUnfold()
                     isWhole.toggle()
                 }

@@ -22,15 +22,15 @@ struct SendTimesTests {
         let thursday = SendTime.all(from: try date(5, 14, 32), in: calendar)
         #expect(
             thursday.map(\.title) == [
-                "In 5 minutes", "In 30 minutes", "In 1 hour", "In 2 hours", "This evening",
-                "Tomorrow morning", "On Monday",
+                "5 minutes", "30 minutes", "1 hour", "2 hours", "Tonight",
+                "Tomorrow", "Monday",
             ])
         #expect(
             try thursday.suffix(3).map(\.date) == [date(5, 18), date(6, 9), date(9, 9)])
 
         // The evening has begun, and on a Sunday Monday is tomorrow.
         let sunday = SendTime.all(from: try date(8, 19), in: calendar).map(\.title)
-        #expect(sunday.suffix(2) == ["In 2 hours", "Tomorrow morning"])
+        #expect(sunday.suffix(2) == ["2 hours", "Tomorrow"])
         // On a Monday it's the next one.
         #expect(try SendTime.all(from: date(9, 7), in: calendar).last?.date == date(16, 9))
     }

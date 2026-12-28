@@ -85,10 +85,10 @@ export function systemTitle(
       case "child-failed":
         return thread("failed");
       case "child-interrupted":
-        return thread("was interrupted");
+        return thread("interrupted");
       case "ownership-batch":
         return subject?.kind === "thread-batch"
-          ? titleOf(segment(`Ownership changed for ${subject.count} threads`))
+          ? titleOf(segment(`${subject.count} threads reassigned`))
           : null;
       case "child-outcome-batch":
         return subject?.kind === "thread-batch"
@@ -152,11 +152,20 @@ type Message = Pick<
 
 type Reading = Pick<
   DisplayNotice,
-  "automationId" | "from" | "sort" | "text" | "title"
+  "automationId" | "beside" | "from" | "sort" | "text" | "title"
 >;
+
+export function leadOf(row: Pick<Message, "initiator" | "text">): string {
+  const length =
+    row.initiator === "user"
+      ? (parseAutomationDueMessage(row.text)?.bodyOffset ?? 0)
+      : computeMutedPrefixLength(row.initiator, row.text);
+  return row.text.slice(0, length);
+}
 
 export function readNotice(row: Message): Reading | null {
   const automationId = null;
+  const beside = null;
   if (row.initiator === "user") {
     const due = parseAutomationDueMessage(row.text);
     if (due !== null) {
@@ -166,28 +175,28 @@ export function readNotice(row: Message): Reading | null {
         automationId: due.automationId,
         title: titleOf(segment("Automation")),
         text: row.text.slice(due.bodyOffset),
+        beside,
       };
     }
     const automated = readAutomated(row.text);
     if (automated === null) return null;
-    const { sort, name, text } = automated;
+    const { name, ...rest } = automated;
     const title = titleOf(segment(name));
-    return { sort, from: null, automationId, title, text };
+    return { ...rest, from: null, automationId, title };
   }
-  const text = row.text
-    .slice(computeMutedPrefixLength(row.initiator, row.text))
-    .trimStart();
+  const text = row.text.slice(leadOf(row).length).trimStart();
   if (row.initiator === "system") {
     const title = systemTitle(row.systemMessageKind, row.systemMessageSubject);
     const from = reporterOf(row, title);
     return from === null
-      ? { sort: "system", from, automationId, title, text }
+      ? { sort: "system", from, automationId, title, text, beside }
       : {
           sort: "letter",
           from,
           automationId,
           title,
           text: text.replace(REPORTED, "").replace(ADVICE, ""),
+          beside,
         };
   }
   if (row.senderThreadId === null) return null;
@@ -200,6 +209,7 @@ export function readNotice(row: Message): Reading | null {
       segment("Agent", { isStrong: true, threadId: row.senderThreadId }),
     ),
     text,
+    beside,
   };
 }
 
@@ -282,6 +292,7 @@ export function sentMessage(
       segment("Agent", { isStrong: true, threadId: sent.threadId }),
     ),
     text: sent.message,
+    beside: null,
     attachments: { images: [], files: [] },
     isOpen,
   };

@@ -34,7 +34,9 @@ extension SmokeTests {
         child.tap()
         expect(app.navigationBars["Speed up the search index"].firstMatch, "It didn't open")
         XCTAssertEqual(details.exists, hasColumn, "Only a column stays")
-        app.navigationBars["Speed up the search index"].buttons.firstMatch.tap()
+        // An iPad has the list's button before the one to go back.
+        let back = app.buttons["go-back"].firstMatch
+        (back.exists ? back : app.navigationBars["Speed up the search index"].buttons.firstMatch).tap()
         expect(
             app.navigationBars["Fix the flaky checkout test"].firstMatch,
             "Back doesn't lead to the thread before", within: 5)

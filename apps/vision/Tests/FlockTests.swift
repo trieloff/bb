@@ -21,8 +21,7 @@ private struct Samples: Decodable {
     var time: Date { Date(timeIntervalSince1970: now / 1000) }
 
     static let all: Samples = {
-        let file = URL(filePath: #filePath).deletingLastPathComponent()
-            .appending(path: "../push/samples/states.json")
+        let file = AppFiles.folder.appending(path: "push/samples/states.json")
         return try! JSONDecoder().decode(Samples.self, from: Data(contentsOf: file))
     }()
 
@@ -300,7 +299,7 @@ struct FlockStateTests {
             // If the app is gone by then, iOS shows the next card all the same.
             #expect(abs(held.staleDate.timeIntervalSinceNow - 5) < 1.5)
             #expect(FlockNews(held, isStale: false).headline == "Teal sent")
-            #expect(FlockNews(held, isStale: true).headline == "Lantern can start this")
+            #expect(FlockNews(held, isStale: true).headline == "Lantern can start")
             #expect(!FlockNews(held, isStale: true).isOld)
             await desk.letsGo?.value
             let next = try #require(stage.current?.state)

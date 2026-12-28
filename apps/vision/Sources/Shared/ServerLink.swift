@@ -11,7 +11,7 @@ actor ServerLink {
         var errorDescription: String? {
             switch self {
             case .needsApp: "Open bb first."
-            case .status(let status): "The server answered HTTP \(status)."
+            case .status(let status): "Server error \(status)."
             }
         }
     }

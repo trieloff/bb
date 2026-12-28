@@ -1,0 +1,95 @@
+const ENDS =
+  /Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed|skipped) \(([\d.]+)/u;
+const TROUBLE = /error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$/u;
+const NO_START =
+  /does not have a process ID|Failed to get background assertion for target app/u;
+const RESULTS = { passed: "Passed", failed: "Failed", skipped: "Skipped" };
+const ENOUGH = 2;
+
+const idOf = ({ bundle, nodeIdentifier, name }) =>
+  `${bundle}/${nodeIdentifier ?? name}`;
+
+export function followTests() {
+  const ended = new Map();
+  const troubles = new Map();
+  const blind = new Set();
+  let inARow = 0;
+  let open = "";
+  function readLine(line) {
+    const trouble = TROUBLE.exec(line);
+    if (trouble) {
+      const [, bundle, suite, test, words] = trouble;
+      const id = `${bundle}/${suite}/${test}()`;
+      troubles.set(id, [...(troubles.get(id) ?? []), words]);
+    }
+    const end = ENDS.exec(line);
+    if (!end) return;
+    const [, bundle, suite, test, result, seconds] = end;
+    const id = `${bundle}/${suite}/${test}()`;
+    const said = troubles.get(id) ?? [];
+    ended.set(id, {
+      name: `${test}()`,
+      nodeIdentifier: `${suite}/${test}()`,
+      bundle,
+      result: RESULTS[result],
+      durationInSeconds: Number(seconds),
+      children: said.map((name) => ({ nodeType: "Failure Message", name })),
+    });
+    const isBlind =
+      result === "failed" && said.some((words) => NO_START.test(words));
+    if (isBlind) blind.add(id);
+    inARow = isBlind ? inARow + 1 : 0;
+    if (inARow >= ENOUGH) tests.startsNoApp = true;
+  }
+  const tests = {
+    ended,
+    blind,
+    startsNoApp: false,
+    read(chunk) {
+      const lines = `${open}${chunk}`.split("\n");
+      open = lines.pop();
+      lines.forEach(readLine);
+    },
+  };
+  return tests;
+}
+
+export function withLogged(cases, { ended }) {
+  const known = new Set(cases.map(idOf));
+  const others = [...ended].filter(([id]) => !known.has(id));
+  return [...cases, ...others.map(([, test]) => test)];
+}
+
+export function restOf(only, { cases, tests, unit }, { unitTests }) {
+  const hasUnits = unit > 0 && cases.some(({ bundle }) => bundle === unitTests);
+  const done = [
+    ...(hasUnits ? [unitTests] : []),
+    ...[...tests.ended.keys()]
+      .filter((id) => !tests.blind.has(id))
+      .map((id) => id.replace(/\(\)$/u, "")),
+  ];
+  const isWithin = (one, other) => one === other || one.startsWith(`${other}/`);
+  const left = only.filter((test) => !done.some((end) => isWithin(test, end)));
+  if (only.length > 0 && left.length === 0) return null;
+  const skip =
+    only.length === 0
+      ? done
+      : done.filter((end) => left.some((test) => isWithin(end, test)));
+  return { only: left, skip };
+}
+
+export function joined(first, second, { screenTests }) {
+  const isLater = new Set(second.cases.map(idOf));
+  const kept = first.cases.filter(
+    (test) =>
+      !isLater.has(idOf(test)) &&
+      (test.bundle !== screenTests || first.tests.ended.has(idOf(test))),
+  );
+  return {
+    ...second,
+    cases: [...kept, ...second.cases],
+    boot: first.boot + second.boot,
+    unit: first.unit + second.unit,
+    again: first.tests.blind.size,
+  };
+}

@@ -32,7 +32,7 @@ struct ActivityRow: View {
     private var inside: some View {
         VStack(alignment: .leading, spacing: 8) {
             if activity.load == .more || activity.load == .loadingMore {
-                Button("Show earlier steps") { conversation.loadDetail(activity.id) }
+                Button("Earlier steps") { conversation.loadDetail(activity.id) }
                     .font(.footnote)
                     .disabled(activity.load == .loadingMore)
             }
@@ -49,7 +49,7 @@ struct ActivityRow: View {
             case .loading:
                 ProgressView().controlSize(.small)
             case .failed:
-                Button("Couldn't load this. Try again", systemImage: "arrow.clockwise") {
+                Button("Couldn't load. Try again", systemImage: "arrow.clockwise") {
                     conversation.loadDetail(activity.id)
                 }
                 .font(.footnote)
@@ -68,6 +68,7 @@ struct ActivityRow: View {
 
 /// The line that says what was done, and how it went.
 struct TitleLine: View {
+    @Environment(AppModel.self) private var model: AppModel?
     let title: TimelineTitle
     var symbol: String?
     var tint: Color?
@@ -95,6 +96,7 @@ struct TitleLine: View {
             }
             words
                 .modifier(Pulsing(isOn: title.segments.contains(where: \.isLive)))
+                .learnsNames(in: title.plain)
             ForEach(Array(title.notes.enumerated()), id: \.offset) { _, note in
                 NoteText(note: note)
             }
@@ -116,7 +118,8 @@ struct TitleLine: View {
     private var words: Text {
         let text = title.segments.enumerated().reduce(into: AttributedString()) { text, part in
             if part.offset > 0 { text += AttributedString(" ") }
-            var segment = AttributedString(part.element.text)
+            let said = part.element.text
+            var segment = AttributedString(model?.board.told(said) ?? said)
             segment.foregroundColor = colour(of: part.element)
             if part.element.isStrong { segment.inlinePresentationIntent = .stronglyEmphasized }
             text += segment

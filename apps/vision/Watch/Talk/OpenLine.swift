@@ -271,7 +271,7 @@ final class OpenLine {
         if hasConnected { state = .broken }
         (voice, level) = (.nobody, 0)
         guard tries < Self.mostTries else {
-            return finish("it didn’t come back", saying: "The connection to bb was lost.")
+            return finish("it didn’t come back", saying: "Connection lost.")
         }
         let wait = Duration.milliseconds(500 * (1 << min(tries, 5)))
         tries += 1
@@ -424,7 +424,7 @@ final class OpenLine {
         let words: String? =
             switch message.reason {
             case "user": nil
-            case "idle": "Hung up after a while of silence."
+            case "idle": "Hung up after silence."
             case "replaced": "The talk moved to another device."
             default: message.message ?? "The voice service failed."
             }

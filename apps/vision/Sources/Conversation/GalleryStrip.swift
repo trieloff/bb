@@ -52,15 +52,26 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
         (staysAtEnd ? items.suffix(4) : items.prefix(4)).contains { $0.id == item.id }
     }
 
-    /// Those in view and a strip's width beside it. The strip looks for all of them, as every
-    /// card would do that anew with each step of the messages' scroll.
+    /// How far beside what's in view cards are made. A strip in a Mac's window is wide, and
+    /// each card takes a part of a frame.
+    private static var beside: Double {
+        #if targetEnvironment(macCatalyst)
+            350
+        #else
+            .infinity
+        #endif
+    }
+
+    /// Those in view and up to a strip's width beside it. The strip looks for all of them, as
+    /// every card would do that anew with each step of the messages' scroll.
     private func near(_ seen: CGRect) -> [Item.ID] {
+        let beside = min(seen.width, Self.beside)
         var start = 0.0
         return items.compactMap { item in
             let left = start
             let right = left + width(item)
             start = right + GalleryCard.gap
-            return right > seen.minX - seen.width && left < seen.maxX + seen.width ? item.id : nil
+            return right > seen.minX - beside && left < seen.maxX + beside ? item.id : nil
         }
     }
 
@@ -164,8 +175,10 @@ enum Nearness {
 }
 
 /// Leaves the room for something high, and only makes it once the person comes near.
-/// A long thread has a lot of strips, and most are never looked at.
+/// A long thread has a lot of strips, and most are never looked at. An entry that stands apart
+/// has it made ahead with all the rest.
 struct NearGate<Content: View>: View {
+    @Environment(\.isApart) private var isApart
     let height: Double
     @Binding var place: Nearness
     @ViewBuilder let content: Content
@@ -173,10 +186,10 @@ struct NearGate<Content: View>: View {
 
     var body: some View {
         ZStack {
-            if isMade { content } else { Color.clear }
+            if isMade || isApart { content } else { Color.clear }
         }
         .frame(height: height)
-        .onGeometryChange(for: Nearness.self, of: Nearness.init) { place in
+        .tellsNearness { place in
             self.place = place
             if place != .far { isMade = true }
         }

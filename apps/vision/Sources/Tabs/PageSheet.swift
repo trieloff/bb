@@ -3,6 +3,7 @@ import SwiftUI
 /// bb's pages that are no threads, over the tabs: the one for a new thread, its
 /// settings and those of plugins. Whoever closes it is where they were.
 struct PageSheet: ViewModifier {
+    @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
 
@@ -20,8 +21,12 @@ struct PageSheet: ViewModifier {
                     PageControls(shell: shell)
                 }
             }
+            #if os(iOS)
+                .modifier(PalettePlace(shell: shell, isInSheet: true))
+            #endif
             .modifier(TalkStage(shell: shell, isInSheet: true))
             // On the Mac a sheet doesn't get what a window gives the views in it.
+            .environment(model)
             .environment(places)
             .onAppear { places.sheetDidOpen() }
             .presentationSizing(.page)

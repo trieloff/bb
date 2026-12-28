@@ -87,7 +87,7 @@ struct ReplyRow: View {
         guard let answer = words.flatMap(entry.reply) ?? (hasDrawn ? entry.act(.answer) : nil) else { return }
         isWriting = false
         focus.give(
-            answer, to: entry, saying: answer.action == .ask ? "Sent to \(entry.name)" : "Answer sent",
+            answer, to: entry, saying: answer.action == .ask ? "Sent to \(entry.name)" : "Sent",
             on: model.board)
     }
 }

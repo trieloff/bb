@@ -25,10 +25,9 @@ struct SnoozeLook: View {
                 Rectangle().fill(Self.night.opacity(0.13))
                     .overlay { Dial(start: start, end: end, shade: Self.night).padding(16) }
             } words: {
-                Text("Until").font(.footnote).foregroundStyle(.secondary)
                 Text(time).font(.title2.bold()).monospacedDigit().lineLimit(2).minimumScaleFactor(0.7)
                 if let pull {
-                    Text("or when \(pull.name) changes").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text("or \(pull.name) changes").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
         }
@@ -152,7 +151,8 @@ struct CommitLook: View {
 
     var body: some View {
         LookFrame(
-            call: call, symbol: "arrow.trianglehead.branch", title: look.branch == nil ? "Committed" : "Committed and pushed",
+            call: call, symbol: "arrow.trianglehead.branch", title: look.branch == nil ? "Committed" : "Pushed",
+            called: look.branch == nil ? nil : "Committed and pushed",
             spoken: [look.subject, size.isEmpty ? nil : size, look.branch.map { "to \($0)" }].compactMap(\.self).joined(separator: ", "),
             open: open
         ) {
@@ -241,13 +241,15 @@ struct AutomationLook: View {
 
 /// What a coordinator tells the person of its work.
 struct StatusLook: View {
+    @Environment(AppModel.self) private var model
     let call: AgentCall
     let headline: String
     let open: () -> Void
 
     var body: some View {
-        LookFrame(call: call, symbol: Coordinator.symbol, title: "Status", spoken: headline, open: open) {
-            Text(headline)
+        let words = model.board.told(headline)
+        LookFrame(call: call, symbol: Coordinator.symbol, title: "Status", spoken: words, open: open) {
+            Text(words)
                 .font(.headline)
                 .multilineTextAlignment(.leading)
                 .minimumScaleFactor(0.8)
@@ -255,6 +257,7 @@ struct StatusLook: View {
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .learnsNames(in: headline)
     }
 }
 

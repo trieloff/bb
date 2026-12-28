@@ -27,9 +27,11 @@ struct ConversationViewTests {
         window.isHidden = false
     }
 
-    private func lay(footer: Double) {
+    /// On the Mac each entry has a view to itself, which works here as well.
+    private func lay(footer: Double, apart: Bool = false) {
         host.rootView = AnyView(
             ConversationView(conversation: conversation)
+                .environment(\.entriesStandApart, apart)
                 .safeAreaBar(edge: .bottom, spacing: 0) { Color.clear.frame(height: footer) }
                 .environment(conversation).environment(model))
     }
@@ -55,7 +57,18 @@ struct ConversationViewTests {
         try await settle()
     }
 
-    private func settle() async throws { try await Task.sleep(for: .milliseconds(400)) }
+    /// Until nothing has moved for a while, as many tests begin at once and the first ones
+    /// are slow.
+    private func settle() async throws {
+        var last: [CGFloat] = []
+        var still = 0
+        for _ in 0..<50 where still < 4 {
+            try await Task.sleep(for: .milliseconds(100))
+            let now = found.map { [$0.contentSize.height, $0.contentOffset.y] } ?? []
+            still = now == last ? still + 1 : 0
+            last = now
+        }
+    }
 
     private func showFour() async throws {
         try await show(["a", "b", "c", "d"], ["a", "b", "c", "d"].map { Self.answer($0) })
@@ -64,6 +77,7 @@ struct ConversationViewTests {
             if found != nil, try abs(below) < 2 { break }
             try await Task.sleep(for: .milliseconds(100))
         }
+        try await settle()
     }
 
     private var found: UIScrollView? {
@@ -101,7 +115,8 @@ struct ConversationViewTests {
         #expect(EndButton.lift(from: 500, off: line) == lift)
     }
 
-    @Test func staysAtTheEndWhileItGrows() async throws {
+    @Test(arguments: [false, true]) func staysAtTheEndWhileItGrows(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
         try await showFour()
         #expect(try abs(below) < 2)
         try await show(["a", "b", "c", "d", "e"], [Self.answer("e")])
@@ -138,7 +153,8 @@ struct ConversationViewTests {
         }
     }
 
-    @Test func leavesThePersonWhereTheyRead() async throws {
+    @Test(arguments: [false, true]) func leavesThePersonWhereTheyRead(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
         try await showFour()
         try await scrollUp(by: 300)
         let offset = try scroll.contentOffset.y
@@ -153,7 +169,8 @@ struct ConversationViewTests {
     }
 
     /// Of a long thread only what's near is made, and the rest has the room it needs.
-    @Test func letsGoOfWhatIsFar() async throws {
+    @Test(arguments: [false, true]) func letsGoOfWhatIsFar(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
         try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
@@ -173,8 +190,24 @@ struct ConversationViewTests {
         }
     }
 
+    /// What the person wrote into an entry keeps it, and those before it as well.
+    @Test func knowsWhatWasWritten() async throws {
+        try await showFour()
+        let sight = RowSight()
+        let place = sight.place(of: conversation.entries[0])
+        let (page, sheet) = (UUID(), UUID())
+        place.hold(sheet, true)
+        #expect(!sight.hasWriting)
+        place.hold(page, true, hasWriting: true)
+        place.hold(sheet, false)
+        #expect(sight.hasWriting)
+        place.hold(page, false)
+        #expect(!sight.hasWriting)
+    }
+
     /// In another width everything has another height, also what's only room by now.
-    @Test func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows() async throws {
+    @Test(arguments: [false, true]) func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0, lines: 3, words: 40) })
         try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
@@ -186,6 +219,78 @@ struct ConversationViewTests {
             try await scrollUp(by: 500)
         }
         #expect(try abs(below - rest - 3000) < 2)
+    }
+
+    /// With every step SwiftUI goes through all that's in the window, so of the entries that
+    /// are made only those near what shows may be there.
+    @Test func hasOnlyWhatIsNearInTheWindow() async throws {
+        lay(footer: 80, apart: true)
+        let order = (0..<40).map { "row-\($0)" }
+        try await show(order, order.map { Self.answer($0) })
+        try await comes { try stands.count > 12 && abs(below) < 2 }
+        // They stay for a moment after they were made.
+        try await Task.sleep(for: .seconds(1.6))
+        try await scrollUp(by: 10)
+        let screen = try scroll.bounds.height
+        let near = try scroll.bounds.insetBy(dx: 0, dy: -1.5 * screen - 1)
+        try await comes { try stands.filter(\.isShown).allSatisfy { try frame(of: $0).intersects(near) } }
+        #expect(stands.count > 12)
+        #expect(stands.contains { !$0.isShown })
+
+        // They are back before one sees them.
+        for _ in 0..<12 {
+            let scroll = try scroll
+            scroll.contentOffset.y -= screen / 2
+            let seen = scroll.bounds
+            #expect(try stands.filter { try frame(of: $0).intersects(seen) }.allSatisfy(\.isShown))
+            try await Task.sleep(for: .milliseconds(30))
+        }
+    }
+
+    /// Long enough to be folded, which it only is once it was laid out.
+    private static func letter(_ id: String) -> String {
+        let text = Array(repeating: "A line of \(id).", count: 30).joined(separator: "\\n\\n")
+        return """
+            {"kind":"notice","id":"\(id)","sort":"letter","startedAt":1,"messageSeq":2,
+             "from":{"threadId":"thr_b","name":"B","did":null},"automationId":null,
+             "title":{"segments":[],"notes":[],"tone":"default","path":null,"plain":"B"},"text":"\(text)",
+             "attachments":{"images":[],"files":[]},"isOpen":true}
+            """
+    }
+
+    /// Of all the kinds of text there are, and with a letter that takes another height itself.
+    @Test func isAsHighWhenApart() async throws {
+        let text = """
+            # A heading\\n\\nSome words, and more of them, up to where a new line begins.\\n\\n\
+            - one\\n- two\\n    1. three\\n\\n> A quote\\n\\n```swift\\nlet a = 1\\nlet b = 2\\n```\\n\\n\
+            | A | B |\\n| - | - |\\n| 1 | 2 |
+            """
+        let row = Self.answer("a", lines: 1).replacing("A line of a.", with: text)
+        try await show(["a", "l", "b"], [row, Self.letter("l"), Self.answer("b", lines: 20)])
+        try await comes { try abs(below) < 2 }
+        try await settle()
+        let height = try scroll.contentSize.height
+        lay(footer: 80, apart: true)
+        try await comes { !stands.isEmpty }
+        try await settle()
+        let apart = try scroll.contentSize.height
+        #expect(abs(apart - height) < 1)
+    }
+
+    private typealias Stand = UIViewController & RowStand
+
+    private var stands: [any Stand] {
+        var views: [UIView] = [window]
+        var stands: [any Stand] = []
+        while let view = views.popLast() {
+            if let stand = view.next as? any Stand { stands.append(stand) }
+            views += view.subviews
+        }
+        return stands
+    }
+
+    private func frame(of stand: any Stand) throws -> CGRect {
+        try #require(stand.view).convert(stand.view.bounds, to: try scroll)
     }
 
     /// More than eight screens above what shows.
@@ -211,11 +316,13 @@ struct ConversationViewTests {
         #expect(try isSo())
     }
 
-    @Test func opensWhereItIs() async throws {
+    @Test(arguments: [false, true]) func opensWhereItIs(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
         try await showFour()
         let offset = try scroll.contentOffset.y
         try await show(nil, [Self.answer("d", lines: 20)], isOpening: true)
-        #expect(try abs(scroll.contentOffset.y - offset) < 2)
+        let opened = try scroll.contentOffset.y
+        #expect(abs(opened - offset) < 2)
         // Closed again, nothing empty is left below.
         try await show(nil, [Self.answer("d", lines: 2)], isOpening: true)
         #expect(try abs(below) < 2)

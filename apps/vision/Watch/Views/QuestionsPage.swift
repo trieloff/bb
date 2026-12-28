@@ -18,7 +18,7 @@ struct QuestionsPage: View {
                 }
                 Button {
                     let answer = entry.answer(replies.filter { !$0.value.isEmpty })
-                    Task { await desk.give(answer, to: entry, saying: "Answer sent") }
+                    Task { await desk.give(answer, to: entry, saying: "Sent") }
                     dismiss()
                 } label: {
                     WristLabel(title: "Send", symbol: "paperplane.fill")

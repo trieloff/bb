@@ -47,13 +47,20 @@ function installAgentpage() {
     );
   });
 
+  var size = function (page, scale) {
+    page.style.width = page.style.height = 100 / scale + "%";
+    page.style.transformOrigin = "0 0";
+    page.style.transform = scale === 1 ? "" : "scale(" + scale + ")";
+  };
+
   window.__bbVisionAgentPage = {
-    show: function (html, look) {
+    show: function (html, look, scale) {
       theme = look;
       var page = document.createElement("iframe");
       page.setAttribute("sandbox", "allow-scripts allow-forms");
       page.addEventListener("load", dress);
       if (!look) page.style.background = "white";
+      size(page, scale);
       page.srcdoc = html;
       document.body.replaceChildren(page);
     },
@@ -61,5 +68,21 @@ function installAgentpage() {
       theme = look;
       dress();
     },
+    resize: function (scale) {
+      var page = frame();
+      if (page) size(page, scale);
+    },
   };
+}
+
+function installAgentpageInside() {
+  if (window.top === window) return;
+  var tell = function (event) {
+    if (!event.isTrusted) return;
+    document.removeEventListener("input", tell, true);
+    window.webkit.messageHandlers.bbAgentPage.postMessage(
+      JSON.stringify({ type: "touched" }),
+    );
+  };
+  document.addEventListener("input", tell, true);
 }

@@ -413,6 +413,7 @@ struct BoxHead: View {
                 } else {
                     TimelineView(.everyMinute) { time in
                         Text(count > 1 ? "\(count) open" : entry.standing(at: time.date))
+                            .accessibilityLabel(count > 1 ? "\(count) open" : entry.spokenStanding(at: time.date))
                     }
                 }
                 Image(systemName: shell.inbox.unfolds ? "chevron.up" : "chevron.forward")
@@ -484,13 +485,8 @@ struct BoxHead: View {
     // MARK: - What stands in the way
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
-        StripLine(symbol: "moon.zzz.fill", spoken: "") {
-            // The time is what one wants to know.
-            ViewThatFits(in: .horizontal) {
-                Text("Snoozed until \(until.wakeTime(from: .now))")
-                Text("Until \(until.wakeTime(from: .now))")
-            }
-            .bold()
+        StripLine(symbol: "moon.zzz.fill", spoken: "Snoozed") {
+            Text("Until \(until.wakeTime(from: .now))").bold()
         } button: {
             Button("Wake") { news.wake(thread) }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))

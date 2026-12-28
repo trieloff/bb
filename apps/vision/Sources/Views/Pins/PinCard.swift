@@ -67,6 +67,7 @@ struct PinCard: View {
 
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var reducesTransparency
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let isPlain = contrast == .increased
@@ -81,7 +82,7 @@ struct PinCard: View {
                         colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.2, y: 0.1),
                         startRadius: 0, endRadius: max(size.width, size.height)))
                 if let water = face.water {
-                    WaterPiece(part: water, tint: .bright, tail: WorkDot.margin)
+                    WaterPiece(part: water, tint: ground.water(in: scheme), tail: WorkDot.margin)
                         .frame(height: RidingName.most(size.height))
                         .scaleEffect(y: name.lowered, anchor: .bottom)
                 }

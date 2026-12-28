@@ -72,6 +72,58 @@ struct MessageTextTests {
         #expect(table.rows.map { $0.map { String($0.characters) } } == [["Name", "Size"], ["a", "1"], ["b", ""]])
     }
 
+    private func tables(_ blocks: [MessageText.Block]) -> [MessageText.Table] {
+        blocks.compactMap { if case .table(let table) = $0 { table } else { nil } }
+    }
+
+    /// Foundation has one on the left and one of which nothing is said as the same.
+    @Test func knowsWhatIsSaidOfTheColumns() throws {
+        let text = MessageText(
+            """
+            | A | B | C |
+            | --- | --- | --- |
+            | 1 | 2 | 3 |
+
+            ```
+            |:--|:--|:--|
+            ```
+
+            > | A | B | C |
+            > |:--|:-:|---|
+            > | 1 | 2 | 3 |
+            """)
+        #expect(tables(text.blocks).map(\.alignments) == [[nil, nil, nil]])
+        guard case .quote(let blocks) = try #require(text.blocks.last) else { return }
+        let table = try #require(tables(blocks).first)
+        #expect(table.alignments == [.leading, .center, nil])
+        #expect((0..<3).map(table.side) == [.leading, .center, .trailing])
+    }
+
+    @Test func leavesOutNamesThatAreEmpty() throws {
+        let table = try #require(tables(MessageText("| | |\n|---|---|\n| a | 1 |").blocks).first)
+        #expect(!table.hasHeader)
+        #expect(table.rows.count == 1)
+    }
+
+    /// As an agent writes, letter by letter: rows are only added, and none is there in part.
+    @Test func addsTheRowsOfATableOneByOne() {
+        let whole = "So:\n\n| Name | Size |\n| --- | ---: |\n| a **b** | 1 |\n| [c](https://example.com) | 2 |\n"
+        var counts: [Int] = []
+        for end in whole.indices.dropFirst(6) {
+            let text = MessageText(String(whole[..<end]))
+            let written = text.written
+            let table = tables(written).first
+            // The names never show as a line of text.
+            if table == nil { #expect(written.count == 1, "\(text.source)") }
+            if let rows = table?.rows.count, rows != counts.last { counts.append(rows) }
+            for row in table?.body ?? [] { #expect(["a b", "c"].contains(String(row[0].characters))) }
+        }
+        #expect(counts == [1, 2])
+        #expect(tables(MessageText(whole).written).first?.rows.count == 3)
+        // What only begins like one is shown once it's clear that it's none.
+        #expect(MessageText("| a\nb").written.count == 1)
+    }
+
     @Test func keepsTheLinesAPersonWrote() {
         #expect(MessageText("One\ntwo", keepsBreaks: true).blocks.map(plain) == ["One\ntwo"])
     }

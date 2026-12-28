@@ -118,7 +118,7 @@ extension SmokeTests {
         expect(snoozed, "Nothing says until when it sleeps")
         XCTAssertTrue(call("Status", "The dark theme waits").exists, "The status isn't there")
         XCTAssertTrue(call("contrast of chart labels", "A palette of twelve").exists, "What was found isn't there")
-        XCTAssertTrue(call("New automation", "Weekdays at 8:30").exists, "The automation isn't there")
+        XCTAssertTrue(call("New automation", "Weekdays, 8:30").exists, "The automation isn't there")
         // Each of these ends with one of them, so that's where its strip begins.
         reach(call("Committed and pushed"), in: conversation, down: false)
         let tests = call("Tests", "2 failed, 71 passed, 3 skipped")

@@ -17,7 +17,7 @@ import type {
   DisplayReason,
 } from "./display.js";
 import { keptMentions } from "./edits.js";
-import { readNotice, systemTitle } from "./messages.js";
+import { leadOf, readNotice, systemTitle } from "./messages.js";
 
 const TIME = "{time}";
 type TextInput = Extract<PromptInput, { type: "text" }>;
@@ -33,7 +33,7 @@ function waitOf(
   const { failureReason, payload, sendAt, waitingOn } = message;
   if (failureReason !== null) return failureReason;
   if (waitingOn?.kind === "superseded") {
-    return "Not sent · a newer message was sent after it";
+    return "Not sent · a newer one went first";
   }
   const held =
     waitingOn?.kind === "plugin"
@@ -59,19 +59,19 @@ function waitOf(
     case "turn-starting":
       return status === "error"
         ? "Turn didn't start · sends on the next turn"
-        : "Waiting for turn to start";
+        : "Starting";
     case "stopping":
-      return "Sending when the thread stops";
+      return "When it stops";
     case "time":
-      return sendAt === null ? "Scheduled" : `Scheduled for ${TIME}`;
+      return sendAt === null ? "Scheduled" : TIME;
     case "provisioning":
-      return "Waiting for environment";
+      return "Setting up";
     case "host-offline":
-      return `Waiting for ${waitingOn.hostName} to be ready`;
+      return `Waits for ${waitingOn.hostName}`;
     case "interaction":
-      return "Waiting for your reply";
+      return "After your answer";
     case "app-update":
-      return "Sending after bb restarts to update";
+      return "After bb's update";
     case "plugin":
       return held === null ? null : capitalized(held);
   }
@@ -113,12 +113,12 @@ function causeOf(
 function turnOf(
   message: ThreadQueuedMessage,
   previous: ThreadQueuedMessage | undefined,
-): string {
-  if (previous?.groupWithNext === true) return "Together with the one above";
-  if (message.waitingOn === null) return "Queued";
+): string | null {
+  if (previous?.groupWithNext === true) return "With the one above";
+  if (message.waitingOn === null) return null;
   return previous !== undefined && reasonOf(previous) === "busy"
     ? "After the one above"
-    : "Next, after this answer";
+    : "Next";
 }
 
 function canSend({ failureReason, waitingOn }: ThreadQueuedMessage): boolean {
@@ -137,6 +137,10 @@ function textOf(content: readonly PromptInput[]): string {
     .filter(isVisibleText)
     .map(({ text }) => text)
     .join("\n\n");
+}
+
+function unseenLead({ content, initiator }: ThreadQueuedMessage): string {
+  return leadOf({ initiator, text: textOf(content) });
 }
 
 function attachmentsOf(content: readonly PromptInput[]): DisplayAttachments {
@@ -203,7 +207,9 @@ export function describeQueue(json: string, status: ThreadStatus): string {
       isWithNext: message.groupWithNext,
       updatedAt: message.updatedAt,
       title: titleOf(message),
-      text: message.editable ? textOf(message.content) : null,
+      text: message.editable
+        ? textOf(message.content).slice(unseenLead(message).length)
+        : null,
       wait: waitOf(message, status) ?? turnOf(message, messages[index - 1]),
       cause: causeOf(message, status),
       sendAt: message.sendAt,
@@ -229,17 +235,22 @@ export function editQueued(
     (candidate) => candidate.id === id,
   );
   if (message === undefined) return null;
+  const written = text.trim() === "" ? "" : unseenLead(message) + text;
   const parts = message.content.filter(isVisibleText);
   const mentions: PromptTextMention[] = [];
   for (const part of parts) {
-    mentions.push(...keptMentions(part, mentions.at(-1)?.end ?? 0, text));
+    mentions.push(...keptMentions(part, mentions.at(-1)?.end ?? 0, written));
   }
   const place = message.content.findIndex(isVisibleText);
   const rest: PromptInput[] = message.content.filter(
     (part) => !isVisibleText(part),
   );
-  if (text.trim() !== "") {
-    rest.splice(Math.max(place, 0), 0, { type: "text", text, mentions });
+  if (written !== "") {
+    rest.splice(Math.max(place, 0), 0, {
+      type: "text",
+      text: written,
+      mentions,
+    });
   }
   return JSON.stringify({
     expectedUpdatedAt: message.updatedAt,

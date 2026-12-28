@@ -124,7 +124,7 @@ struct OpenLineTests {
     }
 
     @Test(arguments: [
-        ("user", nil), ("idle", "Hung up after a while of silence."),
+        ("user", nil), ("idle", "Hung up after silence."),
         ("replaced", "The talk moved to another device."), ("error", "The key isn’t valid."),
     ] as [(String, String?)])
     func saysWhyItsOver(_ reason: String, _ words: String?) async {

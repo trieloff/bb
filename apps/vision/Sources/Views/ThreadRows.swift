@@ -141,7 +141,7 @@ struct ThreadRow: View {
     private var name: Text {
         // The sign before its project says that it's a coordinator.
         let ownName = isCoordinator ? thread.title.withoutCoordinator : thread.title
-        let words = Text(title ?? AttributedString(ownName))
+        let words = Text(title ?? AttributedString(ownName)).foregroundStyle(Shade.words.inRow)
         // The sign stays with the last word.
         return sign.map { Text("\(words)\u{00A0}\(text(of: $0))") } ?? words
     }
@@ -184,13 +184,14 @@ struct ThreadRow: View {
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .lineLimit(1)
+            .learnsNames(in: model.board.news.steps[subject.id])
         }
     }
 
     /// Of a family, which of its threads works.
     private var step: String? {
         if subject.id != thread.id { return subject.title }
-        return model.board.news.steps[subject.id]
+        return model.board.news.steps[subject.id].map(model.board.told)
     }
 
     /// Large words need a line each.
@@ -247,7 +248,7 @@ struct ThreadRow: View {
         guard row.family.shelf == .snoozed,
             let until = model.board.decisions?.snoozes[thread.id]?.until
         else { return nil }
-        return "until \(until.wakeTime(from: model.board.time))"
+        return until.wakeTime(from: model.board.time)
     }
 
     private var placeSymbol: String? {
@@ -281,7 +282,7 @@ struct ThreadRow: View {
     private var spoken: String {
         [
             sign?.spoken, row.isUnread ? "Unread" : nil, isWorking ? "Working" : nil,
-            isWorking ? step?.nonEmpty : nil, placeText, timeText,
+            isWorking ? step?.nonEmpty : nil, state, place, wakes.map { "until \($0)" }, timeText,
         ].compactMap(\.self).joined(separator: ", ")
             + pulls.map { ", \($0.spoken)" }.joined()
     }

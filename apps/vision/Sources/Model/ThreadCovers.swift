@@ -14,6 +14,7 @@ final class ThreadCovers {
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var nextRead = ContinuousClock.now
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
+    @ObservationIgnored private let textures = NSCache<NSString, UIImage>()
     /// One of a kind at a time, whoever asks.
     @ObservationIgnored private var reading: [String: Task<UIImage?, Never>] = [:]
 
@@ -26,7 +27,11 @@ final class ThreadCovers {
     nonisolated private static let most = 400
     nonisolated private static let list = "covers.json"
 
-    init() { images.countLimit = 40 }
+    init() {
+        images.countLimit = 40
+        // What a few threads on a large screen need.
+        textures.totalCostLimit = 48_000_000
+    }
 
     func attach(_ session: ServerSession?) {
         self.session = session
@@ -34,6 +39,7 @@ final class ThreadCovers {
         canChoose = false
         nextRead = .now
         images.removeAllObjects()
+        textures.removeAllObjects()
         reading.values.forEach { $0.cancel() }
         reading = [:]
         folder = (session?.profile.id).map(Self.folder)
@@ -130,7 +136,7 @@ final class ThreadCovers {
             let reason: String?
             let cover: Cover?
         }
-        guard let session else { return "bb can't be reached right now." }
+        guard let session else { return "Can't reach bb." }
         do {
             let data = try await ThreadBoard.send(
                 ThreadBoard.rpc("setCover", Choice(threadId: threadID, picture: picture, hue: hue)),
@@ -148,10 +154,9 @@ final class ThreadCovers {
 
     /// A picture no larger than `side`, in pixels.
     func image(_ hash: String, fitting side: Double) async -> UIImage? {
-        await made("\(hash) \(Int(side))") { data in
-            await PictureReader.image(in: data, fitting: side)?.preparedForDisplay()
-        } from: {
-            hash
+        await made("\(hash) \(Int(side))", in: images, of: [hash]) { files in
+            guard let data = files.first else { return nil }
+            return await PictureReader.image(in: data, fitting: side)?.preparedForDisplay()
         }
     }
 
@@ -167,42 +172,47 @@ final class ThreadCovers {
         folder.appending(path: "\(hash).jpg")
     }
 
-    /// The part of a picture a band shows, with all that lies over it.
-    /// - Parameter isBare: whether nothing lies over it.
-    func band(_ hash: String, size: CGSize, scale: Double, isBare: Bool = false) async -> UIImage? {
-        await made(Self.bandName(hash, size)) { data in
-            await SkyArt.band(data, size: size, scale: scale, isBare: isBare)
-        } from: {
-            hash
+    /// A thread's texture, with those of its pictures that are in it.
+    func drawn(_ art: TextureArt, _ tiles: [SkyArt.Tile]) async -> UIImage? {
+        await made(Self.name(art, tiles), in: textures, of: tiles.map(\.hash)) { files in
+            await SkyArt.image(art, of: Array(zip(tiles, files)))
         }
     }
 
-    /// The band if it's there already, to draw it at once.
-    func knownBand(_ hash: String, size: CGSize) -> UIImage? {
-        images.object(forKey: Self.bandName(hash, size) as NSString)
+    /// The same if it's there already, to show it at once.
+    func known(_ art: TextureArt, _ tiles: [SkyArt.Tile]) -> UIImage? {
+        textures.object(forKey: Self.name(art, tiles) as NSString)
     }
 
-    private static func bandName(_ hash: String, _ size: CGSize) -> String {
-        "\(hash) \(Int(size.width))x\(Int(size.height))"
+    private static func name(_ art: TextureArt, _ tiles: [SkyArt.Tile]) -> String {
+        tiles.reduce(art.name) { "\($0) \($1.hash) \($1.frame)" }
     }
 
+    /// - Parameter make: gets the files of all `hashes`.
     private func made(
-        _ name: String, _ make: @escaping @Sendable (Data) async -> UIImage?,
-        from hash: () -> String
+        _ name: String, in images: NSCache<NSString, UIImage>, of hashes: [String],
+        _ make: @escaping @Sendable ([Data]) async -> UIImage?
     ) async -> UIImage? {
         if let image = images.object(forKey: name as NSString) { return image }
         if let task = reading[name] { return await task.value }
-        let hash = hash()
-        guard let session, let folder else { return nil }
+        let (session, folder) = (session, folder)
         let task = Task<UIImage?, Never> {
-            guard let data = await Self.data(of: hash, in: folder, session) else { return nil }
-            return await make(data)
+            var files: [Data] = []
+            for hash in hashes {
+                guard let session, let folder, let data = await Self.data(of: hash, in: folder, session)
+                else { return nil }
+                files.append(data)
+            }
+            return await make(files)
         }
         reading[name] = task
         let image = await task.value
         guard session === self.session else { return nil }
         reading[name] = nil
-        if let image { images.setObject(image, forKey: name as NSString) }
+        if let image {
+            let cost = (image.cgImage?.bytesPerRow ?? 0) * (image.cgImage?.height ?? 0)
+            images.setObject(image, forKey: name as NSString, cost: cost)
+        }
         return image
     }
 

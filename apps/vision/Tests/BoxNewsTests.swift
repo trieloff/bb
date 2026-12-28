@@ -51,16 +51,16 @@ struct BoxNewsTests {
 /// What the pile at the end of a conversation says.
 struct WaitingPileTests {
     @Test(arguments: [
-        (1, nil, "Next, after this answer"),
+        (1, nil, "Next"),
         (3, nil, "3 wait"),
         (1, "Demo Mac is busy (CPU 96% busy)", "Waits for Demo Mac"),
         (2, "Demo Mac is busy (CPU 96% busy)", "2 wait for Demo Mac"),
-        (2, "Waiting for Demo Mac to be ready", "2 wait for Demo Mac"),
-        (1, "Sending after bb restarts to update", "Sending after bb restarts to update"),
+        (2, "Waits for Demo Mac", "2 wait for Demo Mac"),
+        (1, "After bb's update", "After bb's update"),
         (2, "Too many threads (4 of 4)", "2 wait · Too many threads"),
     ])
     func saysWhyTheyWait(count: Int, cause: String?, expected: String) {
-        #expect(WaitingPile.caption(count, for: cause, else: "Next, after this answer") == expected)
+        #expect(WaitingPile.caption(count, for: cause, else: "Next") == expected)
     }
 }
 

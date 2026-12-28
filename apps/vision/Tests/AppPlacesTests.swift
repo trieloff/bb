@@ -154,6 +154,21 @@ struct AppPlacesFrameTests {
         #expect(places.thread == nil, "The thread covers what it waits for")
     }
 
+    /// As on a Mac: a card beside the list, and its thread over that.
+    @Test func returnsToTheCardFromItsThread() {
+        let places = AppPlaces()
+        places.isStacked = false
+        #expect(!places.isInboxAway)
+        places.open(thread("a"))
+        #expect(places.isInboxAway)
+        places.returnToChosen()
+        #expect(!places.isInboxAway && places.thread == nil)
+        places.open(thread("a"))
+        places.follow(thread("b"))
+        places.showInbox(first: thread("a"))
+        #expect(places.path(in: .inbox).isEmpty)
+    }
+
     @Test func keepsAThreadBesideItsListWhenItsTabIsChosenAgain() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false

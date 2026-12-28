@@ -4,10 +4,19 @@ import SwiftUI
 
 /// The colours of the lines, by how long each was open: from an hour, which is light and
 /// clear, to twelve weeks, dark as wine.
-enum WaterTint: Sendable {
+enum WaterTint: Hashable, Sendable {
     case light, dark
     /// Where all behind it is black, or glass, and even the darkest has to be seen.
     case bright
+    /// One coordinator's, in its colour: on a ground of that colour, the others would clash.
+    case own(hue: Int, on: Ground)
+
+    enum Ground: Hashable, Sendable {
+        case light, dark
+        /// Half light. What's new is lighter than it, and what's old darker. Few lines are as
+        /// light as the ground itself, since they couldn't be seen.
+        case card, darkCard
+    }
 
     typealias Bytes = SIMD3<Float>
 
@@ -51,6 +60,8 @@ enum WaterTint: Sendable {
                 Stop(0.57, 0.60, 0.18, 286), Stop(0.7, 0.56, 0.18, 314), Stop(0.86, 0.525, 0.175, 342),
                 Stop(1, 0.49, 0.155, 368),
             ]
+        case .own(let hue, let ground):
+            ground.steps.map { Stop($0, $1, $2, Double(hue)) }
         }
     }
 
@@ -117,6 +128,22 @@ enum WaterTint: Sendable {
         func color(after minutes: Double, grain: Int) -> Bytes {
             let place = Int((WaterTint.place(of: minutes) * Double(Self.places - 1)).rounded())
             return colors[place * Self.grains + grain]
+        }
+    }
+}
+
+extension WaterTint.Ground {
+    /// Place, lightness and chroma.
+    fileprivate var steps: [(Double, Double, Double)] {
+        switch self {
+        case .light:
+            [(0, 0.84, 0.075), (0.3, 0.72, 0.10), (0.6, 0.57, 0.11), (1, 0.33, 0.08)]
+        case .dark:
+            [(0, 0.90, 0.055), (0.3, 0.80, 0.08), (0.6, 0.69, 0.10), (1, 0.54, 0.10)]
+        case .card:
+            [(0, 0.91, 0.055), (0.3, 0.81, 0.08), (0.68, 0.63, 0.10), (0.76, 0.39, 0.09), (1, 0.30, 0.07)]
+        case .darkCard:
+            [(0, 0.86, 0.06), (0.3, 0.74, 0.085), (0.68, 0.54, 0.095), (0.76, 0.29, 0.07), (1, 0.22, 0.05)]
         }
     }
 }
