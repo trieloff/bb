@@ -69,7 +69,10 @@ struct ShellSurface: View {
                 .opacity(showsPage ? 1 : 0)
                 .accessibilityHidden(!showsPage)
                 .zIndex(shell.beginsThread && showsPage ? 2 : 0)
-            if begins { NewThreadScreen(shell: shell).zIndex(1) }
+            if begins {
+                NewThreadScreen(shell: shell).zIndex(1)
+                ShotPlace(shell: shell, place: .newThread).zIndex(2.5)
+            }
             if shell.phase == .ready {
                 NoticeLayer(shell: shell).zIndex(2)
                 ToastLayer(notices: shell.notices).zIndex(3)

@@ -1078,7 +1078,9 @@ than this:
   Mac's Photos are under Photos in the menu.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
-the box shows a first attachment only once the tray is gone.
+the box shows a first attachment only once the tray is gone. It hangs above bb's page, too
+(`ShotPlace`): the page may lie over the messages with nothing to be seen, and lets touches
+through to the app, but never to the system's picker, which is a process of its own.
 
 ## Fonts
 
