@@ -58,7 +58,7 @@ struct CoordinatorTests {
                 row: ThreadListRow(family: first, depth: 0, isOpen: false),
                 coordinator: Coordinator(
                     id: "shop", headline: headline, openQuestions: 0, openThreads: 0, metrics: metrics),
-                water: WaterPictures.Row(image: nil, height: water, spoken: nil), sign: sign, onFold: {}
+                water: { WaterPictures.Row(image: nil, height: water, spoken: nil) }, sign: sign, onFold: {}
             )
             return UIHostingController(rootView: row.environment(model).dynamicTypeSize(text))
                 .sizeThatFits(in: CGSize(width: 280, height: 1000))

@@ -6,8 +6,8 @@ struct CoordinatorRow: View {
     @Environment(AppModel.self) private var model
     let row: ThreadListRow
     let coordinator: Coordinator
-    /// Nil for a server that doesn't say what was open.
-    let water: WaterPictures.Row?
+    /// Nil for a server that doesn't say what was open. The row asks for it itself.
+    let water: () -> WaterPictures.Row?
     var sign: Attention.Entry.Kind?
     /// Whether the list's card ends with it.
     var isLast = false
@@ -53,7 +53,7 @@ struct CoordinatorRow: View {
                 colours: model.board.colours(of: row.family.thread))
         )
         .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
-        .modifier(WaterRow(row: water, insets: Self.insets, corner: isLast ? Self.corner : 0))
+        .modifier(WaterRow(row: water(), insets: Self.insets, corner: isLast ? Self.corner : 0))
         .listRowInsets(.horizontal, Self.insets.leading)
     }
 
@@ -102,7 +102,7 @@ struct CoordinatorRow: View {
     private var spoken: String {
         coordinator.spoken(
             sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
-            project: row.family.thread.projectName, water: water?.spoken)
+            project: row.family.thread.projectName, water: water()?.spoken)
     }
 }
 

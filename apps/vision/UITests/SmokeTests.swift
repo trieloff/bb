@@ -120,7 +120,7 @@ final class SmokeTests: XCTestCase {
         if !thread(title).comes(within: 3) { _ = listed(title) }
     }
 
-    private func showTopOfList() {
+    func showTopOfList() {
         guard !isListAtTop else { return }
         var last = CGFloat.nan
         for _ in 0..<8 {

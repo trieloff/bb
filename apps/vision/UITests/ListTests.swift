@@ -103,6 +103,7 @@ extension SmokeTests {
         XCTAssertFalse(strip.exists)
         threads.firstMatch.swipeUp()
         expect(strip, "No strip stays", within: 5)
+        XCTAssertEqual(strip.frame.width, threads.firstMatch.frame.width, accuracy: 1)
         let first = strip.label
         threads.firstMatch.swipeUp()
         XCTAssertTrue(until { strip.label != first }, "It doesn't fill up: \(first)")
@@ -195,6 +196,8 @@ extension SmokeTests {
                     "Question, Working, Dark theme waits for a color, Web shop") == true
             }, "The card doesn't say what the row did")
         choose("Pin", for: "Cedar Coordinator")
+        // Where little fits, its row was below the first screen.
+        showTopOfList()
         XCTAssertTrue(until { cards == ["Cedar", "Harbor"] }, "\(cards)")
 
         card("Harbor").rest()

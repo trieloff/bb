@@ -108,7 +108,7 @@ private struct ProjectList: View {
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .modifier(
             WaterProgress(
-                pictures: pictures, ruler: ruler, measures: measures,
+                pictures: pictures, ruler: ruler, measures: measures, sides: sides,
                 owners: hasBand && !coordinators.isEmpty ? owners(of: coordinators) : nil,
                 above: pinned.count)
         )
@@ -207,7 +207,7 @@ extension AppPlaces {
 }
 
 /// What a list keeps clear of at its sides.
-private struct Sides: Equatable, Sendable {
+struct Sides: Equatable, Sendable {
     var leading = 0.0
     var trailing = 0.0
 }

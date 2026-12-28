@@ -169,6 +169,8 @@ struct WaterDays: View {
 struct WaterStrip: View {
     let pictures: WaterPictures
     let measures: WaterMeasures
+    /// The water goes on beside the list, the numbers don't.
+    let sides: Sides
     let count: Int
     let isQuick: Bool
 
@@ -201,26 +203,31 @@ struct WaterStrip: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(open) of \(all)")
         .accessibilityIdentifier("water-strip")
+        .padding(.leading, -sides.leading)
+        .padding(.trailing, -sides.trailing)
     }
 
     @Environment(\.colorScheme) private var scheme
     private var days: [WaterDay] { pictures.band?.days ?? [] }
-    /// Where the numbers begin.
-    private var edge: Double { (pictures.band?.time.end ?? 0) - measures.names * 5.5 }
+    /// What the numbers need, and where they begin.
+    private var room: Double { measures.names * 5.5 }
+    private var edge: Double {
+        (pictures.band?.time.end ?? 0) - sides.trailing - room
+    }
 
     private func tally(_ open: Int, _ all: Int) -> some View {
         Text("\(open) of \(all)")
             .font(.system(size: measures.names * 0.69, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(Shade.words)
-            .padding(.trailing, WaterPictures.tail)
+            .padding(.trailing, WaterPictures.tail + sides.trailing)
     }
 
     /// Whether the water would stand behind the numbers.
     private var hasNoRoomAbove: Bool {
         guard let last = pictures.strip?.levels.last, let end = pictures.band?.time.end else { return false }
-        let first = Int(edge / (end + WaterPictures.tail) * Double(last.count))
-        let level = last.dropFirst(max(0, first)).max() ?? 0
+        let share = Double(last.count) / (end + WaterPictures.tail)
+        let level = last.dropFirst(max(0, Int(edge * share))).prefix(Int(room * share) + 1).max() ?? 0
         return (1 - level) * measures.strip < measures.names * 0.9
     }
 }

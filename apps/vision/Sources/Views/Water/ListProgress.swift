@@ -76,6 +76,7 @@ struct WaterProgress: ViewModifier {
     let pictures: WaterPictures
     let ruler: ListRuler
     let measures: WaterMeasures
+    let sides: Sides
     /// Nil while there's no band.
     let owners: [Int]?
     /// How many coordinators are above the band.
@@ -110,7 +111,9 @@ struct WaterProgress: ViewModifier {
             }
             .overlay(alignment: .top) {
                 if owners != nil, progress.isPast {
-                    WaterStrip(pictures: pictures, measures: measures, count: count, isQuick: isQuick)
+                    WaterStrip(
+                        pictures: pictures, measures: measures, sides: sides, count: count, isQuick: isQuick
+                    )
                         .transition(reducesMotion ? .opacity : .identity)
                 }
             }

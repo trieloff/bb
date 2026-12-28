@@ -177,10 +177,7 @@ struct PileList: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(focus.stops) { stop in
-                PileRow(
-                    stop: stop, water: model.board.water(of: stop),
-                    colours: model.board.colours(of: stop)
-                )
+                PileRow(stop: stop)
                     .holdsActions(of: stop, focus: focus, open: open)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
@@ -192,7 +189,7 @@ struct PileList: View {
             Section {
                 if !others.isEmpty {
                     Button { places.choose(.projects) } label: {
-                        OthersRow(paces: others, water: model.board.water(of: others.map(\.id)))
+                        OthersRow(paces: others)
                     }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("pile-others")
@@ -243,9 +240,12 @@ private struct UnframedRow: UIViewRepresentable {
 }
 
 private struct PileRow: View {
+    @Environment(AppModel.self) private var model
     let stop: Attention.Stop
-    let water: WaterPart?
-    let colours: SkyColours?
+
+    // Read here: the list would crash on news it hears of before its rows do.
+    private var colours: SkyColours? { model.board.colours(of: stop) }
+    private var water: WaterPart? { model.board.water(of: stop) }
 
     /// What it's about: there's more room for it than in a chip.
     private func line(at now: Date) -> String {
@@ -281,8 +281,10 @@ private struct PileRow: View {
 }
 
 private struct OthersRow: View {
+    @Environment(AppModel.self) private var model
     let paces: [Pace]
-    let water: WaterPart?
+
+    private var water: WaterPart? { model.board.water(of: paces.map(\.id)) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {

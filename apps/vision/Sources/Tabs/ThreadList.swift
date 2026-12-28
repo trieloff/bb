@@ -220,11 +220,13 @@ struct ThreadRows: View {
         let rows = ThreadListRow.rows(of: families) {
             opensAll || board.openFamilies.contains($0.id)
         }
+        // The list would crash on news that its rows' closure hears of before the rows do.
+        let coordinators = water == nil ? [:] : board.decisions?.coordinators ?? [:]
         ForEach(rows) { row in
             Group {
-                if let water, let coordinator = board.decisions?.coordinators[row.id] {
+                if let water, let coordinator = coordinators[row.id] {
                     CoordinatorRow(
-                        row: row, coordinator: coordinator, water: water.rows[row.id],
+                        row: row, coordinator: coordinator, water: { water.rows[row.id] },
                         sign: places.signs[row.id], isLast: row.id == rows.last?.id,
                         onFold: { fold(row) })
                 } else {
