@@ -26,9 +26,7 @@ final class AppModel {
     var offeredPairing: ConnectPairing?
     var isShowingServers = false
     var isShowingOpenSource = false
-    /// Whether the overview stands in the room, on Apple Vision Pro.
-    var isOverviewOpen = false
-    /// Whether the eye does.
+    /// Whether the eye is on the table, on Apple Vision Pro.
     var isEyeOpen = false
     #if os(visionOS)
         /// The design that's open in a window of its own.
@@ -216,20 +214,18 @@ final class AppModel {
 
     enum Link: Equatable {
         case pair(ConnectPairing?)
-        case overview
         case visit(AppPlaces.Visit)
         case thread(path: String)
         case page(path: String)
     }
 
-    /// Reads a `bbvision://` link: `pair?code=…`, `overview`, `inbox`,
+    /// Reads a `bbvision://` link: `pair?code=…`, `inbox`,
     /// `projects`, `window/` and a thread's path for a window of its own, or a
     /// page's path.
     static func link(_ url: URL, on profileID: String? = nil) -> Link? {
         guard url.scheme == AppLink.scheme, let host = url.host() else { return nil }
         switch host {
         case "pair": return .pair(ConnectPairing.parse(url.absoluteString))
-        case "overview": return .overview
         case "projects": return .visit(.tab(.projects))
         case "inbox":
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

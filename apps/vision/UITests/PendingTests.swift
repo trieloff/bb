@@ -27,7 +27,10 @@ extension SmokeTests {
     }
 
     func testAnswersSeveralQuestionsAtOnce() throws {
-        try begin(in: .toggle, waitingWith: Pending(asks: ["questions"]))
+        // The box is there already, and grows.
+        try begin(in: .toggle, waitingWith: Pending())
+        expect(messageBox, "There's no message box")
+        try change(.toggle, to: Pending(asks: ["questions"]))
         expect(choice("Home"), "The questions don't show up")
         let send = choice("Send answers")
         XCTAssertFalse(send.isEnabled)

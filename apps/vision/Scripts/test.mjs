@@ -83,11 +83,12 @@ const SIMULATORS = {
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testKeepsItsRowsWhereTheyWere",
+      "SmokeTests/testKeepsTheBarsSignsLegible",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testNarrowsASearchDownAndWidensItAgain",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
       "SmokeTests/testOpensTheSettingsOfBB",
-      "SmokeTests/testShowsACoordinatorsDays",
+      "SmokeTests/testShowsACoordinatorsWater",
       "SmokeTests/testShowsPageMenusAsSystemMenus",
       "SmokeTests/testShowsPicturesSideBySide",
       "SmokeTests/testShowsTheCards",
@@ -125,6 +126,7 @@ const SIMULATORS = {
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
       "SmokeTests/testHidesTheListBesideAThreadOnlyThePageHas",
+      "SmokeTests/testKeepsTheBarsSignsLegible",
       "SmokeTests/testKeepsTheBoxFromThreadToThread",
       "SmokeTests/testKeepsTheKeyboard",
       "SmokeTests/testKeepsTheMessageBoxInViewBesideTheList",
@@ -133,15 +135,15 @@ const SIMULATORS = {
       "SmokeTests/testKeepsTheThreadInItsPlaceBesideTheSidebars",
       "SmokeTests/testLaysTheListOverAnUprightThread",
       "SmokeTests/testMaximizesWhatIsOpen",
+      "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
       "SmokeTests/testOpensAndClosesTabs",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
-      "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
       "SmokeTests/testOpensTheSettingsOfBB",
       "SmokeTests/testPicksAProject",
       "SmokeTests/testPutsOffOneThing",
       "SmokeTests/testPutsTheCardsInOrder",
       "SmokeTests/testReturnsToSmallThings",
-      "SmokeTests/testShowsACoordinatorsDays",
+      "SmokeTests/testShowsACoordinatorsWater",
       "SmokeTests/testShowsAThreadsFilesAndChanges",
       "SmokeTests/testShowsPicturesSideBySide",
       "SmokeTests/testShowsTheCards",
@@ -423,6 +425,12 @@ async function forgetLastRun(udid, testRun, { unitTests }) {
   await simctl("keychain", udid, "reset");
 }
 
+async function letAppearanceChange(udid) {
+  for (const look of ["dark", "light"]) {
+    await run(XCRUN, ["simctl", "ui", udid, "appearance", look]);
+  }
+}
+
 async function stopScreenTime(udid) {
   const domain = `user/${os.userInfo().uid}`;
   const agent = "com.apple.ScreenTimeSettingsAgent";
@@ -642,6 +650,7 @@ async function test(name, port) {
         patience: 3 * MINUTE,
       }),
     );
+    await letAppearanceChange(udid);
     await stopScreenTime(udid);
     await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>

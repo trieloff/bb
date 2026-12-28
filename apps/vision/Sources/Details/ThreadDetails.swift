@@ -255,7 +255,7 @@ struct ThreadDetails: View {
                 ProgressView().frame(minWidth: Reach.hand, minHeight: Reach.hand)
             } else {
                 Button("Compact") { Task { await facts.compact() } }
-                    .buttonStyle(AttentionButtonStyle(tone: .plain))
+                    .buttonStyle(.onDetailsRow)
                     .disabled(thread?.state == .running)
                     .opacity(thread?.state == .running ? 0.5 : 1)
             }
