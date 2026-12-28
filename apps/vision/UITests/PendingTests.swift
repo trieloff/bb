@@ -574,7 +574,7 @@ extension SmokeTests {
         for (typed, thread) in words.sorted(by: { $0.key < $1.key }) {
             messageBox.typeText("@\(typed.dropLast())")
             // Return is only worth a try where the test can press a key at all.
-            app.typeKey(String(typed.suffix(1)), modifierFlags: [])
+            app.typeKey(XCUIKeyboardKey(rawValue: String(typed.suffix(1))), modifierFlags: [])
             let hasKeys = until(within: 3) { message.hasSuffix(typed) }
             if !hasKeys { messageBox.typeText(String(typed.suffix(1))) }
             XCTAssertTrue(
