@@ -81,18 +81,18 @@ describe("the palette", () => {
     expect(ids("the kettle")).toEqual([
       "t-visited",
       "t-fresh",
-      "t-old",
       "t-now",
+      "t-old",
     ]);
   });
 
-  it("has archived threads and the one in view below their equals", () => {
+  it("has the one in view below its equals, and archived ones last", () => {
     expect(ids("kettle")).toEqual(["t-now", "t-visited", "t-fresh", "t-old"]);
     expect(ids("kettle", { threadId: "t-visited" })).toEqual([
       "t-now",
       "t-fresh",
-      "t-old",
       "t-visited",
+      "t-old",
     ]);
   });
 
@@ -110,6 +110,20 @@ describe("the palette", () => {
 
   it("has threads and projects before commands", () => {
     expect(ids("pin")).toEqual(["t-pinhole", "pin"]);
+  });
+
+  it("has archived threads below commands, and live ones above", () => {
+    const commands = [{ id: "mend", title: "Mend…", words: [] }];
+    expect(ids("mend", { commands })).toEqual(["mend", "t-old"]);
+    learnPlaces(
+      "demo",
+      JSON.stringify({
+        threads: [threadOf({ id: "t-live", title: "Mend the oven", at: 1 })],
+        projects: [],
+      }),
+    );
+    expect(ids("mend", { commands })).toEqual(["t-live", "mend", "t-old"]);
+    expect(ids("mend", { commands, most: 2 })).toEqual(["t-live", "mend"]);
   });
 
   it("has a command that was named before threads with only its letters", () => {

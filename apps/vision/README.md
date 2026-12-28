@@ -94,8 +94,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   chosen: ⌘K, Return goes to and fro between two. Type to find threads and projects, and
   after them commands, in any order of words and with small mistakes
   (`packages/vision-timeline/src/palette.ts`, with the matcher of the `@` mentions). Of
-  what matches as well, threads you were in come first, then the latest; archived ones and
-  the one in view come last. A project begins a new thread there. Commands are what the
+  what matches as well, threads you were in come first, then the latest, and the one in
+  view last; archived ones are below the commands. A project begins a new thread there. Commands are what the
   app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
   row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
