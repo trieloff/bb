@@ -291,7 +291,7 @@ private struct RisingTopicItems: View {
 
     var body: some View {
         if !topics.isEmpty {
-            Section("Rising this week") {
+            Section("Rising") {
                 ForEach(topics.prefix(ThreadTopics.most)) { topic in
                     Button {
                         state.choose(topic)
@@ -316,7 +316,7 @@ private struct RecentSearchItems: View {
 
     var body: some View {
         if !recents.searches.isEmpty {
-            Section("Last searches") {
+            Section("Recent") {
                 ForEach(recents.searches, id: \.self) { search in
                     Label(search, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90").searchCompletion(search)
                 }

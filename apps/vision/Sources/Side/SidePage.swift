@@ -298,7 +298,7 @@ extension SidePage: WKNavigationDelegate {
     ) async -> WKNavigationResponsePolicy {
         guard response.isForMainFrame else { return .allow }
         if let http = response.response as? HTTPURLResponse, http.statusCode >= 500, !isOutside {
-            phase = .failed("The server answered HTTP \(http.statusCode).")
+            phase = .failed("Server error \(http.statusCode).")
             return .cancel
         }
         return response.canShowMIMEType ? .allow : .download

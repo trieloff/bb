@@ -46,6 +46,7 @@ struct AttentionCard: View {
                     }
                     TimelineView(.everyMinute) { time in
                         Text(entry.standing(at: time.date)).foregroundStyle(tone.softWords)
+                            .accessibilityLabel(entry.spokenStanding(at: time.date))
                     }
                 }
             }
@@ -77,7 +78,8 @@ struct AttentionCard: View {
             Image(systemName: stop.kind.symbol)
                 .foregroundStyle(tone == .plain ? stop.kind.shade : tone.words)
                 .onDisc(disc)
-                .accessibilityLabel(stop.kind.spoken)
+                // The headline says the same.
+                .accessibilityHidden(true)
             if let open {
                 Button(action: open) {
                     HStack(spacing: 5) {
@@ -136,11 +138,13 @@ struct AttentionChip: View {
                 Image(systemName: stop.kind.symbol)
                     .foregroundStyle(stop.kind.shade)
                     .onDisc(disc)
-                    .accessibilityLabel(stop.kind.spoken)
+                    .accessibilityHidden(true)
                 Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
             }
             TimelineView(.everyMinute) { time in
-                Text(stop.brief(at: time.date))
+                let brief = stop.brief(at: time.date)
+                Text(brief)
+                    .accessibilityLabel(brief == stop.kind.spoken ? brief : "\(stop.kind.spoken), \(brief)")
                     .foregroundStyle(Shade.softWords)
                     .frame(maxWidth: 170, alignment: .leading)
             }

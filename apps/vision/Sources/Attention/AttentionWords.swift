@@ -9,7 +9,7 @@ extension Attention.Entry {
         case .secret: "\(name) needs a key"
         case .approval: "\(name) asks first"
         case .plan: "\(name) has a plan"
-        case .ready: "\(name) can start this"
+        case .ready: "\(name) can start"
         case .stuck: "\(name) is stuck"
         case .failed: isWorkers ? "\(name)’s worker failed" : "\(name) failed"
         case .loose: "For you"
@@ -19,9 +19,17 @@ extension Attention.Entry {
     /// What's at stake: who waits, and since when.
     func standing(at now: Date = .now) -> String {
         let time = since.moment(from: now)
+        if kind == .stuck { return time }
+        if waiting > 0 { return "\(waiting) waiting, \(time)" }
+        // Which of its workers it's about.
+        return isWorkers ? "\(title), \(time)" : time
+    }
+
+    /// The same for VoiceOver, where nothing beside the time says what it means.
+    func spokenStanding(at now: Date = .now) -> String {
+        let time = since.moment(from: now)
         if kind == .stuck { return "Silent since \(time)" }
         if waiting > 0 { return "\(waiting) waiting since \(time)" }
-        // Which of its workers it's about.
         return isWorkers ? "\(title), since \(time)" : "Since \(time)"
     }
 
@@ -78,13 +86,14 @@ extension Attention.Stop {
 }
 
 extension Attention {
-    /// What's said when nothing waits: "9 at work, 3 just merged".
+    /// What's said when nothing waits: "9 at work, 3 merged".
     var calm: String {
-        [
-            coordinators.working == 0 ? "Nobody at work" : "\(coordinators.working) at work",
-            mergedLastHour.flatMap { $0 > 0 ? "\($0) just merged" : nil },
-        ].compactMap { $0 }.joined(separator: ", ")
+        [coordinators.working == 0 ? "Nobody at work" : "\(coordinators.working) at work", merged]
+            .compactMap(\.self).joined(separator: ", ")
     }
+
+    /// What landed within the last hour; nil if nothing did.
+    var merged: String? { mergedLastHour.flatMap { $0 > 0 ? "\($0) merged" : nil } }
 }
 
 extension Date {

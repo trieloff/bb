@@ -809,7 +809,7 @@ extension WebShell: WKNavigationDelegate {
         guard response.isForMainFrame else { return .allow }
         if let http = response.response as? HTTPURLResponse {
             if http.statusCode >= 500 {
-                phase = .failed("The server answered HTTP \(http.statusCode).")
+                phase = .failed("Server error \(http.statusCode).")
                 return .cancel
             }
             let disposition = http.value(forHTTPHeaderField: "content-disposition") ?? ""

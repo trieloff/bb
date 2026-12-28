@@ -32,7 +32,7 @@ extension SmokeTests {
         expect(messageBox, "There's no message box")
         try change(.toggle, to: Pending(asks: ["questions"]))
         expect(choice("Home"), "The questions don't show up")
-        let send = choice("Send answers")
+        let send = choice("Send")
         XCTAssertFalse(send.isEnabled)
         choice("In the header").tap()
         choice("Home").tap()
@@ -171,8 +171,8 @@ extension SmokeTests {
         let queued = app.buttons.matching(identifier: "Queued message")
         expect(queued.element(boundBy: 1), "There's no queue")
         queued.element(boundBy: 1).tap()
-        expect(menuItem("Send with those above"), "It can't go with the other", within: 5)
-        chooseMenuItem("Send with those above")
+        expect(menuItem("Send together"), "It can't go with the other", within: 5)
+        chooseMenuItem("Send together")
         XCTAssertTrue(
             until { (try? heard().contains("groupBoundaryQueuedMessageId")) == true },
             "The server wasn't asked")
@@ -211,11 +211,11 @@ extension SmokeTests {
     func testChangesWhatTheAgentMayDo() throws {
         try begin(in: .search)
         startWriting()
-        choose("Permission mode", saying: "Edits", "Full Access")
+        choose("Permissions", saying: "Edits", "Full Access")
         choose("Reasoning", saying: "", "Low")
         choose("Model", saying: "GPT-5.6-Sol", "GPT-5.6-Luna")
         openMenu()
-        XCTAssertTrue(setting("Permission mode").label.contains("Full"), setting("Permission mode").label)
+        XCTAssertTrue(setting("Permissions").label.contains("Full"), setting("Permissions").label)
         XCTAssertTrue(setting("Model").label.contains("GPT-5.6-Luna"), setting("Model").label)
 
         let memory = setting("Memory")

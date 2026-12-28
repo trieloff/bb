@@ -389,7 +389,7 @@ final class WristDesk {
 
     private struct Refusal: Error, LocalizedError {
         let reason: String?
-        var errorDescription: String? { reason ?? "The server didn’t accept that." }
+        var errorDescription: String? { reason ?? "The server refused it." }
     }
 
     private func begin(

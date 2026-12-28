@@ -24,11 +24,18 @@ extension Topic {
             ? "more than last week" : now < before ? "less than last week" : "as much as last week"
     }
 
+    /// How many threads, and in which project if it's in one.
     func size(_ names: [String: String]) -> String {
-        let project = projectIds.count == 1 ? projectIds.first.flatMap { names[$0] } : nil
-        return [
-            Self.count(threadIds.count, "thread"), project ?? Self.count(projectIds.count, "project"),
-        ].joined(separator: ", ")
+        [Self.count(threadIds.count, "thread"), project(names)].compactMap(\.self).joined(separator: ", ")
+    }
+
+    func spokenSize(_ names: [String: String]) -> String {
+        [Self.count(threadIds.count, "thread"), project(names) ?? Self.count(projectIds.count, "project")]
+            .joined(separator: ", ")
+    }
+
+    private func project(_ names: [String: String]) -> String? {
+        projectIds.count == 1 ? projectIds.first.flatMap { names[$0] } : nil
     }
 
     static func count(_ count: Int, _ thing: String) -> String {
@@ -48,12 +55,11 @@ struct TopicRow: View {
     @ScaledMetric(relativeTo: .subheadline) private var height = 28.0
 
     var body: some View {
-        let size = topic.size(
-            Dictionary(model.board.projects.map { ($0.id, $0.name) }) { first, _ in first })
-        content(size)
+        let names = Dictionary(model.board.projects.map { ($0.id, $0.name) }) { first, _ in first }
+        content(topic.size(names))
             .contentShape(.rect)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(topic.name), \(size), \(topic.trend)")
+            .accessibilityLabel("\(topic.name), \(topic.spokenSize(names)), \(topic.trend)")
     }
 
     @ViewBuilder
@@ -96,7 +102,7 @@ struct SuggestionSections: View {
     var body: some View {
         if places.isStacked {
             // Above an iPhone's keyboard there's to be room for what was found, too.
-            if !suggestions.isEmpty { section("Suggestions", Array(suggestions.prefix(3))) }
+            if !suggestions.isEmpty { section(nil, Array(suggestions.prefix(3))) }
         } else {
             let topics = suggestions.filter { $0.topic != nil }
             let others = suggestions.filter { $0.topic == nil }
@@ -105,7 +111,7 @@ struct SuggestionSections: View {
         }
     }
 
-    private func section(_ title: String, _ suggestions: [Suggestion]) -> some View {
+    private func section(_ title: String?, _ suggestions: [Suggestion]) -> some View {
         Section {
             ForEach(suggestions) { suggestion in
                 Button {
@@ -120,7 +126,7 @@ struct SuggestionSections: View {
             }
             .selectionDisabled()
         } header: {
-            SearchHeading(title: title, count: nil)
+            if let title { SearchHeading(title: title, count: nil) }
         }
     }
 

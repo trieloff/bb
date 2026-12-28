@@ -33,7 +33,6 @@ struct FlockPage: View {
             } else {
                 Image(systemName: "checkmark").font(.title2.weight(.semibold))
                     .foregroundStyle(Shade.going)
-                Text("Nobody at work").wristFont(.small).multilineTextAlignment(.center)
             }
             if merged > 0 { Text("\(merged) merged").wristFont(.small) }
         }

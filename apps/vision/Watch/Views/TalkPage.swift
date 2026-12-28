@@ -218,7 +218,7 @@ private struct LiveTalk: View {
             let left = max(0, end.timeIntervalSince(now))
             return left > 60 ? "Hangs up in \(Int((left / 60).rounded(.up))) min" : "Hangs up in \(Int(left)) s"
         }
-        if line.isMuted { return "You are muted" }
+        if line.isMuted { return "Muted" }
         return line.line == nil ? "Listening" : nil
     }
 }

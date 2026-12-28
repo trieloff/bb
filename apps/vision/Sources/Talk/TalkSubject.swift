@@ -38,8 +38,8 @@ struct TalkSubject: View {
                 TalkCalmCard(
                     title: attention.calm,
                     detail: attention.stops.isEmpty
-                        ? "Nothing needs you"
-                        : attention.stops.count == 1 ? "1 thing waits" : "\(attention.stops.count) things wait",
+                        ? "Nothing for you"
+                        : attention.stops.count == 1 ? "1 waits" : "\(attention.stops.count) wait",
                     water: board.water())
             }
         }

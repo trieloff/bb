@@ -77,10 +77,11 @@ struct SideTab: Identifiable, Equatable, Sendable {
         }
     }
 
-    /// What tells it from others of the same name.
-    var detail: String? {
+    /// What tells it from others: of a file its folder, but only if one of them is called the same.
+    func detail(among tabs: [SideTab]) -> String? {
         switch content {
-        case .file(let file): file.folder
+        case .file(let file):
+            tabs.contains { $0.id != id && $0.title == title } ? file.folder : nil
         case .page(let title, let url, let isElsewhere):
             isElsewhere ? "Open on a desktop" : title == nil ? nil : url?.host()
         default: nil

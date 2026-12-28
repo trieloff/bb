@@ -119,7 +119,7 @@ private struct QuestionInSmall: View {
                     .lineLimit(1)
                 }
                 if item.options.count > shown.count {
-                    Text("and \(item.options.count - shown.count) more").foregroundStyle(.secondary)
+                    Text("\(item.options.count - shown.count) more").foregroundStyle(.secondary)
                 }
             }
             .font(.footnote)

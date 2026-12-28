@@ -88,7 +88,7 @@ describe("requests", () => {
     );
     expect(ask).toMatchObject({
       kind: "approval",
-      title: "Do you want to run this command?",
+      title: "Run this command?",
       command: "pnpm test",
     });
     if (ask?.kind !== "approval") throw new Error("not an approval");
@@ -199,11 +199,11 @@ describe("the queue", () => {
       queued("last"),
     );
     expect(messages.map(({ reason, wait }) => [reason, wait])).toEqual([
-      ["busy", "Next, after this answer"],
-      ["busy", "Together with the one above"],
+      ["busy", "Next"],
+      ["busy", "With the one above"],
       ["busy", "After the one above"],
-      ["time", "Scheduled for {time}"],
-      ["busy", "Next, after this answer"],
+      ["time", "{time}"],
+      ["busy", "Next"],
     ]);
     expect(messages[0]?.isWithNext).toBe(true);
   });
@@ -223,10 +223,10 @@ describe("the queue", () => {
       queued("broken", { failureReason: "Host is gone" }),
     );
     expect(messages.map(({ wait, canSend }) => [wait, canSend])).toEqual([
-      ["Next, after this answer", true],
-      ["Scheduled for {time}", true],
+      ["Next", true],
+      ["{time}", true],
       ["Held by Thread limit · 3 of 3 running", true],
-      ["Waiting for your reply", false],
+      ["After your answer", false],
       ["Host is gone", true],
     ]);
     expect(messages.at(-1)?.isBad).toBe(true);

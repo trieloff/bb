@@ -267,7 +267,7 @@ private struct SideTabView: View {
             if let tab = room.current, tab.id == id {
                 content(of: tab)
             } else {
-                ContentUnavailableView("It isn’t open any more", systemImage: "rectangle.on.rectangle.slash")
+                ContentUnavailableView("Closed", systemImage: "rectangle.on.rectangle.slash")
                     .modifier(SideBar(room: room, title: ""))
             }
         }
@@ -383,7 +383,7 @@ struct SideTabRows: View {
             DetailsGroup(title: "Open", count: tabs.count > 1 ? tabs.count : nil) {
                 ForEach(tabs) { tab in
                     DetailsRow(
-                        symbol: tab.symbol, title: room.title(of: tab), detail: tab.detail,
+                        symbol: tab.symbol, title: room.title(of: tab), detail: tab.detail(among: tabs),
                         action: { room.open(tab) }
                     ) {
                         if tab.canClose {

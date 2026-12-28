@@ -190,7 +190,7 @@ actor OneCardReader {
             }
             trouble = .init(
                 name: entry.name, words: "Not sent",
-                reason: receipt.reason ?? "The server didn’t accept that.", at: .now)
+                reason: receipt.reason ?? "The server refused it.", at: .now)
         } catch {
             trouble = .init(name: entry.name, words: "Not sent", reason: error.inShort, at: .now)
         }
@@ -259,6 +259,6 @@ extension OneCardMemory.Given {
 extension Error {
     /// For a place with room for a few words.
     fileprivate var inShort: String {
-        self is URLError ? "The server is out of reach" : localizedDescription
+        self is URLError ? "No connection" : localizedDescription
     }
 }

@@ -17,8 +17,8 @@ extension SmokeTests {
     private func switchThemOn() {
         expect(add, "The message box has no plus")
         add.tap()
-        expect(menuItem("Recent screenshots"), "The menu has no screenshots", within: 5)
-        chooseMenuItem("Recent screenshots")
+        expect(menuItem("Screenshots"), "The menu has no screenshots", within: 5)
+        chooseMenuItem("Screenshots")
         expect(tray, "The tray doesn't open")
         // The first time, the system says what the app gets to see.
         let ok = tray.buttons["OK"].firstMatch
@@ -67,7 +67,7 @@ extension SmokeTests {
         add.tap()
         expect(menuItem("Photos"), "A second tap doesn't open the menu", within: 5)
         XCTAssertFalse(tray.exists, "The tray is under the menu")
-        chooseMenuItem("Recent screenshots")
+        chooseMenuItem("Screenshots")
         add.rest()
         add.tap()
         expect(menuItem("Photos"), "Without the tray, a tap doesn't open the menu", within: 5)

@@ -50,7 +50,7 @@ struct FindingsList: View {
 
     private var nothing: some View {
         ContentUnavailableView {
-            Label("Nothing with “\(searcher.query.text)”", systemImage: "magnifyingglass")
+            Label("No results", systemImage: "magnifyingglass")
         } actions: {
             if query.isNarrow { Button("Search everywhere", action: onWiden) }
         }

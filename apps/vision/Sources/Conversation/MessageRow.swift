@@ -271,13 +271,14 @@ struct Folded<Content: View>: View {
                 .clipped()
                 .fadesOut(isLong && !isOpen)
             if isLong {
-                Button(isOpen ? "Show less" : "Show more") {
+                Button(isOpen ? "Less" : "More") {
                     conversation.willUnfold()
                     isOpen.toggle()
                 }
                     .font(.footnote)
                     .buttonStyle(RoomyButtonStyle(height: 28))
                     .foregroundStyle(Shade.link)
+                    .accessibilityLabel(isOpen ? "Show less" : "Show more")
             }
         }
         .holdsRow(isOpen)

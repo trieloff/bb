@@ -13,8 +13,6 @@ struct WelcomeView: View {
     var body: some View {
         ContentUnavailableView {
             Label("Connect to your bb", systemImage: Self.symbol)
-        } description: {
-            Text("Pairing codes are in bb Settings → Mobile.")
         } actions: {
             Button("Add a server") { model.isShowingServers = true }
                 .buttonStyle(.borderedProminent)
@@ -76,7 +74,7 @@ struct ServersView: View {
     @State private var pairing: ConnectPairing?
 
     private var known: some View {
-        Section("Your servers") {
+        Section {
             ForEach(model.profiles) { profile in
                 HStack {
                     Button {

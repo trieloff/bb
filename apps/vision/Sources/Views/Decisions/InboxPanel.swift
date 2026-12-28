@@ -63,6 +63,7 @@ struct InboxPanel: View {
                         .accessibilityLabel(entry.kind.spoken)
                     TimelineView(.everyMinute) { time in
                         Text(entry.standing(at: time.date)).lineLimit(1)
+                            .accessibilityLabel(entry.spokenStanding(at: time.date))
                     }
                     .foregroundStyle(Shade.softWords)
                     Spacer(minLength: 0)

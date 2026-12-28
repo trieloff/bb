@@ -113,7 +113,7 @@ describe("describeWork", () => {
     const [commands] = work({ activeBackgroundCommands: [task("c")] });
     expect(commands).toMatchObject({
       kind: "command",
-      title: "Background commands",
+      title: "Commands",
       label: "1 command",
       items: [{ detail: null, stopId: "item-c" }],
     });
@@ -150,7 +150,7 @@ describe("describeWork", () => {
       })[0]?.items[0];
     expect(item({})).toMatchObject({
       startedAt: 500,
-      notes: ["Nothing printed yet"],
+      notes: [],
       bodies: [],
     });
     expect(item({ outputTail: "3 of 9" })).toMatchObject({

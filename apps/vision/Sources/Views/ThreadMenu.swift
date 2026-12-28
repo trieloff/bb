@@ -208,7 +208,7 @@ extension ThreadHand {
             parts.append(.deed(Deed(title: "Rename…", symbol: "pencil") { ask(.rename(thread)) }))
             parts.append(
                 .deed(
-                    Deed(title: "Regenerate title", symbol: "arrow.clockwise") {
+                    Deed(title: "New title", symbol: "arrow.clockwise") {
                         perform(.regenerateTitle, on: [family])
                     }))
             if let decisions = board.decisions, thread.parentID == nil {

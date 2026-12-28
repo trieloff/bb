@@ -37,7 +37,7 @@ struct SideChangesView: View {
                 }
             } header: {
                 if let base = changes.base {
-                    Text("Compared with \(base.replacing("refs/heads/", with: ""))")
+                    Text("vs. \(base.replacing("refs/heads/", with: ""))")
                 }
             }
         }
@@ -132,7 +132,7 @@ struct SideChangeView: View {
                     CodeLines(lines: lines, name: file.name)
                         .safeAreaInset(edge: .bottom) {
                             if isCut {
-                                Text("There’s more to this change.").font(.footnote)
+                                Text("There’s more.").font(.footnote)
                                     .foregroundStyle(Shade.softWords).padding(8)
                             }
                         }

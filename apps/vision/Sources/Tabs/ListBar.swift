@@ -161,7 +161,7 @@ struct SettingsMenu: View {
                     }
                     .pickerStyle(.menu)
                 }
-                Button("Manage servers…", systemImage: "slider.horizontal.3") {
+                Button("Servers…", systemImage: "slider.horizontal.3") {
                     model.isShowingServers = true
                 }
             }

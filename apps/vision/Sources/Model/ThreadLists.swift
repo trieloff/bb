@@ -171,10 +171,10 @@ enum CoordinatorOrder: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .hardest: "Hardest first"
-        case .name: "By name"
-        case .activity: "Last active first"
-        case .pulls: "Most open PRs first"
+        case .hardest: "Hardest"
+        case .name: "Name"
+        case .activity: "Last active"
+        case .pulls: "Most PRs"
         }
     }
 
