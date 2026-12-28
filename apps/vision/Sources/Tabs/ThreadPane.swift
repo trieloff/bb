@@ -33,6 +33,9 @@ struct ThreadPane<Page: View>: View {
         .onChange(of: look.isOpen) { _, isOpen in if isOpen { UIApplication.stopWriting() } }
         .task(id: Reading(threadID: thread.threadID, date: turnedAt)) {
             await model.board.covers.read(of: thread.threadID)
+            // What came with the turn is copied only after it.
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            await model.board.covers.read(of: thread.threadID)
         }
     }
 
