@@ -127,7 +127,7 @@ struct SkyBand: View {
 
     @ViewBuilder
     private var art: some View {
-        let bar = Self.bar(edge)
+        let bar = bar
         let place = water == nil ? TextureArt.Place.band(bar: bar) : .sky(bar: bar)
         if let hash = cover.pictures.first?.hash {
             Textured(
@@ -146,15 +146,16 @@ struct SkyBand: View {
 
     private var isPrinted: Bool { texture.shown(contrast) == .print }
 
-    /// How far down a picture is darker, for what lies on it.
-    private static func bar(_ edge: Double) -> Double {
+    /// How far down a picture is darker, for what lies on it. On a dark ground that's all of
+    /// it, or a light one would end in a bright line.
+    private var bar: Double {
         #if targetEnvironment(macCatalyst)
             0
         #elseif os(visionOS)
             // There the title is close to the edge.
             edge + 22
         #else
-            edge - 6
+            environment.colorScheme == .dark ? size.height + 12 : edge - 6
         #endif
     }
 
