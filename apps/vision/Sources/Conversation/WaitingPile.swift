@@ -108,7 +108,7 @@ struct WaitingPile: View {
 
     private var caption: String {
         let cause = messages.lazy.compactMap(\.cause).first
-        return Self.caption(messages.count, for: cause, else: messages[0].caption())
+        return Self.caption(messages.count, for: cause, else: messages[0].caption() ?? "Queued")
     }
 
     /// Whom or what they wait for, without the figures the server has for it.
@@ -116,7 +116,7 @@ struct WaitingPile: View {
         guard let cause else { return count == 1 ? turn : "\(count) wait" }
         let reason = cause.replacing(#/\s*\([^()]*\)$/#, with: "")
         let name = reason.firstMatch(of: #/^(.+) is busy$/#)?.output.1
-            ?? reason.firstMatch(of: #/^Waiting for (.+) to be ready$/#)?.output.1
+            ?? reason.firstMatch(of: #/^Waits for (.+)$/#)?.output.1
         guard let name else { return count == 1 ? reason : "\(count) wait · \(reason)" }
         return count == 1 ? "Waits for \(name)" : "\(count) wait for \(name)"
     }

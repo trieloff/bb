@@ -125,8 +125,8 @@ extension ThreadBoard {
         var errorDescription: String? {
             switch status {
             case 401: "Sign in on the page first."
-            case 503: detail ?? "bb can't be reached right now."
-            default: detail ?? "The server answered HTTP \(status)."
+            case 503: detail ?? "Can't reach bb."
+            default: detail ?? "Server error \(status)."
             }
         }
 

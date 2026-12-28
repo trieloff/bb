@@ -386,9 +386,9 @@ describe("automations and waiting", () => {
     ["*/5 * * * *", "Every 5 minutes"],
     ["0 * * * *", "Every hour"],
     ["0 */2 * * *", "Every 2 hours"],
-    ["30 8 * * 1-5", "Weekdays at 8:30"],
-    ["0 9 * * 1", "Mondays at 9:00"],
-    ["15 7 * * *", "Every day at 7:15"],
+    ["30 8 * * 1-5", "Weekdays, 8:30"],
+    ["0 9 * * 1", "Mondays, 9:00"],
+    ["15 7 * * *", "Daily, 7:15"],
     ["0 0 1 * *", null],
     ["nonsense", null],
   ])("reads %s", (cron, words) => {

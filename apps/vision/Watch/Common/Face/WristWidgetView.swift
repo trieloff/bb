@@ -43,12 +43,8 @@ extension WristWidgetEntry {
         return "\(count) for you. \(first.headline)"
     }
 
-    /// "At 14:10", or "Yesterday".
-    fileprivate var readWords: String? {
-        guard let readAt else { return nil }
-        let moment = readAt.moment(from: date)
-        return Calendar.current.isDate(readAt, inSameDayAs: date) ? "At \(moment)" : moment
-    }
+    /// "14:10", or "Yesterday".
+    fileprivate var readWords: String? { readAt?.moment(from: date) }
 }
 
 /// The week's water once around, and in the middle the sign and number of what waits.
@@ -141,6 +137,7 @@ struct WideCard: View {
                 words(stop, tone)
                 if entry.isOld, let time = entry.readWords {
                     Text(time).font(.system(size: 14)).foregroundStyle(tone.softWords)
+                        .accessibilityLabel("Last heard \(time)")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

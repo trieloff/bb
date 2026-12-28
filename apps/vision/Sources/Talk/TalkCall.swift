@@ -114,13 +114,13 @@ extension TalkCall {
         return Date(timeIntervalSince1970: spend.at / 1000)
     }
 
-    /// "Quiet, hangs up in 4 min"
+    /// "Hangs up in 4 min"
     func silence(at date: Date) -> String? {
         guard let hangsUpAt, isLive else { return nil }
         let left = max(0, hangsUpAt - Double(date.milliseconds)) / 1000
         return left > 60
-            ? "Quiet, hangs up in \(Int((left / 60).rounded(.up))) min"
-            : "Quiet, hangs up in \(Int(left.rounded(.up))) s"
+            ? "Hangs up in \(Int((left / 60).rounded(.up))) min"
+            : "Hangs up in \(Int(left.rounded(.up))) s"
     }
 }
 

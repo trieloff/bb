@@ -162,7 +162,7 @@ struct QuestionForm: View {
         let isSkipped = question.isRequired == false && draft.reply(to: question).isEmpty
         // Without it, a tap on an option goes on by itself.
         if question.multiSelect || isSkipped {
-            WideButton(title: questions.count == 1 ? "Send" : isSkipped ? "Skip this one" : "Next") {
+            WideButton(title: questions.count == 1 ? "Send" : isSkipped ? "Skip" : "Next") {
                 goOn(from: question)
             }
             .disabled(!draft.canFinish(question))
@@ -221,8 +221,7 @@ struct QuestionForm: View {
         guard !answers.isEmpty else { return }
         focus.give(
             entry.answer(answers), to: entry,
-            saying: answers.count == 1 ? "Answer sent" : "\(answers.count) answers sent",
-            on: model.board)
+            saying: "Sent", on: model.board)
     }
 }
 

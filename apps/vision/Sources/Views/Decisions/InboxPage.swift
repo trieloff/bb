@@ -194,13 +194,14 @@ struct CardView: View {
 
     var body: some View {
         AttentionCard(
-            stop: stop, place: place, water: model.board.water(of: stop),
+            stop: stop, water: model.board.water(of: stop),
             size: places.isStacked ? .regular : .large,
             disc: model.board.colours(of: stop)?.tile, open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
         .holdsActions(of: stop, focus: focus, open: open)
         .accessibilityElement(children: .combine)
+        .accessibilityValue(place ?? "")
         .accessibilityIdentifier("card")
         .accessibilityActions {
             if case .one(let entry) = stop, entry.form == nil {
@@ -220,6 +221,7 @@ struct CardView: View {
         return { open(entry) }
     }
 
+    /// For VoiceOver. The chips above show it.
     private var place: String? {
         guard focus.stops.count > 1, let place = focus.place else { return nil }
         return "\(place) of \(focus.stops.count)"
@@ -325,10 +327,13 @@ private struct LatestWords: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let text, let conversation {
-                Text("\(entry.isWorkers ? entry.title : entry.name) writes")
-                    .font(.headline)
-                    .foregroundStyle(Shade.softWords)
-                    .accessibilityAddTraits(.isHeader)
+                // The card is by the coordinator, and names it.
+                if entry.isWorkers {
+                    Text("\(entry.title) writes")
+                        .font(.headline)
+                        .foregroundStyle(Shade.softWords)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 MessageTextView(text: text, isReport: true).environment(conversation)
                 Button("Open thread", systemImage: "arrow.up.right", action: open)
                     .buttonStyle(AttentionButtonStyle(tone: .plain, height: InboxSize.target))
@@ -336,6 +341,8 @@ private struct LatestWords: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(entry.isWorkers ? entry.title : entry.name) writes")
         .task(id: entry.threadID) {
             conversation = model.board.session.map {
                 Conversation(threadID: entry.threadID, projectID: entry.projectID, session: $0)
@@ -354,7 +361,8 @@ private struct MoreFrom: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("More from \(name)")
+            Text("More")
+                .accessibilityLabel("More from \(name)")
                 .font(.headline)
                 .foregroundStyle(Shade.softWords)
                 .padding(.horizontal, 16)
@@ -398,8 +406,7 @@ private struct MoreFrom: View {
 
     private func more(_ entry: Attention.Entry) -> String? {
         switch entry.kind {
-        case .loose: entry.headline
-        case .approval, .plan, .secret: nil
+        case .approval, .plan, .secret, .loose: nil
         default: entry.detail?.trimmed
         }
     }
@@ -416,9 +423,12 @@ struct CalmView: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
                     VStack(alignment: .leading, spacing: 4) {
+                        let attention = model.board.desk.attention.flatMap { $0.coordinators.total > 0 ? $0 : nil }
                         Text("Nothing for you").font(.title.bold())
-                        if let attention = model.board.desk.attention, attention.coordinators.total > 0 {
-                            Text(attention.calm).foregroundStyle(Shade.softWords)
+                            .accessibilityLabel(["Nothing for you", attention?.calm].compactMap(\.self).joined(separator: ", "))
+                        // Who works is listed below.
+                        if let merged = attention?.merged {
+                            Text(merged).foregroundStyle(Shade.softWords).accessibilityHidden(true)
                         }
                     }
                     .padding(16)

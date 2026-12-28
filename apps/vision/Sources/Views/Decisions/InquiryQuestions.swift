@@ -40,7 +40,7 @@ struct InquiryQuestions: View {
                 }
             }
             if !isSimple {
-                Button("Send answers", systemImage: "arrow.up") { submit() }
+                Button("Send", systemImage: "arrow.up") { submit() }
                     .font(.subheadline)
                     .buttonStyle(.borderedProminent)
                     .disabled(!questions.areAnswered(by: answers))

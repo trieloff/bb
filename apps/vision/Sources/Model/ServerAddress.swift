@@ -27,9 +27,7 @@ enum ServerAddress {
         if scheme == "http", !allowsCleartext(host) {
             return .failure(
                 Problem(
-                    message:
-                        "Plain http:// only works for IP addresses and .local names. Use https:// for domain names."
-                ))
+                    message: "Domain names need https://."))
         }
         var normalized = URLComponents()
         normalized.scheme = scheme

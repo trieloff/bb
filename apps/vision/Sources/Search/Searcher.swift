@@ -175,7 +175,7 @@ final class Searcher {
         switch error {
         case let failure as ThreadBoard.RequestFailure: failure.localizedDescription
         case let failure as URLError where failure.code == .timedOut: "That took too long."
-        case is URLError: "bb can't be reached right now."
+        case is URLError: "Can't reach bb."
         default: "The server's answer made no sense."
         }
     }

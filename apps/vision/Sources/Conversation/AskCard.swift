@@ -80,9 +80,9 @@ struct AskCard: View {
     private var name: String {
         switch ask {
         case .questions(let ask): ask.questions.count == 1 ? "Question" : "Questions"
-        case .approval: "Approval needed"
-        case .plan: "Plan to review"
-        case .secrets(let ask): ask.form.fields.count == 1 ? "Secret needed" : "Secrets needed"
+        case .approval: "Approval"
+        case .plan: "Plan"
+        case .secrets(let ask): ask.form.fields.count == 1 ? "Key" : "Keys"
         case .page: ""
         }
     }

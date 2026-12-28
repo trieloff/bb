@@ -13,13 +13,13 @@ struct SendTime: Equatable, Identifiable {
 
     var title: String {
         switch kind {
-        case .minutes(5): "In 5 minutes"
-        case .minutes(60): "In 1 hour"
-        case .minutes(let count) where count % 60 == 0: "In \(count / 60) hours"
-        case .minutes(let count): "In \(count) minutes"
-        case .evening: "This evening"
-        case .tomorrow: "Tomorrow morning"
-        case .monday: "On Monday"
+        case .minutes(5): "5 minutes"
+        case .minutes(60): "1 hour"
+        case .minutes(let count) where count % 60 == 0: "\(count / 60) hours"
+        case .minutes(let count): "\(count) minutes"
+        case .evening: "Tonight"
+        case .tomorrow: "Tomorrow"
+        case .monday: "Monday"
         }
     }
 

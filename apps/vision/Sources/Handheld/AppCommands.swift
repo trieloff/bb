@@ -18,7 +18,7 @@ struct AppCommands: Commands {
             Button("Settings…", systemImage: "slider.horizontal.3") { places?.page = "/settings" }
                 .keyboardShortcut(",", modifiers: .command)
                 .disabled(places == nil)
-            Button("Manage Servers…", systemImage: "server.rack") { model.isShowingServers = true }
+            Button("Servers…", systemImage: "server.rack") { model.isShowingServers = true }
         }
         CommandGroup(before: .sidebar) {
             ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { place, tab in

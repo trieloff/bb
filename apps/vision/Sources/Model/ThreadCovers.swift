@@ -136,7 +136,7 @@ final class ThreadCovers {
             let reason: String?
             let cover: Cover?
         }
-        guard let session else { return "bb can't be reached right now." }
+        guard let session else { return "Can't reach bb." }
         do {
             let data = try await ThreadBoard.send(
                 ThreadBoard.rpc("setCover", Choice(threadId: threadID, picture: picture, hue: hue)),

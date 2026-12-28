@@ -107,7 +107,7 @@ struct SurfaceInMessage: View {
         if let conversation {
             SurfaceInThread(conversation: conversation, source: source, index: index)
         } else {
-            SurfaceNote(words: "This surface can’t be shown.")
+            SurfaceNote(words: "Can’t be shown.")
         }
     }
 }
@@ -135,7 +135,7 @@ private struct SurfaceInThread: View {
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { SurfaceHeights.shared[place] = $0 }
                     // What the person put in is only here.
                     .holdsRow(surface.isTouched)
-            case .broken: SurfaceNote(words: "This surface can’t be shown.")
+            case .broken: SurfaceNote(words: "Can’t be shown.")
             case nil: Color.clear.frame(height: SurfaceHeights.shared[place] ?? SurfaceHeights.first)
             }
         }
@@ -162,7 +162,7 @@ struct SurfaceBeingWritten: View {
         if isBeingWritten {
             SurfaceNote(words: "Drawing…").modifier(Pulsing(isOn: true))
         } else {
-            SurfaceNote(words: "This surface can’t be shown.")
+            SurfaceNote(words: "Can’t be shown.")
         }
     }
 }
@@ -268,7 +268,7 @@ struct SurfaceDocument: View {
                     #endif
                 }
             case .broken:
-                ContentUnavailableView("This surface can’t be shown.", systemImage: "macwindow")
+                ContentUnavailableView("Can’t be shown.", systemImage: "macwindow")
             case nil: ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

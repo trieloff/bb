@@ -91,7 +91,7 @@ function contentOf(
       ];
       return {
         ...nothing,
-        title: payload.reason ?? "Do you want to run this command?",
+        title: payload.reason ?? "Run this command?",
         command: formatShellCommandForDisplay(command),
         details: formatPendingInteractionSubjectDetailLines(interaction)
           .filter((line) => !known.includes(line))
@@ -105,8 +105,8 @@ function contentOf(
         title:
           payload.reason ??
           (subject.kind === "file_change"
-            ? "Do you want to make these changes?"
-            : "Do you want to grant this permission?"),
+            ? "Change these files?"
+            : "Give more access?"),
         details: formatPendingInteractionSubjectDetailLines(interaction),
       };
     case "tool_use": {

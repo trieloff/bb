@@ -115,7 +115,7 @@ private struct SecretForm: View {
         .background { ground }
         .scrollPutsKeyboardAway()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            WideButton(title: isBusy ? "Saving…" : fields.count == 1 ? "Save the key" : "Save the keys") {
+            WideButton(title: isBusy ? "Saving…" : "Save") {
                 add()
             }
             .disabled(!isComplete || isBusy)

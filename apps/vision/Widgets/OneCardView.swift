@@ -127,13 +127,11 @@ struct OneCardBody: View {
             Header(
                 symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: true, name: one.name,
                 headline: one.headline,
-                places: asOf.map { [$0.moment(from: entry.date)] }
-                    ?? (count > 1 ? ["1 of \(count)", "1/\(count)"] : []),
-                tone: tone)
+                place: asOf?.moment(from: entry.date) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
             words().invalidatableContent()
         } spoken: {
             [
-                one.headline, one.text, one.standing(at: entry.date),
+                one.headline, one.text, one.spokenStanding(at: entry.date),
                 count > 1 ? "1 of \(count)" : nil,
                 asOf.map { "As of \($0.moment(from: entry.date))" },
             ]
@@ -149,7 +147,7 @@ struct OneCardBody: View {
             Header(
                 symbol: "checklist", shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
                 name: "For you", headline: "For you",
-                places: [asOf?.moment(from: entry.date) ?? "\(left)"], tone: tone
+                place: asOf?.moment(from: entry.date) ?? "\(left)", tone: tone
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("For you, \(Attention.Stop.things(left))")
@@ -166,7 +164,7 @@ struct OneCardBody: View {
         return Frame(margins: margins) {
             Header(
                 symbol: AttentionSymbol.calm, shade: shade(.going), name: given.name,
-                headline: given.name, places: left > 0 ? ["\(left) left"] : [], tone: tone)
+                headline: given.name, place: left > 0 ? "\(left) left" : nil, tone: tone)
             words(given.words, following)
         } spoken: {
             [given.name, given.words, following]
@@ -189,10 +187,7 @@ struct OneCardBody: View {
 
     private func calm(_ calm: OneCardFace.Calm) -> some View {
         let time = calm.at.moment(from: entry.date)
-        let more =
-            calm.name == nil
-            ? "\(calm.coordinators) coordinator\(calm.coordinators == 1 ? "" : "s")"
-            : calm.headline ?? calm.caption
+        let more = calm.name == nil ? nil : calm.headline ?? calm.caption
         return VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .vertical) {
                 ForEach([2, 1], id: \.self) { lines in
@@ -201,11 +196,11 @@ struct OneCardBody: View {
                             symbol: AttentionSymbol.calm, shade: shade(.going),
                             name: calm.name ?? "Nothing for you",
                             headline: calm.name ?? "Nothing for you",
-                            places: isSmall ? [] : [time], tone: tone)
+                            place: isSmall ? nil : time, tone: tone)
                         VStack(alignment: .leading, spacing: 1) {
                             if calm.name != nil { Text("Nothing for you").lineLimit(1) }
                             if let more { Text(more).lineLimit(lines).privacySensitive() }
-                            if isSmall { Text("At \(time)").monospacedDigit().lineLimit(1) }
+                            if isSmall { Text(time).monospacedDigit().lineLimit(1) }
                         }
                         .font(.footnote)
                         .foregroundStyle(tone.softWords)
@@ -238,7 +233,7 @@ struct OneCardBody: View {
         Frame(margins: margins) {
             Header(
                 symbol: entry.face.symbol, shade: shade(entry.face.shade), name: name,
-                headline: name, places: [], tone: tone)
+                headline: name, place: nil, tone: tone)
             self.words(words, more)
         } spoken: {
             [name, words, more]
@@ -281,8 +276,8 @@ private struct Header: View {
     var isLoud = false
     let name: String
     let headline: String
-    /// Which of how many it is, the shorter one for where there's no room.
-    let places: [String]
+    /// Which of how many it is, or from when.
+    let place: String?
     let tone: Tone
 
     /// Some signs are taller than others, and would push down what's below.
@@ -290,17 +285,16 @@ private struct Header: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            row(headline, places.first)
-            row(name, places.first)
-            row(name, places.last)
-            row(name, places.last, isCut: true).minimumScaleFactor(0.9)
+            row(headline)
+            row(name)
+            row(name, isCut: true).minimumScaleFactor(0.9)
         }
         .font(.footnote.weight(.semibold))
         .lineLimit(1)
         .frame(height: height)
     }
 
-    private func row(_ name: String, _ place: String?, isCut: Bool = false) -> some View {
+    private func row(_ name: String, isCut: Bool = false) -> some View {
         HStack(spacing: 5) {
             // The sign stays while the device is locked.
             Image(systemName: symbol).foregroundStyle(shade).widgetAccentable()

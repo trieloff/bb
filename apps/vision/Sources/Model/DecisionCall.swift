@@ -88,6 +88,6 @@ extension DecisionsAnswer {
             let reason: String?
         }
         guard let answer = try? PluginAnswer.result(Answer.self, data), answer.ok == false else { return nil }
-        return answer.reason ?? "The server didn't accept that."
+        return answer.reason ?? "The server refused it."
     }
 }

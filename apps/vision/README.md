@@ -274,7 +274,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   way they're written; hold one in the details to put them in order.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
-- **Recent screenshots** is off until you switch it on in that menu, on each device. Then
+- **Screenshots** is off until you switch it on in that menu, on each device. Then
   the plus button shows your latest screenshots over the messages, the newest first. Tap
   one to attach it and again to take it out, as many as you like, and write on: the tray
   goes as you do, or with a tap beside it. Meanwhile the button has three dots, which open
@@ -1078,6 +1078,23 @@ says which files that takes and where their names have to be. They're `FiraCodeN
 release 3.5.1; its other weights aren't in the app. Web pages get small ones of their own,
 which `Scripts/page-fonts.sh` makes. Tests print a widget, the Live Activity and a watch
 face and read which fonts are in them (`Tests/PrintedFonts.swift`).
+
+## Words
+
+As few as will do. What a sign, a colour or a place says needs no word on the screen,
+but VoiceOver still says it in full.
+
+1. Beside a drawing stands one number, or none. The drawing shows the trend.
+2. A time stands alone, without since, at, until or next.
+3. A sign shows the state. It gets a word only when you must act: Needs you, Failed.
+4. A card's title is one verb. What it's about is right below.
+5. A name on the screen isn't said again.
+6. A button and its receipt are one word, if that's clear. No "it", no "this one".
+7. A state has one word everywhere. Pull requests have those of `PullRequest.swift`.
+8. Where there's nothing, say so in two or three words, once per screen, or not at all.
+9. A setting has a title. A line below is only for cost, privacy, or what can't be undone.
+10. An error is one short clause: the reason, and the way out if there is one.
+11. No open, recent, last or background where everything in the list is that.
 
 ## Signs
 

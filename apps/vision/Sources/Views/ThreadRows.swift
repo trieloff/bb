@@ -247,7 +247,7 @@ struct ThreadRow: View {
         guard row.family.shelf == .snoozed,
             let until = model.board.decisions?.snoozes[thread.id]?.until
         else { return nil }
-        return "until \(until.wakeTime(from: model.board.time))"
+        return until.wakeTime(from: model.board.time)
     }
 
     private var placeSymbol: String? {
@@ -281,7 +281,7 @@ struct ThreadRow: View {
     private var spoken: String {
         [
             sign?.spoken, row.isUnread ? "Unread" : nil, isWorking ? "Working" : nil,
-            isWorking ? step?.nonEmpty : nil, placeText, timeText,
+            isWorking ? step?.nonEmpty : nil, state, place, wakes.map { "until \($0)" }, timeText,
         ].compactMap(\.self).joined(separator: ", ")
             + pulls.map { ", \($0.spoken)" }.joined()
     }

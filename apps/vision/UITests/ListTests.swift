@@ -153,10 +153,10 @@ extension SmokeTests {
         XCTAssertTrue(thread("New cart page").goes(), "The coordinator's threads stay")
 
         app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("By name")
+        chooseMenuItem("Name")
         expect(thread("Alder Coordinator"), "They aren't sorted by name", within: 5)
         app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("Hardest first")
+        chooseMenuItem("Hardest")
         XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't at the end")
 
         _ = listed("Moss Coordinator")

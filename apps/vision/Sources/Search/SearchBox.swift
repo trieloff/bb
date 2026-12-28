@@ -111,7 +111,7 @@
         var body: some View {
             List {
                 if !rising.isEmpty {
-                    Section("Rising this week") {
+                    Section("Rising") {
                         ForEach(rising) { topic in
                             Button {
                                 state.choose(topic)
@@ -133,7 +133,7 @@
         }
 
         private var last: some View {
-            Section("Last searches") {
+            Section("Recent") {
                 ForEach(recents.searches, id: \.self) { search in
                     Button {
                         state.text = search

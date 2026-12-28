@@ -33,7 +33,7 @@ function waitOf(
   const { failureReason, payload, sendAt, waitingOn } = message;
   if (failureReason !== null) return failureReason;
   if (waitingOn?.kind === "superseded") {
-    return "Not sent · a newer message was sent after it";
+    return "Not sent · a newer one went first";
   }
   const held =
     waitingOn?.kind === "plugin"
@@ -59,19 +59,19 @@ function waitOf(
     case "turn-starting":
       return status === "error"
         ? "Turn didn't start · sends on the next turn"
-        : "Waiting for turn to start";
+        : "Starting";
     case "stopping":
-      return "Sending when the thread stops";
+      return "When it stops";
     case "time":
-      return sendAt === null ? "Scheduled" : `Scheduled for ${TIME}`;
+      return sendAt === null ? "Scheduled" : TIME;
     case "provisioning":
-      return "Waiting for environment";
+      return "Setting up";
     case "host-offline":
-      return `Waiting for ${waitingOn.hostName} to be ready`;
+      return `Waits for ${waitingOn.hostName}`;
     case "interaction":
-      return "Waiting for your reply";
+      return "After your answer";
     case "app-update":
-      return "Sending after bb restarts to update";
+      return "After bb's update";
     case "plugin":
       return held === null ? null : capitalized(held);
   }
@@ -113,12 +113,12 @@ function causeOf(
 function turnOf(
   message: ThreadQueuedMessage,
   previous: ThreadQueuedMessage | undefined,
-): string {
-  if (previous?.groupWithNext === true) return "Together with the one above";
-  if (message.waitingOn === null) return "Queued";
+): string | null {
+  if (previous?.groupWithNext === true) return "With the one above";
+  if (message.waitingOn === null) return null;
   return previous !== undefined && reasonOf(previous) === "busy"
     ? "After the one above"
-    : "Next, after this answer";
+    : "Next";
 }
 
 function canSend({ failureReason, waitingOn }: ThreadQueuedMessage): boolean {

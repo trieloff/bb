@@ -104,11 +104,9 @@ private struct Pages: View {
         let stops = desk.stops
         TabView(selection: $desk.page) {
             TalkPage().tag(WristDesk.Page.talk)
-            ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
+            ForEach(stops) { stop in
                 StopPage(
-                    stop: stop, place: stops.count > 1 ? "\(index + 1) of \(stops.count)" : nil,
-                    water: stop.ownerID.flatMap { desk.water?.own[$0] }
-                )
+                    stop: stop, water: stop.ownerID.flatMap { desk.water?.own[$0] })
                 .tag(WristDesk.Page.stop(stop.id))
             }
             FlockPage().tag(WristDesk.Page.flock)
@@ -173,7 +171,8 @@ struct ReadAt: View {
                         if isCut {
                             Image(systemName: "wifi.exclamationmark").accessibilityLabel("Can’t reach bb")
                         }
-                        Text(Self.words(for: time, at: now.date))
+                        let words = Self.words(for: time, at: now.date)
+                        Text(words).accessibilityLabel("Last heard \(words)")
                     }
                     .foregroundStyle(Shade.softWords)
                 }
@@ -184,7 +183,6 @@ struct ReadAt: View {
 
     static func words(for time: Date, at now: Date) -> String {
         let moment = time.moment(from: now)
-        return Calendar.current.isDate(time, inSameDayAs: now)
-            ? "At \(moment)" : moment.prefix(1).uppercased() + moment.dropFirst()
+        return moment.prefix(1).uppercased() + moment.dropFirst()
     }
 }

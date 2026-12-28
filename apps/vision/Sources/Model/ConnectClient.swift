@@ -23,7 +23,7 @@ struct ConnectClient: Sendable {
             case .unreachable(let detail):
                 "Could not reach bb connect: \(detail)"
             case .unexpectedAnswer:
-                "bb connect answered in a way this app doesn't understand."
+                "Unexpected answer from bb connect."
             }
         }
     }

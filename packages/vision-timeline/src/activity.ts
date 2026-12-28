@@ -180,20 +180,19 @@ function outputNote(
   state: OutputState,
 ): string | null {
   if (preview === undefined || state === "whole") return null;
-  const size = `${preview.totalChars.toLocaleString("en")} characters`;
   if (preview.experimental_fullOutputAvailability === "retention-expired") {
-    return `Part of ${size}. The rest is no longer kept.`;
+    return "Cut. The rest is gone.";
   }
   if (preview.experimental_fullOutputAvailability === "detail-limit") {
-    return `Part of ${size}. The rest is too long to show.`;
+    return "Cut. Too long to show.";
   }
   switch (state) {
     case "loading":
-      return `Loading all ${size}…`;
+      return "Loading…";
     case "failed":
-      return `Couldn’t load all ${size}.`;
+      return "Couldn’t load all of it.";
     case "pending":
-      return `Part of ${size}. The rest loads when this finishes.`;
+      return "More once it’s done.";
   }
 }
 

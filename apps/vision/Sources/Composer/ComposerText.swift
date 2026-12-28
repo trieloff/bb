@@ -10,6 +10,7 @@ struct ComposerText: UIViewRepresentable {
     let focusRequest: Composer.FocusRequest
     let insertion: Composer.Insertion
     let placeholder: String
+    let spoken: String
     /// It scrolls beyond that, or once it has more than a few lines.
     let maximumHeight: Double
     private static let maximumLines = 6.0
@@ -27,6 +28,7 @@ struct ComposerText: UIViewRepresentable {
 
     func updateUIView(_ view: ComposerTextView, context: Context) {
         view.placeholder = placeholder
+        view.accessibilityLabel = spoken
         view.take(
             UIColor(Shade.inWords.resolve(in: context.environment)),
             caret: context.environment.accents == nil ? nil : UIColor(Shade.link.resolve(in: context.environment)),
@@ -182,7 +184,6 @@ final class ComposerTextView: UITextView {
     func updatePlaceholder() {
         setNeedsLayout()
         hint.isHidden = textStorage.length > 0
-        accessibilityLabel = placeholder
     }
 
     // MARK: - Parts

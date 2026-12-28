@@ -300,7 +300,7 @@ struct FlockStateTests {
             // If the app is gone by then, iOS shows the next card all the same.
             #expect(abs(held.staleDate.timeIntervalSinceNow - 5) < 1.5)
             #expect(FlockNews(held, isStale: false).headline == "Teal sent")
-            #expect(FlockNews(held, isStale: true).headline == "Lantern can start this")
+            #expect(FlockNews(held, isStale: true).headline == "Lantern can start")
             #expect(!FlockNews(held, isStale: true).isOld)
             await desk.letsGo?.value
             let next = try #require(stage.current?.state)

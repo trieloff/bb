@@ -333,7 +333,8 @@ private struct PullActions: View {
             switch outcome {
             case .asking: ProgressView()
             case .sent(let action, let waits):
-                Text(waits ? "Asked to \(action.rawValue) after this" : "Asked to \(action.rawValue)")
+                Text(waits ? "Asked, after this turn" : "Asked")
+                    .accessibilityLabel("Asked to \(action.rawValue)\(waits ? " after this turn" : "")")
                     .foregroundStyle(.secondary)
             case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming)
             case nil:
@@ -360,7 +361,7 @@ private struct PullActions: View {
             Button(action.title, role: action == .close ? .destructive : nil) { ask(action) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("The agent of this thread does it.")
+            Text("This thread’s agent does it.")
         }
     }
 

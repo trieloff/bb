@@ -235,19 +235,29 @@ private struct BandRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                words
-                Spacer(minLength: 0)
-                if questions > 0 { questionButton }
+            if !hasBand || questions > 0 {
+                HStack(spacing: 8) {
+                    if !hasBand { words }
+                    Spacer(minLength: 0)
+                    if questions > 0 { questionButton }
+                }
+                .padding(.horizontal, 20)
+                .frame(minHeight: RowSize.least)
             }
-            .padding(.horizontal, 20)
-            .frame(minHeight: RowSize.least)
             if hasBand {
                 WaterBand(band: pictures.band, strip: pictures.strip, measures: measures, above: above,
                     top: ruler.top)
                     .padding(.leading, -sides.leading)
                     .padding(.trailing, -sides.trailing)
                     .background { ListRuler.Mark(ruler: ruler) }
+                    .overlay {
+                        if let water {
+                            Color.clear.allowsHitTesting(false)
+                                .accessibilityElement()
+                                .accessibilityAddTraits(.isStaticText)
+                                .accessibilityLabel(spoken(water))
+                        }
+                    }
             }
         }
         .listRowInsets(EdgeInsets())
@@ -256,20 +266,16 @@ private struct BandRow: View {
         .selectionDisabled()
     }
 
-    private var words: Text {
-        let first: String
-        let rest: String
-        if let water {
-            let now = pictures.band?.date ?? .now
-            first = "\(water.open(at: now)) open"
-            rest = water.change(at: now)
-        } else {
-            first = count == 1 ? "1 coordinator" : "\(count) coordinators"
-            rest = "\(working) at work"
-        }
-        return Text(
-            "\(Text(first).bold().foregroundStyle(Shade.words)), \(rest)"
-        ).foregroundStyle(Shade.softWords)
+    /// What the drawing would show.
+    private var words: some View {
+        Text("\(working) at work")
+            .foregroundStyle(Shade.softWords)
+            .accessibilityLabel("\(count == 1 ? "1 coordinator" : "\(count) coordinators"), \(working) at work")
+    }
+
+    private func spoken(_ water: Water) -> String {
+        let now = pictures.band?.date ?? .now
+        return "\(water.open(at: now)) open, \(water.change(at: now))"
     }
 
     private var questionButton: some View {

@@ -142,7 +142,7 @@ struct ThreadBoardTests {
         #expect(await board.perform(.archive, on: thread))
         #expect(board.threads.isEmpty)
         #expect(board.decisions?.settled.map(\.id) == ["t"])
-        #expect(board.undoable?.message == "Settled “T”")
+        #expect(board.undoable?.message == "Settled")
         await board.undo()
         #expect(board.threads.map(\.id) == ["t"])
         #expect(board.decisions?.settled.isEmpty == true && board.undoable == nil)

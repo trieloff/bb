@@ -117,7 +117,7 @@
                         if places.isOnShow(in: tab), let thread = places.thread {
                             RightSidebar(shell: shell, thread: thread)
                         } else {
-                            ContentUnavailableView("No thread selected", systemImage: "info.circle")
+                            Color.clear
                         }
                     }
                     // What's opened in it may need more room than the details do.

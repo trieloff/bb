@@ -13,7 +13,7 @@ final class SurfaceModel {
 
     /// What there is to say about the last tap.
     enum Remark: String {
-        case waits = "Waits until the agent is done"
+        case waits = "After this turn"
         case isArchived = "Thread is archived"
         case failed = "Not sent"
     }

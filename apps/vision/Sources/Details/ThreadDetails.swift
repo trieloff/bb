@@ -66,7 +66,7 @@ struct ThreadDetails: View {
     private var waiting: some View {
         let entries = shell.waiting
         if !entries.isEmpty {
-            DetailsGroup(title: "Open decisions", count: entries.count) {
+            DetailsGroup(title: "Decisions", count: entries.count) {
                 ForEach(showsAllWaiting ? entries : Array(entries.prefix(Self.most))) { entry in
                     DetailsRow(
                         symbol: entry.kind.symbol, tint: entry.kind.shade,
@@ -109,13 +109,14 @@ struct ThreadDetails: View {
             DetailsGroup(title: "Threads", count: threads.count) {
                 ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.most))) { member in
                     TimelineView(.everyMinute) { time in
+                        let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
+                        let standing = [member.state.label, age].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
                             symbol: member.state.symbolOnDisc,
                             tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,
                             disc: board.colours(of: member), title: member.title,
-                            detail: member.state == .running
-                                ? member.state.label
-                                : "\(member.state.label), \(member.updatedAt.age(at: time.date))"
+                            detail: member.state.wantsWord ? standing : age,
+                            spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
                     }
                 }
@@ -139,27 +140,25 @@ struct ThreadDetails: View {
     @ViewBuilder
     private var changes: some View {
         let pages = shell.conversation.current?.showpieces ?? []
-        if facts.changes != nil || !pages.isEmpty {
+        let changes = facts.changes.flatMap { $0.files > 0 ? $0 : nil }
+        if changes != nil || !pages.isEmpty {
             DetailsGroup(title: "Changes") {
-                if let changes = facts.changes {
+                if let changes {
                     DetailsRow(
                         symbol: "plus.forwardslash.minus",
-                        title: changes.files == 0
-                            ? "No changes" : changes.files == 1 ? "1 file" : "\(changes.files) files",
-                        action: changes.files == 0 ? nil : { room.open(.changes) }
+                        title: changes.files == 1 ? "1 file" : "\(changes.files) files",
+                        action: { room.open(.changes) }
                     ) {
-                        if changes.files > 0 {
-                            HStack(spacing: 8) {
-                                Text("+\(changes.insertions)").foregroundStyle(Shade.pullOpen)
-                                Text("−\(changes.deletions)").foregroundStyle(Shade.alarming)
-                                DetailsChevron()
-                            }
-                            .font(.subheadline.bold())
-                            .monospacedDigit()
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel(
-                                "\(changes.insertions) lines added, \(changes.deletions) removed")
+                        HStack(spacing: 8) {
+                            Text("+\(changes.insertions)").foregroundStyle(Shade.pullOpen)
+                            Text("−\(changes.deletions)").foregroundStyle(Shade.alarming)
+                            DetailsChevron()
                         }
+                        .font(.subheadline.bold())
+                        .monospacedDigit()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(
+                            "\(changes.insertions) lines added, \(changes.deletions) removed")
                     }
                 }
                 if !pages.isEmpty {
@@ -216,7 +215,7 @@ struct ThreadDetails: View {
         let context = shell.conversation.current?.context
         let modelName = shell.composer.options?.modelTitle
         if facts.machine != nil || context != nil || modelName != nil || facts.loudness != nil {
-            DetailsGroup(title: "About") {
+            DetailsGroup {
                 if let machine = facts.machine {
                     DetailsRow(
                         symbol: "desktopcomputer", title: machine.name, detail: machine.place,
@@ -246,9 +245,9 @@ struct ThreadDetails: View {
     }
 
     private func memory(_ usage: ContextUsage) -> some View {
-        DetailsRow(
-            symbol: "memorychip",
-            title: "Memory \(usage.share.formatted(.percent.precision(.fractionLength(0)))) full",
+        let share = usage.share.formatted(.percent.precision(.fractionLength(0)))
+        return DetailsRow(
+            symbol: "memorychip", title: "Memory \(share)", spoken: "Memory \(share) full",
             action: nil
         ) {
             if facts.isCompacting {

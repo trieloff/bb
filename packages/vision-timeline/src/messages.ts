@@ -85,10 +85,10 @@ export function systemTitle(
       case "child-failed":
         return thread("failed");
       case "child-interrupted":
-        return thread("was interrupted");
+        return thread("interrupted");
       case "ownership-batch":
         return subject?.kind === "thread-batch"
-          ? titleOf(segment(`Ownership changed for ${subject.count} threads`))
+          ? titleOf(segment(`${subject.count} threads reassigned`))
           : null;
       case "child-outcome-batch":
         return subject?.kind === "thread-batch"

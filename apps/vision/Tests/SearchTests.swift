@@ -84,7 +84,8 @@ struct SearchTokenTests {
 struct TopicTests {
     @Test func saysHowMuchThereIs() {
         let one = topic("Kites", ["1", "2"], in: ["a"], days: [3, 1, 0, 2, 2, 1])
-        #expect(one.size(["a": "Shop"]) == "2 threads, Shop" && one.size([:]) == "2 threads, 1 project")
+        #expect(one.size(["a": "Shop"]) == "2 threads, Shop" && one.size([:]) == "2 threads")
+        #expect(one.spokenSize([:]) == "2 threads, 1 project")
         #expect(topic("Kites", ["1"], in: ["a", "b"]).size(["a": "Shop"]) == "1 thread, 2 projects")
         #expect(one.trend == "more than last week")
         #expect(topic("Kites", [], days: [4, 1]).trend == "less than last week")

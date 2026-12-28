@@ -232,8 +232,6 @@ struct TalkView: View {
                 if let call = talk.call, call.isConnected {
                     if let silence = call.silence(at: time.date) {
                         status(silence, "moon.zzz.fill")
-                    } else if call.muted {
-                        status("You are muted", "microphone.slash.fill")
                     }
                 }
             }

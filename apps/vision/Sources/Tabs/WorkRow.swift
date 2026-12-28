@@ -138,7 +138,7 @@ private struct WorkRow: View {
         if let stop { return stop.text }
         guard tellsStep else { return board.news.answer(of: subject) }
         return subject.id == thread.id
-            ? board.news.steps[thread.id].map { $0.nonEmpty ?? "Working" } : subject.title
+            ? board.news.steps[thread.id] : subject.title
     }
 
     private func spoken(_ state: String?, _ figures: [ThreadFigure]) -> String {

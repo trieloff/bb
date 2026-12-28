@@ -12,7 +12,7 @@ struct ShotSwitch {
     var action: UIAction {
         let isOn = tray.isOn
         return UIAction(
-            title: "Recent screenshots", subtitle: isOn ? tray.lack?.words : nil,
+            title: "Screenshots", subtitle: isOn ? tray.lack?.words : nil,
             image: UIImage(systemName: "camera.viewfinder"), state: isOn && tray.lack == nil ? .on : .off
         ) { _ in flip() }
     }

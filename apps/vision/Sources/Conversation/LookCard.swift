@@ -37,6 +37,8 @@ struct LookFrame<Content: View>: View {
     let call: AgentCall
     let symbol: String
     let title: String
+    /// The title for VoiceOver, where that says more.
+    var called: String?
     var note: LookNote?
     /// All of it in one sentence.
     let spoken: String
@@ -67,7 +69,7 @@ struct LookFrame<Content: View>: View {
         .contextMenu { Button("Show the call", systemImage: "apple.terminal", action: open) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
-        .accessibilityLabel(title)
+        .accessibilityLabel(called ?? title)
         .accessibilityValue([spoken, note?.text].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityAction { (lead ?? others.first?.action ?? open)() }
         .accessibilityActions {
