@@ -137,6 +137,8 @@ private struct ThreadBar: ViewModifier {
         TitlePlace(says: places.isStacked || !places.showsList || barsRunDownSide) {
             ThreadTitle(shell: shell, thread: thread, look: look)
                 #if os(iOS)
+                    // On its own the glass leaves them white in the light after the dark.
+                    .foregroundStyle(signs)
                     .padding(.horizontal, 14)
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .environment(\.colorScheme, isBarOnPicture ? .dark : colorScheme)
