@@ -326,11 +326,15 @@ private struct PinButtonCard: View {
             ForEach(moves(thread.id)) { DeedButton(deed: $0) }
             if let hand { DeedButton(deed: hand.pin(family)) }
         }
+        // SwiftUI takes the place it had before the cards moved.
+        .accessibilityActivationPoint(.center)
     }
 }
 
 private struct PinButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
+        // What's drawn on a card may reach beyond it.
+        configuration.label.allowsHitTesting(false).contentShape(CardOutline())
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
