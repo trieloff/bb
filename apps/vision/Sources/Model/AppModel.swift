@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import SwiftUI
 import UIKit
 import WebKit
 
@@ -43,6 +44,7 @@ final class AppModel {
 
     private static let profilesKey = "servers"
     private static let activeKey = "activeServer"
+    private static let themesKey = "themes"
 
     init(
         defaults: UserDefaults = .standard, credentials: CredentialStore = CredentialStore(),
@@ -83,6 +85,25 @@ final class AppModel {
         requestedPage = nil
         save()
         board.attach(session(for: profile))
+    }
+
+    /// The theme chosen in this server's bb, as far as it's known; nil if none is.
+    func theme(of id: String) -> ColorScheme? {
+        switch themes[id] {
+        case "dark": .dark
+        case "light": .light
+        default: nil
+        }
+    }
+
+    func keep(_ theme: ColorScheme?, of id: String) {
+        var themes = themes
+        themes[id] = theme.map { $0 == .dark ? "dark" : "light" }
+        defaults.set(themes, forKey: Self.themesKey)
+    }
+
+    private var themes: [String: String] {
+        defaults.dictionary(forKey: Self.themesKey) as? [String: String] ?? [:]
     }
 
     // MARK: - Adding and removing servers
@@ -164,6 +185,7 @@ final class AppModel {
         PageToolbar.forget(profile.id, in: .standard)
         ProjectPictures.forget(profile.id)
         ThreadTopics.forget(profile.id)
+        keep(nil, of: profile.id)
         guard let host = profile.serverURL.host() else { return }
         PageCookies.shared.forget(host: host)
         Task {

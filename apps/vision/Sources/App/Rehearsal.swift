@@ -184,7 +184,11 @@
 
         /// Of the simulator's own settings, a test can't change these while the app runs.
         private static func show(_ looks: Set<String>, in window: UIWindow) {
-            window.overrideUserInterfaceStyle = looks.contains("dark") ? .dark : .unspecified
+            // The window's own is for the theme chosen in bb. See `WindowTheme`.
+            window.windowScene?.traitOverrides.remove(UITraitUserInterfaceStyle.self)
+            if looks.contains("dark") {
+                window.windowScene?.traitOverrides.userInterfaceStyle = .dark
+            }
             window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
             window.traitOverrides.remove(UITraitAccessibilityContrast.self)
             if looks.contains("large") {

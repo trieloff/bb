@@ -25,8 +25,11 @@ final class WebShell: NSObject {
         }
     }
 
-    /// The theme chosen in bb's settings, or nil while it follows the system.
-    private(set) var theme: ColorScheme?
+    /// The theme chosen in bb's settings, or nil while it follows the system. The page only
+    /// says so once it has loaded, so until then it's the one from last time.
+    private(set) var theme: ColorScheme? {
+        didSet { if theme != oldValue { model.keep(theme, of: profile.id) } }
+    }
     /// The buttons the page would have in a bar.
     let toolbar: PageToolbar
     @ObservationIgnored private var offering: Task<Void, Never>?
@@ -132,6 +135,7 @@ final class WebShell: NSObject {
         server = PromptServer(session: session)
         conversation = PageConversation()
         toolbar = PageToolbar(server: profile.id, memory: .standard)
+        theme = model.theme(of: profile.id)
 
         #if DEBUG
             webView = Rehearsal.shared.takeWebView() ?? Self.makeWebView()
