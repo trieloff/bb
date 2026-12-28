@@ -185,17 +185,17 @@ struct FittedQuestionGallery: View {
     let question: QuestionPictures
     /// Where it has to end in that.
     let end: Double
+    /// How high it is where there's no room for it.
+    var least = 100.0
     var alignment = HorizontalAlignment.leading
     @State private var place: CGRect?
-
-    private static let least = 100.0
 
     var body: some View {
         ZStack {
             if let place, place.width > 0 {
                 QuestionGallery(
                     board: model.board, question: question, width: place.width,
-                    most: max(Self.least, end - place.minY), alignment: alignment)
+                    most: max(least, end - place.minY), alignment: alignment)
             }
         }
         .frame(maxWidth: .infinity)
