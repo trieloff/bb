@@ -58,6 +58,9 @@ enum Waiting: String, Encodable {
     case lists
     /// One of everything.
     case queue
+    /// Questions with pictures of what they're about: one, three, one that's lost,
+    /// and one above answers with pictures of their own.
+    case pictures
     /// Only small things to tick off.
     case things
     /// Nothing at all.

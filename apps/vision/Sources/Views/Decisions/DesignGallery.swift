@@ -152,17 +152,7 @@ private struct DesignCard: View {
     }
 
     private var picture: some View {
-        Rectangle().fill(Shade.hollow)
-            .overlay {
-                if let image {
-                    Image(uiImage: image).resizable().scaledToFit()
-                } else if finding == .missing {
-                    Image(systemName: "photo.badge.exclamationmark").foregroundStyle(Shade.softWords)
-                        .accessibilityLabel("Picture unavailable")
-                } else {
-                    ProgressView()
-                }
-            }
+        PicturePlace(image: image, isMissing: finding == .missing)
             .overlay(alignment: .topTrailing) {
                 if sketch != nil {
                     Image(systemName: "pencil.tip")

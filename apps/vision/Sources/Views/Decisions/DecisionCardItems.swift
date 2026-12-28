@@ -7,6 +7,8 @@ struct DecisionCardItems: View {
     let card: DecisionInbox.Card
     /// Whether the steps and the ends have a heading each, on a list of their own.
     var hasHeadings = false
+    /// Of a row.
+    var width = 320.0
     let present: (DecisionRequest) -> Void
 
     var body: some View {
@@ -59,6 +61,9 @@ struct DecisionCardItems: View {
                 Text(item.text)
                     .font(.body.bold())
                     .fixedSize(horizontal: false, vertical: true)
+                if let question = card.questionPictures(of: item) {
+                    QuestionGallery(board: board, question: question, width: width, most: 220)
+                }
                 if item.images != nil, let options = item.options {
                     OptionGallery(
                         board: board, card: card, item: item, options: options,
