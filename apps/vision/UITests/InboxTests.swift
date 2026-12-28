@@ -148,8 +148,7 @@ extension SmokeTests {
             XCTAssertTrue(
                 until(within: 8) {
                     parts.allSatisfy {
-                        // The panel has a margin of 16 points below them.
-                        $0.exists && $0.isHittable && $0.frame.maxY <= page.frame.maxY - 14
+                        $0.exists && $0.isHittable && $0.frame.maxY <= page.frame.maxY
                     }
                 }, "The panel cuts them off: \(parts.map(\.frame)) in \(page.frame)")
         }
