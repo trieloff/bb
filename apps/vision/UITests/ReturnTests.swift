@@ -17,7 +17,7 @@ extension SmokeTests {
             expect(mail, "What came meanwhile isn't there")
         }
 
-        private func beAway(while change: () throws -> Void) throws {
+        func beAway(while change: () throws -> Void) throws {
             // The simulator's iPhone Duo doesn't take the Home button.
             XCUIApplication(bundleIdentifier: "com.apple.Preferences").activate()
             XCTAssertTrue(until(within: 10) { app.state != .runningForeground }, "It doesn't go away")
