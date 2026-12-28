@@ -34,6 +34,13 @@ enum DrawnPicture {
         (view.isOpaque, view.backgroundColor) = (false, .clear)
         view.scrollView.backgroundColor = .clear
         view.scrollView.contentInsetAdjustmentBehavior = .never
+        #if os(iOS)
+            // At the top of a window, the system would blur and darken what's below the clock.
+            let scroll = view.scrollView
+            for effect in [scroll.topEdgeEffect, scroll.leftEdgeEffect, scroll.bottomEdgeEffect, scroll.rightEdgeEffect] {
+                effect.isHidden = true
+            }
+        #endif
         let dark = UIView()
         dark.clipsToBounds = true
         dark.isUserInteractionEnabled = false
