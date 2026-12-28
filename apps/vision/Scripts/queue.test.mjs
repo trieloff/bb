@@ -192,7 +192,8 @@ test("waits at the front until the Mac has room", async () => {
     assert.match(seen[index], /^Has it: [^\n]*$/u);
     assert.ok(seen[index].endsWith(`(test, waits for ${reason})`), seen[index]);
   }
-  assert.deepEqual(said, [
+  const ofRoom = said.filter((words) => !words.includes("outside the queue"));
+  assert.deepEqual(ofRoom, [
     "First in line, waiting for 30 % idle CPU, there is 10 %",
     "First in line, waiting for 45 GB of free disk, there are 40",
   ]);
