@@ -70,9 +70,10 @@ enum CarPlan {
         }
     }
 
-    /// All that waits, one by one: a driver has no list to tick off.
+    /// All that waits, one by one: a driver has no list to tick off. Keys and passwords
+    /// can't be typed in a car.
     static func rows(_ stops: [Attention.Stop], most: Int, at now: Date = .now) -> [Row] {
-        stops.flatMap(\.entries).prefix(most).map { Row($0, at: now) }
+        stops.flatMap(\.entries).filter { $0.kind != .secret }.prefix(most).map { Row($0, at: now) }
     }
 
     /// The answers that take one tap. The others need the iPhone, or a word.

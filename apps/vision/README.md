@@ -589,8 +589,8 @@ with a TestFlight build and the plugin installed:
 ## In the car
 
 "Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
-itself, as it does whenever the app comes to that screen. The list of what waits stands
-behind the talk. A tap on a card has the talk go on about it and offers the answers that
+itself, as it does whenever the app comes to that screen. The list of what waits, without
+keys and passwords, stands behind the talk. A tap on a card has the talk go on about it and offers the answers that
 take one tap; for five seconds there's Undo. The talk goes on while the map is in front.
 
 - `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its

@@ -24,14 +24,17 @@
             #expect(CarPlan.rows(stops, most: 2).count == 2)
         }
 
+        @Test func leavesOutKeysWhichNobodyCanTypeThere() {
+            let stops: [Attention.Stop] = [.one(entry("a", .secret)), .one(entry("b", .question))]
+            #expect(CarPlan.rows(stops, most: 1).map(\.id) == ["b"])
+        }
+
         @Test func neverLeavesOutTheSuggestedAnswer() {
             var question = entry("a", .question)
             question.options = ["1", "2", "3", "4"].map { .init(value: $0, label: $0) }
             question.recommended = "4"
             #expect(CarPlan.answers(to: question, most: 3).map(\.id) == ["1", "2", "4"])
             #expect(CarPlan.answers(to: question, most: 4).count == 4)
-            // A key is typed on the iPhone; here it can only be skipped.
-            #expect(CarPlan.answers(to: entry("b", .secret), most: 3).map(\.id) == ["decline"])
         }
 
         @Test func showsWhoIsToBeHeard() async {
