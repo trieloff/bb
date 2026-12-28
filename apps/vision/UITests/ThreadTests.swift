@@ -17,10 +17,8 @@ extension SmokeTests {
             XCTAssertFalse(page.comes(within: 1), "bb's page comes back over “\(thread.title)”")
         }
 
-        openThreadActions()
-        expect(menuItem("Rename"), "The menu doesn't open", within: 5)
-        chooseMenuItem("Rename")
-        expect(page, "The page's dialog doesn't bring it to the front", within: 5)
+        try change(.toggle, to: Pending(asks: ["form"]))
+        expect(page, "A form that only the page has doesn't bring it to the front")
     }
 
     func testLeadsToWhatIsNew() throws {
