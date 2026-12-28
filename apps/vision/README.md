@@ -336,8 +336,8 @@ With the [Decisions](#plugins) plugin on the server:
   down the page and fades as it gets less likely to be still at it. The guess is Lindy's: what
   has gone on for an hour goes on for about another, "~17:30". On two weeks of turns, trained
   models did no better, and a guess is off by more than half or double most of the
-  time. A snooze ends "by" its time, as most threads are back sooner. Those that wake around
-  the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
+  time. A moon marks the snoozes, whose time is the latest: most threads are back sooner, and
+  VoiceOver says "by". Those that wake around the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
   automations: bb answers with every one there ever was, so it's asked every five minutes at
   most, and only while the page shows.
 - **What a thread waits for** is at the head of its message box, with the

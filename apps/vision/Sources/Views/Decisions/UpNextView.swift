@@ -149,7 +149,7 @@ struct UpNextView: View {
                 Color.clear.frame(width: lane + 14, height: 1)
                 automation(item, at: clock)
             case .waking(let sleepers):
-                time(Text("by \(clock)")).padding(.leading, margin)
+                time(Text(clock)).padding(.leading, margin)
                 Color.clear.frame(width: lane + 14, height: 1)
                 waking(sleepers, by: clock)
             }
@@ -187,7 +187,7 @@ struct UpNextView: View {
             HStack(spacing: 10) {
                 Names(names: sleepers.map(\.name))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(sleepers.count == 1 ? "wakes" : "wake").fixedSize()
+                Image(systemName: "moon.zzz")
             }
             .font(.subheadline)
             .foregroundStyle(Shade.softWords)
