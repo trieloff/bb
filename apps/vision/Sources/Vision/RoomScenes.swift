@@ -54,24 +54,6 @@ struct RoomScenes: Scene {
         .opensBesideTheMainWindow()
 
         // Opened with one fixed value, so there's a single one.
-        WindowGroup("Overview", id: WindowID.overview, for: RoomKey.self) { _ in
-            OverviewVolume()
-                #if DEBUG
-                    .modifier(Rehearsed())
-                #endif
-                .environment(model)
-        }
-        .windowStyle(.volumetric)
-        .defaultSize(OverviewVolume.size, in: .meters)
-        // As large as the main window's text, from any distance.
-        .defaultWorldScaling(.dynamic)
-        .defaultWindowPlacement { _, context in
-            if let main = context.windows.first(where: { $0.id == WindowID.main }) {
-                return WindowPlacement(.leading(main))
-            }
-            return WindowPlacement(.none)
-        }
-
         WindowGroup("Eye", id: WindowID.eye, for: RoomKey.self) { _ in
             EyeVolume()
                 #if DEBUG
