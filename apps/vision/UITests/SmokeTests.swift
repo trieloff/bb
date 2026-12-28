@@ -571,7 +571,7 @@ final class SmokeTests: XCTestCase {
         tapCenter(menuItem("Skills"))
         XCTAssertTrue(until { message == "One two /" }, "The box has “\(message)”")
         app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
-        XCTAssertEqual(message, "One two")
+        XCTAssertTrue(until { message == "One two" }, "The box has “\(message)”")
 
         app.buttons["send-message"].firstMatch.tap()
         XCTAssertTrue(until(within: 10) { message.isEmpty }, "The box still has “\(message)”")
