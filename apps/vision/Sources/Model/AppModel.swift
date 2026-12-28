@@ -161,6 +161,7 @@ final class AppModel {
         board.attach(activeProfile.map(session(for:)))
         ThreadPictures.forget(profile.id)
         ThreadCovers.forget(profile.id)
+        PageToolbar.forget(profile.id, in: .standard)
         ProjectPictures.forget(profile.id)
         ThreadTopics.forget(profile.id)
         guard let host = profile.serverURL.host() else { return }

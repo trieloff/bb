@@ -114,6 +114,19 @@ struct SideTab: Identifiable, Equatable, Sendable {
     private static let unreserved = CharacterSet(
         charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
 
+    /// What someone wrote as an address, who may have left out how it begins; nil if it's none.
+    static func address(_ text: String) -> URL? {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty, !text.contains(where: \.isWhitespace) else { return nil }
+        let hasScheme = text.contains("://")
+        let isHere = text.starts(with: /(?:localhost|127\.|10\.|192\.168\.)/)
+        guard let url = URL(string: hasScheme ? text : (isHere ? "http://" : "https://") + text),
+            ["http", "https"].contains(url.scheme?.lowercased()), let host = url.host(),
+            host.contains(".") || host == "localhost"
+        else { return nil }
+        return url
+    }
+
     static func page(_ url: URL) -> SideTab? {
         SideTab([
             "id": .string(id("browser", UUID().uuidString.lowercased())), "kind": "browser",

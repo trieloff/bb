@@ -168,6 +168,44 @@ struct AgentPageTests {
         #expect(heard.height == 1070, "\(asked)")
     }
 
+    /// Only at an address of its own does a page find those beside it by `import()`.
+    @Test func letsAPagesOwnScriptsImport() async throws {
+        let files = PageFiles(folder: "docs", page: "lamps.html") { path in
+            guard path == "/docs/part.js" else { throw URLError(.fileDoesNotExist) }
+            return Data("export const height = 700".utf8)
+        }
+        let html = """
+            <!doctype html><html><body style="margin: 0"><div id="told"></div>
+            <script>import("./part.js").then((part) => {
+              document.getElementById("told").style.height = part.height + "px";
+            })</script></body></html>
+            """
+        let page = try #require(await CodeReader.shared.page(html, base: files.base, .init(isDark: true)))
+        _ = try await show(page.document, page.theme, files)
+        for _ in 0..<150 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(heard.height == 700)
+    }
+
+    @Test func handsOutAFilmInParts() async throws {
+        var asked: [String] = []
+        let files = PageFiles(folder: "docs") { _ in
+            Data(repeating: 1, count: 100)
+        } readPart: { path, range in
+            asked.append("\(path) \(range)")
+            return path.hasSuffix("whole.mp4") ? nil : .init(data: Data(repeating: 2, count: 10), place: "bytes 0-9/100")
+        }
+        func answer(_ name: String, _ range: String?) async throws -> (HTTPURLResponse, Data) {
+            try #require(await files.answer(to: URL(string: "\(PageFiles.scheme)://here/docs/\(name)"), range: range))
+        }
+        let (part, data) = try await answer("lamp.mp4", "bytes=0-9")
+        #expect(part.statusCode == 206 && data.count == 10)
+        #expect(part.value(forHTTPHeaderField: "Content-Range") == "bytes 0-9/100")
+        #expect(try await answer("whole.mp4", "bytes=0-9").0.statusCode == 200)
+        #expect(try await answer("lamp.mp4", nil).1.count == 100)
+        #expect(try await answer("lamp.png", "bytes=0-9").1.count == 100)
+        #expect(asked == ["/docs/lamp.mp4 bytes=0-9", "/docs/whole.mp4 bytes=0-9"])
+    }
+
     @Test func leavesRoomAsTheWebAppDoes() {
         let written = AgentPage.source("<p>Something else</p>")
         #expect(PageHeights.height(of: written, reported: nil) == 224)

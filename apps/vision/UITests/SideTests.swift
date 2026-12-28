@@ -42,6 +42,22 @@ extension SmokeTests {
         button.tap()
     }
 
+    func testOpensAWebPageBesideTheThread() throws {
+        layDown()
+        try begin(in: .toggle)
+        expect(messageBox, "The thread didn't open")
+        openDetails()
+        expect(opener, "There's nothing to open more with", within: 5)
+        opener.tap()
+        expect(menuItem("Web page…"), "The menu has no web page", within: 5)
+        menuItem("Web page…").tap()
+        let field = app.alerts.textFields.firstMatch
+        expect(field, "It doesn't ask for the address", within: 5)
+        field.typeText("localhost:9/lamps")
+        app.alerts.buttons["Open"].tap()
+        expect(row("localhost"), "The page has no tab", within: 10)
+    }
+
     func testShowsAThreadsFilesAndChanges() throws {
         layDown()
         try begin(in: .toggle)

@@ -16,7 +16,8 @@ extension Conversation {
         let known = try? FileManager.default.contentsOfDirectory(
             at: folder, includingPropertiesForKeys: nil)
         if let file = known?.first { return file }
-        let data = try await content(source)
+        var data = try await content(source)
+        if DrawnPicture.isDrawing(data), let drawn = await DrawnPicture.png(of: data) { data = drawn }
         return try ThreadBoard.keep(data, as: name ?? Self.name(of: source, data), in: folder)
     }
 

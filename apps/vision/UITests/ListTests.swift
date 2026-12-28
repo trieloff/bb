@@ -92,16 +92,25 @@ extension SmokeTests {
         _ = listed("Fix the login redirect")
     }
 
-    /// An iPad's bar leaves the system's title out above a field.
+    /// The system leaves its title out above a field. An open iPhone Duo has a list as an
+    /// iPad does.
     func testNamesTheSearch() throws {
         #if os(iOS)
-            try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Elsewhere it's the system's own.")
             try begin()
             showList()
             let title = app.staticTexts["list-title"].firstMatch
+            guard UIDevice.current.userInterfaceIdiom == .pad || title.comes(within: 3) else {
+                let own = app.navigationBars["Search"].firstMatch
+                return XCTAssertTrue(own.exists, "Nothing says what the list is")
+            }
             expect(title, "Nothing says what the list is", within: 5)
+            XCTAssertTrue(title.isHittable, "It's covered")
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.lifetime = .keepAlways
+            add(picture)
             XCTAssertEqual(title.label, "Search")
-            XCTAssertLessThan(title.frame.maxX, app.buttons["settings"].firstMatch.frame.minX, "It's under the buttons")
+            XCTAssertFalse(
+                title.frame.intersects(app.buttons["settings"].firstMatch.frame), "It's under the buttons")
         #endif
     }
 

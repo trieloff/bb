@@ -384,6 +384,23 @@ describe("the queue", () => {
     expect(editQueued(JSON.stringify([message]), "gone", "x")).toBeNull();
   });
 
+  it("knows what a plugin sent", () => {
+    const event =
+      "GitHub check_suite on https://github.com/example/shop/pull/7";
+    const say = (text: string) => [
+      { type: "text" as const, text, mentions: [] },
+    ];
+    const [happened, mine] = queue(
+      queued("a", { originPluginId: "decisions", content: say(event) }),
+      queued("b", { originPluginId: "decisions", content: say("Go ahead") }),
+    );
+    expect(happened).toMatchObject({
+      isOwn: false,
+      notice: { sort: "pull", title: { plain: "Checks ran on #7" } },
+    });
+    expect(mine).toMatchObject({ isOwn: true, notice: null });
+  });
+
   it.each([
     ["[bb automation due:auto_1]\n\n", {}],
     [

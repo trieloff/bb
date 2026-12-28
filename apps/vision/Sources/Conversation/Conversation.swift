@@ -124,6 +124,9 @@ final class Conversation {
     @ObservationIgnored private var knowsPlugins = false
     /// What the person opened that still has to load.
     @ObservationIgnored private var awaited: Set<String> = []
+    @ObservationIgnored private var learning: Task<Void, Never>?
+    /// Whether the server doesn't say who sent what.
+    @ObservationIgnored private var hidesOrigins = false
     @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
     @ObservationIgnored private var lastSent: String?
     @ObservationIgnored private var providers: [String: Provider] = [:]
@@ -157,6 +160,7 @@ final class Conversation {
             // Where an earlier visit led to is over.
             if wanted == nil { aim = nil }
             try await engine.visit()
+            hidesOrigins = false
             // The page shows up sooner than the live connection stands.
             await catchUp(engine)
             for await event in LiveFeed.events(session, threadID: threadID, pause: pause) {
@@ -175,13 +179,20 @@ final class Conversation {
         case .connected:
             isFeedLost = false
             doubtsPlace = true
+            hidesOrigins = false
             onTabsChange()
             await catchUp(engine)
         case .message(let json):
             if json.contains("\"tabs-changed\"") { onTabsChange() }
             if json.contains("\"environment-changed\"") { doubtsPlace = true }
             switch try? await engine.hear(json) {
-            case .applied: await render()
+            case .applied:
+                // A message of the person's own is awaited, and shows at once.
+                if echo == nil, json.contains("\"role\":\"user\"") {
+                    await learnOrigins(engine)
+                } else {
+                    await render()
+                }
             case .thread, .refetch: await catchUp(engine)
             case .ignored, nil: break
             }
@@ -271,7 +282,34 @@ final class Conversation {
         try await readTimeline(engine)
         try await state
         await cards
+        await learnOrigins(engine)
+    }
+
+    /// Learns which messages a plugin sent, and draws. For a moment that waits: what a plugin
+    /// sent would look like the person's own, and then change.
+    private func learnOrigins(_ engine: TimelineEngine) async {
+        guard !hidesOrigins, (try? await engine.originsQuery()) != nil else { return await render() }
+        if learning == nil {
+            learning = Task {
+                await readOrigins(engine)
+                learning = nil
+                await render()
+            }
+        }
+        let end = ContinuousClock.now + .milliseconds(600)
+        while learning != nil, .now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
         await render()
+    }
+
+    private func readOrigins(_ engine: TimelineEngine) async {
+        for _ in 0..<Self.mostSteps {
+            guard let query = try? await engine.originsQuery() else { return }
+            do {
+                try await engine.addOrigins(text("threads/\(threadID)/events", query))
+            } catch {
+                return hidesOrigins = true
+            }
+        }
     }
 
     private func readTimeline(_ engine: TimelineEngine) async throws {
@@ -654,7 +692,7 @@ final class Conversation {
         } catch {
             return false
         }
-        await render()
+        if let engine = self.engine { await learnOrigins(engine) }
         return true
     }
 }

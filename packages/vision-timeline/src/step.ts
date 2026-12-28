@@ -6,6 +6,7 @@ import {
   extractThinkingStatusLine,
   type ThreadTimelineViewRow,
 } from "@bb/thread-view";
+import { wholeCommand, withoutPreparation } from "./runs.js";
 
 const LONGEST = 240;
 
@@ -17,14 +18,16 @@ function latestStep(rows: readonly ThreadTimelineViewRow[]): string | null {
     .at(-1);
   if (row === undefined) return null;
   const inside = row.kind === "turn" ? latestStep(row.children ?? []) : null;
-  return (
-    inside ??
-    buildTimelineRowTitle(row, {
-      summaryStyle: "bundle",
-      workStyle: "default",
-      isActiveLatestBundle: true,
-    }).plain
-  );
+  if (inside !== null) return inside;
+  const told =
+    row.kind === "work" && row.workKind === "command"
+      ? { ...row, command: withoutPreparation(wholeCommand(row.command)) }
+      : row;
+  return buildTimelineRowTitle(told, {
+    summaryStyle: "bundle",
+    workStyle: "default",
+    isActiveLatestBundle: true,
+  }).plain;
 }
 
 export function describeStep(json: string): string | null {

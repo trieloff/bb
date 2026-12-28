@@ -100,12 +100,15 @@ struct NewThreadScreen: View {
                 SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
                     start.choose(place: $0)
                 }
+                .equatable()
                 SettingMenu("Worktree", "square.on.square", places.worktrees, places.worktree) {
                     start.choose(worktree: $0)
                 }
+                .equatable()
                 SettingMenu("Machine", "desktopcomputer", places.machines, places.machine) {
                     start.choose(machine: $0)
                 }
+                .equatable()
                 if places.hasBranch {
                     Button {
                         composer.requestFocus(false)
@@ -122,15 +125,19 @@ struct NewThreadScreen: View {
                 SettingMenu("Agent", "cpu", options.providers, options.providerId) {
                     composer.choose($0, as: .provider)
                 }
+                .equatable()
                 SettingMenu(
                     "Model", "brain", options.models, options.model, more: options.moreModels
                 ) { composer.choose($0, as: .model) }
+                .equatable()
                 SettingMenu("Reasoning", "lightbulb", options.efforts, options.effort) {
                     composer.choose($0, as: .effort)
                 }
+                .equatable()
                 SettingMenu("Permissions", "hand.raised", options.modes, options.mode) {
                     composer.choose($0, as: .mode)
                 }
+                .equatable()
                 if let problem = options.problem {
                     SettingLabel(title: problem, symbol: "exclamationmark.triangle", value: nil)
                 }
@@ -147,7 +154,7 @@ struct NewThreadScreen: View {
 }
 
 /// The projects used last, each a tap away, and the way to all of them.
-private struct ProjectTiles: View {
+struct ProjectTiles: View {
     let shell: WebShell
     let start: ThreadStart
     let columns: Int
@@ -155,8 +162,11 @@ private struct ProjectTiles: View {
     let add: () -> Void
 
     private static let none = ThreadStart.Project.none
+    /// Those that have their places, which they keep as long as the page is there.
+    @State private var placed: [String] = []
 
     var body: some View {
+        let tiles = tiles
         VStack(alignment: .leading, spacing: 8) {
             LazyVGrid(
                 columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
@@ -191,7 +201,11 @@ private struct ProjectTiles: View {
             }
             .buttonStyle(.plain)
         }
+        // Before the lists are there, none has been used.
+        .onChange(of: isKnown ? tiles.map(\.id) : [], initial: true) { _, ids in placed = ids }
     }
+
+    private var isKnown: Bool { shell.model.board.hasLoaded || shell.profile.id != shell.model.activeProfileID }
 
     private var all: [ThreadStart.Project] {
         start.projects.filter { $0.id != Self.none.id } + [Self.none]
@@ -205,17 +219,28 @@ private struct ProjectTiles: View {
 
     /// The one chosen is among them, however long ago it was used.
     private var tiles: [ThreadStart.Project] {
-        let count = columns > 2 ? 7 : 4
-        let projects = all.dropLast()
-        let order = recent.enumerated().reduce(into: [String: Int]()) { $0[$1.element] = $1.offset }
-        var shown = Array(
-            projects.enumerated()
-                .sorted { (order[$0.element.id] ?? .max, $0.offset) < (order[$1.element.id] ?? .max, $1.offset) }
-                .prefix(count).map(\.element))
-        if let chosen = projects.first(where: { $0.id == start.projectID }), !shown.contains(chosen) {
-            shown = [chosen] + shown.dropLast()
+        let projects = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
+        return Self.arranged(
+            all.dropLast().map(\.id), recent: recent, chosen: start.projectID, placed: placed,
+            count: columns > 2 ? 7 : 4
+        ).compactMap { projects[$0] } + [Self.none]
+    }
+
+    /// Whichever has a place keeps it. One that's chosen among all others gets the last one, or
+    /// the first where none has any yet.
+    static func arranged(
+        _ projects: [String], recent: [String], chosen: String?, placed: [String], count: Int
+    ) -> [String] {
+        let there = Set(projects)
+        var shown = Array(placed.filter(there.contains).prefix(count))
+        let isNew = shown.isEmpty
+        for id in recent.filter(there.contains) + projects where shown.count < count && !shown.contains(id) {
+            shown.append(id)
         }
-        return shown + [Self.none]
+        if let chosen, there.contains(chosen), !shown.contains(chosen) {
+            shown = isNew ? [chosen] + shown.dropLast() : shown.dropLast() + [chosen]
+        }
+        return shown
     }
 
     private func label(
@@ -325,6 +350,8 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
     let chosen: String?
     let add: () -> Void
     @ViewBuilder let label: Sign
+    /// Taken once: each that comes in later would have the menu made anew.
+    @State private var signs: [String: UIImage] = [:]
 
     nonisolated static func == (one: Self, other: Self) -> Bool {
         one.start === other.start && one.projects == other.projects && one.chosen == other.chosen
@@ -341,6 +368,14 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
         }
         // Without it, it isn't a button to those who listen on Apple Vision Pro.
         .accessibilityLabel("All projects")
+        .onChange(of: projects, initial: true) { takeSigns() }
+    }
+
+    private func takeSigns() {
+        let pictures = model.board.projectPictures
+        signs = projects.reduce(into: [:]) { signs, project in
+            signs[project.id] = pictures.look(of: project.id, hue: Cover.hue(of: project.name))?.sign
+        }
     }
 
     private func item(_ project: ThreadStart.Project) -> some View {
@@ -352,10 +387,8 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
             } icon: {
                 if project == ThreadStart.Project.none {
                     Image(systemName: "folder.badge.minus")
-                } else if let look = model.board.projectPictures.look(
-                    of: project.id, hue: Cover.hue(of: project.name))
-                {
-                    Image(uiImage: look.sign)
+                } else if let sign = signs[project.id] {
+                    Image(uiImage: sign)
                 } else {
                     Image(systemName: "folder")
                 }
@@ -364,8 +397,9 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
     }
 }
 
-/// One thing to choose, with what's chosen. Without a choice it isn't there.
-private struct SettingMenu: View {
+/// One thing to choose, with what's chosen. Without a choice it isn't there. As with
+/// `AllProjectsMenu`, it's only made anew when there's something else in it.
+private struct SettingMenu: View, Equatable {
     let title: String
     let symbol: String
     let options: [PromptOption]
@@ -383,6 +417,11 @@ private struct SettingMenu: View {
         self.more = more
         self.chosen = chosen
         self.choose = choose
+    }
+
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.title == other.title && one.options == other.options && one.more == other.more
+            && one.chosen == other.chosen
     }
 
     var body: some View {
