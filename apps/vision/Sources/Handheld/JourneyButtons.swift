@@ -4,8 +4,7 @@ import SwiftUI
 /// apps. They're always there, so that nothing beside them moves, and faint where they
 /// lead nowhere.
 struct JourneyButtons: ToolbarContent {
-    /// Of the bar's signs.
-    let tint: Color
+    let isOnPicture: () -> Bool
 
     var body: some ToolbarContent {
         #if targetEnvironment(macCatalyst)
@@ -18,8 +17,8 @@ struct JourneyButtons: ToolbarContent {
 
     @ViewBuilder
     private var buttons: some View {
-        JourneyButton(turn: .back, tint: tint)
-        JourneyButton(turn: .forward, tint: tint)
+        JourneyButton(turn: .back, isOnPicture: isOnPicture)
+        JourneyButton(turn: .forward, isOnPicture: isOnPicture)
     }
 }
 
@@ -49,8 +48,9 @@ struct JourneyWays: View {
 private struct JourneyButton: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
+    @Environment(\.colorScheme) private var colorScheme
     let turn: AppPlaces.Turn
-    let tint: Color
+    let isOnPicture: () -> Bool
 
     private var isBack: Bool { turn == .back }
 
@@ -65,7 +65,8 @@ private struct JourneyButton: View {
         /// It can't be disabled, so it has to look like it. The picture has the colour: a tint
         /// would give each button a ground of its own.
         private func button(_ leadsNowhere: Bool) -> some View {
-            let colour = UIColor(tint.opacity(leadsNowhere ? 0.3 : 1))
+            let colour = UIColor(
+                .signs(isOnPicture: isOnPicture(), in: colorScheme).opacity(leadsNowhere ? 0.3 : 1))
             let picture = UIImage(systemName: symbol)?.withTintColor(colour, renderingMode: .alwaysOriginal)
             return Button(action: go) {
                 Label { Text(title) } icon: { Image(uiImage: picture ?? UIImage()) }
@@ -83,7 +84,7 @@ private struct JourneyButton: View {
             .menuIndicator(.hidden)
             .menuOrder(.fixed)
             .disabled(leadsNowhere)
-            .tint(tint)
+            .signInBar(isOnPicture: isOnPicture)
         }
     #endif
 

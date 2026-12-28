@@ -431,6 +431,12 @@ async function forgetLastRun(udid, testRun, { unitTests }) {
   await simctl("keychain", udid, "reset");
 }
 
+async function letAppearanceChange(udid) {
+  for (const look of ["dark", "light"]) {
+    await run(XCRUN, ["simctl", "ui", udid, "appearance", look]);
+  }
+}
+
 async function stopScreenTime(udid) {
   const domain = `user/${os.userInfo().uid}`;
   const agent = "com.apple.ScreenTimeSettingsAgent";
@@ -650,6 +656,7 @@ async function test(name, port) {
         patience: 3 * MINUTE,
       }),
     );
+    await letAppearanceChange(udid);
     await stopScreenTime(udid);
     await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>

@@ -6,7 +6,6 @@
     /// about the thread in an inspector that's always there.
     struct MacFrame: View {
         @Environment(AppPlaces.self) private var places
-        @Environment(\.colorScheme) private var colorScheme
         let shell: WebShell
         let search: SearchState
         @State private var width = 0.0
@@ -67,7 +66,7 @@
 
         @ToolbarContentBuilder
         private var controls: some ToolbarContent {
-            JourneyButtons(tint: .signs(isOnPicture: false, in: colorScheme))
+            JourneyButtons { false }
             // The system has its own title before all buttons but the sidebar's, and would
             // put these on the other side of the window.
             ToolbarItem(placement: .topBarLeading) {

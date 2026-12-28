@@ -33,6 +33,9 @@ struct ThreadPane<Page: View>: View {
         .onChange(of: look.isOpen) { _, isOpen in if isOpen { UIApplication.stopWriting() } }
         .task(id: Reading(threadID: thread.threadID, date: turnedAt)) {
             await model.board.covers.read(of: thread.threadID)
+            // What came with the turn is copied only after it.
+            do { try await Task.sleep(for: .seconds(20)) } catch { return }
+            await model.board.covers.read(of: thread.threadID)
         }
     }
 
@@ -107,7 +110,7 @@ private struct ThreadBar: ViewModifier {
                             alignment: .leading)
                     }
                 }
-                ThreadControls(shell: shell, tab: tab, tint: signs)
+                ThreadControls(shell: shell, tab: tab)
             }
             #endif
             .background { ReloadButton(shell: shell).hidden() }
@@ -129,6 +132,8 @@ private struct ThreadBar: ViewModifier {
         TitlePlace(says: places.isStacked || !places.showsList || barsRunDownSide) {
             ThreadTitle(shell: shell, thread: thread, look: look)
                 #if os(iOS)
+                    // On its own the glass leaves them white in the light after the dark.
+                    .foregroundStyle(signs)
                     .padding(.horizontal, 14)
                     .glassEffect(.regular.interactive(), in: .capsule)
                     .environment(\.colorScheme, isBarOnPicture ? .dark : colorScheme)
