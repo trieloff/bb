@@ -172,13 +172,11 @@
     /// What the bar in the middle has besides the thread's own.
     private struct FloatingControls: ViewModifier {
         @Environment(AppPlaces.self) private var places
-        @Environment(\.colorScheme) private var colorScheme
         let shell: WebShell
         let tab: AppTab
 
         func body(content: Content) -> some View {
-            let signs = Color.signs(
-                isOnPicture: places.thread != nil && shell.isBarOnPicture, in: colorScheme)
+            let isOnPicture = { [places, shell] in places.thread != nil && shell.isBarOnPicture }
             content
                 .showsOnlyBarButtons()
                 .background {
@@ -187,17 +185,20 @@
                     }
                 }
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { ListToggle().tint(signs) }
+                    ToolbarItem(placement: .topBarLeading) { ListToggle().signInBar(isOnPicture: isOnPicture) }
                     if !places.showsList {
-                        ToolbarItem(placement: .topBarLeading) { NewThreadButton(shell: shell).tint(signs) }
+                        ToolbarItem(placement: .topBarLeading) {
+                            NewThreadButton(shell: shell).signInBar(isOnPicture: isOnPicture)
+                        }
                     }
                     if tab == .inbox, let origin = places.origin {
                         ToolbarSpacer(.fixed, placement: .topBarLeading)
                         ToolbarItem(placement: .topBarLeading) {
-                            BackToOrigin(thread: origin.thread).tint(signs)
+                            BackToOrigin(thread: origin.thread).signInBar(isOnPicture: isOnPicture)
                         }
                     }
-                    PluginToolbarItems(shell: shell, placement: .topBarTrailing, tint: signs)
+                    PluginToolbarItems(
+                        shell: shell, placement: .topBarTrailing, isOnPicture: isOnPicture)
                 }
         }
     }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One thread as the native list and the overview show it.
+/// One thread as the lists show it.
 struct ThreadSummary: Identifiable, Hashable, Sendable {
     enum State: Int, Hashable, Sendable, Comparable, CaseIterable {
         /// The agent asked something and waits for an answer.

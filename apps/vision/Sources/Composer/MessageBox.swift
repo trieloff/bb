@@ -78,6 +78,8 @@ struct MessageBox: View {
                     }
                 }
                 .modifier(BoxGround(isSolid: news?.head?.isPanel == true || content.isAsk))
+                // Or VoiceOver would keep the size it had, and not find what it grew by.
+                .geometryGroup()
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("box")
                 .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: news?.head?.id)

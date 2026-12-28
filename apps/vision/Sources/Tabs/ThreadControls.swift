@@ -7,8 +7,6 @@ struct ThreadControls: ToolbarContent {
     @Environment(\.barsRunDownSide) private var barsRunDownSide
     let shell: WebShell
     let tab: AppTab
-    /// Of the bar's signs, where the bar doesn't see to it.
-    var tint: Color?
 
     var body: some ToolbarContent {
         #if os(iOS)
@@ -19,16 +17,26 @@ struct ThreadControls: ToolbarContent {
                     shell: shell, placement: .topBarTrailing,
                     showsOnlyActive: places.isStacked && !barsRunDownSide
                         && Said(model.board) != nil,
-                    tint: tint)
+                    isOnPicture: isOnPicture)
             }
             #if !targetEnvironment(macCatalyst)
                 ToolbarItem(placement: .topBarTrailing) {
-                    DetailsButton(shell: shell, tab: tab).tint(tint)
+                    DetailsButton(shell: shell, tab: tab)
+                        .signInBar { [shell] in shell.isBarOnPicture }
                 }
                 .runningDownSide()
             #endif
         #else
             ToolbarItem(placement: .bottomOrnament) { DetailsButton(shell: shell, tab: tab) }
+        #endif
+    }
+
+    /// The Mac's bar sees to its signs itself.
+    private var isOnPicture: (() -> Bool)? {
+        #if targetEnvironment(macCatalyst)
+            nil
+        #else
+            { [shell] in shell.isBarOnPicture }
         #endif
     }
 }
