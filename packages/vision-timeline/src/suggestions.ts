@@ -1,34 +1,44 @@
 import {
   buildProviderPromptActionProps,
   compareCodepoint,
-  filterCommandSuggestions,
   groupCommandSuggestions,
-  mentionIdentityMatchRank,
-  orderCommandSuggestions,
-  orderMentionCandidates,
   pathMentionResource,
   promptMentionIconName,
   serializedTextForPromptMentionResource,
   toProviderCommandSuggestion,
-  type MentionCandidate,
   type PromptMentionSuggestion,
   type ProviderCommandSuggestion,
 } from "@bb/client-core";
-import { fuzzyMatchText } from "@bb/fuzzy-match";
 import { PERSONAL_PROJECT_ID, type PromptMentionResource } from "@bb/domain";
-import type {
-  ProviderCommand,
-  SidebarBootstrapResponse,
-  SystemExecutionOptionsResponse,
-  WorkspacePathEntry,
-  WorkspaceSearchPathEntry,
+import {
+  providerCommandSectionRank,
+  type ProviderCommand,
+  type SidebarBootstrapResponse,
+  type SystemExecutionOptionsResponse,
+  type WorkspacePathEntry,
+  type WorkspaceSearchPathEntry,
 } from "@bb/server-contract";
+import {
+  BEGINS,
+  EXACT,
+  find,
+  LETTERS,
+  marksOf,
+  MIDDLE,
+  readQuery,
+  readText,
+  type Hit,
+  type Query,
+  type Text,
+} from "./finding.js";
 
 const MOST = 8;
+const LEAST_OF_AN_ID = 6;
 
 export interface DisplaySuggestion {
   id: string;
   title: string;
+  marks: [number, number][];
   detail: string | null;
   icon: string;
   text: string;
@@ -41,22 +51,78 @@ export interface DisplaySuggestions {
   items: DisplaySuggestion[];
 }
 
+export interface SuggestionAnswer {
+  groups: DisplaySuggestions[];
+  isLate: boolean;
+}
+
+type ThreadEntry =
+  SidebarBootstrapResponse["projects"][number]["threads"][number];
+
+interface KnownThread {
+  thread: ThreadEntry;
+  title: string;
+  text: Text;
+}
+
+interface Named {
+  id: string;
+  name: string;
+  text: Text;
+  usedAt: number;
+}
+
 interface Known {
-  threads: SidebarBootstrapResponse["projects"][number]["threads"];
-  projects: { id: string; name: string }[];
-  sections: { id: string; name: string }[];
+  threads: KnownThread[];
+  archived: KnownThread[];
+  projects: Map<string, Named>;
+  sections: Named[];
 }
 
 const known = new Map<string, Known>();
 
+function knownOf(server: string): Known {
+  const all = known.get(server) ?? {
+    threads: [],
+    archived: [],
+    projects: new Map(),
+    sections: [],
+  };
+  known.set(server, all);
+  return all;
+}
+
+function readThreads(threads: readonly ThreadEntry[]): KnownThread[] {
+  return threads
+    .filter(({ visibility }) => visibility !== "hidden")
+    .map((thread) => {
+      const title =
+        thread.title?.trim() || thread.titleFallback?.trim() || thread.id;
+      return { thread, title, text: readText(title) };
+    });
+}
+
+function readName(id: string, given: string, usedAt: number): Named {
+  const name = given.trim() || id;
+  return { id, name, text: readText(name), usedAt };
+}
+
 export function learnThreads(server: string, json: string): void {
   const answer = JSON.parse(json) as SidebarBootstrapResponse;
   const projects = [...answer.projects, answer.personalProject];
-  known.set(server, {
-    threads: projects.flatMap(({ threads }) => threads),
-    projects: projects.map(({ id, name }) => ({ id, name })),
-    sections: answer.sections.map(({ id, name }) => ({ id, name })),
-  });
+  const all = knownOf(server);
+  all.threads = readThreads(projects.flatMap(({ threads }) => threads));
+  all.projects = new Map(
+    projects.map(({ id, name, threads }) => [
+      id,
+      readName(id, name, Math.max(0, ...threads.map((one) => one.updatedAt))),
+    ]),
+  );
+  all.sections = answer.sections.map(({ id, name }) => readName(id, name, 0));
+}
+
+export function learnArchived(server: string, json: string): void {
+  knownOf(server).archived = readThreads(JSON.parse(json) as ThreadEntry[]);
 }
 
 interface PluginGroup {
@@ -71,6 +137,13 @@ interface PluginGroup {
   }[];
 }
 
+interface Finds {
+  asked: string;
+  paths: WorkspaceSearchPathEntry[];
+  storage: WorkspacePathEntry[];
+  plugins: PluginGroup[];
+}
+
 interface MentionQuestion {
   server: string;
   trigger: string;
@@ -79,15 +152,24 @@ interface MentionQuestion {
   projectId: string | null;
   environmentId: string | null;
   attachments: { path: string; name: string; type: string }[];
-  paths: WorkspaceSearchPathEntry[];
-  storage: WorkspacePathEntry[];
-  plugins: PluginGroup[];
+  finds: Finds[];
+  shown: string[];
+  isAll: boolean;
 }
 
-type ThreadEntry = Known["threads"][number];
+interface Candidate extends Hit {
+  id: string;
+  item: () => Omit<DisplaySuggestion, "marks">;
+  text: Text;
+  group: string;
+  label: string;
+}
 
-function threadTitle(thread: ThreadEntry): string {
-  return thread.title?.trim() || thread.titleFallback?.trim() || thread.id;
+function findId(id: string, { raw }: Query): Hit | null {
+  if (raw.length < LEAST_OF_AN_ID || !id.toLowerCase().includes(raw)) {
+    return null;
+  }
+  return { tier: raw === id.toLowerCase() ? EXACT : BEGINS, spans: [] };
 }
 
 function closeness(
@@ -95,6 +177,7 @@ function closeness(
   current: ThreadEntry | undefined,
   question: MentionQuestion,
 ): number {
+  if (thread.archivedAt !== null) return 5;
   const parent = current?.parentThreadId ?? null;
   if (thread.id === parent) return 0;
   if (thread.parentThreadId !== null) {
@@ -109,95 +192,102 @@ function closeness(
 function threadCandidates(
   all: Known,
   question: MentionQuestion,
-): MentionCandidate[] {
-  const current = all.threads.find(({ id }) => id === question.threadId);
-  const names = new Map(all.projects.map(({ id, name }) => [id, name]));
-  const threads = all.threads.filter(
-    ({ id, visibility }) => id !== question.threadId && visibility !== "hidden",
-  );
-  return fuzzyMatchText({
-    items: threads,
-    query: question.query,
-    getText: threadTitle,
-    getAliases: ({ id }) => [id],
-    limit: threads.length,
-  })
-    .map(({ item, score }) => ({
-      item,
-      score,
-      match: mentionIdentityMatchRank(
-        [threadTitle(item), item.id],
-        question.query,
-      ),
-      closeness: closeness(item, current, question),
-    }))
+  query: Query,
+  forgives: boolean,
+): Candidate[] {
+  const active = new Set(all.threads.map(({ thread }) => thread.id));
+  const threads = [
+    ...all.threads,
+    ...all.archived.filter(({ thread }) => !active.has(thread.id)),
+  ];
+  const current = threads.find(({ thread }) => thread.id === question.threadId);
+  return threads
+    .flatMap((one) => {
+      const { thread, text } = one;
+      if (thread.id === question.threadId) return [];
+      const project =
+        thread.projectId === PERSONAL_PROJECT_ID
+          ? undefined
+          : all.projects.get(thread.projectId);
+      const hit =
+        findId(thread.id, query) ?? find(query, text, project?.text, forgives);
+      if (hit === null) return [];
+      const rank = closeness(thread, current?.thread, question);
+      return [{ ...one, hit, rank, project }];
+    })
     .sort(
       (left, right) =>
-        left.match - right.match ||
-        left.closeness - right.closeness ||
-        right.score - left.score ||
-        right.item.updatedAt - left.item.updatedAt ||
-        compareCodepoint(left.item.id, right.item.id),
+        left.hit.tier - right.hit.tier ||
+        left.rank - right.rank ||
+        right.thread.updatedAt - left.thread.updatedAt ||
+        compareCodepoint(left.thread.id, right.thread.id),
     )
-    .slice(0, MOST)
-    .map(({ item }): MentionCandidate => {
-      const isElsewhere =
-        item.projectId !== PERSONAL_PROJECT_ID &&
-        item.projectId !== question.projectId;
-      const project = isElsewhere ? names.get(item.projectId) : undefined;
+    .map(({ thread, title, text, hit, project }) => {
+      const detail = [
+        ...(project === undefined || thread.projectId === question.projectId
+          ? []
+          : [project.name]),
+        ...(thread.archivedAt === null ? [] : ["Archived"]),
+      ].join(" · ");
       return {
-        suggestion: {
-          kind: "thread",
-          path: `thread:${item.id}`,
-          replacement: `thread:${item.id}`,
-          projectId: item.projectId,
-          ...(project === undefined ? {} : { projectName: project }),
-          threadId: item.id,
-          title: threadTitle(item),
-          relation: null,
-        },
-        visibleTitle: threadTitle(item),
-        identityTerms: [item.id],
-        supportingTerms: project === undefined ? [] : [project],
-        groupKey: "threads",
-        groupLabel: "Threads",
+        ...hit,
+        ...rowOf(
+          {
+            kind: "thread",
+            path: `thread:${thread.id}`,
+            replacement: `thread:${thread.id}`,
+            projectId: thread.projectId,
+            threadId: thread.id,
+            title,
+            relation: null,
+          },
+          question.trigger,
+          detail === "" ? null : detail,
+        ),
+        text,
+        group: "threads",
+        label: "Threads",
       };
     });
 }
 
 function namedCandidates(
-  candidates: Known["projects"],
-  query: string,
+  all: Iterable<Named>,
   kind: "project" | "section",
-): MentionCandidate[] {
-  return fuzzyMatchText({
-    items: candidates,
-    query,
-    getText: ({ id, name }) => name.trim() || id,
-    getAliases: ({ id }) => [id],
-    limit: candidates.length,
-  })
+  { trigger, projectId }: MentionQuestion,
+  query: Query,
+  forgives: boolean,
+): Candidate[] {
+  return [...all]
+    .flatMap((named) => {
+      const hit =
+        findId(named.id, query) ?? find(query, named.text, undefined, forgives);
+      return hit === null ? [] : [{ named, hit }];
+    })
     .sort(
       (left, right) =>
-        right.score - left.score ||
-        left.item.name.localeCompare(right.item.name) ||
-        compareCodepoint(left.item.id, right.item.id),
+        left.hit.tier - right.hit.tier ||
+        Number(right.named.id === projectId) -
+          Number(left.named.id === projectId) ||
+        right.named.usedAt - left.named.usedAt ||
+        left.named.name.localeCompare(right.named.name) ||
+        compareCodepoint(left.named.id, right.named.id),
     )
-    .slice(0, MOST)
-    .map(({ item }): MentionCandidate => {
-      const name = item.name.trim() || item.id;
-      const place = `${kind}:${item.id}`;
+    .map(({ named: { id, name, text }, hit }) => {
+      const place = `${kind}:${id}`;
       const shared = { path: place, replacement: place, name };
       return {
-        suggestion:
+        ...hit,
+        ...rowOf(
           kind === "project"
-            ? { kind, projectId: item.id, ...shared }
-            : { kind, sectionId: item.id, ...shared },
-        visibleTitle: name,
-        identityTerms: [item.id],
-        supportingTerms: [],
-        groupKey: `${kind}s`,
-        groupLabel: kind === "project" ? "Projects" : "Sections",
+            ? { kind, projectId: id, ...shared }
+            : { kind, sectionId: id, ...shared },
+          trigger,
+          null,
+        ),
+        text,
+        group: `${kind}s`,
+        label: kind === "project" ? "Projects" : "Sections",
       };
     });
 }
@@ -208,31 +298,67 @@ function joined(folder: string | null, path: string): string {
   return `${folder.replace(/[\\/]+$/u, "")}${separator}${path}`;
 }
 
-function pathCandidates({
-  paths,
-  storage,
-}: MentionQuestion): MentionCandidate[] {
+function findPath(
+  path: string,
+  name: Text,
+  query: Query,
+  forgives: boolean,
+): Hit | null {
+  const whole = readText(path);
+  const own = find(query, name, whole, forgives);
+  if (own !== null && own.tier <= LETTERS) return own;
+  const inside = find(query, whole, undefined, forgives);
+  if (inside === null || (own !== null && own.tier <= inside.tier)) return own;
+  return { tier: Math.max(LETTERS, inside.tier), spans: [] };
+}
+
+function pathCandidates(
+  { finds, trigger }: MentionQuestion,
+  query: Query,
+  forgives: boolean,
+): Candidate[] {
   const seen = new Set<string>();
-  const entries = [
-    ...paths.map((entry) => ({
-      entry,
-      path: joined(entry.folderPath, entry.path),
-      source: "workspace" as const,
-    })),
-    ...storage.map((entry) => ({
-      entry,
-      path: entry.path,
-      source: "thread-storage" as const,
-    })),
-  ];
-  return entries
-    .filter(({ path, source }) => {
-      const key = `${source}:${path}`;
-      return !seen.has(key) && seen.add(key);
+  const isPlace = query.raw.includes("/");
+  const last = readQuery(query.raw.slice(query.raw.lastIndexOf("/") + 1));
+  return finds
+    .flatMap(({ asked, paths, storage }, age) => {
+      const isReady = isPlace && asked === query.raw;
+      return [
+        ...paths.map((entry) => ({
+          entry,
+          path: joined(entry.folderPath, entry.path),
+          source: "workspace" as const,
+          isReady,
+          age,
+        })),
+        ...storage.map((entry) => ({
+          entry,
+          path: entry.path,
+          source: "thread-storage" as const,
+          isReady,
+          age,
+        })),
+      ];
     })
-    .map((candidate, index) => ({ ...candidate, index }))
+    .flatMap(({ entry, path, source, isReady, age }, index) => {
+      const key = `${source}:${path}`;
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const text = readText(entry.name);
+      const hit = isReady
+        ? {
+            tier: BEGINS,
+            spans: find(last, text, undefined, false)?.spans ?? [],
+          }
+        : findPath(path, text, query, forgives);
+      return hit === null
+        ? []
+        : [{ entry, path, source, text, hit, age, index }];
+    })
     .sort(
       (left, right) =>
+        left.hit.tier - right.hit.tier ||
+        left.age - right.age ||
         right.entry.score - left.entry.score ||
         Number(left.source !== "workspace") -
           Number(right.source !== "workspace") ||
@@ -240,56 +366,75 @@ function pathCandidates({
           Number(right.entry.kind !== "directory") ||
         left.index - right.index,
     )
-    .slice(0, MOST)
-    .map(({ entry, path, source }): MentionCandidate => {
+    .map(({ entry, path, source, text, hit }) => {
       const whole =
         entry.kind === "directory" && !path.endsWith("/") ? `${path}/` : path;
       const isStorage = source === "thread-storage";
-      const replacement = isStorage ? `thread-storage:${whole}` : whole;
       return {
-        suggestion: {
-          kind: "path",
-          source,
-          entryKind: entry.kind,
-          path,
-          name: entry.name,
-          replacement,
-        },
-        visibleTitle: entry.name,
-        identityTerms: [path, replacement],
-        supportingTerms: [],
-        groupKey: `path:${source}`,
-        groupLabel: isStorage ? "Thread storage" : "Folder",
+        ...hit,
+        ...rowOf(
+          {
+            kind: "path",
+            source,
+            entryKind: entry.kind,
+            path,
+            name: entry.name,
+            replacement: isStorage ? `thread-storage:${whole}` : whole,
+          },
+          trigger,
+          path === entry.name ? null : path,
+        ),
+        text,
+        group: `path:${source}`,
+        label: isStorage ? "Thread storage" : "Folder",
       };
     });
 }
 
-function pluginCandidates({ plugins }: MentionQuestion): MentionCandidate[] {
-  return plugins.flatMap(({ pluginId, providerId, label, items }) =>
-    items.flatMap((item): MentionCandidate[] => {
-      const title = item.title.trim();
-      if (title === "") return [];
-      return [
-        {
-          suggestion: {
-            kind: "plugin",
-            pluginId,
-            providerId,
-            itemId: item.itemId,
-            providerLabel: label,
-            title,
-            subtitle: item.subtitle,
-            icon: item.icon,
-            replacement: title,
+function pluginCandidates(
+  { finds, trigger }: MentionQuestion,
+  query: Query,
+  forgives: boolean,
+): Candidate[] {
+  const seen = new Set<string>();
+  return finds.flatMap(({ asked, plugins }) =>
+    plugins.flatMap(({ pluginId, providerId, label, items }) =>
+      items.flatMap((item): Candidate[] => {
+        const title = item.title.trim();
+        const key = JSON.stringify([pluginId, providerId, item.itemId]);
+        if (title === "" || seen.has(key)) return [];
+        const text = readText(title);
+        const beside = item.subtitle === null ? "" : item.subtitle;
+        const hit =
+          find(query, text, readText(beside), forgives) ??
+          (asked === query.raw ? { tier: LETTERS, spans: [] } : null);
+        if (hit === null) return [];
+        seen.add(key);
+        return [
+          {
+            ...hit,
+            ...rowOf(
+              {
+                kind: "plugin",
+                pluginId,
+                providerId,
+                itemId: item.itemId,
+                providerLabel: label,
+                title,
+                subtitle: item.subtitle,
+                icon: item.icon,
+                replacement: title,
+              },
+              trigger,
+              item.subtitle,
+            ),
+            text,
+            group: `plugin:${pluginId}:${providerId}`,
+            label,
           },
-          visibleTitle: title,
-          identityTerms: [],
-          supportingTerms: item.subtitle === null ? [] : [item.subtitle],
-          groupKey: `plugin:${pluginId}:${providerId}`,
-          groupLabel: label,
-        },
-      ];
-    }),
+        ];
+      }),
+    ),
   );
 }
 
@@ -331,31 +476,49 @@ function resourceOf(
   }
 }
 
-function detailOf(suggestion: PromptMentionSuggestion): string | null {
-  switch (suggestion.kind) {
-    case "path":
-      return suggestion.path === suggestion.name ? null : suggestion.path;
-    case "thread":
-      return suggestion.projectName ?? null;
-    case "plugin":
-      return suggestion.subtitle;
-    case "project":
-    case "section":
-      return null;
-  }
+function rowOf(
+  suggestion: PromptMentionSuggestion,
+  trigger: string,
+  detail: string | null,
+): Pick<Candidate, "id" | "item"> {
+  const id = JSON.stringify([suggestion.kind, suggestion.replacement]);
+  return {
+    id,
+    item() {
+      const resource = resourceOf(suggestion);
+      const { label } = resource;
+      return {
+        id,
+        title: label,
+        detail,
+        icon: promptMentionIconName(resource),
+        text:
+          resource.kind !== "plugin"
+            ? serializedTextForPromptMentionResource(resource)
+            : label.startsWith(trigger)
+              ? label
+              : `${trigger}${label}`,
+        resource: JSON.stringify(resource),
+        submits: false,
+      };
+    },
+  };
 }
 
-function attached({
-  attachments,
-  query,
-}: MentionQuestion): DisplaySuggestions[] {
-  const wanted = query.toLowerCase();
-  const items = attachments
-    .filter(
-      ({ name, type }) =>
-        type !== "localImage" && name.toLowerCase().includes(wanted),
-    )
-    .map(({ path, name }): DisplaySuggestion => ({
+function attached(
+  { attachments }: MentionQuestion,
+  query: Query,
+  forgives: boolean,
+): Candidate[] {
+  return attachments.flatMap(({ path, name, type }): Candidate[] => {
+    if (type === "localImage") return [];
+    const text = readText(name);
+    const hit =
+      query.raw === ""
+        ? { tier: EXACT, spans: [] }
+        : find(query, text, undefined, forgives);
+    if (hit === null) return [];
+    const item = {
       id: JSON.stringify(["attachment", path]),
       title: name,
       detail: null,
@@ -363,59 +526,120 @@ function attached({
       text: `@${name}`,
       resource: JSON.stringify({ kind: "attachment", path, label: name }),
       submits: false,
+    };
+    return [
+      {
+        ...hit,
+        id: item.id,
+        item: () => item,
+        text,
+        group: "attachments",
+        label: "Attachments",
+      },
+    ];
+  });
+}
+
+function candidates(question: MentionQuestion, forgives: boolean): Candidate[] {
+  const query = readQuery(question.query);
+  const isUsual = question.trigger === "@";
+  const files = isUsual ? attached(question, query, forgives) : [];
+  if (query.terms.length === 0) return files;
+  const all = knownOf(question.server);
+  const threads =
+    isUsual || question.trigger === "#"
+      ? threadCandidates(all, question, query, forgives)
+      : [];
+  const plugins = pluginCandidates(question, query, forgives);
+  if (!isUsual) return [...threads, ...plugins];
+  const named = [
+    ...namedCandidates(
+      all.projects.values(),
+      "project",
+      question,
+      query,
+      forgives,
+    ),
+    ...namedCandidates(all.sections, "section", question, query, forgives),
+  ];
+  const paths = pathCandidates(question, query, forgives);
+  return query.raw.includes("/")
+    ? [...files, ...paths, ...threads, ...named, ...plugins]
+    : [...files, ...threads, ...named, ...paths, ...plugins];
+}
+
+function grouped(
+  found: readonly Candidate[],
+  shown: readonly string[],
+): DisplaySuggestions[] {
+  const places = new Map(shown.map((id, index) => [id, index]));
+  const placeOf = ({ id }: Candidate) => places.get(id) ?? shown.length;
+  const groups = new Map<string, Candidate[]>();
+  for (const candidate of found) {
+    const group = groups.get(candidate.group);
+    if (group === undefined) groups.set(candidate.group, [candidate]);
+    else group.push(candidate);
+  }
+  return [...groups.values()]
+    .map((group) => {
+      const items = group
+        .sort(
+          (left, right) =>
+            placeOf(left) - placeOf(right) || left.tier - right.tier,
+        )
+        .slice(0, MOST);
+      const [first] = items;
+      return {
+        title: group[0]?.label ?? "",
+        items,
+        place: first === undefined ? shown.length : placeOf(first),
+        tier: Math.min(...items.map(({ tier }) => tier)),
+      };
+    })
+    .sort((left, right) => left.place - right.place || left.tier - right.tier)
+    .map(({ title, items }) => ({
+      title,
+      items: items.map(({ item, text, spans }) => ({
+        ...item(),
+        marks: marksOf(text, spans),
+      })),
     }));
-  return items.length === 0 ? [] : [{ title: "Attachments", items }];
 }
 
 export function suggestMentions(json: string): string {
   const question = JSON.parse(json) as MentionQuestion;
-  question.query = question.query.trim();
-  const { query, trigger } = question;
-  const all = known.get(question.server);
-  const hasThreads = query !== "" && all !== undefined;
-  const isUsual = trigger === "@";
-  const threads =
-    hasThreads && (isUsual || trigger === "#")
-      ? threadCandidates(all, question)
-      : [];
-  const named =
-    hasThreads && isUsual
-      ? [
-          ...namedCandidates(all.projects, query, "project"),
-          ...namedCandidates(all.sections, query, "section"),
-        ]
-      : [];
-  const paths = isUsual ? pathCandidates(question) : [];
-  const { groups } = orderMentionCandidates(
-    [
-      ...(query.includes("/")
-        ? [...paths, ...threads, ...named]
-        : [...threads, ...named, ...paths]),
-      ...pluginCandidates(question),
-    ],
-    query,
+  const sure = candidates(question, false);
+  const isGood = sure.some(({ tier }) => tier <= MIDDLE);
+  const found = isGood ? sure : candidates(question, true);
+  const isLate = !isGood && !question.isAll && found.length > 0;
+  return JSON.stringify({
+    groups: isLate ? [] : grouped(found, question.shown),
+    isLate,
+  });
+}
+
+export function askLooser(json: string): string {
+  const question = JSON.parse(json) as MentionQuestion;
+  const { terms } = readQuery(question.query);
+  const words = terms
+    .map(({ letters }) => letters)
+    .filter(({ length }) => length > 2)
+    .sort((left, right) => right.length - left.length);
+  const sure = candidates(question, false);
+  const has = (kind: string) =>
+    sure.some(({ group }) => group.startsWith(kind));
+  if (terms.length > 1) {
+    const isEnough = has("path:") && has("plugin:");
+    return JSON.stringify(isEnough ? [] : words.slice(0, 2));
+  }
+  const [word] = words;
+  const isEnough =
+    word === undefined ||
+    word.length < 5 ||
+    sure.some(({ tier }) => tier <= MIDDLE);
+  return JSON.stringify(
+    isEnough ? [] : [word.slice(0, Math.ceil(word.length / 2))],
   );
-  const shown = groups.map(({ label, suggestions }): DisplaySuggestions => ({
-    title: label,
-    items: suggestions.map((suggestion): DisplaySuggestion => {
-      const resource = resourceOf(suggestion);
-      return {
-        id: JSON.stringify([suggestion.kind, suggestion.replacement]),
-        title: resource.label,
-        detail: detailOf(suggestion),
-        icon: promptMentionIconName(resource),
-        text:
-          resource.kind === "plugin"
-            ? resource.label.startsWith(trigger)
-              ? resource.label
-              : `${trigger}${resource.label}`
-            : serializedTextForPromptMentionResource(resource),
-        resource: JSON.stringify(resource),
-        submits: false,
-      };
-    }),
-  }));
-  return JSON.stringify([...(isUsual ? attached(question) : []), ...shown]);
 }
 
 interface CommandQuestion {
@@ -425,6 +649,29 @@ interface CommandQuestion {
   commands: ProviderCommand[];
   options: Pick<SystemExecutionOptionsResponse, "providers"> | null;
   providerId: string | null;
+}
+
+function findCommand(
+  { name, source, description, argumentHint }: ProviderCommandSuggestion,
+  text: Text,
+  query: Query,
+  forgives: boolean,
+): Hit | null {
+  if (query.terms.length === 0) return { tier: EXACT, spans: [] };
+  const hit = find(query, text, undefined, forgives);
+  const parts = source === "skill" ? name.split(":") : [name];
+  const last = parts.at(-1) ?? name;
+  const own =
+    parts.length > 1 ? find(query, readText(last), undefined, false) : null;
+  if (own !== null && own.tier <= BEGINS) {
+    return { tier: BEGINS, spans: hit?.spans ?? [] };
+  }
+  if (hit !== null && hit.tier <= LETTERS) return hit;
+  return [description, argumentHint].some((words) =>
+    words?.toLowerCase().includes(query.raw),
+  )
+    ? { tier: LETTERS + 0.5, spans: [] }
+    : hit;
 }
 
 export function suggestCommands(json: string): string {
@@ -462,19 +709,31 @@ export function suggestCommands(json: string): string {
         ),
     );
   const seen = new Set<string>();
-  const merged = filterCommandSuggestions([...own, ...found], query).filter(
-    ({ source, name }) => {
+  const wanted = readQuery(query);
+  const merged = [...own, ...found]
+    .filter(({ source, name }) => {
       const key = `${source}:${name}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    },
+      return !seen.has(key) && seen.add(key);
+    })
+    .map((command) => ({ command, text: readText(command.name) }));
+  const matching = (forgives: boolean) =>
+    merged.flatMap(({ command, text }) => {
+      const hit = findCommand(command, text, wanted, forgives);
+      return hit === null ? [] : [{ command, text, hit }];
+    });
+  const sure = matching(false);
+  const matches = (
+    sure.some(({ hit }) => hit.tier <= MIDDLE) ? sure : matching(true)
+  ).sort(
+    (left, right) =>
+      left.hit.tier - right.hit.tier ||
+      providerCommandSectionRank(left.command) -
+        providerCommandSectionRank(right.command),
   );
-  const groups = groupCommandSuggestions(
-    orderCommandSuggestions(merged, query),
-  );
-  return JSON.stringify(
-    groups.map(({ label, suggestions }): DisplaySuggestions => ({
+  const hits = new Map(matches.map((match) => [match.command, match]));
+  const groups = groupCommandSuggestions([...hits.keys()]);
+  return JSON.stringify({
+    groups: groups.map(({ label, suggestions }): DisplaySuggestions => ({
       title: label,
       items: suggestions.map((command): DisplaySuggestion => {
         const resource: PromptMentionResource = {
@@ -486,9 +745,13 @@ export function suggestCommands(json: string): string {
           label: command.name,
           argumentHint: command.argumentHint,
         };
+        const match = hits.get(command);
+        const marks =
+          match === undefined ? [] : marksOf(match.text, match.hit.spans);
         return {
           id: JSON.stringify([command.source, command.origin, command.name]),
           title: `${trigger}${command.name}`,
+          marks: marks.map(([from, to]) => [from + 1, to + 1]),
           detail: command.description ?? command.argumentHint,
           icon: promptMentionIconName(resource),
           text: serializedTextForPromptMentionResource(resource),
@@ -497,5 +760,6 @@ export function suggestCommands(json: string): string {
         };
       }),
     })),
-  );
+    isLate: false,
+  });
 }

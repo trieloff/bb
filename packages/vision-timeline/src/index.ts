@@ -883,6 +883,8 @@ export { describeQueue, editQueued } from "./queue.js";
 export { describeRequests } from "./requests.js";
 export { describeStep } from "./step.js";
 export {
+  askLooser,
+  learnArchived,
   learnThreads,
   suggestCommands,
   suggestMentions,

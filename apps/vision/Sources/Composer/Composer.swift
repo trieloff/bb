@@ -78,6 +78,10 @@ final class Composer {
     @ObservationIgnored var found: SuggestionMatch.Found?
     @ObservationIgnored var declined: SuggestionMatch.Found?
     @ObservationIgnored var lookup: Task<Void, Never>?
+    /// What the server found last, which is there before it answers again.
+    @ObservationIgnored var finds: [Finds] = []
+    /// Whether to take the first one, once it's known what that is.
+    @ObservationIgnored var isTaking = false
     @ObservationIgnored var past: PastMessages?
 
     /// What a button has the box write where the cursor is.

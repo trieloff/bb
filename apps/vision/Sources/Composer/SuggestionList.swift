@@ -64,8 +64,6 @@ struct SuggestionList: View {
         }
     }
 
-    private var query: String { composer.found?.query ?? "" }
-
     private func list(_ suggestions: PromptSuggestions) -> some View {
         ScrollViewReader { reader in
             ScrollView {
@@ -192,7 +190,7 @@ struct SuggestionList: View {
                 .foregroundStyle(item.threadID.flatMap(model.board.colours)?.ink ?? .softWords)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {
-                MarkedTitle(title: item.title, query: query)
+                MarkedTitle(item: item)
                     .font(.body)
                     .lineLimit(1)
                 if let detail = item.detail {
@@ -210,12 +208,11 @@ struct SuggestionList: View {
 /// A name with the letters that were found in it bold and in a colour.
 private struct MarkedTitle: View {
     @Environment(\.self) private var environment
-    let title: String
-    let query: String
+    let item: PromptSuggestions.Item
 
     var body: some View {
-        var text = AttributedString(title)
-        for range in SuggestionMatch.ranges(of: query, in: title) {
+        var text = AttributedString(item.title)
+        for range in item.marked {
             guard let part = Range(range, in: text) else { continue }
             text[part].foregroundColor = Shade.link.resolve(in: environment)
             text[part].inlinePresentationIntent = .stronglyEmphasized

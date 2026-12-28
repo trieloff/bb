@@ -563,6 +563,28 @@ extension SmokeTests {
             "The next one isn't there")
     }
 
+    func testFindsAThreadDespiteAMistake() throws {
+        try begin(in: .search)
+        startWriting()
+        let first = app.scrollViews["suggestions"].buttons.firstMatch
+        let words = ["mode drak": DemoThread.toggle, "chekcout": .checkout]
+        for (typed, thread) in words.sorted(by: { $0.key < $1.key }) {
+            messageBox.typeText("@\(typed)")
+            XCTAssertTrue(
+                until(within: 10) { first.exists && first.label.hasPrefix(thread.title) },
+                "@\(typed) doesn't lead to “\(thread.title)”")
+            XCTAssertTrue(first.isSelected, "Return would take another")
+            if let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] {
+                try XCUIScreen.main.screenshot().pngRepresentation.write(
+                    to: URL(filePath: folder).appending(path: "mention \(typed).png"))
+            }
+            app.typeKey(.return, modifierFlags: [])
+            XCTAssertTrue(until { !message.contains("@\(typed)") }, "Return doesn't take it")
+            XCTAssertTrue(first.goes(), "The list stays")
+            XCTAssertNotEqual(message, "", "It's sent instead")
+        }
+    }
+
     func testTakesASuggestion() throws {
         try begin(in: .search)
         expect(messageBox, "The message box doesn't show up")

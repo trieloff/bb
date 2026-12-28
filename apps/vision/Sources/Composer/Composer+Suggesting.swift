@@ -12,6 +12,10 @@ extension Composer {
     /// How long to wait for the next letter before asking the server.
     private static let pause = Duration.milliseconds(120)
     private static let most = "16"
+    /// For less than what's written, of which most won't do.
+    private static let mostLoosely = "100"
+    /// How many answers to keep for the next letter.
+    private static let mostFinds = 4
 
     // MARK: - Suggesting
 
@@ -27,6 +31,7 @@ extension Composer {
         if let declined, declined.trigger == next.trigger, declined.start == next.start { return }
         declined = nil
         lookup?.cancel()
+        isTaking = false
         lookup = Task { await suggest(for: next) }
     }
 
@@ -34,6 +39,8 @@ extension Composer {
         lookup?.cancel()
         lookup = nil
         found = nil
+        finds = []
+        isTaking = false
         if suggestions != nil { suggestions = nil }
     }
 
@@ -59,44 +66,83 @@ extension Composer {
         }
         // Threads are here already, files take a moment.
         await server.learnThreads(with: engine)
-        if suggestions == nil {
-            show(try? await engine.mentions(question(found, Finds())), for: found, isAll: false)
+        let archive = Task { await server.learnArchived(with: engine) }
+        let earlier = finds
+        let ask = { (finds: [Finds], isAll: Bool) in
+            try? await engine.mentions(self.question(found, finds, isAll: isAll))
         }
+        show(await ask(earlier, false), for: found, isAll: false)
         try? await Task.sleep(for: Self.pause)
         guard !Task.isCancelled else { return }
-        let finds = await finds(found)
+        var finds = [await finds(found.query, found.trigger)] + earlier
+        await archive.value
         guard !Task.isCancelled else { return }
-        show(try? await engine.mentions(question(found, finds)), for: found)
+        let words = try? await engine.looserWords(question(found, finds, isAll: false))
+        if let words, !words.isEmpty {
+            show(await ask(finds, false), for: found, isAll: false)
+            async let one = self.finds(words[0], found.trigger, most: Self.mostLoosely)
+            async let other =
+                words.count > 1
+                ? self.finds(words[1], found.trigger, most: Self.mostLoosely) : nil
+            finds += await [one, other].compactMap(\.self)
+            guard !Task.isCancelled else { return }
+        }
+        self.finds = Array(finds.prefix(Self.mostFinds))
+        show(await ask(finds, true), for: found)
     }
 
     private func show(
-        _ groups: [PromptSuggestions.Group]?, for found: SuggestionMatch.Found, isAll: Bool = true
+        _ answer: PromptSuggestions.Answer?, for found: SuggestionMatch.Found, isAll: Bool = true
     ) {
         guard !Task.isCancelled, found == self.found else { return }
-        let groups = groups ?? []
+        let groups = answer?.groups ?? []
         guard groups.isEmpty else {
-            let first = groups.first?.items.first?.id
-            suggestions = PromptSuggestions(groups: groups, current: first)
+            // What's chosen stays that, whatever comes after it.
+            let current = shown(for: found)?.current ?? groups.first?.items.first?.id
+            let next = PromptSuggestions(groups: groups, current: current, about: found)
+            if next != suggestions { suggestions = next }
+            if isTaking { _ = press(.enter) }
             return
         }
-        guard isAll else { return }
-        if found.query.isEmpty {
-            suggestions = found.isCommand ? nil : PromptSuggestions(groups: [], note: "Type a name")
-        } else {
+        guard isAll else {
             // With more than a word it's likely a sentence.
+            if answer?.isLate != true, found.query.contains(" ") { suggestions = nil }
+            return
+        }
+        isTaking = false
+        if found.query.isEmpty {
+            suggestions =
+                found.isCommand
+                ? nil : PromptSuggestions(groups: [], note: "Type a name", about: found)
+        } else {
             suggestions =
                 found.query.contains(" ")
-                ? nil : PromptSuggestions(groups: [], note: "Nothing found")
+                ? nil : PromptSuggestions(groups: [], note: "Nothing found", about: found)
         }
     }
 
-    private struct Finds {
+    private func shown(for found: SuggestionMatch.Found) -> PromptSuggestions? {
+        suggestions?.about == found ? suggestions : nil
+    }
+
+    /// What the server and its plugins found, as JSON.
+    struct Finds {
+        let asked: String
         var paths = "[]"
         var storage = "[]"
         var plugins = "[]"
+
+        fileprivate var json: String {
+            PromptQuestion([
+                "asked": .of(asked), "paths": .raw(paths), "storage": .raw(storage),
+                "plugins": .raw(plugins),
+            ]).json
+        }
     }
 
-    private func question(_ found: SuggestionMatch.Found, _ finds: Finds) -> PromptQuestion {
+    private func question(
+        _ found: SuggestionMatch.Found, _ finds: [Finds], isAll: Bool
+    ) -> PromptQuestion {
         struct File: Encodable { let path, name, type: String }
         let files = attachments.map {
             File(path: $0.path, name: $0.name, type: $0.isPicture ? "localImage" : "localFile")
@@ -105,8 +151,8 @@ extension Composer {
             "server": .of(server.id), "trigger": .of(String(found.trigger)),
             "query": .of(found.query), "threadId": .of(threadID), "projectId": .of(projectID),
             "environmentId": .of(environmentID), "attachments": .of(files),
-            "paths": .raw(finds.paths), "storage": .raw(finds.storage),
-            "plugins": .raw(finds.plugins),
+            "finds": .raw("[\(finds.map(\.json).joined(separator: ","))]"),
+            "shown": .of(shown(for: found)?.items.map(\.id) ?? []), "isAll": .of(isAll),
         ])
     }
 
@@ -114,15 +160,22 @@ extension Composer {
         if case .thread(let thread) = place { thread.threadID } else { nil }
     }
 
-    /// What the server and its plugins find.
-    private func finds(_ found: SuggestionMatch.Found) async -> Finds {
-        let query = found.query.trimmingCharacters(in: .whitespaces)
-        var finds = Finds()
+    /// What the server and its plugins find. A capital letter would have the server
+    /// tell capitals and small letters apart.
+    private func finds(
+        _ query: String, _ trigger: Character, most: String = most
+    ) async -> Finds {
+        let query = query.trimmingCharacters(in: .whitespaces).lowercased()
+        var finds = Finds(asked: query)
         guard !query.isEmpty else { return finds }
-        async let plugins = pluginFinds(query, found.trigger)
-        if found.trigger == "@" {
-            async let paths = paths(query)
-            async let storage = storage(query)
+        async let plugins = pluginFinds(query, trigger)
+        if trigger == "@" {
+            let values = [
+                "query": query, "limit": most, "includeFiles": "true",
+                "includeDirectories": "true",
+            ]
+            async let paths = paths(values)
+            async let storage = storage(values)
             finds.paths = await paths
             finds.storage = await storage
         }
@@ -130,12 +183,7 @@ extension Composer {
         return finds
     }
 
-    private func pathQuery(_ query: String) -> [String: String?] {
-        ["query": query, "limit": Self.most, "includeFiles": "true", "includeDirectories": "true"]
-    }
-
-    private func paths(_ query: String) async -> String {
-        let values = pathQuery(query)
+    private func paths(_ values: [String: String?]) async -> String {
         if let environmentID {
             let path = "environments/\(environmentID)/paths"
             async let own = server.perhaps(path, values.merging(["folders": "main"]) { $1 })
@@ -149,11 +197,10 @@ extension Composer {
             in: [server.perhaps("projects/\(projectID)/paths", values.merging(["hostId": host]) { $1 })])
     }
 
-    private func storage(_ query: String) async -> String {
+    private func storage(_ values: [String: String?]) async -> String {
         guard let threadID else { return "[]" }
         return await Self.list(
-            "paths",
-            in: [server.perhaps("threads/\(threadID)/thread-storage/paths", pathQuery(query))])
+            "paths", in: [server.perhaps("threads/\(threadID)/thread-storage/paths", values)])
     }
 
     private func pluginFinds(_ query: String, _ trigger: Character) async -> String {
@@ -229,7 +276,9 @@ extension Composer {
             guard let suggestions,
                 let item = suggestions.items.first(where: { $0.id == suggestions.current })
             else { return false }
-            take(item)
+            // These may be for what was there a letter ago.
+            isTaking = suggestions.about.map { $0 != found } ?? false
+            if !isTaking { take(item) }
             return true
         case .escape:
             if suggestions == nil { requestFocus(false) } else { decline() }

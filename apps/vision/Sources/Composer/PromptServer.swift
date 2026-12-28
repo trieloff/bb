@@ -19,6 +19,7 @@ final class PromptServer {
 
     let session: ServerSession
     private var known: [String: (text: String, time: ContinuousClock.Instant)] = [:]
+    private var lessons: [String: Lesson] = [:]
 
     init(session: ServerSession) { self.session = session }
 
@@ -50,12 +51,47 @@ final class PromptServer {
         return try? JSONDecoder().decode(Settings.self, from: Data(text.utf8))
     }
 
+    // MARK: - What there is to mention
+
+    /// Something bb's code learns from the server, and goes on learning after whoever
+    /// asked for it doesn't wait any more.
+    private struct Lesson {
+        let task: Task<Bool, Never>
+        let time = ContinuousClock.now
+        /// Whether an earlier one can do meanwhile.
+        let isKnown: Bool
+    }
+
     /// Has bb's code know the threads and projects there are to mention.
     func learnThreads(with engine: TimelineEngine) async {
-        let path = "sidebar-bootstrap"
-        if let known = known[path], known.time + .seconds(30) > .now { return }
-        guard let text = await perhaps(path, age: .seconds(30)) else { return }
-        try? await engine.learnThreads(of: id, text)
+        await learn(for: .seconds(30), from: "sidebar-bootstrap") { [id] text in
+            try await engine.learnThreads(of: id, text)
+        }
+    }
+
+    /// The same for archived threads, which are many and seldom change.
+    func learnArchived(with engine: TimelineEngine) async {
+        await learn(for: .seconds(600), from: "threads", ["archived": "true"]) { [id] text in
+            try await engine.learnArchived(of: id, text)
+        }
+    }
+
+    private func learn(
+        for age: Duration, from path: String, _ query: [String: String?] = [:],
+        by teach: @escaping @Sendable (String) async throws -> Void
+    ) async {
+        var lesson = lessons[path]
+        if lesson.map({ $0.time + age <= .now }) ?? true {
+            let last = lesson
+            let task = Task {
+                guard let text = await perhaps(path, query) else { return false }
+                return (try? await teach(text)) != nil
+            }
+            lesson = Lesson(task: task, isKnown: last != nil)
+            lessons[path] = lesson
+        }
+        guard let lesson, !lesson.isKnown else { return }
+        if await !lesson.task.value { lessons[path] = nil }
     }
 
     @discardableResult

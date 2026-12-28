@@ -184,7 +184,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   dictation and paste. It's one row, also while you write, and grows by a few lines
   before it scrolls. You can write at once, before bb's page is there. What you
   don't send stays with its thread, across launches too. What `@`, `/` and `#` find
-  is in a list above the box. Quotes and files are above the text, each with a
+  is in a list above the box: by a few letters, by words in any order, or with a
+  mistake in one, and a thread also by its project and a word of its title. Archived
+  threads are among them. Quotes and files are above the text, each with a
   button that takes it out. With a real keyboard, Return sends, Shift-Return starts
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
@@ -946,6 +948,24 @@ what the request looks like, what `@`, `/` and `#` find, and which places a proj
 can run at. That's in `prompt.ts`, `suggestions.ts` and `places.ts` of
 `packages/vision-timeline`. `PromptRules.swift` has the same types, so change both
 together.
+
+`finding.ts` says what a word finds, the same for all there is to mention and for
+commands. The best is first, as Return takes it: the whole name, its beginning, the
+beginning of a word, several words in any order, the middle of a word, letters in
+order, and last a word with one mistake. Capitals, accents, spaces and hyphens don't
+count. Letters in order go on within a word or at the start of the next. A word needs
+four letters for a mistake, the first one right or swapped with the second, and with
+fewer than six it's compared with whole words. Mistakes only count if nothing is found
+without one, in any list: a wrong guess is worse than none. Among equals, what's
+closest to the thread is first, then the latest, and archived threads are last.
+
+Threads, projects and sections are in the app, so each letter finds them at once.
+Files and what plugins have come from the server a moment later, and stay below what's
+already there. Until all is in, guesses wait, and Return waits for the word as it is
+now. The server finds a file only by letters in order, and GitHub's plugin only by
+words as they stand. So for several words, or a mistake, the app asks again for less
+(`askLooser`) and looks through the answers itself. `test/suggestions.test.ts` has a
+table of what has to be found and what mustn't.
 
 `BoxNews.swift` puts all that goes on around a thread in one order, and gives the first
 that may have it the line at the head of the box; `BoxSigns.swift` has the rest. Whatever

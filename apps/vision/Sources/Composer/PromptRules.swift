@@ -77,6 +77,8 @@ struct PromptChoices: Encodable, Equatable, Sendable {
 struct PromptSuggestions: Equatable, Sendable {
     struct Item: Decodable, Equatable, Identifiable, Sendable {
         let id, title: String
+        /// Where in the title the letters are that were found, in UTF-16.
+        var marks: [[Int]] = []
         let detail: String?
         /// The name of one of bb's icons.
         let icon: String
@@ -93,6 +95,19 @@ struct PromptSuggestions: Equatable, Sendable {
             let resource = try? JSONDecoder().decode(Resource.self, from: Data(resource.utf8))
             return resource?.kind == "thread" ? resource?.threadId : nil
         }
+
+        var marked: [Range<String.Index>] {
+            marks.compactMap { mark in
+                guard mark.count == 2, mark[0] <= mark[1] else { return nil }
+                return Range(NSRange(location: mark[0], length: mark[1] - mark[0]), in: title)
+            }
+        }
+    }
+
+    struct Answer: Decodable, Equatable, Sendable {
+        let groups: [Group]
+        /// Whether there's something, but not good enough to show before all is in.
+        let isLate: Bool
     }
 
     struct Group: Decodable, Equatable, Sendable {
@@ -105,6 +120,8 @@ struct PromptSuggestions: Equatable, Sendable {
     var note: String?
     /// The one the keyboard would take.
     var current: Item.ID?
+    /// The word they are for, if they are for one.
+    var about: SuggestionMatch.Found?
 
     var items: [Item] { groups.flatMap(\.items) }
 }
@@ -137,11 +154,17 @@ extension TimelineEngine {
         try answer("describePlaces", question)
     }
 
-    func mentions(_ question: PromptQuestion) throws -> [PromptSuggestions.Group] {
+    func mentions(_ question: PromptQuestion) throws -> PromptSuggestions.Answer {
         try answer("suggestMentions", question)
     }
 
-    func commands(_ question: PromptQuestion) throws -> [PromptSuggestions.Group] {
+    /// What else to ask the server and its plugins, as they don't know what to do with
+    /// several words or a mistake.
+    func looserWords(_ question: PromptQuestion) throws -> [String] {
+        try answer("askLooser", question)
+    }
+
+    func commands(_ question: PromptQuestion) throws -> PromptSuggestions.Answer {
         try answer("suggestCommands", question)
     }
 
@@ -167,6 +190,10 @@ extension TimelineEngine {
 
     func learnThreads(of server: String, _ bootstrap: String) throws {
         try call("learnThreads", server, bootstrap, on: code)
+    }
+
+    func learnArchived(of server: String, _ threads: String) throws {
+        try call("learnArchived", server, threads, on: code)
     }
 
     private func answer<Answer: Decodable>(
