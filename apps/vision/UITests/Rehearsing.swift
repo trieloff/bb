@@ -152,13 +152,12 @@ extension SmokeTests {
         if thread == nil, isConnected { choose(tab: tab) }
     }
 
-    /// Whether the keyboard is in the window, with what's above it moved up. XCTest finds it
-    /// before that, and what it types puts it away for a second. On Vision Pro it's elsewhere.
-    func keyboardComes() -> Bool {
-        #if os(visionOS)
-            true
-        #else
-            until(within: 5) {
+    /// Until the keyboard is in the window, with what's above it moved up. XCTest finds it before
+    /// that, and what it types puts it away for a second. After it has typed, the system may
+    /// also take it for a keyboard of its own and show none at all.
+    func waitForKeyboardToSettle() {
+        #if !os(visionOS)
+            _ = until(within: 2.5) {
                 let keyboard = app.keyboards.firstMatch
                 return keyboard.exists && keyboard.frame.minY < app.frame.maxY - 50
             }

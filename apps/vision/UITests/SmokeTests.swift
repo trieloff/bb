@@ -530,14 +530,13 @@ final class SmokeTests: XCTestCase {
 
     /// Until the box has moved up above it.
     private func waitForKeyboard() {
-        #if os(visionOS)
-            // It opens in the room, away from the window.
-            XCTAssertTrue(until { hasKeyboard }, "There's no keyboard")
-        #else
-        XCTAssertTrue(keyboardComes(), "There's no keyboard")
-        let send = app.buttons["send-message"].firstMatch
-        XCTAssertTrue(
-            until { send.frame.maxY < app.keyboards.firstMatch.frame.minY }, "The keyboard covers the box")
+        XCTAssertTrue(until { hasKeyboard }, "What's typed goes elsewhere")
+        waitForKeyboardToSettle()
+        // On Vision Pro it opens in the room, away from the window.
+        #if !os(visionOS)
+            let (send, keyboard) = (app.buttons["send-message"].firstMatch, app.keyboards.firstMatch)
+            XCTAssertTrue(
+                until { !keyboard.exists || send.frame.maxY < keyboard.frame.minY }, "The keyboard covers the box")
         #endif
     }
 

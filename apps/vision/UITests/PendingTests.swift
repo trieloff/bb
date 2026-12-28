@@ -501,7 +501,8 @@ extension SmokeTests {
                 XCTAssertEqual(message, "", "It has the words of the one before")
                 startWriting()
                 app.typeText(words(for: thread))
-                XCTAssertTrue(until { send.isEnabled }, "It can't be sent to “\(thread.title)”")
+                XCTAssertTrue(
+                    until { send.isEnabled }, "“\(message)” can't be sent to “\(thread.title)”")
             }
             for thread in [DemoThread.toggle, .checkout] {
                 open(thread)
@@ -607,7 +608,7 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH 'Add a dark mode toggle'")
         ).firstMatch
         expect(thread, "No thread is suggested")
-        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        waitForKeyboardToSettle()
         thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken")
@@ -618,7 +619,7 @@ extension SmokeTests {
         XCTAssertEqual(messageBox.frame.height, height, accuracy: 1, "It makes the box higher")
         messageBox.typeText("@dark")
         expect(thread, "It isn't suggested again")
-        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        waitForKeyboardToSettle()
         thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken again")
@@ -628,7 +629,7 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH '/recipe-30'")
         ).firstMatch
         expect(command, "No command is suggested", within: 5)
-        XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        waitForKeyboardToSettle()
         command.rest()
         command.tap()
         XCTAssertTrue(command.goes(), "The list stays")
