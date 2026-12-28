@@ -266,11 +266,15 @@ export async function takeTurn(
       await pause(limits.look);
     }
     const front = Date.now();
-    const patience = setTimeout(
-      async () => say(`First in line, waiting for ${await outsider()}`),
-      limits.look,
-    );
-    const unlock = await takeLock().finally(() => clearTimeout(patience));
+    let isFree = false;
+    const looking = setInterval(async () => {
+      const other = await outsider().catch(() => null);
+      if (other && !isFree) say(`First in line, waiting for ${other}`);
+    }, limits.look);
+    const unlock = await takeLock().finally(() => {
+      isFree = true;
+      clearInterval(looking);
+    });
     release = async () => {
       rmSync(NOTE, { force: true });
       mine.delete(NOTE);
