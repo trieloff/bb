@@ -1,5 +1,4 @@
 import Foundation
-import SwiftUI
 import Testing
 import UIKit
 
@@ -103,59 +102,6 @@ struct ShotTests {
         defer { samples.remove() }
         try samples.add("One.png", ago: 2.1)
         #expect(try await Shots.newest(in: samples.folder).map(\.words) == ["Screenshot, 2 minutes ago"])
-    }
-
-    /// A Mac's tray in each look, also for a person to look at in the folder `BB_PICTURES`.
-    @Test func drawsThemInTheirOwnProportions() async throws {
-        defer { samples.remove() }
-        let sizes = [(1280, 800), (590, 1280), (900, 500), (1600, 90), (1100, 760)]
-        for (index, (width, height)) in sizes.enumerated() {
-            try samples.add(
-                "\(index).png", ago: Double(index * 7 + 1),
-                picture: page(CGSize(width: width, height: height), hue: Double(index) / 5))
-        }
-        let tray = try tray()
-        tray.isOn = true
-        let composer = composer(with: tray)
-        await composer.openTray()
-        let folder = try #require(tray.folder)
-        tray.arrived[folder.shots[1].id] = "kept/1.png"
-        composer.attachments = [
-            .init(json: "{}", path: "kept/1.png", name: "1.png", isPicture: true, projectID: nil)
-        ]
-        let staged = try StagedWindow(size: CGSize(width: 900, height: ShotPlace.height + 40))
-        for style in [UIUserInterfaceStyle.light, .dark] {
-            staged.window.overrideUserInterfaceStyle = style
-            staged.window.rootViewController = UIHostingController(
-                rootView: ShotStrip(composer: composer, folder: folder, height: ShotPlace.height)
-                    .padding(20).background(.background))
-            staged.window.isHidden = false
-            try await Task.sleep(for: .seconds(1))
-            let picture = UIGraphicsImageRenderer(bounds: staged.window.bounds).image { _ in
-                staged.window.drawHierarchy(in: staged.window.bounds, afterScreenUpdates: true)
-            }
-            #expect(picture.size == staged.window.bounds.size)
-            guard let place = ProcessInfo.processInfo.environment["BB_PICTURES"] else { continue }
-            try #require(picture.pngData()).write(
-                to: URL(filePath: place).appending(path: "mac-strip-\(style == .dark ? "dark" : "light").png"))
-        }
-    }
-
-    /// Something like a window, which nobody has.
-    private func page(_ size: CGSize, hue: Double) -> UIImage {
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { context in
-            UIColor(hue: hue, saturation: 0.08, brightness: 0.97, alpha: 1).setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            UIColor(hue: hue, saturation: 0.45, brightness: 0.7, alpha: 1).setFill()
-            context.fill(CGRect(x: 0, y: 0, width: size.width, height: 60))
-            UIColor(hue: hue, saturation: 0.2, brightness: 0.8, alpha: 1).setFill()
-            for line in 0..<Int(size.height / 70) {
-                let width = size.width * (line % 3 == 0 ? 0.5 : 0.8)
-                context.fill(CGRect(x: 40, y: 100 + Double(line) * 70, width: width, height: 24))
-            }
-        }
     }
 
     // MARK: - The switch

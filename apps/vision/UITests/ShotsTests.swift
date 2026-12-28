@@ -49,9 +49,9 @@ extension SmokeTests {
         shots.element(boundBy: 0).tap()
         XCTAssertTrue(until { !shots.element(boundBy: 0).isSelected }, "It can't be taken back")
 
-        let count = shots.count
         try take("phone-dark")
-        XCTAssertTrue(until(within: 10) { shots.count > count }, "A new one doesn't turn up")
+        XCTAssertTrue(
+            until(within: 10) { shots.element(boundBy: 2).isSelected }, "A new one doesn't turn up first")
 
         tapBox()
         app.typeText("Look")
@@ -73,28 +73,6 @@ extension SmokeTests {
         expect(menuItem("Photos"), "Without the tray, a tap doesn't open the menu", within: 5)
         XCTAssertFalse(tray.exists, "It can't be switched off")
     }
-
-    #if os(iOS)
-        /// For a person to look at, if TEST_RUNNER_BB_PICTURES names a folder.
-        func testShowsTheTray() throws {
-            guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else {
-                throw XCTSkip("There's no folder for the pictures.")
-            }
-            try take("phone-dark", "home-dark", "phone-light", "home-light", "phone-dark", "phone-light")
-            for look in ["light", "dark"] {
-                for isWriting in [false, true] {
-                    try begin(in: .checkout, looking: look == "dark" ? ["dark"] : [])
-                    if isWriting { startWriting() }
-                    switchThemOn()
-                    shots.element(boundBy: 1).tap()
-                    RunLoop.current.run(until: .now + 1)
-                    let name = "tray \(look)\(isWriting ? " keyboard" : "").png"
-                    try XCUIScreen.main.screenshot().pngRepresentation.write(
-                        to: URL(filePath: folder).appending(path: name))
-                }
-            }
-        }
-    #endif
 
     private func tapBox() { messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
 }
