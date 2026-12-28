@@ -3,15 +3,17 @@ export const TIMES = {
   start: 8 * MINUTE,
   startWithoutPermission: 3 * MINUTE,
   silence: 3 * MINUTE,
+  stop: MINUTE,
   tests: 30 * MINUTE,
 };
 
-export function isOverdue({ began, firstTest, latest, isPermitted }, now) {
-  if (firstTest)
-    return now - latest > TIMES.silence || now - firstTest > TIMES.tests;
-  return (
-    now - began > (isPermitted ? TIMES.start : TIMES.startWithoutPermission)
-  );
+export function overdue({ began, firstTest, latest, isPermitted }, now) {
+  if (firstTest) {
+    if (now - latest > TIMES.silence) return "silence";
+    return now - firstTest > TIMES.tests ? "tests" : null;
+  }
+  const limit = isPermitted ? TIMES.start : TIMES.startWithoutPermission;
+  return now - began > limit ? "start" : null;
 }
 
 export async function twiceIfNeeded(attempt, { mayRetry = () => true, tell }) {
