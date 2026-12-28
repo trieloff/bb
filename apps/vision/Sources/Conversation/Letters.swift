@@ -16,6 +16,23 @@ extension Notice {
     }
 }
 
+/// What another thread wrote is on paper in the colours of that thread, with all that's on
+/// it in them as well. If that one isn't known, or it's from something else, the paper is
+/// like any other's, and the colours are those around it.
+struct Stationery: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.sky) private var around
+    let letter: Notice?
+    var radius = GalleryCard.corner
+
+    func body(content: Content) -> some View {
+        let own = letter?.colours(on: model.board)
+        content
+            .background(own?.letter ?? .paper, in: .rect(cornerRadius: radius))
+            .colours(of: own ?? around)
+    }
+}
+
 /// What another thread, an automation or a pull request wrote into this one.
 struct LetterRow: View {
     @Environment(\.threadColumn) private var column
@@ -35,7 +52,7 @@ struct LetterRow: View {
             }
             .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
             .padding(.horizontal, GalleryCard.margin)
-            .background(Shade.paper, in: GalleryCard.shape)
+            .modifier(Stationery(letter: letter))
             .contentShape(.contextMenuPreview, GalleryCard.shape)
             .contextMenu { LetterMenuItems(letter: letter) }
             .accessibilityElement(children: .contain)
@@ -49,18 +66,24 @@ struct LetterRow: View {
 struct LetterName: View {
     @Environment(AppModel.self) private var model
     let letter: Notice
+    /// Its paper stands for the thread then, and the name is all it takes besides.
+    var isOnItsPaper = false
 
     var body: some View {
+        let colours = letter.colours(on: model.board)
+        let ink = isOnItsPaper ? colours?.ink : nil
         HStack(spacing: 7) {
             Group {
-                if let colours = letter.from.flatMap({ model.board.colours(of: $0.threadId) }) {
+                if let ink {
+                    Image(systemName: letter.symbol).font(.footnote).foregroundStyle(ink)
+                } else if let colours {
                     ThreadDisc(colours: colours, side: 24) { Image(systemName: letter.symbol) }
                 } else {
                     Image(systemName: letter.symbol).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .accessibilityHidden(true)
-            Text(letter.name(on: model.board)).bold()
+            Text(letter.name(on: model.board)).bold().foregroundStyle(ink ?? .words)
             if let did = letter.from?.did {
                 Text(did).foregroundStyle(did == "failed" ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary)).layoutPriority(1)
             }
@@ -92,7 +115,7 @@ private struct LetterHead: View {
 
     private func line(isLink: Bool) -> some View {
         HStack(spacing: 7) {
-            LetterName(letter: letter)
+            LetterName(letter: letter, isOnItsPaper: true)
             Spacer(minLength: 0)
             if isLink {
                 Image(systemName: "chevron.forward")
@@ -113,17 +136,23 @@ extension Notice {
         if let from { return board.thread(from.threadId)?.title ?? from.name ?? "Another thread" }
         return automationId.flatMap { board.news.automations[$0] } ?? title.plain
     }
+
+    /// Those of the thread that sent it.
+    @MainActor
+    func colours(on board: ThreadBoard) -> SkyColours? { from.flatMap { board.colours(of: $0.threadId) } }
 }
 
 /// The beginning of one among several, always of the same size.
 struct LetterCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.threadColumn) private var column
+    @Environment(\.sky) private var around
     let letter: Notice
     let scale: Double
     let open: () -> Void
 
     var body: some View {
+        let colours = letter.colours(on: model.board)
         Button(action: open) {
             VStack(alignment: .leading, spacing: 0) {
                 LetterHead(letter: letter)
@@ -138,7 +167,8 @@ struct LetterCard: View {
             .padding(.horizontal, GalleryCard.margin)
             .environment(\.threadColumn, column.enclosed(by: 2 * GalleryCard.margin))
             .frame(width: LinkCard.width(scale, in: column), height: LinkCard.height(scale))
-            .modifier(PaperCard())
+            .modifier(PaperCard(paper: colours?.letter ?? .paper))
+            .colours(of: colours ?? around)
         }
         .buttonStyle(.plain)
         .contextMenu { LetterMenuItems(letter: letter) }
@@ -157,12 +187,14 @@ struct LetterSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
+    @Environment(\.sky) private var around
     let letter: Notice
     @State private var column = ThreadColumn()
 
     private var thread: ThreadSummary? { letter.from.flatMap { model.board.thread($0.threadId) } }
 
     var body: some View {
+        let colours = letter.colours(on: model.board)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
@@ -176,6 +208,7 @@ struct LetterSheet: View {
             }
             .environment(\.threadColumn, column)
             .onGeometryChange(for: Double.self) { $0.size.width } action: { column = ThreadColumn(in: $0) }
+            .background { if let colours { Rectangle().fill(colours.ground).ignoresSafeArea() } }
             .navigationTitle(letter.name(on: model.board))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -192,6 +225,7 @@ struct LetterSheet: View {
                 }
             }
         }
+        .colours(of: colours ?? around)
         .accessibilityIdentifier("letter-sheet")
         #if os(visionOS)
             .frame(minWidth: 700, minHeight: 560)

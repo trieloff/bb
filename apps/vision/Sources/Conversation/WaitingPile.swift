@@ -4,6 +4,7 @@ import SwiftUI
 /// person wrote last on top. It says once why they wait. The arrow sends them anyway,
 /// and a touch leads to each of them.
 struct WaitingPile: View {
+    @Environment(AppModel.self) private var model
     @Environment(Conversation.self) private var conversation
     @Environment(\.messageActions) private var actions
     let messages: [QueuedMessage]
@@ -36,7 +37,7 @@ struct WaitingPile: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 if let letter = top.notice {
-                    LetterName(letter: letter)
+                    LetterName(letter: letter, isOnItsPaper: true)
                     if let words = Excerpt.lines(of: letter.text.source).nonEmpty { Text(words) }
                 } else {
                     Text(top.text ?? top.title)
@@ -58,7 +59,7 @@ struct WaitingPile: View {
         .padding(.horizontal, 16)
         .padding(.top, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Shade.paper, in: .rect(cornerRadius: Self.radius))
+        .modifier(Stationery(letter: top.notice, radius: Self.radius))
         .contentShape(.rect(cornerRadius: Self.radius))
         .lightsUp(in: .rect(cornerRadius: Self.radius))
     }
@@ -91,10 +92,11 @@ struct WaitingPile: View {
 
     /// What shows of the others.
     private var behind: some View {
-        ZStack(alignment: .top) {
+        let paper = top.notice?.colours(on: model.board)?.letter ?? .paper
+        return ZStack(alignment: .top) {
             ForEach(0..<edges, id: \.self) { index in
                 UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14)
-                    .fill(Shade.paper)
+                    .fill(paper)
                     .opacity(index == 0 ? 0.6 : 0.35)
                     .frame(height: Self.step)
                     .padding(.horizontal, 18 * Double(index + 1))

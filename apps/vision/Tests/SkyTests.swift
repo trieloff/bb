@@ -23,6 +23,9 @@ struct SkyTests {
             ("words on bubble", words, shade(sky.bubble)),
             ("ink on tint", shade(sky.ink), shade(sky.tint)),
             ("ink on ground", shade(sky.ink), shade(sky.ground)),
+            ("words on letter", words, shade(sky.letter)),
+            ("ink on letter", shade(sky.ink), shade(sky.letter)),
+            ("link on letter", shade(own.inWords), shade(sky.letter)),
             ("main button", shade(sky.onMain), shade(sky.main)),
             ("link on ground", shade(own.link), shade(sky.ground)),
             ("link on tint", shade(own.link), shade(sky.tint)),
@@ -67,7 +70,7 @@ struct SkyTests {
             let sky = SkyColours(hue: hue)
             for ground in [0.11, 0.24] {
                 let ground = Color(white: ground)
-                for under in [ground, Self.over(sky.bubble.glass, ground)] {
+                for under in [ground, Self.over(sky.bubble.glass, ground), Self.over(sky.letter.glass, ground)] {
                     let link = ToneTests.contrast(sky.accents().inWords.glass, under)
                     #expect(link >= 4.5 && link > ToneTests.contrast(Shade.inWords.glass, under), "\(hue): \(link)")
                 }

@@ -281,9 +281,11 @@ struct LinkCard: View {
 
 /// How the cards look that have words on them.
 struct PaperCard: ViewModifier {
+    var paper = Shade.paper
+
     func body(content: Content) -> some View {
         content
-            .background(Shade.paper)
+            .background(paper)
             .clipShape(GalleryCard.shape)
             .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
             .contentShape(GalleryCard.shape)

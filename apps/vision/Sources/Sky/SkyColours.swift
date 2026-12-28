@@ -13,6 +13,9 @@ struct SkyColours: Equatable, Sendable {
     var tint: Shade { shade((0.948, 0.017), (0.215, 0.030)) }
     /// Behind what the person wrote.
     var bubble: Shade { shade((0.905, 0.034), (0.315, 0.045), glass: glass(0.55, 0.07, 0.42)) }
+    /// What it wrote to another thread, in there: between what's behind the messages and what
+    /// the person wrote.
+    var letter: Shade { shade((0.936, 0.026), (0.262, 0.042), glass: glass(0.55, 0.08, 0.36)) }
     /// Words in the thread's colour.
     var ink: Shade { shade((0.43, 0.085), (0.83, 0.075)) }
     /// The hills, from the furthest to the closest, and what's behind them.
