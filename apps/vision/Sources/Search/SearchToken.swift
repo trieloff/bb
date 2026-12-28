@@ -7,6 +7,8 @@ enum SearchToken: Hashable, Identifiable, Sendable {
     case coordinator(id: String, name: String)
     case week
     case unread
+    /// All that's about something, whatever it's called.
+    case topic(id: String, name: String, threadIDs: Set<String>)
 
     var id: Self { self }
 
@@ -16,6 +18,7 @@ enum SearchToken: Hashable, Identifiable, Sendable {
         case .coordinator(_, let name): "From \(name)"
         case .week: "This week"
         case .unread: "Unread"
+        case .topic(_, let name, _): name
         }
     }
 
@@ -25,8 +28,11 @@ enum SearchToken: Hashable, Identifiable, Sendable {
         case .coordinator: "point.3.connected.trianglepath.dotted"
         case .week: "calendar"
         case .unread: "envelope.badge"
+        case .topic: "chart.line.uptrend.xyaxis"
         }
     }
+
+    static let topicKind = 4
 
     /// Only one of each kind makes sense.
     var kind: Int {
@@ -35,6 +41,7 @@ enum SearchToken: Hashable, Identifiable, Sendable {
         case .coordinator: 1
         case .week: 2
         case .unread: 3
+        case .topic: Self.topicKind
         }
     }
 }
@@ -65,6 +72,11 @@ struct ThreadSieve: Equatable, Sendable {
         tokens.lazy.compactMap { if case .coordinator(let id, _) = $0 { id } else { nil } }.first
     }
 
+    /// The threads of a topic; nil without one.
+    var threadIDs: Set<String>? {
+        tokens.lazy.compactMap { if case .topic(_, _, let ids) = $0 { ids } else { nil } }.first
+    }
+
     func leaves(_ thread: ThreadSummary) -> Bool {
         tokens.allSatisfy { token in
             switch token {
@@ -72,6 +84,7 @@ struct ThreadSieve: Equatable, Sendable {
             case .coordinator(let id, _): isFamily(thread, of: id)
             case .week: (thread.archivedAt ?? thread.attentionAt) >= weekStart
             case .unread: thread.isUnread && thread.archivedAt == nil
+            case .topic(_, _, let ids): ids.contains(thread.id)
             }
         }
     }

@@ -233,12 +233,14 @@ const allThreads = () => [
 export function archivedThreads(params) {
   const parent = params.get("parentThreadId");
   const project = params.get("projectId");
+  const ids = params.get("threadIds")?.split(",");
   const offset = Number(params.get("offset") ?? 0);
   const limit = Number(params.get("limit") ?? 100);
   return allThreads()
     .filter((thread) => !thread.isDeleted && thread.archivedAt !== null)
     .filter((thread) => !parent || thread.parentThreadId === parent)
     .filter((thread) => !project || thread.projectId === project)
+    .filter((thread) => ids?.includes(thread.id) ?? true)
     .sort((a, b) => b.archivedAt - a.archivedAt)
     .slice(offset, offset + limit);
 }

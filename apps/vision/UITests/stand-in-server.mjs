@@ -109,6 +109,7 @@ import {
   withPlace,
   withThreads,
 } from "./stand-in-threads.mjs";
+import { topicAnswers } from "./stand-in-topics.mjs";
 
 const [port, upstreamPort] = process.argv.slice(2).map(Number);
 if (!port || !upstreamPort) {
@@ -178,6 +179,7 @@ const pluginAnswers = {
     ...shelfAnswers,
     ...coverAnswers,
     ...projectAnswers,
+    ...topicAnswers,
     searchWork,
   },
   automations: {
