@@ -189,6 +189,25 @@ struct CardGroundTests {
             }
         }
     }
+
+    /// New lines, those of the last days, and the oldest.
+    @Test func showsItsWaterInEveryHue() {
+        for hue in stride(from: 0, to: 360, by: 15) {
+            for isDarker in [false, true] {
+                let ground = CardGround(hue: hue, isDarker: isDarker)
+                for scheme in [ColorScheme.light, .dark] {
+                    for place in [0, 0.3, 0.6, 1] {
+                        let line = ground.water(in: scheme).color(at: place)
+                        let color = Color(
+                            red: Double(line.x), green: Double(line.y), blue: Double(line.z))
+                        #expect(
+                            contrast(color, ground.shade.color(in: scheme)) >= 1.5,
+                            "\(hue) \(scheme) \(isDarker) \(place)")
+                    }
+                }
+            }
+        }
+    }
 }
 
 struct PinPlacesTests {
@@ -308,12 +327,16 @@ struct PinSignTests {
                 ("contrast light", .light, true), ("contrast dark", .dark, true),
             ]
             // A picture doesn't wait for the water.
-            for water in waters.compactMap(\.self) {
-                for size in [(180, 104), (177, 100), (142, 88), (127, 84)] {
+            let sizes = [(180, 104), (180, 104), (177, 100), (142, 88), (127, 84)]
+            for index in 0..<(names.count - 1) * 5 {
+                let (row, column) = index.quotientAndRemainder(dividingBy: 5)
+                guard let water = waters[(row + column * 2) % 9] else { continue }
+                let size = CGSize(width: sizes[column].0, height: sizes[column].1 / 2)
+                for ground in [WaterTint.Ground.card, .darkCard, .dark] {
                     _ = await WaterPieces.shared.make(
                         WaterCut(
-                            part: water, size: CGSize(width: size.0, height: size.1 / 2), scale: 2,
-                            tint: .bright, tail: WorkDot.margin))
+                            part: water, size: size, scale: 2,
+                            tint: .own(hue: index * 47 % 360, on: ground), tail: WorkDot.margin))
                 }
             }
             for (title, scheme, isPlain) in sheets {

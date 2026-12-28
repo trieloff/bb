@@ -82,7 +82,7 @@ struct SkyBand: View {
                 .frame(width: size.width, height: size.height)
                 .clipShape(Above(surface: surface, sides: sides))
                 .accessibilityHidden(true)
-            WaterPiece(part: water, sides: sides)
+            WaterPiece(part: water, tint: colours.water(in: environment.colorScheme), sides: sides)
                 .frame(height: Self.rise)
                 .overlay {
                     if isWorking {
@@ -393,5 +393,12 @@ private struct Unfolding: ViewModifier {
                     x: rect.minX, y: rect.minY, width: rect.width,
                     height: least + (rect.height - least) * share))
         }
+    }
+}
+
+extension SkyColours {
+    /// A coordinator's water, below its picture and on its ground.
+    func water(in scheme: ColorScheme) -> WaterTint {
+        .own(hue: hue, on: scheme == .dark ? .dark : .light)
     }
 }

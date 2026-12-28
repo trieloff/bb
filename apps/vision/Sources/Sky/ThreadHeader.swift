@@ -12,6 +12,7 @@ struct ThreadHeader: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.floatingRoom) private var floatingRoom
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
     let shell: WebShell
     let thread: ThreadReference
     /// What the band behind it has.
@@ -147,7 +148,9 @@ struct ThreadHeader: View {
 
     /// What a coordinator had open in the last week.
     private func foot(_ water: WaterPart, height: Double) -> some View {
-        WaterPiece(part: water).frame(height: height).accessibilityIdentifier("header-water")
+        WaterPiece(part: water, tint: colours.water(in: scheme))
+            .frame(height: height)
+            .accessibilityIdentifier("header-water")
     }
 
     private var grip: some View {

@@ -329,9 +329,11 @@ With the [Decisions](#plugins) plugin on the server:
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
   Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the
-  colour its thread has, with its water at the foot and its name riding on that. On the right are
-  an amber sign for what it asks, a red one if it stands still, a white dot for news, and a green
-  one where the water is now while it works. Hold a row to pin it, and once there are cards, drag
+  colour its thread has, with its water at the foot and its name riding on that. The water is in
+  the card's colour too, light where work is new and deep where it's old (`WaterTint.own`), and so
+  it is below a coordinator's picture. On the right are an amber sign for what it asks, a red one
+  if it stands still, a white dot for news, and a green one where the water is now while it works.
+  Hold a row to pin it, and once there are cards, drag
   it up to them. Dragging changes their order, as does a card's menu, and it's the same in bb.
   `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and how low the
   water has to be for it, and `CardGround` is a card's ground in the thread's hue.
