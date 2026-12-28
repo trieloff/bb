@@ -258,10 +258,8 @@ private struct TimelineRows: View {
             EntryPlace(
                 entry: entry, place: keeper.sight.place(of: entry, isOlder: index < known),
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
-                conversation: conversation, keeper: keeper, focus: $focus
-            )
-            // Those that aren't made yet would come after all that are.
-            .accessibilitySortPriority(groups ? Double(entries.count - index) : 0)
+                order: groups ? Double(entries.count - index) : 0, conversation: conversation,
+                keeper: keeper, focus: $focus)
         }
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
@@ -277,6 +275,9 @@ private struct EntryPlace: View {
     let entry: Conversation.Entry
     let place: RowSight.Place
     let gap: Double
+    /// Higher for what comes sooner, as those that aren't made yet would come after all that
+    /// are. Only VoiceOver needs it: it changes in every row with each entry that comes.
+    let order: Double
     let conversation: Conversation
     let keeper: ScrollKeeper
     let focus: AccessibilityFocusState<Conversation.Entry.ID?>.Binding
@@ -291,9 +292,13 @@ private struct EntryPlace: View {
                         .accessibilityFocused(focus, equals: entry.id)
                 }
                 .accessibilityElement(children: .contain)
+                .accessibilitySortPriority(order)
         } else if groups {
             room.accessibilityFocused(focus, equals: entry.id).accessibilityElement(children: .contain)
+                .accessibilitySortPriority(order)
         } else {
+            // Only on a container of its own: here an order, even 0, would have the first button
+            // of a row take all of the row, and a touch in its middle miss it.
             room.accessibilityFocused(focus, equals: entry.id)
         }
     }
