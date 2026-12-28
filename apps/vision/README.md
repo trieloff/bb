@@ -845,15 +845,17 @@ installed. The tree has links to those, but its own code of the repository's pac
 has no pnpm: run what's in `node_modules/.bin`. Run `pnpm install` only in the checkout it
 links to.
 
-**Types without a build**, in about a minute for each platform:
+**Types without a build**, in a bit more than a minute for each platform:
 
 ```sh
 node Scripts/check.mjs ios
 ```
 
-or `mac`, `vision`, `watch` and `widgets`; all of them without a name. It needs the
-packages' modules, which each build puts in `modules`. If they're missing, or `project.yml`
-or Xcode has other versions by now, the check fails and says which build brings them.
+or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for those alone. It
+checks every target `project.yml` has for the platform, unit and UI tests too, so a new
+target or folder needs nothing here. It takes the packages' modules, which each build puts
+in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
+check fails and says which build brings them.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
