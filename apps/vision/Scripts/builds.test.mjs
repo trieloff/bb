@@ -1,0 +1,223 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, beforeEach, test } from "node:test";
+
+const place = realpathSync(
+  mkdtempSync(path.join(os.tmpdir(), "bb-vision-builds-")),
+);
+const cache = path.join(place, "cache");
+process.env.BB_VISION_CACHE = cache;
+const {
+  buildOf,
+  buildsKept,
+  findBuild,
+  holdOn,
+  keepBuild,
+  keepModules,
+  lackOfModules,
+  latestOf,
+  packagesOf,
+  productsIn,
+  stateOf,
+} = await import("./builds.mjs");
+const { thisProcess, writeWhole } = await import("./queue.mjs");
+const app = path.dirname(import.meta.dirname);
+const repo = path.join(place, "repo");
+const products = path.join(place, "products");
+const git = (...args) =>
+  execFileSync(
+    "git",
+    [
+      ...[
+        "-C",
+        repo,
+        "-c",
+        "user.name=Ada",
+        "-c",
+        "user.email=ada@example.com",
+      ],
+      ...["-c", "commit.gpgsign=false", ...args],
+    ],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+  ).trim();
+const put = (file, text) => {
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, text);
+};
+
+function commit(text) {
+  put(path.join(repo, "apps/vision/Shop.swift"), text);
+  git("add", "apps/vision/Shop.swift");
+  git("commit", "--quiet", "--message", text);
+  return stateOf(repo);
+}
+
+const keep = (state, sdk = "iphonesimulator", checkout = "~/shop") =>
+  keepBuild({
+    state,
+    checkout,
+    sdk,
+    products,
+    source: path.join(repo, "apps/vision"),
+  });
+
+const ids = () => buildsKept().map(({ id }) => id);
+
+beforeEach(() => {
+  rmSync(cache, { recursive: true, force: true });
+  rmSync(repo, { recursive: true, force: true });
+  mkdirSync(repo, { recursive: true });
+  git("init", "--quiet", "--initial-branch", "main");
+  put(path.join(products, "Shop.app/Shop"), "app");
+});
+after(() => rmSync(place, { recursive: true, force: true }));
+
+test("marks a build of a tree with changes, each with its own mark", () => {
+  const clean = commit("one");
+  assert.deepEqual([clean.id, clean.hasChanges], [clean.commit, false]);
+  const seen = new Set([clean.id]);
+  const changes = [
+    () => put(path.join(repo, "apps/vision/Shop.swift"), "edited"),
+    () => put(path.join(repo, "apps/vision/New.swift"), "added"),
+    () => put(path.join(repo, "apps/vision/New.swift"), "added again"),
+  ];
+  for (const change of changes) {
+    change();
+    const { id, hasChanges } = stateOf(repo);
+    assert.ok(hasChanges && id.startsWith(`${clean.commit}-changed-`));
+    assert.ok(!seen.has(id), id);
+    seen.add(id);
+  }
+  git("checkout", "--quiet", ".");
+  rmSync(path.join(repo, "apps/vision/New.swift"));
+  put(path.join(repo, "elsewhere.txt"), "not in the app");
+  assert.equal(stateOf(repo).id, clean.id);
+});
+
+test("finds a build by commit, branch, mark or folder", async () => {
+  const state = commit("one");
+  const clean = await keep(state);
+  put(path.join(repo, "apps/vision/Shop.swift"), "edited");
+  const changed = await keep(stateOf(repo));
+  const found = (name) => findBuild(name, ["iphonesimulator"], repo).id;
+  assert.equal(found(git("rev-parse", "HEAD")), clean.id);
+  assert.equal(found(state.commit.slice(0, 7)), clean.id);
+  assert.equal(found("main"), clean.id);
+  assert.equal(found(changed.id), changed.id);
+  assert.equal(found(changed.folder), changed.id);
+  assert.equal(latestOf("~/shop", ["iphonesimulator"]).id, changed.id);
+  assert.throws(() => latestOf("~/other", ["iphonesimulator"]), /no build/u);
+});
+
+test("says what there is when the build asked for isn't", async () => {
+  const state = commit("one");
+  await keep(state);
+  assert.throws(
+    () => findBuild("main", ["xrsimulator"], repo),
+    new RegExp(`no build of main for xrsimulator[^]*${state.id}  iphone`, "u"),
+  );
+  assert.throws(
+    () => findBuild("0000000", ["iphonesimulator"], repo),
+    /no build/u,
+  );
+  assert.throws(() => findBuild(repo, ["iphonesimulator"], repo), /no build/u);
+  assert.equal(buildOf(state, ["iphonesimulator", "xrsimulator"]), null);
+  await keep(state, "xrsimulator");
+  assert.ok(buildOf(state, ["iphonesimulator", "xrsimulator"]));
+});
+
+test("keeps its own copy of what was built and of the sources", async () => {
+  const build = await keep(commit("one"));
+  put(path.join(products, "Shop.app/Shop"), "a later app");
+  commit("two");
+  const kept = productsIn(build.folder, "iphonesimulator");
+  assert.equal(readFileSync(path.join(kept, "Shop.app/Shop"), "utf8"), "app");
+  const source = path.join(build.folder, "app/Shop.swift");
+  assert.equal(readFileSync(source, "utf8"), "one");
+});
+
+test("keeps the newest two, and older ones while they are in use", async () => {
+  const [one, two, three] = [commit("1"), commit("2"), commit("3")];
+  const used = await keep(one);
+  await holdOn(used);
+  const dead = await keep(two);
+  const users = path.join(dead.folder, "users");
+  mkdirSync(users);
+  writeWhole(path.join(users, "1.json"), {
+    ...(await thisProcess()),
+    born: "long ago",
+  });
+  await keep(three);
+  assert.deepEqual(ids(), [three.id, two.id, one.id]);
+  const four = commit("4");
+  await keep(four);
+  assert.deepEqual(ids(), [four.id, three.id, one.id]);
+  assert.ok(!existsSync(dead.folder));
+  rmSync(path.join(used.folder, "users"), { recursive: true });
+  const five = commit("5");
+  await keep(five);
+  assert.deepEqual(ids(), [five.id, four.id]);
+});
+
+test("doesn't take a build that was deleted meanwhile", async () => {
+  const build = await keep(commit("one"));
+  rmSync(build.folder, { recursive: true });
+  await assert.rejects(holdOn(build), /just deleted/u);
+});
+
+test("clears what a build left that broke off", async () => {
+  const rest = path.join(cache, "builds/abc/iphonesimulator.new/Shop");
+  put(rest, "half");
+  const state = commit("one");
+  await keep(state);
+  assert.ok(!existsSync(path.join(cache, "builds/abc")));
+  assert.deepEqual(ids(), [state.id]);
+});
+
+const versions = { Cart: "1.0", swift: "6" };
+function makeModules() {
+  put(path.join(products, "Cart.swiftmodule/arm64.swiftmodule"), "cart");
+  put(path.join(products, "Till.swiftmodule"), "till");
+  put(path.join(products, "BBVision.swiftmodule/arm64.swiftmodule"), "app");
+  keepModules("ios", products, versions);
+  return path.join(cache, "modules/ios");
+}
+
+test("knows modules that are missing, empty or of other versions", () => {
+  assert.match(lackOfModules("ios", versions), /are missing/u);
+  const folder = makeModules();
+  assert.equal(lackOfModules("ios", versions), null);
+  assert.ok(!existsSync(path.join(folder, "BBVision.swiftmodule")));
+  assert.match(lackOfModules("mac", versions), /are missing/u);
+  assert.match(
+    lackOfModules("ios", { ...versions, Cart: "1.1" }),
+    /Cart 1\.0 instead of 1\.1/u,
+  );
+  assert.match(lackOfModules("ios", { ...versions, More: "2" }), /More/u);
+  writeFileSync(path.join(folder, "Till.swiftmodule"), "");
+  assert.match(lackOfModules("ios", versions), /Till/u);
+  makeModules();
+  rmSync(path.join(folder, "Cart.swiftmodule/arm64.swiftmodule"));
+  assert.match(lackOfModules("ios", versions), /Cart/u);
+});
+
+test("reads the packages' versions, or fails", () => {
+  const project = readFileSync(path.join(app, "project.yml"), "utf8");
+  const packages = packagesOf(project);
+  assert.deepEqual(Object.keys(packages), ["A2UISwiftCore", "JSONSchema"]);
+  assert.match(packages.A2UISwiftCore, /^[0-9a-f]{40}$/u);
+  assert.throws(() => packagesOf("targets:\n  Shop:\n    type: app\n"));
+  assert.throws(() => packagesOf("packages:\n  Shop:\n    path: ../shop\n"));
+});

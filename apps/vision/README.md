@@ -745,19 +745,8 @@ iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch, an Apple Vision Pro and two s
 of Apple Watch, one after the other, and prints for each what passed, what failed and how long it took. It
 makes simulators of its own the first time and only ever has one of them running.
 
-All checkouts on a Mac share these simulators and take turns: one build at a time,
-and one simulator at a time. Whoever waits is told for which checkout, and since when.
-A run lets others in between its simulators, so `--only` on one of them needn't wait
-for a full run to end. The locks are in `~/Library/Caches/bb-vision-tests` and are
-free again as soon as the run that has them ends, however it does. Anything else that
-boots a simulator or builds can join in with
-`lockf -k ~/Library/Caches/bb-vision-tests/simulator.lock <command>`, or `build.lock`.
-`Scripts/test.mjs` needs no `lockf` around it; with one it keeps the simulator for all
-its devices and lets nobody in between.
-
-Another checkout may build while one has a simulator. With a file named `one-at-a-time` in
-`~/Library/Caches/bb-vision-tests/` they take turns for that as well, for when the Mac has
-other things to do.
+Several checkouts can do this at once on one Mac; see
+[Working side by side](#working-side-by-side).
 
 The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly. So where
 `ai-aligned-xcode` is installed, its rules don't apply here: one simulator per worktree,
@@ -779,11 +768,17 @@ the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
 - Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra` to run only those.
 - `--all` runs every test on every simulator.
 - `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
-  named; without a name, on all but the watches. `--no-build` uses the last build again.
+  named; without a name, on all but the watches.
+- `--build-only` tests nothing, and `mac` instead of a simulator is only built.
+- `--from` tests a build that's there, from any checkout: name its commit, a branch or a
+  folder. `--no-build` takes this checkout's last one.
 - `--animated` leaves the system's animations at their own speed.
-- `--clean` deletes this checkout's builds. The logs and results are in `build/test`
-  until then.
+- `--clean` deletes this checkout's logs and results. Each run has a folder of its own
+  for them in `build/test/runs`, and the last five stay.
 - `--delete-simulators` deletes the simulators, for all checkouts.
+
+If the simulator didn't start, or the app couldn't be installed, there's one more try. Once
+a test has run there's none. A run may take 30 minutes from its first test.
 
 A run only shuts its simulator down, as a new one is busy with previews of widgets and
 wallpapers for minutes. The app goes before each run, with all it kept. A simulator that
@@ -832,6 +827,69 @@ TEST_RUNNER_BB_SERVER=http://127.0.0.1:8788 TEST_RUNNER_BB_CONNECT=http://localh
 
 Don't build with `CODE_SIGNING_ALLOWED=NO` for the Simulator: an unsigned app
 has no keychain, so it can't pair.
+
+The scripts have tests of their own, which need neither a build nor a simulator:
+
+```sh
+node --test Scripts/*.test.mjs
+```
+
+## Working side by side
+
+When several people or agents work on the app on one Mac, they share what takes long.
+All of it is in `~/Library/Caches/bb-vision-tests`.
+
+**A tree of one's own**, without the 4 GB of packages:
+
+```sh
+node Scripts/tree.mjs feat/shop
+```
+
+makes a worktree for that branch, `bb-shop` beside the checkout that has the packages
+installed. The tree has links to those, but its own code of the repository's packages. It
+has no pnpm: run what's in `node_modules/.bin`. Run `pnpm install` only in the checkout it
+links to.
+
+**Types without a build**, in a bit more than a minute for each platform:
+
+```sh
+node Scripts/check.mjs ios
+```
+
+or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for those alone. It
+checks every target `project.yml` has for the platform, unit and UI tests too, so a new
+target or folder needs nothing here. It takes the packages' modules, which each build puts
+in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
+check fails and says which build brings them.
+
+**One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
+writing, and keeps the result in `builds` under its commit. With changes that aren't
+committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
+for the same again gets it without a build. The newest two stay, and those in use. So one
+builds, and the others test:
+
+```sh
+node Scripts/test.mjs --build-only phone vision
+node Scripts/test.mjs --from 1a2b3c4 phone --only SkyTests
+```
+
+A shared build leaves out `Config/Local.xcconfig`. Tests that read the app's files find them
+with `AppFiles`, as the copy belongs to the next build by then.
+
+**One queue** for builds and simulators, first come, first served. One has it at a time, and
+a run lines up anew for each simulator, so a short one needn't wait for a long one to end.
+Whoever is first in line starts once 30 % of the processor is idle and 45 GB of the disk are
+free. After ten minutes it starts anyway, if there are 40 GB. A run that was killed leaves
+the line by itself.
+
+```sh
+node Scripts/queue.mjs
+node Scripts/queue.mjs <command>
+```
+
+The first says who has it and who waits, the second runs anything else in its turn. Older
+branches wait for `simulator.lock` with `lockf`, so whoever has the turn holds that as well.
+The file `one-at-a-time` has their builds wait for it, too.
 
 ## TestFlight
 
