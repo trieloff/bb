@@ -99,6 +99,9 @@ extension SmokeTests {
             }
             let end = ["Wren tools", "No project", "New project"].map { menuItem($0) }
             XCTAssertTrue(until { end.allSatisfy(\.exists) }, "The end isn't in view")
+            // The app reads its lists every ten seconds.
+            try change(.toggle, to: Pending(asks: ["question"]))
+            XCTAssertFalse(last.goes(within: 11), "The menu goes back to its beginning")
             let bottom = end.map(\.frame.minY)
             XCTAssertEqual(bottom, bottom.sorted(), "What isn't a project doesn't come last")
             chooseMenuItem("Wren tools")
