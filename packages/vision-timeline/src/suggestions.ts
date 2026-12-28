@@ -125,6 +125,10 @@ export function learnArchived(server: string, json: string): void {
   knownOf(server).archived = readThreads(JSON.parse(json) as ThreadEntry[]);
 }
 
+export function archivedOf(server: string): readonly KnownThread[] {
+  return knownOf(server).archived;
+}
+
 interface PluginGroup {
   pluginId: string;
   providerId: string;
@@ -165,7 +169,7 @@ interface Candidate extends Hit {
   label: string;
 }
 
-function findId(id: string, { raw }: Query): Hit | null {
+export function findId(id: string, { raw }: Query): Hit | null {
   if (raw.length < LEAST_OF_AN_ID || !id.toLowerCase().includes(raw)) {
     return null;
   }
