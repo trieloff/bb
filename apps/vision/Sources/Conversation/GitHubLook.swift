@@ -59,10 +59,17 @@ struct GitHubLook: View {
         let url = address(of: item)
         let known = url.flatMap { url in model.board.pullRequests.values.first { $0.url == url } }
         var title = known?.title ?? item.title
-        if title == nil, let url, case .preview(let preview) = previews.answers[url] { title = preview.title }
+        if title == nil, let url, case .preview(let preview) = previews.answers[url] {
+            title = Self.withoutPlace(preview.title)
+        }
         // What the board says may be from before the call.
         let state = look.did == .merged ? .merged : url.flatMap { previews.states[$0] } ?? known?.state
         return Subject(item: item, url: url, title: title, state: state)
+    }
+
+    /// GitHub's pages have who wrote it, its number and the repository in their titles, too.
+    nonisolated static func withoutPlace(_ title: String) -> String {
+        title.replacing(/(?: by \S+)? · (?:Pull Request|Issue) #\d+.*$/, with: "")
     }
 
     /// A command in the repository's folder leaves out its name.

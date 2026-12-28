@@ -51,6 +51,15 @@ struct CallLookTests {
             ThreadBoard.repository(among: known, own: own, ownFolder: "/home/kiosk", folder: folder) == found)
     }
 
+    @Test(arguments: [
+        ("Water the kiosk by night by renovate[bot] · Pull Request #7 · example/demo", "Water the kiosk by night"),
+        ("Kiosk is dry · Issue #8 · example/demo", "Kiosk is dry"),
+        ("Water by night · part 2", "Water by night · part 2"),
+    ])
+    func leavesOutWhereATitleIsFrom(_ title: String, _ short: String) {
+        #expect(GitHubLook.withoutPlace(title) == short)
+    }
+
     // MARK: - Decisions
 
     private static let postedAt = 1_800_000_000_000.0
