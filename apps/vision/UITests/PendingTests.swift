@@ -587,7 +587,9 @@ extension SmokeTests {
                 until(within: 10) { first.exists && first.label.hasPrefix(thread.title) },
                 "@\(typed) doesn't lead to “\(thread.title)”")
             XCTAssertTrue(first.isSelected, "Return would take another")
-            // XCTest's own Return doesn't reach the box, so `ComposerTests` presses that.
+            // XCTest's own Return doesn't reach the box, so `ComposerTests` presses that. The
+            // list still grows while more is found.
+            first.rest()
             first.tap()
             XCTAssertTrue(until { !message.contains("@\(typed)") }, "It isn't taken")
             XCTAssertTrue(first.goes(), "The list stays")
