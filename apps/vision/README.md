@@ -700,7 +700,8 @@ the talk goes on whatever the app shows.
 - AppKit has the toolbar, and ends the app if it's changed at the wrong moment. So its
   buttons are never disabled (`disabledInBar`), and lists have no control for pulling
   (`refreshedByPulling`); ⌘R loads them again. bb's theme is given to the window itself
-  (`windowTheme`), or its title would keep the Mac's.
+  (`windowTheme`), or its title would keep the Mac's. The page says which it is only once
+  it has loaded, so each server's is remembered on the device (`AppModel.theme`).
 - In the message box, Return sends, and with Shift, Option, Control or Command it begins a
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
