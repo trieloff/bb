@@ -30,7 +30,14 @@ import {
 import { homeOf, withPnpm } from "./packages.mjs";
 import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
 import { CACHE, inTurn } from "./queue.mjs";
-import { followTests, joined, restOf, withLogged } from "./results.mjs";
+import {
+  failedOnScreen,
+  followTests,
+  joined,
+  restOf,
+  retried,
+  withLogged,
+} from "./results.mjs";
 import { noteRun } from "./runs.mjs";
 
 const APP = path.dirname(import.meta.dirname);
@@ -57,9 +64,10 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const GIGABYTE = 1024 ** 3;
 const LARGEST_SIMULATOR = 3 * GIGABYTE;
+const IN_CI = Boolean(process.env.CI);
 const LEAST_FREE_SPACE = 50 * GIGABYTE;
 const UNIT_TESTS_AT_ONCE = 6;
-const TEST_LIMIT = 2 * MINUTE;
+const TEST_LIMIT = (IN_CI ? 6 : 2) * MINUTE;
 const HAS_STARTED = /^(Test Suite .* started|. Test run started)/mu;
 const UNIT_TIME = /Test run with \d+ tests .* after ([\d.]+) seconds/u;
 const NO_PERMISSION = `No test started within ${TIMES.startWithoutPermission / MINUTE} minutes. macOS may be waiting for a password
@@ -104,7 +112,22 @@ const MACOS = {
   scheme: "BBVision",
 };
 const SIMULATORS = {
-  phone: { model: "iPhone 18 Pro", platform: IOS },
+  phone: {
+    model: "iPhone 18 Pro",
+    platform: IOS,
+    brief: [
+      "SmokeTests/testAnswersAnAgent",
+      "SmokeTests/testAnswersCardAfterCard",
+      "SmokeTests/testAuditsTheDetails",
+      "SmokeTests/testAuditsWork",
+      "SmokeTests/testFindsAThreadByItsName",
+      "SmokeTests/testGoesBackToTheListFromAThread",
+      "SmokeTests/testListsAllThreadsByDay",
+      "SmokeTests/testListsTheProjectsWithoutACoordinator",
+      "SmokeTests/testStartsANewThread",
+      "SmokeTests/testWritesInTheAppsMessageBox",
+    ],
+  },
   duo: {
     model: "iPhone Duo",
     platform: IOS,
@@ -234,6 +257,9 @@ only the UI tests of what differs on them. watch and ultra are the smallest and 
 largest Apple Watch, with an app and tests of their own. mac is only built.
 
   --all                  every test on every simulator
+  --brief                the unit tests, and on the iPhone ten UI tests that together
+                         touch each tab, a thread, the Inbox and the details
+  --retry                gives each UI test that failed a second try, and says so
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
                          of the watch app's only if you name watch or ultra
   --part <1/3>           only the first of three parts of a simulator's tests
@@ -249,6 +275,8 @@ const { values: options, positionals } = parseArgs({
   options: {
     all: { type: "boolean", default: false },
     only: { type: "string", multiple: true, default: [] },
+    brief: { type: "boolean", default: false },
+    retry: { type: "boolean", default: false },
     part: { type: "string" },
     "build-only": { type: "boolean", default: false },
     from: { type: "string" },
@@ -394,6 +422,7 @@ function hasFreeSpace() {
 
 async function putAway(udid) {
   await run(XCRUN, ["simctl", "shutdown", udid]);
+  if (IN_CI) return;
   if (!hasFreeSpace() || (await sizeOf(udid)) > LARGEST_SIMULATOR)
     await run(XCRUN, ["simctl", "erase", udid]);
 }
@@ -633,8 +662,9 @@ function bundleOf(only, { unitTests, screenTests }) {
   return `${isScreenTest ? screenTests : unitTests}/${only}`;
 }
 
-function testsFor({ differs = [] }) {
+function testsFor({ platform, brief = [], differs = [] }) {
   if (options.only.length > 0) return options.only;
+  if (options.brief) return [platform.unitTests, ...brief];
   return options.all ? [] : differs;
 }
 
@@ -653,7 +683,7 @@ function missingFrom(cases, only) {
   const names = new Set(cases.map((test) => test.name.replace(/\(.*$/u, "")));
   return only
     .map((test) => test.split("/")[1])
-    .filter((test) => !names.has(test));
+    .filter((test) => test && !names.has(test));
 }
 
 function* testCases(nodes, bundle) {
@@ -817,7 +847,14 @@ async function testAll(name, port, build) {
   const first = { ...(await attempt({ only, skip }, "")), selection };
   const reason = first.tests.startsNoApp ? REASONS.blind : REASONS[first.cut];
   const rest = reason && !isStopping && restOf({ only, skip }, first, platform);
-  if (!rest) return first;
+  if (!rest) {
+    const failed =
+      options.retry && !isStopping && failedOnScreen(first, platform);
+    if (!failed?.length) return first;
+    console.log(`  Trying once more what failed: ${failed.length}`);
+    const second = await attempt({ only: failed, skip: [] }, "-retry");
+    return { ...retried(first, second, platform), selection };
+  }
   console.log(`  ${reason}. Going on with the rest after a restart.`);
   try {
     return {
@@ -859,6 +896,10 @@ function summarize(outcome) {
   const isSound = isWhole && failed.length === 0 && missing.length === 0;
   const details = [
     ...(again ? [`  ↻ ${again} needed a second chance`] : []),
+    ...(outcome.secondTries ?? []).flatMap((test) => [
+      `  ↻ ${test.name} failed at first`,
+      ...[...messages(test)].map((message) => `      ${message}`),
+    ]),
     ...failed.flatMap((test) => [
       `  ✘ ${test.name}`,
       ...[...messages(test)].map((message) => `      ${message}`),

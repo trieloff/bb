@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { followTests, joined, restOf, withLogged } from "./results.mjs";
+import {
+  failedOnScreen,
+  followTests,
+  joined,
+  restOf,
+  retried,
+  withLogged,
+} from "./results.mjs";
 
 const NO_PROCESS = "Application 'app.example.shop' does not have a process ID";
 const NO_ASSERTION =
@@ -206,4 +213,36 @@ test("takes from the log what the result bundle lacks", () => {
   assert.deepEqual(buys.children, [
     { nodeType: "Failure Message", name: "XCTAssertTrue failed - It's empty" },
   ]);
+});
+
+test("tries only UI tests again, and keeps what they failed on at first", () => {
+  const first = outcomeOf(
+    follow(
+      ["testAdds", "passed"],
+      ["testBuys", "failed", "XCTAssertTrue failed - It's empty"],
+      ["testPays", "failed", "XCTAssertTrue failed - It's closed"],
+    ),
+    [{ ...unitCase, result: "Failed" }],
+    { hasFinished: false },
+  );
+  const failed = ["testBuys", "testPays"].map(screen);
+  assert.deepEqual(failedOnScreen(first, PLATFORM), failed);
+  assert.deepEqual(failedOnScreen({ ...first, cut: "silence" }, PLATFORM), []);
+  const second = outcomeOf(
+    follow(["testBuys", "passed"], ["testPays", "failed", "It's closed"]),
+  );
+  const both = retried(first, second, PLATFORM);
+  assert.deepEqual(resultsOf(both), {
+    "adds()": "Failed",
+    "testAdds()": "Passed",
+    "testBuys()": "Passed",
+    "testPays()": "Failed",
+  });
+  assert.deepEqual(
+    both.secondTries.map(({ name, children }) => [name, children[0].name]),
+    [
+      ["testBuys()", "XCTAssertTrue failed - It's empty"],
+      ["testPays()", "XCTAssertTrue failed - It's closed"],
+    ],
+  );
 });

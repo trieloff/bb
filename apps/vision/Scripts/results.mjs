@@ -97,3 +97,23 @@ export function joined(first, second, { screenTests }) {
     again: first.tests.blind.size,
   };
 }
+
+export const failedOnScreen = ({ cases, cut }, { screenTests }) =>
+  cut
+    ? []
+    : cases
+        .filter(
+          ({ bundle, result }) => bundle === screenTests && result === "Failed",
+        )
+        .map((test) => idOf(test).replace(/\(\)$/u, ""));
+
+export function retried(first, second, platform) {
+  const failed = failedOnScreen(first, platform);
+  return {
+    ...joined(first, second, platform),
+    again: first.again,
+    secondTries: first.cases.filter((test) =>
+      failed.includes(idOf(test).replace(/\(\)$/u, "")),
+    ),
+  };
+}

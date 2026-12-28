@@ -1,0 +1,157 @@
+name: DoubbleVision on every device
+
+# Runs every test on every simulator, each night on main and by hand. GitHub's Macs are
+# several times slower than one's own, so this takes hours. It reports and blocks nothing.
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    if: github.repository == 'trieloff/bb'
+    uses: ./.github/workflows/fork-build.yml
+
+  test:
+    name: ${{ matrix.name }}
+    needs: build
+    strategy:
+      fail-fast: false
+      # Five Macs run at once. One is left for pull requests.
+      max-parallel: 4
+      matrix:
+        include:
+          - {
+              name: iPhone 1/6,
+              build: phone,
+              tests: phone --part 1/6,
+              log: phone-1,
+            }
+          - {
+              name: iPhone 2/6,
+              build: phone,
+              tests: phone --part 2/6,
+              log: phone-2,
+            }
+          - {
+              name: iPhone 3/6,
+              build: phone,
+              tests: phone --part 3/6,
+              log: phone-3,
+            }
+          - {
+              name: iPhone 4/6,
+              build: phone,
+              tests: phone --part 4/6,
+              log: phone-4,
+            }
+          - {
+              name: iPhone 5/6,
+              build: phone,
+              tests: phone --part 5/6,
+              log: phone-5,
+            }
+          - {
+              name: iPhone 6/6,
+              build: phone,
+              tests: phone --part 6/6,
+              log: phone-6,
+            }
+          - {
+              name: iPhone Duo 1/6,
+              build: phone,
+              tests: duo --part 1/6,
+              log: duo-1,
+            }
+          - {
+              name: iPhone Duo 2/6,
+              build: phone,
+              tests: duo --part 2/6,
+              log: duo-2,
+            }
+          - {
+              name: iPhone Duo 3/6,
+              build: phone,
+              tests: duo --part 3/6,
+              log: duo-3,
+            }
+          - {
+              name: iPhone Duo 4/6,
+              build: phone,
+              tests: duo --part 4/6,
+              log: duo-4,
+            }
+          - {
+              name: iPhone Duo 5/6,
+              build: phone,
+              tests: duo --part 5/6,
+              log: duo-5,
+            }
+          - {
+              name: iPhone Duo 6/6,
+              build: phone,
+              tests: duo --part 6/6,
+              log: duo-6,
+            }
+          - { name: iPad 1/6, build: phone, tests: pad --part 1/6, log: pad-1 }
+          - { name: iPad 2/6, build: phone, tests: pad --part 2/6, log: pad-2 }
+          - { name: iPad 3/6, build: phone, tests: pad --part 3/6, log: pad-3 }
+          - { name: iPad 4/6, build: phone, tests: pad --part 4/6, log: pad-4 }
+          - { name: iPad 5/6, build: phone, tests: pad --part 5/6, log: pad-5 }
+          - { name: iPad 6/6, build: phone, tests: pad --part 6/6, log: pad-6 }
+          - {
+              name: Apple Vision Pro 1/6,
+              build: vision,
+              tests: vision --part 1/6,
+              log: vision-1,
+            }
+          - {
+              name: Apple Vision Pro 2/6,
+              build: vision,
+              tests: vision --part 2/6,
+              log: vision-2,
+            }
+          - {
+              name: Apple Vision Pro 3/6,
+              build: vision,
+              tests: vision --part 3/6,
+              log: vision-3,
+            }
+          - {
+              name: Apple Vision Pro 4/6,
+              build: vision,
+              tests: vision --part 4/6,
+              log: vision-4,
+            }
+          - {
+              name: Apple Vision Pro 5/6,
+              build: vision,
+              tests: vision --part 5/6,
+              log: vision-5,
+            }
+          - {
+              name: Apple Vision Pro 6/6,
+              build: vision,
+              tests: vision --part 6/6,
+              log: vision-6,
+            }
+          - { name: Apple Watch, build: watch, tests: watch, log: watch }
+          - { name: Apple Watch Ultra, build: watch, tests: ultra, log: ultra }
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/test-vision
+        with:
+          build: ${{ matrix.build }}
+          tests: --all --retry ${{ matrix.tests }}
+          name: ${{ matrix.log }}

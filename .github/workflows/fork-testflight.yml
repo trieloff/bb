@@ -33,10 +33,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/prepare-vision
-        with:
-          xcode: "27.2"
-          node-version: "22.x"
-          pnpm-version: "12.26.0"
       - name: Install what it's signed with
         env:
           LOCAL_XCCONFIG: ${{ secrets.LOCAL_XCCONFIG }}

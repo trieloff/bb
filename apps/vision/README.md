@@ -967,11 +967,21 @@ The file `one-at-a-time` has their builds wait for it, too.
 
 ## Checks on pull requests
 
-`.github/workflows/fork-ci.yml` runs all of the above on GitHub's own Macs for each pull
-request that touches the app: a build for each platform, which the test jobs then share, and
-the simulators side by side. There `Scripts/test.mjs` has the Mac to itself and doesn't
-line up. `--part 1/3` runs a third of a simulator's UI tests, the first with the unit tests.
-The logs, and pictures of what failed, stay with the run for a week.
+GitHub's own Macs check each pull request that touches the app
+(`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
+iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
+thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
+test that fails gets a second try, and the table says what it failed on at first.
+
+Every test on every device runs each night on `main`, and by hand
+(`.github/workflows/fork-nightly.yml`). Those Macs are several times slower than one's own,
+so this takes hours. It blocks nothing, and doesn't replace a round before a release.
+
+- `--brief` and `--retry` do the same here, and `--part 1/3` runs a third of a simulator's UI
+  tests, the first part with the unit tests.
+- With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
+  simulators, and waits three times as long before it gives up on one.
+- The logs and what was on the screen when a test failed stay with the run for a week.
 
 `.github/workflows/fork-reviews.yml` has Claude and Codex review the pull request, through
 the pipeline of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is

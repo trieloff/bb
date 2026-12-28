@@ -1,34 +1,18 @@
 name: Prepare a Mac for DoubbleVision
 description: Chooses Xcode and installs what apps/vision/Scripts/test.mjs needs.
 
-inputs:
-  xcode:
-    description: Xcode version to build and test with
-    required: true
-  node-version:
-    required: true
-    description: Node version to install
-  pnpm-version:
-    required: true
-    description: Pinned pnpm version
-
 runs:
   using: composite
   steps:
     - name: Choose Xcode
       shell: bash
-      env:
-        XCODE: ${{ inputs.xcode }}
       run: |
-        sudo xcode-select --switch "/Applications/Xcode_$XCODE.app"
+        sudo xcode-select --switch /Applications/Xcode_27.2.app
         xcodebuild -version
-        xcrun simctl list runtimes
-        df -h / | tail -1
-        sysctl -n hw.ncpu hw.memsize
     - uses: ./.github/actions/setup-workspace-tools
       with:
-        node-version: ${{ inputs.node-version }}
-        pnpm-version: ${{ inputs.pnpm-version }}
+        node-version: "22.x"
+        pnpm-version: "12.26.0"
     - name: Install dependencies
       shell: bash
       run: >-
