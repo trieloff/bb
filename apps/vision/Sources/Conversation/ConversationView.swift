@@ -101,6 +101,7 @@ struct ThreadMessages: View {
 }
 
 struct ConversationView: View {
+    @Environment(\.entriesStandApart) private var entriesStandApart
     @Environment(\.messageActions) private var actions
     @Environment(\.threadColumn) private var column
     let conversation: Conversation
@@ -111,6 +112,7 @@ struct ConversationView: View {
     @State private var isAtEnd = true
     @State private var selected: Selected?
     @State private var edited: Edited?
+    @State private var panels = EdgeInsets()
 
     /// Where the messages are, for the keeper.
     nonisolated static let space = "messages"
@@ -158,6 +160,13 @@ struct ConversationView: View {
             keeper.roomChanged()
         }
         .background { ScrollKeeperPlace(keeper: keeper, isBehind: true) }
+        .onGeometryChange(for: EdgeInsets.self) { [entriesStandApart] proxy in
+            let insets = proxy.safeAreaInsets
+            return entriesStandApart
+                ? .init(top: 0, leading: insets.leading, bottom: 0, trailing: insets.trailing) : .init()
+        } action: {
+            panels = $0
+        }
         .onScrollPhaseChange { _, phase in
             if phase.isScrolling { onActivity() }
         }
@@ -191,6 +200,7 @@ struct ConversationView: View {
         }
         .environment(\.selectText, SelectTextAction { selected = Selected(text: $0) })
         .environment(\.messageActions, ownActions)
+        .environment(\.panels, panels)
         .sheet(item: $selected) { TextSelectionSheet(text: $0.text) }
         .sheet(item: $edited) { edited in
             MessageEditSheet(
@@ -275,9 +285,55 @@ private struct EntryPlace: View {
 
 /// Reads its entry by itself, so that a change draws only this one again.
 private struct EntryView: View {
+    @Environment(\.entriesStandApart) private var entriesStandApart
     let entry: Conversation.Entry
 
-    var body: some View { TimelineRowView(row: entry.row).environment(\.picturePlace, entry.id) }
+    var body: some View {
+        if entriesStandApart, entry.row.canStandApart {
+            Apart { row }
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
+        EntryRow(entry: entry).environment(\.picturePlace, entry.id)
+    }
+}
+
+/// Reads it where it's drawn.
+private struct EntryRow: View {
+    let entry: Conversation.Entry
+
+    var body: some View { TimelineRowView(row: entry.row) }
+}
+
+extension TimelineRow {
+    /// Not what tells the conversation where it is, nor what asks how much of it is in view.
+    fileprivate var canStandApart: Bool {
+        switch self {
+        case .answer(let answer): answer.text.canStandApart
+        case .notice(let notice): notice.text.canStandApart
+        case .message(let message): message.text.canStandApart
+        case .divider: false
+        case .activity, .run, .mail, .fault: true
+        }
+    }
+}
+
+extension MessageText {
+    fileprivate var canStandApart: Bool { blocks.allSatisfy(\.canStandApart) }
+}
+
+extension MessageText.Block {
+    fileprivate var canStandApart: Bool {
+        switch self {
+        case .page, .unfinishedPage, .surface, .unfinishedSurface: false
+        case .quote(let blocks): blocks.allSatisfy(\.canStandApart)
+        case .list(let items): items.allSatisfy { $0.blocks.allSatisfy(\.canStandApart) }
+        default: true
+        }
+    }
 }
 
 /// Loads the entries before the first one while it can be seen.

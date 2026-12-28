@@ -16,6 +16,10 @@ final class RowSight {
         fileprivate(set) var isMade: Bool
         /// Its height when it was last laid out, or a guess.
         @ObservationIgnored fileprivate(set) var height: Double?
+        /// Where all of it is, for what's in it.
+        fileprivate(set) var nearness = Nearness.far
+        /// The view it has to itself, if it does.
+        @ObservationIgnored weak var stand: (any RowStand)?
         @ObservationIgnored private var holders: Set<UUID> = []
 
         fileprivate init(guess: Double?) {
@@ -29,6 +33,15 @@ final class RowSight {
         func hold(_ holder: UUID, _ isHeld: Bool) {
             if isHeld { holders.insert(holder) } else { holders.remove(holder) }
         }
+
+        fileprivate func note(_ nearness: Nearness, _ distance: Double) {
+            if self.nearness != nearness { self.nearness = nearness }
+            if distance <= Reach.shown || isHeld {
+                stand?.stand(near: true)
+            } else if distance > Reach.hidden {
+                stand?.stand(near: false)
+            }
+        }
     }
 
     /// How far from view things happen, in screens. An entry takes longer to make than a
@@ -40,6 +53,9 @@ final class RowSight {
         static let far = 7.0
         /// To let go of something takes its time, too.
         static let farMoving = 14.0
+        /// Up to where one with a view to itself is in the window, and from where it isn't.
+        static let shown = 1.0
+        static let hidden = 1.5
     }
 
     /// The room above the first entry: the edge of the content, and the sign for older ones.
@@ -88,6 +104,10 @@ final class RowSight {
         /// How many screens away it is.
         func distance(from seen: CGRect) -> Double {
             max(0, top - seen.maxY, seen.minY - bottom) / seen.height
+        }
+
+        func nearness(to seen: CGRect) -> Nearness {
+            distance(from: seen) >= 1 ? .far : bottom < seen.minY ? .above : .near
         }
     }
 
@@ -149,6 +169,7 @@ final class RowSight {
         for row in rows {
             let distance = row.distance(from: seen)
             if row.place.isMade {
+                row.place.note(row.nearness(to: seen), distance)
                 if distance > far, distance > farthest?.distance ?? 0, row.place.height != nil, !row.place.isHeld {
                     farthest = (distance, row.place)
                 }
@@ -178,6 +199,15 @@ final class RowSight {
         }
         next = (due, task)
     }
+}
+
+/// The view an entry has to itself.
+@MainActor
+protocol RowStand: AnyObject {
+    /// Whether what's in it is in the window.
+    var isShown: Bool { get }
+    /// It needn't be in the window while it's far.
+    func stand(near isNear: Bool)
 }
 
 extension TimelineRow {
