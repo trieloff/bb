@@ -82,17 +82,21 @@ struct SaidLabel: View {
     }
 }
 
-/// The same over the top of the window, where its bars run down the side and
-/// there's no thread with a title.
+/// The same where the window's bars run down the side and there's no thread with a title:
+/// in the place of the list's, which `ListBar` leaves empty meanwhile.
 struct SaidOverlay: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
 
     func body(content: Content) -> some View {
-        content.overlay(alignment: .top) {
+        let hasList = places.isStacked || places.showsList
+        content.overlay(alignment: hasList ? .topLeading : .top) {
             if barsRunDownSide, !places.isOnShow(in: places.tab), let said = Said(model.board) {
-                SaidLabel(said: said).floatingGlass(in: .capsule).padding(8)
+                SaidLabel(said: said).floatingGlass(in: .capsule)
+                    .padding(.horizontal, 16)
+                    // At the height of the list's title, as `SideTitle` is.
+                    .padding(.top, places.isStacked ? 8 : 24)
                     .transition(.opacity)
             }
         }

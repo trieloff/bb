@@ -47,6 +47,22 @@ extension SmokeTests {
         XCTAssertTrue(until(within: 5) { snooze.value as? String == "Expanded" }, "It doesn't open")
     }
 
+    /// Its card has it, right below what changed.
+    func testSaysAPullRequestsTitleOnce() throws {
+        try begin(in: .toggle, waitingWith: Pending(rows: ["pull", "news"]))
+        let letter = conversation.descendants(matching: .any).matching(identifier: "letter").firstMatch
+        reach(letter, in: conversation, down: false)
+        let card = conversation.descendants(matching: .any).matching(
+            NSPredicate(format: "identifier == 'link-card' AND label CONTAINS 'Add a dark theme'")
+        ).firstMatch
+        XCTAssertTrue(until(within: 20) { card.exists }, "The card doesn't say what it's called")
+        let said = { (words: String) in
+            letter.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists
+        }
+        XCTAssertTrue(said("checks FAILURE"), "It doesn't say what changed")
+        XCTAssertFalse(said("Add a dark theme"), "It says the title as well")
+    }
+
     func testSaysInAFewWordsWhatWentWrong() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["fault"]))
         let fault = conversation.buttons.matching(identifier: "fault").firstMatch

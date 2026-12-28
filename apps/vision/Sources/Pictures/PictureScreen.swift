@@ -59,6 +59,12 @@ private struct PictureScreen: View {
     /// Whether somebody went closer to it. A move is for looking around, then.
     @State private var isClose = false
 
+    /// The last one gets a neighbour once another picture is found.
+    private struct Need: Equatable {
+        let id: PictureShow.Slide.ID?
+        let isLast: Bool
+    }
+
     /// Between one and the next.
     private static let gap = 20.0
 
@@ -79,7 +85,7 @@ private struct PictureScreen: View {
                 #endif
         }
         .background { keys }
-        .task(id: show.current) { await show.prepare() }
+        .task(id: Need(id: show.current, isLast: show.left == 0)) { await show.prepare() }
         .onChange(of: show.current) { (readsWords, isClose) = (false, false) }
         .interactiveDismissDisabled(isClose || readsWords)
         .modifier(GrowsOut(id: show.current, space: space))

@@ -5,13 +5,15 @@ struct AgentPageView: View {
     @Environment(Conversation.self) private var conversation
     @Environment(PageLook.self) private var look: PageLook?
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var typeSize
     let page: AgentPage
     @State private var content: Conversation.PageContent?
     @State private var dressed: Dressed?
     @State private var height: Double?
     @State private var isInView = false
-    /// Whether it runs. One long out of sight is let go.
+    /// Whether it runs. One long out of sight is let go, unless something was put into it.
     @State private var isAlive = false
+    @State private var isTouched = false
     @State private var isLarge = false
 
     private struct Dressed: Equatable {
@@ -45,7 +47,7 @@ struct AgentPageView: View {
         .onScrollVisibilityChange(threshold: 0.01) { isInView = $0 }
         .task(id: isInView) {
             if isInView { return isAlive = true }
-            guard (try? await Task.sleep(for: Self.patience)) != nil else { return }
+            guard (try? await Task.sleep(for: Self.patience)) != nil, !isTouched else { return }
             isAlive = false
         }
         .task(id: need) { await dress() }
@@ -54,6 +56,7 @@ struct AgentPageView: View {
                 .environment(conversation)
         }
         .holdsRow(isAlive || isLarge)
+        .holdsRow(isTouched, hasWriting: true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agent-page")
     }
@@ -81,16 +84,19 @@ struct AgentPageView: View {
         let shape = GalleryCard.shape
         return ZStack {
             if let dressed {
-                AgentPageFrame(document: dressed.document, theme: dressed.theme) {
-                    height = $0
-                    PageHeights.remember($0, of: page)
-                }
+                AgentPageFrame(
+                    document: dressed.document, theme: dressed.theme,
+                    onHeight: {
+                        height = $0
+                        PageHeights.remember($0, of: page)
+                    }, onTouch: { isTouched = true }
+                )
                 .transition(.opacity)
             } else {
                 shape.fill(Shade.paper)
             }
         }
-        .frame(height: PageHeights.height(of: page, reported: height))
+        .frame(height: PageHeights.height(of: page, reported: height) * PageStyle.scale(for: typeSize))
         .clipShape(shape)
         .overlay { shape.strokeBorder(.separator, lineWidth: 0.5) }
     }

@@ -1,4 +1,4 @@
-import UIKit
+import SwiftUI
 
 /// How a page is dressed for the device before it draws.
 struct PageStyle: Equatable, Sendable {
@@ -62,6 +62,10 @@ struct PageStyle: Equatable, Sendable {
         }
         let usual = words(UITraitCollection(preferredContentSizeCategory: .large))
         return min((words(traits) / usual * 100).rounded() / 100, 1.5)
+    }
+
+    static func scale(for size: DynamicTypeSize) -> Double {
+        scale(for: UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size)))
     }
 
     /// Enlarges the page and lays it out again for the width that leaves.

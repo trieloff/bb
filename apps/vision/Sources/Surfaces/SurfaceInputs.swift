@@ -143,6 +143,7 @@ struct SurfaceChoices: View {
             .accessibilityElement(children: .contain)
             .accessibilityLabel(name ?? "")
         }
+        .holdsRow(!search.isEmpty, hasWriting: true)
     }
 
     private func pick(_ option: Option) {

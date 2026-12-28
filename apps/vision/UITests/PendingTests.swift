@@ -378,6 +378,18 @@ extension SmokeTests {
         menuItem("Mention").rest()
     }
 
+    /// With three ways to begin, mentioning is a line of its own.
+    func testLeavesNoTileAloneInTheMenu() throws {
+        #if os(iOS)
+            try begin(in: .toggle)
+            openMenu()
+            let tiles = ["Skills", "Plan first", "Goal"].map { menuItem($0) }
+            for tile in tiles { XCTAssertTrue(tile.exists, "One is missing") }
+            XCTAssertEqual(Set(tiles.map { $0.frame.midY.rounded() }).count, 1, "They aren't in one row")
+            XCTAssertGreaterThan(menuItem("Mention").frame.width, tiles[0].frame.width * 2, "It's a tile")
+        #endif
+    }
+
     /// In the menu of the plus button.
     private func setting(_ name: String) -> XCUIElement {
         app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name))

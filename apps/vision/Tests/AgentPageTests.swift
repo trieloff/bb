@@ -11,6 +11,7 @@ struct AgentPageTests {
     @MainActor
     private final class Heard {
         var height: Double?
+        var isTouched = false
     }
 
     private let heard = Heard()
@@ -19,17 +20,22 @@ struct AgentPageTests {
 
     init() throws { staged = try StagedWindow(size: CGSize(width: 400, height: 600)) }
 
-    private func show(_ page: String) async throws -> WKWebView {
+    private func show(_ page: String, size: DynamicTypeSize = .large) async throws -> WKWebView {
         let engine = try TimelineEngine()
         let look = PageLook.Look(isDark: true).json
         return try await show(
-            engine.pageDocument(page, base: "http://bb.example.test/", look: look), engine.pageTheme(look))
+            engine.pageDocument(page, base: "http://bb.example.test/", look: look), engine.pageTheme(look), size: size)
     }
 
-    private func show(_ document: String, _ theme: String, _ files: PageFiles? = nil) async throws -> WKWebView {
+    private func show(
+        _ document: String, _ theme: String, _ files: PageFiles? = nil, size: DynamicTypeSize = .large
+    ) async throws -> WKWebView {
         let heard = heard
         window.rootViewController = UIHostingController(
-            rootView: AgentPageFrame(document: document, theme: theme, files: files) { heard.height = $0 })
+            rootView: AgentPageFrame(
+                document: document, theme: theme, files: files, onHeight: { heard.height = $0 },
+                onTouch: { heard.isTouched = true }
+            ).environment(\.dynamicTypeSize, size))
         window.isHidden = false
         for _ in 0..<250 where heard.height == nil { try await Task.sleep(for: .milliseconds(20)) }
         var views: [UIView] = [window]
@@ -44,6 +50,43 @@ struct AgentPageTests {
         _ = try await show("<div style='height: 333px'>Tall</div>")
         let height = try #require(heard.height)
         #expect((333...420).contains(height))
+    }
+
+    /// It's laid out in the width that its size leaves, and says so by its height.
+    @Test(arguments: [(DynamicTypeSize.large, 1.0), (.accessibility5, 1.5)])
+    func growsWithTheText(size: DynamicTypeSize, scale: Double) async throws {
+        #expect(PageStyle.scale(for: size) == scale)
+        let width = """
+            <body style="margin: 0"><div id="told"></div>
+            <script>document.getElementById("told").style.height = 1000 + innerWidth + "px"</script></body>
+            """
+        _ = try await show(width, size: size)
+        for _ in 0..<100 where (heard.height ?? 0) < 1000 { try await Task.sleep(for: .milliseconds(20)) }
+        let height = try #require(heard.height)
+        #expect(abs(height - 1000 - 400 / scale) < 3)
+    }
+
+    /// Long out of sight, it's only let go of if nobody put anything into it.
+    @Test func tellsThatSomethingWasPutIn() async throws {
+        let page = { (types: Bool) in
+            """
+            <p id="note" contenteditable>A</p>
+            <script>setTimeout(() => {
+              const note = document.getElementById("note");
+              getSelection().selectAllChildren(note);
+              note.dispatchEvent(new Event("input", { bubbles: true }));
+              if (\(types)) document.execCommand("insertText", false, "Lamp");
+              note.style.height = "700px";
+            }, 200)</script>
+            """
+        }
+        _ = try await show(page(false))
+        for _ in 0..<150 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!heard.isTouched)
+        heard.height = nil
+        _ = try await show(page(true))
+        for _ in 0..<150 where !heard.isTouched { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(heard.isTouched)
     }
 
     /// What it finds out it can only tell by its height, 40 points and more for

@@ -178,6 +178,21 @@ struct ConversationViewTests {
         }
     }
 
+    /// What the person wrote into an entry keeps it, and those before it as well.
+    @Test func knowsWhatWasWritten() async throws {
+        try await showFour()
+        let sight = RowSight()
+        let place = sight.place(of: conversation.entries[0])
+        let (page, sheet) = (UUID(), UUID())
+        place.hold(sheet, true)
+        #expect(!sight.hasWriting)
+        place.hold(page, true, hasWriting: true)
+        place.hold(sheet, false)
+        #expect(sight.hasWriting)
+        place.hold(page, false)
+        #expect(!sight.hasWriting)
+    }
+
     /// In another width everything has another height, also what's only room by now.
     @Test(arguments: [false, true]) func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows(apart: Bool) async throws {
         lay(footer: 80, apart: apart)

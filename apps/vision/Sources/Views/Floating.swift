@@ -91,7 +91,7 @@ extension View {
 
     /// For a button in a bar. A Mac's doesn't show it, and has to do nothing by itself: when
     /// one is switched off or on, AppKit fails to lay the window's toolbar out while bb's
-    /// theme isn't the Mac's, and ends the app.
+    /// theme isn't the Mac's, and ends the app. `UIImage.inBar` has it look switched off.
     @ViewBuilder
     func disabledInBar(_ isDisabled: Bool) -> some View {
         #if targetEnvironment(macCatalyst)
@@ -113,6 +113,17 @@ extension View {
         #endif
     }
 }
+
+#if targetEnvironment(macCatalyst)
+    extension UIImage {
+        /// A sign for a button in the toolbar, faint for one that does nothing now. The picture
+        /// has the colour: a tint would give each button a ground of its own.
+        static func inBar(_ sign: String, isFaint: Bool, in scheme: ColorScheme) -> UIImage {
+            let colour = UIColor(Color.signs(isOnPicture: false, in: scheme).opacity(isFaint ? 0.3 : 1))
+            return UIImage(sign: sign)?.withTintColor(colour, renderingMode: .alwaysOriginal) ?? UIImage()
+        }
+    }
+#endif
 
 extension Color {
     #if !os(visionOS)

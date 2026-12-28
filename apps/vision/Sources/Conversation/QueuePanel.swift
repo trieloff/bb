@@ -91,6 +91,7 @@ private enum QueueSheet: Identifiable {
 
 private struct QueuedMessageRow: View {
     @Environment(Conversation.self) private var conversation
+    @Environment(AppModel.self) private var model
     let message: QueuedMessage
     let present: (QueueSheet) -> Void
 
@@ -100,7 +101,7 @@ private struct QueuedMessageRow: View {
                 if let notice = message.notice {
                     LetterName(letter: notice)
                     if let words = Excerpt.lines(of: notice.text.source).nonEmpty {
-                        Text(words).font(.subheadline).lineLimit(3)
+                        Text(model.board.told(words)).font(.subheadline).lineLimit(3).learnsNames(in: words)
                     }
                 } else {
                     Text(message.text ?? message.title).lineLimit(4)

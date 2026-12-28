@@ -564,7 +564,7 @@ enum MessageLinks {
         }
     }
 
-    fileprivate static func links(in plain: String) -> [(link: MessageLink, range: Range<String.Index>)] {
+    static func links(in plain: String) -> [(link: MessageLink, range: Range<String.Index>)] {
         plain.matches(of: mention).compactMap { match in
             let link: MessageLink? =
                 match.1.map { .thread(String($0), message: match.2.flatMap { Int($0) }) }
@@ -602,7 +602,7 @@ enum MessageLinks {
         return address
     }
 
-    private static func isWord(_ range: Range<String.Index>, of text: String) -> Bool {
+    static func isWord(_ range: Range<String.Index>, of text: String) -> Bool {
         let isInside = { (character: Character) in
             character.isLetter || character.isNumber || "_-/".contains(character)
         }
