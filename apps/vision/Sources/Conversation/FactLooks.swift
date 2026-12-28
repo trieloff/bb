@@ -241,13 +241,15 @@ struct AutomationLook: View {
 
 /// What a coordinator tells the person of its work.
 struct StatusLook: View {
+    @Environment(AppModel.self) private var model
     let call: AgentCall
     let headline: String
     let open: () -> Void
 
     var body: some View {
-        LookFrame(call: call, symbol: Coordinator.symbol, title: "Status", spoken: headline, open: open) {
-            Text(headline)
+        let words = model.board.told(headline)
+        LookFrame(call: call, symbol: Coordinator.symbol, title: "Status", spoken: words, open: open) {
+            Text(words)
                 .font(.headline)
                 .multilineTextAlignment(.leading)
                 .minimumScaleFactor(0.8)
@@ -255,6 +257,7 @@ struct StatusLook: View {
                 .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .learnsNames(in: headline)
     }
 }
 

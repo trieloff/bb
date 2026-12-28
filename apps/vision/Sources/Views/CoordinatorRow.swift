@@ -40,12 +40,13 @@ struct CoordinatorRow: View {
                     }
                 }
             }
-            Text(coordinator.headline ?? row.family.thread.projectName)
+            Text(coordinator.headline.map(model.board.told) ?? row.family.thread.projectName)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityHidden(true)
+                .learnsNames(in: coordinator.headline)
         }
         .modifier(
             BesideProjectTile(
@@ -91,7 +92,7 @@ struct CoordinatorRow: View {
 
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(name).lineLimit(1)
+            Text(name).foregroundStyle(Shade.words.inRow).lineLimit(1)
             if let sign {
                 Image(systemName: sign.symbol).imageScale(.small).foregroundStyle(sign.shade.inRow)
             }
@@ -100,9 +101,10 @@ struct CoordinatorRow: View {
     }
 
     private var spoken: String {
-        coordinator.spoken(
-            sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
-            project: row.family.thread.projectName, water: water()?.spoken)
+        model.board.told(
+            coordinator.spoken(
+                sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
+                project: row.family.thread.projectName, water: water()?.spoken))
     }
 }
 

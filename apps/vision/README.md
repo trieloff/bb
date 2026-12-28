@@ -138,7 +138,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
   other pages do, so you're back where you were once you close it.
 - **Undo**: what you did stands in the title's place for as long as it can be
-  taken back, and so does why an answer didn't go out. On an iPad it's below the list.
+  taken back, and so does why an answer didn't go out. On a Mac it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
   works. Links to files open beside the thread. Earlier messages load as you scroll
   up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
@@ -698,9 +698,9 @@ the talk goes on whatever the app shows.
   leads from there to the thread, and from a card's thread to the card.
 - What's in a window is made for a pointer (`Reach.swift`).
 - AppKit has the toolbar, and ends the app if it's changed at the wrong moment. So its
-  buttons are never disabled (`disabledInBar`), and lists have no control for pulling
-  (`refreshedByPulling`); ⌘R loads them again. bb's theme is given to the window itself
-  (`windowTheme`), or its title would keep the Mac's.
+  buttons are never disabled (`disabledInBar`), only faint (`UIImage.inBar`), and lists have
+  no control for pulling (`refreshedByPulling`); ⌘R loads them again. bb's theme is given to
+  the window itself (`windowTheme`), or its title would keep the Mac's.
 - In the message box, Return sends, and with Shift, Option, Control or Command it begins a
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
@@ -745,19 +745,8 @@ iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch, an Apple Vision Pro and two s
 of Apple Watch, one after the other, and prints for each what passed, what failed and how long it took. It
 makes simulators of its own the first time and only ever has one of them running.
 
-All checkouts on a Mac share these simulators and take turns: one build at a time,
-and one simulator at a time. Whoever waits is told for which checkout, and since when.
-A run lets others in between its simulators, so `--only` on one of them needn't wait
-for a full run to end. The locks are in `~/Library/Caches/bb-vision-tests` and are
-free again as soon as the run that has them ends, however it does. Anything else that
-boots a simulator or builds can join in with
-`lockf -k ~/Library/Caches/bb-vision-tests/simulator.lock <command>`, or `build.lock`.
-`Scripts/test.mjs` needs no `lockf` around it; with one it keeps the simulator for all
-its devices and lets nobody in between.
-
-Another checkout may build while one has a simulator. With a file named `one-at-a-time` in
-`~/Library/Caches/bb-vision-tests/` they take turns for that as well, for when the Mac has
-other things to do.
+Several checkouts can do this at once on one Mac; see
+[Working side by side](#working-side-by-side).
 
 The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly. So where
 `ai-aligned-xcode` is installed, its rules don't apply here: one simulator per worktree,
@@ -779,11 +768,17 @@ the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
 - Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra` to run only those.
 - `--all` runs every test on every simulator.
 - `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
-  named; without a name, on all but the watches. `--no-build` uses the last build again.
+  named; without a name, on all but the watches.
+- `--build-only` tests nothing, and `mac` instead of a simulator is only built.
+- `--from` tests a build that's there, from any checkout: name its commit, a branch or a
+  folder. `--no-build` takes this checkout's last one.
 - `--animated` leaves the system's animations at their own speed.
-- `--clean` deletes this checkout's builds. The logs and results are in `build/test`
-  until then.
+- `--clean` deletes this checkout's logs and results. Each run has a folder of its own
+  for them in `build/test/runs`, and the last five stay.
 - `--delete-simulators` deletes the simulators, for all checkouts.
+
+If the simulator didn't start, or the app couldn't be installed, there's one more try. Once
+a test has run there's none. A run may take 30 minutes from its first test.
 
 A run only shuts its simulator down, as a new one is busy with previews of widgets and
 wallpapers for minutes. The app goes before each run, with all it kept. A simulator that
@@ -827,6 +822,67 @@ TEST_RUNNER_BB_SERVER=http://127.0.0.1:8788 TEST_RUNNER_BB_CONNECT=http://localh
 
 Don't build with `CODE_SIGNING_ALLOWED=NO` for the Simulator: an unsigned app
 has no keychain, so it can't pair.
+
+The scripts have tests of their own, which need neither a build nor a simulator:
+
+```sh
+node --test Scripts/*.test.mjs
+```
+
+## Working side by side
+
+When several people or agents work on the app on one Mac, they share what takes long.
+All of it is in `~/Library/Caches/bb-vision-tests`.
+
+**A tree of one's own**, without the 4 GB of packages:
+
+```sh
+node Scripts/tree.mjs feat/shop
+```
+
+makes a worktree for that branch, `bb-shop` beside the checkout that has the packages
+installed. The tree has links to those, but its own code of the repository's packages. It
+has no pnpm: run what's in `node_modules/.bin`. Run `pnpm install` only in the checkout it
+links to.
+
+**Types without a build**, in about a minute for each platform:
+
+```sh
+node Scripts/check.mjs ios
+```
+
+or `mac`, `vision`, `watch` and `widgets`; all of them without a name. It needs the
+packages' modules, which each build puts in `modules`. If they're missing, or `project.yml`
+or Xcode has other versions by now, the check fails and says which build brings them.
+
+**One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
+writing, and keeps the result in `builds` under its commit. With changes that aren't
+committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
+for the same again gets it without a build. The newest two stay, and those in use. So one
+builds, and the others test:
+
+```sh
+node Scripts/test.mjs --build-only phone vision
+node Scripts/test.mjs --from 1a2b3c4 phone --only SkyTests
+```
+
+A shared build leaves out `Config/Local.xcconfig`. Tests that read the app's files find them
+with `AppFiles`, as the copy belongs to the next build by then.
+
+**One queue** for builds and simulators, first come, first served. One has it at a time, and
+a run lines up anew for each simulator, so a short one needn't wait for a long one to end.
+Whoever is first in line starts once 30 % of the processor is idle and 45 GB of the disk are
+free. After ten minutes it starts anyway, if there are 40 GB. A run that was killed leaves
+the line by itself.
+
+```sh
+node Scripts/queue.mjs
+node Scripts/queue.mjs <command>
+```
+
+The first says who has it and who waits, the second runs anything else in its turn. Older
+branches wait for `simulator.lock` with `lockf`, so whoever has the turn holds that as well.
+The file `one-at-a-time` has their builds wait for it, too.
 
 ## TestFlight
 
@@ -929,10 +985,19 @@ of a table once it's read, such as which columns are of numbers. While an agent 
 its rows come whole, and the columns stay as they are for as long as that will do. The same
 view draws the tables of files, letters, decisions and surfaces.
 
+A page an agent wrote is as large as the device's text: `agentpage.js` lays its frame out in
+the width that leaves and enlarges it as a whole, as most pages have sizes in pixels. A second
+part of it runs inside of the page, unseen by its scripts, and tells once that someone put
+something in. The page then stays, however far away it is.
+
+A connection to the provider that's lost and found again leaves nothing in the thread. While it
+is lost, the running step says so.
+
 bb's timeline doesn't say when a script or a plugin sent a message in the person's
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
-"Callback: …", "[watch] …", "Daily check (automated reminder …)", and the two of the
-Decisions plugin.
+"Callback: …", "[watch] …", "Daily check (automated reminder …)", "Shop janitor: …", and the
+two of the Decisions plugin. bb notes which plugin sent one (`originPluginId`), but only in the
+thread's events, and nothing at all for a script that runs `bb thread tell`.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
@@ -969,6 +1034,9 @@ for it with the page's box.
   its thread opens or has answered. They and their pictures stay in the caches folder, so
   a thread is drawn with the last ones at once. Without the plugin there's the hue of the
   name, which is worked out the same way in both.
+- A picture of the open header leads on to all others in the thread. `PictureSearch.swift`
+  finds them in its timeline and leaves out those of the cover, which it knows by their looks:
+  the plugin doesn't say where its copies are from.
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
   `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast

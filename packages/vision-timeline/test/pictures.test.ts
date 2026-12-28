@@ -80,6 +80,15 @@ describe("describePictures", () => {
     ).toEqual(["/shop/two.png", "/shop/one.png"]);
   });
 
+  it("has as many as are asked for", () => {
+    const rows = ["a", "b", "c", "d", "e"].map((name) =>
+      picture(name, `/shop/${name}.png`),
+    );
+    expect(pictures(...rows)).toHaveLength(4);
+    const all = JSON.parse(describePictures(JSON.stringify({ rows }), 60));
+    expect(all).toHaveLength(5);
+  });
+
   it("leaves those of other servers alone", () => {
     expect(
       pictures(

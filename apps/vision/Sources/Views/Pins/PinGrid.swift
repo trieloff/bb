@@ -317,9 +317,10 @@ private struct PinButtonCard: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(thread.title)
         .accessibilityValue(
-            board.decisions?.coordinators[thread.id]?.spoken(
-                sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
-                project: thread.projectName, water: water?.spoken) ?? "")
+            board.told(
+                board.decisions?.coordinators[thread.id]?.spoken(
+                    sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
+                    project: thread.projectName, water: water?.spoken) ?? ""))
         .accessibilityIdentifier("pinned")
         .accessibilityAction { links?.open(thread) }
         .accessibilityActions {

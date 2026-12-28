@@ -38,7 +38,9 @@ struct WaitingPile: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let letter = top.notice {
                     LetterName(letter: letter, isOnItsPaper: true)
-                    if let words = Excerpt.lines(of: letter.text.source).nonEmpty { Text(words) }
+                    if let words = Excerpt.lines(of: letter.text.source).nonEmpty {
+                        Text(model.board.told(words)).learnsNames(in: words)
+                    }
                 } else {
                     Text(top.text ?? top.title)
                 }

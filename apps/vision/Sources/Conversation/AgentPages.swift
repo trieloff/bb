@@ -53,7 +53,8 @@ enum AgentPage: Hashable, Sendable {
     }
 }
 
-/// How high pages were, to leave them that much room before they say so again.
+/// How high pages were, to leave them that much room before they say so again. It's what they
+/// say themselves, whatever the size of the device's text.
 @MainActor
 enum PageHeights {
     private static var known: [AgentPage: Double] = [:]

@@ -62,14 +62,12 @@ private struct JourneyButton: View {
     }
 
     #if targetEnvironment(macCatalyst)
-        /// It can't be disabled, so it has to look like it. The picture has the colour: a tint
-        /// would give each button a ground of its own.
+        /// It can't be disabled, so it has to look like it.
         private func button(_ leadsNowhere: Bool) -> some View {
-            let colour = UIColor(
-                .signs(isOnPicture: isOnPicture(), in: colorScheme).opacity(leadsNowhere ? 0.3 : 1))
-            let picture = UIImage(systemName: symbol)?.withTintColor(colour, renderingMode: .alwaysOriginal)
-            return Button(action: go) {
-                Label { Text(title) } icon: { Image(uiImage: picture ?? UIImage()) }
+            Button(action: go) {
+                Label { Text(title) } icon: {
+                    Image(uiImage: .inBar(symbol, isFaint: leadsNowhere, in: colorScheme))
+                }
             }
         }
     #else

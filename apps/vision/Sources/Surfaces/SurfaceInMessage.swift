@@ -134,7 +134,7 @@ private struct SurfaceInThread: View {
                     .id(ObjectIdentifier(surface))
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { SurfaceHeights.shared[place] = $0 }
                     // What the person put in is only here.
-                    .holdsRow(surface.isTouched)
+                    .holdsRow(surface.isTouched, hasWriting: true)
             case .broken: SurfaceNote(words: "Can’t be shown.")
             case nil: Color.clear.frame(height: SurfaceHeights.shared[place] ?? SurfaceHeights.first)
             }
