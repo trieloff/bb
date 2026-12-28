@@ -70,7 +70,7 @@ struct QuestionsPage: View {
         let words = replies[question.id]?.freeText
         return SayLink(
             name: entry.name, title: words ?? "Say it",
-            symbol: words == nil ? "mic.fill" : "text.quote"
+            symbol: words == nil ? "microphone.fill" : "text.quote"
         ) { said in
             var reply = replies[question.id] ?? .init()
             reply.freeText = said.trimmed

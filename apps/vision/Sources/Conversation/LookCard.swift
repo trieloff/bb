@@ -64,7 +64,7 @@ struct LookFrame<Content: View>: View {
         }
         .buttonStyle(.plain)
         .modifier(PaperCard())
-        .contextMenu { Button("Show the call", systemImage: "terminal", action: open) }
+        .contextMenu { Button("Show the call", systemImage: "apple.terminal", action: open) }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(title)
@@ -87,7 +87,7 @@ struct LookFrame<Content: View>: View {
 
     private var line: some View {
         HStack(spacing: 7) {
-            Image(systemName: call.state == .failed ? "xmark.octagon.fill" : symbol)
+            Image(sign: call.state == .failed ? "xmark.circle.fill" : symbol)
                 .foregroundStyle(call.state == .failed ? AnyShapeStyle(Shade.alarming) : AnyShapeStyle(.secondary))
                 .frame(minWidth: 16)
             Text(title).fontWeight(.semibold)
@@ -97,7 +97,7 @@ struct LookFrame<Content: View>: View {
                 if call.state == .running {
                     Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(.secondary)
                 }
-                Image(systemName: "terminal").foregroundStyle(.tertiary)
+                Image(systemName: "apple.terminal").foregroundStyle(.tertiary)
             }
             .monospacedDigit()
             .fixedSize()
@@ -143,7 +143,7 @@ struct LookSign: View {
     var body: some View {
         Rectangle().fill(shade.opacity(0.13))
             .overlay {
-                Image(systemName: symbol)
+                Image(sign: symbol)
                     .font(.system(size: size, weight: .regular))
                     .foregroundStyle(shade)
             }

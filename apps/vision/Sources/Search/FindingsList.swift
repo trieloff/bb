@@ -208,7 +208,7 @@ private struct Remark: View {
         VStack(alignment: .leading, spacing: 0) {
             // The style of a list's labels would only dim the picture.
             HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
                 Text(text)
             }
             .foregroundStyle(.secondary)

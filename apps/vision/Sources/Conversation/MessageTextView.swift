@@ -396,7 +396,7 @@ struct CopyButton: View {
             UIPasteboard.general.string = text
             isDone = true
         } label: {
-            Label(isDone ? "Copied" : "Copy", systemImage: isDone ? "checkmark" : "doc.on.doc")
+            Label(isDone ? "Copied" : "Copy", systemImage: isDone ? "checkmark" : "document.on.document")
                 .labelStyle(.iconOnly)
                 .font(.footnote)
                 .contentTransition(.symbolEffect(.replace))

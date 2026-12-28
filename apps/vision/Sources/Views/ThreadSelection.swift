@@ -129,7 +129,7 @@ private struct SelectionActions: View {
             }
             if hasPlugin {
                 Spacer()
-                Button("Snooze", systemImage: "clock") {
+                Button("Snooze", systemImage: "moon.zzz") {
                     hand.snooze(families)
                     finish()
                 }
@@ -189,7 +189,7 @@ struct SelectionMenu: View {
                 systemImage: isUnread ? "envelope.open" : "envelope.badge"
             ) { hand.setRead(isUnread, isUnread ? families.filter(\.isUnread) : families) }
             if hasPlugin {
-                Button("Snooze", systemImage: "clock") { hand.snooze(families) }
+                Button("Snooze", systemImage: "moon.zzz") { hand.snooze(families) }
                     .disabled(!families.allSatisfy { $0.isAtRest && $0.shelf.parking == nil })
             }
             Button(

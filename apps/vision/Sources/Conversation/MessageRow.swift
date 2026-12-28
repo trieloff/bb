@@ -178,7 +178,7 @@ private struct NoticeRow: View {
                     MessageTextView(text: notice.text, isQuiet: true)
                     AttachmentsView(attachments: notice.attachments)
                     if let link {
-                        Button("Open thread", systemImage: "arrow.up.forward") { openURL(link) }
+                        Button("Open thread", systemImage: "arrow.up.right") { openURL(link) }
                             .font(.subheadline)
                             .buttonStyle(RoomyButtonStyle(height: Reach.hand))
                             .foregroundStyle(Shade.link)

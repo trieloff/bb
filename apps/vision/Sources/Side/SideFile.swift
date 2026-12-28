@@ -79,11 +79,11 @@ struct SideFile: Hashable, Sendable {
 
         var symbol: String {
             switch self {
-            case .markdown: "doc.text"
+            case .markdown: "text.document"
             case .page, .surface: "macwindow"
             case .picture: "photo"
             case .code: "chevron.left.forwardslash.chevron.right"
-            case .document: "doc"
+            case .document: "document"
             }
         }
     }

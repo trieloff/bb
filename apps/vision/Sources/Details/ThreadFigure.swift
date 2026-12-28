@@ -62,7 +62,7 @@ extension ThreadFigure {
         guard let first = shown.first else { return nil }
         let isBroken = open.contains { $0.state == .open && $0.status?.tone == .problem }
         return .init(
-            kind: .pulls, symbol: first.symbol, shade: isBroken ? .alarming : first.shade,
+            kind: .pulls, symbol: first.sign.symbol, shade: isBroken ? .alarming : first.sign.shade,
             count: shown.count, (open.isEmpty ? "" : "open ") + "pull request",
             open.isEmpty ? "PR" : "Open PR")
     }
@@ -83,7 +83,7 @@ extension ThreadFigure {
                 "working thread", "Working", several: "Working")
         }
         return .init(
-            kind: .threads, symbol: "arrow.triangle.branch", shade: .softWords,
+            kind: .threads, symbol: "bubble.left.and.bubble.right", shade: .softWords,
             count: states.count, "thread", "Thread")
     }
 
@@ -97,7 +97,7 @@ extension ThreadFigure {
     static func jobs(_ count: Int) -> Self? {
         guard count > 0 else { return nil }
         return .init(
-            kind: .jobs, symbol: "gearshape.2", shade: .softWords, count: count, "job", "Job")
+            kind: .jobs, symbol: "apple.terminal", shade: .softWords, count: count, "job", "Job")
     }
 
     static func due(_ date: Date, from now: Date) -> Self {
@@ -123,7 +123,7 @@ extension ThreadFigure {
     static func memory(_ usage: ContextUsage) -> Self {
         let share = usage.share.formatted(.percent.precision(.fractionLength(0)))
         return .init(
-            kind: .memory, symbol: "gauge.with.dots.needle.50percent",
+            kind: .memory, symbol: "memorychip",
             pieces: [.init(text: share)], caption: "Memory", spoken: "Memory \(share) full")
     }
 

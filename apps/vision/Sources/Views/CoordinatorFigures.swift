@@ -7,47 +7,42 @@ struct CoordinatorFigures {
     struct Count: Identifiable, Equatable {
         let label: String
         let symbol: String
+        var shade = Shade.softWords
         let value: Int
         var id: String { label }
-
-        var shade: Shade {
-            switch label {
-            case "open questions": .asking
-            case "open pull requests", "linked pull requests open": .pullOpen
-            case "draft pull requests", "linked pull requests in draft": .pullDraft
-            case "failing pull requests", "linked pull requests closed": .alarming
-            case "linked pull requests merged": .pullMerged
-            default: .softWords
-            }
-        }
     }
 
     /// Only what there is any of, in the order of the plugin's own sidebar.
     var counts: [Count] {
-        func count(_ label: String, _ symbol: String, _ value: Int) -> Count {
-            Count(label: label, symbol: symbol, value: value)
+        func count(_ label: String, _ sign: GitHubSign, _ value: Int) -> Count {
+            Count(label: label, symbol: sign.symbol, shade: sign.shade, value: value)
         }
+        let question = Attention.Entry.Kind.question
         var counts = [
-            count("open questions", "questionmark.circle.fill", coordinator.openQuestions)
+            Count(
+                label: "open questions", symbol: question.symbol, shade: question.shade,
+                value: coordinator.openQuestions)
         ]
         if let metrics = coordinator.metrics {
             counts += [
-                count("open pull requests", "arrow.triangle.pull", metrics.open),
-                count("draft pull requests", "circle.dashed", metrics.draft),
-                count("failing pull requests", "xmark", metrics.failing),
-                count("open issues", "smallcircle.filled.circle", metrics.issues),
+                count("open pull requests", .pull, metrics.open),
+                count("draft pull requests", .pullDraft, metrics.draft),
+                Count(
+                    label: "failing pull requests", symbol: "xmark", shade: .alarming, value: metrics.failing),
+                // Hundreds of them are nothing new, so they're without the colour.
+                Count(label: "open issues", symbol: GitHubSign.issue.symbol, value: metrics.issues),
             ]
         }
         if let pulls = coordinator.archivedPulls {
             counts += [
-                count("linked pull requests open", "arrow.triangle.pull", pulls.open),
-                count("linked pull requests in draft", "circle.dashed", pulls.draft),
-                count("linked pull requests merged", "arrow.triangle.merge", pulls.merged),
-                count("linked pull requests closed", "xmark.circle", pulls.closed),
+                count("linked pull requests open", .pull, pulls.open),
+                count("linked pull requests in draft", .pullDraft, pulls.draft),
+                count("linked pull requests merged", .pullMerged, pulls.merged),
+                count("linked pull requests closed", .pullClosed, pulls.closed),
             ]
         }
         if let workers = coordinator.archivedWorkers {
-            counts.append(count("workers archived", "archivebox", workers))
+            counts.append(Count(label: "workers archived", symbol: "archivebox", value: workers))
         }
         return counts.filter { $0.value > 0 }
     }
@@ -63,9 +58,7 @@ struct CountLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: count.symbol)
-                // The triangles are drawn much smaller than the circles.
-                .imageScale(count.symbol.hasPrefix("arrow") ? .medium : .small)
+            Image(sign: count.symbol)
             Text(count.value, format: .number).monospacedDigit()
         }
         .font(.footnote)

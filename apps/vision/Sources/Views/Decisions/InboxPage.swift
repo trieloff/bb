@@ -375,7 +375,7 @@ private struct MoreFrom: View {
                             }
                             .multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.caption.bold())
+                            Image(systemName: "chevron.forward").font(.caption.bold())
                                 .foregroundStyle(Shade.softWords)
                                 .accessibilityHidden(true)
                         }
@@ -495,7 +495,7 @@ private struct AtWork: View {
                 if let water {
                     SmallWater(part: water, width: 88, height: 30)
                 } else {
-                    Image(systemName: "chevron.right").font(.caption.bold())
+                    Image(systemName: "chevron.forward").font(.caption.bold())
                         .foregroundStyle(Shade.softWords)
                         .accessibilityHidden(true)
                 }

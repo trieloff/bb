@@ -161,7 +161,7 @@ private struct SecretForm: View {
     private var destination: some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
-                place("doc.text", ask.form.destination.path, isPath: true)
+                place("text.document", ask.form.destination.path, isPath: true)
                 if let machine = ask.form.destination.machine {
                     Divider().padding(.leading, 48)
                     place("desktopcomputer", machine)

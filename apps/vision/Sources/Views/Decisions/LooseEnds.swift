@@ -98,13 +98,13 @@ struct LooseEnds<Card: View>: View {
 
     @ViewBuilder
     private func ways(_ entry: Attention.Entry) -> some View {
-        Button("Hand back", systemImage: "arrowshape.turn.up.left.fill") {
+        Button("Hand back", systemImage: "arrow.uturn.backward") {
             focus.give(
                 entry.act(.handBack), to: entry, saying: "Back to \(entry.name)", on: model.board)
         }
         .tint(.orange)
         if model.board.desk.canPutOff {
-            Button("Tomorrow", systemImage: "clock") {
+            Button("Tomorrow", systemImage: "sun.max") {
                 focus.putOff(entry, until: QuickSnooze.morning(in: 1, from: .now), on: model.board)
             }
             .tint(.indigo)

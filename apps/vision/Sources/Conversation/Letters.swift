@@ -8,7 +8,7 @@ extension Notice {
         switch sort {
         case .letter: "envelope"
         case .automation: "clock"
-        case .pull: "arrow.triangle.pull"
+        case .pull: GitHubSign.pull.symbol
         case .sent: "paperplane"
         case .snooze: "moon.zzz"
         case .system: "info.circle"
@@ -54,9 +54,9 @@ struct LetterName: View {
         HStack(spacing: 7) {
             Group {
                 if let colours = letter.from.flatMap({ model.board.colours(of: $0.threadId) }) {
-                    ThreadDisc(colours: colours, side: 24) { Image(systemName: letter.symbol) }
+                    ThreadDisc(colours: colours, side: 24) { Image(sign: letter.symbol) }
                 } else {
-                    Image(systemName: letter.symbol).font(.footnote).foregroundStyle(.secondary)
+                    Image(sign: letter.symbol).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .accessibilityHidden(true)

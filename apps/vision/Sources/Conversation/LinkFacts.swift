@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// What the plugin tells of pages whose source it knows. All of it may be missing, as
 /// older ones don't know it.
@@ -24,9 +24,25 @@ extension LinkPreviews {
         let additions, deletions, comments, stars, seconds: Int?
         let labels: [Label]?
         let ref, workflow: String?
+        /// Nil from an older plugin.
+        var inMergeQueue: Bool?
 
         var standing: State? { state.flatMap(State.init) }
-        var pull: PullRequest.State? { type == "pull" ? state.flatMap(PullRequest.State.init) : nil }
+        /// For a pull request or an issue, if it's known how it stands.
+        var sign: GitHubSign? {
+            switch (type, standing) {
+            case ("pull", .open): inMergeQueue == true ? .pullQueued : .pull
+            case ("pull", .draft): .pullDraft
+            case ("pull", .merged): .pullMerged
+            case ("pull", .closed): .pullClosed
+            case ("issue", .open): .issue
+            case ("issue", .completed), ("issue", .closed): .issueCompleted
+            case ("issue", .notPlanned): .issueUnplanned
+            default: nil
+            }
+        }
+        var word: String? { sign?.word ?? standing?.word }
+        var shade: Shade? { sign?.shade ?? standing?.shade }
         var name: String { repo.split(separator: "/").last.map(String.init) ?? repo }
 
         /// Where on GitHub it is.
@@ -116,7 +132,7 @@ extension LinkPreviews.GitHub {
         let lines = additions.flatMap { added in deletions.map { "\(added) lines added, \($0) removed" } }
         let words = comments.flatMap { $0 == 0 ? nil : $0 == 1 ? "1 comment" : "\($0) comments" }
         let facts = [
-            standing?.word.lowercased(), checksWord?.lowercased(), lines, words, stars.map { "\($0) stars" },
+            sign?.spoken ?? standing?.word.lowercased(), checksWord?.lowercased(), lines, words, stars.map { "\($0) stars" },
             author.map { "by \($0)" },
         ]
         return "\(kind)\(place): " + ([title] + facts.compactMap(\.self)).joined(separator: ", ")

@@ -160,7 +160,7 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
             case .starting: "hourglass"
             case .time: "clock"
             case .machine: "desktopcomputer"
-            case .person: "questionmark.bubble"
+            case .person: "questionmark.circle"
             case .held: "pause.circle"
             case .problem: "exclamationmark.triangle.fill"
             }

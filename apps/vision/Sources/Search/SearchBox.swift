@@ -139,7 +139,7 @@
                         state.text = search
                         onChoose()
                     } label: {
-                        Label(search, systemImage: "clock.arrow.circlepath")
+                        Label(search, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90")
                     }
                     .foregroundStyle(.primary)
                 }

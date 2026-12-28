@@ -148,7 +148,7 @@ private struct PullFace: View {
             Label {
                 Text(verbatim: "#\(pull.number)")
             } icon: {
-                Image(systemName: "arrow.triangle.pull").foregroundStyle(color)
+                Image(sign: pull.sign.symbol).foregroundStyle(color)
             }
             .font(.system(size: 13 * scale, weight: .semibold))
             Text(pull.title).font(.system(size: 12 * scale, weight: .medium)).lineLimit(3)

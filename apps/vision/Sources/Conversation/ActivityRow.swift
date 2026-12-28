@@ -87,7 +87,7 @@ struct TitleLine: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             if let symbol {
-                Image(systemName: symbol)
+                Image(sign: symbol)
                     .font(.footnote)
                     .foregroundStyle(tint ?? .secondary)
                     .frame(minWidth: 18)

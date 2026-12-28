@@ -111,7 +111,7 @@ struct NewThreadScreen: View {
                         isChoosingBranch = true
                     } label: {
                         SettingLabel(
-                            title: "Branch", symbol: "arrow.triangle.branch",
+                            title: "Branch", symbol: "arrow.trianglehead.branch",
                             value: start.branch ?? "Default")
                     }
                     .buttonStyle(.plain)
@@ -265,7 +265,7 @@ private struct CoordinatorOption: View {
             if start.wantsCoordinator {
                 Button { isReading = true } label: {
                     SettingLabel(
-                        title: "Brief", symbol: "text.page",
+                        title: "Brief", symbol: "text.document",
                         value: start.hasOwnBrief ? "Edited" : "Default")
                 }
                 .buttonStyle(.plain)

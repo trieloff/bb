@@ -173,7 +173,7 @@ struct LinkCard: View {
             .accessibilityLabel(sentence)
             .accessibilityIdentifier("link-card")
             if let pull {
-                PullActions(pull: pull, known: preview?.github?.pull)
+                PullActions(pull: pull, known: preview?.github?.sign)
                     .padding(.horizontal, GalleryCard.margin)
                     .padding(.bottom, 8)
             }
@@ -296,7 +296,7 @@ private struct PullActions: View {
     @Environment(Conversation.self) private var conversation
     let pull: PullRequestLink
     /// As its card came.
-    let known: PullRequest.State?
+    let known: GitHubSign?
     @State private var asked: PullRequestLink.Action?
     @State private var outcome: Outcome?
 
@@ -314,18 +314,18 @@ private struct PullActions: View {
 
     private var previews: LinkPreviews { conversation.session.links }
 
-    /// What's asked for each minute is newer, but doesn't know of drafts.
-    private var state: PullRequest.State? {
-        guard let state = previews.states[pull.url] else { return known }
-        return state == .open && known == .draft ? .draft : state
-    }
+    private var sign: GitHubSign? { previews.states[pull.url]?.sign(knowing: known) ?? known }
 
     var body: some View {
         HStack(spacing: 8) {
-            if let state {
-                Label(state.rawValue.capitalized, systemImage: state.symbol)
-                    .labelStyle(.titleAndIcon)
-                    .foregroundStyle(state.shade)
+            if let sign {
+                Label {
+                    Text(sign.word).accessibilityLabel(sign.spoken.capitalizedFirst)
+                } icon: {
+                    Image(sign: sign.symbol)
+                }
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(sign.shade)
             }
             Spacer(minLength: 0)
             switch outcome {
@@ -335,8 +335,8 @@ private struct PullActions: View {
                     .foregroundStyle(.secondary)
             case .failed(let reason): Text(reason).foregroundStyle(Shade.alarming)
             case nil:
-                if previews.wishes?.prActions == true, state == nil || state == .open || state == .draft {
-                    ForEach(PullRequestLink.Action.allCases.reversed()) { action in
+                if previews.wishes?.prActions == true {
+                    ForEach(PullRequestLink.Action.offered(for: sign)) { action in
                         Button(action.title) { asked = action }
                             .buttonStyle(AttentionButtonStyle(tone: .plain, height: Self.button))
                             .accessibilityLabel("\(action.title) \(pull.name)")

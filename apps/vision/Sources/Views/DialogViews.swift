@@ -250,7 +250,7 @@ private struct DialogSheet: View {
         Label {
             Text(title).lineLimit(1).truncationMode(.middle)
         } icon: {
-            if let symbol = PageMenuIcon.symbol(for: icon) { Image(systemName: symbol) }
+            if let symbol = PageMenuIcon.symbol(for: icon) { Image(sign: symbol) }
         }
     }
 
@@ -395,7 +395,7 @@ private struct FolderBar: View {
         Button {
             dialogs.press(item)
         } label: {
-            Image(systemName: PageMenuIcon.symbol(for: item.icon) ?? "ellipsis")
+            Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "ellipsis")
                 .frame(width: 44, height: 44)
                 .contentShape(.rect)
         }

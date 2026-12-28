@@ -18,9 +18,9 @@ enum AppTab: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var symbol: String {
         switch self {
-        case .inbox: "tray.fill"
-        case .work: "briefcase.fill"
-        case .projects: "folder.fill"
+        case .inbox: "tray"
+        case .work: "gearshape"
+        case .projects: "folder"
         case .search: Self.hasFieldApart ? "list.bullet" : "magnifyingglass"
         }
     }

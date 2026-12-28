@@ -65,7 +65,7 @@ struct WristView: View {
                 "Needs bb-decisions", systemImage: "puzzlepiece.extension.fill")
         } else if desk.problem == .unreachable {
             ContentUnavailableView {
-                Label("Can’t reach bb", systemImage: "wifi.slash")
+                Label("Can’t reach bb", systemImage: "wifi.exclamationmark")
             } actions: {
                 Button("Try again") { Task { await desk.refresh() } }
             }
@@ -171,7 +171,7 @@ struct ReadAt: View {
                 if always || isCut || now.date.timeIntervalSince(time) > Self.old {
                     HStack(spacing: 5) {
                         if isCut {
-                            Image(systemName: "wifi.slash").accessibilityLabel("Can’t reach bb")
+                            Image(systemName: "wifi.exclamationmark").accessibilityLabel("Can’t reach bb")
                         }
                         Text(Self.words(for: time, at: now.date))
                     }

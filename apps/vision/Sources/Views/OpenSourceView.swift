@@ -14,6 +14,8 @@ struct OpenSource: Identifiable, Hashable {
         Self(name: "highlight.js", file: "license-highlight-js"),
         // Its own schemas, which swift-json-schema has in it.
         Self(name: "JSON Schema", file: "license-json-schema"),
+        // GitHub's signs for pull requests and issues.
+        Self(name: "Octicons", file: "license-octicons"),
         Self(name: "swift-collections", file: "license-swift-collections"),
         Self(name: "swift-json-schema", file: "license-swift-json-schema"),
         Self(name: "zod", file: "license-zod"),

@@ -188,7 +188,7 @@ struct SuggestionList: View {
 
     private func label(_ item: PromptSuggestions.Item) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
+            Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
                 .foregroundStyle(item.threadID.flatMap(model.board.colours)?.ink ?? .softWords)
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {

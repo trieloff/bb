@@ -187,7 +187,7 @@ private struct StepInSmall: View {
     private var symbol: String {
         switch item.state {
         case .open: "circle"
-        case .handedBack: "arrow.uturn.left.circle.fill"
+        case .handedBack: "arrow.uturn.backward.circle.fill"
         case .answered, .sent, .done: "checkmark.circle.fill"
         }
     }

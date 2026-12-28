@@ -98,7 +98,7 @@ const news = [
     "New cart page",
     13,
     "PR #231 is open, all checks are green.",
-    [231, "open", "none", "passing"],
+    [231, "open", "queued", "passing"],
     ["Cart on a phone", "Empty cart", "Coupons", "Prices in the cart", "Undo"],
   ],
   [
@@ -333,6 +333,7 @@ export const crowdAnswers = {
             url: `https://github.com/example/demo/pull/${number}`,
             state,
             attention,
+            inMergeQueue: attention === "queued",
             checks: {
               state: checks,
               failedCount: checks === "failing" ? 2 : 0,

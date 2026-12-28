@@ -238,7 +238,7 @@ private struct TalkPulse: View {
         )
         .overlay {
             if isDim {
-                Image(systemName: line.isMuted ? "mic.slash.fill" : "waveform").font(.title3)
+                Image(systemName: line.isMuted ? "microphone.slash.fill" : "waveform").font(.title3)
                     .foregroundStyle(Shade.softWords)
             }
         }
@@ -257,7 +257,7 @@ struct TalkBar: View {
         Button {
             line.setMuted(!line.isMuted)
         } label: {
-            Image(systemName: line.isMuted ? "mic.slash.fill" : "mic.fill")
+            Image(systemName: line.isMuted ? "microphone.slash.fill" : "microphone.fill")
                 .foregroundStyle(line.isMuted ? .red : .white)
         }
         .accessibilityLabel(line.isMuted ? "Unmute" : "Mute")

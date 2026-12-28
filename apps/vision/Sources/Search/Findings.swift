@@ -65,6 +65,21 @@ struct WorkHit: Decodable, Equatable, Sendable {
     let updatedAt: Double?
     /// The thread that works on it.
     let threadId: String?
+    /// Nil from an older bb-decisions.
+    var inMergeQueue: Bool?
+    /// Why an issue was closed, if the plugin tells.
+    var reason: String?
+
+    var sign: GitHubSign {
+        switch (kind, state) {
+        case (.pull, .open): inMergeQueue == true ? .pullQueued : .pull
+        case (.pull, .draft): .pullDraft
+        case (.pull, .merged): .pullMerged
+        case (.pull, .closed): .pullClosed
+        case (.issue, .closed): reason == "not_planned" ? .issueUnplanned : .issueCompleted
+        case (.issue, _): .issue
+        }
+    }
 
     var date: Date? { updatedAt.map(Date.init(milliseconds:)) }
 }

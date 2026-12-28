@@ -384,8 +384,8 @@ private struct Checkbox: View {
 
     private var symbol: String {
         switch item.state {
-        case .done: "inset.filled.circle"
-        case .handedBack: "arrow.uturn.backward.circle"
+        case .done: "checkmark.circle.fill"
+        case .handedBack: "arrow.uturn.backward.circle.fill"
         default: "circle"
         }
     }

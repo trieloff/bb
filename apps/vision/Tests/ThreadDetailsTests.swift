@@ -7,7 +7,7 @@ import Testing
 struct ThreadDetailsTests {
     private func pull(
         _ state: String, _ attention: String, _ checks: String, failed: Int = 0,
-        mergeability: String = "blocked"
+        mergeability: String = "blocked", inMergeQueue: String? = nil
     ) throws -> PullRequest {
         try JSONDecoder().decode(
             PullRequest.self,
@@ -15,6 +15,7 @@ struct ThreadDetailsTests {
                 """
                 {"number":1,"title":"A","url":"https://example.com/1","state":"\(state)",
                  "attention":"\(attention)","mergeability":{"state":"\(mergeability)"},
+                 \(inMergeQueue.map { "\"inMergeQueue\":\($0)," } ?? "")
                  "checks":{"state":"\(checks)","failedCount":\(failed),"pendingCount":1}}
                 """.utf8))
     }
@@ -25,6 +26,23 @@ struct ThreadDetailsTests {
         #expect(try pull("draft", "checks_pending", "pending").standing == "Draft, a check is running")
         #expect(try pull("open", "conflicts", "passing").standing == "Conflicts with its base")
         #expect(try pull("merged", "merged", "passing").standing == "Merged")
+    }
+
+    /// What bb's plugin says of the queue is newer than what waits first, and an older one
+    /// only says the latter.
+    @Test func knowsWhatIsInTheMergeQueue() throws {
+        let queued = try pull("open", "queued", "passing", mergeability: "mergeable", inMergeQueue: "true")
+        #expect(queued.sign == .pullQueued && queued.state == .open && !queued.isDone && !queued.canMerge)
+        #expect(queued.standing == "In the merge queue" && queued.spoken == "Pull request 1, in the merge queue")
+        let older = try pull("open", "queued", "passing")
+        #expect(older.sign == .pullQueued)
+        #expect(try pull("open", "queued", "passing", inMergeQueue: "false").sign == .pull)
+        #expect(try pull("open", "ready_to_merge", "passing", inMergeQueue: "null").sign == .pull)
+        #expect(try pull("merged", "merged", "passing", inMergeQueue: "true").sign == .pullMerged)
+        let failing = try pull("open", "checks_failed", "failing", failed: 2, inMergeQueue: "true")
+        #expect(failing.sign == .pullQueued && failing.status?.tone == .problem)
+        #expect(failing.standing == "In the merge queue, 2 checks fail")
+        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests")
     }
 
     @Test func offersToMergeOnlyWhatGitHubTakes() throws {
@@ -53,7 +71,7 @@ struct ThreadDetailsTests {
         #expect(figure() == nil)
         #expect(figure(ready, merged)?.spoken == "1 open pull request")
         #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests")
-        #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.shade)
+        #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.sign.shade)
         #expect(figure(merged)?.spoken == "1 pull request")
     }
 

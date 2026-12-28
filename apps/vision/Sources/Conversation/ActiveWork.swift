@@ -55,11 +55,11 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
     var symbol: String {
         switch kind {
         case .todos: "checklist"
-        case .workflow: "point.3.connected.trianglepath.dotted"
+        case .workflow: "flowchart"
         case .agent: "person.badge.plus"
-        case .command: "terminal"
+        case .command: "apple.terminal"
         case .script: "chevron.left.forwardslash.chevron.right"
-        case .mixed: "gearshape.2"
+        case .mixed: "apple.terminal"
         }
     }
 }

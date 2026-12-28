@@ -137,6 +137,8 @@ extension Shade {
     /// Pull requests, as GitHub colours them.
     static let pullOpen = Shade(
         Color(hex: 0x17702F), dark: Color(hex: 0x3FB950), glass: Color(hex: 0x86EB95))
+    static let pullQueued = Shade(
+        Color(hex: 0x855700), dark: Color(hex: 0xC69026), glass: Color(hex: 0xE6C37A))
     static let pullMerged = Shade(
         Color(hex: 0x8250DF), dark: Color(hex: 0xB08CFF), glass: Color(hex: 0xD9C6FF))
     static let pullDraft = Shade(

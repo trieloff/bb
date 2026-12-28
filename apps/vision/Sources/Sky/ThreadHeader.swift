@@ -268,7 +268,7 @@ struct ThreadHeader: View {
         return layout {
             if let step {
                 Button { take(step) } label: {
-                    Label(step.title, systemImage: step.symbol).labelStyle(.titleAndIcon)
+                    Label(step.title, sign: step.symbol).labelStyle(.titleAndIcon)
                 }
                 .buttonStyle(HeaderButtonStyle(ground: colours.main, words: colours.onMain))
                 .accessibilityIdentifier("header-step")
@@ -302,7 +302,7 @@ struct ThreadHeader: View {
         }
         if board.covers.canChoose {
             actions.append(
-                UIAction(title: "Cover…", image: UIImage(systemName: "photo.on.rectangle.angled")) {
+                UIAction(title: "Cover…", image: UIImage(systemName: "photo")) {
                     _ in isChoosing = true
                 })
         }
@@ -385,11 +385,11 @@ enum HeaderStep: Equatable {
 
     var symbol: String {
         switch self {
-        case .merge: "arrow.triangle.merge"
+        case .merge: GitHubSign.pullMerged.symbol
         case .page: "macwindow"
         case .changes: "plus.forwardslash.minus"
-        case .pulls: "arrow.triangle.pull"
-        case .issues: "smallcircle.filled.circle"
+        case .pulls(let pulls): (pulls.count == 1 ? pulls[0].pull.sign : .pull).symbol
+        case .issues: GitHubSign.issue.symbol
         case .site: "globe"
         }
     }

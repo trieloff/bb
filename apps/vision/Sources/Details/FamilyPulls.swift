@@ -47,7 +47,7 @@ extension PullRequest {
         case .closed: 5
         case .draft: 3
         case .open:
-            switch status?.tone {
+            switch isQueued && status?.tone == .ready ? .waiting : status?.tone {
             case .ready: 0
             case .problem: 1
             case .waiting, nil: 2
@@ -55,8 +55,8 @@ extension PullRequest {
         }
     }
 
-    /// GitHub takes it now, as far as bb knows.
-    var canMerge: Bool { state == .open && mergeability?.state == "mergeable" }
+    /// GitHub takes it now, as far as bb knows, and hasn't yet.
+    var canMerge: Bool { state == .open && !isQueued && mergeability?.state == "mergeable" }
 
     /// How it stands, in words.
     var standing: String {
@@ -66,12 +66,19 @@ extension PullRequest {
         case .draft: return checksWords.map { "Draft, \($0.lowercasedFirst)" } ?? "Draft"
         case .open: break
         }
-        return switch attention {
+        let words = openWords
+        return isQueued && attention != "queued" ? "\(Self.queued), \(words.lowercasedFirst)" : words
+    }
+
+    private static let queued = "In the merge queue"
+
+    private var openWords: String {
+        switch attention {
         case "changes_requested": "Changes requested"
         case "conflicts": "Conflicts with its base"
         case "blocked": checks.state == "failing" ? checksWords ?? "Blocked" : "Blocked"
         case "review_requested": "Waits for a review"
-        case "queued": "In the merge queue"
+        case "queued": Self.queued
         default: checksWords ?? (canMerge ? "Ready to merge" : "Open")
         }
     }

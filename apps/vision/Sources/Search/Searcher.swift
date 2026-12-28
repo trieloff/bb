@@ -388,6 +388,7 @@ extension WorkHit {
         url = pull.url
         updatedAt = nil
         threadId = thread.id
+        inMergeQueue = pull.isQueued
     }
 }
 

@@ -21,7 +21,7 @@ struct SecretsContent: View {
             Label {
                 Text(place).lineLimit(1).truncationMode(.middle)
             } icon: {
-                Image(systemName: "doc.badge.arrow.up")
+                Image(systemName: "document.badge.arrow.up")
             }
             .font(.footnote)
             .foregroundStyle(.secondary)

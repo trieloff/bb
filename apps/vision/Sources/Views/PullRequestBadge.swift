@@ -12,12 +12,10 @@ struct PullRequestBadge: View {
     var body: some View {
         HStack(spacing: 5) {
             HStack(spacing: 2) {
-                Image(systemName: pull.symbol)
-                    // The triangles are drawn much smaller than the circles.
-                    .imageScale(pull.symbol.hasPrefix("arrow") ? .medium : .small)
+                Image(sign: pull.sign.symbol)
                 Text(verbatim: "#\(pull.number)").monospacedDigit()
             }
-            .foregroundStyle(pull.shade.inRow)
+            .foregroundStyle(pull.sign.shade.inRow)
             if let status, showsStatus || status.tone == .problem {
                 HStack(spacing: 2) {
                     if status.tone == .problem {
@@ -40,31 +38,9 @@ extension PullRequest {
     var isDone: Bool { state == .merged || state == .closed }
 
     var spoken: String {
-        ["Pull request \(number)", state.rawValue, isDone ? nil : status?.label]
-            .compactMap { $0 }.joined(separator: ", ")
-    }
-
-    var symbol: String { state.symbol }
-    var shade: Shade { state.shade }
-}
-
-extension PullRequest.State {
-    var symbol: String {
-        switch self {
-        case .draft: "circle.dashed"
-        case .open: "arrow.triangle.pull"
-        case .merged: "arrow.triangle.merge"
-        case .closed: "xmark.circle"
-        }
-    }
-
-    var shade: Shade {
-        switch self {
-        case .draft: .pullDraft
-        case .open: .pullOpen
-        case .merged: .pullMerged
-        case .closed: .alarming
-        }
+        // The sign may have said it already.
+        let status = isDone || isQueued && attention == "queued" ? nil : status?.label
+        return ["Pull request \(number)", sign.spoken, status].compactMap { $0 }.joined(separator: ", ")
     }
 }
 

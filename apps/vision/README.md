@@ -63,8 +63,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
-- **The gear** has bb's other pages, the servers, Reload, and the open source software
-  in the app. Add what you build in to `OpenSourceView.swift`.
+- **The sliders** over a list have bb's other pages, the servers, Reload, and the open
+  source software in the app. Add what you build in to `OpenSourceView.swift`.
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. With bb-decisions you choose between all, open, snoozed (by the day they
   wake) and settled ones. Type, and it finds threads, messages, pull requests and
@@ -104,7 +104,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   name of a folder leads to those around it. While the list is hidden, a button for a new
   thread has its place, with the project of the thread in view.
 - **Thread rows** say in words what a thread does, and have its pull request with
-  GitHub's sign and colour. What waits for you has the same sign as in the Inbox.
+  GitHub's sign and colour, also for one in the merge queue: that one is still open
+  and counts as such. What waits for you has the same sign as in the Inbox.
   Elsewhere, threads that belong together are one row with a count, which folds out.
 - **Hold a thread** for its menu: read, snooze and settle on top, then pin, select,
   share, its pull request, rename, notifications, a window of its own and delete.
@@ -260,7 +261,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   the title, which opens the thread's header, and the rest is in its details. A
   header with more in it than a bar can show, as in a diff, stays the page's.
 - **bb's other pages**: the page's own sidebar and rail of icons don't show. The
-  gear has what's in them: Plugins, the pages of plugins in your order, and
+  sliders have what's in them: Plugins, the pages of plugins in your order, and
   Settings. Settings keep their list of sections.
 - **Menus**: the page's own "…", long-press and dropdown menus open as system menus too, submenus
   included. What needs more words than a menu has room for, or a search field,
@@ -365,13 +366,13 @@ Push notifications aren't supported: bb sends them to its official app only.
   The designs a question is about stand up to be chosen from. Tap a thing to pick it
   up, and again to put it back. The button in the main window's toolbar opens and
   closes the volume.
-- **Eye**: the app's mark for the table, from the gear. It's open while something waits
+- **Eye**: the app's mark for the table, from the sliders. It's open while something waits
   in the Inbox, and shut while nothing does. A tap goes there.
 - **Ornaments**: the tabs are at the window's leading edge, and its controls under
   it, out of the page's way.
 - **Glass**: the page's backdrop is clear, so the window looks like the
   system's, and always dark, as windows are there. One tint is behind all of it, as text
-  on plain glass is hard to read. The gear turns the glass off.
+  on plain glass is hard to read. The sliders turn the glass off.
 
 Each page starts with bb's larger touch targets on. A server whose web app
 doesn't have them yet is enlarged as a whole instead.
@@ -527,7 +528,7 @@ with the same button. A tap beside it opens the watch app with that card in fron
 `WKSupportsLiveActivityLaunchAttributeTypes` in its Info.plist is for.
 
 The app starts it when it opens and something is going on, renews it each time it opens,
-as iOS ends one after eight hours, and ends it when it's switched off in the gear's menu
+as iOS ends one after eight hours, and ends it when it's switched off in the sliders' menu
 or the server is gone. While the app is in front it passes on what it reads; after 15
 minutes without news the activity says when it last heard something.
 
@@ -588,7 +589,7 @@ with a TestFlight build and the plugin installed:
   minute, without a sound.
 - A question that holds up workers makes one sound, and no second one for the same.
 - Swiped away, the activity comes back with the next such question, and follows on.
-- Switched off in the gear's menu, it stays away.
+- Switched off in the sliders' menu, it stays away.
 - After a night with the Mac asleep it says how old it is, and catches up in the morning.
 
 ## Links
@@ -960,6 +961,23 @@ says which files that takes and where their names have to be. They're `FiraCodeN
 release 3.5.1; its other weights aren't in the app. Web pages get small ones of their own,
 which `Scripts/page-fonts.sh` makes. Tests print a widget, the Live Activity and a watch
 face and read which fonts are in them (`Tests/PrintedFonts.swift`).
+
+## Signs
+
+They're Apple's SF Symbols, and one means one thing: a gear is work, sliders are
+settings, a question mark is a question, a moon is a snooze. Use names of iOS 26, not
+the older ones Apple renamed; a test looks for each name in the code. Lists and bars
+have outlines, and a tab bar fills its own.
+
+How a pull request or an issue stands has GitHub's signs, from
+[Octicons](https://github.com/primer/octicons). `GitHubSign` has the sign, the colour
+and the words of each, and `Image(sign:)` draws one by its name, or one of Apple's. They
+are symbols, so they follow the text's size and weight. To take newer ones:
+
+```
+npm pack @primer/octicons && tar xf primer-octicons-*.tgz
+node Scripts/octicons.mjs package
+```
 
 ## Page menus
 

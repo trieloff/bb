@@ -77,7 +77,7 @@ struct HeaderButton: View {
         AnchoredButton { frame in
             shell.pressHeader(item, at: frame)
         } label: {
-            if item.hasLabel { Text(item.title) } else { Label(item.title, systemImage: item.image) }
+            if item.hasLabel { Text(item.title) } else { Label(item.title, sign: item.image) }
         }
         .disabled(item.isDisabled)
     }

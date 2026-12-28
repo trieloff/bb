@@ -100,7 +100,7 @@ struct ConversationFile: View {
                 if isLoading {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: hasFailed ? "exclamationmark.triangle" : "doc")
+                    Image(systemName: hasFailed ? "exclamationmark.triangle" : "document")
                 }
                 Text(file.name).lineLimit(1).truncationMode(.middle)
                 if let size = file.sizeBytes {

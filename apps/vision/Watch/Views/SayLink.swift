@@ -7,7 +7,7 @@ struct SayLink: View {
     @Environment(OpenLine.self) private var line
     let name: String
     var title = "Say it"
-    var symbol = "mic.fill"
+    var symbol = "microphone.fill"
     var isMain = false
     let say: @MainActor (String) -> Void
 
@@ -147,7 +147,7 @@ struct ListeningPage: View {
                     if voice.stage == .writing {
                         ProgressView()
                     } else {
-                        Image(systemName: "mic.fill").font(.title3)
+                        Image(systemName: "microphone.fill").font(.title3)
                     }
                 }
                 .accessibilityElement(children: .ignore)

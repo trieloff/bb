@@ -251,7 +251,7 @@ struct ThreadRow: View {
     }
 
     private var placeSymbol: String? {
-        if wakes != nil { return "clock" }
+        if wakes != nil { return "moon.zzz" }
         return isCoordinator ? Coordinator.symbol : nil
     }
 

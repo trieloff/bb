@@ -34,7 +34,7 @@ struct SideFileView: View {
             case .failed(let reason):
                 ContentUnavailableView(
                     file.isDeleted ? "Deleted" : "Can’t show this file",
-                    systemImage: "doc", description: Text(reason))
+                    systemImage: "document", description: Text(reason))
             }
         }
         .environment(\.openURL, OpenURLAction { open($0) })

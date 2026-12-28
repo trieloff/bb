@@ -139,7 +139,7 @@ struct WordsField: View {
                 .keyboardShortcut(isWriting.wrappedValue ? .init(.return, modifiers: .command) : nil)
                 .accessibilityIdentifier("send-reply")
         case .idle:
-            Button("Dictate", systemImage: "mic") { Task { await dictation.start() } }
+            Button("Dictate", systemImage: "microphone") { Task { await dictation.start() } }
                 .buttonStyle(RoundButtonStyle(ground: .clear))
         }
     }

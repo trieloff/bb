@@ -81,6 +81,14 @@ I followed [the guide on contrast](https://example.com/guides/contrast) and took
 - https://github.com/example/shop
 - https://developer.apple.com/documentation/swiftui/view/task
 - https://example.com/account/orders`,
+  standings: `How the rest of it stands:
+
+- https://github.com/example/shop/pull/216
+- https://github.com/example/shop/pull/217
+- https://github.com/example/shop/pull/212
+- https://github.com/example/shop/pull/209
+- https://github.com/example/shop/issues/197
+- https://github.com/example/shop/issues/186`,
 };
 
 const letters = [

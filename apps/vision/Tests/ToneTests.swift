@@ -9,7 +9,7 @@ struct ToneTests {
     func areLegible() {
         let shades: [(String, Shade)] = [
             ("asking", .asking), ("alarming", .alarming), ("going", .going), ("link", .link),
-            ("inWords", .inWords),
+            ("inWords", .inWords), ("pullOpen", .pullOpen), ("pullQueued", .pullQueued), ("pullDraft", .pullDraft),
         ]
         for (name, shade) in shades {
             for ground in [0xF2F2F7, 0xFFFFFF] as [UInt32] {

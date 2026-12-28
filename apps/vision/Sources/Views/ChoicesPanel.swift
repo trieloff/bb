@@ -103,7 +103,7 @@ private struct ChoicesPanel: View {
 
     private func corner(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(sign: symbol)
                 .bold()
                 .frame(width: BoxSize.target, height: BoxSize.target)
                 .contentShape(.circle)
@@ -213,10 +213,11 @@ private struct ChoicesPanel: View {
             StepSlider(title: section.title ?? "", slider: slider, choices: choices) {
                 ForEach(section.items, id: \.id) { item in
                     Toggle(
-                        item.title, systemImage: PageMenuIcon.symbol(for: item.icon) ?? "sparkles",
                         isOn: Binding(
                             get: { item.checked == true }, set: { _ in choices.choose(item) })
-                    )
+                    ) {
+                        Label(item.title, sign: PageMenuIcon.symbol(for: item.icon) ?? "sparkles")
+                    }
                     .toggleStyle(.button)
                     .buttonBorderShape(.circle)
                     .labelStyle(.iconOnly)
@@ -249,7 +250,7 @@ private struct ChoicesPanel: View {
     private func words(_ item: PageMenu.Item) -> some View {
         HStack(spacing: 12) {
             if let symbol = PageMenuIcon.symbol(for: item.icon) {
-                Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 24)
+                Image(sign: symbol).foregroundStyle(.secondary).frame(width: 24)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title)

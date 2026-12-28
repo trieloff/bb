@@ -293,7 +293,7 @@ private struct OthersRow: View {
                 Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
                 Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(Shade.softWords)
+                Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(Shade.softWords)
             }
             if let water {
                 WaterPiece(part: water).frame(height: 56).clipShape(.rect(cornerRadius: 8))

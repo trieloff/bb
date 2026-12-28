@@ -318,7 +318,7 @@ private struct RecentSearchItems: View {
         if !recents.searches.isEmpty {
             Section("Last searches") {
                 ForEach(recents.searches, id: \.self) { search in
-                    Label(search, systemImage: "clock.arrow.circlepath").searchCompletion(search)
+                    Label(search, systemImage: "clock.arrow.trianglehead.counterclockwise.rotate.90").searchCompletion(search)
                 }
                 Button("Clear", systemImage: "xmark", role: .destructive) { recents.clear() }
             }

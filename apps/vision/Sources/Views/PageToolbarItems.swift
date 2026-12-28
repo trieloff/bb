@@ -48,10 +48,11 @@ private struct PluginToolbarButton: View {
             if let choices = item.menu, !choices.isEmpty {
                 Menu {
                     ForEach(choices) { choice in
-                        Button(
-                            choice.title, systemImage: choice.image,
-                            role: choice.isDestructive ? .destructive : nil
-                        ) { shell.run(item, choice: choice) }
+                        Button(role: choice.isDestructive ? .destructive : nil) {
+                            shell.run(item, choice: choice)
+                        } label: {
+                            Label(choice.title, sign: choice.image)
+                        }
                         .disabled(choice.isDisabled)
                     }
                 } label: {
@@ -77,7 +78,7 @@ private struct PluginToolbarButton: View {
         Label {
             Text(item.title)
         } icon: {
-            Image(systemName: item.image, variableValue: shell.toolbar.levels[item.id] ?? 1)
+            Image(sign: item.image, variableValue: shell.toolbar.levels[item.id] ?? 1)
                 .contentTransition(.symbolEffect(.replace))
         }
     }
