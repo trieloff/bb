@@ -607,6 +607,7 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH 'Add a dark mode toggle'")
         ).firstMatch
         expect(thread, "No thread is suggested")
+        thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken")
         let height = messageBox.frame.height
@@ -616,6 +617,8 @@ extension SmokeTests {
         XCTAssertEqual(messageBox.frame.height, height, accuracy: 1, "It makes the box higher")
         messageBox.typeText("@dark")
         expect(thread, "It isn't suggested again")
+        // More of them come, and move it.
+        thread.rest()
         thread.tap()
         XCTAssertTrue(until { !message.contains("@dark") }, "It isn't taken again")
 

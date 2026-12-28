@@ -55,9 +55,11 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH '6 of ' AND label != '6 of 6'")
         ).firstMatch
         XCTAssertTrue(until(within: 20) { more.exists }, "The others don't come")
-        // Those beside it are there as well.
+        // Those beside it are there as well, outside the window.
         let pages = app.descendants(matching: .any).matching(identifier: "large-picture")
-        (pages.allElementsBoundByIndex.first(where: \.isHittable) ?? pages.firstMatch).swipeLeft()
+        let window = app.windows.containing(.button, identifier: "close-picture").firstMatch.frame
+        let page = pages.allElementsBoundByIndex.first { window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
+        try XCTUnwrap(page, "None of them is in the window").swipeLeft()
         let next = app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 of '")).firstMatch
         XCTAssertTrue(until { next.exists }, "A swipe doesn't go on to them")
         close.tap()
