@@ -39,6 +39,8 @@ final class ThreadBoard {
     let covers = ThreadCovers()
     /// All that was open in the last week.
     let water = ThreadWater()
+    /// What they're about.
+    let topics = ThreadTopics()
     let projectPictures = ProjectPictures()
 
     @ObservationIgnored private(set) var session: ServerSession?
@@ -119,6 +121,7 @@ final class ThreadBoard {
         covers.attach(session)
         water.attach(session)
         projectPictures.attach(session)
+        topics.attach(sending, of: session?.profile.id)
         deciding = [:]
         decisionFailures = [:]
         hasLoaded = false
@@ -249,6 +252,7 @@ final class ThreadBoard {
             Task { await covers.readAll() }
             Task { await water.read() }
             Task { await projectPictures.readAll() }
+            Task { await topics.read() }
         } catch is CancellationError {
         } catch {
             guard session === self.session, !Task.isCancelled else { return }

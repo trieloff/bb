@@ -11,6 +11,8 @@ struct FindingsList: View {
     let shell: WebShell
     let searcher: Searcher
     let query: Searcher.Query
+    let suggestions: [Suggestion]
+    let onChoose: (Suggestion) -> Void
     let onOpen: () -> Void
     /// Searches everywhere again.
     let onWiden: () -> Void
@@ -26,6 +28,7 @@ struct FindingsList: View {
     var body: some View {
         List(selection: selection) {
             top
+            SuggestionSections(suggestions: suggestions, onChoose: onChoose)
             ForEach(FindingKind.allCases) { kind in
                 if let part = searcher.parts[kind] { section(kind, part) }
             }

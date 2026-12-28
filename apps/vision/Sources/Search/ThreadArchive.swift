@@ -20,19 +20,34 @@ final class ThreadArchive {
         var projectID: String?
         /// The thread that started them.
         var parentID: String?
+        /// Only these, which then all come at once.
+        var threadIDs: Set<String>?
     }
 
-    @ObservationIgnored private var filter = Filter()
+    private var filter = Filter()
     @ObservationIgnored private var isLoading = false
     /// An answer from before the last start doesn't count.
     @ObservationIgnored private var round = 0
 
     static let pageSize = 100
+    /// The server takes no more ids than this at once.
+    static let mostIDs = 200
 
     typealias Send = Searcher.Send
 
     /// Everything older than this may still be missing.
     var horizon: Date? { hasMore ? threads.last?.archivedAt : nil }
+
+    /// The same for a list that may have been narrowed down just now. Threads that are asked
+    /// for by their ids come in no order, so until they're there everything waits: nothing
+    /// is put between rows already on show.
+    func horizon(for filter: Filter) -> Date? {
+        guard filter.threadIDs != nil else { return horizon }
+        let isNew = filter.threadIDs != self.filter.threadIDs
+        return isNew || hasMore && failure == nil ? .distantFuture : nil
+    }
+
+    func hasMore(for filter: Filter) -> Bool { hasMore || filter.threadIDs != self.filter.threadIDs }
 
     /// Begins anew. What's there stays until the answer.
     func restart(_ filter: Filter = Filter(), names: [String: String], send: @escaping Send) async {
@@ -41,6 +56,7 @@ final class ThreadArchive {
         if filter != self.filter {
             threads = []
             hasMore = true
+            failure = nil
             pages = 0
         }
         self.filter = filter
@@ -64,20 +80,16 @@ final class ThreadArchive {
         let round = round
         defer { if round == self.round { isLoading = false } }
         do {
-            var query = [
-                URLQueryItem(name: "archived", value: "true"),
-                URLQueryItem(name: "limit", value: String(Self.pageSize)),
-                URLQueryItem(name: "offset", value: String(start)),
-            ]
+            var query = [URLQueryItem(name: "archived", value: "true")]
+            if filter.threadIDs == nil {
+                query.append(URLQueryItem(name: "limit", value: String(Self.pageSize)))
+                query.append(URLQueryItem(name: "offset", value: String(start)))
+            }
             if let id = filter.projectID { query.append(URLQueryItem(name: "projectId", value: id)) }
             if let id = filter.parentID {
                 query.append(URLQueryItem(name: "parentThreadId", value: id))
             }
-            let data = try await send(
-                ThreadBoard.Request(method: "GET", path: "threads", query: query))
-            let page = try await Task.detached {
-                try JSONDecoder().decode([SidebarBootstrap.Thread].self, from: data)
-            }.value
+            let page = try await Self.page(query, of: filter.threadIDs, send)
             guard round == self.round, !Task.isCancelled else { return }
             let next = page.map {
                 $0.summary(projectName: names[$0.projectId] ?? "Another project", at: .now)
@@ -86,13 +98,39 @@ final class ThreadArchive {
             let known = Set(before.map(\.id))
             threads = before + next.filter { !known.contains($0.id) }
             offset = start + page.count
-            hasMore = page.count == Self.pageSize
+            hasMore = filter.threadIDs == nil && page.count == Self.pageSize
             failure = nil
             pages += 1
         } catch {
             guard round == self.round, !Task.isCancelled, !(error is CancellationError) else { return }
             failure = Searcher.words(for: error)
         }
+    }
+
+    /// One page, or all with these ids.
+    private static func page(
+        _ query: [URLQueryItem], of ids: Set<String>?, _ send: Send
+    ) async throws -> [SidebarBootstrap.Thread] {
+        func read(_ query: [URLQueryItem]) async throws -> [SidebarBootstrap.Thread] {
+            let data = try await send(
+                ThreadBoard.Request(method: "GET", path: "threads", query: query))
+            return try await Task.detached {
+                try JSONDecoder().decode([SidebarBootstrap.Thread].self, from: data)
+            }.value
+        }
+        guard let ids else { return try await read(query) }
+        let sorted = ids.sorted()
+        var threads: [SidebarBootstrap.Thread] = []
+        for start in stride(from: 0, to: sorted.count, by: mostIDs) {
+            let some = sorted[start..<min(start + mostIDs, sorted.count)].joined(separator: ",")
+            let more = [
+                URLQueryItem(name: "threadIds", value: some),
+                // An older server doesn't know about ids, and would send all it has.
+                URLQueryItem(name: "limit", value: String(mostIDs)),
+            ]
+            threads += try await read(query + more).filter { ids.contains($0.id) }
+        }
+        return threads
     }
 
     private static func count(_ send: @escaping Send) async -> Int? {

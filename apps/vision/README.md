@@ -74,8 +74,18 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   field. Pull requests and issues need bb-decisions with `searchWork`; without it,
   you find those of your threads. Files come from the projects of your last
   threads, five at most. The last five searches stay on the device, out of its
-  backups, until you clear them. On an iPhone the field is at the bottom, where a
-  thread has its message box (`SearchBox.swift`); elsewhere the system places it.
+  backups, until you clear them. The field is the app's own (`SearchBox.swift`): on an
+  iPhone at the bottom, where a thread has its message box, on an iPad and an open
+  iPhone Duo at the top of the list. A Mac and Apple Vision Pro have the system's.
+  In the empty field you see what rises this week: up to six topics, each with its last
+  14 days as a line (a Mac's menu only has their names). Choose one, and it's in the
+  field like the chips, with all its threads below, settled ones too. While you type, a
+  topic and up to three searches are suggested. They only change together with the
+  threads found and are left out if they come later, so nothing moves under your finger
+  (`Searcher.swift`). Above an iPhone's keyboard there's less room: four topics if there
+  are last searches, and three suggestions with the topic among them. Topics need
+  bb-decisions with `listTopics`; a server without it isn't asked again for an hour
+  (`ThreadTopics.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -271,7 +281,8 @@ With the [Decisions](#plugins) plugin on the server:
   are below, along with those that a coordinator of several looks after. The water needs a
   bb-decisions with `listWork`; with an older one the rows are the same without it.
 - **A project's picture** is what its repository shows on GitHub, or else the first
-  picture of its README, or its owner's icon. The Decisions plugin finds them
+  picture of its README, or its owner's icon, in the project's own colour where
+  several share it. The Decisions plugin finds them
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
   Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the
@@ -719,7 +730,7 @@ The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
 what agents ask, queued messages and work under way (`stand-in-pending.mjs`), things
-to search for (`stand-in-search.mjs`), and a bb connect.
+to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), and a bb connect.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes

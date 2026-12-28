@@ -126,6 +126,7 @@
             ThreadCovers.forget("test")
             ThreadWater.forget("test")
             ProjectPictures.forget("test")
+            ThreadTopics.forget("test")
             if let server = order.server {
                 let profile = ServerProfile(
                     id: "test", label: "Test", serverURL: server, mode: .direct)

@@ -1,5 +1,5 @@
 import Observation
-import UIKit
+import SwiftUI
 
 /// A small picture for each project that has one: its own, or its owner's icon, as the
 /// Decisions plugin finds them. They stay on the device, ready for the lists.
@@ -17,12 +17,17 @@ final class ProjectPictures {
         let projectId: String
         /// Of what's in the picture. Projects may share one.
         let hash: String
+        /// "icon" if it's the owner's. Nil in what an earlier version kept.
+        let kind: String?
     }
 
     /// By the project's id.
     private(set) var looks: [String: Look] = [:]
 
     @ObservationIgnored private var made: [String: Look] = [:]
+    /// What's in the picture of each project that has it in common with others.
+    @ObservationIgnored private var shared: [String: String] = [:]
+    @ObservationIgnored private var tinted: [Tint: Look] = [:]
     @ObservationIgnored private var session: ServerSession?
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var nextRead = ContinuousClock.now
@@ -40,6 +45,8 @@ final class ProjectPictures {
         restoring?.cancel()
         looks = [:]
         made = [:]
+        shared = [:]
+        tinted = [:]
         nextRead = .now
         folder = (session?.profile.id).map(Self.folder)
         guard let folder, let session else { return }
@@ -47,6 +54,22 @@ final class ProjectPictures {
             let entries = await Self.entries(in: folder)
             await show(entries, from: folder, session, isKept: true)
         }
+    }
+
+    private struct Tint: Hashable {
+        let hash: String
+        let hue: Int
+    }
+
+    /// An icon that several projects share tells none of them from the others, so each has
+    /// it in its own colour.
+    func look(of projectID: String, hue: Int) -> Look? {
+        guard let look = looks[projectID], let hash = shared[projectID] else { return looks[projectID] }
+        let tint = Tint(hash: hash, hue: hue)
+        if let known = tinted[tint] { return known }
+        let own = Self.tinted(look, hue)
+        tinted[tint] = own
+        return own
     }
 
     static func forget(_ profileID: String) {
@@ -99,6 +122,9 @@ final class ProjectPictures {
     }
 
     private func place(_ entries: [Entry]) {
+        let icons = Dictionary(grouping: entries.filter { $0.kind == "icon" }, by: \.hash)
+        shared = icons.filter { $0.value.count > 1 && made[$0.key] != nil }.values.joined()
+            .reduce(into: [:]) { $0[$1.projectId] = $1.hash }
         let next = entries.reduce(into: [:]) { looks, entry in
             // Until its next one is loaded, a project keeps the one it has.
             looks[entry.projectId] = made[entry.hash] ?? self.looks[entry.projectId]
@@ -185,5 +211,34 @@ final class ProjectPictures {
                     x: (side - size.width) / 2, y: (side - size.height) / 2, width: size.width,
                     height: size.height))
         }.withRenderingMode(.alwaysOriginal)
+    }
+
+    /// The same from dark to light in one colour.
+    private static func tinted(_ look: Look, _ hue: Int) -> Look {
+        let dark = parts(Color(lightness: 0.32, chroma: 0.09, hue: Double(hue)))
+        let light = parts(Color(lightness: 0.95, chroma: 0.05, hue: Double(hue)))
+        let between = zip(light, dark).map { max(0, $0 - $1) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = look.tile.scale
+        format.opaque = true
+        format.preferredRange = .standard
+        let place = CGRect(origin: .zero, size: look.tile.size)
+        let tile = UIGraphicsImageRenderer(bounds: place, format: format).image { _ in
+            look.tile.draw(in: place)
+            UIColor.gray.setFill()
+            UIRectFillUsingBlendMode(place, .color)
+            UIColor(red: between[0], green: between[1], blue: between[2], alpha: 1).setFill()
+            UIRectFillUsingBlendMode(place, .multiply)
+            UIColor(red: dark[0], green: dark[1], blue: dark[2], alpha: 1).setFill()
+            UIRectFillUsingBlendMode(place, .plusLighter)
+        }.withRenderingMode(.alwaysOriginal)
+        guard let picture = tile.cgImage else { return look }
+        return Look(tile: tile, sign: square(picture, side: 24, scale: 3, radius: 5.5))
+    }
+
+    private static func parts(_ colour: Color) -> [Double] {
+        var (red, green, blue) = (CGFloat(0), CGFloat(0), CGFloat(0))
+        UIColor(colour).getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return [red, green, blue].map { min(1, max(0, $0)) }
     }
 }

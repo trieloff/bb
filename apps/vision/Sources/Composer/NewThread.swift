@@ -219,8 +219,10 @@ private struct ProjectTiles: View {
             } icon: {
                 if project == Self.none {
                     Image(systemName: "folder.badge.minus")
-                } else if let sign = model.board.projectPictures.looks[project.id]?.sign {
-                    Image(uiImage: sign)
+                } else if let look = model.board.projectPictures.look(
+                    of: project.id, hue: Cover.hue(of: project.name))
+                {
+                    Image(uiImage: look.sign)
                 } else {
                     Image(systemName: "folder")
                 }
