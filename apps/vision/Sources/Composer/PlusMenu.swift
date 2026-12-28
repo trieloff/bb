@@ -18,10 +18,10 @@ struct PlusMenu {
                 children: AttachmentPicker.Source.allCases.filter(\.isAvailable).map(action)),
             UIMenu(
                 options: .displayInline,
-                children: [ShotSwitch(shell: shell, composer: composer).action] + (beginnings.isFull ? [mention] : [])),
+                children: [ShotSwitch(shell: shell, composer: composer).action]),
             UIMenu(
                 options: .displayInline, preferredElementSize: Self.size,
-                children: (beginnings.isFull ? [] : [mention]) + beginnings.actions.map(action)),
+                children: (composer.options?.actions ?? []).map(action)),
             UIMenu(options: .displayInline, children: settings),
             UIMenu(options: .displayInline, children: added),
         ]
@@ -30,27 +30,14 @@ struct PlusMenu {
     #if os(visionOS)
         /// Side by side they'd lose their titles there.
         private static let size = UIMenu.ElementSize.large
-        private static let mostInARow = Int.max
     #else
         private static let size = UIMenu.ElementSize.medium
-        private static let mostInARow = 3
     #endif
-
-    /// What an agent offers to begin with, and whether that fills a row of tiles. Mentioning
-    /// then has a line of its own, for no tile to stand alone.
-    private var beginnings: (actions: [PromptOptions.Action], isFull: Bool) {
-        let actions = composer.options?.actions ?? []
-        return (actions, actions.count >= Self.mostInARow)
-    }
 
     private func action(_ source: AttachmentPicker.Source) -> UIAction {
         UIAction(title: source.title, image: UIImage(systemName: source.symbol)) { _ in
             AttachmentPicker.present(source, for: composer, in: shell, from: frame)
         }
-    }
-
-    private var mention: UIAction {
-        UIAction(title: "Mention", image: UIImage(systemName: "at")) { _ in composer.insert("@") }
     }
 
     private func action(_ action: PromptOptions.Action) -> UIAction {

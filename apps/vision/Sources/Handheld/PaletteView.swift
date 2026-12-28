@@ -300,6 +300,8 @@ struct PaletteView: View {
         .floatingGlass(in: .rect(cornerRadius: Self.radius))
         .shadow(color: .black.opacity(0.18), radius: 30, y: 12)
         .contentShape(.rect(cornerRadius: Self.radius))
+        // Without it, the name would be everything's in there.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("palette")
     }
 

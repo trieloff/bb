@@ -41,7 +41,7 @@
             visit(.toggle, .checkout)
             for thread in [DemoThread.toggle, .checkout] {
                 openPalette()
-                press(.return)
+                field.typeText("\n")
                 expectInFront(thread, "Return doesn't lead to the thread before")
                 XCTAssertTrue(field.goes(), "It stays open")
             }
