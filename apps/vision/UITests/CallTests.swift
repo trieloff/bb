@@ -49,6 +49,8 @@ extension SmokeTests {
         bring(failed)
         XCTAssertTrue(failed.exists, "What failed doesn't look like it")
         assertOneHeight()
+        // XCTest can't tell whether something beside the window can be tapped, and gives up.
+        bring(started)
 
         let mention = conversation.descendants(matching: .any).matching(identifier: "mention")
         reach(mention.firstMatch, in: conversation)
@@ -57,7 +59,7 @@ extension SmokeTests {
             NSPredicate(format: "label BEGINSWITH 'The test is with Fix the flaky checkout test now'"))
         XCTAssertTrue(until { named.count == 1 }, "The answer has ids for names")
         reach(started, in: conversation, down: false)
-        bring(started)
+        started.rest()
         started.tap()
         let message = "The checkout test fails about one run in five. Find out why."
         expect(conversation.staticTexts[message].firstMatch, "It doesn't lead to the thread")
