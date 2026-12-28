@@ -19,7 +19,7 @@ struct ThreadControls: ToolbarContent {
                     shell: shell, placement: .topBarTrailing,
                     showsOnlyActive: places.isStacked && !barsRunDownSide
                         && Said(model.board) != nil,
-                    tint: tint)
+                    isOnPicture: tint == nil ? nil : { [shell] in shell.isBarOnPicture })
             }
             #if !targetEnvironment(macCatalyst)
                 ToolbarItem(placement: .topBarTrailing) {

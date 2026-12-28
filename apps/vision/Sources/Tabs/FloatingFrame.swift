@@ -197,7 +197,9 @@
                             BackToOrigin(thread: origin.thread).tint(signs)
                         }
                     }
-                    PluginToolbarItems(shell: shell, placement: .topBarTrailing, tint: signs)
+                    PluginToolbarItems(shell: shell, placement: .topBarTrailing) { [places, shell] in
+                        places.thread != nil && shell.isBarOnPicture
+                    }
                 }
         }
     }

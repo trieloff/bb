@@ -58,7 +58,10 @@ struct ListControls: ViewModifier {
                     .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
-                    shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort, tint: signs)
+                    shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort,
+                    isOnPicture: { [places, shell] in
+                        !places.isStacked && places.thread != nil && shell.isBarOnPicture
+                    })
                 ToolbarItem(placement: .topBarTrailing) { NewButton(shell: shell, tab: tab).tint(signs) }
                     .runningDownSide()
             #endif

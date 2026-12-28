@@ -6,13 +6,13 @@ struct PluginToolbarItems: ToolbarContent {
     var placement: ToolbarItemPlacement = .primaryAction
     /// Leaves out what isn't on.
     var showsOnlyActive = false
-    /// Of those that are off, where the bar doesn't see to it.
-    var tint: Color?
+    /// Whether they lie on a picture, where the bar doesn't see to their colour.
+    var isOnPicture: (() -> Bool)?
 
     var body: some ToolbarContent {
         ForEach(shell.toolbar.items.filter { $0.isOn || !showsOnlyActive }) { item in
             ToolbarItem(placement: placement) {
-                PluginToolbarButton(shell: shell, offered: item, tint: tint)
+                PluginToolbarButton(shell: shell, offered: item, isOnPicture: isOnPicture)
             }
             .runningDownSide()
         }
@@ -34,13 +34,19 @@ extension ToolbarContent {
 
 /// Pressing it does what the plugin says; holding it offers its other choices.
 private struct PluginToolbarButton: View {
+    @Environment(\.colorScheme) private var colorScheme
     let shell: WebShell
     let offered: PageToolbar.Item
-    let tint: Color?
+    let isOnPicture: (() -> Bool)?
 
     /// As it is now: a bar isn't told when only what's in an item changes.
     private var item: PageToolbar.Item {
         shell.toolbar.items.first { $0.id == offered.id } ?? offered
+    }
+
+    /// Worked out in here for the same reason. From outside, it would stay as it was.
+    private var tint: Color? {
+        isOnPicture.map { .signs(isOnPicture: $0(), in: colorScheme) }
     }
 
     var body: some View {
