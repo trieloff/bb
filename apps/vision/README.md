@@ -586,6 +586,46 @@ with a TestFlight build and the plugin installed:
 - Switched off in the sliders' menu, it stays away.
 - After a night with the Mac asleep it says how old it is, and catches up in the morning.
 
+## In the car
+
+"Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
+itself, as it does whenever the app comes to that screen. The list of what waits stands
+behind the talk. A tap on a card has the talk go on about it and offers the answers that
+take one tap; for five seconds there's Undo. The talk goes on while the map is in front.
+
+- `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its
+  templates: CarPlay draws them, the app only fills them in. From iOS 27 on, the talk lies
+  over the list; before, it covers it.
+- `CarDesk` has the talk and what waits. It asks the server itself, as the app may have no
+  window on the iPhone. `CarPlan` decides what to show and say.
+- The talk is the watch's (`Watch/Talk`), and not the page's: a page gets no microphone
+  while the iPhone is locked.
+
+Apple has to allow an app in CarPlay, and only from iOS 26.4 on for apps to talk with:
+
+1. Ask for it at [developer.apple.com/carplay](https://developer.apple.com/carplay/), as a
+   voice-based conversational app.
+2. Once it's granted, turn on the capability for the App ID, and make its App Store profile
+   anew.
+3. Add `BB_VISION_IPHONE_ENTITLEMENTS = Car` to `Config/Local.xcconfig`.
+
+Until then the app is signed without it and isn't in CarPlay. A build for the Simulator
+always has it. It's silent there, as on the watch.
+
+## Siri and Shortcuts
+
+`Sources/Siri/SiriIntents.swift` has what Siri can do, on every device but the watch:
+
+| Say                                            | What happens                                        |
+| ---------------------------------------------- | --------------------------------------------------- |
+| "Start DoubbleVision", "Talk to DoubbleVision" | The app opens with a talk                           |
+| "What's waiting in DoubbleVision"              | Siri says how many things wait, and the first three |
+| "Answer the next question in DoubbleVision"    | Siri reads it and takes one of its answers          |
+| "Open the Inbox in DoubbleVision"              | The app opens there                                 |
+
+`INAlternativeAppNames` in `Config/Info.plist` tells Siri that the name is said "double
+vision". Each phrase has to have the app's name in it.
+
 ## Links
 
 | Link                             | Opens                                                           |

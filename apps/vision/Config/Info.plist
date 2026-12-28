@@ -37,6 +37,21 @@
 			</array>
 		</dict>
 	</array>
+	<key>INAlternativeAppNames</key>
+	<array>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>DoubbleVision</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>double vision</string>
+		</dict>
+		<dict>
+			<key>INAlternativeAppName</key>
+			<string>Double Vision</string>
+			<key>INAlternativeAppNamePronunciationHint</key>
+			<string>double vision</string>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
@@ -65,7 +80,7 @@
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>bb connects to a bb server on your local network or tailnet.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>bb records voice input and transcribes it into your prompt.</string>
+	<string>bb listens while you talk to it, and writes down what you say.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>bb saves pictures you choose to your photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
@@ -92,8 +107,24 @@
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<true/>
 		<key>UISceneConfigurations</key>
-		<dict/>
+		<dict>
+			<key>CPTemplateApplicationSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneClassName</key>
+					<string>CPTemplateApplicationScene</string>
+					<key>UISceneConfigurationName</key>
+					<string>Car</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).CarScene</string>
+				</dict>
+			</array>
+		</dict>
 	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

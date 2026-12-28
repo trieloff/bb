@@ -82,6 +82,9 @@ function installTalk() {
   };
 
   window.__bbVisionTalk = {
+    isReady: function () {
+      return controls !== null;
+    },
     start: command("start"),
     setMuted: command("setMuted"),
     hangUp: command("hangUp"),

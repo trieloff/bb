@@ -47,6 +47,11 @@ final class PageTalk {
         static let beginsFull = false
     #endif
 
+    /// Whether the next call opens in full, as the person asked for it from outside.
+    @ObservationIgnored private var wantsFull = false
+    /// How long a page may take to have the Audio plugin ready.
+    private static let patience = Duration.seconds(20)
+
     /// The call to show: one that runs, or that ended with something to say.
     var shown: TalkCall? { call?.state == .idle ? nil : call }
 
@@ -60,7 +65,8 @@ final class PageTalk {
         next.lines = report.lines.applied(to: call?.lines ?? [])
         if next != before { call = next }
         if before?.isLive != true, next.isLive {
-            isFull = Self.beginsFull
+            isFull = Self.beginsFull || wantsFull
+            wantsFull = false
             showsText = false
         }
         if !next.isLive {
@@ -84,6 +90,24 @@ final class PageTalk {
     }
 
     // MARK: - What the person does
+
+    /// Starts a talk and opens all of it, as soon as the page can. False if it can't.
+    @discardableResult
+    func begin() async -> Bool {
+        if call?.isLive == true {
+            isFull = true
+            return true
+        }
+        let end = ContinuousClock.now + Self.patience
+        while await ask?("isReady") as? Bool != true {
+            guard !Task.isCancelled, ContinuousClock.now < end else { return false }
+            try? await Task.sleep(for: .milliseconds(200))
+        }
+        guard !Task.isCancelled else { return false }
+        wantsFull = true
+        page?("start", [])
+        return true
+    }
 
     func toggleMute() {
         guard let call else { return }
