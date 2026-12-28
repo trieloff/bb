@@ -135,6 +135,12 @@ extension SmokeTests {
         if thread == nil, isConnected { choose(tab: tab) }
     }
 
+    /// It's there for XCTest before it's in the window, and what's above moves up with it.
+    func keyboardComes() -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        return until(within: 5) { keyboard.exists && keyboard.frame.minY < app.frame.maxY - 50 }
+    }
+
     /// Upright, an iPad has its list over the thread, and only until something was
     /// chosen from it.
     func showList() {

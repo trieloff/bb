@@ -113,8 +113,9 @@ extension SmokeTests {
         let field = any("reply")
         press(field, "There's nowhere to write")
         field.typeText("Everyone")
-        // It moves with the keyboard, which may come late.
-        _ = app.keyboards.firstMatch.comes(within: 3)
+        #if os(iOS)
+            XCTAssertTrue(keyboardComes(), "There's no keyboard")
+        #endif
         app.buttons["send-reply"].firstMatch.rest()
         press(app.buttons["send-reply"].firstMatch, "It doesn't take words")
         let send = app.buttons["send-answers"].firstMatch

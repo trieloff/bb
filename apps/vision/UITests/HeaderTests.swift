@@ -48,7 +48,8 @@ extension SmokeTests {
         expect(messageBox, "The thread didn't open")
         openHeader()
         expect(picture, "It has no pictures", within: 5)
-        app.buttons["Picture 6"].firstMatch.tap()
+        // An iPhone Duo has its buttons over the middle of it.
+        app.buttons["Picture 6"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let close = app.buttons["close-picture"].firstMatch
         expect(close, "It doesn't open large", within: 5)
         let more = app.navigationBars.staticTexts.matching(
