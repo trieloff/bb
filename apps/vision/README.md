@@ -250,6 +250,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   way they're written; hold one in the details to put them in order.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
+- **Recent screenshots** is off until you switch it on in that menu, on each device. Then
+  the plus button shows your latest screenshots over the messages, the newest first. Tap
+  one to attach it and again to take it out, as many as you like, and write on: the tray
+  goes as you do, or with a tap beside it. Meanwhile the button has three dots, which open
+  the menu.
 - **Model, permissions and memory** are in the menu of the plus button, each with
   what's chosen now. Memory tells how full the agent's context is, what of, what it
   cost, and compacts it.
@@ -750,8 +755,12 @@ The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
 what agents ask, queued messages and work under way (`stand-in-pending.mjs`), things
-to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), calls of each
+to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
+(`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
+
+Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
+notes it. The stand-in server writes that into its own.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -963,6 +972,32 @@ The page still has its box, unseen, for its plugins only. `box.js` lists what th
 add to its menus and beside it, and chooses or presses that. What only the page
 can show stays visible at its place, between the app's box and its edge: the form
 with which a plugin asks something, or a plugin's card or popup.
+
+### Screenshots
+
+`Sources/Composer/Shots` is the tray behind the plus button. While its switch is off, nothing
+in there runs. It's the app's only look at pictures nobody handed it, and it goes no further
+than this:
+
+- **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
+  with only screenshots. It runs outside the app, so the app asks for no permission, sees
+  nothing of it, and is given only what's chosen. The system says so itself in a card with an
+  OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
+  square. The app can't tell whether there are any, so without one the system's "No Photos" is
+  in the tray.
+- **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
+  system's panel when they switch the tray on, and a bookmark that only allows reading
+  remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
+  folder it is, so the panel begins with the desktop. The files are told by the mark macOS
+  gives them (`kMDItemIsScreenCapture`), not by their names. Without access, or with none
+  there, the menu is as it was and its entry says so. Switch it on again to choose another
+  folder.
+- The app watches the folder only while the tray is open, and keeps no thumbnails.
+- A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
+  Mac's Photos are under Photos in the menu.
+
+The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
+the box shows a first attachment only once the tray is gone.
 
 ## Fonts
 

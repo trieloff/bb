@@ -38,6 +38,8 @@ final class Composer {
     let server: PromptServer
     /// What a new thread is given besides its message; nil for one there is.
     let start: ThreadStart?
+    /// The latest screenshots, to choose from.
+    let tray: ShotTray
 
     /// What the box was last told to show. What's typed since then isn't in it.
     private(set) var shown = Shown()
@@ -123,13 +125,14 @@ final class Composer {
     static let patience = Duration.seconds(1)
 
     init(
-        place: MessageBox.Place, server: PromptServer, drafts: DraftStore,
+        place: MessageBox.Place, server: PromptServer, drafts: DraftStore, tray: ShotTray = ShotTray(),
         page: @escaping DraftStore.Page = { _, _ in nil }
     ) {
         self.page = page
         self.place = place
         self.server = server
         self.drafts = drafts
+        self.tray = tray
         start = place == .newThread ? ThreadStart(server: server) : nil
         show(MessageDraft(stored: drafts.draft(at: place.id)))
         start?.onChange = { [weak self] in await self?.readOptions() }
@@ -166,6 +169,7 @@ final class Composer {
         written = Shown(version: shown.version, parts: parts, from: from, to: to)
         problem = nil
         past = nil
+        tray.close()
         noteText()
         save()
         lookUp()
@@ -546,6 +550,7 @@ final class Composer {
     private func clear() {
         problem = nil
         past = nil
+        tray.close()
         keepsHistory = false
         stopSuggesting()
         show(MessageDraft())

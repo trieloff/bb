@@ -211,7 +211,9 @@ private struct WritingBox: View {
         VStack(alignment: .leading, spacing: 0) {
             if let tokens = composer.tokensToCompact { CompactRow(composer: composer, tokens: tokens) }
             ForEach(composer.quotes) { QuoteRow(composer: composer, quote: $0) }
-            if !composer.attachments.isEmpty || !composer.uploads.isEmpty {
+            if !composer.attachments.isEmpty || !composer.uploads.isEmpty,
+                !(composer.tray.isOpen && composer.tray.hidesAttached)
+            {
                 AttachmentStrip(composer: composer)
             }
             if let problem = composer.problem {

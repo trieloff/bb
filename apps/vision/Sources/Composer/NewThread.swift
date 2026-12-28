@@ -43,6 +43,7 @@ struct NewThreadScreen: View {
                     .fadesWhatIsBehind()
             }
             .modifier(SuggestionPlace(shell: shell, place: .newThread))
+            .modifier(ShotPlace(shell: shell, place: .newThread))
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
         .task(id: shell.projectToBegin) { await open() }

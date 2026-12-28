@@ -232,7 +232,7 @@ extension Composer {
             take(item)
             return true
         case .escape:
-            if suggestions == nil { requestFocus(false) } else { decline() }
+            if tray.isOpen { tray.close() } else if suggestions == nil { requestFocus(false) } else { decline() }
             return true
         case .up: return move(by: -1)
         case .down: return move(by: 1)
