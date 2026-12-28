@@ -292,6 +292,11 @@ struct PaletteView: View {
             .frame(height: line * Double(palette.room), alignment: .top)
             .padding(Self.padding)
         }
+        // Dark things behind it, such as a terminal, would leave a blot under the words.
+        .background(
+            Color(uiColor: .secondarySystemGroupedBackground).opacity(0.65),
+            in: .rect(cornerRadius: Self.radius)
+        )
         .floatingGlass(in: .rect(cornerRadius: Self.radius))
         .shadow(color: .black.opacity(0.18), radius: 30, y: 12)
         .contentShape(.rect(cornerRadius: Self.radius))
