@@ -139,6 +139,24 @@ struct JourneyPlacesTests {
         #expect(places.ways(.forward).count == 1)
     }
 
+    @Test func leadsBackToTheInboxItBeganIn() {
+        let places = AppPlaces()
+        places.isStacked = false
+        places.answersInThreads = true
+        places.chooseInInbox = { _ in true }
+        places.putBesideInbox(thread("a"))
+        places.noteStop()
+        #expect(places.ways(.back).isEmpty)
+        // The list takes along what's beside the Inbox.
+        places.choose(.search)
+        places.noteStop()
+        #expect(places.thread == thread("a") && places.ways(.back).count == 1)
+        places.go(.back)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == thread("a"))
+        #expect(places.ways(.back).isEmpty)
+    }
+
     @Test func leadsFromACardToItsThreadAndBack() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false
