@@ -19,9 +19,7 @@ struct NewThreadScreen: View {
                         if start.hasFailed {
                             failure(start)
                         } else {
-                            ProjectTiles(
-                                start: start, recent: recent, columns: columns(width)
-                            ) {
+                            ProjectTiles(shell: shell, start: start, columns: columns(width)) {
                                 composer.requestFocus(false)
                                 isAddingProject = true
                             }
@@ -79,12 +77,6 @@ struct NewThreadScreen: View {
 
     private func columns(_ width: Double) -> Int {
         typeSize.isAccessibilitySize ? 1 : width >= 560 ? 3 : 2
-    }
-
-    /// The app only knows those of one server.
-    private var recent: [String] {
-        guard shell.profile.id == shell.model.activeProfileID else { return [] }
-        return shell.model.board.projects.recent.map(\.id)
     }
 
     private func failure(_ start: ThreadStart) -> some View {
@@ -155,16 +147,13 @@ struct NewThreadScreen: View {
 
 /// The projects used last, each a tap away, and the way to all of them.
 private struct ProjectTiles: View {
-    @Environment(AppModel.self) private var model
+    let shell: WebShell
     let start: ThreadStart
-    /// Those used last, by id.
-    let recent: [String]
     let columns: Int
     /// Asks for the folder of a new one.
     let add: () -> Void
 
-    private static let none = ThreadStart.Project(
-        id: ThreadReference.personalProjectID, name: "No project")
+    private static let none = ThreadStart.Project.none
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -192,14 +181,12 @@ private struct ProjectTiles: View {
                     .accessibilityIdentifier("project")
                 }
                 if all.count > tiles.count {
-                    Menu {
-                        ForEach(start.projectsByName.filter { $0.id != Self.none.id }) { item($0) }
-                        Divider()
-                        item(Self.none)
-                        Button("New project", systemImage: "folder.badge.plus", action: add)
-                    } label: {
+                    AllProjectsMenu(
+                        start: start, projects: start.projectsByName, chosen: start.projectID, add: add
+                    ) {
                         label("All projects") { Image(systemName: "ellipsis") }
                     }
+                    .equatable()
                 } else {
                     Button(action: add) {
                         label("New project") { Image(systemName: "folder.badge.plus") }
@@ -210,28 +197,14 @@ private struct ProjectTiles: View {
         }
     }
 
-    private func item(_ project: ThreadStart.Project) -> some View {
-        Toggle(
-            isOn: Binding { project.id == start.projectID } set: { _ in start.choose(project: project.id) }
-        ) {
-            Label {
-                Text(project.name)
-            } icon: {
-                if project == Self.none {
-                    Image(systemName: "folder.badge.minus")
-                } else if let look = model.board.projectPictures.look(
-                    of: project.id, hue: Cover.hue(of: project.name))
-                {
-                    Image(uiImage: look.sign)
-                } else {
-                    Image(systemName: "folder")
-                }
-            }
-        }
-    }
-
     private var all: [ThreadStart.Project] {
         start.projects.filter { $0.id != Self.none.id } + [Self.none]
+    }
+
+    /// Those used last, by id. The app only knows them of one server.
+    private var recent: [String] {
+        guard shell.profile.id == shell.model.activeProfileID else { return [] }
+        return shell.model.board.projects.recent.map(\.id)
     }
 
     /// The one chosen is among them, however long ago it was used.
@@ -340,6 +313,56 @@ private struct BriefPage: View {
         #if os(visionOS)
             .frame(width: 640, height: 720)
         #endif
+    }
+}
+
+extension ThreadStart.Project {
+    fileprivate static let none = Self(id: ThreadReference.personalProjectID, name: "No project")
+}
+
+/// All projects from A to Z. An open menu that's made anew is back at its beginning, so
+/// this one only is when there's something else in it, not each time the lists are read.
+private struct AllProjectsMenu<Sign: View>: View, Equatable {
+    @Environment(AppModel.self) private var model
+    let start: ThreadStart
+    let projects: [ThreadStart.Project]
+    let chosen: String?
+    let add: () -> Void
+    @ViewBuilder let label: Sign
+
+    nonisolated static func == (one: Self, other: Self) -> Bool {
+        one.start === other.start && one.projects == other.projects && one.chosen == other.chosen
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(projects.filter { $0.id != ThreadStart.Project.none.id }) { item($0) }
+            Divider()
+            item(.none)
+            Button("New project", systemImage: "folder.badge.plus", action: add)
+        } label: {
+            label
+        }
+    }
+
+    private func item(_ project: ThreadStart.Project) -> some View {
+        Toggle(
+            isOn: Binding { project.id == chosen } set: { _ in start.choose(project: project.id) }
+        ) {
+            Label {
+                Text(project.name)
+            } icon: {
+                if project == ThreadStart.Project.none {
+                    Image(systemName: "folder.badge.minus")
+                } else if let look = model.board.projectPictures.look(
+                    of: project.id, hue: Cover.hue(of: project.name))
+                {
+                    Image(uiImage: look.sign)
+                } else {
+                    Image(systemName: "folder")
+                }
+            }
+        }
     }
 }
 
