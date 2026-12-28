@@ -1020,13 +1020,13 @@ nothing goes to external testers or to Beta App Review.
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 
-| Secret                                                                                                                     | What it is                                              |
-| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `LOCAL_XCCONFIG`                                                                                                           | All of `Config/Local.xcconfig`                          |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                         | The App Store Connect API key                           |
-| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                     | The Apple Distribution certificate with its key         |
-| `MAC_INSTALLER_P12_BASE64`, `MAC_INSTALLER_P12_PASSWORD`                                                                   | The Mac Installer Distribution certificate with its key |
-| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE` and `MAC_PROFILE` | The profiles `Local.xcconfig` names                     |
+| Secret                                                                                                                     | What it is                                                                                                     |
+| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_XCCONFIG`                                                                                                           | All of `Config/Local.xcconfig`                                                                                 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                         | The App Store Connect API key                                                                                  |
+| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                     | The Apple Distribution certificate with its key                                                                |
+| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                         | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
+| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE` and `MAC_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
 
 `Scripts/signing.sh` installs them on the runner and removes them afterwards.
 

@@ -16,7 +16,7 @@ decode() { (umask 077 && printf '%s' "${!1}" | base64 --decode > "$2"); }
 import() {
   local identity="$state/identity.p12"
   decode "$1" "$identity"
-  security import "$identity" -k "$keychain" -P "${!2}" -T "$3" -T /usr/bin/security > /dev/null
+  security import "$identity" -k "$keychain" -P "${!2}" -T /usr/bin/codesign -T /usr/bin/security > /dev/null
   rm -f "$identity"
 }
 
@@ -39,7 +39,7 @@ install() {
     visionos) ;;
     macos)
       needed=(BB_VISION_MAC_PROFILE_BASE64)
-      certificates+=(MAC_INSTALLER_P12_BASE64 MAC_INSTALLER_P12_PASSWORD)
+      certificates+=(MAC_INSTALLER_KEYCHAIN_BASE64 MAC_INSTALLER_KEYCHAIN_PASSWORD)
       ;;
     *) echo "Name the platform: ios, visionos or macos." >&2; exit 1 ;;
   esac
@@ -67,14 +67,20 @@ install() {
   security create-keychain -p "$password" "$keychain"
   security set-keychain-settings -lut 21600 "$keychain"
   security unlock-keychain -p "$password" "$keychain"
-  import DISTRIBUTION_P12_BASE64 DISTRIBUTION_P12_PASSWORD /usr/bin/codesign
-  [[ "$type" != macos ]] \
-    || import MAC_INSTALLER_P12_BASE64 MAC_INSTALLER_P12_PASSWORD /usr/bin/productbuild
+  import DISTRIBUTION_P12_BASE64 DISTRIBUTION_P12_PASSWORD
   # So that no window asks whether they may use the keys.
   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
   while IFS= read -r name; do others+=("$name"); done < "$state/keychains"
   security list-keychains -d user -s "$keychain" "${others[@]}"
   echo "ASC_KEY_PATH=$state/AuthKey.p8" >> "$GITHUB_ENV"
+  if [[ "$type" == macos ]]; then
+    decode MAC_INSTALLER_KEYCHAIN_BASE64 "$state/installer.keychain-db"
+    (umask 077 && printf '%s' "$MAC_INSTALLER_KEYCHAIN_PASSWORD" > "$state/installer-password")
+    {
+      echo "MAC_INSTALLER_KEYCHAIN=$state/installer.keychain-db"
+      echo "MAC_INSTALLER_PASSWORD_FILE=$state/installer-password"
+    } >> "$GITHUB_ENV"
+  fi
 }
 
 remove() {
