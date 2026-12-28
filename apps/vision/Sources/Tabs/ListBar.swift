@@ -36,7 +36,6 @@ struct ListControls: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
-    @Environment(\.colorScheme) private var colorScheme
     let shell: WebShell
     let tab: AppTab
 
@@ -54,25 +53,25 @@ struct ListControls: ViewModifier {
             #if os(visionOS)
                 RoomControls(shell: shell)
             #else
-                ToolbarItem(placement: .topBarTrailing) { SettingsMenu(shell: shell).tint(signs) }
-                    .runningDownSide()
+                ToolbarItem(placement: .topBarTrailing) {
+                    SettingsMenu(shell: shell).signInBar(isOnPicture: isOnPicture)
+                }
+                .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
                     shell: shell, placement: .topBarTrailing, showsOnlyActive: isShort,
-                    isOnPicture: { [places, shell] in
-                        !places.isStacked && places.thread != nil && shell.isBarOnPicture
-                    })
-                ToolbarItem(placement: .topBarTrailing) { NewButton(shell: shell, tab: tab).tint(signs) }
-                    .runningDownSide()
+                    isOnPicture: isOnPicture)
+                ToolbarItem(placement: .topBarTrailing) {
+                    NewButton(shell: shell, tab: tab).signInBar(isOnPicture: isOnPicture)
+                }
+                .runningDownSide()
             #endif
         }
     }
 
     /// Where there's room for one, the thread comes with a bar of its own.
-    private var signs: Color {
-        .signs(
-            isOnPicture: !places.isStacked && places.thread != nil && shell.isBarOnPicture,
-            in: colorScheme)
+    private var isOnPicture: () -> Bool {
+        { [places, shell] in !places.isStacked && places.thread != nil && shell.isBarOnPicture }
     }
 
     /// What was done needs the room on a phone, for a few seconds.
@@ -86,6 +85,24 @@ extension Color {
     /// the bar has come off a picture, or the device goes from dark to light.
     static func signs(isOnPicture: Bool, in scheme: ColorScheme) -> Color {
         Shade.words.color(in: isOnPicture ? .dark : scheme)
+    }
+}
+
+extension View {
+    /// Gives a sign in a bar its colour.
+    func signInBar(isOnPicture: @escaping () -> Bool) -> some View {
+        modifier(SignInBar(isOnPicture: isOnPicture))
+    }
+}
+
+/// Worked out in the item: a bar isn't always told when only what's in one changes, and a
+/// colour from outside would stay as it was.
+private struct SignInBar: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
+    let isOnPicture: () -> Bool
+
+    func body(content: Content) -> some View {
+        content.tint(.signs(isOnPicture: isOnPicture(), in: colorScheme))
     }
 }
 

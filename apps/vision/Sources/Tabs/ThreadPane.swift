@@ -107,7 +107,7 @@ private struct ThreadBar: ViewModifier {
                             alignment: .leading)
                     }
                 }
-                ThreadControls(shell: shell, tab: tab, tint: signs)
+                ThreadControls(shell: shell, tab: tab)
             }
             #endif
             .background { ReloadButton(shell: shell).hidden() }
