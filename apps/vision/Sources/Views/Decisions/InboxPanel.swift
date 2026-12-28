@@ -36,7 +36,8 @@ struct InboxPanel: View {
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { wordsHeight = $0 }
                     if let question = entry.questionPictures {
                         FittedQuestionGallery(
-                            question: question, end: limit - Self.gap - answersHeight - Self.foot, least: 60)
+                            question: question, start: wordsHeight + Self.gap,
+                            end: limit - Self.gap - answersHeight - Self.foot, least: 60)
                     }
                     VStack(alignment: .leading, spacing: Self.gap) { answers }
                         .onGeometryChange(for: Double.self) { $0.size.height } action: { answersHeight = $0 }
@@ -63,14 +64,15 @@ struct InboxPanel: View {
 
     private var shape: RoundedRectangle { .init(cornerRadius: BoxSize.radius, style: .continuous) }
 
-    /// Pictures are there to be looked at, and get more of the room.
+    /// Pictures are there to be looked at, and get more of the room. In whole points: what's as
+    /// high as a part of a pixel is rounded now up, now down, and the layout wouldn't end.
     private var limit: Double {
         let isPictured = entry.hasPictures || entry.questionPictures != nil
-        let usual = max(115, shell.room * (isPictured ? 0.6 : 0.45) - 70)
+        let usual = max(115, shell.room * (isPictured ? 0.6 : 0.45) - 70).rounded(.down)
         guard entry.questionPictures != nil else { return usual }
         // A question's pictures leave all the rest in view, for which it may get higher.
         let needed = wordsHeight + answersHeight + 2 * Self.gap + Self.foot + 100
-        return max(usual, min(needed, shell.room * 0.8 - 70))
+        return max(usual, min(needed, shell.room * 0.8 - 70).rounded(.down))
     }
 
     private var designHeight: Double {

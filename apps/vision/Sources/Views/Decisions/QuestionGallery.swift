@@ -48,11 +48,12 @@ struct QuestionGallery: View {
 
     private var height: Double { Self.height(of: question, width: width, most: most) }
 
-    /// The same for all, and as much as there's room for the widest.
+    /// The same for all, and as much as there's room for the widest. In whole points, or what
+    /// it's in could be rounded now up, now down, without end.
     static func height(of question: QuestionPictures, width: Double, most: Double) -> Double {
         let widest = question.images.map(\.shape).max() ?? 1
         let room = width - (question.images.count > 1 ? glimpse : 0)
-        return max(least, min(most, room / widest))
+        return max(least, min(most, room / widest)).rounded(.down)
     }
 
     private func cardWidth(_ index: Int) -> Double {
@@ -183,6 +184,9 @@ struct FittedQuestionGallery: View {
 
     @Environment(AppModel.self) private var model
     let question: QuestionPictures
+    /// Where it begins in that, if it's known. Otherwise it's measured, which must not depend on
+    /// how high the pictures are.
+    var start: Double?
     /// Where it has to end in that.
     let end: Double
     /// How high it is where there's no room for it.
@@ -195,13 +199,13 @@ struct FittedQuestionGallery: View {
             if let place, place.width > 0 {
                 QuestionGallery(
                     board: model.board, question: question, width: place.width,
-                    most: max(least, end - place.minY), alignment: alignment)
+                    most: max(least, end - (start ?? place.minY)), alignment: alignment)
             }
         }
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGRect.self) { proxy in
             let frame = proxy.frame(in: .named(Self.space))
-            return CGRect(x: 0, y: frame.minY, width: frame.width, height: 0)
+            return CGRect(x: 0, y: start == nil ? frame.minY : 0, width: frame.width, height: 0)
         } action: {
             place = $0
         }
