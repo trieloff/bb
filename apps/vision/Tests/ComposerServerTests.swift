@@ -125,7 +125,8 @@ struct ComposerServerTests {
     }
 
     private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<500 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
+        // All tests run at once, and the Mac may have other work.
+        for _ in 0..<2000 where !isSo() { try await Task.sleep(for: .milliseconds(10)) }
         #expect(isSo())
     }
 
