@@ -9,6 +9,7 @@ import type {
 } from "@bb/server-contract";
 import { fileNameFromPath } from "@bb/thread-view";
 import { readAutomated } from "./automated.js";
+import { readPlugin } from "./origins.js";
 import type {
   DisplayAttachments,
   DisplayNotice,
@@ -163,7 +164,10 @@ export function leadOf(row: Pick<Message, "initiator" | "text">): string {
   return row.text.slice(0, length);
 }
 
-export function readNotice(row: Message): Reading | null {
+export function readNotice(
+  row: Message,
+  plugin: string | null,
+): Reading | null {
   const automationId = null;
   const beside = null;
   if (row.initiator === "user") {
@@ -178,7 +182,9 @@ export function readNotice(row: Message): Reading | null {
         beside,
       };
     }
-    const automated = readAutomated(row.text);
+    const automated =
+      readAutomated(row.text) ??
+      (plugin === null ? null : readPlugin(row.text, plugin));
     if (automated === null) return null;
     const { name, ...rest } = automated;
     const title = titleOf(segment(name));
@@ -225,7 +231,7 @@ function isEditable(row: TimelineUserConversationRow): boolean {
 
 export function displayMessage(
   row: TimelineConversationRow,
-  options: { isLive: boolean; isOpen: boolean },
+  options: { isLive: boolean; isOpen: boolean; plugin: string | null },
 ): DisplayRow {
   const { id, messageSeq, startedAt } = row;
   const attachments = displayAttachments(row.attachments);
@@ -242,7 +248,7 @@ export function displayMessage(
       isLive: options.isLive,
     };
   }
-  const notice = readNotice(row);
+  const notice = readNotice(row, options.plugin);
   if (notice !== null) {
     return {
       kind: "notice",

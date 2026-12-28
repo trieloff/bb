@@ -80,7 +80,7 @@ struct BoxNews {
         let isArchived =
             place != .newThread && shell.conversation.current?.about?.isArchived == true
         if place != .newThread {
-            if !isCrowded, let entry = shell.unfolded(of: entries) {
+            if !isCrowded, !isArchived, let entry = shell.unfolded(of: entries) {
                 subjects.append(.panel(entry, among: entries))
                 isUnfolded = true
             }

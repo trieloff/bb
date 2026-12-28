@@ -163,13 +163,16 @@ function attachmentsOf(content: readonly PromptInput[]): DisplayAttachments {
 function noticeOf(message: ThreadQueuedMessage): DisplayNotice | null {
   if (message.payload.kind !== "inline") return null;
   const { content, createdAt, id, initiator, senderThreadId } = message;
-  const reading = readNotice({
-    initiator,
-    senderThreadId,
-    systemMessageKind: message.systemNotice?.kind ?? "unlabeled",
-    systemMessageSubject: message.systemNotice?.subject ?? null,
-    text: textOf(content),
-  });
+  const reading = readNotice(
+    {
+      initiator,
+      senderThreadId,
+      systemMessageKind: message.systemNotice?.kind ?? "unlabeled",
+      systemMessageSubject: message.systemNotice?.subject ?? null,
+      text: textOf(content),
+    },
+    message.originPluginId,
+  );
   if (reading === null) return null;
   return {
     kind: "notice",

@@ -70,8 +70,8 @@ export function wholeCommand(command: string): string {
   return extractShellCommandFromString(command) ?? command;
 }
 
-function withoutPreparation(command: string): string {
-  let rest = command;
+export function withoutPreparation(command: string): string {
+  let rest = command.slice(0, LONGEST_READ);
   for (;;) {
     const next = rest.replace(ENTERS_FOLDER, "").replace(SETS_VARIABLES, "");
     if (next === rest) return rest;
@@ -80,7 +80,7 @@ function withoutPreparation(command: string): string {
 }
 
 function shortCommand(command: string): string {
-  return withoutPreparation(wholeCommand(command).slice(0, LONGEST_READ))
+  return withoutPreparation(wholeCommand(command))
     .replace(/\s+/gu, " ")
     .trim()
     .slice(0, LONGEST_TITLE);

@@ -75,6 +75,7 @@ import {
   type ThoughtRow,
   thoughtLabel,
 } from "./runs.js";
+import { Origins } from "./origins.js";
 import { isSentPicture, sentPictures } from "./sent.js";
 import { lookOf } from "./looks/index.js";
 import { describeWork } from "./work.js";
@@ -138,6 +139,7 @@ class Timeline {
   #chosen = new Map<string, boolean>();
   #autoOpen = new Set<string>();
   #sentPictures: readonly string[] = [];
+  #origins = new Origins();
   #keptOpen = new Set<string>();
   #details = new Map<string, Detail>();
   #requests = new Map<string, DisplayRequest>();
@@ -288,6 +290,14 @@ class Timeline {
 
   editSent(rowId: string, text: string, operationId: string): string | null {
     return editSent(this.#rawRows(), rowId, text, operationId);
+  }
+
+  originsQuery(): string | null {
+    return this.#origins.query(this.#rawRows());
+  }
+
+  addOrigins(json: string): void {
+    this.#origins.add(this.#rawRows(), json);
   }
 
   reveal(seq: number): string {
@@ -549,7 +559,9 @@ class Timeline {
       } else {
         const isLive = row.id === this.#streamingId;
         const isOpen = this.#isOpen(row.id);
-        shown.push(displayMessage(row, { isLive, isOpen }));
+        const plugin =
+          row.role === "user" ? this.#origins.of(row.messageSeq) : null;
+        shown.push(displayMessage(row, { isLive, isOpen, plugin }));
       }
     }
     endStep(scope.isActive);

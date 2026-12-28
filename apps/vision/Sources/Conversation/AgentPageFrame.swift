@@ -62,6 +62,8 @@ struct AgentPageFrame: UIViewRepresentable {
         (coordinator.onHeight, coordinator.onTouch) = (onHeight, onTouch)
         let schemes = ["http", "https"] + (files == nil ? [] : [PageFiles.scheme])
         coordinator.onLink = { if schemes.contains($0.scheme ?? "") { openURL($0) } }
+        files?.document = document
+        coordinator.address = files?.address?.absoluteString
         coordinator.show(document, theme, scale: PageStyle.scale(for: typeSize), in: view)
     }
 
@@ -94,6 +96,8 @@ struct AgentPageFrame: UIViewRepresentable {
         private var document: String?
         private var theme: String?
         private var scale = 1.0
+        /// Where the page is, if it's a file.
+        fileprivate var address: String?
         private var shown: String?
 
         fileprivate func show(_ document: String, _ theme: String, scale: Double, in view: WKWebView) {
@@ -103,8 +107,11 @@ struct AgentPageFrame: UIViewRepresentable {
             if document != shown {
                 shown = document
                 call(
-                    "show(html, JSON.parse(theme), scale)",
-                    ["html": document, "theme": theme, "scale": scale], view)
+                    "show(html, JSON.parse(theme), scale, address)",
+                    [
+                        "html": address == nil ? document : "", "theme": theme, "scale": scale,
+                        "address": address ?? NSNull(),
+                    ], view)
                 return
             }
             if isOther { call("dress(JSON.parse(theme))", ["theme": theme], view) }

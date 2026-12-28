@@ -87,4 +87,11 @@ describe("describeStep", () => {
     const long = step({ rows: [command("a", { command: "x ".repeat(4000) })] });
     expect(long?.length).toBeLessThanOrEqual(240);
   });
+
+  it("leaves out what only sets variables", () => {
+    const title = (text: string) =>
+      step({ rows: [command("a", { command: text, status: "pending" })] });
+    expect(title("export HOME=/tmp/a; make lamps")).toBe(title("make lamps"));
+    expect(title("make lamps")).toContain("make lamps");
+  });
 });

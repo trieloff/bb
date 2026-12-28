@@ -660,6 +660,8 @@ const remove = toolbar?.set("voice", {
 - `symbol` names one of Apple's SF Symbols, `icon` one of bb's icons for when
   there's no such symbol.
 - `isOn`, `isDisabled` and `isDestructive` change how it looks.
+- The app keeps a button's place for the next start, so offer it within ten seconds of the
+  page's. What's pressed before that runs once it's there.
 - Tapping the button calls `onSelect(null)`. Holding it opens `menu`, and
   `onSelect` gets the `id` of what is chosen there.
 - `setLevel(id, 0…1)` fills symbols that can show a level, such as `waveform`, as
@@ -990,6 +992,9 @@ the width that leaves and enlarges it as a whole, as most pages have sizes in pi
 part of it runs inside of the page, unseen by its scripts, and tells once that someone put
 something in. The page then stays, however far away it is.
 
+SVG pictures are drawn by WebKit (`DrawnPicture`), as the system reads none, and are PNGs from
+then on. Badges are left out.
+
 A connection to the provider that's lost and found again leaves nothing in the thread. While it
 is lost, the running step says so.
 
@@ -997,7 +1002,9 @@ bb's timeline doesn't say when a script or a plugin sent a message in the person
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
 "Callback: …", "[watch] …", "Daily check (automated reminder …)", "Shop janitor: …", and the
 two of the Decisions plugin. bb notes which plugin sent one (`originPluginId`), but only in the
-thread's events, and nothing at all for a script that runs `bb thread tell`.
+thread's events, so the app asks for those of the messages it shows (`src/origins.ts`). Some
+plugins pass on what the person said or tapped, such as Audio and Decisions, and theirs stay
+the person's own. Of a script that runs `bb thread tell` bb notes nothing.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
@@ -1237,7 +1244,8 @@ page when they don't recognise it. When the web app changes, look here first.
 - An HTML file runs in the frame that pages in messages have, without cookies or a way
   to the app. `Sources/Conversation/PageFiles.swift` hands it the files beside it at
   `bb-file://`. It can show them all, but its scripts can only read what pages are made
-  of, scripts, styles and fonts, from its own folder. `filePage` in
+  of, scripts, styles and fonts, from its own folder. The page itself is at an address there
+  too, or its scripts could `import()` nothing, and films go to it in parts. `filePage` in
   `packages/vision-timeline` leaves a page's looks alone, unless it's a part of one or
   uses the colours of bb's theme.
 - `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,

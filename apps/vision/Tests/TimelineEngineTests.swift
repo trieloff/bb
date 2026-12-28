@@ -60,6 +60,18 @@ struct TimelineEngineTests {
         return engine
     }
 
+    @Test func learnsWhatAPluginSent() async throws {
+        let engine = try await started()
+        #expect(try await engine.originsQuery()?["afterSeq"] == "0")
+        try await engine.addOrigins(#"[{"seq":1,"data":{"originPluginId":"night-report"}}]"#)
+        #expect(try await engine.originsQuery() == nil)
+        guard case .notice(let notice) = try await engine.render().rows.first else {
+            Issue.record("It's the person's own")
+            return
+        }
+        #expect(notice.sort == .automation && notice.title.plain == "Night report")
+    }
+
     @Test func showsWhatTheServerSays() async throws {
         let engine = try await started()
         let update = try await engine.render()

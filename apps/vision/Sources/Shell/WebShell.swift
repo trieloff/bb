@@ -28,7 +28,8 @@ final class WebShell: NSObject {
     /// The theme chosen in bb's settings, or nil while it follows the system.
     private(set) var theme: ColorScheme?
     /// The buttons the page would have in a bar.
-    let toolbar = PageToolbar()
+    let toolbar: PageToolbar
+    @ObservationIgnored private var offering: Task<Void, Never>?
     /// Where the page can go besides its threads.
     let places = PagePlaces()
     /// What waits for the person, as far as they are with it.
@@ -128,6 +129,7 @@ final class WebShell: NSObject {
         session = model.session(for: profile)
         server = PromptServer(session: session)
         conversation = PageConversation()
+        toolbar = PageToolbar(server: profile.id, memory: .standard)
 
         #if DEBUG
             webView = Rehearsal.shared.takeWebView() ?? Self.makeWebView()
@@ -166,6 +168,7 @@ final class WebShell: NSObject {
         }
         webView.configuration.userContentController.addScriptMessageHandler(
             PictureRelay(), contentWorld: .page, name: PictureRelay.name)
+        toolbar.onLatePress = { [weak self] in self?.tellToolbar("run", [$0.id, $0.choice ?? NSNull()]) }
         box.page = { [weak self] function, arguments in
             self?.tell("__bbVisionBox", function, arguments)
         }
@@ -371,6 +374,7 @@ final class WebShell: NSObject {
         pageNavigates = false
         voice.discard()
         choices = nil
+        offering?.cancel()
         toolbar.clear()
         places.leave()
         box.clear()
@@ -552,6 +556,17 @@ final class WebShell: NSObject {
 
     // MARK: - Toolbar
 
+    /// How long plugins may take to offer their buttons once the page is there.
+    private static let pluginTime = Duration.seconds(10)
+
+    private func awaitPlugins() {
+        offering?.cancel()
+        offering = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.pluginTime)) != nil else { return }
+            self?.toolbar.giveUp()
+        }
+    }
+
     private func tellToolbar(_ function: String, _ arguments: [Any] = []) {
         tell("__bbVisionToolbar", function, arguments)
     }
@@ -573,7 +588,7 @@ final class WebShell: NSObject {
 
     /// Runs what a plugin offered, or one of the choices in its menu.
     func run(_ item: PageToolbar.Item, choice: PageToolbar.Item? = nil) {
-        guard !item.isDisabled else { return }
+        guard !item.isDisabled, !toolbar.waits(item, choice: choice) else { return }
         tellToolbar("run", [item.id, choice?.id ?? NSNull()])
     }
 
@@ -658,6 +673,7 @@ final class WebShell: NSObject {
             if departures.isLate(path) { break }
             self.path = path
             phase = .ready
+            awaitPlugins()
             applyBar()
             box.introduce()
             conversation.introduce()
@@ -822,6 +838,7 @@ extension WebShell: WKNavigationDelegate {
         // A server too old to report itself ready still shows its page.
         if phase == .loading {
             phase = .ready
+            awaitPlugins()
             applyBar()
             box.introduce()
             conversation.introduce()
