@@ -965,6 +965,20 @@ The first says who has it and who waits, the second runs anything else in its tu
 branches wait for `simulator.lock` with `lockf`, so whoever has the turn holds that as well.
 The file `one-at-a-time` has their builds wait for it, too.
 
+## Checks on pull requests
+
+`.github/workflows/fork-ci.yml` runs all of the above on GitHub's own Macs for each pull
+request that touches the app: a build for each platform, which the test jobs then share, and
+the simulators side by side. There `Scripts/test.mjs` has the Mac to itself and doesn't
+line up. `--part 1/3` runs a third of a simulator's UI tests, the first with the unit tests.
+The logs, and pictures of what failed, stay with the run for a week.
+
+`.github/workflows/fork-reviews.yml` has Claude and Codex review the pull request, through
+the pipeline of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is
+`on`. It needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock,
+which code in a pull request from a branch of this repository can read. It can't run yet:
+the pipeline installs with npm, and this repository has pnpm.
+
 ## TestFlight
 
 1. In the Apple Developer portal, register an App ID of your own, and three more that
@@ -995,6 +1009,26 @@ The file `one-at-a-time` has their builds wait for it, too.
    ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh visionos
    ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh macos
    ```
+
+### From CI
+
+`.github/workflows/fork-testflight.yml` does the same on GitHub for each push to `main` that
+touches the app, or by hand, once the repository variable `TESTFLIGHT_CI` is `on`. It only
+uploads: App Store Connect gives the build to internal groups that take every build, and
+nothing goes to external testers or to Beta App Review.
+
+First make an environment `testflight` that only `main` may use, for GitHub would make one
+without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
+
+| Secret                                                                                                                     | What it is                                              |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `LOCAL_XCCONFIG`                                                                                                           | All of `Config/Local.xcconfig`                          |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                         | The App Store Connect API key                           |
+| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                     | The Apple Distribution certificate with its key         |
+| `MAC_INSTALLER_P12_BASE64`, `MAC_INSTALLER_P12_PASSWORD`                                                                   | The Mac Installer Distribution certificate with its key |
+| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE` and `MAC_PROFILE` | The profiles `Local.xcconfig` names                     |
+
+`Scripts/signing.sh` installs them on the runner and removes them afterwards.
 
 ## The bridge
 
