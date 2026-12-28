@@ -56,6 +56,16 @@ describe("describePictures", () => {
     ]);
   });
 
+  it("has one that was sent and then read only once", () => {
+    expect(
+      pictures(
+        message("user", "Look", [], ["garden-17-ab.png"]),
+        picture("a", "/store/files/garden-17-ab.png"),
+        picture("b", "/store/files/shed.png"),
+      ),
+    ).toEqual(["/store/files/shed.png", "garden-17-ab.png"]);
+  });
+
   it("finds those inside of a turn and in an answer's text", () => {
     expect(
       pictures(

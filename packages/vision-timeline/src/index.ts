@@ -74,6 +74,7 @@ import {
   type ThoughtRow,
   thoughtLabel,
 } from "./runs.js";
+import { isSentPicture, sentPictures } from "./sent.js";
 import { lookOf } from "./looks/index.js";
 import { describeWork } from "./work.js";
 
@@ -135,6 +136,7 @@ class Timeline {
   #cutoff: { attentionAt: number; at: number | null } | null = null;
   #chosen = new Map<string, boolean>();
   #autoOpen = new Set<string>();
+  #sentPictures: readonly string[] = [];
   #keptOpen = new Set<string>();
   #details = new Map<string, Detail>();
   #requests = new Map<string, DisplayRequest>();
@@ -295,7 +297,9 @@ class Timeline {
     if (last !== undefined && last.kind !== "conversation") {
       this.#chosen.set(last.id, true);
     }
-    const rows = this.#rows(this.#rawRows(), { isActive: false, source: null });
+    const rawRows = this.#rawRows();
+    this.#sentPictures = sentPictures(rawRows);
+    const rows = this.#rows(rawRows, { isActive: false, source: null });
     const mail = gatherMail(rows, this.#cutoff?.at ?? null).find(
       (row) => row.kind === "mail" && row.messages.some(({ id }) => id === top),
     );
@@ -317,6 +321,7 @@ class Timeline {
       thread !== null &&
       isRunningThreadRuntimeDisplayStatus(thread.displayStatus);
     const rows = this.#rawRows();
+    this.#sentPictures = sentPictures(rows);
     const working =
       latest !== null &&
       isRunning &&
@@ -522,6 +527,7 @@ class Timeline {
       step = [];
     };
     for (const row of rows) {
+      if (isSentPicture(row, this.#sentPictures)) continue;
       if (isCall(row) || isThought(row)) {
         step.push(row);
         continue;
