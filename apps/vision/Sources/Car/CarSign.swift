@@ -4,12 +4,13 @@ import SwiftUI
 /// The pictures on the car's screen, for light and dark.
 @MainActor
 enum CarSign {
-    static func image(_ kind: Attention.Entry.Kind) -> UIImage {
-        symbol(kind.symbol, size: 24, in: kind == .loose ? .words : kind.shade)
-    }
-
-    static func image(_ choice: AttentionChoice) -> UIImage {
-        symbol(choice.symbol, size: 24, in: choice.isMain ? .news : .words)
+    /// A colour to choose, written as #RRGGBB.
+    static func dot(_ code: String) -> UIImage? {
+        guard let hex = UInt32(code.dropFirst(), radix: 16) else { return nil }
+        return UIGraphicsImageRenderer(size: CGSize(width: 24, height: 24)).image { context in
+            UIColor(Color(hex: hex)).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 24, height: 24))
+        }
     }
 
     /// CarPlay fills the whole button with it, so it needs room around it.

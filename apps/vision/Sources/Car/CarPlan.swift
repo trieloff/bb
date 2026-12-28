@@ -62,18 +62,17 @@ enum CarPlan {
         let detail: String
         var id: Attention.Entry.ID { entry.id }
 
-        init(_ entry: Attention.Entry, at now: Date = .now) {
+        init(_ entry: Attention.Entry) {
             self.entry = entry
             title = entry.short ?? entry.text
-            // The sign says what kind it is.
-            detail = "\(entry.name) · \(entry.since.span(until: now))"
+            detail = entry.name
         }
     }
 
-    /// All that waits, one by one: a driver has no list to tick off. Keys and passwords
-    /// can't be typed in a car.
-    static func rows(_ stops: [Attention.Stop], most: Int, at now: Date = .now) -> [Row] {
-        stops.flatMap(\.entries).filter { $0.kind != .secret }.prefix(most).map { Row($0, at: now) }
+    /// What can be decided while driving. Keys and passwords can't be typed there, and
+    /// the small things to do by hand can wait.
+    static func rows(_ stops: [Attention.Stop], most: Int) -> [Row] {
+        stops.flatMap(\.entries).filter { $0.kind != .secret && $0.kind != .loose }.prefix(most).map { Row($0) }
     }
 
     /// The answers that take one tap. The others need the iPhone, or a word.
@@ -84,5 +83,12 @@ enum CarPlan {
         let main = direct.filter(\.isMain)
         let kept = Set((main + direct.filter { !$0.isMain }).prefix(most).map(\.id))
         return direct.filter { kept.contains($0.id) }
+    }
+
+    /// Without the code of a colour, which is shown instead.
+    static func title(of choice: AttentionChoice) -> String {
+        guard let code = choice.swatch else { return choice.title }
+        let name = choice.title.replacing(code, with: "").trimmingCharacters(in: .whitespaces)
+        return name.isEmpty ? choice.title : name
     }
 }

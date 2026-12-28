@@ -12,21 +12,23 @@
 
     @MainActor
     struct CarTests {
-        @Test func listsEachThingThatWaits() {
+        @Test func listsWhatCanBeDecidedThere() {
             var question = entry("a", .question)
             question.short = "Which teal?"
-            let stops: [Attention.Stop] = [.one(question), .loose([entry("b", .loose), entry("c", .loose)])]
-            let rows = CarPlan.rows(stops, most: 12, at: Date(timeIntervalSince1970: 31 * 60))
-            let half = Date(timeIntervalSince1970: 0).span(until: Date(timeIntervalSince1970: 31 * 60))
-            #expect(rows.map(\.id) == ["a", "b", "c"])
-            #expect(rows[0].title == "Which teal?" && rows[0].detail == "Harbor · \(half)")
-            #expect(rows[1].title == "Text of b" && rows[1].detail == "Harbor · \(half)")
-            #expect(CarPlan.rows(stops, most: 2).count == 2)
+            let stops: [Attention.Stop] = [
+                .one(question), .one(entry("b", .secret)), .loose([entry("c", .loose)]), .one(entry("d", .plan)),
+            ]
+            let rows = CarPlan.rows(stops, most: 12)
+            #expect(rows.map(\.id) == ["a", "d"])
+            #expect(rows[0].title == "Which teal?" && rows[0].detail == "Harbor")
+            #expect(rows[1].title == "Text of d")
+            #expect(CarPlan.rows(stops, most: 1).count == 1)
         }
 
-        @Test func leavesOutKeysWhichNobodyCanTypeThere() {
-            let stops: [Attention.Stop] = [.one(entry("a", .secret)), .one(entry("b", .question))]
-            #expect(CarPlan.rows(stops, most: 1).map(\.id) == ["b"])
+        @Test func showsAColourInsteadOfItsCode() {
+            var question = entry("a", .question)
+            question.options = ["Teal #14B8A6", "#5AD8B4", "Neither"].map { .init(value: $0, label: $0) }
+            #expect(CarPlan.answers(to: question, most: 3).map(CarPlan.title) == ["Teal", "#5AD8B4", "Neither"])
         }
 
         @Test func neverLeavesOutTheSuggestedAnswer() {

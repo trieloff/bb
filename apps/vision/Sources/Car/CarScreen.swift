@@ -72,8 +72,7 @@ final class CarScreen: NSObject {
     }
 
     private func item(_ row: CarPlan.Row) -> CPListItem {
-        let item = CPListItem(
-            text: row.title, detailText: row.detail, image: CarSign.image(row.entry.kind))
+        let item = CPListItem(text: row.title, detailText: row.detail)
         item.accessoryType = .disclosureIndicator
         item.handler = { [weak self] _, done in
             self?.open(row.entry)
@@ -85,10 +84,9 @@ final class CarScreen: NSObject {
     /// Its card, and the talk goes on about it.
     private func open(_ entry: Attention.Entry) {
         // Rows, as the talk would lie over buttons at the bottom.
-        let question = CPListItem(text: entry.text, detailText: entry.detail)
         let answers = CarPlan.answers(to: entry, most: 4).map { item($0, on: entry) }
-        let template = CPListTemplate(
-            title: entry.name, sections: [CPListSection(items: [question] + answers)])
+        let section = CPListSection(items: answers, header: entry.text, sectionIndexTitle: nil)
+        let template = CPListTemplate(title: entry.name, sections: [section])
         card = (entry.id, template)
         controller.pushTemplate(template, animated: true, completion: nil)
         let subject = OpenLine.Subject(threadID: entry.threadID, entryID: entry.id)
@@ -96,7 +94,9 @@ final class CarScreen: NSObject {
     }
 
     private func item(_ choice: AttentionChoice, on entry: Attention.Entry) -> CPListItem {
-        let item = CPListItem(text: choice.title, detailText: choice.subtitle, image: CarSign.image(choice))
+        let item = CPListItem(
+            text: CarPlan.title(of: choice), detailText: choice.isMain ? "Suggested" : nil,
+            image: choice.swatch.flatMap(CarSign.dot))
         item.handler = { [weak self] _, done in
             done()
             guard let self, case .answer(let answer) = choice.effect else { return }
