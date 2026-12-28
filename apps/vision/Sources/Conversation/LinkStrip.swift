@@ -53,7 +53,7 @@ struct LinkStrip: View {
         let pages = Self.pages(of: cards)
         if !cards.isEmpty {
             NearGate(height: LinkCard.height(scale), place: $place) {
-                GalleryStrip(items: cards, alignment: alignment) { _ in
+                GalleryStrip(items: cards, alignment: alignment, isOneStop: true) { _ in
                     LinkCard.width(scale, in: column)
                 } card: { card in
                     switch card {

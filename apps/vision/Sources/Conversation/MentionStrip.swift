@@ -17,7 +17,7 @@ struct MentionStrip: View {
 
     var body: some View {
         NearGate(height: height, place: $place) {
-            GalleryStrip(items: ids.map(Mention.init)) { _ in
+            GalleryStrip(items: ids.map(Mention.init), isOneStop: true) { _ in
                 width
             } card: { mention in
                 MentionCard(id: mention.id).frame(width: width, height: height).modifier(PaperCard())

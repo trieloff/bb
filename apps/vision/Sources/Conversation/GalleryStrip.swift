@@ -5,11 +5,14 @@ import SwiftUI
 struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashable & Sendable {
     @Environment(\.threadColumn) private var column
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    @Environment(\.groupsForVoiceOver) private var groups
+    @Environment(\.groupsForVoiceOver) private var hasVoiceOver
     let items: [Item]
     let alignment: HorizontalAlignment
     /// Whether to begin at the end, and go along with what's added there.
     let isLive: Bool
+    /// Whether VoiceOver has it as one thing. Each card has to say what it is with `speaks`, and
+    /// what's in it is out of reach otherwise, so not where one chooses among them.
+    let isOneStop: Bool
     let width: (Item) -> Double
     @ViewBuilder let card: (Item) -> Card
     /// Whether the person left it at its end.
@@ -28,13 +31,15 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
 
     init(
         items: [Item], alignment: HorizontalAlignment = .leading, isLive: Bool = false, beginsAtEnd: Bool = false,
+        isOneStop: Bool = false,
         width: @escaping (Item) -> Double, @ViewBuilder card: @escaping (Item) -> Card
     ) {
-        (self.items, self.alignment, self.isLive) = (items, alignment, isLive)
+        (self.items, self.alignment, self.isLive, self.isOneStop) = (items, alignment, isLive, isOneStop)
         (self.width, self.card) = (width, card)
         _beganAtEnd = State(initialValue: isLive || beginsAtEnd)
     }
 
+    private var groups: Bool { isOneStop && hasVoiceOver }
     private var staysAtEnd: Bool { isLive || beganAtEnd || alignment == .trailing }
 
     var body: some View {
@@ -135,7 +140,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
                 HStack(spacing: GalleryCard.gap) {
                     ForEach(items) { item in
                         Room(width: width(item)) {
-                            if made.contains(item.id) || isSoon(item) { card(item).speaks(as: item.id) }
+                            if made.contains(item.id) || isSoon(item) || hasVoiceOver && !isOneStop { card(item).speaks(as: item.id) }
                         }
                     }
                 }

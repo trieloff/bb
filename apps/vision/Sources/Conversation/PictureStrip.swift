@@ -86,7 +86,7 @@ struct PictureStrip: View {
     private var strip: some View {
         if !left.isEmpty {
             NearGate(height: Self.height, place: $place) {
-                GalleryStrip(items: left, alignment: alignment) { picture in
+                GalleryStrip(items: left, alignment: alignment, isOneStop: true) { picture in
                     width(picture)
                 } card: { picture in
                     PictureCard(

@@ -86,7 +86,7 @@ struct VoiceOverTests {
         var opened: [String] = []
         let pieces = ["Light", "Dark", "Print"].map { Piece(id: $0) }
         show(
-            GalleryStrip(items: pieces) { _ in 200 } card: { piece in
+            GalleryStrip(items: pieces, isOneStop: true) { _ in 200 } card: { piece in
                 Button(piece.id) {}.frame(width: 200, height: 100)
                     .speaks(
                         SpokenCard(
@@ -108,6 +108,18 @@ struct VoiceOverTests {
         strip.accessibilityIncrement()
         strip.accessibilityIncrement()
         _ = try await stops { $0.first?.accessibilityValue == "Large, 3 of 3" }
+    }
+
+    /// Where the cards are answers, each has its buttons, those out of view as well.
+    @Test func aStripToChooseFromKeepsItsButtons() async throws {
+        let names = (1...7).map { "Design \($0)" }
+        show(
+            GalleryStrip(items: names.map { Piece(id: $0) }) { _ in 200 } card: { piece in
+                Button(piece.id) {}.frame(width: 200, height: 100)
+            }
+            .environment(\.threadColumn, ThreadColumn(in: 402)))
+        let all = try await stops { $0.compactMap(\.accessibilityLabel) == names }
+        #expect(all.allSatisfy { $0.accessibilityTraits.contains(.button) })
     }
 
     @Test func aTableIsReadARowAtATime() async throws {
