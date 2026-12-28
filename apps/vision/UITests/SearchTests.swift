@@ -129,8 +129,8 @@ extension SmokeTests {
         #else
             empty(field)
         #endif
-        _ = other.comes(within: 10)
-        _ = listed(DemoThread.checkout.title)
+        // One near the top, as the field's suggestions may lie over the list.
+        expect(thread("Review the release notes"), "The others don't come back", within: 10)
     }
 
     /// Takes the token out of it.
