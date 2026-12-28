@@ -141,8 +141,22 @@ extension SmokeTests {
                 }, "\(message)\n\(app.debugDescription)")
         }
 
+        /// Whether a picture leaves room for all that's below it. Only the Inbox's page scrolls.
+        func expectAllInPanel() {
+            guard hasPanel else { return }
+            let parts = [any("reply"), any("later")]
+            XCTAssertTrue(
+                until(within: 8) {
+                    parts.allSatisfy {
+                        // The panel has a margin of 16 points below them.
+                        $0.exists && $0.isHittable && $0.frame.maxY <= page.frame.maxY - 14
+                    }
+                }, "The panel cuts them off: \(parts.map(\.frame)) in \(page.frame)")
+        }
+
         expectCard("Is the new start page right?", "Nothing waits")
         expectAbove("The picture isn't there, or takes the room of the answers")
+        expectAllInPanel()
         XCTAssertTrue(until { picture.isEnabled }, "It doesn't load")
         XCTAssertEqual(pictures.count, 1)
         try keepPicture("question-one", inBothLooks: true)
@@ -155,6 +169,7 @@ extension SmokeTests {
         go(to: "Willow")
         expectCard("Can these three screens go out?", "It doesn't go there")
         expectAbove("The pictures aren't there, or take the room of the answers")
+        expectAllInPanel()
         XCTAssertTrue(until { pictures.count == 3 && picture.isEnabled }, "There are \(pictures.count)")
         XCTAssertEqual(picture.label, "Picture 1 of 3")
         try keepPicture("question-three", inBothLooks: true)
@@ -178,6 +193,7 @@ extension SmokeTests {
             until(within: 8) {
                 picture.exists && picture.isEnabled && answer("Teal").exists && answer("Teal").isHittable
             }, "There's no room for both\n\(app.debugDescription)")
+        expectAllInPanel()
         try keepPicture("question-both")
     }
 
