@@ -57,11 +57,15 @@ struct ComposerText: UIViewRepresentable {
         private var focusCount = 0
         private var insertionCount = 0
         private var isShowing = false
-        private let keeper: WordKeeper
+        #if targetEnvironment(macCatalyst)
+            private let keeper: WordKeeper
+        #endif
 
         init(composer: Composer) {
             self.composer = composer
-            keeper = WordKeeper { composer.knownWords() }
+            #if targetEnvironment(macCatalyst)
+                keeper = WordKeeper { composer.knownWords() }
+            #endif
             focusCount = composer.focusRequest.count
             insertionCount = composer.insertion.count
         }
@@ -73,7 +77,9 @@ struct ComposerText: UIViewRepresentable {
             isShowing = true
             defer { isShowing = false }
             view.show(draft.parts, from: draft.from, to: draft.to)
-            keeper.begin(with: view)
+            #if targetEnvironment(macCatalyst)
+                keeper.begin(with: view)
+            #endif
         }
 
         func follow(_ request: Composer.FocusRequest, in view: ComposerTextView) {
@@ -110,24 +116,28 @@ struct ComposerText: UIViewRepresentable {
 
         func textViewDidEndEditing(_ view: UITextView) { composer.ended() }
 
-        /// The keyboard asks here before it corrects a word.
-        func textView(
-            _ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String
-        ) -> Bool {
-            keeper.allows(text, in: range, of: view)
-        }
+        #if targetEnvironment(macCatalyst)
+            /// The keyboard asks here before it corrects a word.
+            func textView(
+                _ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String
+            ) -> Bool {
+                keeper.allows(text, in: range, of: view)
+            }
 
-        /// The system's own menu, which may have other spellings.
-        func textView(
-            _ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
-        ) -> UIMenu? {
-            keeper.opensMenu()
-            return nil
-        }
+            /// The system's own menu, which may have other spellings.
+            func textView(
+                _ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
+            ) -> UIMenu? {
+                keeper.opensMenu()
+                return nil
+            }
+        #endif
 
         func textViewDidChange(_ view: UITextView) {
             guard !isShowing, let view = view as? ComposerTextView else { return }
-            keeper.changed(view)
+            #if targetEnvironment(macCatalyst)
+                keeper.changed(view)
+            #endif
             view.updatePlaceholder()
             // Half-written characters are none yet.
             guard view.markedTextRange == nil else { return }
@@ -136,7 +146,9 @@ struct ComposerText: UIViewRepresentable {
         }
 
         func textViewDidChangeSelection(_ view: UITextView) {
-            keeper.selected(in: view)
+            #if targetEnvironment(macCatalyst)
+                keeper.selected(in: view)
+            #endif
             guard !isShowing, view.isFirstResponder, view.markedTextRange == nil else { return }
             let range = view.selectedRange
             // Typing moves the cursor before the text counts as changed.
