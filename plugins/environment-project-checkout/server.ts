@@ -1,16 +1,17 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { definePlugin, type Context } from "@get-bb/plugin-sdk/next";
+import { Environments, Threads } from "@get-bb/plugin";
+import { EnvironmentProviders } from "@get-bb/plugin/experimental";
+import { definePlugin, type ServerContext } from "@get-bb/plugin/server";
 import type {
-  PluginEnvironmentProviderCreateContext,
-  PluginEnvironmentProviderCreateResult,
-  PluginEnvironmentProviderProgress,
-} from "@get-bb/plugin-sdk/environment-provider";
+  EnvironmentProviderCreateContext,
+  EnvironmentProviderCreateResult,
+  EnvironmentProviderProgress,
+} from "@get-bb/plugin/experimental";
 import { reportHostProgress } from "bb-environment-provider-host/progress";
 import { z } from "zod";
 import {
   checkoutBranchSelectionSchema,
-  checkoutHostContract,
-  checkoutHostSignals,
+  ProjectCheckout,
   type CheckoutBranch,
   type CheckoutBranchSelection,
 } from "./contract.js";
@@ -37,7 +38,7 @@ export const checkoutInputsSchema = z.object({
 });
 
 type CheckoutOperation = Pick<
-  PluginEnvironmentProviderCreateContext<{ projectCheckout: true }, undefined>,
+  EnvironmentProviderCreateContext<{ projectCheckout: true }, undefined>,
   "attempt" | "host" | "pathKey" | "projectCheckout" | "report" | "signal"
 >;
 
@@ -45,16 +46,21 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-const inject = ["environmentProviders", "environments", "threads"] as const;
+const inject = [
+  EnvironmentProviders,
+  Environments,
+  ProjectCheckout,
+  Threads,
+] as const;
 export default definePlugin({ inject, apply: checkoutPlugin });
 
-function checkoutPlugin(ctx: Context<typeof inject>) {
-  const host = ctx.remote.host(checkoutHostContract, checkoutHostSignals);
-  const reports = new Map<string, PluginEnvironmentProviderProgress>();
+function checkoutPlugin(ctx: ServerContext<typeof inject>) {
+  const checkouts = ctx.environmentProjectCheckoutCheckout;
+  const reports = new Map<string, EnvironmentProviderProgress>();
 
-  host.onSignal("progress", (event) => {
-    const report = reports.get(event.payload.operationId);
-    if (report !== undefined) reportHostProgress(report, event.payload);
+  ctx.on("environment-project-checkout/checkout/progress", (progress) => {
+    const report = reports.get(progress.operationId);
+    if (report !== undefined) reportHostProgress(report, progress);
   });
 
   async function listEnvironmentsAtPath(args: {
@@ -102,10 +108,9 @@ function checkoutPlugin(ctx: Context<typeof inject>) {
   }): Promise<string | null> {
     let inspection;
     try {
-      inspection = await host.inspectCheckout(
-        { path: args.path },
-        { hostId: args.hostId },
-      );
+      inspection = await checkouts.inspectCheckout(args.hostId, {
+        path: args.path,
+      });
     } catch {
       return null;
     }
@@ -163,15 +168,15 @@ function checkoutPlugin(ctx: Context<typeof inject>) {
       branch: CheckoutBranch | null;
       mergeBaseBranch?: string | null;
     },
-  ): Promise<PluginEnvironmentProviderCreateResult> {
-    const hostId = context.host.id;
+  ): Promise<EnvironmentProviderCreateResult> {
     const { path, branch, mergeBaseBranch } = target;
     const operationId = `${context.pathKey}#${context.attempt}`;
     reports.set(operationId, context.report);
     try {
-      const result = await host.attach(
+      const result = await checkouts.attach(
+        context.host.id,
         { operationId, path, branch },
-        { hostId, signal: context.signal, timeoutMs: ATTACH_TIMEOUT_MS },
+        { signal: context.signal, timeoutMs: ATTACH_TIMEOUT_MS },
       );
       if (result.status === "failed") {
         return { status: "failed", message: result.message };

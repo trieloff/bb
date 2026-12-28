@@ -4,7 +4,7 @@ import type {
   NewThreadPanelActionRegistration,
 } from "../slot-contracts.js";
 import { requireFunction } from "./composer-customization-validation.js";
-import { composerTarget } from "./composer-slots.js";
+import { activeComposer } from "./composer-api.js";
 
 export function registerPanelAction(
   slots: PluginAppBuilder["slots"],
@@ -19,7 +19,9 @@ export function registerPanelAction(
     component,
     ...(run === undefined
       ? {}
-      : { run: ({ projectId, panel }) => run({ projectId, panel }) }),
+      : {
+          run: ({ projectId, panel }) => run({ projectId, panel }),
+        }),
   });
 }
 export function registerMessageAction(
@@ -64,8 +66,20 @@ export function registerMessageAction(
     ...(item === undefined
       ? {}
       : {
-          experimental_item: ({ message, requestEdit, data, panel }) =>
-            item({ message, requestEdit, data, panel }),
+          experimental_item: ({
+            message,
+            requestEdit,
+            data,
+            panel,
+            composer,
+          }) =>
+            item({
+              message,
+              requestEdit,
+              data,
+              panel,
+              composer: activeComposer(composer),
+            }),
         }),
     ...(selectionItem === undefined
       ? {}
@@ -75,8 +89,17 @@ export function registerMessageAction(
             requestEdit,
             data,
             panel,
+            composer,
             selection,
-          }) => selectionItem({ message, requestEdit, data, panel, selection }),
+          }) =>
+            selectionItem({
+              message,
+              requestEdit,
+              data,
+              panel,
+              composer: activeComposer(composer),
+              selection,
+            }),
         }),
     ...(run === undefined
       ? {}
@@ -86,7 +109,7 @@ export function registerMessageAction(
               threadId,
               message,
               selectedText,
-              composer: composer === null ? null : composerTarget(composer),
+              composer: activeComposer(composer),
               panel,
             }),
         }),
