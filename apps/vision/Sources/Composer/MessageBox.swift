@@ -77,10 +77,7 @@ struct MessageBox: View {
                     }
                 }
                 .modifier(BoxGround(isSolid: news?.head?.isPanel == true || content.isAsk))
-                // Or VoiceOver would keep the size it had, and not find what it grew by.
-                .geometryGroup()
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("box")
+                .background { BoxMark() }
                 .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: news?.head?.id)
                 .modifier(HoldsSuggestions(composer: composer))
             }
@@ -167,6 +164,20 @@ struct MessageBox: View {
         else { return placeholder }
         return "Message \(title)"
     }
+}
+
+/// Where the box is, for tests. As an accessibility container it would at times keep the size it
+/// had with the message once a question comes, and a finger that looks for the answers below
+/// that with VoiceOver finds nothing.
+private struct BoxMark: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.isUserInteractionEnabled = false
+        view.accessibilityIdentifier = "box"
+        return view
+    }
+
+    func updateUIView(_ view: UIView, context: Context) {}
 }
 
 /// The glass all of it stands on. With buttons and more to read in it, which glass isn't
