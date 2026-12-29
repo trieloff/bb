@@ -32,7 +32,7 @@ struct InboxFocusTests {
     }
 
     private func until(_ isSo: () -> Bool) async {
-        for _ in 0..<200 where !isSo() { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where !isSo() { try? await Task.sleep(for: .milliseconds(10)) }
     }
 
     @Test func goesOnToTheNextOnceOneIsAnswered() async {

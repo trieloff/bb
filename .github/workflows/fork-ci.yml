@@ -1,0 +1,104 @@
+name: DoubbleVision
+
+# Checks apps/vision in the fork trieloff/bb: builds it for all its platforms, and runs the
+# unit tests and ten UI tests. fork-nightly.yml runs every test on every device.
+# apps/vision/README.md says more. The workflows that came from get-bb/bb stay as they are,
+# but those that need its runners are switched off here. Nothing here needs a secret.
+
+on:
+  pull_request:
+    paths: &paths
+      - "apps/vision/**"
+      - "packages/vision-timeline/**"
+      - ".github/workflows/fork-ci.yml"
+      - ".github/actions/*-vision/**"
+  push:
+    branches: [merge/after, feat/mac]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22.x"
+  PNPM_VERSION: "12.26.0"
+
+jobs:
+  checks:
+    name: Style and packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          pnpm-version: ${{ env.PNPM_VERSION }}
+          cache-prefix: fork-checks
+      - name: Check the style
+        run: |
+          pnpm exec oxfmt --check apps/vision packages/vision-timeline .github/workflows/fork-*.yml .github/actions/*-vision
+          pnpm exec oxlint apps/vision packages/vision-timeline
+          node scripts/check-repo-rules.mjs
+      - name: Test the timeline and the push plugin
+        run: |
+          pnpm run ensure-native-modules
+          pnpm exec turbo run build --cache-dir=.turbo/cache --filter=@get-bb/plugin-sdk
+          pnpm exec turbo run test --cache-dir=.turbo/cache --filter=@bb/vision-timeline --filter=bb-plugin-vision-push
+
+  demo-server:
+    name: Demo server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/demo-server-vision
+
+  build:
+    name: Build for ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Apple Vision Pro, device: vision }
+          - { name: Mac, device: mac }
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build-vision
+        with:
+          device: ${{ matrix.device }}
+      # They try the queue with macOS's own lockf, so they can't run on Linux.
+      - name: Test the scripts
+        if: matrix.device == 'mac'
+        run: node --test apps/vision/Scripts/*.test.mjs
+
+  # Each builds and tests on the same Mac, which saves a second wait for one. With the two
+  # builds above, that makes five Macs, as many as GitHub gives at once.
+  test:
+    name: Build and test on ${{ matrix.name }}
+    needs: demo-server
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iPhone, device: phone, tests: --only BBVisionTests }
+          - { name: iPhone (screens), device: phone, tests: --brief }
+          - { name: Apple Watch, device: watch, tests: --brief }
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build-vision
+        with:
+          device: ${{ matrix.device }}
+      - uses: ./.github/actions/test-vision
+        with:
+          tests: ${{ matrix.tests }} --retry ${{ matrix.device }}
+          name: tests-${{ strategy.job-index }}

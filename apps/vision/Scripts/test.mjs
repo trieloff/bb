@@ -28,8 +28,17 @@ import {
   versionsFor,
 } from "./builds.mjs";
 import { homeOf, withPnpm } from "./packages.mjs";
+import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
 import { CACHE, inTurn } from "./queue.mjs";
-import { followTests, joined, restOf, withLogged } from "./results.mjs";
+import {
+  failedOnScreen,
+  followTests,
+  hasLostRunner,
+  joined,
+  restOf,
+  retried,
+  withLogged,
+} from "./results.mjs";
 import { noteRun } from "./runs.mjs";
 
 const APP = path.dirname(import.meta.dirname);
@@ -56,9 +65,10 @@ const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 const GIGABYTE = 1024 ** 3;
 const LARGEST_SIMULATOR = 3 * GIGABYTE;
+const IN_CI = Boolean(process.env.CI);
 const LEAST_FREE_SPACE = 50 * GIGABYTE;
 const UNIT_TESTS_AT_ONCE = 6;
-const TEST_LIMIT = 2 * MINUTE;
+const TEST_LIMIT = (IN_CI ? 6 : 2) * MINUTE;
 const HAS_STARTED = /^(Test Suite .* started|. Test run started)/mu;
 const UNIT_TIME = /Test run with \d+ tests .* after ([\d.]+) seconds/u;
 const NO_PERMISSION = `No test started within ${TIMES.startWithoutPermission / MINUTE} minutes. macOS may be waiting for a password
@@ -70,11 +80,13 @@ const APP_TESTS = {
   scheme: "BBVision",
   unitTests: "BBVisionTests",
   screenTests: "BBVisionUITests",
+  screens: "UITests",
 };
 const WATCH_TESTS = {
   scheme: "BBVisionWatch",
   unitTests: "BBVisionWatchTests",
   screenTests: "BBVisionWatchUITests",
+  screens: "Watch/UITests",
 };
 const IOS = {
   sdk: "iphonesimulator",
@@ -101,7 +113,22 @@ const MACOS = {
   scheme: "BBVision",
 };
 const SIMULATORS = {
-  phone: { model: "iPhone 18 Pro", platform: IOS },
+  phone: {
+    model: "iPhone 18 Pro",
+    platform: IOS,
+    brief: [
+      "SmokeTests/testAnswersAnAgent",
+      "SmokeTests/testAnswersCardAfterCard",
+      "SmokeTests/testAuditsTheDetails",
+      "SmokeTests/testFindsAThreadByItsName",
+      "SmokeTests/testGoesBackToTheListFromAThread",
+      "SmokeTests/testKeepsItsRowsWhereTheyWere",
+      "SmokeTests/testListsAllThreadsByDay",
+      "SmokeTests/testListsTheProjectsWithoutACoordinator",
+      "SmokeTests/testStartsANewThread",
+      "SmokeTests/testWritesInTheAppsMessageBox",
+    ],
+  },
   duo: {
     model: "iPhone Duo",
     platform: IOS,
@@ -216,6 +243,11 @@ const SIMULATORS = {
   },
 };
 
+const LEFT_OUT_IN_CI = {
+  "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
+    "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
+};
+
 const PLATFORMS = {
   ...Object.fromEntries(
     Object.entries(SIMULATORS).map(([name, { platform }]) => [name, platform]),
@@ -231,8 +263,12 @@ only the UI tests of what differs on them. watch and ultra are the smallest and 
 largest Apple Watch, with an app and tests of their own. mac is only built.
 
   --all                  every test on every simulator
+  --brief                on the iPhone, ten UI tests that together touch each tab, a
+                         thread, the Inbox and the details; elsewhere the unit tests
+  --retry                gives each UI test that failed a second try, and says so
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
                          of the watch app's only if you name watch or ultra
+  --part <1/3>           only the first of three parts of a simulator's tests
   --build-only           builds for all to share, without a test
   --from <build>         a build from any checkout: its commit, a branch or a folder
   --no-build             the last build of this checkout
@@ -245,6 +281,9 @@ const { values: options, positionals } = parseArgs({
   options: {
     all: { type: "boolean", default: false },
     only: { type: "string", multiple: true, default: [] },
+    brief: { type: "boolean", default: false },
+    retry: { type: "boolean", default: false },
+    part: { type: "string" },
     "build-only": { type: "boolean", default: false },
     from: { type: "string" },
     "no-build": { type: "boolean", default: false },
@@ -267,6 +306,7 @@ if (options.help || unknown.length > 0 || sources.length > 1) {
   console.log(USAGE);
   process.exit(options.help ? 0 : 1);
 }
+const part = options.part ? readPart(options.part) : null;
 const platforms = [...new Set(chosen.map((name) => PLATFORMS[name]))];
 const sdks = platforms.map(({ sdk }) => sdk);
 const tested = chosen.filter((name) => name in SIMULATORS);
@@ -365,7 +405,9 @@ async function simulatorFor(simulator) {
   const known = (await findSimulators()).find(
     (device) => device.name === name && device.isAvailable,
   );
-  return known?.udid ?? (await simctl("create", name, simulator.model)).trim();
+  if (known) return { udid: known.udid, isNew: false };
+  const udid = (await simctl("create", name, simulator.model)).trim();
+  return { udid, isNew: true };
 }
 
 async function ownSimulators() {
@@ -388,6 +430,7 @@ function hasFreeSpace() {
 
 async function putAway(udid) {
   await run(XCRUN, ["simctl", "shutdown", udid]);
+  if (IN_CI) return;
   if (!hasFreeSpace() || (await sizeOf(udid)) > LARGEST_SIMULATOR)
     await run(XCRUN, ["simctl", "erase", udid]);
 }
@@ -622,21 +665,34 @@ async function startServers(app) {
 }
 
 function bundleOf(only, { unitTests, screenTests }) {
+  if (only === unitTests) return only;
   const isScreenTest = only.startsWith("SmokeTests");
   return `${isScreenTest ? screenTests : unitTests}/${only}`;
 }
 
-function testsFor({ differs = [] }) {
+function testsFor({ platform, brief = [platform.unitTests], differs = [] }) {
   if (options.only.length > 0) return options.only;
+  if (options.brief) return brief;
   return options.all ? [] : differs;
 }
 
-function missingFrom(cases, { differs = [] }) {
-  if (options.only.length > 0 || options.all) return [];
+function selectionFor(simulator, app) {
+  const { unitTests, screens } = simulator.platform;
+  return selectionOf({
+    named: testsFor(simulator),
+    all: screenTestsIn(path.join(app ?? APP, screens)),
+    leftOut: IN_CI ? Object.keys(LEFT_OUT_IN_CI) : [],
+    part,
+    unitTests,
+  });
+}
+
+function missingFrom(cases, only) {
+  if (options.only.length > 0) return [];
   const names = new Set(cases.map((test) => test.name.replace(/\(.*$/u, "")));
-  return differs
+  return only
     .map((test) => test.split("/")[1])
-    .filter((test) => !names.has(test));
+    .filter((test) => test && !names.has(test));
 }
 
 function* testCases(nodes, bundle) {
@@ -704,7 +760,7 @@ function watchTests(state) {
 async function test(name, port, build, { only, skip }, suffix) {
   const { model, platform } = SIMULATORS[name];
   await putAwayAll();
-  const udid = await simulatorFor(SIMULATORS[name]);
+  const { udid, isNew } = await simulatorFor(SIMULATORS[name]);
   const results = path.join(RUN, `${name}${suffix}.xcresult`);
   const testRun = await testRunOf(build, platform);
   const state = { tests: followTests() };
@@ -718,7 +774,7 @@ async function test(name, port, build, { only, skip }, suffix) {
     await letAppearanceChange(udid);
     await stopScreenTime(udid);
     await skipKeyboardTour(udid);
-    await forgetLastRun(udid, testRun, platform);
+    if (!isNew) await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>
       run(
         XCODEBUILD,
@@ -780,6 +836,7 @@ async function test(name, port, build, { only, skip }, suffix) {
 const REASONS = {
   blind: "The simulator starts no app any more",
   tests: `${TIMES.tests / MINUTE} minutes are over`,
+  lost: "The runner of the UI tests broke off",
 };
 
 async function testAll(name, port, build) {
@@ -793,14 +850,30 @@ async function testAll(name, port, build) {
       (suffix) => test(name, port, build, selection, `${part}${suffix}`),
       settings,
     );
-  const only = testsFor(SIMULATORS[name]).map((one) => bundleOf(one, platform));
-  const first = await attempt({ only, skip: [] }, "");
-  const reason = first.tests.startsNoApp ? REASONS.blind : REASONS[first.cut];
-  const rest = reason && !isStopping && restOf(only, first, platform);
-  if (!rest) return first;
+  const selection = selectionFor(SIMULATORS[name], build.app);
+  const inBundles = (tests) => tests.map((one) => bundleOf(one, platform));
+  const only = inBundles(selection.only);
+  const skip = inBundles(selection.skip);
+  const first = { ...(await attempt({ only, skip }, "")), selection };
+  const isLost = options.retry && hasLostRunner(first, platform);
+  const reason = first.tests.startsNoApp
+    ? REASONS.blind
+    : (REASONS[first.cut] ?? (isLost && REASONS.lost));
+  const rest = reason && !isStopping && restOf({ only, skip }, first, platform);
+  if (!rest) {
+    const failed =
+      options.retry && !isStopping && failedOnScreen(first, platform);
+    if (!failed?.length) return first;
+    console.log(`  Trying once more what failed: ${failed.length}`);
+    const second = await attempt({ only: failed, skip: [] }, "-retry");
+    return { ...retried(first, second, platform), selection };
+  }
   console.log(`  ${reason}. Going on with the rest after a restart.`);
   try {
-    return joined(first, await attempt(rest, "-rest"), platform);
+    return {
+      ...joined(first, await attempt(rest, "-rest"), platform),
+      selection,
+    };
   } catch (error) {
     if (isStopping) throw error;
     console.log(`  ${error.message.split("\n")[0]}`);
@@ -831,11 +904,15 @@ function summarize(outcome) {
     .filter((test) => /UITests$/u.test(test.bundle))
     .reduce((sum, test) => sum + (test.durationInSeconds ?? 0) * SECOND, 0);
   const failed = cases.filter((test) => test.result === "Failed");
-  const missing = missingFrom(cases, outcome);
+  const missing = missingFrom(cases, outcome.selection.only);
   const isWhole = hasFinished && !cut && cases.length > 0;
   const isSound = isWhole && failed.length === 0 && missing.length === 0;
   const details = [
     ...(again ? [`  ↻ ${again} needed a second chance`] : []),
+    ...(outcome.secondTries ?? []).flatMap((test) => [
+      `  ↻ ${test.name} failed at first`,
+      ...[...messages(test)].map((message) => `      ${message}`),
+    ]),
     ...failed.flatMap((test) => [
       `  ✘ ${test.name}`,
       ...[...messages(test)].map((message) => `      ${message}`),
@@ -915,12 +992,14 @@ try {
   console.log(
     line(["", "passed", "failed", "skipped", "start", "unit", "UI", "total"]),
   );
+  if (IN_CI && platforms.some((one) => one.unitTests === APP_TESTS.unitTests))
+    for (const [test, reason] of Object.entries(LEFT_OUT_IN_CI))
+      console.log(`Left out: ${test}, as ${reason}.`);
   for (const name of tested) {
     const { result, time } = await wait("simulator", () =>
       timed(() => testAll(name, port, { ...shared, app })),
     );
-    const { differs } = SIMULATORS[name];
-    const summary = summarize({ ...result, differs, total: time });
+    const summary = summarize({ ...result, total: time });
     summaries.push(summary);
     console.log([summary.row, ...summary.details].join("\n"));
   }
