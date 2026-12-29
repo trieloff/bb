@@ -51,7 +51,11 @@ private struct ShotCard: View {
                             .frame(height: 36)
                     }
                 }
-                .overlay { if let upload { UploadProgress(upload: upload) } }
+                .overlay {
+                    if let upload {
+                        Color.black.opacity(0.4).overlay { UploadProgress(upload: upload).tint(.white) }
+                    }
+                }
                 .frame(width: width, height: height)
                 .clipShape(Self.shape)
                 .overlay { Self.shape.strokeBorder(.separator, lineWidth: 0.5) }
