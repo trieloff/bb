@@ -24,7 +24,6 @@ import {
   type ThreadTimelineReadResponse,
   type ThreadTimelineResponse,
   type ThreadTimelineSignal,
-  type TimelineCommandWorkRow,
   type TimelineNonOperationSystemRow,
   type TimelineRow,
   type TimelineTurnSummaryDetailsResponse,
@@ -79,7 +78,6 @@ import {
 import { Origins } from "./origins.js";
 import { isSentPicture, sentPictures } from "./sent.js";
 import { lookOf } from "./looks/index.js";
-import { insideOf } from "./inside.js";
 import { JobStarts } from "./outputs.js";
 import { describeWork } from "./work.js";
 
@@ -261,9 +259,10 @@ class Timeline {
   }
 
   addDetail(rowId: string, json: string): void {
+    const page = JSON.parse(json) as TimelineTurnSummaryDetailsResponse;
+    if (this.#jobStarts.answer(rowId, page.rows)) return;
     const detail = this.#details.get(rowId);
     if (detail === undefined) return;
-    const page = JSON.parse(json) as TimelineTurnSummaryDetailsResponse;
     detail.rows =
       detail.load === "loadingMore"
         ? [...page.rows, ...detail.rows]
@@ -273,6 +272,7 @@ class Timeline {
   }
 
   failDetail(rowId: string): void {
+    if (this.#jobStarts.answer(rowId, null)) return;
     const detail = this.#details.get(rowId);
     if (detail === undefined) return;
     detail.load = detail.load === "loadingMore" ? "loaded" : "failed";
@@ -362,9 +362,12 @@ class Timeline {
           : { ...working, startedAt: thread?.statusChangedAt ?? null },
       hasOlder: (this.#loaded?.olderCursor ?? null) !== null,
       isNewAbove,
-      work: this.#changedWork(latest, rows),
+      work: this.#changedWork(latest),
       context: this.#changedContext(latest),
-      requests: [...this.#requests.values()],
+      requests: [
+        ...this.#requests.values(),
+        ...(latest === null ? [] : this.#jobStarts.requests(latest)),
+      ],
     };
     this.#requests.clear();
     return JSON.stringify(update);
@@ -393,16 +396,8 @@ class Timeline {
     return JSON.stringify(content);
   }
 
-  #changedWork(
-    latest: ThreadTimelineResponse | null,
-    rows: readonly TimelineRow[],
-  ): DisplayWork[] | null {
-    const starts = this.#jobStarts.find(
-      latest?.activeBackgroundCommands ?? [],
-      rows,
-      (row) => this.#wholeCommand(row),
-    );
-    const work = latest === null ? [] : describeWork(latest, starts);
+  #changedWork(latest: ThreadTimelineResponse | null): DisplayWork[] | null {
+    const work = latest === null ? [] : describeWork(latest, this.#jobStarts);
     const json = JSON.stringify(work);
     if (json === this.#work) return null;
     this.#work = json;
@@ -731,14 +726,6 @@ class Timeline {
     return { whole, load: whole === null ? "failed" : null };
   }
 
-  #wholeCommand(row: TimelineCommandWorkRow): TimelineCommandWorkRow | null {
-    const source = this.#calls.get(row.id)?.source ?? row;
-    const { whole } = this.#whole(row, row.id, source);
-    return whole?.kind === "work" && whole.workKind === "command"
-      ? whole
-      : null;
-  }
-
   #wholeThought(
     row: ThoughtRow,
     source: Source | null,
@@ -866,6 +853,12 @@ function loadOf(detail: Detail): DisplayLoad {
     return detail.olderCursor === null ? null : "more";
   }
   return detail.load;
+}
+
+function insideOf(row: TimelineRow): readonly TimelineRow[] {
+  if (row.kind === "turn") return row.children ?? [];
+  const isDelegation = row.kind === "work" && row.workKind === "delegation";
+  return isDelegation ? (row.childRows ?? []) : [];
 }
 
 function pathTo(rows: readonly TimelineRow[], seq: number): TimelineRow[] {

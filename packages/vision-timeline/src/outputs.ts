@@ -3,81 +3,104 @@ import {
   isBackgroundScriptTaskType,
 } from "@bb/domain";
 import type {
+  ThreadTimelineResponse,
   TimelineCommandWorkRow,
   TimelineRow,
-  TimelineWorkflowWorkRow,
 } from "@bb/server-contract";
-import { insideOf } from "./inside.js";
+import type { DisplayRequest } from "./display.js";
 
 const PLACE = /Output is being written to: (\S.*?\.output)(?=[.\s]|$)/u;
+const PREFIX = "job-start:";
+const MOST_FAILURES = 3;
 
 export interface JobStart {
   command: string;
   outputPath: string;
 }
 
-type Whole = (row: TimelineCommandWorkRow) => TimelineCommandWorkRow | null;
-
-function commandsIn(rows: readonly TimelineRow[]): TimelineCommandWorkRow[] {
-  return rows.flatMap((row) =>
-    row.kind === "work" && row.workKind === "command"
-      ? [row]
-      : commandsIn(insideOf(row)),
-  );
+interface Search {
+  seq: number;
+  askedAt: number;
+  state: "asking" | "again" | "over";
+  failures: number;
+  start: JobStart | null;
 }
 
-function mayHaveBegun(
-  row: TimelineCommandWorkRow,
-  { sourceSeqStart: seq }: TimelineWorkflowWorkRow,
-): boolean {
-  return (
-    row.sourceSeqStart <= seq &&
-    seq <= row.sourceSeqEnd &&
-    (row.contentDeferred === true || PLACE.test(row.output))
-  );
+function commandsIn(rows: readonly TimelineRow[]): TimelineCommandWorkRow[] {
+  return rows.flatMap((row) => {
+    if (row.kind !== "work") return [];
+    if (row.workKind === "delegation") return commandsIn(row.childRows ?? []);
+    return row.workKind === "command" ? [row] : [];
+  });
 }
 
 export class JobStarts {
-  #known = new Map<string, JobStart>();
+  #searches = new Map<string, Search>();
 
-  find(
-    active: readonly TimelineWorkflowWorkRow[],
-    rows: readonly TimelineRow[],
-    wholeOf: Whole,
-  ): ReadonlyMap<string, JobStart> {
-    const jobs = active.filter(
+  startOf(jobId: string): JobStart | null {
+    return this.#searches.get(jobId)?.start ?? null;
+  }
+
+  requests({
+    activeBackgroundCommands,
+    maxSeq,
+  }: ThreadTimelineResponse): DisplayRequest[] {
+    const jobs = activeBackgroundCommands.filter(
       ({ taskType }) =>
         !isBackgroundAgentTaskType(taskType) &&
         !isBackgroundScriptTaskType(taskType),
     );
     const ids = new Set(jobs.map(({ id }) => id));
-    for (const id of this.#known.keys()) {
-      if (!ids.has(id)) this.#known.delete(id);
+    for (const id of this.#searches.keys()) {
+      if (!ids.has(id)) this.#searches.delete(id);
     }
-    if (jobs.every(({ id }) => this.#known.has(id))) return this.#known;
-    const all = commandsIn(rows);
-    const found = jobs.map((job) => {
-      const near = all.filter((row) => mayHaveBegun(row, job));
-      const whole = near.map((row) =>
-        row.contentDeferred === true ? wholeOf(row) : row,
-      );
-      const commands = whole.filter(
-        (row) => row === null || PLACE.test(row.output),
-      );
-      return { job, commands };
+    return jobs.flatMap(({ id, turnId, sourceSeqStart: seq }) => {
+      const known = this.#searches.get(id);
+      const isDue =
+        known === undefined
+          ? maxSeq > seq
+          : known.state === "again" && maxSeq > known.askedAt;
+      if (turnId === null || !isDue) return [];
+      this.#searches.set(id, {
+        seq,
+        askedAt: maxSeq,
+        state: "asking",
+        failures: known?.failures ?? 0,
+        start: null,
+      });
+      const query = {
+        turnId,
+        sourceSeqStart: String(seq - 1),
+        sourceSeqEnd: String(seq + 1),
+      };
+      return [{ rowId: PREFIX + id, query }];
     });
-    for (const { job, commands } of found) {
-      const [command, ...others] = commands;
-      if (!command || others.length > 0) continue;
-      const isShared = found.some(
-        (other) =>
-          other.job !== job &&
-          other.commands.some((row) => row?.id === command.id),
-      );
-      const outputPath = PLACE.exec(command.output)?.[1];
-      if (isShared || outputPath === undefined) continue;
-      this.#known.set(job.id, { command: command.command, outputPath });
+  }
+
+  answer(rowId: string, rows: readonly TimelineRow[] | null): boolean {
+    if (!rowId.startsWith(PREFIX)) return false;
+    const search = this.#searches.get(rowId.slice(PREFIX.length));
+    if (search === undefined) return true;
+    if (rows === null) {
+      search.failures += 1;
+      search.state = search.failures < MOST_FAILURES ? "again" : "over";
+      return true;
     }
-    return this.#known;
+    const around = commandsIn(rows).filter(
+      ({ sourceSeqStart, sourceSeqEnd, status }) =>
+        sourceSeqStart <= search.seq &&
+        (status === "pending" || search.seq <= sourceSeqEnd),
+    );
+    if (around.some(({ status }) => status === "pending")) {
+      search.state = "again";
+      return true;
+    }
+    search.state = "over";
+    const starts = around.flatMap(({ command, output }) => {
+      const outputPath = PLACE.exec(output)?.[1];
+      return outputPath === undefined ? [] : [{ command, outputPath }];
+    });
+    search.start = starts.length === 1 ? (starts[0] ?? null) : null;
+    return true;
   }
 }

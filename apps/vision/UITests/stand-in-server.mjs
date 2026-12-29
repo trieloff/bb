@@ -54,6 +54,7 @@ import {
   restorePending,
   setPending,
   outputAt,
+  startOfJob,
   timelineChange,
   withBusy,
 } from "./stand-in-pending.mjs";
@@ -802,7 +803,8 @@ async function respond(request, response) {
   }
   const detail =
     thread?.[2] === "timeline/turn-summary-details" &&
-    detailOf(searchParams.get("itemId"));
+    (startOfJob(thread[1], searchParams.get("turnId")) ??
+      detailOf(searchParams.get("itemId")));
   if (detail) {
     answer(response, detail);
     return;

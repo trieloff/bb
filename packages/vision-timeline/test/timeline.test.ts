@@ -478,9 +478,6 @@ describe("what the agent did between two texts", () => {
   });
 
   it("fetches what tells where a job's output goes", () => {
-    const spot = "/tmp/a.output";
-    const range = { sourceSeqStart: 2, sourceSeqEnd: 4 };
-    const row = command(2, "make", { ...range, contentDeferred: true });
     const job = {
       ...base(3),
       kind: "work",
@@ -493,24 +490,21 @@ describe("what the agent did between two texts", () => {
       stoppable: true,
       script: null,
     };
-    const timeline = started([question(1, "Build"), row]);
-    timeline.receive(
-      snapshot(5, [question(1, "Build"), row], {
-        activeBackgroundCommands: [job],
-      }),
-    );
-    const first = render(timeline);
-    expect(first.work?.[0]?.items).toMatchObject([{ outputPath: null }]);
-    expect(first.requests).toMatchObject([
-      { rowId: "row-2", query: { itemId: "call-2" } },
-    ]);
-    expect(render(timeline).requests).toEqual([]);
-
-    const output = `Command running in background with ID: a. Output is being written to: ${spot}. More`;
+    const timeline = started([question(1, "Build")]);
+    const jobs = { activeBackgroundCommands: [job] };
+    timeline.receive(snapshot(5, [question(1, "Build")], jobs));
+    const { requests, work } = render(timeline);
+    expect(work?.[0]?.items).toMatchObject([{ outputPath: null }]);
+    expect(requests).toHaveLength(1);
+    const output = "Output is being written to: /tmp/a.output. More";
+    const range = { sourceSeqStart: 2, sourceSeqEnd: 4 };
     const rows = [command(2, "make", { ...range, output })];
-    timeline.addDetail("row-2", JSON.stringify({ rows, olderCursor: null }));
+    timeline.addDetail(
+      requests[0]?.rowId ?? "",
+      JSON.stringify({ rows, olderCursor: null }),
+    );
     expect(render(timeline).work?.[0]?.items).toMatchObject([
-      { outputPath: spot },
+      { outputPath: "/tmp/a.output" },
     ]);
   });
 

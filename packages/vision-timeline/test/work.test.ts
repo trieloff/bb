@@ -48,7 +48,7 @@ function work(rest: Partial<ThreadTimelineResponse>) {
       pendingTodos: null,
       ...rest,
     } as ThreadTimelineResponse,
-    new Map(),
+    new JobStarts(),
   );
 }
 
@@ -58,12 +58,12 @@ function began(
   from: number,
   to: number,
   path: string,
-  command = "make",
+  rest: Partial<TimelineCommandWorkRow> = {},
 ): TimelineCommandWorkRow {
   return {
     id: `command-${from}`,
     threadId: "thr_demo",
-    turnId: null,
+    turnId: "turn",
     sourceSeqStart: from,
     sourceSeqEnd: to,
     startedAt: 1000,
@@ -72,7 +72,7 @@ function began(
     workKind: "command",
     status: "completed",
     callId: `call-${from}`,
-    command,
+    command: "make",
     description: null,
     cwd: "",
     source: null,
@@ -81,92 +81,99 @@ function began(
     completedAt: 1000,
     approvalStatus: null,
     activityIntents: [],
+    ...rest,
   };
 }
 
 describe("JobStarts", () => {
-  const job = (id: string, seq: number, description?: string) =>
-    task(id, {
-      sourceSeqStart: seq,
-      sourceSeqEnd: seq,
-      ...(description === undefined ? {} : { description }),
-    });
-  const paths = (
-    jobs: TimelineWorkflowWorkRow[],
-    rows: TimelineRow[],
-    starts = new JobStarts(),
-    wholeOf: (row: TimelineCommandWorkRow) => TimelineCommandWorkRow | null = (
-      row,
-    ) => row,
-  ) => {
-    const found = starts.find(jobs, rows, wholeOf);
-    return jobs.map(({ id }) => found.get(id)?.outputPath ?? null);
+  const job = (rest: Partial<TimelineWorkflowWorkRow> = {}) =>
+    task("a", { turnId: "turn", sourceSeqStart: 7, sourceSeqEnd: 7, ...rest });
+  const timeline = (maxSeq: number, ...jobs: TimelineWorkflowWorkRow[]) =>
+    ({
+      maxSeq,
+      activeWorkflows: [],
+      activeBackgroundCommands: jobs,
+      pendingTodos: null,
+    }) as unknown as ThreadTimelineResponse;
+  const ask = (starts: JobStarts, maxSeq: number) =>
+    starts.requests(timeline(maxSeq, job()));
+  const found = (...rows: TimelineRow[]) => {
+    const starts = new JobStarts();
+    ask(starts, 9);
+    starts.answer("job-start:a", rows);
+    return starts.startOf("a")?.outputPath ?? null;
   };
 
-  it("finds the file by the command that ran as the job began", () => {
-    const rows = [
-      began(1, 4, "/tmp/a.b/a.output"),
-      began(6, 9, "/tmp/b.output"),
-    ];
-    expect(paths([job("b", 7), job("a", 2), job("c", 12)], rows)).toEqual([
-      "/tmp/b.output",
-      "/tmp/a.b/a.output",
-      null,
+  it("asks once for what went on as a job began", () => {
+    const starts = new JobStarts();
+    expect(ask(starts, 7)).toEqual([]);
+    expect(ask(starts, 8)).toEqual([
+      {
+        rowId: "job-start:a",
+        query: { turnId: "turn", sourceSeqStart: "6", sourceSeqEnd: "8" },
+      },
     ]);
+    expect(ask(starts, 9)).toEqual([]);
+    starts.answer("job-start:a", []);
+    expect(ask(starts, 10)).toEqual([]);
+  });
+
+  it("doesn't ask for agents and scripts", () => {
+    const others = [
+      job({ taskType: "local_agent" }),
+      job({ taskType: "local_script" }),
+    ];
+    expect(new JobStarts().requests(timeline(9, ...others))).toEqual([]);
+  });
+
+  it("finds the file by the command that ran then", () => {
+    const own = began(5, 8, "/tmp/a.b/a.output");
+    expect(found(began(2, 6, "/tmp/z.output"), own)).toBe("/tmp/a.b/a.output");
+    expect(found(own, began(6, 8, "", { output: "Done" }))).toBe(
+      "/tmp/a.b/a.output",
+    );
   });
 
   it("says nothing if two commands could be meant", () => {
-    const rows = [began(1, 5, "/tmp/a.output"), began(2, 6, "/tmp/b.output")];
-    expect(paths([job("a", 3), job("b", 4)], rows)).toEqual([null, null]);
+    const rows = [began(4, 8, "/tmp/a.output"), began(5, 9, "/tmp/b.output")];
+    expect(found(...rows)).toBeNull();
   });
 
-  it("still knows the file once the command isn't loaded any more", () => {
+  it("asks again while the command still runs", () => {
     const starts = new JobStarts();
-    paths([job("a", 2)], [began(1, 4, "/tmp/a.output")], starts);
-    expect(paths([job("a", 2)], [], starts)).toEqual(["/tmp/a.output"]);
-  });
-
-  it("asks for what was left out of a long command, and only near a job", () => {
-    const whole = began(1, 4, "/tmp/a.output");
-    const cut = (row: TimelineCommandWorkRow): TimelineCommandWorkRow => ({
-      ...row,
-      output: "",
-      contentDeferred: true,
-    });
-    const rows = [cut(whole), cut(began(6, 9, "/tmp/b.output"))];
-    const starts = new JobStarts();
-    const asked: string[] = [];
-    let answer: TimelineCommandWorkRow | null = null;
-    const wholeOf = ({ id }: TimelineCommandWorkRow) => {
-      asked.push(id);
-      return answer;
-    };
-    expect(paths([job("a", 2)], rows, starts, wholeOf)).toEqual([null]);
-    answer = whole;
-    expect(paths([job("a", 2)], rows, starts, wholeOf)).toEqual([
-      "/tmp/a.output",
+    ask(starts, 8);
+    starts.answer("job-start:a", [
+      began(5, 5, "", { status: "pending", output: "" }),
     ]);
-    expect(asked).toEqual([whole.id, whole.id]);
+    expect(ask(starts, 8)).toEqual([]);
+    expect(ask(starts, 9)).toHaveLength(1);
+    starts.answer("job-start:a", [began(5, 9, "/tmp/a.output")]);
+    expect(starts.startOf("a")?.outputPath).toBe("/tmp/a.output");
+  });
+
+  it("gives up after three failures", () => {
+    const starts = new JobStarts();
+    const asked = [8, 9, 10, 11].map((maxSeq) => {
+      const { length } = ask(starts, maxSeq);
+      starts.answer("job-start:a", null);
+      return length;
+    });
+    expect(asked).toEqual([1, 1, 1, 0]);
   });
 
   it("tells a job that is called by its command", () => {
-    const jobs = [job("a", 2, "make all"), job("b", 7, "Build it")];
-    const rows = [
-      began(1, 4, "/tmp/a.output", "make all"),
-      began(6, 9, "/tmp/b.output", "make"),
-    ];
-    const [commands] = describeWork(
-      {
-        activeWorkflows: [],
-        activeBackgroundCommands: jobs,
-        pendingTodos: null,
-      } as unknown as ThreadTimelineResponse,
-      new JobStarts().find(jobs, rows, (row) => row),
-    );
-    expect(commands?.items).toMatchObject([
-      { isCommand: true, outputPath: "/tmp/a.output" },
-      { isCommand: false, outputPath: "/tmp/b.output" },
-    ]);
+    const called = (description: string) => {
+      const starts = new JobStarts();
+      const now = timeline(9, job({ description }));
+      starts.requests(now);
+      starts.answer("job-start:a", [began(5, 8, "/tmp/a.output")]);
+      return describeWork(now, starts)[0]?.items[0];
+    };
+    expect(called("make")).toMatchObject({
+      isCommand: true,
+      outputPath: "/tmp/a.output",
+    });
+    expect(called("Build it")).toMatchObject({ isCommand: false });
   });
 });
 

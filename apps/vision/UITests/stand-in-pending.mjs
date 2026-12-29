@@ -189,6 +189,8 @@ const agent = (index, phaseIndex, label, state, rest = {}) => ({
   ...rest,
 });
 
+const SUITE_TURN = "turn_suite";
+
 const works = {
   todos: {
     pendingTodos: {
@@ -236,7 +238,11 @@ const works = {
   },
   output: {
     activeBackgroundCommands: [
-      task("suite", { description: "Run the whole suite", stoppable: true }),
+      task("suite", {
+        turnId: SUITE_TURN,
+        description: "Run the whole suite",
+        stoppable: true,
+      }),
     ],
   },
   agents: {
@@ -259,12 +265,16 @@ function merged(parts) {
 }
 
 const SUITE = "/demo/jobs/suite.output";
-const suiteBegan = (threadId, seq) => ({
+export const startOfJob = (threadId, turnId) =>
+  turnId === SUITE_TURN
+    ? { rows: [suiteBegan(threadId)], olderCursor: null }
+    : null;
+const suiteBegan = (threadId) => ({
   id: "suite_began",
   threadId,
-  turnId: null,
-  sourceSeqStart: seq,
-  sourceSeqEnd: seq + 2,
+  turnId: SUITE_TURN,
+  sourceSeqStart: 1,
+  sourceSeqEnd: 2,
   startedAt: Date.now() - 2 * MINUTE,
   createdAt: Date.now() - 2 * MINUTE,
   kind: "work",
@@ -379,24 +389,11 @@ export function timelineChange(threadId) {
   const { work, rows } = waiting.get(threadId);
   return (timeline) => {
     const more = rows(threadId, timeline.maxSeq);
-    const maxSeq = timeline.maxSeq + more.length;
-    const jobs = work.activeBackgroundCommands ?? [];
-    const changed = {
+    return {
       ...timeline,
       ...work,
-      maxSeq,
+      maxSeq: timeline.maxSeq + more.length,
       rows: [...timeline.rows, ...more],
-    };
-    if (!jobs.some(({ itemId }) => itemId === "item_suite")) return changed;
-    return {
-      ...changed,
-      maxSeq: maxSeq + 3,
-      rows: [...changed.rows, suiteBegan(threadId, maxSeq + 1)],
-      activeBackgroundCommands: jobs.map((job) =>
-        job.itemId === "item_suite"
-          ? { ...job, sourceSeqStart: maxSeq + 2, sourceSeqEnd: maxSeq + 2 }
-          : job,
-      ),
     };
   };
 }

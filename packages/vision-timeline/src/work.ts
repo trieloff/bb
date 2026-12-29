@@ -9,7 +9,7 @@ import type {
   TimelineWorkflowWorkRow,
 } from "@bb/server-contract";
 import { displayBodies } from "./activity.js";
-import type { JobStart } from "./outputs.js";
+import type { JobStart, JobStarts } from "./outputs.js";
 import type {
   DisplayBody,
   DisplayStep,
@@ -131,7 +131,7 @@ function scriptNotes({ script }: TimelineWorkflowWorkRow): string[] {
 
 function backgroundItem(
   row: TimelineWorkflowWorkRow,
-  start: JobStart | undefined,
+  start: JobStart | null,
 ): DisplayWorkItem {
   const output = row.script?.outputTail ?? null;
   const bodies: DisplayBody[] =
@@ -151,7 +151,7 @@ function backgroundItem(
 
 function background(
   rows: TimelineWorkflowWorkRow[],
-  starts: ReadonlyMap<string, JobStart>,
+  starts: Pick<JobStarts, "startOf">,
 ): DisplayWork | null {
   const [kind, ...others] = new Set(rows.map(backgroundKind));
   if (kind === undefined) return null;
@@ -161,13 +161,13 @@ function background(
     title: TITLES[shared],
     label: counted(rows.length, NOUNS[shared]),
     progress: null,
-    items: rows.map((row) => backgroundItem(row, starts.get(row.id))),
+    items: rows.map((row) => backgroundItem(row, starts.startOf(row.id))),
   };
 }
 
 export function describeWork(
   timeline: ThreadTimelineResponse,
-  starts: ReadonlyMap<string, JobStart>,
+  starts: Pick<JobStarts, "startOf">,
 ): DisplayWork[] {
   const isAgent = (row: TimelineWorkflowWorkRow) =>
     backgroundKind(row) === "agent";
