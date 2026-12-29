@@ -125,7 +125,7 @@ struct OneCardBody: View {
     ) -> some View {
         Frame(margins: margins) {
             Header(
-                symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: true, name: one.name,
+                symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: true, look: one.shown, name: one.name,
                 headline: one.headline,
                 place: asOf?.moment(from: entry.date, for: locale) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
             words().invalidatableContent()
@@ -136,7 +136,7 @@ struct OneCardBody: View {
                 asOf.map { "As of \($0.moment(from: entry.date, for: locale))" },
             ]
         } buttons: {
-            if !offers.isEmpty { Offers(offers: offers, tone: tone) }
+            if !offers.isEmpty { Offers(offers: offers, tone: tone).colours(of: one.asker.colours) }
         }
     }
 
@@ -274,6 +274,8 @@ private struct Header: View {
     let shade: Shade
     /// Whether the name has the sign's colour, for what waits.
     var isLoud = false
+    /// The thread's, with the sign at its corner.
+    var look: ThreadLook?
     let name: String
     let headline: String
     /// Which of how many it is, or from when.
@@ -296,9 +298,16 @@ private struct Header: View {
 
     private func row(_ name: String, isCut: Bool = false) -> some View {
         HStack(spacing: 5) {
-            // The sign stays while the device is locked.
-            Image(systemName: symbol).foregroundStyle(shade).widgetAccentable()
-                .privacySensitive(false)
+            // A tinted Home Screen has only light and dark.
+            if let look, tone != .tinted {
+                LookTile(look: look, side: height * 1.3, sign: .init(symbol: symbol, shade: shade))
+                    .padding(.vertical, -height * 0.15)
+                    .padding(.trailing, 4)
+            } else {
+                // The sign stays while the device is locked.
+                Image(systemName: symbol).foregroundStyle(shade).widgetAccentable()
+                    .privacySensitive(false)
+            }
             Text(name).foregroundStyle(isLoud ? shade : tone.words).widgetAccentable(isLoud)
                 .fixedSize(horizontal: !isCut, vertical: false)
             Spacer(minLength: 4)

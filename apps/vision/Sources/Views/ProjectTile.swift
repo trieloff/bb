@@ -17,7 +17,7 @@ struct ProjectTile: View {
     private static let usual = 44.0
 
     var body: some View {
-        let colours = colours ?? SkyColours(hue: Cover.hue(of: name))
+        let colours = colours ?? SkyColours(hue: ThreadLook.hue(of: name))
         let look = model.board.projectPictures.look(of: id, hue: colours.hue)
         let tile = PictureTile(image: look?.tile, name: name, colours: colours)
             .animation(.easeOut(duration: 0.15), value: look == nil)
@@ -40,7 +40,7 @@ private struct PictureTile: View {
     private static let usual = 44.0
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: side * ThreadTile.corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: side * TileSign.corner, style: .continuous)
         Group {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()

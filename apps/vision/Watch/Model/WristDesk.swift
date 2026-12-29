@@ -43,6 +43,7 @@ final class WristDesk {
     struct Mate: Equatable, Identifiable {
         let id: String
         let name: String
+        let look: ThreadLook
         let headline: String?
         let pace: Pace
         var water: WaterLayers?
@@ -173,8 +174,10 @@ final class WristDesk {
             coordinators.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return paces.compactMap { pace in
             known[pace.id].map {
-                Mate(
-                    id: $0.id, name: ($0.title ?? "Coordinator").withoutCoordinator,
+                let name = $0.title ?? "Coordinator"
+                return Mate(
+                    id: $0.id, name: name.withoutCoordinator,
+                    look: $0.look ?? ThreadLook(threadID: $0.id, name: name, isAlone: true),
                     headline: $0.headline, pace: pace, water: water?.own[pace.id])
             }
         }
@@ -256,6 +259,7 @@ final class WristDesk {
             kept.write(data, as: .queue)
             problem = nil
             readAt = .now
+            await showPictures(of: attention)
             receive(attention, asOf: began)
         } catch {
             guard isStill(server), !(error is CancellationError) else { return }
@@ -271,6 +275,12 @@ final class WristDesk {
         }
         let workAge = kept.read(.work).map { -$0.time.timeIntervalSinceNow }
         if water == nil || (workAge ?? .infinity) > Self.coordinatorsAge { await refreshWater() }
+    }
+
+    /// Before the cards that have them, for none to change while one looks.
+    private func showPictures(of attention: Attention) async {
+        guard let link = server as? ServerLink else { return }
+        await Thumbnails.follow(attention, with: coordinators.compactMap(\.look), by: link)
     }
 
     /// A watch may be handed another server while the last one still answers.

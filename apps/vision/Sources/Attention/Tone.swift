@@ -197,8 +197,8 @@ enum Tone: Sendable {
     /// Behind the suggested button on the card, and what it says.
     var mainGround: Shade {
         switch self {
-        case .plain: .suggestion
-        case .orange: Shade(Self.ink)
+        // In the colour of the thread that asks.
+        case .plain, .orange: .suggestion
         case .pale: Shade(Self.ink, dark: Color(hex: 0xFFB02E))
         case .red, .tinted: Shade(.white)
         }

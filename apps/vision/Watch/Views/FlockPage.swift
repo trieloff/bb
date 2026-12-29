@@ -64,7 +64,7 @@ struct MatesPage: View {
         List(desk.mates) { mate in
             NavigationLink(value: WristDesk.Place.mate(mate.id)) {
                 HStack(spacing: 9) {
-                    sign(mate.pace).frame(width: 22)
+                    LookTile(look: mate.look, side: 26, sign: sign(mate.pace)).padding(.trailing, 3)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(mate.name).wristFont(.title).lineLimit(1)
                         if let headline = mate.headline {
@@ -81,18 +81,24 @@ struct MatesPage: View {
                 .padding(.vertical, 4)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityValue(spoken(mate.pace))
         }
         .navigationTitle("Coordinators")
     }
 
-    @ViewBuilder
-    private func sign(_ pace: Pace) -> some View {
+    private func spoken(_ pace: Pace) -> String {
         switch pace.state {
-        case .waiting(let kind):
-            Image(systemName: kind.symbol).font(.title3).foregroundStyle(kind.shade)
-                .accessibilityLabel(kind.spoken)
-        case .working: Circle().fill(Shade.going).frame(width: 9)
-        case .resting: Circle().fill(Shade.hollow).frame(width: 9)
+        case .waiting(let kind): kind.spoken
+        case .working: "Working"
+        case .resting: ""
+        }
+    }
+
+    private func sign(_ pace: Pace) -> TileSign? {
+        switch pace.state {
+        case .waiting(let kind): TileSign(symbol: kind.symbol, shade: kind.shade)
+        case .working: TileSign(symbol: "circle.dotted")
+        case .resting: nil
         }
     }
 }

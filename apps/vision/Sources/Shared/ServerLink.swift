@@ -63,6 +63,8 @@ actor ServerLink {
         var hours: [Double?] = []
         /// Whether it or one of its threads is at work.
         var isWorking: Bool?
+        /// Nil from a server that doesn't say.
+        var look: ThreadLook?
     }
 
     func coordinators() async throws -> [Coordinator] {
@@ -167,8 +169,13 @@ actor ServerLink {
 }
 
 extension ServerLink.Coordinator {
-    private enum Key: CodingKey { case threadId, title, headline, isWorking, metrics, threadStats }
+    private enum Key: CodingKey { case threadId, title, headline, isWorking, metrics, threadStats, cover }
     private struct Work: Decodable { let mttr: [Double?]? }
+    private struct Cover: Decodable {
+        struct Picture: Decodable { let hash, from: String }
+        let hue: Int
+        let pictures: [Picture]
+    }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
@@ -176,6 +183,11 @@ extension ServerLink.Coordinator {
         title = try values.decodeIfPresent(String.self, forKey: .title)
         headline = try values.decodeIfPresent(String.self, forKey: .headline)
         isWorking = try values.decodeIfPresent(Bool.self, forKey: .isWorking)
+        look = try values.decodeIfPresent(Cover.self, forKey: .cover).map {
+            // Its project's would be the same for all threads there.
+            let own = $0.pictures.first { $0.from != "readme" && $0.from != "repo" }
+            return ThreadLook(threadID: id, hue: $0.hue, picture: own?.hash)
+        }
         hours = try values.decodeIfPresent(Work.self, forKey: .metrics)?.mttr
             ?? values.decodeIfPresent(Work.self, forKey: .threadStats)?.mttr ?? []
     }

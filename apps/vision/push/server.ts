@@ -39,6 +39,15 @@ const queueSchema = z.object({
       questions: z.array(z.unknown()).nullish(),
     }),
   ),
+  covers: z
+    .array(
+      z.object({
+        threadId: z.string(),
+        hue: z.number(),
+        picture: z.string().nullable(),
+      }),
+    )
+    .optional(),
   held: z.array(z.object({ sendsAt: z.number() })),
   coordinators: z.object({ working: z.number() }),
   pulls: z

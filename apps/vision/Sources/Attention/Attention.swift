@@ -51,6 +51,8 @@ struct Attention: Equatable, Sendable {
         struct Coordinator: Equatable, Sendable {
             let threadID: String
             let title: String
+            /// Nil from a server that doesn't say.
+            var look: ThreadLook?
         }
 
         struct Option: Equatable, Sendable, Decodable, Identifiable {
@@ -99,6 +101,8 @@ struct Attention: Equatable, Sendable {
         var projectName: String?
         /// The thread's.
         let title: String
+        /// Nil from a server that doesn't say.
+        var look: ThreadLook?
         /// The one it belongs to, or the thread itself if it is one.
         var coordinator: Coordinator?
         let since: Date
@@ -125,6 +129,18 @@ struct Attention: Equatable, Sendable {
         /// Whether it's one of the things on a thread's card. Others are about the
         /// thread itself, or what its agent stopped for.
         var isOnCard: Bool { if case .card = source { true } else { false } }
+
+        /// The thread that asks, for the colour of what answers it.
+        var asker: ThreadLook {
+            look ?? ThreadLook(threadID: threadID, name: projectName ?? title, isAlone: projectName == nil)
+        }
+
+        /// The one whose name it has.
+        var shown: ThreadLook {
+            guard let coordinator else { return asker }
+            return coordinator.look
+                ?? ThreadLook(threadID: coordinator.threadID, name: projectName ?? title, isAlone: true)
+        }
 
         /// Who asks: the coordinator, or a thread without one.
         var name: String { (coordinator?.title ?? title).withoutCoordinator }
@@ -265,18 +281,31 @@ extension KnownElements: Sendable where Element: Sendable {}
 
 extension Attention: Decodable {
     private enum Key: CodingKey {
-        case entries, later, held, coordinators, pulls, issues, mergedLastHour
+        case entries, later, covers, held, coordinators, pulls, issues, mergedLastHour
     }
 
     init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: Key.self)
-        entries = try values.decode(KnownElements<Entry>.self, forKey: .entries).elements
+        // An older server has none.
+        let looks = try values.decodeIfPresent(KnownElements<ThreadLook>.self, forKey: .covers)
+        let known = Dictionary((looks?.elements ?? []).map { ($0.threadID, $0) }) { first, _ in first }
+        entries = try values.decode(KnownElements<Entry>.self, forKey: .entries).elements.map { $0.looking(known) }
         later = try values.decodeIfPresent(KnownElements<PutOff>.self, forKey: .later)?.elements
+            .map { PutOff(entry: $0.entry.looking(known), until: $0.until) }
         held = try values.decode(KnownElements<HeldAnswer>.self, forKey: .held).elements
         coordinators = try values.decode(Coordinators.self, forKey: .coordinators)
         pulls = try values.decodeIfPresent(Pulls.self, forKey: .pulls)
         issues = try values.decodeIfPresent(Int.self, forKey: .issues)
         mergedLastHour = try values.decodeIfPresent(Int.self, forKey: .mergedLastHour)
+    }
+}
+
+extension Attention.Entry {
+    fileprivate func looking(_ known: [String: ThreadLook]) -> Self {
+        var entry = self
+        entry.look = known[threadID]
+        entry.coordinator?.look = coordinator.flatMap { known[$0.threadID] }
+        return entry
     }
 }
 

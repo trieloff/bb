@@ -56,8 +56,25 @@ struct FlockState: Codable, Hashable, Sendable {
         var waiting: Int?
         /// The suggested answer, unless it's too long to read on a button.
         var answer: Answer?
+        /// How the thread looks, and its coordinator, if the server says it.
+        var cover: Cover?
+        var coordinatorCover: Cover?
         /// How many small things lie on this card, if it's more than one.
         var things: Int?
+
+        struct Cover: Codable, Hashable, Sendable {
+            let hue: Int
+            var picture: String?
+
+            init?(_ look: ThreadLook?) {
+                guard let look else { return nil }
+                (hue, picture) = (look.hue, look.picture)
+            }
+
+            func look(of threadID: String) -> ThreadLook {
+                ThreadLook(threadID: threadID, hue: hue, picture: picture)
+            }
+        }
 
         struct Answer: Codable, Hashable, Sendable {
             let value: String
@@ -134,6 +151,8 @@ extension FlockState.Thing {
         what = (entry.short ?? entry.text).inOneLine.cut(to: FlockState.longestText)
         waiting = entry.waiting > 0 ? entry.waiting : nil
         things = stop.entries.count > 1 ? stop.entries.count : nil
+        cover = Cover(entry.look)
+        coordinatorCover = Cover(entry.coordinator?.look)
         let suggested = entry.options.first { $0.value == entry.recommended }
         if let suggested, entry.kind == .question, !entry.multiSelect,
             (entry.questions?.count ?? 0) < 2,
@@ -152,7 +171,10 @@ extension FlockState.Thing {
         var entry = Attention.Entry(
             id: id, kind: kind, threadID: thread, projectID: project, title: name,
             since: Date(timeIntervalSince1970: Double(since)), text: what)
-        entry.coordinator = coordinator.map { .init(threadID: $0, title: name) }
+        entry.look = cover?.look(of: thread)
+        entry.coordinator = coordinator.map {
+            .init(threadID: $0, title: name, look: coordinatorCover?.look(of: $0))
+        }
         entry.waiting = waiting ?? 0
         entry.recommended = answer?.value
         entry.options = answer.map { [.init(value: $0.value, label: $0.label)] } ?? []

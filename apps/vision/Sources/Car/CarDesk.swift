@@ -73,6 +73,8 @@ final class CarDesk {
         do {
             let attention = try await link.attention()
             problem = nil
+            // For the rows to have them from the start.
+            await Thumbnails.follow(attention, by: link)
             desk.receive(attention, asOf: began)
             fetchPictures()
         } catch is CancellationError {

@@ -155,6 +155,13 @@ struct WideCard: View {
         if let stop {
             // "Harbor asks", or on a small watch only who.
             ViewThatFits(in: .horizontal) {
+                // The face's own colours leave no room for a thread's.
+                if case .one(let one) = stop, mode == .fullColor {
+                    HStack(spacing: 5) {
+                        LookTile(look: one.shown, side: 16)
+                        heading(stop.headline)
+                    }
+                }
                 heading(stop.headline)
                 heading(stop.name)
             }

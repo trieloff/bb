@@ -107,7 +107,7 @@ struct StopTile: View {
     let side: Double
 
     var body: some View {
-        let sign = ThreadTile.Sign(symbol: stop.kind.symbol, shade: stop.kind.shade)
+        let sign = TileSign(symbol: stop.kind.symbol, shade: stop.kind.shade)
         if case .one(let entry) = stop, let id = stop.paceID {
             ThreadTile(id: id, name: entry.name, side: side, sign: sign)
         } else {

@@ -276,7 +276,7 @@ struct ThreadDetails: View {
 
 extension ThreadSummary.State {
     /// At the corner of its picture; nil if there's nothing to say.
-    var signOnTile: ThreadTile.Sign? { self == .idle ? nil : .init(symbol: symbol, shade: shade) }
+    var signOnTile: TileSign? { self == .idle ? nil : .init(symbol: symbol, shade: shade) }
 
     /// Its sign's, if the person has to act. Else that's in the thread's own colour.
     var shade: Shade? {

@@ -1289,9 +1289,9 @@ for it with the page's box.
   the texture that tell them apart, so the outlines are few and unlike each other. Letters are
   only there if it can't be drawn, which the log has under "thumbnails".
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
-- `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
-  `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
-  the ground stays neutral, and links and buttons get stronger.
+- `SkyColours` makes all colours from the hue, for the widgets and the watch as well.
+  Lightness and strength are fixed, and `Tests/SkyTests.swift` measures the contrast for all
+  360 hues. With Increase Contrast the ground stays neutral, and links and buttons get stronger.
 - What one can act on in a thread is in the colour across from the thread's: links,
   mentions, code in a line, the arrow that sends, and the buttons in its details. Red,
   amber and green mean something here, so an opposite between them is turned on to cyan or
@@ -1303,8 +1303,13 @@ for it with the page's box.
   letters, the Inbox, Up next, the details and the box. What goes on in it is a sign in a
   circle at its corner, amber or red if the person has to act. What's of several threads has
   only the circle (`EventDisc`).
-- The suggested answer to a question is in the colours of the thread that asks, as in that
-  thread (`colours(of: entry)`).
+- The suggested answer to a question is in the colours of the thread that asks, everywhere it
+  can be given (`Entry.asker`).
+- Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue
+  has the hue and the thumbnail of each thread in it, `ThreadLook`, and `LookTile` draws that.
+  `Thumbnails` keeps small copies where the app and its widgets find them, as a widget can't
+  load one while it's drawn. For the Lock Screen the app or the widget brings it. Without
+  one, or with an older bb-decisions, they have the drawing.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of three textures by its ID, whatever its pictures are: grain, print or
