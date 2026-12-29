@@ -20,7 +20,10 @@ export const CACHE =
   path.join(os.homedir(), "Library/Caches/bb-vision-tests");
 const TICKETS = path.join(CACHE, "queue");
 const LOCK = path.join(CACHE, "simulator.lock");
-export const CHECK_LOCK = path.join(CACHE, "check.lock");
+const CHECKS = path.join(CACHE, "checks");
+const CHECK_LOCKS = ["check.lock", "check-2.lock"].map((name) =>
+  path.join(CACHE, name),
+);
 const NOTE = path.join(CACHE, "simulator.json");
 const IS_LOCKED = 75;
 const IN_TURN = "BB_VISION_TURN";
@@ -88,17 +91,17 @@ export async function livingOf(marks) {
   return marks.filter(({ pid, born }) => births.get(pid) === born);
 }
 
-async function ticketsInLine() {
-  if (!existsSync(TICKETS)) return [];
-  const tickets = readdirSync(TICKETS)
+async function ticketsInLine(folder = TICKETS) {
+  if (!existsSync(folder)) return [];
+  const tickets = readdirSync(folder)
     .filter((name) => name.endsWith(".json") && !name.startsWith("."))
     .sort()
-    .map((name) => ({ ...readNote(path.join(TICKETS, name)), name }))
+    .map((name) => ({ ...readNote(path.join(folder, name)), name }))
     .filter(({ pid }) => pid);
   const living = new Set(await livingOf(tickets).catch(() => tickets));
   for (const ticket of tickets)
     if (!living.has(ticket))
-      rmSync(path.join(TICKETS, ticket.name), { force: true });
+      rmSync(path.join(folder, ticket.name), { force: true });
   return tickets.filter((ticket) => living.has(ticket));
 }
 
@@ -110,8 +113,8 @@ async function outsider() {
     : "a run outside the queue";
 }
 
-export function isTaken(file = LOCK) {
-  return execute("/usr/bin/lockf", ["-knst", "0", file, "/usr/bin/true"]).then(
+function isTaken() {
+  return execute("/usr/bin/lockf", ["-knst", "0", LOCK, "/usr/bin/true"]).then(
     () => false,
     ({ code }) => code === IS_LOCKED,
   );
@@ -186,25 +189,41 @@ process.on("exit", () => {
   for (const file of mine) rmSync(file, { force: true });
 });
 
-export async function takeLock(file = LOCK) {
+async function takeLock(file = LOCK, isPatient = true) {
   mkdirSync(CACHE, { recursive: true });
   const lock = spawn(
     "/usr/bin/lockf",
-    ["-k", file, "/bin/sh", "-c", "echo held; exec cat"],
+    [
+      ...["-ks", ...(isPatient ? [] : ["-t", "0"]), file],
+      ...["/bin/sh", "-c", "echo held; exec cat"],
+    ],
     { stdio: ["pipe", "pipe", "inherit"], detached: true },
   );
   held.add(lock);
   const closed = new Promise((resolve) => lock.once("close", resolve));
-  await new Promise((resolve, reject) => {
-    lock.stdout.once("data", resolve);
+  void closed.then(() => held.delete(lock));
+  const isHeld = await new Promise((resolve, reject) => {
+    lock.stdout.once("data", () => resolve(true));
     lock.once("error", reject);
-    lock.once("close", () => reject(new Error(`No lock for ${file}`)));
+    lock.once("close", (code) =>
+      !isPatient && code === IS_LOCKED
+        ? resolve(false)
+        : reject(new Error(`No lock for ${file}`)),
+    );
   });
+  if (!isHeld) return null;
   return async () => {
     lock.stdin.end();
     await closed;
-    held.delete(lock);
   };
+}
+
+async function takeAnyLock(files) {
+  for (const file of files) {
+    const unlock = await takeLock(file, false);
+    if (unlock) return unlock;
+  }
+  return null;
 }
 
 export async function isHeldAbove(lock = "/simulator.lock") {
@@ -226,6 +245,64 @@ export async function isHeldAbove(lock = "/simulator.lock") {
   return false;
 }
 
+async function standInLine(folder, about) {
+  mkdirSync(folder, { recursive: true });
+  const asked = Date.now();
+  const name = `${String(asked).padStart(15, "0")}-${String(process.pid).padStart(7, "0")}.json`;
+  const file = path.join(folder, name);
+  const ticket = { ...(await thisProcess()), ...about, asked };
+  mine.add(file);
+  writeWhole(file, ticket);
+  return {
+    ...{ file, ticket },
+    ahead: async () =>
+      (await ticketsInLine(folder)).filter((other) => other.name < name),
+    leave: () => {
+      rmSync(file, { force: true });
+      mine.delete(file);
+    },
+  };
+}
+
+function onChange(tell) {
+  let told = "";
+  return (words) => {
+    if (words !== told) tell(words);
+    told = words;
+  };
+}
+
+const howMany = (count) =>
+  count === 1 ? "1 check is ahead" : `${count} checks are ahead`;
+
+export async function takeCheckTurn({
+  look = LIMITS.look,
+  tell = console.log,
+} = {}) {
+  const line = await standInLine(CHECKS, {});
+  const say = onChange(tell);
+  try {
+    while (true) {
+      const ahead = await line.ahead();
+      const isNext = ahead.every(({ began }) => began);
+      const unlock = isNext && (await takeAnyLock(CHECK_LOCKS));
+      if (unlock) {
+        writeWhole(line.file, { ...line.ticket, began: Date.now() });
+        return async () => {
+          line.leave();
+          await unlock();
+        };
+      }
+      const count = Math.max(ahead.length, 1);
+      say(`Waiting: ${howMany(count)}, and ${CHECK_LOCKS.length} run at once`);
+      await pause(look);
+    }
+  } catch (error) {
+    line.leave();
+    throw error;
+  }
+}
+
 export async function takeTurn(
   what,
   {
@@ -235,35 +312,20 @@ export async function takeTurn(
     tell = console.log,
   } = {},
 ) {
-  mkdirSync(TICKETS, { recursive: true });
+  mkdirSync(CACHE, { recursive: true });
   writeFileSync(path.join(CACHE, "one-at-a-time"), "");
-  const asked = Date.now();
-  const name = `${String(asked).padStart(15, "0")}-${String(process.pid).padStart(7, "0")}.json`;
-  const file = path.join(TICKETS, name);
-  const ticket = {
-    ...(await thisProcess()),
-    checkout: checkoutOf(checkout),
-    what,
-    asked,
-  };
-  let told = "";
-  const say = (words) => {
-    if (words !== told) tell(words);
-    told = words;
-  };
-  mine.add(file);
-  writeWhole(file, ticket);
+  const about = { checkout: checkoutOf(checkout), what };
+  const line = await standInLine(TICKETS, about);
+  const { file, ticket } = line;
+  const say = onChange(tell);
   let release = async () => {};
   const leave = async () => {
-    rmSync(file, { force: true });
-    mine.delete(file);
+    line.leave();
     await release();
   };
   try {
     while (true) {
-      const ahead = (await ticketsInLine()).filter(
-        (other) => other.name < name,
-      );
+      const ahead = await line.ahead();
       if (ahead.length === 0) break;
       say(`Waiting for ${ahead.map(named).join(", then ")}`);
       await pause(limits.look);
@@ -303,7 +365,7 @@ export async function takeTurn(
     await leave();
     throw error;
   }
-  return { leave, ticket: file, waited: Date.now() - asked };
+  return { leave, ticket: file, waited: Date.now() - ticket.asked };
 }
 
 export async function inTurn(what, work, settings) {

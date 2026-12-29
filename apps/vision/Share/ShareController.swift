@@ -4,7 +4,12 @@ import SwiftUI
 final class ShareController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
-        preferredContentSize = CGSize(width: 480, height: 620)
+        #if targetEnvironment(macCatalyst)
+            // In a window lower than this, what it shows slides down and out of it.
+            preferredContentSize = CGSize(width: 480, height: 440)
+        #else
+            preferredContentSize = CGSize(width: 480, height: 620)
+        #endif
         let host = UIHostingController(
             rootView: ShareRoot(items: extensionContext?.inputItems as? [NSExtensionItem] ?? []) {
                 [weak self] isSent in self?.finish(isSent)

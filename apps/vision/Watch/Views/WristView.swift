@@ -139,7 +139,7 @@ private struct Pages: View {
     }
 
     private var title: String {
-        if let front { return desk.stops[front].name }
+        if let front { return desk.stops[front].label }
         if desk.page == .flock { return desk.stops.isEmpty ? "All done" : "All" }
         guard line.isLive else { return "" }
         return desk.stop(about: line.subject)?.name ?? desk.mate(about: line.subject)?.name ?? "bb"

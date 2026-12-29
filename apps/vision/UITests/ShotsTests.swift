@@ -73,13 +73,13 @@ extension SmokeTests {
         shots.element(boundBy: 0).tap()
         XCTAssertTrue(until { !isMarked(0) }, "It can't be taken back")
 
-        // While it stays in front, the system's picker may take half a minute to show it.
+        // The system's picker may take half a minute to show it, longer while it stays in front.
         #if os(iOS)
             try beAway { try take("phone-dark") }
         #else
             try take("phone-dark")
         #endif
-        XCTAssertTrue(until(within: 10) { isMarked(2) }, "A new one doesn't turn up first")
+        XCTAssertTrue(until(within: 40) { isMarked(2) }, "A new one doesn't turn up first")
 
         tapBox()
         app.typeText("Look")

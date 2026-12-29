@@ -3,7 +3,7 @@ import SwiftUI
 /// A number that tells how a thread stands, for its row and its header.
 struct ThreadFigure: Identifiable, Equatable {
     /// The first matter most where there isn't room for all.
-    enum Kind: String { case decisions, pulls, threads, queue, jobs, due, changes, memory }
+    enum Kind: String { case decisions, forYou, pulls, threads, queue, jobs, due, changes, memory }
 
     struct Piece: Equatable {
         let text: String
@@ -36,8 +36,10 @@ extension ThreadBoard {
         of thread: ThreadSummary, queue: Int? = nil, changes: ThreadFacts.Changes? = nil,
         memory: ContextUsage? = nil
     ) -> [ThreadFigure] {
-        [
-            .decisions(waiting(in: thread.id)),
+        let waiting = waiting(in: thread.id)
+        return [
+            .decisions(waiting.filter { $0.kind != .loose }),
+            .forYou(waiting.count { $0.kind == .loose }),
             .pulls(familyPulls(of: thread).map(\.pull)),
             .threads(descendants(of: thread.id).map(\.state)),
             .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
@@ -55,6 +57,15 @@ extension ThreadFigure {
         return .init(
             kind: .decisions, symbol: first.kind.symbol, shade: first.kind.shade,
             count: entries.count, "open decision", "Decision")
+    }
+
+    /// The small things only the person can do.
+    static func forYou(_ count: Int) -> Self? {
+        guard count > 0 else { return nil }
+        let kind = Attention.Entry.Kind.loose
+        return .init(
+            kind: .forYou, symbol: kind.symbol, shade: kind.shade,
+            pieces: [.init(text: count.formatted())], caption: Word.forYou, spoken: Word.forYou(count))
     }
 
     /// Those that are open, or if there are none, what became of the others.
@@ -87,7 +98,7 @@ extension ThreadFigure {
         if working > 0 {
             return .init(
                 kind: .threads, symbol: "circle.dotted", shade: .going, count: working,
-                "working thread", "Working", several: "Working")
+                "working thread", Word.working, several: Word.atWork)
         }
         return .init(
             kind: .threads, symbol: "bubble.left.and.bubble.right", shade: .softWords,

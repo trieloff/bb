@@ -111,7 +111,7 @@ private struct LiveTalk: View {
     @ViewBuilder
     private var subject: some View {
         if let stop {
-            Button(action: goToCard) { soft(stop.title) }
+            Button(action: goToCard) { soft(stop.title ?? stop.label) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("talk-subject")
         } else if let mate = desk.mate(about: line.subject), let headline = mate.headline {

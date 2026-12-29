@@ -32,8 +32,9 @@ struct ThreadsLook: View {
         let subjects = subjects
         let isOne = subjects.count == 1
         LookFrame(
-            call: call, symbol: look.did.symbol, title: look.did.title(subjects.count, isRunning: call.state == .running),
-            called: look.did.called(subjects.count, isRunning: call.state == .running),
+            call: call, symbol: look.did.symbol(board.ending),
+            title: look.did.title(subjects.count, isRunning: call.state == .running, board.ending),
+            called: look.did.called(subjects.count, isRunning: call.state == .running, board.ending),
             spoken: spoken(subjects), lead: isOne ? subjects.first.flatMap(leads) : nil,
             others: isOne ? [] : subjects.compactMap { subject in
                 leads(to: subject).map { ("Open \(subject.title ?? "thread")", $0) }
@@ -52,7 +53,7 @@ struct ThreadsLook: View {
 
     private func spoken(_ subjects: [Subject]) -> String {
         let names = subjects.map { subject in
-            [subject.title ?? "a thread", subject.thread?.standing.label].compactMap(\.self).joined(separator: ", ")
+            [subject.title ?? "a thread", subject.thread?.standing(board.ending).label].compactMap(\.self).joined(separator: ", ")
         }
         return ([names.joined(separator: "; ")] + [look.text].compactMap(\.self)).joined(separator: ": ")
     }
@@ -106,11 +107,11 @@ struct ThreadsLook: View {
 }
 
 extension CallLook.Threads.Did {
-    fileprivate var symbol: String {
+    fileprivate func symbol(_ ending: Ending) -> String {
         switch self {
         case .started: "plus.bubble"
         case .told: "paperplane"
-        case .archived: "archivebox"
+        case .archived: ending.symbol
         case .stopped: "stop.circle"
         case .waited: "hourglass"
         case .read: "text.bubble"
@@ -118,12 +119,12 @@ extension CallLook.Threads.Did {
     }
 
     /// A word, as the thread is below. Of several it's how many.
-    fileprivate func title(_ count: Int, isRunning: Bool) -> String {
+    fileprivate func title(_ count: Int, isRunning: Bool, _ ending: Ending) -> String {
         let did =
             switch self {
             case .started: "Started"
             case .told: "Told"
-            case .archived: "Archived"
+            case .archived: ending.word
             case .stopped: "Stopped"
             case .waited: isRunning ? "Waits" : "Waited"
             case .read: isRunning ? "Reads" : "Read"
@@ -132,12 +133,12 @@ extension CallLook.Threads.Did {
     }
 
     /// The same as a sentence, for VoiceOver.
-    fileprivate func called(_ count: Int, isRunning: Bool) -> String {
+    fileprivate func called(_ count: Int, isRunning: Bool, _ ending: Ending) -> String {
         let threads = count == 1 ? "a thread" : "\(count) threads"
         return switch self {
         case .started: "Started \(threads)"
         case .told: "Told \(threads)"
-        case .archived: "Archived \(threads)"
+        case .archived: "\(ending.word) \(threads)"
         case .stopped: "Stopped \(threads)"
         case .waited: "\(isRunning ? "Waits" : "Waited") for \(threads)"
         case .read: "\(isRunning ? "Looks" : "Looked") at \(threads)"
@@ -152,21 +153,22 @@ extension ThreadSummary {
     }
 
     /// How it stands, in a word.
-    var standing: Standing {
+    func standing(_ ending: Ending) -> Standing {
         archivedAt == nil || state == .running
             ? .init(label: state.label, symbol: state.symbol, color: state.color)
-            : .init(label: "Archived", symbol: "archivebox", color: .gray)
+            : .init(label: ending.word, symbol: ending.symbol, color: .gray)
     }
 }
 
 /// Whom a thread works for, and how it stands.
 struct ThreadStanding: View {
+    @Environment(AppModel.self) private var model
     let thread: ThreadSummary?
 
     var body: some View {
         HStack(spacing: 4) {
             if let thread {
-                let standing = thread.standing
+                let standing = thread.standing(model.board.ending)
                 // The sign says the rest, unless there's nothing else to say.
                 let tells = thread.state.wantsWord || thread.projectName.isEmpty
                 Image(systemName: standing.symbol).foregroundStyle(standing.color).imageScale(.small)
