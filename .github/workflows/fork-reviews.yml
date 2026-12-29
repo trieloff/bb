@@ -1,11 +1,8 @@
 name: DoubbleVision reviews
 
-# Has Claude and Codex review pull requests, through ai-ecoverse's shared pipeline. Does
-# nothing until the repository variable REVIEWS_CI is "on".
-#
-# Not ready to switch on: v3.17.6 of the pipeline runs `npm ci` in every job and wants its
-# own package among the repository's. This one has pnpm and no package-lock.json, so its
-# lint job would fail and no review would start. It first needs an input for that.
+# Has Claude review pull requests, through ai-ecoverse's shared pipeline. Codex reviews them
+# by itself, through its own GitHub app. Does nothing until the repository variable
+# REVIEWS_CI is "on". Pull requests from forks get no review: they must never reach the key.
 
 on:
   pull_request:
@@ -14,7 +11,7 @@ on:
       - "apps/vision/**"
       - "packages/vision-timeline/**"
       - ".github/workflows/fork-*.yml"
-      - ".github/actions/prepare-vision/**"
+      - ".github/actions/*-vision/**"
 
 permissions:
   contents: read
@@ -26,6 +23,9 @@ concurrency:
 jobs:
   reviews:
     if: vars.REVIEWS_CI == 'on' && github.event.pull_request.head.repo.full_name == github.repository
+    # Claude itself only reads. What it says is posted as comments, a status and, for what's
+    # worth tracking, issues. To write contents, tokens and attestations is for the pipeline's
+    # release, which never runs here, but GitHub wants it granted before it starts anything.
     permissions:
       actions: read
       attestations: write
@@ -34,24 +34,27 @@ jobs:
       issues: write
       pull-requests: write
       statuses: write
-    uses: ai-ecoverse/slicc-shared-web/.github/workflows/pipeline.yml@9f72e06a93d536198a00d0b04ee3efc117876aa2 # v3.17.6
+    uses: ai-ecoverse/slicc-shared-web/.github/workflows/pipeline.yml@ae1a45e97a10340a4ed9547ad390662a9c61d37c # v3.18.0
     secrets:
       AWS_BEARER_TOKEN_BEDROCK: ${{ secrets.AWS_BEARER_TOKEN_BEDROCK }}
     with:
       runs-on: ubuntu-latest
       light-runs-on: ubuntu-latest
-      # The workflow DoubbleVision has the checks and tests.
-      lint: "true"
-      test: "true"
+      # The workflow DoubbleVision has the checks and tests, and there's no page to look at.
+      install: ""
+      lint: ""
+      test: ""
       shards: 1
       require-tests: false
       test-model: "off"
+      reviewers: claude
+      review-browsers: false
       review-prompt: |
         DOUBBLEVISION
 
         The change is to DoubbleVision, a SwiftUI app for bb on iPhone, iPad, Apple Watch, Mac and Apple Vision Pro, in apps/vision, with bb's own code for conversations in packages/vision-timeline. The rest of the repository is a fork of get-bb/bb. AGENTS.md and apps/vision/README.md are what every change follows; read both first.
 
-        You run on Linux and can't build the app. The workflow DoubbleVision builds it and runs its unit and UI tests on simulators beside you. The browsers are of no use here.
+        You run on Linux and can't build the app. The workflow DoubbleVision builds it and runs its unit and UI tests on simulators beside you.
 
         Look for real defects, in this order:
         1. Privacy. The repository is public: no names of people, hosts, addresses, team or bundle identifiers, tokens, or anything from somebody's own bb, in code, samples, pictures or commit messages. Samples are made up. Credentials stay in the keychain and never get into a log, a widget, a notification or the page.
