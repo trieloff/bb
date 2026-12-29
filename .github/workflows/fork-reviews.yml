@@ -66,3 +66,5 @@ jobs:
         7. A behaviour change without a test, and a README that no longer says what the app does.
 
         Don't report matters of style, or anything you haven't confirmed in the code. Deny for private data in the repository, a leaked credential, lost data, a crash or a broken common path. Anything else is a comment.
+
+        Write the summary in at most five short sentences: first what you found, then what you couldn't check. Leave out what the change does and what was fine. If you found nothing, "No findings." is a complete review.
