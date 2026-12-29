@@ -19,13 +19,6 @@ struct SideFilesView: View {
         var id: String { path }
     }
 
-    #if os(visionOS)
-        /// The bar has the panes.
-        private static let searchPlace = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
-    #else
-        private static let searchPlace = SearchFieldPlacement.automatic
-    #endif
-
     var body: some View {
         content
             .task(id: room.place) { await load() }
@@ -35,11 +28,9 @@ struct SideFilesView: View {
     private var content: some View {
         if folder == nil {
             list
-                .searchable(text: $words, placement: Self.searchPlace, prompt: "Name or path")
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+                .modifier(FileSearch(words: $words))
                 .task(id: words) { await search() }
-                .safeAreaInset(edge: .bottom, spacing: 0) { if room.hasRex { terminal } }
+                .safeAreaBar(edge: .bottom, spacing: 0) { if room.hasRex { terminal } }
         } else {
             list
         }
@@ -205,4 +196,32 @@ struct SideFilesView: View {
         else { return }
         found = answer.paths
     }
+}
+
+/// Where the folder is searched from. On a Mac there's no bar for the system's field.
+private struct FileSearch: ViewModifier {
+    @Binding var words: String
+    private static let prompt = "Name or path"
+
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+            content.safeAreaBar(edge: .top, spacing: 0) {
+                SideField(symbol: "magnifyingglass", prompt: Self.prompt, text: $words)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+            }
+        #else
+            content
+                .searchable(text: $words, placement: Self.place, prompt: Self.prompt)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+        #endif
+    }
+
+    #if os(visionOS)
+        /// The bar has the panes.
+        private static let place = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
+    #elseif !targetEnvironment(macCatalyst)
+        private static let place = SearchFieldPlacement.automatic
+    #endif
 }

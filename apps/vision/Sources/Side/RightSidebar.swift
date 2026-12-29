@@ -60,7 +60,7 @@ private struct SideStack: View {
                 }
             }
             .modifier(SideBar(room: room, title: room.pane.title))
-            .toolbar { ToolbarItem(placement: .principal) { PanePicker(room: room) } }
+            .modifier(PanePlace(room: room))
             .navigationDestination(for: SideRoom.Stop.self) { stop in
                 SideStopView(shell: shell, room: room, stop: stop)
             }
@@ -110,7 +110,28 @@ private struct SideStack: View {
     }
 }
 
-/// What the sidebar has side by side, in the place of a title.
+/// Puts the choice of a pane in the place of a title. A Mac's bar would have it as large as
+/// the buttons right above, so there it's in the column, which needs no bar until something
+/// is open.
+private struct PanePlace: ViewModifier {
+    let room: SideRoom
+
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+            content
+                .safeAreaBar(edge: .top, spacing: 0) {
+                    PanePicker(room: room).padding(.horizontal, 16).padding(.vertical, 8)
+                }
+                .toolbarVisibility(.hidden, for: .navigationBar)
+        #else
+            content.toolbar {
+                ToolbarItem(placement: .principal) { PanePicker(room: room).frame(maxWidth: 280) }
+            }
+        #endif
+    }
+}
+
+/// What the sidebar has side by side.
 private struct PanePicker: View {
     @Bindable var room: SideRoom
 
@@ -120,7 +141,6 @@ private struct PanePicker: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(maxWidth: 280)
         .accessibilityIdentifier("side-panes")
     }
 }
@@ -392,6 +412,25 @@ struct SideTabRows: View {
     }
 }
 
+/// A field in the column, for what isn't in a bar.
+struct SideField: View {
+    let symbol, prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).foregroundStyle(Shade.softWords).accessibilityHidden(true)
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: Reach.hand)
+        .background(Shade.paper, in: .capsule)
+    }
+}
+
 /// The web pages that are open, and a field for one more.
 private struct SideWebPane: View {
     let room: SideRoom
@@ -400,22 +439,11 @@ private struct SideWebPane: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                DetailsGroup {
-                    HStack(spacing: 12) {
-                        Image(systemName: "globe").foregroundStyle(Shade.softWords).frame(width: 22)
-                            .accessibilityHidden(true)
-                        TextField("Address", text: $address)
-                            .textFieldStyle(.plain)
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .submitLabel(.go)
-                            .onSubmit(open)
-                            .accessibilityIdentifier("side-address")
-                    }
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: Reach.hand + 4)
-                }
+                SideField(symbol: "globe", prompt: "Address", text: $address)
+                    .keyboardType(.URL)
+                    .submitLabel(.go)
+                    .onSubmit(open)
+                    .accessibilityIdentifier("side-address")
                 SideTabRows(room: room, pane: .web)
             }
             .padding(16)
