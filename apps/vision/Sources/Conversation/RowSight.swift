@@ -13,7 +13,14 @@ final class RowSight {
     @MainActor
     @Observable
     final class Place {
-        fileprivate(set) var isMade: Bool
+        fileprivate(set) var isMade: Bool {
+            didSet { if isMade { isGuess = false } }
+        }
+        /// Whether nobody has seen yet how high it is.
+        @ObservationIgnored fileprivate var isGuess: Bool
+        /// Whether it was made while the person scrolled. What takes long in it comes a step
+        /// later then.
+        @ObservationIgnored fileprivate(set) var isHurried = false
         /// Its height when it was last laid out, or a guess.
         @ObservationIgnored fileprivate(set) var height: Double?
         /// Where all of it is, for what's in it.
@@ -26,6 +33,7 @@ final class RowSight {
 
         fileprivate init(guess: Double?) {
             isMade = guess == nil
+            isGuess = guess != nil
             height = guess
         }
 
@@ -139,21 +147,23 @@ final class RowSight {
         return start..<end
     }
 
-    /// Which of the entries are made, with those between them, and how much room the others take
-    /// above and below. Only these need views: SwiftUI goes through each with every step of a
+    /// The entries that are made, each with the room of those before it that aren't, and the room
+    /// after the last. Only these have views: SwiftUI goes through each with every step of a
     /// scroll, even if it's no more than room.
-    func made(of entries: [Conversation.Entry]) -> (rows: Range<Int>, above: Double, below: Double) {
-        let isMade = entries.map { place(of: $0).isMade }
-        func room(_ part: Range<Int>) -> Double {
-            part.reduce(0) { sum, index in
-                let gap = index > 0 ? entries[index].row.gap(after: entries[index - 1].row) : 0
-                return sum + gap + (place(of: entries[index]).height ?? 0)
+    func made(of entries: [Conversation.Entry]) -> (rows: [(index: Int, before: Double)], after: Double) {
+        var rows: [(index: Int, before: Double)] = []
+        var room = 0.0
+        for (index, entry) in entries.enumerated() {
+            let place = place(of: entry)
+            if place.isMade {
+                rows.append((index, room))
+                room = 0
+            } else {
+                let gap = index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0
+                room += gap + (place.height ?? 0)
             }
         }
-        guard let first = isMade.firstIndex(of: true), let last = isMade.lastIndex(of: true) else {
-            return (0..<0, room(entries.indices), 0)
-        }
-        return (first..<last + 1, room(0..<first), room(last + 1..<entries.count))
+        return (rows, room)
     }
 
     func knows(_ entry: Conversation.Entry) -> Bool { places[entry.id] != nil }
@@ -246,6 +256,7 @@ final class RowSight {
             : isMoving ? (Reach.moving, Reach.farMoving) : (Reach.resting, Reach.far)
         var nearest: (distance: Double, place: Place)?
         var farthest: (distance: Double, place: Place)?
+        var unknown: (distance: Double, place: Place)?
         for row in rows {
             let distance = row.distance(from: seen)
             if row.place.isMade {
@@ -254,19 +265,28 @@ final class RowSight {
                     farthest = (distance, row.place)
                 }
             } else if distance <= now {
+                row.place.isHurried = isMoving
                 row.place.isMade = true
             } else if distance <= soon, distance < nearest?.distance ?? .infinity {
                 nearest = (distance, row.place)
+            } else if row.place.isGuess, distance < unknown?.distance ?? .infinity {
+                unknown = (distance, row.place)
             }
         }
         // What doesn't show waits until all that does is on the screen.
         if isNew { return look(in: Self.calm) }
+        nearest?.place.isHurried = isMoving
         nearest?.place.isMade = true
         farthest?.place.isMade = false
         if nearest != nil || farthest != nil {
             look(in: isWaiting ? Self.turn : Self.frame)
         } else if isMoving {
             look(in: Self.calm)
+        } else if let unknown, !isWaiting {
+            // Once it's known how high each is, nothing moves any more wherever the person goes.
+            let isIdle = isIdle()
+            if isIdle { unknown.place.isMade = true }
+            look(in: isIdle ? Self.turn : Self.calm)
         }
     }
 
@@ -296,7 +316,8 @@ extension TimelineRow {
     /// About how high it is, in a thread as wide as most are.
     fileprivate var guessedHeight: Double {
         func words(_ text: MessageText) -> Double {
-            Double(text.source.count) / 80 * 23 + Double(text.blocks.count) * 11
+            text.source.split(separator: "\n").reduce(0) { $0 + Double(1 + $1.count / 90) * 23 }
+                + Double(text.blocks.count) * 11
         }
         return switch self {
         case .message(let message): min(words(message.text), 320) + 40

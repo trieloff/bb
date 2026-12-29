@@ -1175,7 +1175,7 @@ half a minute at most. It only ever reads, so a thread stays unread and its "New
 is where it was. Whatever leads to a thread has `readiesThread`.
 
 As a thread opens, only the entries that show are made (`RowSight.first`); the others are as
-much room as they're guessed to take until there's time for them. Even that takes longer than a
+much room as they're guessed to take until there's time to make each once and see. Even that takes longer than a
 press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
 and lays out up to three more ahead: the one the pointer rests on, then those first in line.
 They're behind the one on show, unseen, and made entry by entry while the person neither

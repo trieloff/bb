@@ -48,6 +48,7 @@ struct CallCard: View {
     let call: AgentCall
     let scale: Double
     let open: () -> Void
+    @Environment(\.rowPlace) private var place
     @State private var latest: CallContent?
     @State private var isRead = false
 
@@ -81,7 +82,10 @@ struct CallCard: View {
         .accessibilityIdentifier("call")
     }
 
-    private var content: CallContent? { latest ?? conversation.known(of: call) }
+    private var content: CallContent? {
+        // To lay out its text takes a part of a frame, which a scroll would wait for.
+        latest ?? (place?.isHurried == true ? nil : conversation.known(of: call))
+    }
 
     /// To look at something of which only the number is known says less than the output.
     private var look: CallLook? {

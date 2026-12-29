@@ -187,6 +187,8 @@ struct ConversationViewTests {
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
         try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
+        // One after the other is made to learn how high it is.
+        try await settle()
         let height = try scroll.contentSize.height
         #expect(try abs(scroll.contentSize.height - height) < 1)
         #expect(try abs(below) < 2)

@@ -317,17 +317,19 @@ private struct TimelineRows: View {
             keeper.sight.place(of: entry, isGuess: !made.contains(index))
         }
         // VoiceOver goes from one to the next, made or not.
-        let shown = groups ? (rows: entries.indices, above: 0, below: 0) : keeper.sight.made(of: entries)
-        Room(height: shown.above) {}
-        ForEach(shown.rows.map { (index: $0, entry: entries[$0]) }, id: \.entry.id) { index, entry in
+        let shown = groups ? (rows: entries.indices.map { ($0, 0) }, after: 0) : keeper.sight.made(of: entries)
+        ForEach(shown.rows.map { (index: $0.index, before: $0.before, entry: entries[$0.index]) }, id: \.entry.id) {
+            index, before, entry in
             EntryPlace(
                 entry: entry, place: places[index],
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
                 order: groups ? Double(entries.count - index) : 0, conversation: conversation,
-                keeper: keeper, focus: $focus)
+                keeper: keeper, focus: $focus
+            )
+            .padding(.top, before)
         }
         .transition(.identity)
-        Room(height: shown.below) {}
+        Room(height: shown.after) {}
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
             keeper.sight.make(aim.id)
