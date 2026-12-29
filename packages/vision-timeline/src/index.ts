@@ -24,6 +24,7 @@ import {
   type ThreadTimelineReadResponse,
   type ThreadTimelineResponse,
   type ThreadTimelineSignal,
+  type TimelineCommandWorkRow,
   type TimelineNonOperationSystemRow,
   type TimelineRow,
   type TimelineTurnSummaryDetailsResponse,
@@ -399,6 +400,7 @@ class Timeline {
     const starts = this.#jobStarts.find(
       latest?.activeBackgroundCommands ?? [],
       rows,
+      (row) => this.#wholeCommand(row),
     );
     const work = latest === null ? [] : describeWork(latest, starts);
     const json = JSON.stringify(work);
@@ -727,6 +729,14 @@ class Timeline {
     }
     const whole = resolveDeferredTimelineContent(view, detail.rows);
     return { whole, load: whole === null ? "failed" : null };
+  }
+
+  #wholeCommand(row: TimelineCommandWorkRow): TimelineCommandWorkRow | null {
+    const source = this.#calls.get(row.id)?.source ?? row;
+    const { whole } = this.#whole(row, row.id, source);
+    return whole?.kind === "work" && whole.workKind === "command"
+      ? whole
+      : null;
   }
 
   #wholeThought(

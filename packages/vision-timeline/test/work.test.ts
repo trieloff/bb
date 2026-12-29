@@ -95,8 +95,11 @@ describe("JobStarts", () => {
     jobs: TimelineWorkflowWorkRow[],
     rows: TimelineRow[],
     starts = new JobStarts(),
+    wholeOf: (row: TimelineCommandWorkRow) => TimelineCommandWorkRow | null = (
+      row,
+    ) => row,
   ) => {
-    const found = starts.find(jobs, rows);
+    const found = starts.find(jobs, rows, wholeOf);
     return jobs.map(({ id }) => found.get(id)?.outputPath ?? null);
   };
 
@@ -123,6 +126,29 @@ describe("JobStarts", () => {
     expect(paths([job("a", 2)], [], starts)).toEqual(["/tmp/a.output"]);
   });
 
+  it("asks for what was left out of a long command, and only near a job", () => {
+    const whole = began(1, 4, "/tmp/a.output");
+    const cut = (row: TimelineCommandWorkRow): TimelineCommandWorkRow => ({
+      ...row,
+      output: "",
+      contentDeferred: true,
+    });
+    const rows = [cut(whole), cut(began(6, 9, "/tmp/b.output"))];
+    const starts = new JobStarts();
+    const asked: string[] = [];
+    let answer: TimelineCommandWorkRow | null = null;
+    const wholeOf = ({ id }: TimelineCommandWorkRow) => {
+      asked.push(id);
+      return answer;
+    };
+    expect(paths([job("a", 2)], rows, starts, wholeOf)).toEqual([null]);
+    answer = whole;
+    expect(paths([job("a", 2)], rows, starts, wholeOf)).toEqual([
+      "/tmp/a.output",
+    ]);
+    expect(asked).toEqual([whole.id, whole.id]);
+  });
+
   it("tells a job that is called by its command", () => {
     const jobs = [job("a", 2, "make all"), job("b", 7, "Build it")];
     const rows = [
@@ -135,7 +161,7 @@ describe("JobStarts", () => {
         activeBackgroundCommands: jobs,
         pendingTodos: null,
       } as unknown as ThreadTimelineResponse,
-      new JobStarts().find(jobs, rows),
+      new JobStarts().find(jobs, rows, (row) => row),
     );
     expect(commands?.items).toMatchObject([
       { isCommand: true, outputPath: "/tmp/a.output" },

@@ -477,6 +477,43 @@ describe("what the agent did between two texts", () => {
     });
   });
 
+  it("fetches what tells where a job's output goes", () => {
+    const spot = "/tmp/a.output";
+    const range = { sourceSeqStart: 2, sourceSeqEnd: 4 };
+    const row = command(2, "make", { ...range, contentDeferred: true });
+    const job = {
+      ...base(3),
+      kind: "work",
+      workKind: "workflow",
+      status: "pending",
+      itemId: "job",
+      taskType: "local_bash",
+      description: "Build",
+      taskStatus: "running",
+      stoppable: true,
+      script: null,
+    };
+    const timeline = started([question(1, "Build"), row]);
+    timeline.receive(
+      snapshot(5, [question(1, "Build"), row], {
+        activeBackgroundCommands: [job],
+      }),
+    );
+    const first = render(timeline);
+    expect(first.work?.[0]?.items).toMatchObject([{ outputPath: null }]);
+    expect(first.requests).toMatchObject([
+      { rowId: "row-2", query: { itemId: "call-2" } },
+    ]);
+    expect(render(timeline).requests).toEqual([]);
+
+    const output = `Command running in background with ID: a. Output is being written to: ${spot}. More`;
+    const rows = [command(2, "make", { ...range, output })];
+    timeline.addDetail("row-2", JSON.stringify({ rows, olderCursor: null }));
+    expect(render(timeline).work?.[0]?.items).toMatchObject([
+      { outputPath: spot },
+    ]);
+  });
+
   it("gets by with a part of long output until all of it is wanted", () => {
     const outputPreview = {
       experimental_fullOutputAvailability: "available" as const,

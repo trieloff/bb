@@ -1,3 +1,7 @@
+import {
+  isBackgroundAgentTaskType,
+  isBackgroundScriptTaskType,
+} from "@bb/domain";
 import type {
   TimelineCommandWorkRow,
   TimelineRow,
@@ -12,13 +16,24 @@ export interface JobStart {
   outputPath: string;
 }
 
-function startsIn(rows: readonly TimelineRow[]): TimelineCommandWorkRow[] {
+type Whole = (row: TimelineCommandWorkRow) => TimelineCommandWorkRow | null;
+
+function commandsIn(rows: readonly TimelineRow[]): TimelineCommandWorkRow[] {
   return rows.flatMap((row) =>
     row.kind === "work" && row.workKind === "command"
-      ? PLACE.test(row.output)
-        ? [row]
-        : []
-      : startsIn(insideOf(row)),
+      ? [row]
+      : commandsIn(insideOf(row)),
+  );
+}
+
+function mayHaveBegun(
+  row: TimelineCommandWorkRow,
+  { sourceSeqStart: seq }: TimelineWorkflowWorkRow,
+): boolean {
+  return (
+    row.sourceSeqStart <= seq &&
+    seq <= row.sourceSeqEnd &&
+    (row.contentDeferred === true || PLACE.test(row.output))
   );
 }
 
@@ -26,33 +41,41 @@ export class JobStarts {
   #known = new Map<string, JobStart>();
 
   find(
-    jobs: readonly TimelineWorkflowWorkRow[],
+    active: readonly TimelineWorkflowWorkRow[],
     rows: readonly TimelineRow[],
+    wholeOf: Whole,
   ): ReadonlyMap<string, JobStart> {
+    const jobs = active.filter(
+      ({ taskType }) =>
+        !isBackgroundAgentTaskType(taskType) &&
+        !isBackgroundScriptTaskType(taskType),
+    );
     const ids = new Set(jobs.map(({ id }) => id));
     for (const id of this.#known.keys()) {
       if (!ids.has(id)) this.#known.delete(id);
     }
     if (jobs.every(({ id }) => this.#known.has(id))) return this.#known;
-    const commands = startsIn(rows);
-    const around = (job: TimelineWorkflowWorkRow) =>
-      commands.filter(
-        ({ sourceSeqStart, sourceSeqEnd }) =>
-          sourceSeqStart <= job.sourceSeqStart &&
-          job.sourceSeqStart <= sourceSeqEnd,
+    const all = commandsIn(rows);
+    const found = jobs.map((job) => {
+      const near = all.filter((row) => mayHaveBegun(row, job));
+      const whole = near.map((row) =>
+        row.contentDeferred === true ? wholeOf(row) : row,
       );
-    const found = jobs.map((job) => ({ job, commands: around(job) }));
-    for (const { job, commands: own } of found) {
-      const [command, ...others] = own;
+      const commands = whole.filter(
+        (row) => row === null || PLACE.test(row.output),
+      );
+      return { job, commands };
+    });
+    for (const { job, commands } of found) {
+      const [command, ...others] = commands;
+      if (!command || others.length > 0) continue;
       const isShared = found.some(
         (other) =>
           other.job !== job &&
-          command !== undefined &&
-          other.commands.includes(command),
+          other.commands.some((row) => row?.id === command.id),
       );
-      if (command === undefined || others.length > 0 || isShared) continue;
       const outputPath = PLACE.exec(command.output)?.[1];
-      if (outputPath === undefined) continue;
+      if (isShared || outputPath === undefined) continue;
       this.#known.set(job.id, { command: command.command, outputPath });
     }
     return this.#known;

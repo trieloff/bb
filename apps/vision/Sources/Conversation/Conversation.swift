@@ -526,14 +526,19 @@ final class Conversation {
     }
 
     private func load(_ request: TimelineEngine.Request, _ engine: TimelineEngine) {
+        // A call's card may want the same, and waits for it then.
+        let fetching = Task {
+            defer { fetches[request.rowId] = nil }
+            return await fetch(request, engine)
+        }
+        fetches[request.rowId] = fetching
         Task {
-            await fetch(request, engine)
+            _ = await fetching.value
             if awaited.remove(request.rowId) != nil { isOpening = true }
             await render()
         }
     }
 
-    @discardableResult
     private func fetch(_ request: TimelineEngine.Request, _ engine: TimelineEngine) async -> Bool {
         do {
             let path = "threads/\(threadID)/timeline/turn-summary-details"
