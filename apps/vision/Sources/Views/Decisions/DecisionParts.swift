@@ -9,6 +9,8 @@ struct FlowLayout: Layout {
     #else
         var spacing = 8.0
     #endif
+    /// Between two lines; nil for as much as between two things.
+    var lineSpacing: Double?
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let frames = frames(subviews, width: proposal.width ?? .infinity)
@@ -36,7 +38,7 @@ struct FlowLayout: Layout {
                 size = view.sizeThatFits(ProposedViewSize(width: width, height: nil))
             }
             if line.maxX > 0, line.maxX + size.width > width {
-                line = CGRect(x: 0, y: line.maxY + spacing, width: 0, height: 0)
+                line = CGRect(x: 0, y: line.maxY + (lineSpacing ?? spacing), width: 0, height: 0)
             }
             frames.append(CGRect(origin: CGPoint(x: line.maxX, y: line.minY), size: size))
             line.size = CGSize(

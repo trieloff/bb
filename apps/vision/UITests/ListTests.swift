@@ -156,14 +156,12 @@ extension SmokeTests {
     func testListsCoordinatorsWithTheirProjects() throws {
         try begin(at: "Projects", inACrowd: true)
         expect(openThisWeek, "It isn't said how much is open")
-        XCTAssertTrue(
-            says(
-                "Question, Working, Dark theme waits for a color, Web shop, 5 open pull requests",
-                "Harbor Coordinator"))
-        XCTAssertTrue(says("open, most for", "Harbor Coordinator"))
+        XCTAssertTrue(says("Question, Working", "Harbor Coordinator"))
+        XCTAssertTrue(says("Web shop, 5 open pull requests", "Harbor Coordinator"))
         XCTAssertLessThan(
             thread("Harbor Coordinator").frame.minY, thread("Cedar Coordinator").frame.minY,
             "What waits for longest isn't first")
+        XCTAssertTrue(threads.staticTexts["For you"].firstMatch.exists, "The group has no name")
 
         // Apple Vision Pro shows a tab's badge, but doesn't say what's in it.
         #if os(iOS)
@@ -172,22 +170,16 @@ extension SmokeTests {
                 "The tab doesn't count the unread ones")
         #endif
 
-        // Its threads fold out below it.
-        app.buttons["Show 6 child threads"].firstMatch.tap()
-        expect(thread("New cart page"), "The coordinator's threads don't show")
-        app.buttons["Hide 6 child threads"].firstMatch.tap()
-        XCTAssertTrue(thread("New cart page").goes(), "The coordinator's threads stay")
-
-        app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("Name")
-        expect(thread("Alder Coordinator"), "They aren't sorted by name", within: 5)
-        app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("Hardest")
-        XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't at the end")
-
-        _ = listed("Moss Coordinator")
-        XCTAssertTrue(says("Unread", "Moss Coordinator"), "One with news doesn't say so")
-        _ = listed("Harbor Coordinator")
+        // Those that need nobody are only names.
+        _ = listed(name("Moss"), "Moss")
+        XCTAssertTrue(
+            (name("Moss").value as? String)?.contains("Unread") == true, "One with news doesn't say so")
+        try keepGrid("names")
+        name("Moss").press(forDuration: 0.8)
+        expect(menuItem("Pin"), "The name has no menu", within: 5)
+        chooseMenuItem("Pin")
+        showTopOfList()
+        expect(card("Moss"), "It isn't a card", within: 5)
 
         app.buttons["1 open question"].firstMatch.tap()
         expect(app.navigationBars["Inbox"].firstMatch, "The questions don't lead to the Inbox")
@@ -204,6 +196,23 @@ extension SmokeTests {
         threads.buttons.matching(identifier: "pinned").allElementsBoundByIndex.compactMap(\.placedName)
             .sorted { ($0.place.minY.rounded(), $0.place.minX) < ($1.place.minY.rounded(), $1.place.minX) }
             .map(\.name)
+    }
+
+    /// One that needs nobody.
+    private func name(_ name: String) -> XCUIElement {
+        app.buttons.matching(identifier: "coordinator-name")["\(name) Coordinator"].firstMatch
+    }
+
+    func testSortsTheCoordinators() throws {
+        try begin(at: "Projects", inACrowd: true)
+        _ = listed("Harbor Coordinator")
+        app.buttons["settings"].firstMatch.tap()
+        chooseMenuItem("Sort")
+        chooseMenuItem("Name")
+        XCTAssertTrue(
+            until {
+                thread("Cedar Coordinator").frame.minY < thread("Harbor Coordinator").frame.minY
+            }, "They aren't sorted by name")
     }
 
     private func card(_ name: String) -> XCUIElement {

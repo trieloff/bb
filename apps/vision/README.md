@@ -343,27 +343,31 @@ With the [Decisions](#plugins) plugin on the server:
   was finished, the oldest at the bottom, so it's as high as there was work. A line is light if
   it took hours and dark as wine if it took weeks. The last day has a third of the width, what's
   open goes on past now, and below hang the pull requests that landed. As the list goes up, a
-  strip of it stays and fills with the water of the rows gone by: "103 of 148". Each row has
-  what the coordinator waits for, its project's pull requests and issues in GitHub's colours,
-  two lines of what it says itself, and at its foot its own water. All rows are as tall, and one
-  with news has the dot. They come hardest first: what waits, in the
-  order of the Inbox, then by the plugin's measure of backlog and pace. The
-  heading sorts them by name, last activity or open pull requests instead. A
+  strip of it stays and fills with the water of the rows gone by: "103 of 148". Below it they
+  are in groups by who's next (`CoordinatorGroups`). **For you** has a row for each that asks
+  for something, with what that is in two lines and its sign. **At work** has one line of what it
+  says itself, and a gear with the number of its workers. **Waiting** and **Quiet** are only
+  names (`CoordinatorChips`), as nothing is up to anyone there: what waits has what fails, the
+  open pull requests and the issues beside its name, with GitHub's signs. What many names begin
+  with is paler than the rest of them. In a group they come hardest first: what waits, in the
+  order of the Inbox, then by the plugin's measure of backlog and pace. Sort, in the menu on
+  top, has their name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
   are below, and those whose repository is archived on GitHub are folded at the end
   (`listProjectStates`, which also says when archived threads were last used). The water needs a
-  bb-decisions with `listWork`; with an older one the rows are the same without it.
+  bb-decisions with `listWork`; with an older one the page is the same without it.
 - **A project's picture** is what its repository shows on GitHub, or else the first
   picture of its README, or its owner's icon, in the project's own colour where
   several share it. The Decisions plugin finds them
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
   Without one, or with an older plugin, a project has its letters as a thread does.
 - **Pinned coordinators** are cards above the others, two a row, each in the
-  colour its thread has, with its water at the foot and its name riding on that. The water is in
+  colour its thread has, on the thread's picture in its texture, or the texture's own drawing.
+  At the foot is its water, with the name riding on that. The water is in
   the card's colour too, light where work is new and deep where it's old (`WaterTint.own`), and so
   it is below a coordinator's picture. On the right are an amber sign for what it asks, a red one
   if it stands still, a white dot for news, and a green one where the water is now while it works.
-  Hold a row to pin it, and once there are cards, drag
+  Hold a row or a name to pin it, and once there are cards, drag
   it up to them. Dragging changes their order, as does a card's menu, and it's the same in bb.
   `Sources/Views/Pins` has the cards: `RidingName` works out where a name lies, and how low the
   water has to be for it, and `CardGround` is a card's ground in the thread's hue.

@@ -5,11 +5,15 @@ struct CardGround: Equatable, Sendable {
     let shade: Shade
     private let hue: Int
     private let isDarker: Bool
+    private let hasArt: Bool
 
-    /// - Parameter hue: in OKLCH, in which colours of one lightness look as light as each other.
-    init(hue: Int, isDarker: Bool = false) {
+    /// - Parameters:
+    ///   - hue: in OKLCH, in which colours of one lightness look as light as each other.
+    ///   - hasArt: whether there's a picture on it, which is always a dark one.
+    init(hue: Int, isDarker: Bool = false, hasArt: Bool = false) {
         self.hue = hue
         self.isDarker = isDarker
+        self.hasArt = hasArt
         func tone(_ lightness: Double, _ chroma: Double) -> Color {
             Color(lightness: lightness, chroma: chroma, hue: Double(hue))
         }
@@ -24,7 +28,7 @@ struct CardGround: Equatable, Sendable {
         #if os(visionOS)
             let isNight = false
         #else
-            let isNight = scheme == .dark
+            let isNight = scheme == .dark || hasArt
         #endif
         return .own(hue: hue, on: isDarker ? .dark : isNight ? .darkCard : .card)
     }

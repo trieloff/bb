@@ -183,9 +183,18 @@ struct SettingsMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
+    @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
 
     var body: some View {
         Menu("Servers and settings", systemImage: "slider.horizontal.3") {
+            if places.tab == .projects, model.board.decisions?.coordinators.isEmpty == false {
+                Section {
+                    Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $order) {
+                        ForEach(CoordinatorOrder.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
             PlaceMenuItems(places: shell.places) { places.page = $0 }
             Section {
                 if model.profiles.count > 1 {

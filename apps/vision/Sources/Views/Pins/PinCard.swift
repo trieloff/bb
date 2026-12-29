@@ -12,6 +12,10 @@ struct PinFace: Hashable {
 
     let name: String
     let hue: Int
+    /// For what it has behind the water; without it that's only its colour.
+    var threadID: String?
+    /// Its first own picture, by its hash.
+    var picture: String?
     /// Nil if nothing was open, or a server doesn't say what was.
     var water: WaterPart?
     var sign: Sign?
@@ -21,6 +25,7 @@ struct PinFace: Hashable {
     fileprivate var look: PinFace {
         var look = self
         look.water = nil
+        look.picture = nil
         return look
     }
 }
@@ -69,16 +74,22 @@ struct PinCard: View {
 
     var body: some View {
         let isPlain = contrast == .increased
-        let ground = CardGround(hue: face.hue, isDarker: isPlain || reducesTransparency)
+        let threadID = isPlain || reducesTransparency ? nil : face.threadID
+        let ground = CardGround(
+            hue: face.hue, isDarker: isPlain || reducesTransparency, hasArt: threadID != nil)
         GeometryReader { place in
             let size = place.size
             let name = RidingName.on(face.water, name: face.name, in: size, isLevel: isPlain)
             ZStack(alignment: .bottom) {
-                Rectangle().fill(ground.shade)
-                Rectangle().fill(
-                    RadialGradient(
-                        colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.2, y: 0.1),
-                        startRadius: 0, endRadius: max(size.width, size.height)))
+                if let threadID {
+                    CardArt(threadID: threadID, face: face, plain: ground.shade, size: size)
+                } else {
+                    Rectangle().fill(ground.shade)
+                    Rectangle().fill(
+                        RadialGradient(
+                            colors: [.white.opacity(0.07), .clear], center: UnitPoint(x: 0.2, y: 0.1),
+                            startRadius: 0, endRadius: max(size.width, size.height)))
+                }
                 if let water = face.water {
                     WaterPiece(part: water, tint: ground.water(in: scheme), tail: WorkDot.margin)
                         .frame(height: RidingName.most(size.height))
@@ -94,6 +105,27 @@ struct PinCard: View {
                 CardOutline(outset: 3.5).stroke(Shade.link, lineWidth: 3)
             }
         }
+    }
+}
+
+/// The thread's picture in its texture, or its drawing, as behind the bar over the thread. It's
+/// the dark one always, for white to be legible on it.
+private struct CardArt: View {
+    let threadID: String
+    let face: PinFace
+    let plain: Shade
+    let size: CGSize
+
+    var body: some View {
+        Textured(
+            texture: Texture(threadID: threadID), outline: Outline(threadID: threadID),
+            // All of it has something lying on it.
+            place: .sky(bar: size.height + 12), colours: SkyColours(hue: face.hue), size: size,
+            tiles: face.picture.map { [.band($0, size)] } ?? []
+        ) {
+            Rectangle().fill(plain)
+        }
+        .environment(\.colorScheme, .dark)
     }
 }
 

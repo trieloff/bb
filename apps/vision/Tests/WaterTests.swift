@@ -244,10 +244,6 @@ struct WaterMeasuresTests {
         let subject = WaterPictures.Subject(count: 1, date: .now, width: 402)
         await pictures.make(of: water, subject, order: ids)
         #expect(pictures.band?.water?.width == 1206)
-        #expect(pictures.rows.count == 44)
-        #expect(pictures.rows["thr_7"] == nil)
-        #expect(pictures.rows.values.allSatisfy { $0.height <= 25.4 && $0.image?.width == 1110 })
-        #expect((pictures.rows.values.map(\.height).max() ?? 0) > 24.9)
         let open = try #require(pictures.strip?.open)
         #expect(open.first == 0)
         #expect(open.last == water.open(at: subject.date))
@@ -256,6 +252,5 @@ struct WaterMeasuresTests {
 
         pictures.clear()
         #expect(pictures.band == nil)
-        #expect(pictures.rows.isEmpty)
     }
 }

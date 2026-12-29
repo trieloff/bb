@@ -17,7 +17,7 @@ private struct ProjectList: View {
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
     @AppStorage("showsArchivedProjects") private var showsArchived = false
     /// Unread ones keep their place until the person leaves the list.
-    @State private var opened: Set<String> = []
+    @State private var read: Set<String> = []
     /// Beside the list, where an iPhone Duo has its buttons and the time.
     @State private var sides = Sides()
     @State private var pinDrag = PinDrag()
@@ -38,21 +38,24 @@ private struct ProjectList: View {
         let lists = ThreadLists(
             threads: board.threads, decisions: board.decisions, attention: attention, at: board.time)
         let pinned = lists.pinnedCoordinators
-        let coordinators = order.sort(
-            lists.coordinators.filter { !$0.thread.isPinned }, decisions, attention, opened: opened,
-            at: board.time)
+        // The list would crash on news that its rows' closure hears of before the rows do.
+        let known = decisions.coordinators
+        let groups = CoordinatorGroups(
+            order.sort(
+                lists.coordinators.filter { !$0.thread.isPinned }, decisions, attention, opened: read,
+                at: board.time), known, signs: lists.places.signs)
+        let coordinators = groups.all
+        let entries = entries(attention, of: groups.forYou)
+        let opened = { [places] in places.isStacked ? nil : places.path(in: .projects).first?.threadID }
         let others = OtherProjects(board.projects, decisions: decisions, by: order)
         let water = board.water.water
-        ThreadList(tab: .projects, families: coordinators, cards: pinned) {
+        ThreadList(tab: .projects, families: coordinators, cards: pinned, folds: false) {
             if !pinned.isEmpty {
                 Section {
                 } header: {
                     PinGrid(
                         families: pinned, all: lists.coordinators,
-                        opened: { [places] in
-                            places.isStacked ? nil : places.path(in: .projects).first?.threadID
-                        },
-                        drag: pinDrag
+                        opened: opened, drag: pinDrag
                     )
                     .padding(.top, 12)
                     #if targetEnvironment(macCatalyst)
@@ -76,12 +79,33 @@ private struct ProjectList: View {
                 // The water goes from one edge to the other.
                 .listSectionMargins([.top, .horizontal], 0)
             }
-            if !coordinators.isEmpty {
+            if !groups.forYou.isEmpty {
                 Section {
-                    ThreadRows(
-                        families: coordinators, style: .working, places: lists.places, water: pictures)
+                    CoordinatorRows(families: groups.forYou, coordinators: known, entries: entries)
                 } header: {
-                    OrderMenu(order: $order)
+                    ListHeading(title: Word.forYou, count: groups.forYou.count)
+                }
+            }
+            if !groups.atWork.isEmpty {
+                Section {
+                    CoordinatorRows(families: groups.atWork, coordinators: known)
+                } header: {
+                    ListHeading(title: Word.atWork, count: groups.atWork.count)
+                }
+            }
+            if !groups.waiting.isEmpty {
+                Section {
+                    CoordinatorChips(families: groups.waiting, coordinators: known, opened: opened)
+                } header: {
+                    ListHeading(title: "Waiting", count: groups.waiting.count)
+                }
+            }
+            if !groups.quiet.isEmpty {
+                Section {
+                    CoordinatorChips(
+                        families: groups.quiet, coordinators: known, isQuiet: true, opened: opened)
+                } header: {
+                    ListHeading(title: "Quiet", count: groups.quiet.count)
                 }
             }
             if !others.current.isEmpty {
@@ -103,6 +127,9 @@ private struct ProjectList: View {
                 }
             }
         }
+        .environment(
+            \.commonBeginning, lists.coordinators.map(\.thread.title.withoutCoordinator).commonBeginning
+        )
         .environment(\.pinDrag, pinned.isEmpty ? nil : pinDrag)
         #if targetEnvironment(macCatalyst)
             .listStyle(.sidebar)
@@ -116,7 +143,7 @@ private struct ProjectList: View {
         .modifier(
             WaterProgress(
                 pictures: pictures, ruler: ruler, measures: measures, sides: sides,
-                owners: hasBand && !coordinators.isEmpty ? owners(of: coordinators) : nil,
+                sections: hasBand && !coordinators.isEmpty ? groups.sections : nil,
                 above: pinned.count)
         )
         .task(id: WaterNeed(subject: subject, order: (pinned + coordinators).map(\.id))) {
@@ -131,10 +158,10 @@ private struct ProjectList: View {
         .modifier(
             OnChosen(tab: .projects) { id in
                 guard let thread = board.threads.first(where: { $0.id == id }) else { return }
-                if decisions.hasNews(thread, at: board.time) { opened.insert(id) }
+                if decisions.hasNews(thread, at: board.time) { read.insert(id) }
             })
         .onChange(of: places.tab) { _, tab in
-            if tab != .projects, places.threads[.projects] == nil { opened = [] }
+            if tab != .projects, places.threads[.projects] == nil { read = [] }
         }
         .overlay {
             if lists.coordinators.isEmpty, others.isEmpty {
@@ -156,16 +183,7 @@ private struct ProjectList: View {
             date: model.board.water.date(at: model.board.time),
             width: width + sides.leading + sides.trailing, scale: displayScale,
             tint: WaterTint(in: scheme), band: measures.water, bars: measures.bars,
-            row: 22 * min(1.6, unit), names: measures.names)
-    }
-
-    /// Which coordinator each row is, or belongs to.
-    private func owners(of families: [ThreadFamily]) -> [Int] {
-        var owner = -1
-        return ThreadListRow.rows(of: families) { model.board.openFamilies.contains($0.id) }.map {
-            if $0.depth == 0 { owner += 1 }
-            return owner
-        }
+            names: measures.names)
     }
 
     private func rows(_ projects: [ProjectSummary]) -> some View {
@@ -173,6 +191,16 @@ private struct ProjectList: View {
             ProjectButton(
                 project: project, begin: { places.begin(in: project.id, with: shell) },
                 search: { places.search(.project(id: project.id, name: project.name)) })
+        }
+    }
+
+    /// What waits for the person in each, the first one first.
+    private func entries(
+        _ attention: Attention?, of families: [ThreadFamily]
+    ) -> [String: [Attention.Entry]] {
+        let entries = (attention?.entries ?? []).sorted(by: Attention.Entry.comesBefore)
+        return families.reduce(into: [:]) { all, family in
+            all[family.id] = entries.filter { $0.belongs(to: family.id) }
         }
     }
 
@@ -312,33 +340,5 @@ private struct BandRow: View {
         .buttonStyle(.plain)
         .accessibilityLabel(questions == 1 ? "1 open question" : "\(questions) open questions")
         .accessibilityHint("Shows the Inbox")
-    }
-}
-
-/// The heading over the coordinators says how they're sorted, and changes it.
-private struct OrderMenu: View {
-    @Binding var order: CoordinatorOrder
-
-    var body: some View {
-        Menu {
-            Picker("Sort", selection: $order) {
-                ForEach(CoordinatorOrder.allCases) { Text($0.title).tag($0) }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Text(order.title).font(.title3.bold())
-                Image(systemName: "chevron.up.chevron.down").imageScale(.small)
-                    .accessibilityHidden(true)
-            }
-            .foregroundStyle(Shade.words)
-            .frame(minHeight: RowSize.least)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .textCase(nil)
-        .padding(.vertical, -10)
-        // Apple Vision Pro takes no name from a menu's own label.
-        .accessibilityLabel("Sorted by \(order.title)")
-        .accessibilityIdentifier("order")
     }
 }

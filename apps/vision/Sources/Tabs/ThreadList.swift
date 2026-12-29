@@ -17,6 +17,8 @@ struct ThreadList<Content: View>: View {
     let families: [ThreadFamily]
     /// Those it has as cards above the rows.
     let cards: [ThreadFamily]
+    /// Whether a family's threads can be listed below it.
+    let folds: Bool
     /// Reads what it has besides the board's threads.
     let onRefresh: () async -> Void
     /// Threads left it by the person's own doing.
@@ -30,13 +32,14 @@ struct ThreadList<Content: View>: View {
     @State private var prompt: ThreadPrompt?
 
     init(
-        tab: AppTab, families: [ThreadFamily], cards: [ThreadFamily] = [],
+        tab: AppTab, families: [ThreadFamily], cards: [ThreadFamily] = [], folds: Bool = true,
         onRefresh: @escaping () async -> Void = {},
         onLeave: @escaping ([ThreadSummary]) -> Void = { _ in }, @ViewBuilder content: () -> Content
     ) {
         self.tab = tab
         self.families = families
         self.cards = cards
+        self.folds = folds
         self.onRefresh = onRefresh
         self.onLeave = onLeave
         self.content = content()
@@ -72,8 +75,8 @@ struct ThreadList<Content: View>: View {
             .accessibilityIdentifier("threads")
             // Those that are gone aren't meant any more.
             .onChange(of: families, initial: true) {
-                let (all, board) = (cards + families, model.board)
-                ahead?.order(.list(tab)) { ThreadOrder(families: all, open: board.openFamilies).ids }
+                let (all, board, folds) = (cards + families, model.board, folds)
+                ahead?.order(.list(tab)) { ThreadOrder(families: all, open: folds ? board.openFamilies : []).ids }
                 guard !picked.isEmpty else { return }
                 picked = picked.filter { id in families.contains { $0.contains(id) } }
             }
@@ -83,7 +86,7 @@ struct ThreadList<Content: View>: View {
     }
 
     private var order: ThreadOrder {
-        ThreadOrder(families: cards + families, open: model.board.openFamilies)
+        ThreadOrder(families: cards + families, open: folds ? model.board.openFamilies : [])
     }
 
     private var links: ThreadLinks {
@@ -253,8 +256,6 @@ struct ThreadRows: View {
     let places: ThreadLists.Places
     /// The names with what was searched for in them, by thread.
     var titles: [String: AttributedString] = [:]
-    /// The coordinators' water, where they show what their projects are at.
-    var water: WaterPictures?
     /// Whether each has a disc in its colour.
     var haveDiscs = false
     /// Whether the families show their threads, whatever the person folded.
@@ -265,27 +266,16 @@ struct ThreadRows: View {
         let rows = ThreadListRow.rows(of: families) {
             opensAll || board.openFamilies.contains($0.id)
         }
-        // The list would crash on news that its rows' closure hears of before the rows do.
-        let coordinators = water == nil ? [:] : board.decisions?.coordinators ?? [:]
         ForEach(rows) { row in
-            Group {
-                if let water, let coordinator = coordinators[row.id] {
-                    CoordinatorRow(
-                        row: row, coordinator: coordinator, water: { water.rows[row.id] },
-                        sign: places.signs[row.id], isLast: row.id == rows.last?.id,
-                        onFold: { fold(row) })
-                } else {
-                    ThreadRow(
-                        row: row, style: style,
-                        // Under its family that goes without saying.
-                        place: row.depth == 0 ? places.names[row.id] : nil,
-                        sign: places.signs[row.id], title: titles[row.id], hasDisc: haveDiscs,
-                        onFold: { fold(row) })
-                }
-            }
+            ThreadRow(
+                row: row, style: style,
+                // Under its family that goes without saying.
+                place: row.depth == 0 ? places.names[row.id] : nil,
+                sign: places.signs[row.id], title: titles[row.id], hasDisc: haveDiscs,
+                onFold: { fold(row) }
+            )
             .tag(row.id)
             .modifier(RowPlace(id: row.id))
-            .modifier(PinDraggable(id: water == nil || row.depth > 0 ? nil : row.id))
             .modifier(
                 ThreadSwipeActions(family: row.family, hand: hand) { order.next(after: row.id) })
         }
