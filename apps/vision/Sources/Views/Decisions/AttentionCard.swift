@@ -30,9 +30,11 @@ struct AttentionCard: View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 header
-                Text(stop.title)
-                    .font(titleFont)
-                    .fixedSize(horizontal: false, vertical: true)
+                if let title = stop.title {
+                    Text(title)
+                        .font(titleFont)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if case .one(let entry) = stop {
                     if entry.kind == .approval, let command = entry.detail {
                         Text(command)
@@ -139,12 +141,12 @@ struct AttentionChip: View {
                     .signed(in: stop.kind.shade)
                     .onDisc(disc)
                     .accessibilityHidden(true)
-                Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
+                Text(stop.label).bold().frame(maxWidth: 150, alignment: .leading)
             }
             TimelineView(.everyMinute) { time in
                 let brief = stop.brief(at: time.date)
                 Text(brief)
-                    .accessibilityLabel(brief == stop.kind.spoken ? brief : "\(stop.kind.spoken), \(brief)")
+                    .accessibilityLabel(brief == stop.kind.spoken || stop.kind == .loose ? brief : "\(stop.kind.spoken), \(brief)")
                     .foregroundStyle(Shade.softWords)
                     .frame(maxWidth: 170, alignment: .leading)
             }
@@ -179,7 +181,7 @@ struct OthersChip: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
-            Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+            Text(Word.atWork(paces.count { $0.state == .working })).foregroundStyle(Shade.softWords)
             Spacer(minLength: 0)
         }
         .font(.body)

@@ -95,6 +95,46 @@ struct AttentionChoice: Equatable, Sendable, Identifiable {
     var receipt = ""
 }
 
+/// What an answer is called and its sign: the same in the Inbox, in a thread, and outside
+/// of the app.
+struct AnswerWords: Equatable, Sendable {
+    let title: String
+    /// For buttons in small places.
+    var short: String?
+    let symbol: String
+    /// Whether it's the suggested one. Of an approval none is: an agent that asks first isn't
+    /// sure itself.
+    var isMain = false
+    var receipt = ""
+
+    static let allowOnce = Self(
+        title: "Allow once", short: "Allow", symbol: "checkmark", receipt: "Allowed once")
+    static let allowAlways = Self(
+        title: "Always allow here", short: "Always", symbol: "checkmark.circle.fill",
+        receipt: "Allowed here")
+    static let deny = Self(title: "Don’t allow", symbol: "xmark", receipt: "Not allowed")
+    static let startPlan = Self(
+        title: "Start", symbol: "play.fill", isMain: true, receipt: "Plan started")
+    static let changePlan = Self(
+        title: "Change…", short: "Change", symbol: "pencil", receipt: "Back to planning")
+    static let enterKey = Self(title: "Enter it", symbol: "key.fill", isMain: true)
+    static let skip = Self(title: "Skip", symbol: "arrow.forward.to.line", receipt: "Skipped")
+}
+
+extension AttentionChoice {
+    init(id: String, _ words: AnswerWords, effect: Effect) {
+        self.init(
+            id: id, title: words.title, short: words.short, symbol: words.symbol, isMain: words.isMain,
+            effect: effect, receipt: words.receipt)
+    }
+
+    /// Whether its sign says something. An answer to a question only has its words.
+    var hasTellingSign: Bool {
+        if symbol != "checkmark" { return true }
+        return if case .answer(let answer) = effect { answer.action != .answer } else { false }
+    }
+}
+
 extension Attention.Entry {
     /// What the person can do, the suggested one among them.
     var choices: [AttentionChoice] {
@@ -206,32 +246,20 @@ extension Attention.Entry {
 
     private var secretChoices: [AttentionChoice] {
         [
-            .init(
-                id: "secret", title: "Enter it", symbol: "key.fill", isMain: true,
-                effect: .enterSecret),
-            .init(
-                id: "decline", title: "Skip", symbol: "arrow.forward.to.line",
-                effect: .answer(act(.decline)), receipt: "Skipped"),
+            .init(id: "secret", .enterKey, effect: .enterSecret),
+            .init(id: "decline", .skip, effect: .answer(act(.decline))),
         ]
     }
 
-    /// None is suggested: an agent that asks first isn't sure itself.
     private var approvalChoices: [AttentionChoice] {
         let known = options.compactMap { option -> AttentionChoice? in
             switch option.value {
             case "allow":
-                .init(
-                    id: option.value, title: "Allow once", short: "Allow", symbol: "checkmark",
-                    effect: .answer(act(.allow)), receipt: "Allowed once")
+                .init(id: option.value, .allowOnce, effect: .answer(act(.allow)))
             case "allowAlways":
-                .init(
-                    id: option.value, title: "Always allow here", short: "Always",
-                    symbol: "checkmark.circle.fill", effect: .answer(act(.allowAlways)),
-                    receipt: "Allowed here")
+                .init(id: option.value, .allowAlways, effect: .answer(act(.allowAlways)))
             case "deny":
-                .init(
-                    id: option.value, title: "Don’t allow", symbol: "xmark",
-                    effect: .answer(act(.deny)), receipt: "Not allowed")
+                .init(id: option.value, .deny, effect: .answer(act(.deny)))
             default: nil
             }
         }
@@ -242,19 +270,13 @@ extension Attention.Entry {
         let accepts = Set(options.map(\.value))
         guard accepts.contains("allow") else { return [openThread] }
         return [
-            .init(
-                id: "allow", title: "Start", symbol: "play.fill", isMain: true,
-                effect: .answer(act(.allow)), receipt: "Plan started"),
+            .init(id: "allow", .startPlan, effect: .answer(act(.allow))),
             .init(
                 id: "plan", title: "Read", symbol: "text.alignleft",
                 effect: .readPlan),
         ]
             + (accepts.contains("deny")
-                ? [
-                    .init(
-                        id: "change", title: "Change…", short: "Change", symbol: "pencil",
-                        effect: .write(.deny))
-                ] : [])
+                ? [.init(id: "change", .changePlan, effect: .write(.deny))] : [])
     }
 
     private var stuckChoices: [AttentionChoice] {

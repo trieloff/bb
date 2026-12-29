@@ -46,10 +46,10 @@ extension SmokeTests {
             until { value(started).contains("Fix the flaky checkout test") && value(started).contains("Find out why") },
             value(started))
         // The list leaves out one that was archived, so it's read by itself.
-        let archived = call("Archived 4 threads")
+        let archived = call("Settled 4 threads")
         bring(archived)
         XCTAssertTrue(
-            until { value(archived).contains("Measure the contrast of all pages, Archived") }, value(archived))
+            until { value(archived).contains("Measure the contrast of all pages, Settled") }, value(archived))
         let failed = call("bb thread tell", "Failed, Exit 1")
         bring(failed)
         XCTAssertTrue(failed.exists, "What failed doesn't look like it")
@@ -97,7 +97,7 @@ extension SmokeTests {
 
     func testShowsDecisionsInSmall() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["looks-steps", "looks-decisions"]))
-        let current = call("2 questions, 1 to do", "Open")
+        let current = call("2 questions, 1 next step", "Open")
         expect(current, "The card that's up isn't there")
         XCTAssertTrue(call("1 question", "Dark, Answered").exists, "It doesn't say what the answer was")
         XCTAssertTrue(call("1 question", "Replaced").exists, "It doesn't say what became of the one before")

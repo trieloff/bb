@@ -287,7 +287,7 @@ extension Attention.Entry.Kind {
         case .approval: "Asks first"
         case .plan: "Plan"
         case .ready: "Next step"
-        case .loose: "For you"
+        case .loose: Word.forYou
         }
     }
 }

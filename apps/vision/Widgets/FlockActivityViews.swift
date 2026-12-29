@@ -26,17 +26,20 @@
             return time.formatted(date: .omitted, time: .shortened)
         }
 
-        var work: String { state.working == 0 ? "Nobody at work" : "\(state.working) at work" }
+        var work: String { Word.atWork(state.working) }
 
         var headline: String {
             if let undo { return undo.text }
-            return entry?.headline ?? (state.waiting > 0 ? "\(state.waiting) for you" : "Nothing for you")
+            if entry?.kind == .loose { return forYou }
+            return entry?.headline ?? (state.waiting > 0 ? Word.waiting(state.waiting) : Word.nothing)
         }
 
+        /// "For you 2"
+        private var forYou: String { Word.forYou(state.card?.things ?? 1) }
+
         var what: String {
-            guard let card = state.card, let entry else { return "" }
+            guard let entry else { return "" }
             if state.isUnsent == true { return "Not sent" }
-            if let things = card.things { return Attention.Stop.things(things) }
             return entry.text
         }
 
@@ -49,7 +52,10 @@
         /// Since when it stands still.
         var stuckSince: Date? { entry?.kind == .stuck && state.isUnsent != true ? entry?.since : nil }
 
-        var next: String { entry.map { "\($0.kind == .loose ? "Yours" : $0.name) is next" } ?? "Nothing left" }
+        var next: String {
+            guard let entry else { return "Nothing left" }
+            return entry.kind == .loose ? "Next: \(forYou)" : "\(entry.name) is next"
+        }
 
         var tone: Tone { undo == nil ? entry?.kind.tone ?? .plain : .plain }
         var symbol: String {
@@ -538,7 +544,7 @@
                             .accessibilityHidden(true)
                     }
                     Text(news.state.waiting, format: .number)
-                        .accessibilityLabel("\(news.state.waiting) waiting")
+                        .accessibilityLabel(Word.waiting(news.state.waiting))
                 } else {
                     if !isNarrow { Circle().frame(width: 7, height: 7).accessibilityHidden(true) }
                     Text(news.state.working, format: .number).accessibilityLabel(news.work)
@@ -593,7 +599,7 @@
             .foregroundStyle(shade.inWriting)
             .environment(\.colorScheme, .dark)
             .accessibilityElement()
-            .accessibilityLabel(isCalm ? news.work : "\(news.headline), \(news.state.waiting) waiting")
+            .accessibilityLabel(isCalm ? news.work : "\(news.headline), \(Word.waiting(news.state.waiting))")
         }
 
         private var shade: Shade { news.isOld ? .softWords : news.shade }

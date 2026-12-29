@@ -130,6 +130,13 @@ struct AttentionTests {
                 == #"{"action":"later","entryId":"l","holdSeconds":5,"until":9000}"#)
     }
 
+    @Test func countsLooseEndsBesideTheirName() {
+        let loose = Attention.Stop.loose([entry("a", .loose), entry("b", .loose)])
+        #expect(loose.name == "For you" && loose.label == "For you 2" && loose.headline == "For you 2")
+        #expect(loose.title == nil)
+        #expect(Word.parts(questions: 2, steps: 1, loose: 3) == ["2 questions", "1 next step", "For you 3"])
+    }
+
     @Test func saysWhoWaitsAndSinceWhen() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current

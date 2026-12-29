@@ -144,7 +144,7 @@ private struct WorkRow: View {
     }
 
     private func spoken(_ state: String?, _ figures: [ThreadFigure]) -> String {
-        ([family.isUnread ? "Unread" : nil, family.isWorking ? "Working" : nil, state?.nonEmpty, place, time]
+        ([family.isUnread ? Word.unread : nil, family.isWorking ? Word.working : nil, state?.nonEmpty, place, time]
             + figures.map(\.spoken))
             .compactMap(\.self).joined(separator: ", ")
     }

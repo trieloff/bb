@@ -49,7 +49,10 @@ struct CoordinatorFigures {
             ]
         }
         if let workers = coordinator.archivedWorkers {
-            counts.append(Count(label: "workers archived", symbol: "archivebox", value: workers))
+            // Only the plugin knows of coordinators, so it's there.
+            let ending = Ending.settled
+            counts.append(
+                Count(label: "workers \(ending.word.lowercased())", symbol: ending.symbol, value: workers))
         }
         return counts.filter { $0.value > 0 }
     }

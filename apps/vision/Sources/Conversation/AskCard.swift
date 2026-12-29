@@ -13,11 +13,11 @@ struct AskCard: View {
             FittingScroll(limit: max(120, shell.room * 0.4)) { content }
             if case .secrets(let secrets) = ask {
                 FlowLayout {
-                    ChoiceButton(title: "Enter…", isProminent: true) {
+                    ChoiceButton(.enterKey) {
                         shell.request = .secrets(secrets, pending)
                     }
                     ChoiceButton(
-                        title: "Decline", isBusy: pending.chosen[ask.id] == Pending.declining
+                        .skip, isBusy: pending.chosen[ask.id] == Pending.declining
                     ) { Task { await pending.decline(ask) } }
                     .accessibilityHint("Goes on without it")
                 }
@@ -27,9 +27,8 @@ struct AskCard: View {
                 FlowLayout {
                     ForEach(choices) { choice in
                         ChoiceButton(
-                            title: choice.title, isProminent: choice.role == .main,
-                            isBusy: pending.chosen[ask.id] == choice.id
-                        ) { Task { await pending.choose(choice, for: ask) } }
+                            choice.words(forPlan: isPlan), isBusy: pending.chosen[ask.id] == choice.id
+                        ) { choose(choice) }
                     }
                 }
                 .disabled(pending.isBusy(ask))
@@ -96,6 +95,16 @@ struct AskCard: View {
         case .approval: .approval
         case .plan: .plan
         case .secrets: .secret
+        }
+    }
+
+    private var isPlan: Bool { if case .plan = ask { true } else { false } }
+
+    private func choose(_ choice: ThreadAsk.Choice) {
+        Task {
+            await pending.choose(choice, for: ask)
+            // What should be different is for the person to write.
+            if isPlan, choice.decision == .deny, pending.failure == nil { shell.composer.expectWriting() }
         }
     }
 

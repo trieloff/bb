@@ -8,8 +8,6 @@ struct ThreadHand {
     /// The threads left the list; go on with the next.
     let onRemoval: ([ThreadSummary], String?) -> Void
 
-    private var isSettling: Bool { board.decisions != nil }
-
     func ask(_ prompt: ThreadPrompt) { self.prompt = prompt }
 
     func perform(_ action: ThreadBoard.Action, on families: [ThreadFamily]) {
@@ -42,7 +40,7 @@ struct ThreadHand {
         Task {
             guard let children = await count(threads, for: .archive) else { return }
             if children > 0 || threads.count > 1 {
-                prompt = .archive(threads, children: children, isSettling: isSettling, next: next)
+                prompt = .archive(threads, children: children, ending: board.ending, next: next)
             } else if await board.perform(on: threads, { _ in .archive }) {
                 onRemoval(threads, next)
             }
@@ -95,12 +93,12 @@ extension ThreadHand {
     /// - Parameter next: the thread to go on with once this one is settled.
     func settle(_ family: ThreadFamily, next: @escaping () -> String?) -> Deed {
         Deed(
-            title: isSettling ? "Settle" : "Archive", symbol: isSettling ? "checkmark" : "archivebox"
+            title: board.ending.verb, symbol: board.ending.symbol
         ) { archive([family], next: next()) }
     }
 
     func unsettle(_ family: ThreadFamily) -> Deed {
-        Deed(title: isSettling ? "Un-settle" : "Unarchive", symbol: "arrow.uturn.backward") {
+        Deed(title: board.ending.undoing, symbol: "arrow.uturn.backward") {
             perform(.unarchive, on: [family])
         }
     }
@@ -115,7 +113,7 @@ extension ThreadHand {
         switch family.shelf.parking {
         case .settled: [unsettle(family)]
         case .snoozed: [wake(family), settle(family, next: next)]
-        case nil: (isSettling ? [snooze(family)] : []) + [settle(family, next: next)]
+        case nil: (board.decisions != nil ? [snooze(family)] : []) + [settle(family, next: next)]
         }
     }
 

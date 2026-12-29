@@ -220,7 +220,7 @@ struct PanelChoice: View {
                 HStack(spacing: 7) {
                     if choice.swatch != nil {
                         Swatch(code: choice.swatch)
-                    } else if choice.symbol != "checkmark" {
+                    } else if choice.hasTellingSign {
                         Image(systemName: choice.symbol).imageScale(.small)
                     }
                     Text(choice.title).bold()

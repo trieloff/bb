@@ -15,7 +15,7 @@ struct FlockPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                [isCalm ? "Nothing for you" : nil, desk.attention?.calm, desk.water?.spoken]
+                [isCalm ? Word.nothing : nil, desk.attention?.calm, desk.water?.spoken]
                     .compactMap(\.self).joined(separator: ". ")
             )
             .accessibilityIdentifier(isCalm ? "nothing-waits" : "flock")
@@ -29,7 +29,7 @@ struct FlockPage: View {
             if working > 0 {
                 Text("\(working)").font(.system(.largeTitle, weight: .medium)).monospacedDigit()
                     .foregroundStyle(Shade.going)
-                Text("at work").wristFont(.small)
+                Text(Word.atWork.lowercased()).wristFont(.small)
             } else {
                 Image(systemName: "checkmark").font(.title2.weight(.semibold))
                     .foregroundStyle(Shade.going)
