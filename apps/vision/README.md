@@ -1006,11 +1006,10 @@ once, and doesn't replace a round before a release.
   run lists them.
 - The logs and what was on the screen when a test failed stay with the run for a week.
 
-`.github/workflows/fork-reviews.yml` has Claude and Codex review the pull request, through
-the pipeline of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is
-`on`. It needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock,
-which code in a pull request from a branch of this repository can read. It can't run yet:
-the pipeline installs with npm, and this repository has pnpm.
+`.github/workflows/fork-reviews.yml` has Claude review the pull request, through the pipeline
+of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is `on`. It
+needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock. Pull
+requests from forks don't get it, and no review. A draft is reviewed once it's ready.
 
 ## TestFlight
 
