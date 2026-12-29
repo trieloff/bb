@@ -103,7 +103,9 @@ extension SmokeTests {
             until(within: 10) { messageBox.exists && messageBox.label.contains(DemoThread.search.title) },
             "The agent's thread doesn't open")
         XCTAssertTrue(try heard().contains("Find this in bb: “zebra”"), (try? heard()) ?? "")
-        XCTAssertTrue(try heard().contains(#""projectId":"proj_personal""#), (try? heard()) ?? "")
+        for part in [#""projectId":"proj_personal""#, #""permissionMode":"accept-edits""#] {
+            XCTAssertTrue(try heard().contains(part), (try? heard()) ?? "")
+        }
     }
 
     /// Goes into the field without writing anything.
