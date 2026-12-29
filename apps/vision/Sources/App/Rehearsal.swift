@@ -18,8 +18,8 @@
             let links: String
             /// See `Fold.pretended`.
             let fold: Double
-            /// How many seconds something done can be taken back.
-            let undoTime: Double
+            /// How many seconds something done can be taken back, if the test depends on it.
+            let undoTime: Double?
             /// Nearly all go without, as it would stay on the Lock Screen.
             let hasLiveActivity: Bool
             /// Whether the system ends the page while the app is in the background, as
@@ -44,6 +44,10 @@
         @ObservationIgnored fileprivate var others = 0
 
         private(set) var isHurried = false
+        /// Whether what goes away by itself stays for long. On a slow Mac it would be gone
+        /// before a test gets to it.
+        @ObservationIgnored private var lingers = false
+        private static let longTime = Duration.seconds(120)
         @ObservationIgnored private var losesPage = false
         @ObservationIgnored private var looks: Set<String> = []
         fileprivate var hasVoiceOver: Bool { looks.contains("voice") }
@@ -53,6 +57,8 @@
                 let server = URL(string: address)
             else { return }
             isHurried = !UserDefaults.standard.bool(forKey: "animated")
+            lingers = UserDefaults.standard.bool(forKey: "lingers")
+            if lingers { InboxFocus.usualTickTime = Self.longTime }
             // Of a test that failed.
             UserDefaults.standard.removeObject(forKey: "pretendFold")
             hurry()
@@ -142,8 +148,13 @@
             losesPage = order.losesPage
 
             let model = AppModel()
-            model.board.undoTime = .seconds(order.undoTime)
-            model.board.desk.holdTime = .seconds(min(order.undoTime, AttentionAnswer.holdTime))
+            if let time = order.undoTime {
+                model.board.undoTime = .seconds(time)
+                model.board.desk.holdTime = .seconds(min(time, AttentionAnswer.holdTime))
+            } else if lingers {
+                model.board.undoTime = Self.longTime
+                model.board.desk.holdTime = Self.longTime
+            }
             // Not the page this window had last.
             if order.server != nil { model.requestedPage = .init(path: "/") }
             await withCheckedContinuation { opening in
