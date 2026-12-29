@@ -1299,10 +1299,12 @@ for it with the page's box.
   stands beside it, and `Shade.link`, `.linkGround`, `.inWords` and `.suggestion` are the
   thread's there and the app's blue elsewhere. A colour that says how something stands
   stays the same everywhere.
-- Where threads come together, each has its own colour: `ThreadTile` in Work, and
-  `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
-  in the box. A sign on it is amber or red if the person has to act, and in the
-  thread's own colour otherwise.
+- Where threads come together, `ThreadTile` stands for each: in the lists, ⌘K, suggestions,
+  letters, the Inbox, Up next, the details and the box. What goes on in it is a sign in a
+  circle at its corner, amber or red if the person has to act. What's of several threads has
+  only the circle (`EventDisc`).
+- The suggested answer to a question is in the colours of the thread that asks, as in that
+  thread (`colours(of: entry)`).
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of three textures by its ID, whatever its pictures are: grain, print or
@@ -1367,9 +1369,7 @@ is new belongs there, not beside the box.
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
 Coordinators are a list of their own there, above the threads that match no better, and
-three at most, so that threads stay in view. As
-people in Messages do, they have a filled disc; a thread has only a bubble in its colour,
-and says whom it works for. The letters found are bold, not coloured: colour is for
+three at most, so that threads stay in view. A thread says whom it works for. The letters found are bold, not coloured: colour is for
 what's mentioned already.
 
 `DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The

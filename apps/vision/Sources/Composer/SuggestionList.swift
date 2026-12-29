@@ -274,20 +274,13 @@ struct SuggestedPlace {
     }
 }
 
-/// A coordinator has a disc, as a person has in Messages. A thread has only a sign in its
-/// colour, and a project its picture.
+/// What stands for a thread or a project everywhere, or the sign of what else there is.
 private struct SuggestionSign: View {
-    @Environment(AppModel.self) private var model
     let item: PromptSuggestions.Item
 
     var body: some View {
         if let id = item.threadID {
-            let colours = model.board.colours(of: id)
-            if item.isCoordinator {
-                ThreadDisc(colours: colours) { Image(systemName: Coordinator.symbol) }
-            } else {
-                Image(systemName: "bubble.left").foregroundStyle(colours?.ink ?? .softWords)
-            }
+            ThreadTile(id: id, name: item.title, side: 28)
         } else if let id = item.projectID {
             ProjectTile(id: id, name: item.title, side: 26)
         } else {

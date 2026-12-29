@@ -13,7 +13,15 @@ struct ThreadTile: View {
     let name: String
     /// How large it is at the usual text size.
     var side = 44.0
+    /// What goes on in it, small at its corner.
+    var sign: Sign?
     @State private var made: Made?
+
+    struct Sign: Equatable {
+        let symbol: String
+        /// Nil for the thread's own.
+        var shade: Shade?
+    }
 
     enum Look: Hashable, Sendable {
         /// By its hash.
@@ -63,6 +71,7 @@ struct ThreadTile: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
         .animation(.easeOut(duration: 0.15), value: image == nil)
+        .overlay(alignment: .bottomTrailing) { if let sign { CornerSign(sign: sign, side: side, own: colours.ink) } }
         .accessibilityHidden(true)
         .task(id: need) { await make(need, cover, side) }
     }
@@ -117,41 +126,42 @@ struct ThreadTile: View {
     }
 }
 
-/// A thread among others where there's little room: a disc in its colour. How the thread
-/// stands keeps its own sign and colour on it.
-struct ThreadDisc<Sign: View>: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
-    /// Nil for something of several threads, or of one that isn't known.
-    let colours: SkyColours?
-    var side = 30.0
-    /// How large what's on it is.
-    var share = 0.47
-    /// Whether it's as large as the text wants it, rather than only up to 1.6 times.
-    var growsOn = false
-    @ViewBuilder let sign: Sign
+/// A sign in a circle over the corner of a tile, which leaves the picture free.
+private struct CornerSign: View {
+    let sign: ThreadTile.Sign
+    /// The tile's.
+    let side: Double
+    /// The thread's colour.
+    let own: Shade
+
+    /// Nothing shows through it, wherever it is.
+    private static let ground = Shade(.white, dark: Color(hex: 0x1C1C1E), glass: Color(hex: 0x2C2D35))
 
     var body: some View {
-        let usual = side
-        let side = usual * (growsOn ? scale : min(scale, 1.6))
-        sign
-            .font(
-                growsOn
-                    ? .growing(usual * share, .medium, with: .subheadline, at: typeSize)
-                    : .system(size: side * share, weight: .medium))
-            .foregroundStyle(colours?.onTile ?? .softWords)
-            .frame(width: side, height: side)
-            .background(colours?.tile ?? .hollow, in: .circle)
+        let size = max(14, side * 0.44)
+        Image(sign: sign.symbol)
+            .font(.system(size: size * 0.8, weight: .semibold))
+            .foregroundStyle(sign.shade ?? own)
+            .frame(width: size, height: size)
+            .background(Self.ground, in: .circle)
+            .offset(x: size * 0.3, y: size * 0.3)
     }
 }
 
-extension ThreadDisc where Sign == Text {
-    /// With the letters of whom it works for. They grow as far as the words beside them, and the
-    /// disc with them: where there's no room for that, a list leaves it out.
-    init(_ place: String, colours: SkyColours?) {
-        self.init(colours: colours, share: 0.4, growsOn: true) {
-            Text(ThreadTile.letters(of: place))
-        }
+/// Something of several threads, or of one that isn't known: its sign in a circle.
+struct EventDisc: View {
+    @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
+    let sign: ThreadTile.Sign
+    var side = 30.0
+
+    var body: some View {
+        let side = side * min(scale, 1.6)
+        Image(sign: sign.symbol)
+            .font(.system(size: side * 0.47, weight: .medium))
+            .foregroundStyle(sign.shade ?? .softWords)
+            .frame(width: side, height: side)
+            .background(Shade.hollow, in: .circle)
+            .accessibilityHidden(true)
     }
 }
 

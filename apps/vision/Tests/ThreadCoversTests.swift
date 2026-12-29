@@ -152,10 +152,11 @@ struct ThreadCoversTests {
     }
 
     @Test func tellsOnlyWhatWaitsForThePersonByColour() {
-        for state in [ThreadSummary.State.running, .unread, .idle] {
-            #expect(state.shadeOnDisc == nil)
+        for state in [ThreadSummary.State.running, .unread] {
+            #expect(state.signOnTile != nil && state.signOnTile?.shade == nil)
         }
-        #expect(ThreadSummary.State.needsYou.shadeOnDisc != nil)
-        #expect(ThreadSummary.State.failed.shadeOnDisc != nil)
+        #expect(ThreadSummary.State.idle.signOnTile == nil)
+        #expect(ThreadSummary.State.needsYou.signOnTile?.shade == .asking)
+        #expect(ThreadSummary.State.failed.signOnTile?.shade == .alarming)
     }
 }

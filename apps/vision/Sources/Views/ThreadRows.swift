@@ -52,8 +52,8 @@ struct ThreadRow: View {
     var sign: Attention.Entry.Kind?
     /// Instead of the thread's own, for one with the words searched for.
     var title: AttributedString?
-    /// Whether it has a disc in its colour before it.
-    var hasDisc = false
+    /// Whether it has its picture before it.
+    var hasTile = false
     /// Nil where its family isn't listed below it.
     let onFold: (() -> Void)?
 
@@ -74,8 +74,8 @@ struct ThreadRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if hasDisc, !typeSize.isAccessibilitySize {
-                ThreadDisc(place ?? thread.projectName, colours: model.board.colours(of: thread))
+            if hasTile, !typeSize.isAccessibilitySize {
+                ThreadTile(id: thread.id, name: thread.title, side: 30)
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
