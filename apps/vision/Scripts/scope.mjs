@@ -19,6 +19,7 @@ const APP = "apps/vision/";
 const SCRIPTS = `${APP}Scripts/`;
 const ON_LINUX = [
   /\.md$/u,
+  /^apps\/vision\/docs\//u,
   /^apps\/vision\/push\/(?!samples\/)/u,
   /^\.github\/workflows\/fork-(again|reviews|nightly|testflight)\.yml$/u,
 ];
