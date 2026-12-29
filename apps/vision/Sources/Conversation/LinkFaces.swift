@@ -76,15 +76,12 @@ struct GitHubFace: View {
     /// As much of them as there's room for.
     private var facts: some View {
         ViewThatFits(in: .horizontal) {
-            facts(.all)
-            facts(.some)
-            facts(.few)
+            facts(isShort: false)
+            facts(isShort: true)
         }
     }
 
-    private enum Share { case all, some, few }
-
-    @ViewBuilder private func facts(_ share: Share) -> some View {
+    @ViewBuilder private func facts(isShort: Bool) -> some View {
         let word = hasActions || isComment ? nil : github.word
         let lines = github.additions.flatMap { added in github.deletions.map { (added, $0) } }
         let comments = github.comments ?? 0
@@ -94,12 +91,8 @@ struct GitHubFace: View {
             HStack(spacing: 9) {
                 if let word { Text(word).fontWeight(.medium).foregroundStyle(github.shade ?? .softWords) }
                 if let time = github.time { Text(time) }
-                if let word = github.checksWord {
-                    HStack(spacing: 3) {
-                        Image(systemName: github.checksSymbol)
-                        if share == .all { Text(word) }
-                    }
-                    .foregroundStyle(github.checksShade)
+                if github.checksWord != nil {
+                    Image(systemName: github.checksSymbol).foregroundStyle(github.checksShade)
                 }
                 if let (added, removed) = lines {
                     HStack(spacing: 4) {
@@ -109,8 +102,8 @@ struct GitHubFace: View {
                     .monospacedDigit()
                 }
                 if let stars = github.stars { fact(stars, "star") }
-                if comments > 0, share != .few { fact(comments, "text.bubble") }
-                if let date, share != .few || github.checks == nil { Text(date) }
+                if comments > 0, !isShort { fact(comments, "text.bubble") }
+                if let date, !isShort || github.checks == nil { Text(date) }
                 if github.type == "repository", let language = preview.detail { Text(language) }
             }
             .font(.caption)
@@ -163,11 +156,12 @@ extension LinkPreviews.GitHub {
         }
     }
 
+    /// As on GitHub. The shape says it as well as the colour.
     fileprivate var checksSymbol: String {
         switch checks {
-        case "success": "checkmark"
-        case "failure": "xmark"
-        default: "clock"
+        case "success": "checkmark.circle.fill"
+        case "failure": "xmark.circle.fill"
+        default: "circle.fill"
         }
     }
 
