@@ -9,8 +9,10 @@ struct StopPage: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                WristCard(water: water) { CardWords(stop: stop) }
-                    .accessibilityIdentifier("card")
+                if let title = stop.title {
+                    WristCard(water: water) { CardWords(stop: stop, title: title) }
+                        .accessibilityIdentifier("card")
+                }
                 ReadAt()
                 switch stop {
                 case .one(let entry): under(entry)
@@ -56,10 +58,11 @@ struct StopPage: View {
 /// What the card says.
 private struct CardWords: View {
     let stop: Attention.Stop
+    let title: String
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(stop.title).wristFont(.question).privacySensitive()
+            Text(title).wristFont(.question).privacySensitive()
             if case .one(let entry) = stop {
                 if entry.needsPhone { Label("On your iPhone", systemImage: "iphone").wristFont(.body) }
                 if entry.kind == .approval, let command = entry.detail {

@@ -50,9 +50,9 @@ extension SmokeTests {
 
     func testAddsSecretsAndLeavesOtherFormsToThePage() throws {
         try begin(in: .toggle, waitingWith: Pending(asks: ["secrets"]))
-        expect(choice("Enter…"), "The request for secrets doesn't show up")
+        expect(choice("Enter it"), "The request for secrets doesn't show up")
         XCTAssertTrue(messageBox.goes(), "The message box stays")
-        choice("Enter…").tap()
+        choice("Enter it").tap()
         let key = app.secureTextFields["secret-MAIL_API_KEY"].firstMatch
         expect(key, "There's nowhere to enter the first one")
         let add = app.buttons["add-secrets"].firstMatch
@@ -69,8 +69,8 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(answer), heard)
 
         try change(.toggle, to: Pending(asks: ["secrets"]))
-        expect(choice("Decline"), "The next request doesn't show up")
-        choice("Decline").tap()
+        expect(choice("Skip"), "The next request doesn't show up")
+        choice("Skip").tap()
         expect(messageBox, "The message box doesn't come back")
         heard = try self.heard()
         XCTAssertTrue(heard.contains(#""cancel""#), heard)
@@ -455,10 +455,21 @@ extension SmokeTests {
         let projects = app.buttons.matching(identifier: "project")
         expect(projects.firstMatch, "The projects don't show up")
         XCTAssertTrue(until { projects.count > 4 }, "There are only \(projects.count)")
+        // The row scrolls, with this one at its end.
+        func bring(_ chip: XCUIElement) {
+            let window = app.windows.firstMatch.frame
+            func isSeen(_ one: XCUIElement) -> Bool { window.contains(one.frame) }
+            for _ in 0..<8 where !isSeen(chip) {
+                guard let seen = projects.allElementsBoundByIndex.last(where: isSeen) else { return }
+                if chip.frame.midX > seen.frame.midX { seen.swipeLeft() } else { seen.swipeRight() }
+            }
+        }
         let none = projects["No project"].firstMatch
+        bring(none)
         none.tap()
         XCTAssertTrue(until { none.isSelected }, "It isn't chosen")
         let demo = projects["demo-app"].firstMatch
+        bring(demo)
         demo.tap()
         XCTAssertTrue(until { demo.isSelected && !none.isSelected })
 
@@ -472,7 +483,7 @@ extension SmokeTests {
         expect(release, "The branches don't show up", within: 5)
         release.rest()
         release.tap()
-        XCTAssertTrue(until { branch.exists && branch.label.contains("release/7.2") }, "It isn't chosen")
+        XCTAssertTrue(until { branch.exists && branch.value as? String == "release/7.2" }, "It isn't chosen")
 
         startWriting()
         XCTAssertGreaterThan(

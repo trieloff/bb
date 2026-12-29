@@ -326,12 +326,12 @@ struct PinSignTests {
             text: "")
     }
 
-    @Test func putsQuestionsBeforeWhatStandsStill() {
+    @Test func hasTheSignOfWhatComesFirstInTheInbox() {
         let stuck = entry("s", .stuck)
-        #expect(PinFace.Sign([stuck], hasNews: true) == .alarming)
-        #expect(
-            PinFace.Sign([stuck, entry("q", .question), entry("k", .secret)], hasNews: true)
-                == .asking(.question, count: 2))
+        let asked = [entry("q", .question), entry("r", .ready), entry("a", .approval)]
+        #expect(PinFace.Sign(asked + [stuck], hasNews: true) == .alarming)
+        #expect(PinFace.Sign(asked, hasNews: true) == .asking(.approval, count: 2))
+        #expect(PinFace.Sign([entry("r", .ready), entry("l", .loose)], hasNews: true) == .asking(.ready, count: 1))
         #expect(PinFace.Sign([], hasNews: true) == .news)
         #expect(PinFace.Sign([entry("l", .loose)], hasNews: false) == nil)
     }

@@ -152,9 +152,9 @@ struct LaterItems: View {
 
     private var skip: some View {
         Button {
-            focus.give(entry.act(.decline), to: entry, saying: "Skipped", on: board)
+            focus.give(entry.act(.decline), to: entry, saying: AnswerWords.skip.receipt, on: board)
         } label: {
-            Label("Skip", systemImage: "arrow.forward.to.line")
+            Label(AnswerWords.skip.title, systemImage: AnswerWords.skip.symbol)
         }
     }
 }

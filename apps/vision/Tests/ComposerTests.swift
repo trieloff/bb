@@ -286,9 +286,9 @@ struct ComposerTests {
         #expect(first[0] < 600 - 3 * 50)
         #expect(try await show(2, for: "re", isAll: false) == first)
         #expect(try await show(8, for: "re", isAll: true) == first)
-        // Another word takes what it needs.
-        #expect(try await show(8, for: "rea", isAll: true)[0] < first[0] - 50)
-        #expect(try await show(1, for: "read", isAll: true)[0] > first[0] + 50)
+        // Another word takes what it needs. On a busy Mac it may rest a while before it moves.
+        #expect(await soon { (try? await show(8, for: "rea", isAll: true))?.first ?? .infinity < first[0] - 50 })
+        #expect(await soon { (try? await show(1, for: "read", isAll: true))?.first ?? 0 > first[0] + 50 })
     }
 
     private func scroll(in view: UIView) -> UIScrollView? {
