@@ -6,7 +6,7 @@ enum SiriWords {
     private static let most = 3
 
     static func waiting(_ entries: [Attention.Entry]) -> String {
-        guard !entries.isEmpty else { return "Nothing for you." }
+        guard !entries.isEmpty else { return "\(Word.nothing)." }
         let count = entries.count == 1 ? "1 thing waits." : "\(entries.count) things wait."
         let first = entries.prefix(most).map { "\($0.headline): \($0.short ?? $0.text)" }
         let rest = entries.count - first.count

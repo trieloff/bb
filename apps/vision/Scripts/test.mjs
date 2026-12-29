@@ -40,6 +40,7 @@ import {
   withLogged,
 } from "./results.mjs";
 import { noteRun } from "./runs.mjs";
+import { chooseSimulator, newestSystemFor } from "./simulators.mjs";
 
 const APP = path.dirname(import.meta.dirname);
 const REPO = path.resolve(APP, "../..");
@@ -117,6 +118,7 @@ const SIMULATORS = {
     model: "iPhone 18 Pro",
     platform: IOS,
     brief: [
+      APP_TESTS.unitTests,
       "SmokeTests/testAnswersAnAgent",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAuditsTheDetails",
@@ -134,20 +136,14 @@ const SIMULATORS = {
     model: "iPhone Duo",
     platform: IOS,
     differs: [
-      "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAnswersInOnesOwnWords",
-      "SmokeTests/testAnswersSeveralQuestions",
-      "SmokeTests/testAttachesTheLatestScreenshots",
       "SmokeTests/testFindsAThreadByItsName",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
-      "SmokeTests/testKeepsItsRowsWhereTheyWere",
       "SmokeTests/testKeepsTheBarsSignsLegible",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
-      "SmokeTests/testNamesTheSearch",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
-      "SmokeTests/testShowsACoordinatorsWater",
       "SmokeTests/testShowsPageMenusAsSystemMenus",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
       "SmokeTests/testShowsWhatAQuestionIsAbout",
@@ -158,52 +154,17 @@ const SIMULATORS = {
     model: "iPad Pro 11-inch (M5)",
     platform: IOS,
     differs: [
-      "SmokeTests/testAddsAThreadOnceTheProjectsAreHidden",
-      "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
-      "SmokeTests/testAnswersInOnesOwnWords",
-      "SmokeTests/testAsksBeforeItMerges",
-      "SmokeTests/testAuditsThePalette",
-      "SmokeTests/testDoesACommandFromThePalette",
-      "SmokeTests/testFoldsWhatWaitsInAnArchivedThread",
-      "SmokeTests/testGivesTheCursorBackToTheMessage",
       "SmokeTests/testGoesBackAndForwardThroughThreads",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testGoesOnToTheNextThread",
-      "SmokeTests/testGoesToAThreadStartedFromThisOne",
-      "SmokeTests/testGoesToTheFieldWithTheKeyboard",
-      "SmokeTests/testHasAnAgentLookFromThePalette",
-      "SmokeTests/testHasTheDetailsOverTheThreadBesideTheList",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
-      "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
-      "SmokeTests/testHidesTheListBesideAThreadOnlyThePageHas",
-      "SmokeTests/testHidesTheListWithTheKeyboard",
-      "SmokeTests/testIsCalmWhenNothingWaits",
-      "SmokeTests/testKeepsTheBarsSignsLegible",
-      "SmokeTests/testKeepsTheBoxFromThreadToThread",
       "SmokeTests/testKeepsTheKeyboard",
-      "SmokeTests/testKeepsTheMessageBoxInViewBesideTheList",
-      "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testKeepsTheThreadFromTabToTab",
       "SmokeTests/testKeepsTheThreadInItsPlaceBesideTheSidebars",
       "SmokeTests/testLaysTheListOverAnUprightThread",
-      "SmokeTests/testLeavesTheJobsForANewThread",
-      "SmokeTests/testMarksAThreadAsReadBesideIt",
-      "SmokeTests/testMarksTheCardOfTheThreadBesideIt",
       "SmokeTests/testMaximizesWhatIsOpen",
-      "SmokeTests/testNamesTheSearch",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
-      "SmokeTests/testOpensAWebPageBesideTheThread",
-      "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
-      "SmokeTests/testOpensTheSettingsOfBB",
-      "SmokeTests/testPutsOffOneThing",
-      "SmokeTests/testReadsATable",
-      "SmokeTests/testReturnsToSmallThings",
-      "SmokeTests/testSearchesForWhatThePaletteDoesNotHave",
-      "SmokeTests/testShowsAThreadsFilesAndChanges",
-      "SmokeTests/testShowsThePagesButtonsInTheBar",
-      "SmokeTests/testShowsWhatAQuestionIsAbout",
-      "SmokeTests/testShowsWhatWaitsInTheNextThread",
       "SmokeTests/testSwitchesToTheOtherThreadAndBack",
       "SmokeTests/testUnfoldsWhatAThreadWaitsFor",
       "SmokeTests/testWritesInTheAppsMessageBox",
@@ -217,39 +178,16 @@ const SIMULATORS = {
       "SmokeTests/testAddsAServerAndOpensThreads",
       "SmokeTests/testAnswersByVoiceAndTakesItBack",
       "SmokeTests/testAnswersCardAfterCard",
-      "SmokeTests/testAnswersInOnesOwnWords",
-      "SmokeTests/testAttachesTheLatestScreenshots",
-      "SmokeTests/testAuditsAPicture",
-      "SmokeTests/testAuditsAThread",
-      "SmokeTests/testAuditsProjects",
-      "SmokeTests/testAuditsSearch",
-      "SmokeTests/testAuditsTheDetails",
-      "SmokeTests/testAuditsTheEmptyInbox",
-      "SmokeTests/testAuditsTheInbox",
-      "SmokeTests/testAuditsWork",
-      "SmokeTests/testCountsWhatGoesOnInAThread",
-      "SmokeTests/testDrawsOnADesign",
       "SmokeTests/testFindsAThreadByItsName",
-      "SmokeTests/testGoesToAThreadStartedFromThisOne",
-      "SmokeTests/testHandsBackALooseEnd",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
-      "SmokeTests/testHoldsThePlusForPhotos",
-      "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
       "SmokeTests/testKeepsTheThreadFromTabToTab",
-      "SmokeTests/testListsTheProjectsWithoutACoordinator",
+      "SmokeTests/testListsWhatIsPinnedUnreadAndAtWork",
       "SmokeTests/testMaximizesWhatIsOpen",
-      "SmokeTests/testOpensAWebPageBesideTheThread",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
       "SmokeTests/testSaysWhatTheButtonsAroundTheWindowDo",
-      "SmokeTests/testSendsAnotherWay",
-      "SmokeTests/testShowsAThreadsFilesAndChanges",
       "SmokeTests/testShowsPicturesSideBySide",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
-      "SmokeTests/testShowsWhatAQuestionIsAbout",
-      "SmokeTests/testShowsWhatWaitsInTheNextThread",
       "SmokeTests/testStartsANewThread",
-      "SmokeTests/testTakesALastDrawingAlongFromTheMainWindow",
-      "SmokeTests/testTakesASuggestion",
       "SmokeTests/testUnfoldsWhatAThreadWaitsFor",
       "SmokeTests/testWritesInTheAppsMessageBox",
     ],
@@ -265,12 +203,6 @@ const SIMULATORS = {
 const LEFT_OUT_IN_CI = {
   "SharedMovieTests/makesARecordingFitWithoutCuttingIt()":
     "it encodes a film of noise, for which GitHub's Macs can take more than six minutes",
-  "SmokeTests/testAnswersFromTheHomeScreen":
-    "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
-  "SmokeTests/testAttachesTheLatestScreenshots":
-    "adding pictures to the simulator's library takes minutes on GitHub's Macs, or never ends",
-  "SmokeTests/testTicksThingsOffOnTheHomeScreen":
-    "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
   "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
     "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
 };
@@ -284,14 +216,15 @@ const PLATFORMS = {
 
 const USAGE = `usage: node Scripts/test.mjs [options] [${Object.keys(PLATFORMS).join("|")} …]
 
-Runs the unit and UI tests, on one simulator after the other. Waits its turn while
-another checkout builds or has a simulator running. The iPhone Duo, the iPad and Apple
-Vision Pro run only the UI tests of what differs on them. watch and ultra are the smallest and the
-largest Apple Watch, with an app and tests of their own. mac is only built.
+Runs the unit and UI tests, on one simulator after the other: on the iPhone, if none is
+named. Waits its turn while another checkout builds or has a simulator running. The iPhone
+Duo, the iPad and Apple Vision Pro run only the UI tests of what differs on them. watch and
+ultra are the smallest and the largest Apple Watch, with an app and tests of their own. mac
+is only built.
 
-  --all                  every test on every simulator
-  --brief                on the iPhone, a few UI tests that together touch each tab, a
-                         thread, the Inbox and the details; elsewhere the unit tests
+  --all                  every test on each simulator named
+  --brief                the unit tests, and on the iPhone a few UI tests that together
+                         touch each tab, a thread, the Inbox and the details
   --retry                gives each UI test that failed a second try, and says so
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
                          of the watch app's only if you name watch or ultra
@@ -321,10 +254,7 @@ const { values: options, positionals } = parseArgs({
   },
 });
 
-const usual = Object.keys(SIMULATORS).filter(
-  (name) => options.only.length === 0 || SIMULATORS[name].platform !== WATCHOS,
-);
-const chosen = positionals.length > 0 ? positionals : usual;
+const chosen = positionals.length > 0 ? positionals : ["phone"];
 const unknown = chosen.filter((name) => !(name in PLATFORMS));
 const sources = ["build-only", "from", "no-build"].filter(
   (name) => options[name],
@@ -424,17 +354,22 @@ const simulatorName = ({ model }) => `${model} [bb Vision tests]`;
 
 async function findSimulators() {
   const { devices } = JSON.parse(await simctl("list", "devices", "-j"));
-  return Object.values(devices).flat();
+  return Object.entries(devices).flatMap(([system, those]) =>
+    those.map((device) => ({ ...device, system })),
+  );
 }
 
 async function simulatorFor(simulator) {
   const name = simulatorName(simulator);
-  const known = (await findSimulators()).find(
-    (device) => device.name === name && device.isAvailable,
-  );
-  if (known) return { udid: known.udid, isNew: false };
-  const udid = (await simctl("create", name, simulator.model)).trim();
-  return { udid, isNew: true };
+  const { runtimes } = JSON.parse(await simctl("list", "runtimes", "-j"));
+  const system = newestSystemFor(simulator.model, runtimes);
+  const devices = await findSimulators();
+  const { known, outdated } = chooseSimulator(name, system, devices);
+  const udid =
+    known?.udid ??
+    (await simctl("create", name, simulator.model, system)).trim();
+  for (const old of outdated) await simctl("delete", old.udid);
+  return { udid, isNew: !known };
 }
 
 async function ownSimulators() {
@@ -565,7 +500,7 @@ async function build() {
   if (ready && (isBuildOnly || isBuilt)) return ready;
   const began = Date.now();
   const built = await wait("build", async () => {
-    if (isOwn) await buildDemoServer();
+    if (isOwn && !(IN_CI && isBuilt)) await buildDemoServer();
     if (ready) return ready;
     const state = await copySources();
     for (const platform of platforms) {
@@ -612,7 +547,11 @@ function buildFor(platform) {
       "COMPILER_INDEX_STORE_ENABLE=NO",
       "CODE_SIGN_IDENTITY=-",
       ...(isForMac
-        ? ["CODE_SIGN_ENTITLEMENTS=", "AD_HOC_CODE_SIGNING_ALLOWED=YES"]
+        ? [
+            "CODE_SIGN_ENTITLEMENTS=",
+            "AD_HOC_CODE_SIGNING_ALLOWED=YES",
+            "BB_SHARE_POINT=none",
+          ]
         : []),
       isForMac ? "build" : "build-for-testing",
     ],

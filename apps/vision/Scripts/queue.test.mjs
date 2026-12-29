@@ -4,17 +4,16 @@ import { once } from "node:events";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { after, afterEach, test } from "node:test";
+import { afterEach, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
+import { makeFolder } from "./temporary.mjs";
 
-const cache = mkdtempSync(path.join(os.tmpdir(), "bb-vision-queue-"));
+const cache = makeFolder("queue");
 process.env.BB_VISION_CACHE = cache;
 delete process.env.BB_VISION_TURN;
 delete process.env.CI;
@@ -38,7 +37,6 @@ afterEach(() => {
   for (const child of children) child.kill("SIGKILL");
   children.clear();
 });
-after(() => rmSync(cache, { recursive: true, force: true }));
 
 function another(what) {
   const code = `

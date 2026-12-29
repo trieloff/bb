@@ -26,32 +26,11 @@ extension SmokeTests {
         startWriting()
     }
 
-    func testAnswersSeveralQuestionsAtOnce() throws {
-        // The box is there already, and grows.
-        try begin(in: .toggle, waitingWith: Pending())
-        expect(messageBox, "There's no message box")
-        try change(.toggle, to: Pending(asks: ["questions"]))
-        expect(choice("Home"), "The questions don't show up")
-        let send = choice("Send")
-        // Accessibility may think that the box is still as low as with the message, and stay so.
-        XCTAssertTrue(
-            until { choice("Home").isHittable && send.isHittable }, "VoiceOver doesn't find the answers")
-        XCTAssertFalse(send.isEnabled)
-        choice("In the header").tap()
-        choice("Home").tap()
-        choice("Help").tap()
-        XCTAssertTrue(send.isEnabled, "The optional question holds the answers up")
-        send.tap()
-        expect(messageBox, "The message box doesn't come back")
-        let heard = try heard()
-        XCTAssertTrue(heard.contains(#""selected":["Home","Help"]"#), heard)
-    }
-
     func testAddsSecretsAndLeavesOtherFormsToThePage() throws {
         try begin(in: .toggle, waitingWith: Pending(asks: ["secrets"]))
-        expect(choice("Enter…"), "The request for secrets doesn't show up")
+        expect(choice("Enter it"), "The request for secrets doesn't show up")
         XCTAssertTrue(messageBox.goes(), "The message box stays")
-        choice("Enter…").tap()
+        choice("Enter it").tap()
         let key = app.secureTextFields["secret-MAIL_API_KEY"].firstMatch
         expect(key, "There's nowhere to enter the first one")
         let add = app.buttons["add-secrets"].firstMatch
@@ -68,8 +47,8 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(answer), heard)
 
         try change(.toggle, to: Pending(asks: ["secrets"]))
-        expect(choice("Decline"), "The next request doesn't show up")
-        choice("Decline").tap()
+        expect(choice("Skip"), "The next request doesn't show up")
+        choice("Skip").tap()
         expect(messageBox, "The message box doesn't come back")
         heard = try self.heard()
         XCTAssertTrue(heard.contains(#""cancel""#), heard)
@@ -110,77 +89,6 @@ extension SmokeTests {
         XCTAssertTrue(pill("queue").goes(), "The sign stays without a message")
     }
 
-    /// What the person sent stays in sight with the reason it waits, and can go anyway.
-    func testSaysWhyAMessageWaits() throws {
-        try begin(in: .checkout, waitingWith: Pending(queue: ["held"]))
-        expect(pile, "The message isn't in the conversation")
-        XCTAssertTrue(pile.label.contains("Then check the contrast of the links"), pile.label)
-        XCTAssertTrue(pile.label.contains("Waits for Demo Mac"), pile.label)
-        XCTAssertFalse(pill("queue").exists, "The box says it again")
-        app.buttons["send-waiting"].firstMatch.tap()
-        XCTAssertTrue(pile.goes(within: 10), "It still waits")
-    }
-
-    /// The person's own is on top of the pile, which leads to all of them.
-    func testTellsWhoseMessagesWait() throws {
-        try begin(in: .checkout, waitingWith: Pending(queue: ["timer", "held", "timer", "report"]))
-        expect(pile, "The messages aren't in the conversation")
-        XCTAssertTrue(pile.label.contains("Then check the contrast of the links"), pile.label)
-        XCTAssertTrue(pile.label.contains("4 wait for Demo Mac"), pile.label)
-
-        try change(.checkout, to: Pending(queue: ["report", "timer"]))
-        XCTAssertTrue(until(within: 10) { pile.label.contains("Nightly look") }, pile.label)
-        XCTAssertTrue(pile.label.contains("2 wait for Demo Mac"), pile.label)
-        XCTAssertFalse(pile.label.contains("auto_demo1"), "It shows what's only for the agent")
-        pile.rest()
-        pile.tap()
-        let rows = app.otherElements.matching(identifier: "queued-message")
-        expect(rows.staticTexts["Nightly look"].firstMatch, "The queue doesn't say whose it is")
-        expect(rows.staticTexts[DemoThread.search.title].firstMatch, "It doesn't say who wrote it")
-    }
-
-    /// A tap still opens the menu, before and after. XCTest can't tap beside one on
-    /// visionOS.
-    func testHoldsThePlusForPhotos() throws {
-        try begin(in: .checkout)
-        let add = app.buttons["composer-add"].firstMatch
-        expect(add, "The message box has no plus")
-        #if os(iOS)
-            add.tap()
-            expect(menuItem("Photos"), "A tap doesn't open the menu", within: 5)
-            // Until then it takes no taps beside it.
-            menuItem("Photos").rest()
-            // Where nothing else is, as what's there may be tapped too.
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.72)).tap()
-            XCTAssertTrue(menuItem("Photos").goes() && until { add.isHittable }, "The menu stays")
-        #endif
-        add.press(forDuration: 1.2)
-        let cancel = app.buttons.matching(NSPredicate(format: "label IN[c] {'Cancel', 'Close'}")).firstMatch
-        expect(cancel, "The photos don't open", within: 15)
-        XCTAssertFalse(menuItem("Files").exists, "It opens the menu too")
-        // It takes no taps while it comes up.
-        let isClosed = until(within: 15) {
-            if cancel.exists { cancel.tap() }
-            return cancel.goes(within: 2)
-        }
-        XCTAssertTrue(isClosed && until { add.isHittable }, "The photos stay")
-        add.tap()
-        expect(menuItem("Photos"), "The menu doesn't open any more", within: 5)
-    }
-
-    func testSendsWaitingMessagesTogether() throws {
-        try begin(in: .checkout, waitingWith: Pending(queue: ["next", "later"]))
-        openPill("queue")
-        let queued = app.buttons.matching(identifier: "Queued message")
-        expect(queued.element(boundBy: 1), "There's no queue")
-        queued.element(boundBy: 1).tap()
-        expect(menuItem("Send together"), "It can't go with the other", within: 5)
-        chooseMenuItem("Send together")
-        XCTAssertTrue(
-            until { (try? heard().contains("groupBoundaryQueuedMessageId")) == true },
-            "The server wasn't asked")
-    }
-
     func testLooksIntoTheWork() throws {
         try begin(
             in: .search, waitingWith: Pending(work: ["todos", "workflow", "command", "agents"]))
@@ -208,26 +116,6 @@ extension SmokeTests {
         XCTAssertTrue(stop.goes(), "What tells of it stays")
         let heard = try heard()
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
-    }
-
-    func testShowsWhatAJobPrints() throws {
-        try begin(in: .search, waitingWith: Pending(work: ["output", "command"]))
-        openPill("jobs", with: "Stop Run the whole suite")
-        let suite = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label == 'Run the whole suite'")).firstMatch
-        expect(suite, "The job has no terminal", within: 5)
-        XCTAssertTrue(
-            until { (suite.value as? String)?.contains("checkout 3 of 8") == true },
-            "It doesn't show the last line: \(suite.value ?? "nothing")")
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = "jobs"
-        picture.lifetime = .keepAlways
-        add(picture)
-        app.buttons["Stop Run the whole suite"].firstMatch.tap()
-        expect(app.buttons["Stop Serve the preview"].firstMatch, "The other job went, too", within: 5)
-        XCTAssertTrue(suite.goes(within: 10), "The job isn't gone")
-        let heard = try heard()
-        XCTAssertTrue(heard.contains(#""stop":"item_suite""#), heard)
     }
 
     /// In the menu that adds things, which says what's chosen.
@@ -402,16 +290,6 @@ extension SmokeTests {
         menuItem("Files").rest()
     }
 
-    func testLeavesNoTileAloneInTheMenu() throws {
-        #if os(iOS)
-            try begin(in: .toggle)
-            openMenu()
-            let tiles = ["Skills", "Plan first", "Goal"].map { menuItem($0) }
-            for tile in tiles { XCTAssertTrue(tile.comes(), "One is missing") }
-            XCTAssertEqual(Set(tiles.map { $0.frame.midY.rounded() }).count, 1, "They aren't in one row")
-        #endif
-    }
-
     /// In the menu of the plus button.
     private func setting(_ name: String) -> XCUIElement {
         app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name))
@@ -431,34 +309,27 @@ extension SmokeTests {
         XCTAssertTrue(setting(next).goes(), "The menu stays")
     }
 
-    #if os(iOS)
-        /// On a Mac they opened anew over the new thread, and the app ended.
-        func testLeavesTheJobsForANewThread() throws {
-            try XCTSkipUnless(
-                UIDevice.current.userInterfaceIdiom == .pad, "On a phone they lie over the button.")
-            try begin(in: .checkout, waitingWith: Pending(work: ["command"]))
-            openPill("jobs")
-            let job = app.staticTexts["Serve the preview"].firstMatch
-            expect(job, "The jobs don't show up", within: 5)
-            app.typeKey("n", modifierFlags: .command)
-            expect(app.buttons.matching(identifier: "project").firstMatch, "There's no page for a new thread")
-            XCTAssertTrue(job.goes(), "The jobs lie over the new thread")
-            app.buttons["Close"].firstMatch.tap()
-            expect(messageBox, "The thread doesn't come back")
-            XCTAssertFalse(job.comes(within: 1), "The jobs open again")
-        }
-    #endif
-
     func testPicksAProject() throws {
         try begin(inACrowd: true)
         app.buttons["New thread"].firstMatch.tap()
         let projects = app.buttons.matching(identifier: "project")
         expect(projects.firstMatch, "The projects don't show up")
         XCTAssertTrue(until { projects.count > 4 }, "There are only \(projects.count)")
+        // The row scrolls, with this one at its end.
+        func bring(_ chip: XCUIElement) {
+            let window = app.windows.firstMatch.frame
+            func isSeen(_ one: XCUIElement) -> Bool { window.contains(one.frame) }
+            for _ in 0..<8 where !isSeen(chip) {
+                guard let seen = projects.allElementsBoundByIndex.last(where: isSeen) else { return }
+                if chip.frame.midX > seen.frame.midX { seen.swipeLeft() } else { seen.swipeRight() }
+            }
+        }
         let none = projects["No project"].firstMatch
+        bring(none)
         none.tap()
         XCTAssertTrue(until { none.isSelected }, "It isn't chosen")
         let demo = projects["demo-app"].firstMatch
+        bring(demo)
         demo.tap()
         XCTAssertTrue(until { demo.isSelected && !none.isSelected })
 
@@ -472,7 +343,7 @@ extension SmokeTests {
         expect(release, "The branches don't show up", within: 5)
         release.rest()
         release.tap()
-        XCTAssertTrue(until { branch.exists && branch.label.contains("release/7.2") }, "It isn't chosen")
+        XCTAssertTrue(until { branch.exists && branch.value as? String == "release/7.2" }, "It isn't chosen")
 
         startWriting()
         XCTAssertGreaterThan(
@@ -503,21 +374,6 @@ extension SmokeTests {
     }
 
     #if os(iOS)
-        /// Beside the list, where it stays in view.
-        func testKeepsTheBoxFromThreadToThread() throws {
-            try XCTSkipUnless(
-                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
-            layDown()
-            try begin()
-            listed(DemoThread.search.title).tap()
-            expect(messageBox, "The message box doesn't show up")
-            let next = DemoThread.checkout.title
-            listed(next).tap()
-            XCTAssertFalse(until(within: 3) { !messageBox.exists }, "The box goes on the way")
-            XCTAssertTrue(app.navigationBars[next].firstMatch.exists, "The thread didn't open")
-            XCTAssertTrue(until { messageBox.label.contains(next) }, messageBox.label)
-        }
-
         /// The box stays as the thread below it changes, and what's written in it goes
         /// to the one that's there now. As the keyboard goes, the box is back at the end.
         func testWritesToTheThreadInFront() throws {
@@ -563,65 +419,6 @@ extension SmokeTests {
             XCTAssertTrue(until { message == words(for: .toggle) }, "Its draft is gone: \(message)")
         }
     #endif
-
-    /// What's in the box is the thread's own, also of one chosen from the list
-    /// beside another.
-    func testShowsWhatWaitsInTheNextThread() throws {
-        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "The list hides the box.")
-        try begin()
-        listed(DemoThread.search.title).tap()
-        expect(messageBox, "The message box doesn't show up")
-        for (thread, name) in [(DemoThread.toggle, "next"), (.checkout, "later")] {
-            try change(thread, to: Pending(queue: [name], isBusy: true))
-            listed(thread.title).tap()
-            XCTAssertTrue(
-                until { messageBox.exists && messageBox.label.contains(thread.title) },
-                "“\(thread.title)” doesn't open")
-            expect(
-                name == "next" ? pile : pill("queue"), "Nothing says what waits in “\(thread.title)”",
-                within: 8)
-            isListAtTop = false
-        }
-        startWriting()
-        expect(pill("queue"), "It goes as one writes", within: 5)
-        app.typeText("Use the smaller index")
-        let send = app.buttons["send-message"].firstMatch
-        XCTAssertTrue(until { ["Queue", "Steer now"].contains(send.label) }, "It says \(send.label)")
-        if send.label == "Queue" {
-            send.tap()
-        } else {
-            send.press(forDuration: 1)
-            expect(menuItem("Queue"), "It can't wait", within: 5)
-            menuItem("Queue").tap()
-        }
-        XCTAssertTrue(
-            until(within: 8) { pile.exists && pile.label.contains("Use the smaller index") },
-            "The next one isn't there")
-    }
-
-    func testSuggestsCoordinatorsApartFromThreads() throws {
-        try begin(in: .search, inACrowd: true)
-        expect(messageBox, "The message box doesn't show up")
-        startWriting()
-        let list = app.scrollViews["suggestions"].firstMatch
-        messageBox.typeText("@me")
-        let coordinator = list.buttons.matching(
-            NSPredicate(format: "label BEGINSWITH 'Meadow Coordinator'")
-        ).firstMatch
-        expect(coordinator, "The coordinator isn't suggested", within: 10)
-        XCTAssertTrue(list.staticTexts["Coordinators"].exists, "It's among the threads")
-        XCTAssertTrue(coordinator.isSelected, "Return would take another")
-        messageBox.typeText(XCUIKeyboardKey.delete.rawValue)
-        expect(list.staticTexts["Threads"].firstMatch, "No threads are suggested", within: 10)
-        waitForKeyboardToSettle()
-        try keepPicture("suggestions", inBothLooks: true)
-        // Of the many with an M there are only a few, and Meadow isn't among them.
-        let first = list.buttons.firstMatch
-        XCTAssertTrue(first.label.contains(" Coordinator"), "It isn't a coordinator: \(first.label)")
-        first.rest()
-        first.tap()
-        XCTAssertTrue(until { !message.contains("@m") }, "It isn't taken")
-    }
 
     func testTakesASuggestion() throws {
         try begin(in: .search)

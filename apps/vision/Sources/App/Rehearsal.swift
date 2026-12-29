@@ -18,12 +18,8 @@
             let links: String
             /// What's in front in the Inbox, instead of a page.
             let card: Card?
-            /// See `Fold.pretended`.
-            let fold: Double
             /// How many seconds something done can be taken back, if the test depends on it.
             let undoTime: Double?
-            /// Nearly all go without, as it would stay on the Lock Screen.
-            let hasLiveActivity: Bool
             /// Whether the system ends the page while the app is in the background, as
             /// it does when others need the memory.
             let losesPage: Bool
@@ -87,8 +83,6 @@
                 InboxFocus.usualTickTime = Self.longTime
                 LinkStrip.moment = Self.longTime
             }
-            // Of a test that failed.
-            UserDefaults.standard.removeObject(forKey: "pretendFold")
             hurry()
             Task { await follow(server) }
             Task { await losePages() }
@@ -165,10 +159,9 @@
                 defaults.set(try JSONEncoder().encode([profile]), forKey: "servers")
             }
             PageCamera.standIn = order.server
-            Rex.standIn = order.server
             defaults.set(order.links, forKey: "openLinks")
-            defaults.set(order.fold, forKey: "pretendFold")
-            defaults.set(order.hasLiveActivity, forKey: Preference.liveActivity)
+            // It would stay on the Lock Screen.
+            defaults.set(false, forKey: Preference.liveActivity)
             losesPage = order.losesPage
 
             let model = AppModel()

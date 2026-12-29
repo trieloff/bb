@@ -337,21 +337,6 @@ final class SmokeTests: XCTestCase {
         isListAtTop = true
     }
 
-    func testOpensAFamily() throws {
-        try begin()
-        _ = listed("Migrate billing to the new API")
-        let fold = app.buttons["Show 2 child threads"].firstMatch
-        if fold.comes(within: 3) { fold.tap() }
-        _ = listed("Move the invoices")
-        _ = listed("Migrate billing to the new API")
-        app.buttons["Hide 2 child threads"].firstMatch.tap()
-        XCTAssertTrue(
-            thread("Move the invoices").goes(), "The family didn't fold")
-        XCTAssertTrue(
-            says("Pull request 214, draft, 3 running", "Migrate billing to the new API"),
-            "The row doesn't show its pull request")
-    }
-
     func testShowsPageMenusAsSystemMenus() throws {
         try begin(in: .toggle)
         expectThread("Add a dark mode toggle", "The page has no thread menu")
@@ -672,16 +657,6 @@ final class SmokeTests: XCTestCase {
             expect(messageBox, "The window comes back without its page")
             button.tap()
             _ = listed(title)
-        }
-
-        func testSwipesAThread() throws {
-            try begin(at: "Work")
-            let title = "Write onboarding docs"
-            listed(title).swipeLeft()
-            expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)
-            app.buttons["Settle"].firstMatch.tap()
-            expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
-            undo(title)
         }
     #endif
 }

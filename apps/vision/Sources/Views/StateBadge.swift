@@ -11,25 +11,13 @@ extension ThreadSummary.State {
         }
     }
 
+    /// Only for what's waiting for the person. The sign alone says the rest: green and blue may be
+    /// the thread's own.
     var color: Color {
         switch self {
         case .needsYou: .orange
         case .failed: .red
-        case .running: .blue
-        case .unread: .green
-        case .idle: .gray
+        case .running, .unread, .idle: .gray
         }
-    }
-}
-
-struct StateBadge: View {
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    let state: ThreadSummary.State
-
-    var body: some View {
-        Image(systemName: state.symbol)
-            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: state == .running && !reducesMotion)
-            .foregroundStyle(state == .idle ? AnyShapeStyle(.tertiary) : AnyShapeStyle(state.color))
-            .accessibilityLabel(state.label)
     }
 }

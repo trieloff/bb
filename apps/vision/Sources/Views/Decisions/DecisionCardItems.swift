@@ -22,7 +22,7 @@ struct DecisionCardItems: View {
                 NextStep(item: item, isBusy: isBusy(item)) { act($0, item) }
             }
             let ends = card.items(.loose)
-            if hasHeadings, !ends.isEmpty { heading(ends.count == 1 ? "Loose end" : "Loose ends") }
+            if hasHeadings, !ends.isEmpty { heading(Word.forYou(ends.count { $0.state == .open })) }
             ForEach(ends) { item in
                 LooseEnd(item: item, isBusy: isBusy(item)) { act($0, item) }
             }
@@ -44,7 +44,7 @@ struct DecisionCardItems: View {
         Task { await board.decide(.act(action, on: item, of: card.subject.id)) }
     }
 
-    private func heading(_ title: LocalizedStringKey) -> some View {
+    private func heading(_ title: String) -> some View {
         Text(title)
             .font(.headline)
             .padding(.top, 12)

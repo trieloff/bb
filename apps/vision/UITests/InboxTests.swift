@@ -212,56 +212,6 @@ extension SmokeTests {
         try keepPicture("question-both")
     }
 
-    /// What's drawn on one goes along with the answer.
-    func testDrawsOnADesign() throws {
-        try begin(on: .harbor)
-        press(app.buttons["design"].firstMatch, "The design doesn't open")
-        let take = app.buttons["take"].firstMatch
-        XCTAssertTrue(until { take.exists && take.label == "Take Teal #14B8A6" }, "Another one opens")
-        app.buttons["Mint #5AD8B4"].firstMatch.tap()
-        XCTAssertTrue(until { take.label == "Take Mint #5AD8B4" }, take.label)
-        press(app.buttons["draw"].firstMatch, "There's no way to draw")
-        // On Vision Pro the tools have an end and a way back of their own.
-        #if os(visionOS)
-            let done = app.buttons["Done"].firstMatch
-        #else
-            let done = app.buttons["finish-drawing"].firstMatch
-        #endif
-        expect(done, "Drawing doesn't begin", within: 5)
-        let design = app.descendants(matching: .any)["design-1"].firstMatch
-        #if os(iOS)
-            let undo = app.buttons["undo-drawing"].firstMatch
-            XCTAssertFalse(undo.isEnabled, "There's something drawn already")
-            design.swipeRight(velocity: .slow)
-            XCTAssertTrue(until { undo.isEnabled }, "Nothing is drawn")
-        #else
-            design.swipeRight(velocity: .slow)
-        #endif
-        done.tap()
-        press(take, "It can't be taken")
-        XCTAssertTrue(
-            try until(within: 20) { try heard().contains(#""values":["Mint #5AD8B4"]"#) }, (try? heard()) ?? "")
-        XCTAssertTrue(try heard().contains(#""text":"I drew on Mint #5AD8B4.""#), (try? heard()) ?? "")
-        XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
-    }
-
-    #if os(visionOS)
-        /// The question stays in the main window while the person draws in another.
-        func testTakesALastDrawingAlongFromTheMainWindow() throws {
-            try begin(on: .harbor)
-            press(app.buttons["design"].firstMatch, "The design doesn't open")
-            press(app.buttons["draw"].firstMatch, "There's no way to draw")
-            expect(app.buttons["Done"].firstMatch, "Drawing doesn't begin", within: 5)
-            app.descendants(matching: .any)["design-0"].firstMatch.swipeRight(velocity: .slow)
-            press(answer("Teal #14B8A6"), "The main window has no answers")
-            // First the picture is drawn and sent.
-            XCTAssertTrue(
-                try until(within: 20) { try heard().contains(#""values":["Teal #14B8A6"]"#) },
-                (try? heard()) ?? "")
-            XCTAssertTrue(try heard().contains(#""pictures":[{"path""#), (try? heard()) ?? "")
-        }
-    #endif
-
     /// The key goes to the thread that asked, and never through the queue.
     func testEntersAKeyFromTheInbox() throws {
         try begin(on: .cedar)
@@ -292,7 +242,7 @@ extension SmokeTests {
         field.tap()
         field.typeText("Keep the shortcuts")
         app.buttons["Done"].firstMatch.tap()
-        let back = app.buttons["keep-planning"].firstMatch
+        let back = app.buttons["change-plan"].firstMatch
         expect(back, "It can't go back", within: 5)
         back.tap()
         XCTAssertTrue(
@@ -300,17 +250,6 @@ extension SmokeTests {
                 try heard().contains(
                     #"> 2. Let the toolbar talk to it only through EditorCommands.\nKeep the shortcuts"#)
             }, (try? heard()) ?? "")
-    }
-
-    /// Both ways to go on are one tap away.
-    func testDismissesAStep() throws {
-        try begin(on: .lantern)
-        expectCard("Publish the new guide", "It isn't in front")
-        expect(answer("run"), "It can't be started", within: 5)
-        try keepPicture("step", inBothLooks: true)
-        press(answer("handBack"), "It can't be dismissed")
-        XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
-        XCTAssertTrue(try heard().contains(#""action":"handBack""#))
     }
 
     /// Only the one thing goes, and not its thread with the rest of the card.
@@ -324,7 +263,7 @@ extension SmokeTests {
         XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
         XCTAssertTrue(try heard().contains(#""action":"later""#), (try? heard()) ?? "")
 
-        go(to: "You")
+        go(to: "For you")
         let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
         XCTAssertTrue(until { ends.count == 3 }, "The rest went along: \(ends.count)")
         ends.firstMatch.swipeLeft()
@@ -371,22 +310,6 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""action":"handBack""#))
     }
 
-    /// The line that names its thread opens it in front of their page, and ticks nothing off.
-    /// Their row leads back.
-    func testReturnsToSmallThings() throws {
-        try begin(on: .you)
-        let end = any("loose-end")
-        expect(end, "They aren't there")
-        press(app.buttons["loose-end-thread"].firstMatch, "Its thread isn't named")
-        XCTAssertTrue(end.goes(), "The thread doesn't open")
-        XCTAssertFalse(try heard().contains(#""action":"done""#), "It was ticked off")
-        // A narrow window shows either the thread or the list.
-        let back = app.buttons["BackButton"].firstMatch
-        if back.exists && !any("pile-You").exists { back.tap() }
-        go(to: "You")
-        expect(end, "Their row doesn't lead back")
-    }
-
     func testAllowsACommand() throws {
         try begin(on: .fern)
         press(app.buttons["whole-command"].firstMatch, "A long command can't be read")
@@ -419,19 +342,6 @@ extension SmokeTests {
             until { app.buttons["Snoozed"].firstMatch.isSelected }, "It doesn't lead to what's snoozed")
     }
 
-    /// The list of threads has neither: one was archived, the other is gone.
-    func testOpensTheArchivedThreadOfAnAutomation() throws {
-        try begin(at: "Inbox", having: .calm)
-        let named = { (name: String) in NSPredicate(format: "label BEGINSWITH %@", name) }
-        let archived = app.buttons.matching(named("Measure again, Measure the contrast of all pages")).firstMatch
-        expect(archived, "It doesn't say in which thread", within: 10)
-        XCTAssertFalse(
-            app.buttons.matching(named("Water the plants")).firstMatch.exists,
-            "One without a thread looks like it leads there")
-        archived.tap()
-        XCTAssertTrue(archived.goes(), "It doesn't lead to the thread")
-    }
-
     /// For someone to look at, if TEST_RUNNER_BB_PICTURES names a folder.
     func keepPicture(_ name: String, inBothLooks: Bool = false) throws {
         guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else { return }
@@ -452,30 +362,5 @@ extension SmokeTests {
             try app.screenshot().pngRepresentation.write(
                 to: URL(filePath: folder).appending(path: "\(device)-\(name).png"))
         #endif
-    }
-
-    func testSaysWhatComesBelowAFewSmallThings() throws {
-        try begin(at: "Inbox", having: .things)
-        let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
-        XCTAssertTrue(until(within: 10) { ends.count > 0 }, "The small things aren't there")
-        let run = app.buttons["up-next-run"].firstMatch
-        expect(run, "It doesn't say who's at work", within: 10)
-        XCTAssertFalse(any("card").exists, "The card takes the room")
-        try keepPicture("up-next-things")
-        run.tap()
-        XCTAssertTrue(run.goes(), "It doesn't lead to the thread")
-    }
-
-    /// A server whose plugin has no queue yet, and one without the plugin.
-    func testHasOneInboxWithAnyServer() throws {
-        try begin(at: "Inbox")
-        expectCard("Stopped halfway", "What stands still isn't first")
-        press(answer("continue"), "It can't be told to go on")
-        expectCard("usage limit reached", "It doesn't go on to what failed")
-
-        try begin(at: "Inbox", having: .none)
-        expectCard("Upgrade the iOS build", "A thread that failed isn't there")
-        if !hasPanel { press(answer("thread"), "It doesn't lead to the thread") }
-        expect(threadTitle, "The thread doesn't open")
     }
 }

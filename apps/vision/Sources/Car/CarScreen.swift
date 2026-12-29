@@ -93,7 +93,7 @@ final class CarScreen: NSObject {
             }
             if let card, !rows.contains(where: { $0.id == card.entry.id }) { leave(card.template) }
         }
-        let words = desk.stops != nil ? "Nothing for you" : desk.problem?.words
+        let words = desk.stops != nil ? Word.nothing : desk.problem?.words
         list.showsSpinnerWhileEmpty = words == nil
         list.emptyViewTitleVariants = words.map { [$0] } ?? []
         showButtons()
@@ -293,7 +293,7 @@ final class CarScreen: NSObject {
                 CPBarButton(title: isMuted ? "Unmute" : "Mute") { [desk] _ in desk.line.setMuted(!isMuted) })
         }
         if let count = shown?.rows.count, count > 0 {
-            buttons.append(CPBarButton(title: "\(count) for you") { [weak self] _ in self?.goToList() })
+            buttons.append(CPBarButton(title: Word.waiting(count)) { [weak self] _ in self?.goToList() })
         }
         voice.template.trailingNavigationBarButtons = buttons
     }

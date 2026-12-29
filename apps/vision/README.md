@@ -112,12 +112,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
   Archived and deleted threads are passed over until that's taken back. What was ahead goes
   once something else opens (`Views/Journey.swift`).
-- **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
+- **Work** has three sections: Pinned, Unread and At work. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
   for), its title and when it had news or for how long it has worked, whom it works
   for with its key numbers, and two lines of what it asks, does or answered. The
-  numbers are open decisions, pull requests, threads it started, queued messages,
+  numbers are open decisions, what's for you, pull requests, threads it started, queued messages,
   jobs, the next run of an automation, and changed lines, as many as there's room
   for. "Read all" asks first above ten and can be taken back. A thread is read once
   you open it, but its row stays until you leave the list, so nothing moves when you
@@ -281,7 +281,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **The running step** is at the end of the conversation: how far the agent's to-do
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
-- **Details**: open decisions, pull requests in words, the threads a thread started,
+- **Details**: open decisions and what's for you, pull requests in words, the threads a thread started,
   the servers it shares, its changes, the pages and pictures in it, its machine, model,
   memory and notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
@@ -503,6 +503,8 @@ thread gets the agent, model and place its project usually has.
   other, a form goes from a file, and a HEIC picture is converted to at most 4096 pixels a side.
 - On a Mac an app group is no group of the keychain's, so app and share sheet have
   `BB_KEYCHAIN_GROUP` in common there.
+- A Mac offers the share sheet of any build it comes across, but only starts one with a
+  sandbox. So a test build's is none (`BB_SHARE_POINT`); try it in a signed build.
 
 ### Widget, Live Activity and watch
 
@@ -683,7 +685,7 @@ with a TestFlight build and the plugin installed:
 ## In the car
 
 "Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
-itself and fills the screen, as it does whenever the app comes to that screen. "7 for you"
+itself and fills the screen, as it does whenever the app comes to that screen. "7 waiting"
 leads to what can be decided while driving, without keys, passwords and small things to do.
 Designs and colours are there as large pictures, and a tap on one is the answer; the others
 are rows, and open a card with the answers that take one tap. For five seconds there's Undo.
@@ -791,11 +793,12 @@ the talk goes on whatever the app shows.
   title, and an inspector. The floating sidebars are the iPad's.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
-  beside a thread and can be drawn wider.
-- In the bottom right corner a line counts the open issues and pull requests, and the
-  coordinators and workers at work (`StatusCounts.swift`). It's below the inspector, or below
-  the card in the Inbox. So the Inbox's list has only the water of the other coordinators,
-  without the numbers it has on an iPad.
+  beside a thread and can be drawn wider. The thread goes on below it, and at times the system
+  doesn't say how much is covered, so `ClearOfInspector` checks that by the inspector's width.
+- At the bottom of the sidebar a line counts the open issues and pull requests, and the
+  coordinators and workers at work (`StatusCounts.swift`), whichever place is chosen. It's
+  hidden along with the sidebar. The Inbox's list has only the water of the other
+  coordinators, without the numbers it has on an iPad.
 - The Inbox has the whole card beside its list, as an open iPhone Duo does, not the thread
   with a panel in its message box (`AppPlaces.answersInThreads`). What waits leads there from
   the details, the line over the message box and the decision in the conversation. Back
@@ -850,12 +853,11 @@ open BBVision.xcodeproj
 ## Testing
 
 ```sh
-node Scripts/test.mjs
+node Scripts/test.mjs phone --only SmokeTests/testStartsANewThread
 ```
 
-builds the app, runs the unit tests (`Tests/`) and the UI tests (`UITests/`) on an
-iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch, an Apple Vision Pro and two sizes
-of Apple Watch, one after the other, and prints for each what passed, what failed and how long it took. It
+builds the app, runs that test on an iPhone, and prints what passed, what failed and how long
+it took. Without `--only` it runs the unit tests (`Tests/`) and the UI tests (`UITests/`). It
 makes simulators of its own the first time and only ever has one of them running.
 
 Several checkouts can do this at once on one Mac; see
@@ -864,30 +866,28 @@ Several checkouts can do this at once on one Mac; see
 The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly, so the rules of
 `ai-aligned-xcode` don't apply. All checkouts share one set of simulators, and it only ever
 shuts down, erases or deletes those with the names it gives them, such as
-`iPhone 18 Pro [bb Vision tests]`.
+`iPhone 18 Pro [bb Vision tests]`. Each has the newest system installed for its model. Once
+there's a newer one, the next run makes the simulator anew and deletes the old one.
 
 **A unit test** is for what the app reads, sorts, counts, says or sends. **A screen test** is
 for what takes a screen: going somewhere, touch, the keyboard, what covers what, and what the
-system or bb's page adds. One goes each way and looks at all that's on it, so add to that
-before you write another.
+system or bb's page adds. Write one only if its failure would hurt on a normal day and no unit
+test can catch it, and add to one that goes the same way first. None may depend on a slow
+part of the system, such as Photos, its pickers or the share sheet.
 
-The iPhone runs every test. The others run the unit tests and what's laid out, touched or
-opened differently there, listed as `differs` in `Scripts/test.mjs`:
+There are at most 80 on the iPhone, with one accessibility audit for each screen, and at most
+15 on each other device: what's laid out, touched or opened differently there, listed as
+`differs` in `Scripts/test.mjs`.
 
-- **iPhone Duo**: what the fold or its narrow form changes.
-- **iPad**: its sidebars, windows and keyboard.
-- **Apple Vision Pro**: its windows, ornaments, popovers and typing, one way through each tab,
-  and the audits.
-
-GitHub runs every test on one of them each night. `--all` does so here.
+**A release** goes out once what's joined is green on GitHub. Nobody runs a round here first.
 
 The watch app has tests of its own, in `Watch/Tests` and `Watch/UITests`. They all run on
 the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
 
-- Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra` to run only those.
-- `--all` runs every test on every simulator.
+- Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra`. Without a name it's `phone`.
+- `--all` runs every test of the iPhone there too, but for the audits.
 - `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
-  named; without a name, on all but the watches.
+  named.
 - `--build-only` tests nothing, and `mac` instead of a simulator is only built.
 - `--from` tests a build that's there, from any checkout: name its commit, a branch or a
   folder. `--no-build` takes this checkout's last one.
@@ -919,22 +919,15 @@ The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
 what agents ask, queued messages and work under way (`stand-in-pending.mjs`), things
-to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
-(`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
+to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
 
-For a test of what happens without an answer, `begin(failing:)` has it refuse what the app or
-bb's page asks for at an address, or break off the connection (`stand-in-failures.mjs`), until
-`recover`. It does so from the start, as a thread may be read ahead before anyone goes to it.
-
-Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
-recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in
-server writes that into its own. Its recording is two seconds of teal, made with `AVAssetWriter`
-and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look. It has no date
-of its own, as Photos would sort it by that.
+For a test of what happens without an answer, `begin(failing:)` has it refuse what the app asks
+for at an address (`stand-in-failures.mjs`), until `recover`. It does so from the start, as a thread may be read ahead before anyone goes to it.
 
 They share one launch of the app, as launching it takes longer than most of them.
-Each starts with `begin`, at the thread, card or tab it's about, which has the server forget all changes
+Each starts with `begin`, at the thread, card or tab it's about, which has the server forget
+all changes
 (`stand-in-rehearsal.mjs`) and the app start over with new views and nothing it
 remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
 count on what an earlier one did. After one that failed, a picture of the screen
@@ -951,6 +944,11 @@ there more than two: ask for its `place`. Loop with `step`, as `for … where` g
 once it's so. What was done has the place of a thread's title while it can be taken back, so
 pass `undoTime: 1` to a test that goes on to a thread. In CI all of them wait four times as long
 (`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
+
+VoiceOver finds nothing beyond the edge of a container (`.accessibilityElement(children:
+.contain)`), and one that grows in place may keep its old size, so mark such a view for tests
+with a plain one behind it instead, as `BoxMark` does. Each accessibility audit looks for what
+lies outside of its container.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
 up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's
@@ -1003,14 +1001,15 @@ or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for th
 checks every target `project.yml` has for the platform, unit and UI tests too, so a new
 target or folder needs nothing here. It takes the packages' modules, which each build puts
 in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
-check fails and says which build brings them. One check runs at a time, the others wait.
+check fails and says which build brings them. Two checks run at once. The others wait in line
+and say how many are ahead, so give one more time than a `timeout` of a few minutes then.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
 committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
-for the same again gets it without a build. The newest two stay, those in use, and for a day
-the latest of each checkout for each platform, twelve at most. So one builds, and the others
-test:
+for the same again gets it without a build. What's in use stays, and for a day the latest of
+each checkout for each platform: twelve at most, and no more than 3 GB together, for which the
+oldest go first. So one builds, and the others test:
 
 ```sh
 node Scripts/test.mjs --build-only phone vision
@@ -1041,24 +1040,32 @@ The file `one-at-a-time` has their builds wait for it, too.
 ## Checks on pull requests
 
 GitHub's own Macs check each pull request that touches the app
-(`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
-iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
-thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first.
+(`.github/workflows/fork-ci.yml`), two for each. One builds it for the iPhone, and runs the
+unit tests and eleven UI tests that together touch each tab, a thread, sending, the Inbox and
+the details. Those are `brief` in `Scripts/test.mjs`. A UI test that fails gets a second try,
+and the table says what it failed on at first. The other Mac builds for the Mac and Apple
+Vision Pro, and tests the scripts.
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
-which a change needs. A draft gets none until it's ready, nor does a change to this file or to
-`push`. One to scripts that `test.mjs` doesn't load gets the Mac that tests them. After a merge
-there are no UI tests, and the run takes only two.
+which a change needs:
+
+- The second Mac runs the watch's tests as well if the change touches a file of the watch app,
+  also one it shares by `project.yml`, or what runs the tests.
+- A draft gets no Mac until it's ready, nor does a change to this file or to `push`.
+- One to scripts that `test.mjs` doesn't load only has the scripts tested.
+- After a merge it's the same two without the UI tests, and without the watch.
+
+Now and then GitHub finds no Mac for a job, and the run fails without having begun.
+`.github/workflows/fork-again.yml` starts it again, once.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
 iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
 takes any of them, or all. Those Macs are several times slower than one's own, so one device
 takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
-once, and doesn't replace a round before a release.
+once, and no release waits for it.
 
-- `--brief` runs those eleven here, `--only BBVisionTests` the unit tests, and `--retry` gives
-  the second try. `--part 1/3` runs a third of a simulator's UI
+- `--brief` runs the unit tests and those eleven here, `--only BBVisionTests` just the unit
+  tests, and `--retry` gives the second try. `--part 1/3` runs a third of a simulator's UI
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
   simulators, and waits three times as long before it gives up on one.
@@ -1279,8 +1286,10 @@ for it with the page's box.
 `Sources/Sky` has what a thread looks like.
 
 - A `Cover` is what the Decisions plugin keeps of a thread: a hue, up to six pictures and
-  when it was asked things. `ThreadCovers` reads them all every 15 minutes, and one when
-  its thread opens or has answered. They and their pictures stay in the caches folder, so
+  when it was asked things. A thread has its hue from its creation on, and only the person
+  changes it: pictures, a new name or how the thread stands don't. `ThreadCovers` reads them
+  all every 15 minutes, one when its thread opens or has answered, and those of new and
+  settled threads once they're on show. They and their pictures stay in the caches folder, so
   a thread is drawn with the last ones at once. Without the plugin there's the hue of the
   name, which is worked out the same way in both.
 - A picture of the open header leads on to all others in the thread. `PictureSearch.swift`
@@ -1299,7 +1308,8 @@ for it with the page's box.
   stays the same everywhere.
 - Where threads come together, each has its own colour: `ThreadTile` in Work, and
   `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
-  in the box. Signs keep their colours on it.
+  in the box. A sign on it is amber or red if the person has to act, and in the
+  thread's own colour otherwise.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of three textures by its ID, whatever its pictures are: grain, print or
@@ -1417,6 +1427,28 @@ the box shows a first attachment only once the tray is gone. It hangs above bb's
 (`ShotPlace`): the page may lie over the messages with nothing to be seen, and lets touches
 through to the app, but never to the system's picker, which is a process of its own.
 
+## Transitions
+
+What one touches grows into what it opens only where both are the same thing, once small and
+once large. The rest is the system's, and what's done all day has none.
+
+| What opens                                                        | How                                                     |
+| ----------------------------------------------------------------- | ------------------------------------------------------- |
+| A picture                                                         | `grows(_:)` in what `opensPictures` (`PictureScreen`)   |
+| Something of a thread in large: output, a page, a table, a letter | `grows(_:isOpen:in:)` and `grown(from:in:)` (`Growing`) |
+| A thread from a list, a step in the details                       | Slides, as in Reminders                                 |
+| A sheet with something to do, or half as high as the screen       | From below                                              |
+| A menu, popover or alert                                          | The system's, out of its button                         |
+| A thread beside its list, the palette, back and forward           | At once                                                 |
+
+- What grew goes back to where the small one is by then, or fades if that's out of sight.
+- Animations of our own go through `.unlessStill`. The system's zoom fades by itself with
+  Reduce Motion.
+- A Mac and Apple Vision Pro keep their own ways: there the modifiers do nothing.
+- A page that grew closes when it's pulled down. So don't use it for what needs that pull.
+- A sheet that's always dark says so with `colorScheme` for what's in it and
+  `toolbarColorScheme` for its bar. `preferredColorScheme` would darken the app behind it.
+
 ## Fonts
 
 Everything is in San Francisco, pages in the app too. Code, commands, paths and what's in a
@@ -1438,11 +1470,17 @@ but VoiceOver still says it in full.
 4. A card's title is one verb. What it's about is right below.
 5. A name on the screen isn't said again.
 6. A button and its receipt are one word, if that's clear. No "it", no "this one".
-7. A state has one word everywhere. Pull requests have those of `PullRequest.swift`.
+7. A state has one word everywhere. One thread is Working, several are At work, news is
+   Unread, and small things only the person can do are For you, with their number beside it
+   (`Word.swift`). Pull requests have those of `PullRequest.swift`.
 8. Where there's nothing, say so in two or three words, once per screen, or not at all.
 9. A setting has a title. A line below is only for cost, privacy, or what can't be undone.
 10. An error is one short clause: the reason, and the way out if there is one.
 11. No open, recent, last or background where everything in the list is that.
+12. A thread that's done with is Settled, with a tick. Without the Decisions plugin it's
+    Archived, with a box, as in bb (`Ending.swift`).
+13. The buttons of a question are the same in the Inbox, in its thread and outside the app
+    (`AnswerWords` in `AttentionAnswer.swift`).
 
 ## Signs
 

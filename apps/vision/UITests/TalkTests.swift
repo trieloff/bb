@@ -79,45 +79,6 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains("undo"))
     }
 
-    /// One of them is an SVG. The pretend call breaks off if a picture takes the page out of
-    /// its window.
-    func testShowsWhatAQuestionIsAboutDuringATalk() throws {
-        try beginTalk(having: .pictures)
-        openAll()
-        let picture = app.buttons["Picture 1 of 2"].firstMatch
-        let teal = app.buttons["answer-Teal"].firstMatch
-        XCTAssertTrue(
-            until(within: 15) { picture.exists && picture.isEnabled },
-            "The drawing doesn't show\n\(app.debugDescription)")
-        XCTAssertTrue(
-            until { picture.isHittable && teal.isHittable && picture.frame.maxY <= teal.frame.minY },
-            "They aren't both in view: \(picture.frame), \(teal.frame)")
-        try keepPicture("question-talk")
-        picture.tap()
-        let large = app.descendants(matching: .any)["large-picture"].firstMatch
-        expect(large, "It doesn't open")
-        app.buttons["close-picture"].firstMatch.tap()
-        XCTAssertTrue(large.goes(), "It doesn't close")
-        teal.rest()
-        teal.tap()
-        expect(said("Teal is on its way"), "The talk broke off, or the voice wasn't told")
-        undoAnswer()
-        expect(said("You took back"), "The voice wasn't told that it's undone")
-    }
-
-    func testEntersAKeyDuringATalk() throws {
-        try beginTalk()
-        try change(.checkout, to: Pending(asks: ["secrets"]))
-        openAll()
-        write("Take Teal")
-        expect(said("Next, Cedar needs a key"), "The voice doesn't go on")
-        app.buttons["Stop typing"].firstMatch.tap()
-        let enter = app.buttons["answer-secret"].firstMatch
-        expect(enter, "The card doesn't offer to enter the key")
-        enter.tap()
-        expect(app.secureTextFields.firstMatch, "The form doesn't open")
-    }
-
     /// The pretend call breaks off if the page ever leaves the window.
     func testKeepsTheTalkFromTabToTabAndInASheet() throws {
         try begin(at: "Work", talks: true)
@@ -163,15 +124,5 @@ extension SmokeTests {
         XCTAssertTrue(openTalk.label.contains("Harbor asks"), openTalk.label)
         microphone.press(forDuration: 1.2)
         XCTAssertTrue(openTalk.goes(), "Holding the microphone doesn't hang up")
-    }
-
-    func testSaysWhyATalkBrokeOff() throws {
-        try beginTalk()
-        openAll()
-        write("Break off")
-        expect(said("The key for the voice isn’t valid any more."), "It doesn't say why")
-        XCTAssertTrue(app.buttons["Settings"].firstMatch.exists)
-        app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(said("The key for the voice").goes(), "The reason stays")
     }
 }

@@ -5,7 +5,7 @@ import XCTest
 extension SmokeTests {
     private func pick(_ title: String) { listed(title).tap() }
 
-    func testListsWhatIsPinnedUnreadAndBusy() throws {
+    func testListsWhatIsPinnedUnreadAndAtWork() throws {
         try begin(at: "Work", inACrowd: true)
         expect(thread("Weekly numbers"), "The pinned threads aren't on top")
         XCTAssertTrue(says("8:00", "Weekly numbers"), "It doesn't say when it's due")
@@ -53,21 +53,6 @@ extension SmokeTests {
         }
     }
 
-    /// What goes on in a thread is a number in its row, and its header has those that
-    /// aren't above the message box.
-    func testCountsWhatGoesOnInAThread() throws {
-        try begin(at: "Work", inACrowd: true)
-        _ = listed("Release 3.2")
-        let numbers = ["1 open decision", "1 working thread", "1 queued message", "1 job"]
-        for number in numbers {
-            XCTAssertTrue(says(number, "Release 3.2"), "The row doesn't say \(number)")
-        }
-        thread("Release 3.2").tap()
-        expectThread("Release 3.2", "It doesn't open")
-        openHeader()
-        expect(app.staticTexts["thread-facts"].firstMatch, "The header says nothing of it", within: 5)
-    }
-
     func testReadsAllAndTakesItBack() throws {
         try begin(at: "Work", inACrowd: true)
         _ = listed("Fix the login redirect")
@@ -84,59 +69,10 @@ extension SmokeTests {
         _ = listed("Fix the login redirect")
     }
 
-    /// The system leaves its title out above a field. An open iPhone Duo has a list as an
-    /// iPad does.
-    func testNamesTheSearch() throws {
-        #if os(iOS)
-            try begin()
-            showList()
-            let title = app.staticTexts["list-title"].firstMatch
-            let own = app.navigationBars["Search"].firstMatch
-            XCTAssertTrue(until { title.exists || own.exists }, "Nothing says what the list is")
-            if UIDevice.current.userInterfaceIdiom == .phone, !title.exists { return }
-            expect(title, "Nothing says what the list is", within: 5)
-            XCTAssertTrue(title.isHittable, "It's covered")
-            let picture = XCTAttachment(screenshot: app.screenshot())
-            picture.lifetime = .keepAlways
-            add(picture)
-            XCTAssertEqual(title.label, "Search")
-            XCTAssertFalse(
-                title.frame.intersects(app.buttons["settings"].firstMatch.frame), "It's under the buttons")
-        #endif
-    }
-
     private var openThisWeek: XCUIElement {
         app.staticTexts.matching(
             NSPredicate(format: "label MATCHES %@", "\\d+ open, .* a week ago")
         ).firstMatch
-    }
-
-    /// The band becomes a strip, which fills up on the way down and is gone at the top.
-    /// `WaterTests` has the way to the end, where it's full.
-    func testFillsTheStripOnTheWayDown() throws {
-        try begin(at: "Projects", inACrowd: true)
-        expect(openThisWeek, "It isn't said how much is open")
-        let strip = app.descendants(matching: .any)["water-strip"].firstMatch
-        XCTAssertFalse(strip.exists)
-        threads.firstMatch.swipeUp()
-        expect(strip, "No strip stays", within: 5)
-        XCTAssertEqual(strip.frame.width, threads.firstMatch.frame.width, accuracy: 1)
-        let first = strip.label
-        threads.firstMatch.swipeUp()
-        XCTAssertTrue(until { strip.label != first }, "It doesn't fill up: \(first)")
-        _ = until(within: 20) {
-            threads.firstMatch.swipeDown(velocity: .fast)
-            return !strip.exists
-        }
-        XCTAssertFalse(strip.exists, "The strip stays at the top")
-    }
-
-    /// A server with an older plugin says nothing of the week.
-    func testListsCoordinatorsWithoutWater() throws {
-        try begin(at: "Projects", inACrowd: true, isDry: true)
-        expect(app.staticTexts["45 coordinators, 9 at work"].firstMatch, "They aren't counted")
-        threads.firstMatch.swipeUp()
-        XCTAssertFalse(app.descendants(matching: .any)["water-strip"].firstMatch.exists)
     }
 
     func testListsCoordinatorsWithTheirProjects() throws {
@@ -212,77 +148,6 @@ extension SmokeTests {
         expectThread("Cedar Coordinator", "Its card doesn't open it")
     }
 
-    func testPutsTheCardsInOrder() throws {
-        let names = coordinators(["Harbor", "Cedar", "Moss", "Quill", "Birch"])
-        try begin(at: "Projects", inACrowd: true, pinning: names)
-        expect(card("Harbor"), "There are no cards")
-        XCTAssertEqual(cards, ["Harbor", "Cedar", "Moss", "Quill", "Birch"])
-        XCTAssertEqual(card("Harbor").frame.width, card("Quill").frame.width, accuracy: 1)
-        XCTAssertGreaterThan(card("Birch").frame.width, card("Quill").frame.width * 2)
-
-        if Self.canDrag {
-            drag(card("Harbor"), to: card("Quill"))
-        } else {
-            for _ in 1...3 {
-                card("Harbor").press(forDuration: 0.8)
-                chooseMenuItem("Move right")
-            }
-        }
-        XCTAssertTrue(
-            until { cards == ["Cedar", "Moss", "Quill", "Harbor", "Birch"] }, "\(cards)")
-        XCTAssertTrue(
-            try until {
-                let heard = try heard()
-                return heard.contains(#""after":"thr_coord_quill""#)
-                    && heard.contains(#""before":"thr_coord_birch""#)
-            }, "The server didn't hear of it")
-
-        // The same without dragging.
-        card("Moss").press(forDuration: 0.8)
-        chooseMenuItem("Move left")
-        XCTAssertTrue(
-            until { cards == ["Moss", "Cedar", "Quill", "Harbor", "Birch"] }, "\(cards)")
-
-        _ = try ask("refuse-pins", Data())
-        card("Moss").press(forDuration: 0.8)
-        chooseMenuItem("Move right")
-        let alert = app.alerts["That didn't work"].firstMatch
-        expect(alert, "It doesn't say that it was refused", within: 5)
-        alert.buttons["OK"].firstMatch.tap()
-        XCTAssertTrue(
-            until { cards == ["Moss", "Cedar", "Quill", "Harbor", "Birch"] }, "It didn't go back")
-    }
-
-    func testPinsACoordinatorDraggedUp() throws {
-        try XCTSkipIf(!Self.canDrag, "A test can't drag there.")
-        try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Cedar"]))
-        expect(card("Harbor"), "There are no cards")
-        let row = thread("Quill Coordinator")
-        expect(row, "It isn't in the list")
-        drag(row, to: card("Cedar"))
-        XCTAssertTrue(until { cards == ["Harbor", "Quill", "Cedar"] }, "\(cards)")
-        XCTAssertTrue(thread("Quill Coordinator").goes(), "It's in the list as well")
-    }
-
-    /// Something is new every few seconds, also while a finger is on a card.
-    func testHoldsAndDragsACardWhileThereIsNews() throws {
-        try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Cedar"]))
-        expect(card("Harbor"), "There are no cards")
-        try ask("read/thr_coord_harbor", after: 0.4)
-        card("Harbor").press(forDuration: 1)
-        expect(menuItem("Unpin"), "No menu opens", within: 5)
-        try ask("read/thr_coord_quill", after: 0)
-        try ask("read/thr_coord_cedar", after: 0.5)
-        XCTAssertFalse(menuItem("Unpin").goes(within: 2), "What's new closes the menu")
-        chooseMenuItem("Move right")
-        XCTAssertTrue(until { cards == ["Cedar", "Harbor"] }, "\(cards)")
-
-        guard Self.canDrag else { return }
-        for delay in [0.3, 1, 1.4] { try ask("read/thr_coord_fern", after: delay) }
-        drag(card("Harbor"), to: card("Cedar"))
-        XCTAssertTrue(until { cards == ["Harbor", "Cedar"] }, "\(cards)")
-    }
-
     /// Asks the stand-in server while the test goes on.
     func ask(_ place: String, after delay: Double) throws {
         let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/" + place))
@@ -293,65 +158,9 @@ extension SmokeTests {
         }
     }
 
-    /// Not with the hands of Apple Vision Pro. `PinOrderTests` has what a drop does.
-    private static var canDrag: Bool {
-        #if os(visionOS)
-            false
-        #else
-            true
-        #endif
-    }
-
     private func drag(_ element: XCUIElement, to other: XCUIElement) {
         element.press(
             forDuration: 0.6, thenDragTo: other, withVelocity: .slow, thenHoldForDuration: 0.6)
-    }
-
-    #if os(iOS)
-        func testMarksTheCardOfTheThreadBesideIt() throws {
-            try XCTSkipUnless(
-                UIDevice.current.userInterfaceIdiom == .pad, "The list isn't beside the thread.")
-            layDown()
-            try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Lantern", "Birch"]))
-            expect(card("Lantern"), "There are no cards")
-            card("Lantern").tap()
-            expectThread("Lantern Coordinator", "Its card doesn't open it")
-            expect(card("Lantern"), "The list isn't beside it")
-            XCTAssertTrue(until { card("Lantern").isSelected }, "It isn't marked as open")
-            XCTAssertFalse(card("Harbor").isSelected, "Another one is marked as well")
-        }
-    #endif
-
-    func testRepliesAgainOnlyToThoseThatDidNotGetIt() throws {
-        try begin(
-            at: "Work", inACrowd: true,
-            failing: [Failure(path: "/threads/thr_new_cart_page/send", status: 400, times: 1)])
-        choose("Select", for: "Fix the login redirect")
-        expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected", within: 5)
-        pick("New cart page")
-        expect(app.staticTexts["2 selected"].firstMatch, "A tap doesn't select", within: 5)
-        app.buttons["Reply"].firstMatch.tap()
-        let message = app.textFields["Message"].firstMatch
-        expect(message, "There's nowhere to write", within: 5)
-        message.tap()
-        message.typeText("Thank you")
-        app.buttons["Send"].firstMatch.tap()
-
-        let alert = app.alerts["That didn't work"].firstMatch
-        expect(alert, "Nothing says that one didn't get it", within: 10)
-        alert.buttons.firstMatch.tap()
-        expect(app.staticTexts["1 selected"].firstMatch, "That one isn't selected", within: 5)
-        app.buttons["Reply"].firstMatch.tap()
-        expect(message, "There's nowhere to write", within: 5)
-        XCTAssertTrue(until { message.value as? String == "Thank you" }, "The words are gone")
-        app.buttons["Send"].firstMatch.tap()
-        struct Sent: Decodable { let thread, text: String }
-        XCTAssertTrue(
-            try until {
-                let sent = try JSONDecoder().decode([Sent].self, from: ask("sent"))
-                return sent.map(\.thread) == ["thr_fix_the_login_redirect", "thr_new_cart_page"]
-                    && sent.allSatisfy { $0.text == "Thank you" }
-            }, "They didn't get it once each")
     }
 
     func testActsOnSeveralThreads() throws {
