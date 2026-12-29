@@ -66,7 +66,7 @@ private struct WorkRow: View {
             }
             .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .overlay(alignment: .topLeading) { NewsDot(isOn: family.isUnread) }
+        .marksNews(family.isUnread, y: 10.5)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(thread.title)
@@ -150,20 +150,6 @@ private struct WorkRow: View {
     }
 }
 
-/// Says that a row has something new. In the middle of its first line, before all
-/// that's in line.
-struct NewsDot: View {
-    let isOn: Bool
-
-    var body: some View {
-        Circle()
-            .fill(Shade.inWords.inRow)
-            .frame(width: 9, height: 9)
-            .opacity(isOn ? 1 : 0)
-            .offset(x: -13.5, y: 6)
-    }
-}
-
 /// Whom a thread works for, and to the right as many of its numbers as there's room for.
 private struct FittingFigures: View {
     let place: String
@@ -188,7 +174,7 @@ private struct FittingFigures: View {
                         Image(sign: symbol).imageScale(.small)
                             .signedInRow(figure.shade)
                     }
-                    if let checks = figure.checks { ChecksBadge(sign: checks) }
+                    if let checks = figure.checks { ChecksBadge(sign: checks, progress: figure.progress) }
                     ForEach(Array(figure.pieces.enumerated()), id: \.offset) { _, piece in
                         Text(piece.text).foregroundStyle((piece.shade ?? .softWords).inRow)
                     }

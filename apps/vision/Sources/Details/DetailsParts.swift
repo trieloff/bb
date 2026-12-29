@@ -54,6 +54,8 @@ struct DetailsRow<Trailing: View>: View {
     var disc: SkyColours?
     /// A site's own, in the place of the symbol.
     var icon: UIImage?
+    /// Whether there's something new in it.
+    var isNew = false
     let title: String
     var detail: String?
     /// How the checks of a pull request went, after the detail.
@@ -91,6 +93,7 @@ struct DetailsRow<Trailing: View>: View {
                 }
             }
             .accessibilityHidden(true)
+            if isNew { NewsDot().accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 1) {
                 #if targetEnvironment(macCatalyst)
                     // A word is sooner cut short than broken.
@@ -150,11 +153,12 @@ extension ButtonStyle where Self == AttentionButtonStyle {
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
-        symbol: String, tint: Shade = .softWords, disc: SkyColours? = nil, title: String,
-        detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
+        symbol: String, tint: Shade = .softWords, disc: SkyColours? = nil, isNew: Bool = false,
+        title: String, detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
     ) {
         self.init(
-            symbol: symbol, tint: tint, disc: disc, title: title, detail: detail, spoken: spoken, action: action
+            symbol: symbol, tint: tint, disc: disc, isNew: isNew, title: title, detail: detail, spoken: spoken,
+            action: action
         ) {
             DetailsChevron()
         }

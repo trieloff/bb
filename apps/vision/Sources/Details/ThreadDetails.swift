@@ -130,11 +130,13 @@ struct ThreadDetails: View {
                 ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.most))) { member in
                     TimelineView(.everyMinute) { time in
                         let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
-                        let standing = [member.state.label, age].compactMap(\.self).joined(separator: ", ")
+                        let standing = [
+                            member.isUnread && member.state != .unread ? NewsSign.spoken : nil, member.state.label, age,
+                        ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
                             symbol: member.state.symbolOnDisc,
                             tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,
-                            disc: board.colours(of: member), title: member.title,
+                            disc: board.colours(of: member), isNew: member.isUnread, title: member.title,
                             detail: member.state.wantsWord ? standing : age,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
@@ -284,9 +286,8 @@ struct ThreadDetails: View {
 }
 
 extension ThreadSummary.State {
-    var symbolOnDisc: String {
-        self == .idle ? "bubble.left.and.bubble.right" : symbol
-    }
+    /// News is a dot beside the title, not on the thread's colour.
+    var symbolOnDisc: String { self == .unread ? Self.resting : symbol }
 
     /// Nil if it waits for nobody, and the sign is in the thread's colour as well.
     var shadeOnDisc: Shade? {

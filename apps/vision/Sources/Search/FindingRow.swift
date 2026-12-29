@@ -37,6 +37,7 @@ private struct WithDisc: ViewModifier {
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
+        .marksNews(thread.isUnread && thread.archivedAt == nil)
     }
 }
 
@@ -79,6 +80,9 @@ private struct FoundThread: View {
             Dated(date: thread.archivedAt ?? thread.attentionAt) {
                 Text(title.attributed)
                     .bold(thread.isUnread && thread.archivedAt == nil)
+                    .accessibilityLabel(
+                        (thread.isUnread && thread.archivedAt == nil ? "\(NewsSign.spoken), " : "")
+                            + String(title.attributed.characters))
                     .lineLimit(2)
             }
             ViewThatFits(in: .horizontal) {

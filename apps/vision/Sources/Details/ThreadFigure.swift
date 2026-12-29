@@ -19,6 +19,8 @@ struct ThreadFigure: Identifiable, Equatable {
     var spoken: String
     /// How the checks of pull requests went.
     var checks: ChecksSign?
+    /// Of the only one whose checks run, how far they are.
+    var progress: ProgressSign?
 
     var id: String { kind.rawValue }
 }
@@ -80,6 +82,10 @@ extension ThreadFigure {
         if let checks = ChecksSign(shown.compactMap(\.checksSign)) {
             figure.checks = checks
             figure.spoken += ", \(checks.spoken)"
+            if shown.count == 1, let progress = first.checksProgress {
+                figure.progress = progress
+                figure.spoken += progress.spoken.map { ", \($0)" } ?? ""
+            }
         }
         return figure
     }
@@ -96,7 +102,7 @@ extension ThreadFigure {
         let working = states.count { $0 == .running }
         if working > 0 {
             return .init(
-                kind: .threads, symbol: "circle.dotted", shade: .going, count: working,
+                kind: .threads, symbol: ThreadSummary.State.running.symbol, shade: .going, count: working,
                 "working thread", Word.working, several: Word.atWork)
         }
         return .init(
@@ -120,7 +126,7 @@ extension ThreadFigure {
     static func due(_ date: Date, from now: Date) -> Self {
         let text = date.appointment(from: now)
         return .init(
-            kind: .due, symbol: "clock", pieces: [.init(text: text)], caption: "Next run",
+            kind: .due, symbol: Agenda.symbol, pieces: [.init(text: text)], caption: "Next run",
             spoken: text)
     }
 

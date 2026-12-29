@@ -28,6 +28,7 @@ struct GitHubLook: View {
         let checks: ChecksSign?
         /// How many failed or run, if that's known.
         let checksWords: String?
+        let progress: ProgressSign?
 
         var name: String {
             let repo = url.map { $0.pathComponents[2] } ?? ""
@@ -89,7 +90,8 @@ struct GitHubLook: View {
         if checks == .running, sign?.isDone == true { checks = nil }
         return Subject(
             item: item, url: url, title: title, sign: sign, checks: checks,
-            checksWords: checks == nil ? nil : known?.checksWords)
+            checksWords: checks == nil ? nil : known?.checksWords,
+            progress: checks == .running ? known?.checksProgress : nil)
     }
 
     /// All a link's card has to say of it, unless that's from before the call.
@@ -174,7 +176,7 @@ struct GitHubLook: View {
             if let sign = subject.sign {
                 HStack(spacing: 8) {
                     Text(sign.word).foregroundStyle(sign.shade)
-                    if let checks = subject.checks { ChecksBadge(sign: checks, words: subject.checksWords) }
+                    if let checks = subject.checks { ChecksBadge(sign: checks, words: subject.checksWords, progress: subject.progress) }
                 }
                 .font(.footnote)
             }
@@ -195,7 +197,7 @@ struct GitHubLook: View {
                         }
                         .lineLimit(1)
                         Spacer(minLength: 0)
-                        if let checks = subject.checks { ChecksBadge(sign: checks).font(.footnote) }
+                        if let checks = subject.checks { ChecksBadge(sign: checks, progress: subject.progress).font(.footnote) }
                     }
                     .padding(.horizontal, GalleryCard.margin)
                     .frame(maxHeight: .infinity)

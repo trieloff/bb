@@ -228,7 +228,8 @@ final class PaletteSource {
             aim: .thread(
                 ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID)),
             sign: .thread(letters: board.place(of: thread) ?? thread.title, board.colours(of: thread)),
-            title: title, place: thread.projectName.isEmpty ? nil : thread.projectName,
+            title: title, isNew: thread.isUnread && thread.archivedAt == nil,
+            place: thread.projectName.isEmpty ? nil : thread.projectName,
             note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : nil,
             ending: thread.archivedAt == nil ? nil : board.ending)
     }
@@ -337,6 +338,7 @@ private struct PaletteRow: View {
         Button(action: open) {
             HStack(spacing: 12) {
                 sign.frame(width: signs).accessibilityHidden(true)
+                if row.isNew { NewsDot() }
                 Text(row.title.attributed).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 if let place = row.place {

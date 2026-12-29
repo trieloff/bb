@@ -242,7 +242,7 @@ extension Attention.Entry.Kind {
         case .approval: "hand.raised.circle.fill"
         case .plan: "list.bullet.circle.fill"
         case .ready: "play.circle.fill"
-        case .loose: "circle"
+        case .loose: "checklist"
         }
     }
 
@@ -254,8 +254,7 @@ extension Attention.Entry.Kind {
         case .approval: "hand.raised.fill"
         case .plan: "list.bullet"
         case .ready: "play.fill"
-        case .loose: "checklist"
-        case .stuck, .failed: symbol
+        case .stuck, .failed, .loose: symbol
         }
     }
 

@@ -31,7 +31,7 @@ struct DetailsPulls: View {
         return DetailsRow(
             symbol: pull.sign.symbol, tint: pull.sign.shade, title: pull.title,
             detail: "#\(pull.number), \(standing.prefix(1).lowercased() + standing.dropFirst())",
-            checks: pull.checksSign.map { ChecksBadge(sign: $0, words: pull.checksWords) },
+            checks: pull.checksSign.map { ChecksBadge(sign: $0, words: pull.checksWords, progress: pull.checksProgress) },
             action: { openURL(pull.url) }
         ) {
             if facts.merging.contains(entry.environmentID) {

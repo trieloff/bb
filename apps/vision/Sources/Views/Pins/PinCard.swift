@@ -159,7 +159,7 @@ private struct PlacedSign {
             let radius = size.height * 0.05
             box = CGRect(
                 x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
-            ground = .white
+            ground = NewsSign.onColour.color(in: scheme)
             parts = []
             return
         }

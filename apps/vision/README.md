@@ -1462,7 +1462,11 @@ missing review are words.
 What waits has its sign, colour and spoken word from `Attention.Entry.Kind`. A question is dark
 on yellow everywhere. That yellow is a ground and no colour for words, so a sign gets its colour
 with `signed(in:)`, and words beside it have `inWriting`. Checks that run have a darker orange,
-`checksRunning`, and breathe. To take newer signs of GitHub's:
+`checksRunning`, and breathe.
+
+A ring is a progress bar and nothing else: checks, test results and snoozes, from
+`ProgressSign`. `NewsSign` is the one dot for news, blue on plain ground and white on a colour.
+The to-do sign is for what only you can do, and the clock means later. To take newer signs of GitHub's:
 
 ```
 npm pack @primer/octicons && tar xf primer-octicons-*.tgz

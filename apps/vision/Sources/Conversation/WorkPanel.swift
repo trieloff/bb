@@ -123,6 +123,7 @@ private struct ChildRow: View {
                         .signed(in: thread.state.shadeOnDisc ?? colours.onTile)
                 }
                 .accessibilityHidden(true)
+                if thread.isUnread { NewsDot().accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
                         .accessibilityLabel("\(thread.title), \(thread.state.label)")

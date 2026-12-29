@@ -8,6 +8,9 @@ struct PullRequest: Identifiable, Hashable, Sendable, Decodable {
         let state: String
         let failedCount: Int
         let pendingCount: Int
+        /// Nil from a server that doesn't tell.
+        var totalCount: Int?
+        var passedCount: Int?
     }
 
     struct Mergeability: Hashable, Sendable, Decodable { let state: String }
@@ -38,6 +41,17 @@ struct PullRequest: Identifiable, Hashable, Sendable, Decodable {
 
     /// How its checks went, which stands beside its own sign.
     var checksSign: ChecksSign? { .init(checks.state, isDone: isDone) }
+
+    /// How far they are, while they run.
+    var checksProgress: ProgressSign? {
+        guard checksSign == .running else { return nil }
+        guard let total = checks.totalCount, let passed = checks.passedCount, checks.pendingCount > 0,
+            total >= passed + checks.failedCount + checks.pendingCount
+        else { return .running }
+        return .results(
+            passed: passed, failed: checks.failedCount, running: checks.pendingCount,
+            skipped: total - passed - checks.failedCount - checks.pendingCount)
+    }
 
     var checksWords: String? {
         checksSign.map { $0.words($0 == .failed ? checks.failedCount : checks.pendingCount) }

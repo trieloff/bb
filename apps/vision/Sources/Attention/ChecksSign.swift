@@ -24,6 +24,7 @@ enum ChecksSign: CaseIterable, Sendable {
         self = first
     }
 
+    /// One that runs is a ring, `ProgressSign`, wherever one can be drawn.
     var symbol: String {
         switch self {
         case .passed: "checkmark"

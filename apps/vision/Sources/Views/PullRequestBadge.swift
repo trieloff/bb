@@ -17,7 +17,8 @@ struct PullRequestBadge: View {
             }
             .foregroundStyle(pull.sign.shade.inRow)
             if let checks = pull.checksSign {
-                ChecksBadge(sign: checks, words: showsStatus ? pull.checksWords : nil)
+                ChecksBadge(
+                    sign: checks, words: showsStatus ? pull.checksWords : nil, progress: pull.checksProgress)
             }
             if showsStatus, let remark {
                 Text(remark.label)
@@ -32,26 +33,26 @@ struct PullRequestBadge: View {
     }
 }
 
-/// How checks went: a sign that breathes while they run, and how many of them if there's room.
+/// How checks went: a sign, or a ring while they run, and how many of them if there's room.
 struct ChecksBadge: View {
     let sign: ChecksSign
     var words: String?
+    var progress: ProgressSign?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Image(systemName: sign.symbol)
-                .imageScale(.small)
-                .bold()
-                // A full circle looks larger than a tick or a cross.
-                .scaleEffect(sign == .running ? 0.75 : 1)
-                .modifier(Pulsing(isOn: sign == .running))
+            if sign == .running {
+                ProgressRing(sign: progress ?? .running).imageScale(.small)
+            } else {
+                Image(systemName: sign.symbol).imageScale(.small).bold()
+            }
             // The tick says it all.
             if let words, sign != .passed { Text(words).monospacedDigit() }
         }
         .foregroundStyle(sign.shade.inRow)
         .lineLimit(1)
         .accessibilityElement()
-        .accessibilityLabel(words ?? sign.spoken)
+        .accessibilityLabel([words ?? sign.spoken, progress?.spoken].compactMap(\.self).joined(separator: ", "))
     }
 }
 
@@ -61,7 +62,7 @@ extension PullRequest {
     var spoken: String {
         // The sign may have said it already.
         let remark = attention == "queued" ? nil : remark?.label
-        return ["Pull request \(number)", sign.spoken, remark, checksWords].compactMap(\.self)
+        return ["Pull request \(number)", sign.spoken, remark, checksWords, checksProgress?.spoken].compactMap(\.self)
             .joined(separator: ", ")
     }
 }

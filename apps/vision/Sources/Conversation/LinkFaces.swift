@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Something on GitHub as a card shows it: where, what, and how it stands.
 struct GitHubFace: View {
+    @Environment(AppModel.self) private var model
     let preview: LinkPreviews.Preview
     let github: LinkPreviews.GitHub
     /// Whether the row below says how it stands.
@@ -12,15 +13,25 @@ struct GitHubFace: View {
     @ScaledMetric(relativeTo: .caption) private var faceSize = 16.0
     @ScaledMetric(relativeTo: .caption) private var dotSize = 7.0
 
+    /// The board says how many checks there are, and a card doesn't.
+    private var known: PullRequest? {
+        model.board.pullRequests.values.first {
+            $0.number == github.number && PullRequestLink($0.url)?.repository == github.repo
+        }
+    }
+
     private var isComment: Bool { github.type == "comment" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Image(sign: github.symbol)
-                    .foregroundStyle(github.shade ?? .softWords)
-                    .fontWeight(.medium)
-                    .modifier(Pulsing(isOn: github.standing == .running))
+                if github.standing == .running {
+                    ProgressRing(sign: .running)
+                } else {
+                    Image(sign: github.symbol)
+                        .foregroundStyle(github.shade ?? .softWords)
+                        .fontWeight(.medium)
+                }
                 Text(github.place).layoutPriority(1)
                 if let author = preview.author {
                     if preview.avatar == nil {
@@ -92,7 +103,7 @@ struct GitHubFace: View {
             HStack(spacing: 9) {
                 if let word { Text(word).fontWeight(.medium).foregroundStyle(github.shade ?? .softWords) }
                 if let time = github.time { Text(time) }
-                if let checks = github.checksSign { ChecksBadge(sign: checks) }
+                if let checks = github.checksSign { ChecksBadge(sign: checks, progress: checks == .running ? known?.checksProgress : nil) }
                 if let (added, removed) = lines {
                     HStack(spacing: 4) {
                         Text("+\(added.short)").foregroundStyle(Shade.pullOpen)
@@ -151,7 +162,7 @@ extension LinkPreviews.GitHub {
             switch standing {
             case .success: ChecksSign.passed.symbol
             case .failure: ChecksSign.failed.symbol
-            case .running, .queued: ChecksSign.running.symbol
+            case .queued: "ellipsis"
             default: "slash.circle"
             }
         }

@@ -25,6 +25,8 @@ final class Palette {
         let aim: Aim
         let sign: Sign
         let title: MarkedText
+        /// Whether there's something new in the thread.
+        var isNew = false
         /// The project a thread belongs to.
         var place: String?
         /// At the end: how old it is, or its keys.

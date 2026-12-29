@@ -29,7 +29,7 @@ extension WristWidgetEntry {
     fileprivate var symbol: String {
         guard let attention else { return "iphone" }
         guard let first = attention.stops.first else { return AttentionSymbol.calm }
-        return first.kind == .loose ? AttentionSymbol.queue : first.kind.symbol
+        return first.kind.symbol
     }
 
     fileprivate var shade: Shade {

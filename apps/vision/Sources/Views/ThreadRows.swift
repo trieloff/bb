@@ -80,6 +80,7 @@ struct ThreadRow: View {
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
+        .marksNews(row.isUnread)
         .padding(.vertical, 2)
         .frame(minHeight: RowSize.least, alignment: .center)
         .accessibilityElement(children: .ignore)
@@ -230,8 +231,10 @@ struct ThreadRow: View {
     private func lineParts(_ pulls: [PullRequest], showsStatus: Bool) -> some View {
         if let placeText, !tellsPlaceWithStep {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if let symbol = placeSymbol {
-                    Image(systemName: symbol).imageScale(.small)
+                if let snooze {
+                    ProgressRing(sign: .snooze(since: snooze.since, until: snooze.until)).imageScale(.small)
+                } else if isCoordinator {
+                    Image(systemName: Coordinator.symbol).imageScale(.small)
                 }
                 Text(placeText).lineLimit(1)
             }
@@ -255,15 +258,11 @@ struct ThreadRow: View {
     }
 
     private var wakes: String? {
-        guard row.family.shelf == .snoozed,
-            let until = model.board.decisions?.snoozes[thread.id]?.until
-        else { return nil }
-        return until.wakeTime(from: model.board.time)
+        snooze.map { $0.until.wakeTime(from: model.board.time) }
     }
 
-    private var placeSymbol: String? {
-        if wakes != nil { return "moon.zzz" }
-        return isCoordinator ? Coordinator.symbol : nil
+    private var snooze: Decisions.Snooze? {
+        row.family.shelf == .snoozed ? model.board.decisions?.snoozes[thread.id] : nil
     }
 
     private var isCoordinator: Bool { model.board.decisions?.coordinators[thread.id] != nil }

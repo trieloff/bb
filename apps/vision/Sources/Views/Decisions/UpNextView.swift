@@ -192,7 +192,9 @@ struct UpNextView: View {
             HStack(spacing: 10) {
                 Names(names: sleepers.map(\.name))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "moon.zzz")
+                if let snooze = sleepers.first.flatMap({ board.decisions?.snoozes[$0.id] }) {
+                    ProgressRing(sign: .snooze(since: snooze.since, until: snooze.until))
+                }
             }
             .font(.subheadline)
             .foregroundStyle(Shade.softWords)

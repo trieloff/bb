@@ -47,6 +47,21 @@ struct ThreadDetailsTests {
         #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, checks failed")
     }
 
+    @Test func saysHowFarItsChecksAre() throws {
+        let some = #""checks":{"state":"pending","totalCount":5,"passedCount":3,"failedCount":0,"pendingCount":1}"#
+        func progress(_ checks: String) throws -> ProgressSign? {
+            try JSONDecoder().decode(
+                PullRequest.self,
+                from: Data(
+                    #"{"number":1,"title":"T","url":"https://example.test/1","state":"open","attention":"none",\#(checks)}"#
+                        .utf8)
+            ).checksProgress
+        }
+        #expect(try progress(some) == .results(passed: 3, failed: 0, running: 1, skipped: 1))
+        #expect(try progress(#""checks":{"state":"pending","failedCount":0,"pendingCount":1}"#) == .running)
+        #expect(try progress(#""checks":{"state":"passing","failedCount":0,"pendingCount":0}"#) == nil)
+    }
+
     @Test func offersToMergeOnlyWhatGitHubTakes() throws {
         #expect(try pull("open", "ready_to_merge", "passing", mergeability: "mergeable").canMerge)
         #expect(try !pull("open", "ready_to_merge", "passing").canMerge)
