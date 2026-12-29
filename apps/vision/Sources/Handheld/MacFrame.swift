@@ -51,7 +51,8 @@
                     } else if let thread = places.path(in: places.tab).first {
                         pane(thread)
                     } else {
-                        NoThread().modifier(TalkBelow(shell: shell)).navigationTitle(places.tab.title)
+                        NoThread().modifier(TalkBelow(shell: shell)).modifier(ClearOfInspector())
+                            .navigationTitle(places.tab.title)
                     }
                 }
                 .showsOnlyBarButtons()
@@ -112,10 +113,13 @@
         @Environment(AppPlaces.self) private var places
         let shell: WebShell
         let tab: AppTab
+        @State private var room = InspectorRoom()
 
         func body(content: Content) -> some View {
+            let hasInspector = places.hasInspector(in: tab)
             content
-                .inspector(isPresented: .constant(places.hasInspector(in: tab))) {
+                .environment(\.inspectorRoom, hasInspector ? room : nil)
+                .inspector(isPresented: .constant(hasInspector)) {
                     VStack(spacing: 0) {
                         if places.isOnShow(in: tab), let thread = places.thread {
                             RightSidebar(shell: shell, thread: thread)
@@ -124,9 +128,11 @@
                         }
                         StatusLine()
                     }
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { room.inspector = $0 }
                     // What's opened in it may need more room than the details do.
                     .inspectorColumnWidth(min: 270, ideal: 300, max: 900)
                 }
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { room.window = $0 }
                 .onAppear {
                     places.dockSidebars()
                     places.hasRoomForDetails = true
