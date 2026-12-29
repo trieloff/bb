@@ -599,7 +599,12 @@ function buildFor(platform) {
       "COMPILER_INDEX_STORE_ENABLE=NO",
       "CODE_SIGN_IDENTITY=-",
       ...(isForMac
-        ? ["CODE_SIGN_ENTITLEMENTS=", "AD_HOC_CODE_SIGNING_ALLOWED=YES"]
+        ? [
+            "CODE_SIGN_ENTITLEMENTS=",
+            "AD_HOC_CODE_SIGNING_ALLOWED=YES",
+            // Or the system offers its share sheet in every app; see App.xcconfig.
+            "BB_SHARE_POINT=none",
+          ]
         : []),
       isForMac ? "build" : "build-for-testing",
     ],
