@@ -33,8 +33,9 @@ extension SmokeTests {
         try change(.toggle, to: Pending(asks: ["questions"]))
         expect(choice("Home"), "The questions don't show up")
         let send = choice("Send")
-        // Accessibility may think that the box is still as low as with the message.
-        XCTAssertTrue(choice("Home").isHittable && send.isHittable, "VoiceOver doesn't find the answers")
+        // Accessibility may think that the box is still as low as with the message, and stay so.
+        XCTAssertTrue(
+            until { choice("Home").isHittable && send.isHittable }, "VoiceOver doesn't find the answers")
         XCTAssertFalse(send.isEnabled)
         choice("In the header").tap()
         choice("Home").tap()
