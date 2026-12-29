@@ -1,0 +1,59 @@
+name: DoubbleVision in TestFlight
+
+# Sends the app to TestFlight, for the internal testers. Does nothing until the repository
+# variable TESTFLIGHT_CI is "on". The secrets are in the environment "testflight", which
+# only main may use; apps/vision/README.md lists them.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/vision/**"
+      - "packages/vision-timeline/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    name: ${{ matrix.type }}
+    if: vars.TESTFLIGHT_CI == 'on' && github.repository == 'trieloff/bb' && github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [ios, visionos, macos]
+    # One after the other, so that a later commit never gets an earlier build number.
+    concurrency:
+      group: testflight-${{ matrix.type }}
+      cancel-in-progress: false
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: testflight
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/prepare-vision
+      - name: Install what it's signed with
+        env:
+          LOCAL_XCCONFIG: ${{ secrets.LOCAL_XCCONFIG }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          DISTRIBUTION_P12_BASE64: ${{ secrets.DISTRIBUTION_P12_BASE64 }}
+          DISTRIBUTION_P12_PASSWORD: ${{ secrets.DISTRIBUTION_P12_PASSWORD }}
+          MAC_INSTALLER_KEYCHAIN_BASE64: ${{ secrets.MAC_INSTALLER_KEYCHAIN_BASE64 }}
+          MAC_INSTALLER_KEYCHAIN_PASSWORD: ${{ secrets.MAC_INSTALLER_KEYCHAIN_PASSWORD }}
+          BB_VISION_PROFILE_BASE64: ${{ secrets.BB_VISION_PROFILE_BASE64 }}
+          BB_VISION_WIDGETS_PROFILE_BASE64: ${{ secrets.BB_VISION_WIDGETS_PROFILE_BASE64 }}
+          BB_VISION_WATCH_PROFILE_BASE64: ${{ secrets.BB_VISION_WATCH_PROFILE_BASE64 }}
+          BB_VISION_WATCH_WIDGETS_PROFILE_BASE64: ${{ secrets.BB_VISION_WATCH_WIDGETS_PROFILE_BASE64 }}
+          BB_VISION_MAC_PROFILE_BASE64: ${{ secrets.BB_VISION_MAC_PROFILE_BASE64 }}
+        run: apps/vision/Scripts/signing.sh install ${{ matrix.type }}
+      - name: Archive, check and upload
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: apps/vision/Scripts/testflight.sh ${{ matrix.type }}
+      - name: Remove it again
+        if: always()
+        run: apps/vision/Scripts/signing.sh remove

@@ -234,7 +234,8 @@ extension SmokeTests {
         if !until(within: 5, { tabButton("Inbox").exists }), other.exists { other.tap() }
         // Or the thread in which a test ended, over an iPad's hidden list.
         if !conversation.exists, !messageBox.exists {
-            expect(tabButton("Inbox"), "The app doesn't open the server it kept")
+            // Right after the simulator's own start this can take most of a minute.
+            expect(tabButton("Inbox"), "The app doesn't open the server it kept", within: 90)
         }
     }
 

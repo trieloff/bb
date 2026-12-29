@@ -80,7 +80,7 @@ struct PageStyleTests {
     }
 
     private func settles(_ view: WKWebView, at expected: Double) async -> Bool {
-        for _ in 0..<100 {
+        for _ in 0..<600 {
             if let width = await width(of: view), abs(width - expected) <= 1 { return true }
             try? await Task.sleep(for: .milliseconds(50))
         }

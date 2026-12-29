@@ -1,10 +1,11 @@
 const MINUTE = 60 * 1000;
+const PATIENCE = process.env.CI ? 3 : 1;
 export const TIMES = {
-  start: 8 * MINUTE,
+  start: 8 * PATIENCE * MINUTE,
   startWithoutPermission: 3 * MINUTE,
-  silence: 3 * MINUTE,
+  silence: 3 * PATIENCE * MINUTE,
   stop: MINUTE,
-  tests: 30 * MINUTE,
+  tests: 30 * PATIENCE * MINUTE,
 };
 
 export function overdue({ began, firstTest, latest, isPermitted }, now) {

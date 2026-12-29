@@ -305,6 +305,7 @@ export async function takeTurn(
 }
 
 export async function inTurn(what, work, settings) {
+  if (process.env.CI) return work({ waited: 0 });
   if (existsSync(process.env[IN_TURN] ?? "") || (await isHeldAbove()))
     return work({ waited: 0 });
   const turn = await takeTurn(what, settings);
