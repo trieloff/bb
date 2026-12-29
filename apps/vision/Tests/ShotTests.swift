@@ -33,9 +33,26 @@ struct ShotSamples {
         return file
     }
 
-    static func mark(_ file: URL, _ isShot: Bool = true) throws {
+    /// A recording, or what there is of one.
+    @discardableResult
+    func add(_ name: String, ago minutes: Double, movie: Data, isMarked: Bool = true) throws -> URL {
+        let file = folder.appending(path: name)
+        try movie.write(to: file)
+        if isMarked { try Self.mark(file, with: Shots.recordingMark) }
+        try FileManager.default.setAttributes(
+            [.creationDate: Date.now.addingTimeInterval(-60 * minutes)], ofItemAtPath: file.path)
+        return file
+    }
+
+    static func movie(seconds: Double = 2) async throws -> Data {
+        let file = try await SampleMovie.make(seconds: seconds)
+        defer { try? FileManager.default.removeItem(at: file) }
+        return try Data(contentsOf: file)
+    }
+
+    static func mark(_ file: URL, _ isShot: Bool = true, with mark: String = Shots.mark) throws {
         let value = try PropertyListSerialization.data(fromPropertyList: isShot, format: .binary, options: 0)
-        let result = value.withUnsafeBytes { setxattr(file.path, Shots.mark, $0.baseAddress, $0.count, 0, 0) }
+        let result = value.withUnsafeBytes { setxattr(file.path, mark, $0.baseAddress, $0.count, 0, 0) }
         #expect(result == 0)
     }
 
@@ -78,10 +95,6 @@ struct ShotTests {
         try samples.add("Another.png", ago: 600)
         try samples.add("Holiday.png", ago: 1, isMarked: false)
         try ShotSamples.mark(samples.add("Not one.png", ago: 1, isMarked: false), false)
-        // A recording of the screen has the same mark.
-        let movie = samples.folder.appending(path: "Recording.mov")
-        try Data("x".utf8).write(to: movie)
-        try ShotSamples.mark(movie)
         // One that isn't all there yet.
         let half = samples.folder.appending(path: "Half.png")
         try Data("x".utf8).write(to: half)
@@ -89,6 +102,36 @@ struct ShotTests {
         let shots = try await Shots.newest(in: samples.folder)
         #expect(shots.map(\.url.lastPathComponent) == ["Capture.png", "Bildschirmfoto 1.png", "Another.png"])
         #expect(shots.first?.shape == 2)
+    }
+
+    @Test func hasRecordingsAmongThemButNoOtherMovies() async throws {
+        defer { samples.remove() }
+        let movie = try await ShotSamples.movie(seconds: 12)
+        try samples.add("Old.png", ago: 30)
+        try samples.add("New.png", ago: 1)
+        try samples.add("Bildschirmaufnahme.mov", ago: 3.1, movie: movie)
+        try samples.add("Holiday.mov", ago: 2, movie: movie, isMarked: false)
+        // One that isn't all there yet.
+        try samples.add("Half.mov", ago: 0, movie: movie.prefix(100_000))
+        let shots = try await Shots.newest(in: samples.folder)
+        #expect(shots.map(\.url.lastPathComponent) == ["New.png", "Bildschirmaufnahme.mov", "Old.png"])
+        #expect(shots.map(\.time) == [nil, "0:12", nil])
+        #expect(shots[1].words == "Screen recording, 12 seconds, 3 minutes ago")
+        #expect(abs(shots[1].shape - 16.0 / 9) < 0.01)
+    }
+
+    @Test func readsOneAgainOnlyOnceItHasChanged() async throws {
+        defer { samples.remove() }
+        let file = try samples.add("One.mov", ago: 1, movie: try await ShotSamples.movie())
+        let found = try #require(try await Shots.newest(in: samples.folder).first)
+        #expect(found.length == .seconds(2))
+        // What nobody could read there.
+        let known = ShotFile(
+            url: found.url, made: found.made, changed: found.changed, shape: 7, length: .seconds(99))
+        #expect(try await Shots.newest(in: samples.folder, knowing: [known]) == [known])
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date.now.addingTimeInterval(60)], ofItemAtPath: file.path)
+        #expect(try await Shots.newest(in: samples.folder, knowing: [known]).map(\.length) == [.seconds(2)])
     }
 
     @Test func hasOnlyTheLatest() async throws {
@@ -177,6 +220,24 @@ struct ShotTests {
         try samples.add("Later.png", ago: 0)
         try await Task.sleep(for: .milliseconds(300))
         #expect(names(tray).isEmpty, "It still looks")
+    }
+
+    /// The folder says nothing of what's added to a file in it.
+    @Test func hasARecordingOnceAllOfItIsThere() async throws {
+        defer { samples.remove() }
+        try samples.add("Old.png", ago: 5)
+        let movie = try await ShotSamples.movie()
+        let tray = try tray()
+        tray.isOn = true
+        await tray.open()
+        let file = try samples.add("New.mov", ago: 0, movie: movie.prefix(100_000))
+        try await Task.sleep(for: .milliseconds(1500))
+        #expect(names(tray) == ["Old.png"])
+        let writing = try FileHandle(forWritingTo: file)
+        try writing.seekToEnd()
+        try writing.write(contentsOf: movie.dropFirst(100_000))
+        try writing.close()
+        try await until { names(tray) == ["New.mov", "Old.png"] }
     }
 
     // MARK: - The plus button

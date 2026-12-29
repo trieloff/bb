@@ -352,6 +352,19 @@ private struct QuoteRow: View {
     }
 }
 
+/// How far something is on its way to the server.
+struct UploadProgress: View {
+    let upload: FileUpload
+
+    var body: some View {
+        if let share = upload.share, share < 1 {
+            ProgressView(value: share).progressViewStyle(.linear).padding(.horizontal, 14)
+        } else {
+            ProgressView()
+        }
+    }
+}
+
 private struct AttachmentStrip: View {
     let composer: Composer
     /// The one the person looks at.
@@ -370,7 +383,7 @@ private struct AttachmentStrip: View {
                 ForEach(composer.uploads) { upload in
                     face(upload.name, upload.picture)
                         .opacity(0.4)
-                        .overlay { progress(upload) }
+                        .overlay { UploadProgress(upload: upload) }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Attaching \(upload.name)")
                         .accessibilityIdentifier("incoming")
@@ -414,15 +427,6 @@ private struct AttachmentStrip: View {
                 let file = await composer.file(of: picture)
             else { return .unreachable }
             return .there(file, shape: 1)
-        }
-    }
-
-    @ViewBuilder
-    private func progress(_ upload: FileUpload) -> some View {
-        if let share = upload.share, share < 1 {
-            ProgressView(value: share).progressViewStyle(.linear).padding(.horizontal, 14)
-        } else {
-            ProgressView()
         }
     }
 

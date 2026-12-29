@@ -2,9 +2,9 @@
     @preconcurrency import PhotosUI
     import SwiftUI
 
-    /// The latest screenshots in the person's photos. The system shows them, in a process of
-    /// its own: the app needs no permission, sees none of them, and is only given those that
-    /// are chosen.
+    /// The latest screenshots and recordings of the screen in the person's photos. The system
+    /// shows them, in a process of its own: the app needs no permission, sees none of them, and
+    /// is only given those that are chosen.
     struct ShotPicker: UIViewControllerRepresentable {
         let composer: Composer
         /// Those that go along with the message.
@@ -15,7 +15,7 @@
         func makeUIViewController(context: Context) -> PHPickerViewController {
             // With the library, it says which one is which.
             var configuration = PHPickerConfiguration(photoLibrary: .shared())
-            configuration.filter = .screenshots
+            configuration.filter = .any(of: [.screenshots, .screenRecordings])
             configuration.mode = .compact
             configuration.selection = .continuous
             configuration.selectionLimit = 0
