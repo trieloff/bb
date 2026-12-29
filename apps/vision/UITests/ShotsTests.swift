@@ -125,22 +125,21 @@ extension SmokeTests {
 
         let ask = app.buttons["ask-for-shots"].firstMatch
         expect(ask, "The screenshots aren't offered")
-        ask.tap()
         #if os(iOS)
+            ask.tap()
             // Photos may have been allowed in an earlier run.
             let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard")
                 .buttons["Allow Full Access"].firstMatch
             if allow.comes(within: 5) { allow.tap() }
+            let shot = app.buttons["wall-shot"].firstMatch
+            expect(shot, "The screenshots don't show up")
+            shot.rest()
+            shot.tap()
+            XCTAssertTrue(until { shot.isSelected }, "It isn't marked")
+            XCTAssertTrue(attached(1), "It isn't attached")
         #endif
-        let shot = app.buttons["wall-shot"].firstMatch
-        #if os(visionOS)
-            guard shot.comes(within: 5) else { throw XCTSkip("The system's question can't be answered here") }
-        #endif
-        expect(shot, "The screenshots don't show up")
-        shot.rest()
-        shot.tap()
-        XCTAssertTrue(until { shot.isSelected }, "It isn't marked")
-        XCTAssertTrue(attached(1), "It isn't attached")
+        // On Apple Vision Pro nothing can answer the system's question, which would then stay
+        // over the app for the tests that follow.
     }
 
     private func tapBox() { messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }

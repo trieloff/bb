@@ -102,6 +102,14 @@ struct WallGrid: View {
 
     static func columns(_ width: Double) -> Int { max(2, Int((width + gap) / 162)) }
 
+    private var offer: String {
+        switch wall.shots.access {
+        case .unasked, .open: "Screenshots"
+        case .limited: "More screenshots"
+        case .denied: "Photos is off"
+        }
+    }
+
     var body: some View {
         let chosen = composer.chosenShots
         LazyVGrid(
@@ -114,15 +122,11 @@ struct WallGrid: View {
                 WallTile(height: height, isChosen: false) {
                     wall.shots.ask(for: composer, in: shell)
                 } content: {
-                    Label(
-                        wall.shots.access == .limited ? "Choose" : "Screenshots",
-                        systemImage: "camera.viewfinder")
+                    Label(offer, systemImage: "camera.viewfinder")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Shade.link)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .accessibilityLabel(
-                    wall.shots.access == .limited ? "Choose screenshots" : "Screenshots")
                 .accessibilityHint(wall.shots.access == .denied ? "Opens Settings" : "")
                 .accessibilityIdentifier("ask-for-shots")
             }
