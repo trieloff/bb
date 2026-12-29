@@ -13,6 +13,7 @@ struct LinkStrip: View {
     /// Those without a preview that were in view by the time that was known.
     @State private var plain: Set<URL> = []
     @State private var opened: Notice?
+    @Namespace private var space
 
     init(text: MessageText, alignment: HorizontalAlignment = .leading) {
         (letters, texts, self.alignment) = ([], [text], alignment)
@@ -58,6 +59,7 @@ struct LinkStrip: View {
                 } card: { card in
                     switch card {
                     case .letter(let letter): LetterCard(letter: letter, scale: scale) { opened = letter }
+                            .grows(letter.id, isOpen: opened?.id == letter.id, in: space)
                     case .page(let url): LinkCard(url: url, scale: scale)
                     }
                 }
@@ -65,7 +67,7 @@ struct LinkStrip: View {
             .task(id: place == .far ? [] : pages) {
                 if place != .far { await load(pages) }
             }
-            .presentsSheet(item: $opened) { LetterSheet(letter: $0) }
+            .presentsSheet(item: $opened) { LetterSheet(letter: $0).grown(from: $0.id, in: space) }
             .holdsRow(opened != nil || !plain.isEmpty)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(letters.isEmpty ? Self.count(pages.count, "link") : Self.count(letters.count, "message"))

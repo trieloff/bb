@@ -15,6 +15,7 @@ struct AgentPageView: View {
     @State private var isAlive = false
     @State private var isTouched = false
     @State private var isLarge = false
+    @Namespace private var space
 
     private struct Dressed: Equatable {
         let document, theme: String
@@ -37,10 +38,10 @@ struct AgentPageView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             case .text(let text):
-                paper(text)
+                paper(text).grows(page, isOpen: isLarge, in: space)
                 enlarge
             case .page, nil:
-                frame
+                frame.grows(page, isOpen: isLarge, in: space)
                 enlarge
             }
         }
@@ -53,6 +54,7 @@ struct AgentPageView: View {
         .task(id: need) { await dress() }
         .presentsSheet(isPresented: $isLarge) {
             LargePage(title: page.name, content: content, document: dressed?.document, theme: dressed?.theme)
+                .grown(from: page, in: space)
         }
         .holdsRow(isAlive || isLarge)
         .holdsRow(isTouched, hasWriting: true)
