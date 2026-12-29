@@ -4,10 +4,10 @@ import XCTest
 extension SmokeTests {
     private func reads(of thread: DemoThread) -> String { "/threads/\(thread.id)($|/timeline)" }
 
-    /// It's empty until the server answers, and then it's there by itself.
+    /// It's empty until the server answers, and then it's there by itself. The server fails from
+    /// the start: a list beside the thread has it read ahead, and what's been read stays.
     func testOpensAThreadOnceTheServerAnswers() throws {
-        try begin()
-        try fail(Failure(path: reads(of: .toggle), status: 500))
+        try begin(failing: [Failure(path: reads(of: .toggle), status: 500)])
         listed(DemoThread.toggle.title).tap()
         expectThread(DemoThread.toggle.title, "It doesn't open")
         let message = conversation.staticTexts.firstMatch
@@ -17,7 +17,7 @@ extension SmokeTests {
         expect(messageBox, "Nothing can be written")
     }
 
-    /// From the start: a list beside the thread has it read ahead, and what's been read stays.
+    /// From the start as well.
     func testSaysThatAThreadIsGone() throws {
         try begin(failing: [Failure(path: reads(of: .toggle), status: 404)])
         listed(DemoThread.toggle.title).tap()
