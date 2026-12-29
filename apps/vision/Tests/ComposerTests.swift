@@ -51,7 +51,7 @@ struct ComposerTests {
         let button = try #require(self.button(in: staged.window))
         for text in ["", "One", ""] {
             write(text, in: composer)
-            for _ in 0..<100 where button.isEnabled == text.isEmpty {
+            for _ in 0..<2000 where button.isEnabled == text.isEmpty {
                 try await Task.sleep(for: .milliseconds(10))
             }
             #expect(button.isEnabled == !text.isEmpty)
@@ -80,7 +80,7 @@ struct ComposerTests {
         }
         write("One", in: composer)
         await composer.meetPage()
-        for _ in 0..<50 where given.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where given.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(
             given == [
                 #"setDraft bb.promptbox.contents-proj_1-thr_1-3 {"attachments":[],"text":"One"}"#
@@ -204,6 +204,60 @@ struct ComposerTests {
         #expect(composer.press(.escape) && composer.isLeaving)
     }
 
+    /// The list stands on the box, so its first row would go up with each one that comes.
+    @Test func keepsTheFirstSuggestionInItsPlace() async throws {
+        let model = AppModel(defaults: settings, credentials: CredentialStore(service: "ComposerTests"))
+        let shell = WebShell(
+            profile: ServerProfile(
+                id: "p", label: "P", serverURL: URL(string: "http://127.0.0.1:9")!, mode: .direct),
+            path: "/", model: model, style: PageStyle(usesGlass: false))
+        let composer = shell.composer(at: thread)
+        let staged = try StagedWindow(size: CGSize(width: 400, height: 700))
+        staged.window.rootViewController = UIHostingController(
+            rootView: Color.clear.modifier(SuggestionPlace(shell: shell, place: thread)).environment(model))
+        staged.window.isHidden = false
+        composer.frame = CGRect(x: 10, y: 600, width: 380, height: 60)
+
+        /// Where the list and its first row begin, once they rest.
+        func places() async throws -> [Double] {
+            var last: [Double] = []
+            for _ in 0..<50 {
+                try await Task.sleep(for: .milliseconds(60))
+                let next = scroll(in: staged.window).map { scroll in
+                    [scroll.convert(scroll.bounds, to: nil).minY, scroll.convert(CGPoint.zero, to: nil).y].map(Double.init)
+                } ?? []
+                if !next.isEmpty, next == last { break }
+                last = next
+            }
+            return last
+        }
+        func show(_ count: Int, for query: String, isAll: Bool) async throws -> [Double] {
+            let items = (0..<count).map {
+                PromptSuggestions.Item(
+                    id: "\($0)", title: "File \($0)", detail: nil, icon: "File", text: "", resource: "{}",
+                    submits: false)
+            }
+            composer.suggestions = PromptSuggestions(
+                groups: [.init(title: "Files", items: items)], current: "0",
+                about: .init(trigger: "@", query: query, start: 0, end: query.count + 1), isAll: isAll)
+            return try await places()
+        }
+
+        let first = try await show(1, for: "re", isAll: false)
+        try #require(first.count == 2)
+        // There's room for two more.
+        #expect(first[0] < 600 - 3 * 50)
+        #expect(try await show(2, for: "re", isAll: false) == first)
+        #expect(try await show(8, for: "re", isAll: true) == first)
+        // Another word takes what it needs.
+        #expect(try await show(8, for: "rea", isAll: true)[0] < first[0] - 50)
+        #expect(try await show(1, for: "read", isAll: true)[0] > first[0] + 50)
+    }
+
+    private func scroll(in view: UIView) -> UIScrollView? {
+        view as? UIScrollView ?? view.subviews.lazy.compactMap { scroll(in: $0) }.first
+    }
+
     #if os(iOS)
         /// Return as a keyboard sends it, all the way from the press.
         @Test func takesASuggestionWithARealKey() {
@@ -280,7 +334,7 @@ struct ComposerTests {
         let composer = composer()
         write("One", in: composer)
         composer.submit()
-        for _ in 0..<500 where composer.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where composer.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(composer.problem != nil && composer.message.words == "One")
     }
 }

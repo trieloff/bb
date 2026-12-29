@@ -37,6 +37,7 @@ struct RunningRow: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .comesIntoView(showsThoughts)
             .padding(.top, conversation.entries.last?.row.gap(before: (Self.height - 20) / 2) ?? 0)
             .task(id: runsCall) {
                 if !runsCall, (try? await Task.sleep(for: .seconds(1))) == nil { return }
@@ -95,8 +96,8 @@ struct RunningRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("work")
-        .popover(isPresented: $showsWork) {
-            WorkPanel(part: .todos).environment(conversation)
+        .presentsPopover(isPresented: $showsWork) {
+            WorkPanel(part: .todos)
         }
     }
 }

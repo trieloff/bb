@@ -582,38 +582,46 @@ function grouped(
   found: readonly Candidate[],
   shown: readonly string[],
 ): DisplaySuggestions[] {
-  const places = new Map(shown.map((id, index) => [id, index]));
-  const placeOf = ({ id }: Candidate) => places.get(id) ?? shown.length;
-  const groups = new Map<string, Candidate[]>();
-  for (const candidate of found) {
-    const group = groups.get(candidate.group);
-    if (group === undefined) groups.set(candidate.group, [candidate]);
+  const rest = [...found];
+  const groups: Candidate[][] = [];
+  const counts = new Map<string, number>();
+  for (const id of shown) {
+    const index = rest.findIndex((candidate) => candidate.id === id);
+    const [candidate] = index < 0 ? [] : rest.splice(index, 1);
+    if (candidate === undefined) continue;
+    const last = groups.at(-1);
+    if (last?.[0]?.group === candidate.group) last.push(candidate);
+    else groups.push([candidate]);
+    counts.set(candidate.group, (counts.get(candidate.group) ?? 0) + 1);
+  }
+  const later = new Map<string, Candidate[]>();
+  for (const candidate of rest) {
+    const group = later.get(candidate.group);
+    if (group === undefined) later.set(candidate.group, [candidate]);
     else group.push(candidate);
   }
-  return [...groups.values()]
-    .map((group) => {
-      const items = group
-        .sort(
-          (left, right) =>
-            placeOf(left) - placeOf(right) || rankOf(left) - rankOf(right),
-        )
-        .slice(0, MOST);
-      const [first] = items;
-      return {
-        title: group[0]?.label ?? "",
-        items,
-        place: first === undefined ? shown.length : placeOf(first),
-        rank: Math.min(...items.map(rankOf)),
-      };
-    })
-    .sort((left, right) => left.place - right.place || left.rank - right.rank)
-    .map(({ title, items }) => ({
-      title,
-      items: items.map(({ item, text, spans }) => ({
-        ...item(),
-        marks: marksOf(text, spans),
-      })),
-    }));
+  const added = [...later]
+    .map(([name, group]) =>
+      group
+        .sort((left, right) => rankOf(left) - rankOf(right))
+        .slice(0, MOST - (counts.get(name) ?? 0)),
+    )
+    .filter(({ length }) => length > 0)
+    .sort(
+      (left, right) =>
+        Math.min(...left.map(rankOf)) - Math.min(...right.map(rankOf)),
+    );
+  const last = groups.at(-1);
+  const more = added.findIndex(([first]) => first?.group === last?.[0]?.group);
+  if (last !== undefined && more >= 0)
+    last.push(...added.splice(more, 1).flat());
+  return [...groups, ...added].map((items) => ({
+    title: items[0]?.label ?? "",
+    items: items.map(({ item, text, spans }) => ({
+      ...item(),
+      marks: marksOf(text, spans),
+    })),
+  }));
 }
 
 export function suggestMentions(json: string): string {

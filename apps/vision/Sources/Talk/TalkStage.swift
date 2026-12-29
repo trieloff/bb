@@ -57,7 +57,7 @@ struct TalkStage: ViewModifier {
                 .onFoldChange { fold = $0 }
                 .overlay { if let shell, isFull, !coversAll { beside(shell) } }
                 .animation(.unlessStill(.snappy), value: isFull)
-                .fullScreenCover(isPresented: covering) {
+                .presentsCover(isPresented: covering) {
                     if let shell { TalkCover(shell: shell) }
                 }
                 // Whoever has the voice open a page or a thread wants to see it.

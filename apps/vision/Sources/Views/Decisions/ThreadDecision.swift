@@ -83,7 +83,7 @@ struct ThreadDecisionPopover: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .popover(isPresented: isPresented, attachmentAnchor: anchor) {
+            .presentsPopover(isPresented: isPresented, attachmentAnchor: anchor) {
                 if let shown { ThreadDecisionPanel(board: model.board, card: shown) }
             }
             .onChange(of: shell.card, initial: true) { _, card in

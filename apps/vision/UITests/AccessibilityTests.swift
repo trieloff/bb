@@ -185,8 +185,14 @@ extension SmokeTests {
             try begin(in: .toggle)
             expect(messageBox, "The thread didn't open")
             app.typeKey("k", modifierFlags: .command)
-            expect(app.textFields["palette-field"].firstMatch, "⌘K doesn't open the palette")
+            let field = app.textFields["palette-field"].firstMatch
+            expect(field, "⌘K doesn't open the palette")
             try audit("The palette")
+            field.typeText("demo")
+            let project = app.buttons.matching(
+                NSPredicate(format: "identifier == 'palette-row' AND label CONTAINS 'New thread'"))
+            expect(project.firstMatch, "There's no project")
+            try audit("The palette with a project")
         }
     #endif
 

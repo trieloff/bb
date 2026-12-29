@@ -9,7 +9,7 @@ struct ChoicesPlace: View {
         GeometryReader { proxy in
             let place = proxy.frame(in: .global)
             let button = shell.choices?.frame ?? .zero
-            Color.clear.popover(
+            Color.clear.presentsPopover(
                 item: Binding(
                     get: { shell.choices }, set: { if $0 == nil { shell.leaveChoices() } }),
                 attachmentAnchor: .rect(.rect(button.offsetBy(dx: -place.minX, dy: -place.minY)))

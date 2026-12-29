@@ -125,13 +125,13 @@ private struct DecisionPresenter: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .sheet(item: reply) { reply in
+            .presentsSheet(item: reply) { reply in
                 ReplySheet(question: reply.id, send: reply.send)
             }
-            .sheet(item: reading) {
+            .presentsSheet(item: reading) {
                 ReadingSheet(title: $0.id, text: $0.text, model: $0.model, conversation: $0.conversation)
             }
-            .sheet(item: entry) { SecretSheet(ask: $0.ask, pending: $0.pending) }
+            .presentsSheet(item: entry) { SecretSheet(ask: $0.ask, pending: $0.pending) }
             .opensPictures(in: show)
             .onChange(of: isShowing) { if isShowing { look() } }
             .onChange(of: show.isOpen) { if !show.isOpen, isShowing { request = nil } }

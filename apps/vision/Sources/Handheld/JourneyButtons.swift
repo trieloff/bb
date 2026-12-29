@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Back and forward among the threads the window has shown, joined as in the system's own
+/// Back and forward through what the window has shown, joined as in the system's own
 /// apps. They're always there, so that nothing beside them moves, and faint where they
 /// lead nowhere.
 struct JourneyButtons: ToolbarContent {
@@ -31,7 +31,7 @@ struct JourneyWays: View {
     var body: some View {
         ForEach(places.ways(turn), id: \.self) { index in
             let stop = places.journey.stops[index]
-            let title = model.board.anyThread(stop.thread.threadID)?.title ?? "Thread"
+            let title = title(of: stop)
             Button { places.go(to: index) } label: {
                 if stop.tab == .inbox {
                     Label(title, systemImage: AppTab.inbox.symbol)
@@ -40,6 +40,11 @@ struct JourneyWays: View {
                 }
             }
         }
+    }
+
+    private func title(of stop: Journey.Stop) -> String {
+        if let thread = stop.thread { return model.board.anyThread(thread.threadID)?.title ?? "Thread" }
+        return stop.isLooseEnds ? Attention.Entry.Kind.loose.spoken : AppTab.inbox.title
     }
 }
 
@@ -92,7 +97,7 @@ private struct JourneyButton: View {
     private func go() { places.go(turn) }
 }
 
-/// Keeps the way through the window's threads as they come and go.
+/// Keeps the way through what the window has shown, as threads come and go.
 struct JourneyKeeper: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
@@ -108,15 +113,7 @@ struct JourneyKeeper: View {
             }
             .onChange(of: known, initial: true) { _, known in if let known { places.note(known) } }
             .onChange(of: ObjectIdentifier(shell), initial: true) {
-                places.chooseInInbox = { [weak shell] thread in
-                    guard let focus = shell?.inbox,
-                        let waiting = focus.stops.first(where: {
-                            if case .one(let entry) = $0 { entry.threadID == thread.threadID } else { false }
-                        })
-                    else { return false }
-                    focus.go(to: waiting.id)
-                    return true
-                }
+                places.chooseInInbox = { [weak shell] in shell?.inbox.goBack(to: $0) ?? false }
                 places.looksFor = { [weak places, search] words in
                     places?.scope = .all
                     search.tokens = []

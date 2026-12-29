@@ -202,6 +202,7 @@ private struct NoticeRow: View {
                 .overlay(alignment: .leading) { Capsule().fill(.quaternary).frame(width: 2) }
             }
         }
+        .comesIntoView(notice.isOpen)
     }
 
     @Environment(AppModel.self) private var model
@@ -292,6 +293,7 @@ struct Folded<Content: View>: View {
                     .accessibilityLabel(isOpen ? "Show less" : "Show more")
             }
         }
+        .comesIntoView(isOpen)
         .holdsRow(isOpen)
     }
 }

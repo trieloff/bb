@@ -65,7 +65,7 @@ struct LinkStrip: View {
             .task(id: place == .far ? [] : pages) {
                 if place != .far { await load(pages) }
             }
-            .sheet(item: $opened) { LetterSheet(letter: $0).environment(conversation) }
+            .presentsSheet(item: $opened) { LetterSheet(letter: $0) }
             .holdsRow(opened != nil || !plain.isEmpty)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(letters.isEmpty ? Self.count(pages.count, "link") : Self.count(letters.count, "message"))

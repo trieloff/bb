@@ -59,6 +59,7 @@ struct FaultRow: View {
             }
             Button("Copy", systemImage: "document.on.document") { UIPasteboard.general.string = fault.text }
         }
+        .comesIntoView(isOpen)
         .holdsRow(isOpen)
     }
 

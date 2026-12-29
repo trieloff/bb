@@ -17,19 +17,18 @@ struct PageParkingTests {
         window.rootViewController = UIHostingController(rootView: Root(shell: shell, place: place))
         window.isHidden = false
         shell.webView.loadHTMLString("<p>Hello</p>", baseURL: nil)
-        try await Task.sleep(for: .seconds(1))
-        #expect(shell.webView.superview is PageHost)
-        #expect(try await isHidden() == false)
+        #expect(await soon { shell.webView.superview is PageHost })
+        #expect(try await soon { try await isHidden() == false })
 
         place.showsPage = false
-        try await Task.sleep(for: .seconds(1))
-        #expect(shell.webView.superview != nil && !(shell.webView.superview is PageHost))
+        #expect(await soon { shell.webView.superview != nil && !(shell.webView.superview is PageHost) })
         #expect(shell.webView.window === window)
+        // WebKit would only tell a moment later.
+        try await Task.sleep(for: .milliseconds(500))
         #expect(try await isHidden() == false)
 
         place.showsPage = true
-        try await Task.sleep(for: .seconds(1))
-        #expect(shell.webView.superview is PageHost)
+        #expect(await soon { shell.webView.superview is PageHost })
         window.isHidden = true
     }
 

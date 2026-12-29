@@ -372,6 +372,37 @@ extension SmokeTests {
         #endif
     }
 
+    func testRepliesAgainOnlyToThoseThatDidNotGetIt() throws {
+        try begin(
+            at: "Work", inACrowd: true,
+            failing: [Failure(path: "/threads/thr_new_cart_page/send", status: 400, times: 1)])
+        choose("Select", for: "Fix the login redirect")
+        expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected", within: 5)
+        pick("New cart page")
+        expect(app.staticTexts["2 selected"].firstMatch, "A tap doesn't select", within: 5)
+        app.buttons["Reply"].firstMatch.tap()
+        let message = app.textFields["Message"].firstMatch
+        expect(message, "There's nowhere to write", within: 5)
+        message.tap()
+        message.typeText("Thank you")
+        app.buttons["Send"].firstMatch.tap()
+
+        let alert = app.alerts["That didn't work"].firstMatch
+        expect(alert, "Nothing says that one didn't get it", within: 10)
+        alert.buttons.firstMatch.tap()
+        expect(app.staticTexts["1 selected"].firstMatch, "That one isn't selected", within: 5)
+        app.buttons["Reply"].firstMatch.tap()
+        expect(message, "There's nowhere to write", within: 5)
+        XCTAssertTrue(until { message.value as? String == "Thank you" }, "The words are gone")
+        app.buttons["Send"].firstMatch.tap()
+        struct Sent: Decodable { let thread: String }
+        XCTAssertTrue(
+            try until {
+                let sent = try JSONDecoder().decode([Sent].self, from: ask("sent"))
+                return sent.map(\.thread) == ["thr_fix_the_login_redirect", "thr_new_cart_page"]
+            }, "They didn't get it once each")
+    }
+
     func testActsOnSeveralThreads() throws {
         try begin(at: "Work", inACrowd: true)
         choose("Select", for: "Fix the login redirect")

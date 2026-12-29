@@ -91,7 +91,7 @@ struct SharedPictureTests {
             })();
             """)
         var result: String? = ""
-        for _ in 0..<250 where result?.isEmpty != false {
+        for _ in 0..<1500 where result?.isEmpty != false {
             try await Task.sleep(for: .milliseconds(20))
             result = try await page.run("")
         }

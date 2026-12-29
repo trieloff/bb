@@ -20,6 +20,7 @@ struct ActivityRow: View {
             }
             if activity.isOpen { inside }
         }
+        .comesIntoView(activity.isOpen)
     }
 
     private var header: some View {

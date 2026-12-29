@@ -36,6 +36,8 @@ struct FoldedTests {
             }
             .environment(conversation))
         staged.window.isHidden = false
+        _ = await soon { !heights.content.isEmpty && heights.shown > 0 }
+        // It would go on folding and unfolding now.
         try await Task.sleep(for: .milliseconds(400))
         return heights
     }

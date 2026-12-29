@@ -101,11 +101,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
   bb's code is asked for anything (`Handheld/Palette.swift`).
-- **Back and forward** (⌘[ and ⌘]) go through the threads the window has shown, on a Mac
+- **Back and forward** (⌘[ and ⌘]) go through what the window has shown, on a Mac
   and an iPad with the list beside the thread. Hold a button for where it leads. A step is
-  a thread, and the Inbox with what it waits for is another, a card too; the tab comes
-  along. A page in a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed
-  over until that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
+  a thread, and the Inbox with what it waits for is another, a card too; so is the Inbox
+  when nothing waits, and what comes to its front by itself then is no other. The tab comes
+  along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
+  Archived and deleted threads are passed over until that's taken back. What was ahead goes
+  once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -185,6 +187,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you snoozed for wrote into a thread is a card that says who it's from, and leads
   there. Several that came one after the other are a strip, each in front of the
   pages it leads to. Touch one to read all of it.
+- **What you unfold** at the end of a thread comes into view, or its beginning if it's
+  higher than the screen.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
@@ -350,7 +354,8 @@ With the [Decisions](#plugins) plugin on the server:
   `startCoordinator`.
 - **The Inbox** is a pile of all that waits for you, with one card in front: first
   what's stuck or failed, then what's asked, then what could start, and last the
-  small things only you can do. Answer with a tap, or in your own words, typed or
+  small things only you can do. A tap ticks one of those off, and one on the line that
+  names its thread opens it. Answer with a tap, or in your own words, typed or
   spoken. The next card follows, and for five seconds the answer can be taken
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Pictures of what's asked about stand above the answers, as large as leaves the first
@@ -747,6 +752,10 @@ the talk goes on whatever the app shows.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider.
+- In the bottom right corner a line counts the open issues and pull requests, and the
+  coordinators and workers at work (`StatusCounts.swift`). It's below the inspector, or below
+  the card in the Inbox. So the Inbox's list has only the water of the other coordinators,
+  without the numbers it has on an iPad.
 - The Inbox has the whole card beside its list, as an open iPhone Duo does, not the thread
   with a panel in its message box (`AppPlaces.answersInThreads`). What waits leads there from
   the details, the line over the message box and the decision in the conversation. Back
@@ -774,8 +783,9 @@ the talk goes on whatever the app shows.
   between them, so the main window writes its title itself (`WindowTitle`). A button that
   leads nowhere can't be disabled, so it's only faint, and as holding one would need an
   arrow of its own, the lists are in the menu bar (`JourneyButtons.swift`).
-- A sheet there doesn't get the objects a window gives its views. Hand it those it needs
-  with `.environment`, or it crashes.
+- A sheet or popover there may at first get none of the objects around it, and a view that
+  insists on one ends the app. So they open with `presentsSheet`, `presentsPopover` and
+  `presentsCover` (`Presenting.swift`), which hand the objects over. A test sees to it.
 - It has no widgets, and pairing takes the code instead of the camera.
 - A window there is large, and with every step of a scroll SwiftUI goes through all that's made
   in it. So each entry of a conversation has a view of UIKit's to itself (`Apart.swift`), which
@@ -942,13 +952,14 @@ or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for th
 checks every target `project.yml` has for the platform, unit and UI tests too, so a new
 target or folder needs nothing here. It takes the packages' modules, which each build puts
 in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
-check fails and says which build brings them.
+check fails and says which build brings them. One check runs at a time, the others wait.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
 committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
-for the same again gets it without a build. The newest two stay, and those in use. So one
-builds, and the others test:
+for the same again gets it without a build. The newest two stay, those in use, and for a day
+the latest of each checkout for each platform, twelve at most. So one builds, and the others
+test:
 
 ```sh
 node Scripts/test.mjs --build-only phone vision
@@ -957,6 +968,9 @@ node Scripts/test.mjs --from 1a2b3c4 phone --only SkyTests
 
 A shared build leaves out `Config/Local.xcconfig`. Tests that read the app's files find them
 with `AppFiles`, as the copy belongs to the next build by then.
+
+**Only your own tests here.** Name them with `--only`. GitHub runs all unit tests on each
+push to a pull request, so there's no need to run them on this Mac too.
 
 **One queue** for builds and simulators, first come, first served. One has it at a time, and
 a run lines up anew for each simulator, so a short one needn't wait for a long one to end.
@@ -977,10 +991,14 @@ The file `one-at-a-time` has their builds wait for it, too.
 
 GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
-iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
+iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first. After a
-merge there are no UI tests, and the run takes only two Macs.
+test that fails gets a second try, and the table says what it failed on at first.
+
+GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
+which a change needs. A draft gets none until it's ready, nor does a change to this file or to
+`push`. One to the scripts, other than `test.mjs`, gets the Mac that tests them. After a merge
+there are no UI tests, and the run takes only two.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
 iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
@@ -988,7 +1006,7 @@ takes any of them, or all. Those Macs are several times slower than one's own, s
 takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
 once, and doesn't replace a round before a release.
 
-- `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
+- `--brief` runs those eleven here, `--only BBVisionTests` the unit tests, and `--retry` gives
   the second try. `--part 1/3` runs a third of a simulator's UI
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
@@ -997,11 +1015,10 @@ once, and doesn't replace a round before a release.
   run lists them.
 - The logs and what was on the screen when a test failed stay with the run for a week.
 
-`.github/workflows/fork-reviews.yml` has Claude and Codex review the pull request, through
-the pipeline of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is
-`on`. It needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock,
-which code in a pull request from a branch of this repository can read. It can't run yet:
-the pipeline installs with npm, and this repository has pnpm.
+`.github/workflows/fork-reviews.yml` has Claude review the pull request, through the pipeline
+of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is `on`. It
+needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock. Pull
+requests from forks don't get it, and no review. A draft is reviewed once it's ready.
 
 ## TestFlight
 
@@ -1247,9 +1264,11 @@ that's live, however well it matches, unless that's only a guess, and it's the f
 go when there are too many.
 
 Threads, projects and sections are in the app, so each letter finds them at once.
-Files and what plugins have come from the server a moment later, and stay below what's
-already there. Until all is in, guesses wait, and Return waits for the word as it is
-now. The server finds a file only by letters in order, and GitHub's plugin only by
+Archived threads, files and what plugins have come from the server a moment later, and go
+below all that's already there, if need be under a second heading of the same name. The list
+stands on the box, so for the same word it also stays as high as it was
+(`SuggestionRoom`), and nothing moves under a finger. Until all is in, guesses wait, and
+Return waits for the word as it is now. The server finds a file only by letters in order, and GitHub's plugin only by
 words as they stand. So for several words, or a mistake, the app asks again for less
 (`askLooser`) and looks through the answers itself. `test/suggestions.test.ts` has a
 table of what has to be found and what mustn't.

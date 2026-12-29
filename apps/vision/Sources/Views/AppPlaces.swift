@@ -158,6 +158,10 @@ final class AppPlaces {
     var isInboxAway: Bool { path(in: .inbox) != (chosenInInbox.map { [$0] } ?? []) }
     /// The thread of the card in front in the Inbox, where it has cards.
     var cardInInbox: ThreadReference?
+    /// Which of the thread's things is in front there.
+    var entryInInbox: Attention.Entry.ID?
+    /// Whether the card in front there is the one with the loose ends.
+    var hasLooseEnds = false
     /// Who has the page. Nobody else may take it from there, and once nothing
     /// shows it, it stays until it's out of view.
     private(set) var holder: Pane?
@@ -170,10 +174,11 @@ final class AppPlaces {
     }
     @ObservationIgnored var goesElsewhere: ((Visit) -> Void)?
 
-    /// The way through the window's threads.
+    /// The way through what the window has shown.
     private(set) var journey = Journey()
-    /// Puts what a thread waits for in front in the Inbox, and says whether it still waits.
-    @ObservationIgnored var chooseInInbox: ((ThreadReference) -> Bool)?
+    /// Puts in front in the Inbox what was there at a stop, or something else its thread
+    /// waits for, and says whether there's any.
+    @ObservationIgnored var chooseInInbox: ((Journey.Stop) -> Bool)?
     /// Whether the palette lies over the window.
     var showsPalette = false
     /// Has the search look for something, with nothing to narrow it down.
@@ -223,6 +228,16 @@ final class AppPlaces {
             try? await Task.sleep(for: .milliseconds(50))
             toggles[sidebar] = .now
         }
+    }
+
+    /// What the palette's keys do. Elsewhere than on a Mac they only open it, as the palette's
+    /// own field has them before this once it's there.
+    func pressPalette() {
+        #if targetEnvironment(macCatalyst)
+            toggle(\.showsPalette)
+        #else
+            showsPalette = true
+        #endif
     }
 
     /// Has the sidebars float, with room beside the thread or not.
@@ -325,7 +340,9 @@ final class AppPlaces {
     /// Takes a step on the way, once the window shows where it leads.
     func noteStop() {
         let stop = stop
-        if stop != nil || !journey.isAway { journey.visit(stop) }
+        if stop != nil || !journey.isAway {
+            journey.visit(stop, cameByItself: tab == .inbox && !isInboxAway)
+        }
     }
 
     func note(_ threads: Set<String>) {
@@ -334,13 +351,13 @@ final class AppPlaces {
         if next != journey { journey = next }
     }
 
-    /// To a thread the window has shown, in the place it had there.
+    /// To what the window has shown, in the place it had there.
     func go(to index: Int) {
         guard journey.stops.indices.contains(index) else { return }
         var stop = journey.stops[index]
         // The Inbox has only what waits. What was answered since is in the lists.
-        if stop.tab == .inbox, chooseInInbox?(stop.thread) != true {
-            stop.tab = lastList ?? .work
+        if stop.tab == .inbox, stop != .inbox, chooseInInbox?(stop) != true {
+            if stop.thread != nil { stop.tab = lastList ?? .work }
             stop.isCard = false
         }
         journey.go(to: index, as: stop)
@@ -349,11 +366,13 @@ final class AppPlaces {
         inboxFirst = nil
         // Another tab takes the thread along that was beside the last one.
         tab = stop.tab
-        if stop.isCard {
+        if let thread = stop.thread, !stop.isCard {
+            if threads[stop.tab]?.threadID != thread.threadID || trails[stop.tab] != nil {
+                trails[stop.tab] = nil
+                threads[stop.tab] = thread
+            }
+        } else {
             returnToChosen()
-        } else if threads[stop.tab]?.threadID != stop.thread.threadID || trails[stop.tab] != nil {
-            trails[stop.tab] = nil
-            threads[stop.tab] = stop.thread
         }
         uncoverThread()
     }

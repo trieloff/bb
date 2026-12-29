@@ -212,8 +212,9 @@ struct ConversationView: View {
         .environment(\.selectText, SelectTextAction { selected = Selected(text: $0) })
         .environment(\.messageActions, ownActions)
         .environment(\.panels, panels)
-        .sheet(item: $selected) { TextSelectionSheet(text: $0.text) }
-        .sheet(item: $edited) { edited in
+        .environment(\.scrollKeeper, keeper)
+        .presentsSheet(item: $selected) { TextSelectionSheet(text: $0.text) }
+        .presentsSheet(item: $edited) { edited in
             MessageEditSheet(
                 title: "Edit message", original: edited.message.raw,
                 canBeEmpty: !edited.message.attachments.isEmpty,
@@ -233,6 +234,7 @@ struct ConversationView: View {
             keeper.sight.conversation = conversation
             let conversation = conversation
             keeper.takeAim = { [weak conversation] in conversation?.aim }
+            keeper.isWorking = { [weak conversation] in conversation?.working != nil }
             await conversation.follow()
         }
         .accessibilityIdentifier("conversation")
