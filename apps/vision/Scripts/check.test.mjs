@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import {
   cpSync,
   mkdirSync,
@@ -122,8 +123,9 @@ ${dependencies}  ShopTests:
   for (const [file, text] of Object.entries(code)) put(file, text);
 }
 
+const cache = path.join(place, "cache");
+
 function check() {
-  const cache = path.join(place, "cache");
   const { status, stdout, stderr } = spawnSync(
     process.execPath,
     [path.join(app, "Scripts/check.mjs"), "ios"],
@@ -131,6 +133,33 @@ function check() {
   );
   return { status, said: stdout + stderr };
 }
+
+test("waits for another check", { skip: Boolean(process.env.CI) }, async () => {
+  makeShop();
+  mkdirSync(cache, { recursive: true });
+  const other = spawn(
+    "/usr/bin/lockf",
+    [
+      ...["-k", path.join(cache, "check.lock")],
+      ...["/bin/sh", "-c", "echo held; exec cat"],
+    ],
+    { stdio: ["pipe", "pipe", "inherit"] },
+  );
+  await once(other.stdout, "data");
+  const mine = spawn(
+    process.execPath,
+    [path.join(app, "Scripts/check.mjs"), "ios"],
+    { env: { ...process.env, BB_VISION_CACHE: cache } },
+  );
+  let said = "";
+  mine.stdout.setEncoding("utf8").on("data", (words) => (said += words));
+  await once(mine.stdout, "data");
+  assert.equal(said, "Waiting for another check\n");
+  other.stdin.end();
+  const [status] = await once(mine, "close");
+  assert.equal(status, 0, said);
+  assert.match(said, /✔ ios ShopTests,/u);
+});
 
 test("checks the tests against the app", () => {
   makeShop();

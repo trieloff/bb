@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { lackOfModules, modulesFor, versionsFor } from "./builds.mjs";
 import { filesOf, readProject, targetsFor } from "./project.mjs";
+import { CHECK_LOCK, isTaken, takeLock } from "./queue.mjs";
 
 const APP = path.dirname(import.meta.dirname);
 const XCRUN = "/usr/bin/xcrun";
@@ -157,13 +158,24 @@ async function checkAll(name, targets) {
   }
 }
 
+async function takeTurn() {
+  if (process.env.CI) return async () => {};
+  if (await isTaken(CHECK_LOCK)) console.log("Waiting for another check");
+  return takeLock(CHECK_LOCK);
+}
+
 const project = readProject(APP);
 const isWhole = (name) => names.length === 0 || names.includes(name);
-for (const [name, { destination }] of Object.entries(PLATFORMS)) {
-  const targets = targetsFor(project, destination, DESTINATIONS).filter(
-    ({ isExtension }) =>
-      isWhole(name) || (isExtension && names.includes("widgets")),
-  );
-  if (targets.length > 0) await checkAll(name, targets);
-  else if (isWhole(name)) throw new Error(`No target is for ${name}`);
+const leave = await takeTurn();
+try {
+  for (const [name, { destination }] of Object.entries(PLATFORMS)) {
+    const targets = targetsFor(project, destination, DESTINATIONS).filter(
+      ({ isExtension }) =>
+        isWhole(name) || (isExtension && names.includes("widgets")),
+    );
+    if (targets.length > 0) await checkAll(name, targets);
+    else if (isWhole(name)) throw new Error(`No target is for ${name}`);
+  }
+} finally {
+  await leave();
 }
