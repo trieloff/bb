@@ -218,6 +218,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
 - **A new thread** has its project, place, branch, agent and model above the box.
+  The place chosen last, such as a new worktree, is there again the next time, in
+  every project.
   "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
 - **How a message goes out**: the arrow sends it the usual way. Hold it for the
   others: while the agent works, a message can steer it or wait in the queue.
