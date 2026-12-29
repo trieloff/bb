@@ -79,13 +79,14 @@ struct GalleryStripTests {
             staged.window.frame.size.width = room
             cards.column = ThreadColumn(in: room)
             var left = Double.nan
-            for _ in 0..<40 {
-                try await Task.sleep(for: .milliseconds(100))
-                guard let scroll = scroll(in: staged.window) else { continue }
+            // It may be there from before, and is about to leave.
+            try await Task.sleep(for: .milliseconds(100))
+            let isThere = await soon {
+                guard let scroll = scroll(in: staged.window) else { return false }
                 left = scroll.contentSize.width + scroll.adjustedContentInset.right - scroll.bounds.maxX
-                if abs(left) < 2 { break }
+                return abs(left) < 2
             }
-            #expect(abs(left) < 2, "\(left) left with \(cards.all.count) in \(room)")
+            #expect(isThere, "\(left) left with \(cards.all.count) in \(room)")
         }
     }
 }
