@@ -110,15 +110,20 @@ struct WallGrid: View {
                 count: typeSize.isAccessibilitySize ? 1 : Self.columns(width)),
             spacing: Self.gap
         ) {
-            if wall.shots.access == .unasked {
+            if wall.shots.access != .open {
                 WallTile(height: height, isChosen: false) {
                     wall.shots.ask(for: composer, in: shell)
                 } content: {
-                    Label("Screenshots", systemImage: "camera.viewfinder")
+                    Label(
+                        wall.shots.access == .limited ? "Choose" : "Screenshots",
+                        systemImage: "camera.viewfinder")
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(Shade.link)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .accessibilityLabel(
+                    wall.shots.access == .limited ? "Choose screenshots" : "Screenshots")
+                .accessibilityHint(wall.shots.access == .denied ? "Opens Settings" : "")
                 .accessibilityIdentifier("ask-for-shots")
             }
             ForEach(wall.tiles) { tile in

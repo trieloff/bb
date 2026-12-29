@@ -1,4 +1,5 @@
 import Photos
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -17,7 +18,12 @@ struct WallShot: Equatable, Identifiable, Sendable {
 @MainActor
 @Observable
 final class WallShots {
-    enum Access { case unasked, open, denied }
+    enum Access {
+        case unasked, open
+        /// Only to those the person chose in Photos.
+        case limited
+        case denied
+    }
 
     nonisolated static let most = 24
 
@@ -92,9 +98,10 @@ final class WallShots {
 
         func open() async {
             guard isOn else { return access = .unasked }
-            switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+            let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+            switch status {
             case .authorized, .limited:
-                access = .open
+                access = status == .limited ? .limited : .open
                 look()
                 if watcher == nil { watcher = LibraryWatcher { [weak self] in self?.look() } }
             case .notDetermined: access = .unasked
@@ -108,7 +115,18 @@ final class WallShots {
             found = []
         }
 
+        /// The system only asks once. After that, its settings have the switch.
         func ask(for composer: Composer, in shell: WebShell) {
+            switch access {
+            case .limited:
+                guard var presenter = shell.webView.window?.rootViewController else { return }
+                while let next = presenter.presentedViewController { presenter = next }
+                return PHPhotoLibrary.shared().presentLimitedLibraryPicker(from: presenter)
+            case .denied:
+                guard let settings = URL(string: UIApplication.openSettingsURLString) else { return }
+                return UIApplication.shared.open(settings)
+            case .unasked, .open: break
+            }
             isOn = true
             Task {
                 _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
@@ -117,7 +135,7 @@ final class WallShots {
         }
 
         private func look() {
-            guard access == .open else { return }
+            guard access == .open || access == .limited else { return }
             let options = PHFetchOptions()
             options.predicate = NSPredicate(
                 format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)

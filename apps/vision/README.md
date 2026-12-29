@@ -223,7 +223,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   issue to name it in the message and a screenshot to attach it, and again to take it back.
   A fork without issues of its own shows those of the repository it was forked from. The
   screenshots come once you tap their tile: a Mac asks for the folder, the others for access to
-  Photos. Hold one to hide them again. Issues need bb-decisions with `listIssues`.
+  Photos. Without access to all of them the tile stays, for you to choose more, or to get to the
+  system's settings if you said no. Hold a screenshot to hide them again. Issues need bb-decisions with `listIssues`.
   The place chosen last, such as a new worktree, is there again the next time, in
   every project.
   "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
