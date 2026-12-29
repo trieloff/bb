@@ -51,6 +51,16 @@ struct AppPlacesFrameTests {
         #expect(places.thread == thread("x"))
     }
 
+    @Test func flipsASidebarOnceWhileItsKeyIsHeld() {
+        let places = AppPlaces(tab: .work)
+        let start = ContinuousClock.now
+        places.toggle(\.showsList, at: start)
+        for tenth in 4...30 { places.toggle(\.showsList, at: start + .milliseconds(100 * tenth)) }
+        #expect(!places.showsList)
+        places.toggle(\.showsList, at: start + .seconds(4))
+        #expect(places.showsList)
+    }
+
     @Test func keepsTheThreadBesideTheOnesFound() {
         let places = AppPlaces(tab: .search)
         places.isStacked = false

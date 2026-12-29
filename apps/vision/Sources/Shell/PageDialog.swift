@@ -132,6 +132,7 @@ final class PageDialogs {
 
     /// Answers an alert, which goes away by itself.
     func answer(_ item: PageDialog.Item, writing text: String, in field: PageDialog.Item?) {
+        guard !isAnswered else { return }
         leave()
         page?("press", field.map { [item.id, [$0.id: text]] } ?? [item.id])
     }

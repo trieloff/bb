@@ -26,12 +26,16 @@ export function selectionOf({ named, all, leftOut = [], part, unitTests }) {
     if (only.length === 0) throw new Error("There's no test in this part.");
     return { only, skip: leftOut };
   }
+  const isWithoutUnits = part && part.part > 1;
+  const alsoOut = isWithoutUnits
+    ? leftOut.filter((test) => all.includes(test))
+    : leftOut;
   const ours = part ? all.filter(isLeft).filter(isOurs) : all;
   return {
     only: [],
     skip: [
-      ...(part && part.part > 1 ? [unitTests] : []),
-      ...new Set([...leftOut, ...all.filter((test) => !ours.includes(test))]),
+      ...(isWithoutUnits ? [unitTests] : []),
+      ...new Set([...alsoOut, ...all.filter((test) => !ours.includes(test))]),
     ],
   };
 }

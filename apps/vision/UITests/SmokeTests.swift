@@ -57,8 +57,8 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Whether it stops to. A list beside the thread asks for news every few seconds.
-    func stopsSaying(_ words: String, _ title: String, within seconds: Double = 15) -> Bool {
-        until(within: seconds) {
+    func stopsSaying(_ words: String, _ title: String, atMost seconds: Double) -> Bool {
+        until(atMost: seconds) {
             guard let value = (try? thread(title).snapshot())?.value as? String else { return false }
             return !value.contains(words)
         }
@@ -551,9 +551,11 @@ final class SmokeTests: XCTestCase {
         app.typeText("One")
         XCTAssertEqual(message, "One")
         for name in ["composer-add", "send-message"] {
-            let button = app.buttons[name].firstMatch.frame
-            XCTAssertEqual(
-                button.midY, messageBox.frame.midY, accuracy: 2, "\(name) isn't in the row")
+            // It moves up with the keyboard, perhaps between one look and the next.
+            let button = app.buttons[name].firstMatch
+            XCTAssertTrue(
+                until { abs(button.frame.midY - messageBox.frame.midY) <= 2 },
+                "\(name) isn't in the row: \(button.frame), \(messageBox.frame)")
         }
 
         #if os(iOS)

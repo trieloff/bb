@@ -7,13 +7,16 @@ import XCTest
 final class SmokeTests: XCTestCase {
     private let app = XCUIApplication()
     private static var isLaunched = false
+    /// How many times longer all waits are: more than once on a slow Mac.
+    private let patience = ProcessInfo.processInfo.environment["BB_PATIENCE"].flatMap(Double.init) ?? 1
 
     /// What a test begins with; see stand-in-rehearsal.mjs.
     private struct Beginning: Encodable {
         var server: String?
         var credential: String?
         var isHandedOver = false
-        var undoTime = 5.0
+        /// Only for a test of what comes once an answer can't be taken back any more.
+        var undoTime: Double?
         var waiting = "queue"
         var pending: [String: [String]] = [:]
         var leftOut: [String] = []
@@ -57,17 +60,20 @@ final class SmokeTests: XCTestCase {
     private func heard() throws -> String { String(decoding: try ask("heard"), as: UTF8.self) }
 
     private func begin(
-        having waiting: String = "queue", isConnected: Bool = true, undoTime: Double = 5
+        having waiting: String = "queue", isConnected: Bool = true, undoTime: Double? = nil
     ) throws {
         let server = try address("BB_SERVER")
         try begin(
-            Beginning(server: isConnected ? server : nil, undoTime: undoTime, waiting: waiting))
+            Beginning(server: isConnected ? server : nil, undoTime: undoTime.map { $0 * patience }, waiting: waiting))
     }
 
     private func begin(_ beginning: Beginning) throws {
         struct Answer: Decodable { let hasBegun: Bool }
         if !Self.isLaunched {
             app.launchArguments = ["-rehearse", try address("BB_SERVER")]
+            if ProcessInfo.processInfo.environment["BB_LINGERS"] == "1" {
+                app.launchArguments += ["-lingers", "YES"]
+            }
             app.launch()
             Self.isLaunched = true
         }
@@ -77,7 +83,7 @@ final class SmokeTests: XCTestCase {
     }
 
     private func until(within seconds: Double = 8, _ isSo: () throws -> Bool) rethrows -> Bool {
-        let end = Date.now.addingTimeInterval(seconds)
+        let end = Date.now.addingTimeInterval(seconds * patience)
         while Date.now < end {
             if try isSo() { return true }
             RunLoop.current.run(until: .now.addingTimeInterval(0.05))
@@ -167,7 +173,7 @@ final class SmokeTests: XCTestCase {
 
     /// What isn't suggested is a page further.
     func testGivesAnotherAnswer() throws {
-        try begin(undoTime: 1)
+        try begin()
         openCards()
         reach(card("Which teal"), "The question isn't there")
         expect(button("more-answers"), "The other answers have gone")
@@ -210,7 +216,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testSaysItInOnesOwnWords() throws {
-        try begin(having: "calm", undoTime: 1)
+        try begin(having: "calm")
         reach(button("coordinators"), "There's no way to the coordinators")
         button("coordinators").tap()
         let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch
@@ -231,7 +237,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testSendsAgainWhatDidNotGoOut() throws {
-        try begin(having: "calm", undoTime: 1)
+        try begin(having: "calm")
         reach(button("coordinators"), "There's no way to the coordinators")
         button("coordinators").tap()
         let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch

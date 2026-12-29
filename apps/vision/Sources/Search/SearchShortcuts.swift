@@ -13,9 +13,8 @@ struct SearchShortcuts: ViewModifier {
                         .keyboardShortcut(KeyEquivalent(Character(key)), modifiers: .command)
                 }
             }
-            .opacity(0)
-            .accessibilityElement(children: .ignore)
-            .accessibilityHidden(true)
+            // Merely see-through, they'd still be there for the system's accessibility audit.
+            .hidden()
         }
     }
 }

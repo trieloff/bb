@@ -46,7 +46,13 @@ final class InboxFocus {
     @ObservationIgnored private var fading: Task<Void, Never>?
     /// How long what's done stays in view.
     @ObservationIgnored var pause = Duration.seconds(0.45)
-    @ObservationIgnored var tickTime = Duration.seconds(6)
+    @ObservationIgnored var tickTime = usualTickTime
+    #if DEBUG
+        /// UI tests on a slow Mac have it stay for longer.
+        static var usualTickTime = Duration.seconds(6)
+    #else
+        private static let usualTickTime = Duration.seconds(6)
+    #endif
     @ObservationIgnored private var quest: Quest?
     @ObservationIgnored var searchTime = Duration.seconds(10)
 

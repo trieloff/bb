@@ -28,7 +28,7 @@ struct AppCommands: Commands {
             }
             Divider()
             Button(places?.showsList == true ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
-                places?.showsList.toggle()
+                places?.toggle(\.showsList)
             }
             .keyboardShortcut("s", modifiers: [.command, .control])
             .disabled(places.map(\.isStacked) ?? true)
@@ -37,7 +37,7 @@ struct AppCommands: Commands {
                     places?.showsDetails == true ? "Hide Details" : "Show Details",
                     systemImage: "sidebar.trailing"
                 ) {
-                    places?.showsDetails.toggle()
+                    places?.toggle(\.showsDetails)
                 }
                 .disabled(places?.thread == nil)
             #endif
@@ -57,7 +57,7 @@ struct AppCommands: Commands {
             #endif
             if UIDevice.current.isRoomy {
                 Divider()
-                Button("Open Quickly…", systemImage: "magnifyingglass") { togglePalette() }
+                Button("Open Quickly…", systemImage: "magnifyingglass") { openPalette() }
                     .keyboardShortcut("k", modifiers: .command)
                     .disabled(places == nil)
             }
@@ -74,10 +74,12 @@ struct AppCommands: Commands {
         }
     #endif
 
-    private func togglePalette() {
+    /// Only opens it, as the system repeats a key that's held, or let go of while the app is busy.
+    /// `PaletteField` closes it.
+    private func openPalette() {
         // These lie over the window, and would lie over the palette.
         guard let places, !model.isShowingServers, !model.isShowingOpenSource, !places.isAddingProject
         else { return }
-        places.showsPalette.toggle()
+        places.showsPalette = true
     }
 }

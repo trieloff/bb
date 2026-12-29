@@ -51,7 +51,7 @@ struct DetailsButton: View {
         Button(places.showsDetails ? "Hide details" : "Details", systemImage: "sidebar.trailing") {
             // The keyboard would lie over them.
             if !places.hasRoomForDetails { UIApplication.stopWriting() }
-            places.showsDetails.toggle()
+            places.toggle(\.showsDetails)
         }
         .keyboardShortcut("i", modifiers: [.command, .option])
         .accessibilityIdentifier("details")

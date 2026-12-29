@@ -36,7 +36,8 @@ private struct Beginning: Encodable {
     var path = "/"
     var links = ""
     var fold = 0.0
-    var undoTime: Double
+    /// Only for a test of what comes once something can't be taken back any more.
+    var undoTime: Double?
     var pending: [String: Pending] = [:]
     var leftOut: [String] = []
     /// Whether the server has as many threads as someone who has used bb for long.
@@ -82,10 +83,19 @@ enum Waiting: String, Encodable {
     case none
 }
 
+/// How many times longer all waits are: more than once on a slow Mac.
+private let patience = ProcessInfo.processInfo.environment["BB_PATIENCE"].flatMap(Double.init) ?? 1
+
 /// Looks again and again until it's so. XCTest's own waits look once a second
 /// only, and first after one.
 @MainActor
 func until(within seconds: Double = 5, _ isSo: () throws -> Bool) rethrows -> Bool {
+    try until(atMost: seconds * patience, isSo)
+}
+
+/// The same where the time is what's tested, so that a slow Mac gets no more of it.
+@MainActor
+func until(atMost seconds: Double, _ isSo: () throws -> Bool) rethrows -> Bool {
     let end = Date.now.addingTimeInterval(seconds)
     while Date.now < end {
         if try isSo() { return true }
@@ -118,13 +128,17 @@ extension XCUIElement {
 /// app that remembers nothing.
 extension SmokeTests {
     private static var isLaunched = false
+    /// Whether the app was quit in this run, for which the server's address stands: Xcode starts
+    /// the tests anew after one that failed. An iPad's simulator keeps the first keys from an app
+    /// begun after that, also from Apple's own.
+    var hasQuit: Bool { UserDefaults.standard.string(forKey: "quitWith") == (try? address("BB_SERVER")) }
 
     /// Begins with the thread in front, or else with a tab: without one named, the
     /// one that lists all threads.
     func begin(
         in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
-        fold: Double = 0, undoTime: Double = 10, inACrowd isCrowded: Bool = false, isDry: Bool = false,
+        fold: Double = 0, undoTime: Double? = nil, inACrowd isCrowded: Bool = false, isDry: Bool = false,
         pinning pinned: [String] = [],
         having waiting: Waiting = .lists, talks: Bool = false,
         hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false,
@@ -139,7 +153,7 @@ extension SmokeTests {
         let id = thread?.id
         let beginning = Beginning(
             server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
-            undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
+            undoTime: undoTime.map { $0 * patience }, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
             leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, dry: isDry,
             pinned: pinned,
             waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks,
@@ -223,6 +237,9 @@ extension SmokeTests {
         if ProcessInfo.processInfo.environment["BB_ANIMATED"] == "1" {
             app.launchArguments += ["-animated", "YES"]
         }
+        if ProcessInfo.processInfo.environment["BB_LINGERS"] == "1" {
+            app.launchArguments += ["-lingers", "YES"]
+        }
         app.launch()
         Self.isLaunched = true
         // The system may bring back only a thread's own window of an earlier run.
@@ -231,7 +248,7 @@ extension SmokeTests {
         // Or the thread in which a test ended, over an iPad's hidden list.
         if !conversation.exists, !messageBox.exists {
             // Right after the simulator's own start this can take most of a minute.
-            expect(tabButton("Inbox"), "The app doesn't open the server it kept", within: 90)
+            expect(tabButton("Inbox"), "The app doesn't open the server it kept", within: 30)
         }
     }
 
@@ -239,6 +256,7 @@ extension SmokeTests {
     func quit() {
         app.terminate()
         Self.isLaunched = false
+        UserDefaults.standard.set(try? address("BB_SERVER"), forKey: "quitWith")
     }
 
     /// Asks the stand-in server for something only tests do.
@@ -246,6 +264,8 @@ extension SmokeTests {
     func ask(_ place: String, _ body: Data? = nil) throws -> Data {
         let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/" + place))
         var request = URLRequest(url: url)
+        // Pictures for the simulator's library take their time.
+        request.timeoutInterval = 60 * patience
         request.httpMethod = body == nil ? "GET" : "POST"
         request.httpBody = body
         let result = Reply()

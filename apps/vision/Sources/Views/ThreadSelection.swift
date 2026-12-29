@@ -212,12 +212,12 @@ private struct GroupReplySheet: View {
     @Environment(\.dismiss) private var dismiss
     let families: [ThreadFamily]
     let onSend: () -> Void
-    @State private var text = ""
+    @State private var reply = GroupReply()
     @FocusState private var isWriting: Bool
 
     var body: some View {
         NavigationStack {
-            TextField("Message", text: $text, axis: .vertical)
+            TextField("Message", text: $reply.text, axis: .vertical)
                 .lineLimit(5...)
                 .focused($isWriting)
                 .padding()
@@ -232,24 +232,24 @@ private struct GroupReplySheet: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Send", systemImage: "arrow.up", action: send)
-                            .disabled(words.isEmpty)
+                            .disabled(!reply.canSend)
                             .keyboardShortcut(.return, modifiers: .command)
                     }
                 }
         }
         .presentationDetents([.medium, .large])
-        .onAppear { isWriting = true }
+        .onAppear {
+            reply.begin(on: model.board)
+            isWriting = true
+        }
     }
-
-    private var words: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     private var title: String {
         families.count == 1 ? "Reply" : "Reply to \(families.count) threads"
     }
 
     private func send() {
-        let words = words
-        Task { await model.board.perform(on: families.map(\.thread)) { _ in .send(words) } }
+        guard reply.send(to: families.map(\.thread), on: model.board) != nil else { return }
         dismiss()
         onSend()
     }

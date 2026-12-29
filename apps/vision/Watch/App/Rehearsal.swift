@@ -14,7 +14,8 @@
             let credential: String?
             /// What the iPhone hands over comes to an app that already runs.
             let isHandedOver: Bool?
-            let undoTime: Double
+            /// How many seconds an answer can be taken back, if the test depends on it.
+            let undoTime: Double?
             /// As with the wrist down.
             let isLowered: Bool?
         }
@@ -44,7 +45,9 @@
             wrist.voice.cancel()
             wrist.line.hangUp()
             wrist.line.forget()
-            wrist.desk.holdTime = min(order.undoTime, AttentionAnswer.holdTime)
+            // On a slow Mac the offer would be gone before a test gets to it.
+            let usual = UserDefaults.standard.bool(forKey: "lingers") ? 120 : AttentionAnswer.holdTime
+            wrist.desk.holdTime = order.undoTime ?? usual
             wrist.desk.isLowered = order.isLowered == true
             let handover = Handover(
                 server: order.server.map {

@@ -185,6 +185,7 @@ private struct SendLaterSheet: View {
     }
 
     private func send(at date: Date) async {
+        guard !isSending else { return }
         isSending = true
         problem = nil
         // The server only takes what's still to come.

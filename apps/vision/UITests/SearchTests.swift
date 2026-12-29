@@ -68,7 +68,8 @@ extension SmokeTests {
     func testShowsWhatIsThereWhileGitHubIsSlow() throws {
         try begin()
         search(for: "theme")
-        expect(finding("Dark theme for mail"), "The threads wait for GitHub", within: 3)
+        XCTAssertTrue(
+            until(atMost: 3) { finding("Dark theme for mail").exists }, "The threads wait for GitHub")
         let remark = findings.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH 'Not all repositories'")
         ).firstMatch
@@ -175,14 +176,11 @@ extension SmokeTests {
         func testGoesToTheFieldWithTheKeyboard() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
+            try XCTSkipIf(hasQuit, "The first keys don't get to an app begun again.")
             try begin(at: "Work")
             threads.firstMatch.rest()
+            app.typeKey("f", modifierFlags: .command)
             let field = app.searchFields.firstMatch
-            // Just after the app has begun, a key may get lost.
-            for _ in 0..<3 where !field.exists {
-                app.typeKey("f", modifierFlags: .command)
-                _ = field.comes(within: 2)
-            }
             expect(field, "⌘F doesn't lead to the search", within: 5)
             XCTAssertTrue(
                 until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },

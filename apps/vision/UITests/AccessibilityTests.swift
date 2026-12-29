@@ -82,7 +82,7 @@ extension SmokeTests {
     }
 
     private static let days = Set(Calendar.current.shortWeekdaySymbols)
-    private static let shortcuts: Set = ["Search", "Next card", "Card before", "Undo", "Previous", "Next", "Close"]
+    private static let shortcuts: Set = ["Next card", "Card before", "Undo", "Previous", "Next", "Close"]
 
     private func isExcused(
         _ issue: XCUIAccessibilityAuditIssue, _ element: any XCUIElementSnapshot, bars: [CGRect], flexible: [CGRect]

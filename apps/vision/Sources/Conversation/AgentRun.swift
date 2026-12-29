@@ -39,6 +39,8 @@ struct AgentCall: Decodable, Equatable, Identifiable, Sendable {
     let hasContent: Bool
     /// Whether what it did will most likely show instead of its output.
     var hasLook: Bool?
+    /// Those it has bb connect share.
+    let ports: [Int]
     /// Another one if its content changed.
     let version: String
 

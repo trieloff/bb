@@ -768,7 +768,8 @@ the talk goes on whatever the app shows.
   word above its keyboard looks the same as a correction, so it isn't refused there.
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
   servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
-  (`AppCommands.swift`).
+  (`AppCommands.swift`). The system repeats a shortcut whose key is held, so what sends
+  or answers takes it at once and has nothing left for a second press.
 - Back and forward stand beside the sidebar's button. The system would put its own title
   between them, so the main window writes its title itself (`WindowTitle`). A button that
   leads nowhere can't be disabled, so it's only faint, and as holding one would need an
@@ -881,11 +882,18 @@ remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
 count on what an earlier one did. After one that failed, a picture of the screen
 is kept with the results and the app is launched again. Nothing is animated or glides
 on after a drag, unless you pass `--animated`.
+
+What goes away by itself, such as the offer to take an answer back, stays for two minutes in
+CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what comes
+afterwards names its own time: `begin(undoTime: 2)`.
+
 Wait for what you need with `expect` or `until`, which look many times a second.
-XCTest's own waits take at least a second each.
+XCTest's own waits take at least a second each. In CI all of them wait four times as long
+(`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
-up. `typeText("\n")` does arrive, as the on-screen Return.
+up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's
+simulator sends the first keys for the next one to its Home Screen instead, whichever app it is.
 
 To run them from Xcode, start the servers yourself and name them in the scheme's
 environment:
@@ -971,11 +979,14 @@ GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
 iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first.
+test that fails gets a second try, and the table says what it failed on at first. After a
+merge there are no UI tests, and the run takes only two Macs.
 
-Every test on every device runs each night on `main`, and by hand
-(`.github/workflows/fork-nightly.yml`). Those Macs are several times slower than one's own,
-so this takes hours. It blocks nothing, and doesn't replace a round before a release.
+Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
+iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
+takes any of them, or all. Those Macs are several times slower than one's own, so one device
+takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
+once, and doesn't replace a round before a release.
 
 - `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
   the second try. `--part 1/3` runs a third of a simulator's UI

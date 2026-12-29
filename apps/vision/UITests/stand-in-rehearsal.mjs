@@ -1,4 +1,4 @@
-const PATIENCE = 15_000;
+const PATIENCE = process.env.CI ? 60_000 : 15_000;
 const KEPT = ["bb.largeTouchTargets"];
 
 const RUN = "stand-in-run";

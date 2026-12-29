@@ -369,6 +369,18 @@ describe("what the agent did between two texts", () => {
     expect(pictures.map(({ path }) => path)).toEqual(["/store/files/shed.png"]);
   });
 
+  it("has the ports a command shares, wherever in it", () => {
+    const script = `${"echo waters the garden\n".repeat(400)}bb connect expose 8000`;
+    const timeline = started([
+      question(1, "Share it"),
+      command(2, script),
+      command(3, "cd a; bb connect expose 3000 --json; bb connect  expose 80"),
+      command(4, "bb connect unexpose 81; bb connect shares"),
+    ]);
+    const { calls } = run(render(timeline).rows[1]);
+    expect(calls.map(({ ports }) => ports)).toEqual([[8000], [3000, 80], []]);
+  });
+
   it("is one run, with its calls in their order and its pictures", () => {
     const timeline = started([
       question(1, "Look"),

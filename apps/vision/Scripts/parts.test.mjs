@@ -56,6 +56,16 @@ test("leaves out only what it's told to", () => {
   });
 });
 
+test("names no unit test where all are skipped, or Xcode would run the rest", () => {
+  const unit = "CartTests/adds()";
+  const parts = partsOf(2, { leftOut: [unit, all[1]] });
+  assert.ok(parts[0].skip.includes(unit));
+  assert.ok(!parts[1].skip.includes(unit));
+  assert.ok(
+    parts[1].skip.includes(unitTests) && parts[1].skip.includes(all[1]),
+  );
+});
+
 test("finds the UI tests by their names", () => {
   const folder = mkdtempSync(path.join(os.tmpdir(), "bb-vision-parts-"));
   try {

@@ -129,7 +129,7 @@ struct ToolbarScriptTests {
         #expect(try await page.run("result = log.join();") == "")
         try await page.run(#"history.replaceState(null, "", "/threads/thr_two");"#)
         // WebKit is in no hurry with a page nobody sees.
-        for _ in 0..<30 where try await page.run("result = log.join();") != "menu" {
+        for _ in 0..<300 where try await page.run("result = log.join();") != "menu" {
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(try await page.run("result = log.join();") == "menu")
