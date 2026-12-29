@@ -55,17 +55,6 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
         case .agents: .agents
         }
     }
-
-    var symbol: String {
-        switch kind {
-        case .todos: "checklist"
-        case .workflow: "flowchart"
-        case .agent: "person.badge.plus"
-        case .command: "apple.terminal"
-        case .script: "chevron.left.forwardslash.chevron.right"
-        case .mixed: "apple.terminal"
-        }
-    }
 }
 
 extension [ActiveWork] {

@@ -38,7 +38,7 @@ extension WristWidgetEntry {
     }
 
     fileprivate var spoken: String {
-        guard let attention else { return "Open bb on your iPhone" }
+        guard let attention else { return Word.openApp }
         guard let first = attention.stops.first else { return Word.nothing }
         return "\(Word.waiting(count)). \(first.headline)"
     }
@@ -101,7 +101,7 @@ struct Corner: View {
             .foregroundStyle(entry.shade)
             .widgetAccentable()
             .opacity(entry.isOld ? 0.55 : 1)
-            .widgetLabel { Text(entry.count > 0 ? "\(entry.count)" : "bb") }
+            .widgetLabel { Text(entry.count > 0 ? "\(entry.count)" : Word.app) }
             .containerBackground(.clear, for: .widget)
             .accessibilityLabel(entry.spoken)
     }
@@ -111,7 +111,7 @@ struct OneLine: View {
     let entry: WristWidgetEntry
 
     var body: some View {
-        Label(entry.count > 0 ? "\(entry.count)" : "bb", systemImage: entry.symbol)
+        Label(entry.count > 0 ? "\(entry.count)" : Word.app, systemImage: entry.symbol)
             .accessibilityLabel(entry.spoken)
     }
 }
@@ -186,8 +186,8 @@ struct WideCard: View {
                 }
             }
         } else {
-            heading("bb")
-            Text("Open bb on your iPhone").font(.system(size: 16)).lineLimit(2)
+            heading(Word.app)
+            Text(Word.openApp).font(.system(size: 16)).lineLimit(2)
         }
     }
 

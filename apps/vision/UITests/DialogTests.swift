@@ -38,7 +38,7 @@ extension SmokeTests {
         let alert = app.alerts["Delete thread?"].firstMatch
         expect(alert, "It doesn't ask", within: 5)
         let words = alert.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS '1 child thread'"))
+            NSPredicate(format: "label CONTAINS '1 worker'"))
         XCTAssertTrue(words.firstMatch.exists, "It doesn't say what goes with it")
         XCTAssertTrue(alert.buttons["Delete"].exists)
         alert.buttons["Cancel"].firstMatch.tap()

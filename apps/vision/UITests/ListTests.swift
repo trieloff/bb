@@ -173,9 +173,9 @@ extension SmokeTests {
         #endif
 
         // Its threads fold out below it.
-        app.buttons["Show 6 child threads"].firstMatch.tap()
+        app.buttons["Show 6 workers"].firstMatch.tap()
         expect(thread("New cart page"), "The coordinator's threads don't show")
-        app.buttons["Hide 6 child threads"].firstMatch.tap()
+        app.buttons["Hide 6 workers"].firstMatch.tap()
         XCTAssertTrue(thread("New cart page").goes(), "The coordinator's threads stay")
 
         app.buttons["order"].firstMatch.tap()

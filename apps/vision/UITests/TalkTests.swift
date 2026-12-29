@@ -2,7 +2,7 @@ import XCTest
 
 /// Talks with bb in a pretend call; see stand-in-talk.mjs.
 extension SmokeTests {
-    private var talkButton: XCUIElement { app.buttons["Talk to bb"].firstMatch }
+    private var talkButton: XCUIElement { app.buttons["Talk to DoubbleV"].firstMatch }
     private var openTalk: XCUIElement { app.buttons["open-talk"].firstMatch }
     /// Its line, or its sign in a message box that has a question unfolded.
     private var wayToTalk: XCUIElement {

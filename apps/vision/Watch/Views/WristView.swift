@@ -87,7 +87,7 @@ private struct NeedsPhone: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Open bb on your iPhone", systemImage: "iphone")
+            Label(Word.openApp, systemImage: "iphone")
         } actions: {
             Button("Try again") {
                 askPhone()
@@ -142,7 +142,7 @@ private struct Pages: View {
         if let front { return desk.stops[front].label }
         if desk.page == .flock { return desk.stops.isEmpty ? "All done" : "All" }
         guard line.isLive else { return "" }
-        return desk.stop(about: line.subject)?.name ?? desk.mate(about: line.subject)?.name ?? "bb"
+        return desk.stop(about: line.subject)?.name ?? desk.mate(about: line.subject)?.name ?? Word.app
     }
 
     @ViewBuilder

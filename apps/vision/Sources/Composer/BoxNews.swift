@@ -20,7 +20,7 @@ struct BoxNews {
         /// Messages that the conversation doesn't show.
         case queue([QueuedMessage])
         case jobs([ActiveWork.Item])
-        /// The agents that work for the thread's own.
+        /// Its workers: sub-agents, and threads it started.
         case agents(count: Int, title: String, needsYou: Bool)
         case chip(PageNotices.Chip)
 
@@ -185,7 +185,7 @@ extension BoxNews.Subject {
         case .notice(let notice): PageMenuIcon.symbol(for: notice.icon) ?? "exclamationmark.circle"
         case .queue: "text.append"
         case .jobs: "apple.terminal"
-        case .agents: "bubble.left.and.bubble.right"
+        case .agents: AppTab.work.symbol
         case .chip(let chip): PageMenuIcon.symbol(for: chip.icon) ?? "ellipsis.circle"
         }
     }
@@ -246,7 +246,7 @@ extension BoxNews.Subject {
                 ? "\(Self.shown(messages).count) not sent" : "\(messages.count) queued"
         case .jobs(let items): items.count == 1 ? "1 job" : "\(items.count) jobs"
         case .agents(let count, let title, let needsYou):
-            "\(count == 1 ? "1 agent" : "\(count) agents")\(needsYou ? ", needs you" : ""), \(title)"
+            "\(Word.workers(count))\(needsYou ? ", needs you" : ""), \(title)"
         case .chip(let chip): chip.title
         }
     }
@@ -326,7 +326,7 @@ extension WebShell {
             subjects.append(
                 .agents(
                     count: threads.count + others.count,
-                    title: threads.first?.title ?? others.first?.title ?? "Sub-agent",
+                    title: threads.first?.title ?? others.first?.title ?? "Worker",
                     needsYou: threads.contains { $0.state == .needsYou }))
         }
         return subjects

@@ -89,12 +89,12 @@ struct OneCardBody: View {
             case .calm(let calm): self.calm(calm)
             case .silent(let since):
                 notice(
-                    "bb", "No news", since.map { "Since \($0.moment(from: entry.date, for: locale))" }
+                    Word.app, "No news", since.map { "Since \($0.moment(from: entry.date, for: locale))" }
                 ) {
                     Button(intent: LookAgain()) { OneCardLabel(title: "Look again") }
                         .buttonStyle(OneCardButtonStyle(tone: tone))
                 }
-            case .needs(let need): notice("bb", need.words, need.way)
+            case .needs(let need): notice(Word.app, need.words, need.way)
             }
         }
     }

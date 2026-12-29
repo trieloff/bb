@@ -10,7 +10,7 @@ actor ServerLink {
 
         var errorDescription: String? {
             switch self {
-            case .needsApp: "Open bb first."
+            case .needsApp: "Open \(Word.app) first."
             case .status(let status): "Server error \(status)."
             }
         }

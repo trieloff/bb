@@ -271,7 +271,7 @@ const voicePlugin = `<script>
     var show = function () {
       var isLive = state !== "idle";
       toolbar.set("voice", {
-        title: { idle: "Talk to bb", live: "Mute", muted: "Unmute" }[state],
+        title: { idle: "Talk to DoubbleV", live: "Mute", muted: "Unmute" }[state],
         symbol: { idle: "waveform", live: "mic.fill", muted: "mic.slash.fill" }[state],
         isOn: isLive,
         menu: isLive ? [{ id: "stop", title: "Hang up", symbol: "phone.down", isDestructive: true }] : [],

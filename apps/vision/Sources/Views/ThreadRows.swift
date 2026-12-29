@@ -345,7 +345,7 @@ struct FoldButton<Label: View>: View {
             .buttonStyle(.plain)
             .fixedSize()
             .accessibilityLabel(
-                "\(isOpen ? "Hide" : "Show") \(count) child thread\(count == 1 ? "" : "s")")
+                "\(isOpen ? "Hide" : "Show") \(Word.workers(count))")
         }
     }
 }

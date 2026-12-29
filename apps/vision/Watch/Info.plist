@@ -53,7 +53,7 @@
 		</dict>
 	</dict>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>bb listens while you talk to it, and writes down what you say.</string>
+	<string>DoubbleV listens while you talk to it, and writes down what you say.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>audio</string>

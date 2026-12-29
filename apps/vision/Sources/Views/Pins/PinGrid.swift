@@ -172,7 +172,7 @@ struct PinGrid: View {
         if !family.members.isEmpty {
             menu.append(
                 .menu(
-                    title: "\(family.count) threads", symbol: "bubble.left.and.bubble.right",
+                    title: Word.workers(family.count), symbol: AppTab.work.symbol,
                     family.members.map { member in
                         .deed(Deed(title: member.thread.title) { links.open(member.thread) })
                     }))

@@ -12,7 +12,7 @@ struct ThreadDetails: View {
     @State private var facts = ThreadFacts()
     @State private var showsAllDecisions = false
     @State private var showsAllForYou = false
-    @State private var showsAllThreads = false
+    @State private var showsAllWorkers = false
     /// What `SideRoom.seeksPages` goes to.
     static let pages = "pages"
 
@@ -124,10 +124,20 @@ struct ThreadDetails: View {
 
     @ViewBuilder
     private func family(of thread: ThreadSummary) -> some View {
+        let agents = shell.conversation.current?.work.part(.agents).flatMap(\.items) ?? []
         let threads = board.descendants(of: thread.id)
-        if !threads.isEmpty {
-            DetailsGroup(title: "Threads", count: threads.count) {
-                ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.most))) { member in
+        let count = agents.count + threads.count
+        if count > 0 {
+            DetailsGroup(title: Word.workers, count: count) {
+                // Those inside of the thread are at work, so they come first.
+                ForEach(showsAllWorkers ? agents : Array(agents.prefix(Self.most))) { agent in
+                    let title = agent.title.map(board.told) ?? "Worker"
+                    DetailsRow(
+                        symbol: AppTab.work.symbol, tint: .going, title: title,
+                        spoken: "\(title), \(Word.working)", action: nil
+                    ) { EmptyView() }
+                }
+                ForEach(showsAllWorkers ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
                     TimelineView(.everyMinute) { time in
                         let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
                         let standing = [member.state.label, age].compactMap(\.self).joined(separator: ", ")
@@ -141,8 +151,8 @@ struct ThreadDetails: View {
                     }
                     .readiesThread(member.id)
                 }
-                if threads.count > Self.most {
-                    DetailsMore(count: threads.count - Self.most, isOpen: $showsAllThreads)
+                if count > Self.most {
+                    DetailsMore(count: count - Self.most, isOpen: $showsAllWorkers)
                 }
             }
         }
@@ -285,7 +295,7 @@ struct ThreadDetails: View {
 
 extension ThreadSummary.State {
     var symbolOnDisc: String {
-        self == .idle ? "bubble.left.and.bubble.right" : symbol
+        self == .idle ? AppTab.work.symbol : symbol
     }
 
     /// Nil if there's nothing to say, and the sign is in the thread's colour as well.

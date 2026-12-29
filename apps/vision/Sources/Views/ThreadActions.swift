@@ -39,7 +39,7 @@ enum ThreadPrompt: Equatable {
     }
 
     private static func count(_ children: Int) -> String {
-        children == 1 ? "1 child thread" : "\(children) child threads"
+        Word.workers(children)
     }
 }
 

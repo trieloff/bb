@@ -383,11 +383,11 @@ final class SmokeTests: XCTestCase {
     func testOpensAFamily() throws {
         try begin()
         _ = listed("Migrate billing to the new API")
-        let fold = app.buttons["Show 2 child threads"].firstMatch
+        let fold = app.buttons["Show 2 workers"].firstMatch
         if fold.comes(within: 3) { fold.tap() }
         _ = listed("Move the invoices")
         _ = listed("Migrate billing to the new API")
-        app.buttons["Hide 2 child threads"].firstMatch.tap()
+        app.buttons["Hide 2 workers"].firstMatch.tap()
         XCTAssertTrue(
             thread("Move the invoices").goes(), "The family didn't fold")
         XCTAssertTrue(
@@ -593,7 +593,7 @@ final class SmokeTests: XCTestCase {
 
     func testShowsThePagesButtonsInTheBar() throws {
         try begin(in: .toggle)
-        let talk = app.buttons["Talk to bb"].firstMatch
+        let talk = app.buttons["Talk to DoubbleV"].firstMatch
         expect(talk, "The plugin's button isn't in the bar")
         talk.tap()
         let mute = app.buttons["Mute"].firstMatch
