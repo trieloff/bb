@@ -5,7 +5,7 @@ options:
     visionOS: "26.0"
     watchOS: "26.0"
   createIntermediateGroups: true
-  preGenCommand: node Scripts/signs.mjs && cd ../../packages/vision-timeline && node scripts/build.mjs
+  preGenCommand: cd ../../packages/vision-timeline && node scripts/build.mjs
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -34,6 +34,9 @@ packages:
   JSONSchema:
     url: https://github.com/ajevans99/swift-json-schema
     exactVersion: 0.13.2
+  # The signs from SF Giant.
+  Signs:
+    path: Signs
 targets:
   BBVision:
     type: application
@@ -66,9 +69,6 @@ targets:
         buildPhase: resources
       - path: ../../packages/vision-timeline/dist/code.js
         buildPhase: resources
-      # The signs from SF Giant, made before the project is generated.
-      - path: SFGiant/Signs.xcassets
-        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID)
@@ -92,6 +92,7 @@ targets:
         products: [A2UISwiftCore, BasicCatalog]
       - package: JSONSchema
         products: [JSONSchema, OrderedJSON]
+      - package: Signs
       - target: BBVisionWidgets
         destinationFilters: [iOS, visionOS]
       - target: BBVisionShare

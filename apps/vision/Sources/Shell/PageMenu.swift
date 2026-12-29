@@ -1,3 +1,4 @@
+import Signs
 import UIKit
 
 /// A menu bb's web app opened, as menus.js reads it from the page.

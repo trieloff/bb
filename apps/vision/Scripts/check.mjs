@@ -116,7 +116,9 @@ async function check(name, target, options, folder) {
     ...(files.some((file) => path.basename(file) === "main.swift")
       ? []
       : ["-parse-as-library"]),
-    ...(target.needsPackages ? ["-I", modulesFor(name)] : []),
+    ...(target.needsPackages
+      ? ["-I", modulesFor(name), "-F", modulesFor(name)]
+      : []),
     ...(target.needs.length > 0 ? ["-I", folder] : []),
     ...options.all,
     ...(target.isTest ? options.tests : []),

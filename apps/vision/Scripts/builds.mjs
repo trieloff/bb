@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
+  globSync,
   lstatSync,
   mkdirSync,
   readFileSync,
@@ -232,16 +233,28 @@ export async function keepBuild({ state, checkout, sdk, products, source }) {
   return buildOf(state, [sdk]);
 }
 
-export function packagesOf(project) {
+function digestOf(folder) {
+  const files = globSync(["Package.swift", "Sources/**/*.swift"], {
+    cwd: folder,
+  }).sort();
+  if (files.length === 0) return undefined;
+  const mark = createHash("sha256");
+  for (const file of files)
+    mark.update(`\0${file}\0`).update(readFileSync(path.join(folder, file)));
+  return mark.digest("hex").slice(0, 12);
+}
+
+export function packagesOf(project, app) {
   const [, block] = /^packages:\n((?:(?: .*|#.*)?\n)+)/mu.exec(project) ?? [];
   const packages = [
     ...(block ?? "").matchAll(/^ {2}(\w+):\n((?: {4}.*\n)+)/gmu),
-  ].map(([, name, lines]) => [
-    name,
-    /^ {4}(?:revision|exactVersion|version|from|branch): *(\S+)/mu.exec(
-      lines,
-    )?.[1],
-  ]);
+  ].map(([, name, lines]) => {
+    const [, key, value] =
+      /^ {4}(revision|exactVersion|version|from|branch|path): *(\S+)/mu.exec(
+        lines,
+      ) ?? [];
+    return [name, key === "path" ? digestOf(path.join(app, value)) : value];
+  });
   if (packages.length === 0 || packages.some(([, version]) => !version))
     throw new Error("Can't read the packages' versions in project.yml");
   return Object.fromEntries(packages);
@@ -255,22 +268,25 @@ export function versionsFor(app) {
   const [, swift] = /Apple Swift version ([^\n]+)/u.exec(compiler) ?? [];
   if (!swift) throw new Error("Can't tell the version of Swift");
   const project = readFileSync(path.join(app, "project.yml"), "utf8");
-  return { ...packagesOf(project), swift };
+  return { ...packagesOf(project, app), swift };
 }
 
 export const modulesFor = (platform) => path.join(MODULES, platform);
 
 const modulesIn = (folder) =>
   readdirSync(folder)
-    .filter((name) => name.endsWith(".swiftmodule"))
+    .filter((name) => /\.(?:swiftmodule|framework)$/u.test(name))
     .filter((name) => !name.startsWith("BBVision"));
 
 function isWhole(module) {
+  const { name, ext } = path.parse(module);
+  if (ext === ".framework")
+    return isWhole(path.join(module, "Modules", `${name}.swiftmodule`));
   if (!existsSync(module)) return false;
   if (!statSync(module).isDirectory()) return statSync(module).size > 0;
   return readdirSync(module).some(
     (name) =>
-      name.endsWith(".swiftmodule") &&
+      /\.swift(?:module|interface)$/u.test(name) &&
       statSync(path.join(module, name)).size > 0,
   );
 }

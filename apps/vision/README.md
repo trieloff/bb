@@ -847,6 +847,9 @@ xcodegen generate
 open BBVision.xcodeproj
 ```
 
+Xcode asks once whether to trust SFGiantBaker, the plug-in that brings some of the
+[signs](#signs).
+
 ## Testing
 
 ```sh
@@ -1127,7 +1130,10 @@ without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 | `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                                                               | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
 | `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `SHARE_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE`, `MAC_PROFILE` and `MAC_SHARE_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
 
-`Scripts/signing.sh` installs them on the runner and removes them afterwards.
+`Scripts/signing.sh` installs them on the runner and removes them afterwards, in two steps.
+First only what the archive is signed with, whose key stays in a keychain. What uploads comes
+once the archive is there, as building runs the plug-ins of packages: `testflight.sh --archive`,
+then `signing.sh install-upload` and `testflight.sh --finish`.
 
 ## The bridge
 
@@ -1461,19 +1467,16 @@ node Scripts/octicons.mjs package
 What neither has comes from [SF Giant](https://sfgiant.app/docs/): GitHub's own mark, those of
 Claude, OpenAI and Slack, a broom for formatters and linters, and a cargo ship for
 containers. `Image(sign:)` draws these too, in the app; the widgets and the watch don't have
-them. To add one, give `GiantSign` a case. `Scripts/signs.mjs` has the address and checksum of version 1.0.0, from SF Giant's
-[Package.swift](https://github.com/edwardsanchez/sf-giant/blob/1.0.0/Package.swift); a newer
-one has others.
+them. They're in a package of their own, `Signs`: SF Giant's plug-in reads its code on each
+build and puts only the signs named there into the app. To add one, give `GiantSign` a case
+and name it in `drawn`. SF Giant's
+[licence](https://github.com/edwardsanchez/sf-giant/blob/main/LICENSE.md) lets an app ship
+the signs, but nobody pass the drawings on, so never commit those.
 
-That script makes `SFGiant/Signs.xcassets` before the project is generated, and only anew when
-the names or the script changed. Never commit it: SF Giant's
-[licence](https://github.com/edwardsanchez/sf-giant/blob/main/LICENSE.md) lets an app ship the
-signs, but nobody pass the drawings on, and this repository is public. SF Giant would have a
-plug-in in Xcode's build do this, on the Macs with the signing keys. The script runs the
-plug-in's tool by itself instead, with a known checksum, and in a sandbox without the network,
-the keychain or your files. In CI it refuses to once the keys for TestFlight are there. The
-first run needs the network, for 42 MB, which stay in `~/Library/Caches/bb-vision-signs`,
-and in CI in GitHub's cache.
+The plug-in is a program of others in the build that's signed. Xcode keeps it from the network
+and the keychain, but it may read any file. So in CI the archive is made before the key for App
+Store Connect is there ([From CI](#from-ci)). For a newer SF Giant, change the revision in
+`Signs/Package.swift`, and read what its plug-in does first.
 
 ## Page menus
 

@@ -1,4 +1,5 @@
 import Foundation
+import Signs
 import Testing
 import UIKit
 
@@ -10,6 +11,7 @@ struct SignTests {
         #expect(image.isSymbolImage)
     }
 
+    /// Its name in the bundle is the plug-in's own, and may change with a newer SF Giant.
     @Test(arguments: GiantSign.allCases) func isTakenFromSFGiant(sign: GiantSign) throws {
         let image = try #require(UIImage(sign: sign.rawValue))
         #expect(image.isSymbolImage)

@@ -1,4 +1,5 @@
 import Foundation
+import Signs
 
 /// The signs for what agents call, the system's where it has one that says it. `src/signs.ts` in the package
 /// vision-timeline tells which one a command or tool has.

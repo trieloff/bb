@@ -57,42 +57,7 @@ enum GitHubSign: String, CaseIterable, Sendable {
     }
 }
 
-private func isOwnSign(_ name: String) -> Bool {
-    GitHubSign(rawValue: name) != nil || GiantSign(rawValue: name) != nil
-}
-
 extension Image {
-    /// One of the system's symbols, or one of GitHub's or SF Giant's, which are the app's own.
-    /// VoiceOver has no name for those, so there are always words beside them.
-    init(sign name: String, variableValue: Double? = nil) {
-        if isOwnSign(name) {
-            self.init(decorative: name, bundle: .main)
-        } else {
-            self.init(systemName: name, variableValue: variableValue)
-        }
-    }
+    /// VoiceOver has no name for GitHub's signs, so there are always words beside them.
+    init(_ sign: GitHubSign) { self.init(decorative: sign.symbol, bundle: .main) }
 }
-
-extension Label where Title == Text, Icon == Image {
-    init(_ title: some StringProtocol, sign: String) {
-        self.init {
-            Text(title)
-        } icon: {
-            Image(sign: sign)
-        }
-    }
-}
-
-extension Button where Label == SwiftUI.Label<Text, Image> {
-    init(_ title: some StringProtocol, sign: String, action: @escaping @MainActor () -> Void) {
-        self.init(action: action) { Label(title, sign: sign) }
-    }
-}
-
-#if canImport(UIKit)
-    extension UIImage {
-        convenience init?(sign name: String) {
-            if isOwnSign(name) { self.init(named: name) } else { self.init(systemName: name) }
-        }
-    }
-#endif
