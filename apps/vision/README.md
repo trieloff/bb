@@ -89,6 +89,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   are last searches, and three suggestions with the topic among them. Topics need
   bb-decisions with `listTopics`; a server without it isn't asked again for an hour
   (`ThreadTopics.swift`).
+  Ask an agent, below what was found, begins a thread that looks further: in no project,
+  with the agent and model a new thread there has, the least reasoning the model offers and
+  the `bb-cli` skill. New threads don't take that reasoning over (`AgentSearch.swift`,
+  `packages/vision-timeline/src/agent-search.ts`).
 - **The palette** opens with ⌘K (or ⇧⌘P, as in bb) on a Mac and an iPad with a keyboard,
   over whatever is in the window; ⌘K or Escape closes it, and the cursor is back where it
   was. It has the threads the window was in, the last one first and the one before
@@ -98,7 +102,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   what matches as well, threads you were in come first, then the latest, and the one in
   view last; archived ones are below the commands. A project begins a new thread there. Commands are what the
   app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
-  row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
+  two rows look for the words in Search, and have an agent look. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
   bb's code is asked for anything (`Handheld/Palette.swift`).
 - **Back and forward** (⌘[ and ⌘]) go through what the window has shown, on a Mac

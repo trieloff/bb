@@ -164,6 +164,35 @@ struct ComposerServerTests {
         #expect(!composer.hasMessage && composer.problem == nil)
     }
 
+    // MARK: - An agent that searches
+
+    @Test func hasAnAgentSearchWithTheLeastReasoning() async throws {
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = Self.defaults
+        PromptStub.answers["GET projects/proj_personal/commands"] = """
+            {"commands":[{"name":"bb-cli","source":"skill","origin":"user","description":"bb",
+              "argumentHint":null,"submitOnSelect":false}]}
+            """
+        PromptStub.answers["POST threads"] = #"{"id":"thr_9","projectId":"proj_personal"}"#
+        let search = AgentSearch(server: server)
+        let query = Searcher.Query("kettle", tokens: [.project(id: "proj_1", name: "Shop")], scope: .settled)
+        #expect(await search.start(for: query)?.threadID == "thr_9")
+        let body = try PromptStub.sent("POST threads")
+        #expect(body["projectId"] as? String == "proj_personal" && body["providerId"] as? String == "demo")
+        #expect(body["model"] as? String == "large" && body["reasoningLevel"] as? String == "low")
+        // With "app", the next new thread would begin with as little.
+        #expect(body["origin"] as? String == "sdk")
+        let text = try #require((body["input"] as? [[String: Any]])?.first?["text"] as? String)
+        #expect(text.hasPrefix("/bb-cli Find this in bb: “kettle”"))
+        #expect(text.contains("Look first in the project “Shop” (proj_1), among settled threads."))
+    }
+
+    @Test func saysWhyNoAgentSearches() async {
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = "null"
+        let search = AgentSearch(server: server)
+        #expect(await search.start(for: Searcher.Query("kettle")) == nil)
+        #expect(search.problem?.reason == "The host is offline" && !search.isStarting)
+    }
+
     @Test func sendsOnceHoweverOftenItsPressed() async throws {
         PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"sent"}"#
         let composer = composer()

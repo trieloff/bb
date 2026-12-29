@@ -910,6 +910,7 @@ function streamingMessageId(rows: readonly TimelineRow[]): string | null {
 export function createTimeline(): Timeline {
   return new Timeline();
 }
+export { agentSearchBody } from "./agent-search.js";
 export { learnPlaces, searchPalette } from "./palette.js";
 export { pageDocument, pageTheme, pageTokens } from "./pages.js";
 export { describePlaces } from "./places.js";

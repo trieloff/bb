@@ -12,6 +12,8 @@ final class Palette {
             case command(String)
             /// Looks for the words everywhere.
             case search(String)
+            /// Has an agent look for them.
+            case ask(String)
         }
 
         enum Sign: Equatable {
@@ -34,6 +36,7 @@ final class Palette {
             case .project(let id): "project \(id)"
             case .command(let id): "command \(id)"
             case .search: "search"
+            case .ask: "ask"
             }
         }
     }
@@ -93,12 +96,12 @@ final class Palette {
             search = nil
             return showRecents()
         }
-        let most = room - 1
+        let most = room - 2
         search = Task {
             let found = await find(words, most)
             guard !Task.isCancelled else { return }
             let old = keepsChoice ? choice : nil
-            rows = Array(found.prefix(most)) + [Self.everywhere(words)]
+            rows = Array(found.prefix(most)) + [Self.everywhere(words), Self.byAgent(words)]
             choice = rows.first { $0.id == old }?.id ?? rows[0].id
         }
     }
@@ -112,6 +115,12 @@ final class Palette {
         Row(
             aim: .search(words), sign: .symbol("magnifyingglass"),
             title: MarkedText("Search for “\(words)”", ranges: []))
+    }
+
+    static func byAgent(_ words: String) -> Row {
+        Row(
+            aim: .ask(words), sign: .symbol(AgentSearch.symbol),
+            title: MarkedText("Ask an agent to find “\(words)”", ranges: []))
     }
 
     // MARK: - Choosing

@@ -101,6 +101,8 @@ final class WebShell: NSObject {
     /// What's being written, by place.
     @ObservationIgnored private var composers: [String: Composer] = [:]
     @ObservationIgnored private let server: PromptServer
+    /// Looks for what the search didn't find.
+    @ObservationIgnored let agentSearch: AgentSearch
     @ObservationIgnored private let voice = VoiceRecorder()
     @ObservationIgnored private var style: PageStyle
     /// Whether the page can go to a path without loading again.
@@ -133,6 +135,7 @@ final class WebShell: NSObject {
         self.style = style
         session = model.session(for: profile)
         server = PromptServer(session: session)
+        agentSearch = AgentSearch(server: server)
         conversation = PageConversation()
         toolbar = PageToolbar(server: profile.id, memory: .standard)
         theme = model.theme(of: profile.id)

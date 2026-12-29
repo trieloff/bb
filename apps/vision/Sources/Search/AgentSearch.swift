@@ -1,0 +1,139 @@
+import Observation
+import SwiftUI
+
+/// Has an agent look for what the search didn't find, in a thread without a project.
+@MainActor
+@Observable
+final class AgentSearch {
+    static let symbol = "sparkle.magnifyingglass"
+
+    private(set) var isStarting = false
+    /// What it couldn't begin to look for last, and why.
+    private(set) var problem: (query: Searcher.Query, reason: String)?
+    @ObservationIgnored private let server: PromptServer
+
+    init(server: PromptServer) { self.server = server }
+
+    /// Starts the thread. Nil if that failed, or if one is just being started.
+    func start(for query: Searcher.Query) async -> ThreadReference? {
+        struct Begun: Decodable { let id, projectId: String }
+        guard !isStarting else { return nil }
+        isStarting = true
+        problem = nil
+        defer { isStarting = false }
+        do {
+            guard let body = try await body(for: query) else {
+                problem = (query, "There's no agent to ask.")
+                return nil
+            }
+            let thread = try JSONDecoder().decode(Begun.self, from: try await server.post("threads", body))
+            return ThreadReference(profileID: server.id, threadID: thread.id, projectID: thread.projectId)
+        } catch {
+            problem = (query, Searcher.words(for: error))
+            return nil
+        }
+    }
+
+    /// Nil without an agent.
+    private func body(for query: Searcher.Query) async throws -> String? {
+        struct Defaults: Decodable { let providerId, model: String? }
+        let project = ThreadReference.personalProjectID
+        let defaults = try await server.text("projects/\(project)/default-execution-options")
+        // "null" until the first thread there.
+        let usual = try JSONDecoder().decode(Defaults?.self, from: Data(defaults.utf8))
+        let offered = try await server.text(
+            "system/execution-options",
+            ["providerId": usual?.providerId, "selectedModel": usual?.model, "projectId": project],
+            age: .seconds(60))
+        let engine = try await TimelineEngine.forPrompts()
+        let options = try await engine.options(
+            PromptQuestion([
+                "options": .raw(offered), "providerId": .of(usual?.providerId),
+                "defaults": .raw(defaults), "chosen": .of(PromptChoices()),
+                "isPermissionFixed": .of(false), "allowsTiers": .of(false), "isNew": .of(true),
+            ]))
+        guard let provider = options.providerId, let execution = options.selection else { return nil }
+        // Without the skill it still has the commands to look with.
+        let commands = await server.perhaps(
+            "projects/\(project)/commands", ["provider": provider], age: .seconds(60))
+        return try await engine.agentSearchBody(
+            PromptQuestion([
+                "words": .of(query.text), "limits": .of(query.limits), "providerId": .of(provider),
+                "execution": .raw(execution), "efforts": .of(options.efforts.map(\.id)),
+                "triggers": .of(options.triggers), "commands": .raw(Self.list(commands)),
+            ]))
+    }
+
+    private static func list(_ answer: String?) -> String {
+        let value = answer.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) }
+        guard let commands = (value as? [String: Any])?["commands"],
+            let data = try? JSONSerialization.data(withJSONObject: commands)
+        else { return "[]" }
+        return String(decoding: data, as: UTF8.self)
+    }
+}
+
+extension Searcher.Query {
+    /// What it's narrowed down to, in words an agent understands.
+    var limits: [String] {
+        let scope: String? =
+            switch scope {
+            case .open: "among open threads"
+            case .snoozed: "among snoozed threads"
+            case .settled: "among settled threads"
+            case .all, .unread, .project: nil
+            }
+        return tokens.map { token in
+            switch token {
+            case .project(let id, let name): "in the project “\(name)” (\(id))"
+            case .coordinator(let id, let name): "in the thread “\(name)” (\(id)) and those it started"
+            case .week: "at what's from this week"
+            case .unread: "among unread threads"
+            case .topic(_, let name, _): "at what's about “\(name)”"
+            }
+        } + [scope].compactMap(\.self)
+    }
+}
+
+extension WebShell {
+    /// Has an agent look, and opens its thread unless the person went elsewhere meanwhile.
+    func ask(for query: Searcher.Query, in places: AppPlaces) async {
+        let before = places.thread
+        guard let thread = await agentSearch.start(for: query) else { return }
+        if places.tab == .search, places.thread == before, places.page == nil { places.open(thread) }
+        if profile.id == model.activeProfileID { await model.board.refreshAll() }
+    }
+}
+
+/// Below what was found: the way to have an agent look for more.
+struct AgentSearchRow: View {
+    let search: AgentSearch
+    let query: Searcher.Query
+    let onAsk: () -> Void
+
+    var body: some View {
+        Section {
+            Button(action: onAsk) {
+                Label {
+                    HStack(spacing: 8) {
+                        Text("Ask an agent")
+                        Spacer(minLength: 0)
+                        if search.isStarting { ProgressView().controlSize(.small) }
+                    }
+                } icon: {
+                    Image(systemName: AgentSearch.symbol).foregroundStyle(.tint)
+                }
+                .contentShape(.rect)
+            }
+            #if targetEnvironment(macCatalyst)
+                .buttonStyle(.plain)
+            #endif
+            .foregroundStyle(.primary)
+            .disabled(search.isStarting)
+            .accessibilityHint("Starts a thread that looks for it")
+        } footer: {
+            if let problem = search.problem, problem.query == query { Text(problem.reason) }
+        }
+        .selectionDisabled()
+    }
+}

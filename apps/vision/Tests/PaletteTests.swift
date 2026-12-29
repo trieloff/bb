@@ -38,7 +38,7 @@
             let palette = palette { words, _ in [self.row(words)] }
             palette.type(" kettle ")
             #expect(await palette.settled() == row("kettle"))
-            #expect(palette.rows.last?.aim == .search("kettle") && palette.rows.count == 2)
+            #expect(palette.rows.dropFirst().map(\.aim) == [.search("kettle"), .ask("kettle")])
             palette.type("")
             #expect(palette.chosen == row("b"))
         }
@@ -82,7 +82,7 @@
             #expect(palette.rows.count == 4)
             palette.type("w")
             _ = await palette.settled()
-            #expect(palette.rows.count == 4 && palette.rows.last?.id == "search")
+            #expect(palette.rows.map(\.id).suffix(2) == ["search", "ask"] && palette.rows.count == 4)
         }
 
         // MARK: - What it finds

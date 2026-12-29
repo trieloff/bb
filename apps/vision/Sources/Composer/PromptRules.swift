@@ -182,6 +182,11 @@ extension TimelineEngine {
         try words("createBody", question.json)
     }
 
+    /// For a thread that looks for what the search didn't find.
+    func agentSearchBody(_ question: PromptQuestion) throws -> String? {
+        try words("agentSearchBody", question.json)
+    }
+
     /// A draft that couldn't be sent, with what was written since below it.
     func merge(_ unsent: String, with current: String) throws -> String? {
         try words("mergeUnsent", unsent, current)
