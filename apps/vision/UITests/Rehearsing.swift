@@ -36,7 +36,8 @@ private struct Beginning: Encodable {
     var path = "/"
     var links = ""
     var fold = 0.0
-    var undoTime: Double
+    /// Only for a test of what comes once something can't be taken back any more.
+    var undoTime: Double?
     var pending: [String: Pending] = [:]
     var leftOut: [String] = []
     /// Whether the server has as many threads as someone who has used bb for long.
@@ -124,7 +125,7 @@ extension SmokeTests {
     func begin(
         in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
-        fold: Double = 0, undoTime: Double = 10, inACrowd isCrowded: Bool = false, isDry: Bool = false,
+        fold: Double = 0, undoTime: Double? = nil, inACrowd isCrowded: Bool = false, isDry: Bool = false,
         pinning pinned: [String] = [],
         having waiting: Waiting = .lists, talks: Bool = false,
         hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false,
@@ -222,6 +223,9 @@ extension SmokeTests {
         ]
         if ProcessInfo.processInfo.environment["BB_ANIMATED"] == "1" {
             app.launchArguments += ["-animated", "YES"]
+        }
+        if ProcessInfo.processInfo.environment["BB_LINGERS"] == "1" {
+            app.launchArguments += ["-lingers", "YES"]
         }
         app.launch()
         Self.isLaunched = true
