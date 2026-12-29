@@ -134,9 +134,7 @@ struct ThreadDetails: View {
                             member.isUnread && member.state != .unread ? NewsSign.spoken : nil, member.state.label, age,
                         ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
-                            symbol: member.state.symbolOnDisc,
-                            tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,
-                            disc: board.colours(of: member), isNew: member.isUnread, title: member.title,
+                            thread: member, isNew: member.isUnread, title: member.title,
                             detail: member.state.wantsWord ? standing : age,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
@@ -286,11 +284,13 @@ struct ThreadDetails: View {
 }
 
 extension ThreadSummary.State {
-    /// News is a dot beside the title, not on the thread's colour.
-    var symbolOnDisc: String { self == .unread ? Self.resting : symbol }
+    /// At the corner of its picture; nil if there's nothing to say. News is a dot beside the title.
+    var signOnTile: ThreadTile.Sign? {
+        self == .idle || self == .unread ? nil : .init(symbol: symbol, shade: shade)
+    }
 
-    /// Nil if it waits for nobody, and the sign is in the thread's colour as well.
-    var shadeOnDisc: Shade? {
+    /// Its sign's, if the person has to act. Else that's in the thread's own colour.
+    var shade: Shade? {
         switch self {
         case .needsYou: .asking
         case .failed: .alarming

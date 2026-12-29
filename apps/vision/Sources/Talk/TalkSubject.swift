@@ -30,7 +30,7 @@ struct TalkSubject: View {
                         WideQuestionGallery(board: board, question: question, most: picturesHeight)
                             .environment(\.soundingShell, shell)
                     }
-                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }
+                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }.colours(of: entry)
                 }
             } else if let id = talk.call?.subject?.threadId, let thread = board.thread(id) {
                 Button {

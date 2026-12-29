@@ -37,6 +37,8 @@ final class ThreadBoard {
     let news = ThreadNews()
     /// What threads are known by.
     let covers = ThreadCovers()
+    /// For a server that has no covers.
+    @ObservationIgnored let finder = PictureFinder()
     /// All that was open in the last week.
     let water = ThreadWater()
     /// Those the list leaves out.
@@ -130,6 +132,7 @@ final class ThreadBoard {
         }
         news.attach(session)
         covers.attach(session)
+        finder.attach(session?.profile.id)
         water.attach(session)
         others.attach(session)
         agenda.attach(session)
@@ -277,6 +280,7 @@ final class ThreadBoard {
                 threads: self.threads, decisions: decisions, attention: nil, at: time)
             Task { await news.prepare(lists) }
             Task { await covers.readAll() }
+            covers.follow(self.threads)
             Task { await water.read() }
             Task { await projectPictures.readAll() }
             Task { await topics.read() }

@@ -106,6 +106,7 @@ private struct StopView: View {
                     .id(stop.id)
                     .disabled(isDone)
                     .opacity(isDone ? 0.45 : 1)
+                    .colours(of: entry)
                     .environment(\.sideRoom, 16 + max(0, size.width - InboxSize.measure) / 2)
                     .environment(\.designHeight, designHeight(entry))
                 }
@@ -176,6 +177,7 @@ private struct StopView: View {
     private func bar(_ entry: Attention.Entry) -> some View {
         ReplyRow(focus: focus, entry: entry)
             .environment(\.isInBar, true)
+            .colours(of: entry)
             .id(entry.id)
             .disabled(isDone)
             .opacity(isDone ? 0.45 : 1)
@@ -235,7 +237,7 @@ struct CardView: View {
         AttentionCard(
             stop: stop, water: model.board.water(of: stop),
             size: places.isStacked ? .regular : .large,
-            disc: model.board.colours(of: stop)?.tile, open: opening
+            open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
         .holdsActions(of: stop, focus: focus, open: open)

@@ -21,8 +21,6 @@ struct AttentionCard: View {
     /// `stop.kind.tone` fills the card with its colour. That's for the Home Screen,
     /// where it has to be found among others; in the app only its sign has it.
     var tone = Tone.plain
-    /// The colour of the thread it's from, for a disc behind its sign.
-    var disc: Shade?
     /// Opens the thread; the name shows that it can.
     var open: (() -> Void)?
 
@@ -76,12 +74,9 @@ struct AttentionCard: View {
     }
 
     private var header: some View {
-        HStack(spacing: 7) {
-            Image(systemName: stop.kind.symbol)
-                .signed(in: tone == .plain ? stop.kind.shade : tone.words)
-                .onDisc(disc)
-                // The headline says the same.
-                .accessibilityHidden(true)
+        HStack(spacing: 10) {
+            // The headline says the same.
+            StopTile(stop: stop, side: 27).padding(.vertical, -3)
             if let open {
                 Button(action: open) {
                     HStack(spacing: 5) {
@@ -108,17 +103,17 @@ struct AttentionCard: View {
     }
 }
 
-extension View {
-    /// A sign among words on a round ground, which takes no more height than they do.
-    @ViewBuilder
-    fileprivate func onDisc(_ ground: Shade?) -> some View {
-        if let ground {
-            imageScale(.small)
-                .frame(width: 27, height: 27)
-                .background(ground, in: .circle)
-                .padding(.vertical, -3)
+/// Whose it is, with what it is at the corner. What's of several threads is only a sign.
+struct StopTile: View {
+    let stop: Attention.Stop
+    let side: Double
+
+    var body: some View {
+        let sign = ThreadTile.Sign(symbol: stop.kind.symbol, shade: stop.kind.shade)
+        if case .one(let entry) = stop, let id = stop.paceID {
+            ThreadTile(id: id, name: entry.name, side: side, sign: sign)
         } else {
-            self
+            EventDisc(sign: sign, side: side)
         }
     }
 }
@@ -127,8 +122,6 @@ extension View {
 struct AttentionChip: View {
     let stop: Attention.Stop
     var water: WaterPart?
-    /// The colour of the thread it's from, for a disc behind its sign.
-    var disc: Shade?
     var isSelected = false
 
     static let height = 74.0
@@ -136,11 +129,8 @@ struct AttentionChip: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 5) {
-                Image(systemName: stop.kind.symbol)
-                    .signed(in: stop.kind.shade)
-                    .onDisc(disc)
-                    .accessibilityHidden(true)
+            HStack(spacing: 9) {
+                StopTile(stop: stop, side: 27).padding(.vertical, -3)
                 Text(stop.label).bold().frame(maxWidth: 150, alignment: .leading)
             }
             TimelineView(.everyMinute) { time in

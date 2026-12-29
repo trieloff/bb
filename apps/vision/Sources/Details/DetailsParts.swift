@@ -48,10 +48,10 @@ struct DetailsGroup<Rows: View>: View {
 
 /// A sign, a line or two of words, and what stands at the end.
 struct DetailsRow<Trailing: View>: View {
-    let symbol: String
+    var symbol = ""
     var tint = Shade.softWords
-    /// Those of the thread it stands for, behind its sign.
-    var disc: SkyColours?
+    /// The thread it stands for, with its picture in the place of the symbol.
+    var thread: ThreadSummary?
     /// A site's own, in the place of the symbol.
     var icon: UIImage?
     /// Whether there's something new in it.
@@ -86,8 +86,9 @@ struct DetailsRow<Trailing: View>: View {
             Group {
                 if let icon {
                     SiteIcon(image: icon).frame(width: 22)
-                } else if let disc {
-                    ThreadDisc(colours: disc) { sign }.padding(.horizontal, -4)
+                } else if let thread {
+                    ThreadTile(id: thread.id, name: thread.title, side: 30, sign: thread.state.signOnTile)
+                        .padding(.horizontal, -4)
                 } else {
                     sign.frame(width: 22)
                 }
@@ -153,11 +154,11 @@ extension ButtonStyle where Self == AttentionButtonStyle {
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
-        symbol: String, tint: Shade = .softWords, disc: SkyColours? = nil, isNew: Bool = false,
+        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil, isNew: Bool = false,
         title: String, detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
     ) {
         self.init(
-            symbol: symbol, tint: tint, disc: disc, isNew: isNew, title: title, detail: detail, spoken: spoken,
+            symbol: symbol, tint: tint, thread: thread, isNew: isNew, title: title, detail: detail, spoken: spoken,
             action: action
         ) {
             DetailsChevron()

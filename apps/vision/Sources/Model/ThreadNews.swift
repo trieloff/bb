@@ -13,8 +13,6 @@ final class ThreadNews {
     private(set) var queues: [String: Int] = [:]
     /// What changed in a thread's folders.
     private(set) var changes: [String: ThreadFacts.Changes] = [:]
-    /// The last picture each has.
-    let pictures = ThreadPictures()
     /// What automations have ahead for a thread, the next one first.
     private(set) var appointments: [String: [Appointment]] = [:]
     /// What automations are called, by their IDs.
@@ -43,7 +41,6 @@ final class ThreadNews {
 
     func attach(_ session: ServerSession?) {
         self.session = session
-        pictures.attach(session?.profile.id)
         steps = [:]
         queues = [:]
         changes = [:]
@@ -145,13 +142,6 @@ final class ThreadNews {
 
     func learn(_ changes: ThreadFacts.Changes, of thread: ThreadSummary) {
         if self.changes[thread.id] != changes { self.changes[thread.id] = changes }
-    }
-
-    // MARK: - Its last picture
-
-    func readPicture(of thread: ThreadSummary) async {
-        guard let session, let engine = try? engineOrNew() else { return }
-        await pictures.read(of: thread, session, engine)
     }
 
     // MARK: - What it answered

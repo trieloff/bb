@@ -100,6 +100,10 @@ struct UpNextView: View {
                 time(Text(run.since.stretch(until: now)))
                 Color.clear.frame(width: lane + 14, height: 1)
                     .anchorPreference(key: Spots.self, value: .bounds) { [.run(run.id): $0] }
+                // Large words need all the room.
+                if !typeSize.isAccessibilitySize {
+                    ThreadTile(id: run.id, name: run.name, side: 24).padding(.trailing, 10)
+                }
                 layout {
                     Text(run.name).foregroundStyle(Shade.words)
                         .frame(maxWidth: .infinity, alignment: .leading)

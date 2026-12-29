@@ -7,10 +7,11 @@ struct Textured<Plain: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     let texture: Texture
+    /// What there is where there's no picture.
+    var outline = Outline.peak
     let place: TextureArt.Place
     let colours: SkyColours
     let size: CGSize
-    var turns: Cover.Turns?
     var tiles: [SkyArt.Tile] = []
     @ViewBuilder let plain: Plain
     @State private var drawn: Drawn?
@@ -77,7 +78,7 @@ struct Textured<Plain: View>: View {
         #endif
         return TextureArt(
             texture: texture.shown(contrast), place: place, hue: colours.hue, isDark: isDark,
-            isOnGlass: isOnGlass, size: size, scale: scale, turns: turns?.counts ?? [])
+            isOnGlass: isOnGlass, size: size, scale: scale, outline: outline)
     }
 }
 
@@ -86,15 +87,17 @@ extension Texture {
     func shown(_ contrast: ColorSchemeContrast) -> Texture? { contrast == .increased ? nil : self }
 }
 
-/// The hill a thread without pictures has: high where it worked much.
+/// What a thread without pictures has, by its ID, as its thumbnail does.
 struct Hill: View {
-    let texture: Texture
-    let turns: Cover.Turns?
+    let threadID: String
     let colours: SkyColours
 
     var body: some View {
         GeometryReader { proxy in
-            Textured(texture: texture, place: .open, colours: colours, size: proxy.size, turns: turns) {
+            Textured(
+                texture: Texture(threadID: threadID), outline: Outline(threadID: threadID), place: .open,
+                colours: colours, size: proxy.size
+            ) {
                 PlainSky(colours: colours)
             }
         }

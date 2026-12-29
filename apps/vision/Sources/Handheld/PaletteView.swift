@@ -202,15 +202,10 @@ final class PaletteSource {
         switch hit.kind {
         case .thread:
             if let thread = board.thread(hit.id) { return row(of: thread, title: hit.marked) }
-            let name = hit.place ?? hit.title
-            if board.covers.covers[hit.id] == nil { board.covers.want(hit.id) }
-            let cover =
-                board.covers.covers[hit.id]
-                ?? Cover(threadID: hit.id, name: name, isAlone: hit.place == nil)
             return Palette.Row(
                 aim: .thread(
                     ThreadReference(profileID: server, threadID: hit.id, projectID: hit.projectId)),
-                sign: .thread(letters: name, SkyColours(hue: cover.hue)), title: hit.marked,
+                sign: .thread(id: hit.id, name: hit.title), title: hit.marked,
                 place: hit.place, ending: hit.isArchived ? board.ending : nil)
         case .project:
             return Palette.Row(
@@ -227,7 +222,7 @@ final class PaletteSource {
         Palette.Row(
             aim: .thread(
                 ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID)),
-            sign: .thread(letters: board.place(of: thread) ?? thread.title, board.colours(of: thread)),
+            sign: .thread(id: thread.id, name: thread.title),
             title: title, isNew: thread.isUnread && thread.archivedAt == nil,
             place: thread.projectName.isEmpty ? nil : thread.projectName,
             note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : nil,
@@ -372,7 +367,7 @@ private struct PaletteRow: View {
     @ViewBuilder
     private var sign: some View {
         switch row.sign {
-        case .thread(let letters, let colours): ThreadDisc(letters, colours: colours)
+        case .thread(let id, let name): ThreadTile(id: id, name: name, side: 26)
         case .project(let id, let name): ProjectTile(id: id, name: name, side: 26)
         case .symbol(let name): Image(sign: name).foregroundStyle(Shade.softWords)
         }

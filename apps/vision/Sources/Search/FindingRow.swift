@@ -8,11 +8,11 @@ struct FindingRow: View {
         switch finding {
         case .thread(let thread, let title):
             FoundThread(thread: thread, title: title)
-                .modifier(WithDisc(thread: thread))
+                .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
         case .message(let thread, let hit):
             FoundMessage(thread: thread, hit: hit)
-                .modifier(WithDisc(thread: thread))
+                .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
         case .work(let item, let title): FoundWork(item: item, title: title)
         case .file(let hit): FoundFile(hit: hit)
@@ -20,20 +20,15 @@ struct FindingRow: View {
     }
 }
 
-/// Has whom it works for before it, in the thread's colour.
-private struct WithDisc: ViewModifier {
-    @Environment(AppModel.self) private var model
+/// Has the thread's picture before it.
+private struct WithTile: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
     let thread: ThreadSummary
 
     func body(content: Content) -> some View {
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                ThreadDisc(
-                    model.board.place(of: thread) ?? thread.title,
-                    colours: model.board.colours(of: thread)
-                )
-                .accessibilityHidden(true)
+                ThreadTile(id: thread.id, name: thread.title, side: 30)
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
