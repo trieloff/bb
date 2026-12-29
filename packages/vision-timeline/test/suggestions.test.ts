@@ -361,6 +361,25 @@ describe("while the rest is on its way", () => {
     ]);
   });
 
+  it("puts what comes later below all that's shown", () => {
+    const threads = [{ title: "Now" }, { title: "Bakery" }];
+    learn(threads, []);
+    const before = suggest("bakery", { isAll: false }).groups;
+    expect(before.map(({ title }) => title)).toEqual(["Threads", "Projects"]);
+    learn(threads, [{ title: "Bakery signs", archivedAt: 1 }]);
+    const shown = before.flatMap(({ items }) => items.map(({ id }) => id));
+    const paths = [file("bakery")];
+    const finds = [{ ...nothing, asked: "bakery", paths }];
+    const after = suggest("bakery", { finds, shown }).groups;
+    expect(after.slice(0, 2)).toEqual(before);
+    expect(after.slice(2).map(({ title }) => title)).toEqual([
+      "Folder",
+      "Threads",
+    ]);
+    const ids = after.flatMap(({ items }) => items.map(({ id }) => id));
+    expect(suggest("bakery", { finds, shown: ids }).groups).toEqual(after);
+  });
+
   it("has what was found a letter ago", () => {
     learn();
     const paths = [file("src/spatula.ts"), file("src/spoon.ts")];

@@ -113,6 +113,9 @@ struct PromptSuggestions: Equatable, Sendable {
     struct Group: Decodable, Equatable, Sendable {
         let title: String
         let items: [Item]
+
+        /// One may go on below another, under the same title.
+        var id: String { "\(title)\n\(items.first?.id ?? "")" }
     }
 
     var groups: [Group]
@@ -122,6 +125,8 @@ struct PromptSuggestions: Equatable, Sendable {
     var current: Item.ID?
     /// The word they are for, if they are for one.
     var about: SuggestionMatch.Found?
+    /// Whether nothing more can come for that word.
+    var isAll = true
 
     var items: [Item] { groups.flatMap(\.items) }
 }

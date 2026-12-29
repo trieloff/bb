@@ -10,19 +10,51 @@ struct SuggestionPlace: ViewModifier {
         content.overlay {
             let composer = shell.composer(at: place)
             if composer.suggestions != nil {
-                GeometryReader { proxy in
-                    let area = proxy.frame(in: .global)
-                    let end = composer.frame.minY - area.minY - Self.gap
-                    let height = min(composer.suggestionsHeight, max(0, end - Self.gap))
-                    SuggestionList(composer: composer, isLow: shell.isFoldedAcross)
-                        .frame(width: composer.frame.width, height: height)
-                        .offset(x: composer.frame.minX - area.minX, y: end - height)
-                }
+                HangingSuggestions(composer: composer, isLow: shell.isFoldedAcross)
             }
         }
     }
+}
+
+private struct HangingSuggestions: View {
+    let composer: Composer
+    let isLow: Bool
+    @State private var room = SuggestionRoom()
 
     private static let gap = 8.0
+
+    var body: some View {
+        GeometryReader { proxy in
+            let area = proxy.frame(in: .global)
+            let end = composer.frame.minY - area.minY - Self.gap
+            let height = min(room.height, max(0, end - Self.gap))
+            SuggestionList(composer: composer, room: $room, isLow: isLow)
+                .frame(width: composer.frame.width, height: height)
+                .offset(x: composer.frame.minX - area.minX, y: end - height)
+        }
+    }
+}
+
+/// How high the list is. It stands on the box, so its first row would move up with each one
+/// that comes. For the same word it stays as high as it was, and what comes scrolls in below.
+struct SuggestionRoom: Equatable {
+    private(set) var height = 0.0
+    private var word: SuggestionMatch.Found?
+
+    /// What the rows for a word would take.
+    struct Need: Equatable {
+        let word: SuggestionMatch.Found?
+        let height: Double
+    }
+
+    mutating func make(for need: Need, atLeast least: Double, atMost most: Double) {
+        guard need.word == nil || need.word != word else { return }
+        word = need.word
+        height = min(max(need.height, least), most)
+    }
+
+    /// For what stands side by side, which never moves up.
+    mutating func make(for height: Double) { self = SuggestionRoom(height: height) }
 }
 
 /// What they hang above: the box, whatever stands on it.
@@ -41,6 +73,7 @@ struct HoldsSuggestions: ViewModifier {
 struct SuggestionList: View {
     @Environment(AppModel.self) private var model
     let composer: Composer
+    @Binding var room: SuggestionRoom
     /// Whether there's only room for one line.
     let isLow: Bool
 
@@ -51,6 +84,11 @@ struct SuggestionList: View {
         private static let rowHeight = 50.0
         private static let maximumHeight = 300.0
     #endif
+    /// How many rows there's room for while more may come.
+    private static let fewest = 3.0
+    @ScaledMetric(relativeTo: .body) private var row = Self.rowHeight
+    @ScaledMetric(relativeTo: .footnote) private var heading = 32.0
+    private static let padding = 6.0
     private static let radius = 24.0
     private static let lineRadius = 22.0
 
@@ -69,7 +107,7 @@ struct SuggestionList: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if let note = suggestions.note { words(note) }
-                    ForEach(suggestions.groups, id: \.title) { group in
+                    ForEach(suggestions.groups, id: \.id) { group in
                         Text(group.title)
                             .font(.footnote.bold())
                             .foregroundStyle(Shade.softWords)
@@ -77,14 +115,17 @@ struct SuggestionList: View {
                             .padding(.top, 10)
                             .padding(.bottom, 4)
                             .accessibilityAddTraits(.isHeader)
-                            .id(group.title)
+                            .id(group.id)
                         ForEach(group.items) { row($0) }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(6)
-                .onGeometryChange(for: Double.self) { $0.size.height } action: {
-                    composer.suggestionsHeight = min($0, Self.maximumHeight)
+                .padding(Self.padding)
+                .onGeometryChange(for: SuggestionRoom.Need.self) { [word = suggestions.about] in
+                    .init(word: word, height: $0.size.height)
+                } action: {
+                    let least = suggestions.isAll ? 0 : heading + Self.fewest * row + 2 * Self.padding
+                    room.make(for: $0, atLeast: least, atMost: Self.maximumHeight)
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -93,10 +134,14 @@ struct SuggestionList: View {
                 // The first one comes with the line above it.
                 let first = suggestions.groups.first
                 if let first, first.items.first?.id == id {
-                    reader.scrollTo(first.title)
+                    reader.scrollTo(first.id)
                 } else if let id {
                     reader.scrollTo(id)
                 }
+            }
+            // Another word begins at the top.
+            .onChange(of: suggestions.about) {
+                if let first = suggestions.groups.first { reader.scrollTo(first.id, anchor: .top) }
             }
         }
         .clipShape(.rect(cornerRadius: Self.radius))
@@ -108,7 +153,7 @@ struct SuggestionList: View {
     private func line(_ suggestions: PromptSuggestions) -> some View {
         ScrollViewReader { reader in
             ScrollView(.horizontal) {
-                HStack(spacing: 8) {
+                HStack(alignment: .bottom, spacing: 8) {
                     if let note = suggestions.note {
                         words(note)
                             .floatsSolidly(in: .rect(cornerRadius: Self.lineRadius))
@@ -116,7 +161,7 @@ struct SuggestionList: View {
                     ForEach(suggestions.groups.flatMap(\.items)) { chip($0) }
                 }
                 .onGeometryChange(for: Double.self) { $0.size.height } action: {
-                    composer.suggestionsHeight = $0
+                    room.make(for: $0)
                 }
             }
             .scrollIndicators(.hidden)
