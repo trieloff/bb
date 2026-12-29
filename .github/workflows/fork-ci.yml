@@ -79,7 +79,8 @@ jobs:
         if: matrix.device == 'mac'
         run: node --test apps/vision/Scripts/*.test.mjs
 
-  # Each builds and tests on the same Mac, which saves a second wait for one.
+  # Each builds and tests on the same Mac, which saves a second wait for one. With the two
+  # builds above, that makes five Macs, as many as GitHub gives at once.
   test:
     name: Build and test on ${{ matrix.name }}
     needs: demo-server
@@ -87,8 +88,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: iPhone, device: phone }
-          - { name: Apple Watch, device: watch }
+          - { name: iPhone, device: phone, tests: --only BBVisionTests }
+          - { name: iPhone (screens), device: phone, tests: --brief }
+          - { name: Apple Watch, device: watch, tests: --brief }
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
@@ -98,5 +100,5 @@ jobs:
           device: ${{ matrix.device }}
       - uses: ./.github/actions/test-vision
         with:
-          tests: --brief --retry ${{ matrix.device }}
-          name: ${{ matrix.device }}
+          tests: ${{ matrix.tests }} --retry ${{ matrix.device }}
+          name: tests-${{ strategy.job-index }}

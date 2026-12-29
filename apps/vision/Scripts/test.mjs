@@ -246,8 +246,6 @@ const SIMULATORS = {
 const LEFT_OUT_IN_CI = {
   "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
     "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
-  "OneCardPictureTests/fitsWhereThereIsLeastRoom(_:)":
-    "a fault of the widget: with a 12-hour clock and large text, “No news since …” needs more room than the smallest iPhone has",
 };
 
 const PLATFORMS = {
@@ -265,8 +263,8 @@ only the UI tests of what differs on them. watch and ultra are the smallest and 
 largest Apple Watch, with an app and tests of their own. mac is only built.
 
   --all                  every test on every simulator
-  --brief                the unit tests, and on the iPhone ten UI tests that together
-                         touch each tab, a thread, the Inbox and the details
+  --brief                on the iPhone, ten UI tests that together touch each tab, a
+                         thread, the Inbox and the details; elsewhere the unit tests
   --retry                gives each UI test that failed a second try, and says so
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
                          of the watch app's only if you name watch or ultra
@@ -672,9 +670,9 @@ function bundleOf(only, { unitTests, screenTests }) {
   return `${isScreenTest ? screenTests : unitTests}/${only}`;
 }
 
-function testsFor({ platform, brief = [], differs = [] }) {
+function testsFor({ platform, brief = [platform.unitTests], differs = [] }) {
   if (options.only.length > 0) return options.only;
-  if (options.brief) return [platform.unitTests, ...brief];
+  if (options.brief) return brief;
   return options.all ? [] : differs;
 }
 

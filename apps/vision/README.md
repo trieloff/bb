@@ -977,7 +977,8 @@ Every test on every device runs each night on `main`, and by hand
 (`.github/workflows/fork-nightly.yml`). Those Macs are several times slower than one's own,
 so this takes hours. It blocks nothing, and doesn't replace a round before a release.
 
-- `--brief` and `--retry` do the same here, and `--part 1/3` runs a third of a simulator's UI
+- `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
+  the second try. `--part 1/3` runs a third of a simulator's UI
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
   simulators, and waits three times as long before it gives up on one.
