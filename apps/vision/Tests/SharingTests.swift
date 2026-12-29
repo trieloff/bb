@@ -1,0 +1,151 @@
+import Foundation
+import Testing
+import UniformTypeIdentifiers
+
+@testable import BBVision
+
+/// What goes to a thread from another one or from another app.
+@MainActor
+struct SharingTests {
+    /// Plays the server's part, and keeps what it's sent.
+    @MainActor
+    private final class Stub {
+        var posts: [(path: String, body: [String: Any])] = []
+        var uploads: [(name: String, project: String)] = []
+        var fails = false
+
+        nonisolated static let threads = """
+            {"personalProject":{"id":"proj_personal","name":"Personal","threads":[]},"projects":[
+              {"id":"proj_shop","name":"Web shop","threads":[
+                {"id":"thr_old","projectId":"proj_shop","title":"Fix the checkout","runtime":
+                  {"displayStatus":"idle"},"latestAttentionAt":1,"updatedAt":1000},
+                {"id":"thr_new","projectId":"proj_shop","title":"Dark theme","runtime":
+                  {"displayStatus":"idle"},"latestAttentionAt":1,"updatedAt":3000}]},
+              {"id":"proj_attic","name":"Attic","threads":[
+                {"id":"thr_pin","projectId":"proj_attic","title":"Search index","runtime":
+                  {"displayStatus":"idle"},"latestAttentionAt":1,"updatedAt":2000,"pinnedAt":5}]}]}
+            """
+
+        func post(_ path: String, _ json: Data) throws -> Data {
+            posts.append((path, try #require(try JSONSerialization.jsonObject(with: json) as? [String: Any])))
+            if fails { throw ServerLink.Failure.status(500) }
+            return Data(#"{"id":"thr_begun","projectId":"proj_attic"}"#.utf8)
+        }
+
+        func keep(_ file: MessageFile, _ project: String) -> Data {
+            uploads.append((file.name, project))
+            let type = file.type.hasPrefix("image/") ? "localImage" : "localFile"
+            return Data(
+                #"{"type":"\#(type)","path":"/kept/\#(file.name)","name":"\#(file.name)","sizeBytes":3}"#.utf8)
+        }
+
+        var server: SharingServer {
+            SharingServer(
+                get: { _ in Data(Self.threads.utf8) }, post: { try await self.post($0, $1) },
+                upload: { await self.keep($0, $1) })
+        }
+    }
+
+    private func file(_ name: String, _ type: String) -> SharedFile {
+        SharedFile(name: name, isPicture: type.hasPrefix("image/")) {
+            MessageFile(name: name, type: type, data: Data("abc".utf8))
+        }
+    }
+
+    @Test func quotesAMessageBelowTheNote() {
+        let matter = SharedMatter(
+            text: "Two are left.\n\n| A | B |\n", origin: .init(threadID: "thr_a", message: 42))
+        #expect(
+            matter.words(under: " Take these. ")
+                == "Take these.\n\nFrom @thread:thr_a#msg=42:\n\n> Two are left.\n>\n> | A | B |")
+        #expect(SharedMatter(text: "x", origin: .init(threadID: "thr_a")).words(under: "") == "From @thread:thr_a:\n\n> x")
+    }
+
+    @Test func keepsWordsOfAnotherAppAsTheyAre() throws {
+        let page = try #require(URL(string: "https://example.com/a"))
+        #expect(SharedMatter(text: "A page", links: [page]).words(under: "") == "A page\n\nhttps://example.com/a")
+        #expect(SharedMatter(text: "See https://example.com/a", links: [page]).words(under: "") == "See https://example.com/a")
+        #expect(SharedMatter().words(under: "") == "")
+    }
+
+    @Test func takesTheBestOfWhatAnAppOffers() {
+        #expect(SharedItems.kind(of: [.url, .jpeg]) == .file(.jpeg))
+        #expect(SharedItems.kind(of: [.quickTimeMovie, .fileURL]) == .file(.quickTimeMovie))
+        #expect(SharedItems.kind(of: [.fileURL, .pdf]) == .file(.pdf))
+        #expect(SharedItems.kind(of: [.fileURL, .plainText]) == .file(.plainText))
+        #expect(SharedItems.kind(of: [.fileURL]) == .place)
+        #expect(SharedItems.kind(of: [.plainText, .url]) == .link)
+        #expect(SharedItems.kind(of: [.utf8PlainText]) == .text)
+        #expect(SharedItems.kind(of: [.vCard]) == .file(.vCard))
+        #expect(SharedItems.kind(of: []) == nil)
+    }
+
+    @Test func readsWhatAnAppHandsOver() async throws {
+        let item = NSExtensionItem()
+        item.attributedContentText = NSAttributedString(string: "Example page")
+        item.attachments = [
+            NSItemProvider(object: NSURL(string: "https://example.com/a")!),
+            NSItemProvider(object: "Some words" as NSString),
+        ]
+        let items = await SharedItems([item])
+        #expect(items.matter.text == "Example page\n\nSome words")
+        #expect(items.matter.links.map(\.absoluteString) == ["https://example.com/a"])
+        #expect(items.files.isEmpty && !items.isEmpty)
+
+        let same = NSExtensionItem()
+        same.attributedContentText = NSAttributedString(string: "Some words")
+        same.attachments = [NSItemProvider(object: "Some words" as NSString)]
+        #expect(await SharedItems([same]).matter.text == "Some words")
+    }
+
+    @Test func listsWhereItCanGo() async {
+        let desk = SharingDesk(
+            SharedMatter(text: "x", origin: .init(threadID: "thr_old")), project: "proj_shop",
+            server: Stub().server)
+        await desk.load()
+        #expect(desk.found.map(\.id) == ["thr_pin", "thr_new"])
+        #expect(desk.projects.map(\.id) == ["proj_attic", "proj_shop", "proj_personal"])
+        #expect(desk.projectID == "proj_shop" && !desk.canSend)
+        desk.search = "shop dark"
+        #expect(desk.found.map(\.id) == ["thr_new"])
+    }
+
+    @Test func sendsToAThreadAndUploadsOnlyOnce() async throws {
+        let stub = Stub()
+        let desk = SharingDesk(
+            SharedMatter(text: "Look"), files: [file("a.png", "image/png"), file("b.pdf", "application/pdf")],
+            server: stub.server)
+        await desk.load()
+        desk.target = .thread("thr_pin")
+        stub.fails = true
+        #expect(await desk.send() == nil)
+        #expect(desk.problem != nil && desk.canSend)
+        stub.fails = false
+        #expect(await desk.send() == .init(threadID: "thr_pin", projectID: "proj_attic"))
+        #expect(stub.uploads.map(\.name) == ["a.png", "b.pdf"])
+        #expect(stub.uploads.allSatisfy { $0.project == "proj_attic" })
+        let sent = try #require(stub.posts.last)
+        #expect(sent.path == "threads/thr_pin/send" && sent.body["mode"] as? String == "queue-if-active")
+        let input = try #require(sent.body["input"] as? [[String: Any]])
+        #expect(input.map { $0["type"] as? String } == ["text", "localImage", "localFile"])
+        #expect(input[1]["name"] == nil && input[2]["name"] as? String == "b.pdf")
+    }
+
+    @Test func beginsAThreadAsItsProjectUsuallyDoes() async throws {
+        let stub = Stub()
+        let desk = SharingDesk(SharedMatter(text: "Look"), server: stub.server)
+        await desk.load()
+        desk.choose(project: "proj_attic")
+        #expect(await desk.send() == .init(threadID: "thr_begun", projectID: "proj_attic"))
+        let sent = try #require(stub.posts.last)
+        #expect(sent.path == "threads" && sent.body["projectId"] as? String == "proj_attic")
+        #expect(sent.body["environment"] as? [String: String] == ["type": "project-default"])
+    }
+
+    @Test func writesTheSameFormToAFile() throws {
+        let file = MessageFile(name: "a \"b\".txt", type: "text/plain", data: Data("abc".utf8))
+        let place = try file.writeForm("bb-1")
+        defer { try? FileManager.default.removeItem(at: place) }
+        #expect(try Data(contentsOf: place) == file.form("bb-1"))
+    }
+}

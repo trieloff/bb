@@ -45,9 +45,11 @@ jobs:
           MAC_INSTALLER_KEYCHAIN_PASSWORD: ${{ secrets.MAC_INSTALLER_KEYCHAIN_PASSWORD }}
           BB_VISION_PROFILE_BASE64: ${{ secrets.BB_VISION_PROFILE_BASE64 }}
           BB_VISION_WIDGETS_PROFILE_BASE64: ${{ secrets.BB_VISION_WIDGETS_PROFILE_BASE64 }}
+          BB_VISION_SHARE_PROFILE_BASE64: ${{ secrets.BB_VISION_SHARE_PROFILE_BASE64 }}
           BB_VISION_WATCH_PROFILE_BASE64: ${{ secrets.BB_VISION_WATCH_PROFILE_BASE64 }}
           BB_VISION_WATCH_WIDGETS_PROFILE_BASE64: ${{ secrets.BB_VISION_WATCH_WIDGETS_PROFILE_BASE64 }}
           BB_VISION_MAC_PROFILE_BASE64: ${{ secrets.BB_VISION_MAC_PROFILE_BASE64 }}
+          BB_VISION_MAC_SHARE_PROFILE_BASE64: ${{ secrets.BB_VISION_MAC_SHARE_PROFILE_BASE64 }}
         run: apps/vision/Scripts/signing.sh install ${{ matrix.type }}
       - name: Archive, check and upload
         env:

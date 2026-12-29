@@ -6,6 +6,7 @@ struct ThreadMessages: View {
     let shell: WebShell
     let conversation: Conversation
     @State private var show = PictureShow()
+    @State private var passedOn: SharingDesk?
 
     var body: some View {
         ConversationView(
@@ -18,6 +19,20 @@ struct ThreadMessages: View {
         .environment(shell.look)
         .environment(\.openURL, OpenURLAction(handler: open))
         .opensPictures(in: show)
+        .sheet(item: $passedOn) { desk in
+            SharingScreen(desk: desk) { arrival in
+                passedOn = nil
+                guard let arrival, desk.target == .new else { return }
+                shell.open(
+                    ThreadReference(
+                        profileID: shell.profile.id, threadID: arrival.threadID,
+                        projectID: arrival.projectID
+                    ).path)
+            }
+            #if os(visionOS)
+                .frame(width: 560, height: 680)
+            #endif
+        }
         .onChange(of: conversation.phase) { _, phase in
             if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
@@ -42,6 +57,12 @@ struct ThreadMessages: View {
         }
         if conversation.plugins.contains("side-chat") {
             actions.sideChat = { shell.side.open(.sideChat(about: $0), in: thread) }
+        }
+        actions.passOn = { text, message in
+            let origin = SharedMatter.Origin(threadID: conversation.threadID, message: message)
+            passedOn = SharingDesk(
+                SharedMatter(text: text, origin: origin), project: conversation.projectID,
+                server: SharingServer(shell.composer.server))
         }
         actions.queue = { frame in
             shell.composer.place(.queue, at: frame, in: Self.pile)

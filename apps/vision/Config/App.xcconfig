@@ -11,6 +11,10 @@ BB_VISION_ICON_NAME[sdk=watch*] = $(BB_VISION_SHORT_NAME)
 // "Car" once Apple has allowed the app in CarPlay; see README.md.
 BB_VISION_IPHONE_ENTITLEMENTS = App
 DEVELOPMENT_TEAM =
+// Where the app and its share sheet have the pairing in common. On a Mac an app group is no
+// group of the keychain's.
+BB_KEYCHAIN_GROUP = group.$(BB_VISION_BUNDLE_ID)
+BB_KEYCHAIN_GROUP[sdk=macosx*] = $(DEVELOPMENT_TEAM).$(BB_VISION_BUNDLE_ID).shared
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 

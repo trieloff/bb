@@ -153,6 +153,65 @@ extension SmokeTests {
         expect(quote, "It isn't in the message box", within: 5)
     }
 
+    func testSendsAMessageToAnotherThread() throws {
+        try passOnAnswer()
+        // The server only tells of what waits.
+        try change(.checkout, to: Pending(isBusy: true))
+        let other = app.buttons.matching(identifier: "sharing-thread")
+            .matching(NSPredicate(format: "label CONTAINS %@", DemoThread.checkout.title)).firstMatch
+        expect(other, "The other thread can't be chosen")
+        other.tap()
+        let send = app.buttons["sharing-send"].firstMatch
+        send.tap()
+        XCTAssertTrue(send.goes(), "It isn't sent")
+        let heard = try heard()
+        XCTAssertTrue(heard.contains("From @thread:\(DemoThread.search.id)"), heard)
+        XCTAssertTrue(heard.contains("queue-if-active"), heard)
+    }
+
+    #if os(iOS)
+        /// The way there from any other app.
+        func testSharesThroughTheSystem() throws {
+            try passOnAnswer(with: "Share…")
+            let own = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'DoubbleV'")).firstMatch
+            expect(own, "The app isn't in the share sheet", within: 20)
+            own.tap()
+            let new = app.buttons["sharing-new-thread"].firstMatch
+            expect(new, "The share sheet doesn't list where it can go", within: 20)
+            new.tap()
+        let send = app.buttons["sharing-send"].firstMatch
+            send.tap()
+            XCTAssertTrue(send.goes(), "It isn't sent")
+            let heard = try heard()
+            XCTAssertTrue(heard.contains("\"began\":\"One thing is left for you"), heard)
+        }
+    #endif
+
+    func testBeginsAThreadWithAMessage() throws {
+        try passOnAnswer()
+        let new = app.buttons["sharing-new-thread"].firstMatch
+        expect(new, "There's no new thread to choose")
+        new.tap()
+        let send = app.buttons["sharing-send"].firstMatch
+        send.tap()
+        XCTAssertTrue(send.goes(), "It isn't sent")
+        let heard = try heard()
+        XCTAssertTrue(heard.contains("From @thread:\(DemoThread.search.id)"), heard)
+        XCTAssertTrue(heard.contains("> One thing is left for you"), heard)
+    }
+
+    private func passOnAnswer(with item: String = "Send to thread…") throws {
+        try begin(in: .search, waitingWith: Pending(rows: ["news"]))
+        let answer = conversation.staticTexts.matching(
+            NSPredicate(format: "label BEGINSWITH 'One thing is left for you'")
+        ).firstMatch
+        expect(answer, "The answer is missing")
+        answer.rest()
+        answer.press(forDuration: 0.8)
+        expect(menuItem(item), "It can't be sent on", within: 5)
+        chooseMenuItem(item)
+    }
+
     func testStopsTheAgent() throws {
         try begin(in: .search, waitingWith: Pending(work: ["running", "todos"], isBusy: true))
         let step = app.descendants(matching: .any)["working"].firstMatch

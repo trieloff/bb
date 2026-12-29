@@ -220,10 +220,7 @@ final class Composer {
 
     /// The way the page does it for "Add to chat".
     static func quoting(_ text: String, after parts: [MessageDraft.Part]) -> [MessageDraft.Part] {
-        let quote = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            .split(separator: "\n", omittingEmptySubsequences: false)
-            .map { $0.isEmpty ? ">" : "> \($0)" }.joined(separator: "\n")
-        return parts.joined(with: [.text((parts.hasText ? "\n" : "") + quote + "\n")])
+        parts.joined(with: [.text((parts.hasText ? "\n" : "") + text.quoted + "\n")])
     }
 
     // MARK: - Across launches, and with the page

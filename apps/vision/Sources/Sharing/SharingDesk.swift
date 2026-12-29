@@ -1,0 +1,160 @@
+import Foundation
+import Observation
+
+/// Something on its way to a thread, and which one that is to be.
+@MainActor
+@Observable
+final class SharingDesk: Identifiable {
+    enum Target: Hashable { case new, thread(String) }
+
+    enum Phase: Equatable {
+        case loading, ready
+        case failed(String)
+    }
+
+    /// The thread that has it now.
+    struct Arrival: Equatable { let threadID, projectID: String }
+
+    let matter: SharedMatter
+    let files: [SharedFile]
+    private(set) var phase = Phase.loading
+    private(set) var projects: [ProjectSummary] = []
+    private(set) var threads: [ThreadSummary] = []
+    /// The project of a new thread.
+    private(set) var projectID: String?
+    var target: Target?
+    var note = ""
+    var search = ""
+    private(set) var isSending = false
+    /// Why it wasn't sent.
+    var problem: String?
+
+    @ObservationIgnored private let server: SharingServer
+    /// What the server has already, by project and file, for another try.
+    @ObservationIgnored private var kept: [String: [UUID: [String: Any]]] = [:]
+
+    init(
+        _ matter: SharedMatter, files: [SharedFile] = [], project: String? = nil, server: SharingServer
+    ) {
+        self.matter = matter
+        self.files = files
+        self.server = server
+        projectID = project
+    }
+
+    var canSend: Bool { target != nil && phase == .ready && !isSending }
+    var project: ProjectSummary? { projects.first { $0.id == projectID } }
+
+    func choose(project id: String) {
+        projectID = id
+        target = .new
+    }
+
+    // MARK: - Where it can go
+
+    func load() async {
+        phase = .loading
+        do {
+            let answer = try await server.get("sidebar-bootstrap")
+            let all = try await Task.detached {
+                try JSONDecoder().decode(SidebarBootstrap.self, from: answer).summaries(at: .now)
+            }.value
+            show(all)
+            phase = .ready
+        } catch {
+            phase = .failed(error.localizedDescription)
+        }
+    }
+
+    private func show(_ all: [ProjectSummary]) {
+        threads = all.flatMap(\.threads)
+            .filter { $0.id != matter.origin?.threadID && $0.archivedAt == nil }
+            .sorted { $0.isPinned != $1.isPinned ? $0.isPinned : $0.updatedAt > $1.updatedAt }
+        let own = all.filter { !$0.isPersonal }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        projects = own + all.filter(\.isPersonal)
+        let known = Set(projects.map(\.id))
+        projectID =
+            [projectID, AppGroup.sharingProject, all.recent.first?.id].compactMap(\.self)
+            .first(where: known.contains) ?? projects.first?.id
+    }
+
+    /// Those with all the words in their title or their project's name, in any order.
+    var found: [ThreadSummary] {
+        let words = search.split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return threads }
+        return threads.filter { thread in
+            let name = "\(thread.title) \(thread.projectName)"
+            return words.allSatisfy { name.localizedStandardContains($0) }
+        }
+    }
+
+    // MARK: - Sending
+
+    /// Answers the thread that has it now; nil if it couldn't be sent.
+    func send() async -> Arrival? {
+        guard canSend, let target else { return nil }
+        isSending = true
+        defer { isSending = false }
+        do {
+            switch target {
+            case .thread(let id):
+                guard let thread = threads.first(where: { $0.id == id }) else { return nil }
+                // One at work gets it once it's done.
+                let body: [String: Any] = [
+                    "input": try await input(in: thread.projectID), "mode": "queue-if-active",
+                ]
+                _ = try await server.post("threads/\(id)/send", Self.json(body))
+                return Arrival(threadID: id, projectID: thread.projectID)
+            case .new:
+                guard let projectID else { return nil }
+                struct Begun: Decodable { let id, projectId: String }
+                // Everything else is as the project usually has it.
+                let body: [String: Any] = [
+                    "projectId": projectID, "origin": "app", "input": try await input(in: projectID),
+                    "environment": ["type": "project-default"],
+                ]
+                let answer = try await server.post("threads", Self.json(body))
+                AppGroup.sharingProject = projectID
+                let begun = try JSONDecoder().decode(Begun.self, from: answer)
+                return Arrival(threadID: begun.id, projectID: begun.projectId)
+            }
+        } catch {
+            problem = error.localizedDescription
+            return nil
+        }
+    }
+
+    /// The message as bb takes it.
+    private func input(in project: String) async throws -> [[String: Any]] {
+        let words = matter.words(under: note)
+        var input: [[String: Any]] = words.isEmpty ? [] : [["type": "text", "text": words]]
+        for file in files {
+            if let part = kept[project]?[file.id] {
+                input.append(part)
+                continue
+            }
+            let answer = try await server.upload(try await file.read(), project)
+            let part = try Self.part(answer, in: project)
+            kept[project, default: [:]][file.id] = part
+            input.append(part)
+        }
+        return input
+    }
+
+    /// `answer` is the server's to having got a file.
+    private static func part(_ answer: Data, in project: String) throws -> [String: Any] {
+        guard let values = try JSONSerialization.jsonObject(with: answer) as? [String: Any],
+            let type = values["type"], values["path"] is String
+        else { throw URLError(.cannotParseResponse) }
+        let names = ["path"] + (type as? String == "localImage" ? [] : ["name", "sizeBytes", "mimeType"])
+        var part = values.filter { names.contains($0.key) && !($0.value is NSNull) }
+        part["type"] = type
+        part["sourceProjectId"] = project
+        return part
+    }
+
+    private static func json(_ values: [String: Any]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: values, options: [.sortedKeys, .withoutEscapingSlashes])
+    }
+}

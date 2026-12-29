@@ -91,6 +91,7 @@ targets:
         products: [JSONSchema, OrderedJSON]
       - target: BBVisionWidgets
         destinationFilters: [iOS, visionOS]
+      - target: BBVisionShare
       - target: BBVisionWatch
         platformFilter: iOS
   # The Home Screen widget and the Live Activity.
@@ -127,6 +128,36 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).widgets
         INFOPLIST_FILE: Widgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+        SKIP_INSTALL: YES
+  # In other apps' share sheets: sends what they have to a thread. The app shows the same
+  # screen for a message, so it has all of Sources/Sharing, too.
+  BBVisionShare:
+    type: app-extension
+    platform: auto
+    supportedDestinations: [iOS, macCatalyst, visionOS]
+    sources:
+      - path: Share
+        excludes: ["*.plist", "*.entitlements"]
+      - Sources/Sharing
+      - Sources/Layout/Reach.swift
+      - path: Sources/Model
+        includes:
+          - MessageFile.swift
+          - SharedMovie.swift
+          - SharedPicture.swift
+          - ThreadSummary.swift
+      - *attention
+      - path: Sources/Shared
+        includes: [AppGroup.swift, PluginAnswer.swift, ServerLink.swift]
+      - *serverFiles
+      - *privacy
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BB_VISION_BUNDLE_ID).share
+        INFOPLIST_FILE: Share/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Share/Share.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Share/Mac.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2,6,7"
         SKIP_INSTALL: YES
   BBVisionWatch:
     type: application
