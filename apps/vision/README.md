@@ -352,7 +352,8 @@ With the [Decisions](#plugins) plugin on the server:
   `startCoordinator`.
 - **The Inbox** is a pile of all that waits for you, with one card in front: first
   what's stuck or failed, then what's asked, then what could start, and last the
-  small things only you can do. Answer with a tap, or in your own words, typed or
+  small things only you can do. A tap ticks one of those off, and one on the line that
+  names its thread opens it. Answer with a tap, or in your own words, typed or
   spoken. The next card follows, and for five seconds the answer can be taken
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Pictures of what's asked about stand above the answers, as large as leaves the first
