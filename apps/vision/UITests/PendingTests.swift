@@ -456,8 +456,10 @@ extension SmokeTests {
         XCTAssertTrue(until { projects.count > 4 }, "There are only \(projects.count)")
         // The row scrolls, with this one at its end.
         func bring(_ chip: XCUIElement) {
-            for _ in 0..<8 where !chip.isHittable {
-                guard let seen = projects.allElementsBoundByIndex.first(where: \.isHittable) else { return }
+            let window = app.windows.firstMatch.frame
+            func isSeen(_ one: XCUIElement) -> Bool { window.contains(one.frame) }
+            for _ in 0..<8 where !isSeen(chip) {
+                guard let seen = projects.allElementsBoundByIndex.last(where: isSeen) else { return }
                 if chip.frame.midX > seen.frame.midX { seen.swipeLeft() } else { seen.swipeRight() }
             }
         }
