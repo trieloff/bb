@@ -113,6 +113,28 @@
             #expect(hit.marked.marks.map { hit.title[$0] } == ["Water", "plants"])
         }
 
+        // MARK: - Who had the keyboard
+
+        /// Asking twice at every depth, it took seconds to open.
+        @Test func asksEachViewOnceWhoHasTheKeyboard() {
+            final class Asked: UIView {
+                var times = 0
+                var isWriting = false
+                override var isFirstResponder: Bool {
+                    times += 1
+                    return isWriting
+                }
+            }
+            let views = (0..<14).map { _ in Asked() }
+            for (view, next) in zip(views, views.dropFirst()) { view.addSubview(next) }
+            views.last?.isWriting = true
+            let window = UIWindow()
+            window.addSubview(views[0])
+            for view in views { view.times = 0 }
+            #expect(Writer.interrupt(in: window) != nil)
+            #expect(views.dropLast().allSatisfy { $0.times == 1 })
+        }
+
         // MARK: - What it does
 
         @Test func hasWhatAMenuHas() {
