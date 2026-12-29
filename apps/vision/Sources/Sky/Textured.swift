@@ -89,13 +89,14 @@ extension Texture {
 
 /// What a thread without pictures has, by its ID, as its thumbnail does.
 struct Hill: View {
+    @Environment(AppModel.self) private var model
     let threadID: String
     let colours: SkyColours
 
     var body: some View {
         GeometryReader { proxy in
             Textured(
-                texture: Texture(threadID: threadID), outline: Outline(threadID: threadID), place: .open,
+                texture: model.board.texture(of: threadID), outline: Outline(threadID: threadID), place: .open,
                 colours: colours, size: proxy.size
             ) {
                 PlainSky(colours: colours)
