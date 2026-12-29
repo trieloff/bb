@@ -328,6 +328,8 @@ export interface DisplayWorkItem {
   notes: string[];
   startedAt: number | null;
   stopId: string | null;
+  isCommand: boolean;
+  outputPath: string | null;
   bodies: DisplayBody[];
 }
 

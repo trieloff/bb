@@ -53,6 +53,7 @@ import {
   isPending,
   restorePending,
   setPending,
+  outputAt,
   timelineChange,
   withBusy,
 } from "./stand-in-pending.mjs";
@@ -775,6 +776,13 @@ async function respond(request, response) {
   if (thread && request.method === "PATCH") {
     hear({ thread: thread[1], ...JSON.parse(await read(request)) });
     answer(response, { ok: true });
+    return;
+  }
+  const printed =
+    thread?.[2].startsWith("host-files/") &&
+    outputAt(thread[2].slice("host-files".length));
+  if (printed) {
+    response.writeHead(200, { "content-type": "text/plain" }).end(printed);
     return;
   }
   const file = thread && /^host-files(\/demo\/pictures\/.*)$/.exec(thread[2]);

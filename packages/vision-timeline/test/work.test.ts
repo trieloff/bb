@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type {
   ThreadTimelineResponse,
+  TimelineCommandWorkRow,
+  TimelineRow,
   TimelineWorkflowWorkRow,
 } from "@bb/server-contract";
+import { JobStarts } from "../src/outputs.js";
 import { describeWork } from "../src/work.js";
 
 function task(
@@ -38,13 +41,108 @@ function task(
 }
 
 function work(rest: Partial<ThreadTimelineResponse>) {
-  return describeWork({
-    activeWorkflows: [],
-    activeBackgroundCommands: [],
-    pendingTodos: null,
-    ...rest,
-  } as ThreadTimelineResponse);
+  return describeWork(
+    {
+      activeWorkflows: [],
+      activeBackgroundCommands: [],
+      pendingTodos: null,
+      ...rest,
+    } as ThreadTimelineResponse,
+    new Map(),
+  );
 }
+
+const NOTE = "Command running in background with ID: b1. Output is being";
+
+function began(
+  from: number,
+  to: number,
+  path: string,
+  command = "make",
+): TimelineCommandWorkRow {
+  return {
+    id: `command-${from}`,
+    threadId: "thr_demo",
+    turnId: null,
+    sourceSeqStart: from,
+    sourceSeqEnd: to,
+    startedAt: 1000,
+    createdAt: 1000,
+    kind: "work",
+    workKind: "command",
+    status: "completed",
+    callId: `call-${from}`,
+    command,
+    description: null,
+    cwd: "",
+    source: null,
+    output: `${NOTE} written to: ${path}. You will be notified.\nMore`,
+    exitCode: 0,
+    completedAt: 1000,
+    approvalStatus: null,
+    activityIntents: [],
+  };
+}
+
+describe("JobStarts", () => {
+  const job = (id: string, seq: number, description?: string) =>
+    task(id, {
+      sourceSeqStart: seq,
+      sourceSeqEnd: seq,
+      ...(description === undefined ? {} : { description }),
+    });
+  const paths = (
+    jobs: TimelineWorkflowWorkRow[],
+    rows: TimelineRow[],
+    starts = new JobStarts(),
+  ) => {
+    const found = starts.find(jobs, rows);
+    return jobs.map(({ id }) => found.get(id)?.outputPath ?? null);
+  };
+
+  it("finds the file by the command that ran as the job began", () => {
+    const rows = [
+      began(1, 4, "/tmp/a.b/a.output"),
+      began(6, 9, "/tmp/b.output"),
+    ];
+    expect(paths([job("b", 7), job("a", 2), job("c", 12)], rows)).toEqual([
+      "/tmp/b.output",
+      "/tmp/a.b/a.output",
+      null,
+    ]);
+  });
+
+  it("says nothing if two commands could be meant", () => {
+    const rows = [began(1, 5, "/tmp/a.output"), began(2, 6, "/tmp/b.output")];
+    expect(paths([job("a", 3), job("b", 4)], rows)).toEqual([null, null]);
+  });
+
+  it("still knows the file once the command isn't loaded any more", () => {
+    const starts = new JobStarts();
+    paths([job("a", 2)], [began(1, 4, "/tmp/a.output")], starts);
+    expect(paths([job("a", 2)], [], starts)).toEqual(["/tmp/a.output"]);
+  });
+
+  it("tells a job that is called by its command", () => {
+    const jobs = [job("a", 2, "make all"), job("b", 7, "Build it")];
+    const rows = [
+      began(1, 4, "/tmp/a.output", "make all"),
+      began(6, 9, "/tmp/b.output", "make"),
+    ];
+    const [commands] = describeWork(
+      {
+        activeWorkflows: [],
+        activeBackgroundCommands: jobs,
+        pendingTodos: null,
+      } as unknown as ThreadTimelineResponse,
+      new JobStarts().find(jobs, rows),
+    );
+    expect(commands?.items).toMatchObject([
+      { isCommand: true, outputPath: "/tmp/a.output" },
+      { isCommand: false, outputPath: "/tmp/b.output" },
+    ]);
+  });
+});
 
 describe("describeWork", () => {
   it("is empty while nothing goes on", () => {

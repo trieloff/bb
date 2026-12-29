@@ -78,6 +78,8 @@ import {
 import { Origins } from "./origins.js";
 import { isSentPicture, sentPictures } from "./sent.js";
 import { lookOf } from "./looks/index.js";
+import { insideOf } from "./inside.js";
+import { JobStarts } from "./outputs.js";
 import { describeWork } from "./work.js";
 
 export interface ThreadState {
@@ -150,6 +152,7 @@ class Timeline {
   #sent = new Map<string, string>();
   #order = "";
   #work = "[]";
+  #jobStarts = new JobStarts();
   #context = "null";
   #streamingId: string | null = null;
   #thinking: { id: string; label: string } | null = null;
@@ -358,7 +361,7 @@ class Timeline {
           : { ...working, startedAt: thread?.statusChangedAt ?? null },
       hasOlder: (this.#loaded?.olderCursor ?? null) !== null,
       isNewAbove,
-      work: this.#changedWork(latest),
+      work: this.#changedWork(latest, rows),
       context: this.#changedContext(latest),
       requests: [...this.#requests.values()],
     };
@@ -389,8 +392,15 @@ class Timeline {
     return JSON.stringify(content);
   }
 
-  #changedWork(latest: ThreadTimelineResponse | null): DisplayWork[] | null {
-    const work = latest === null ? [] : describeWork(latest);
+  #changedWork(
+    latest: ThreadTimelineResponse | null,
+    rows: readonly TimelineRow[],
+  ): DisplayWork[] | null {
+    const starts = this.#jobStarts.find(
+      latest?.activeBackgroundCommands ?? [],
+      rows,
+    );
+    const work = latest === null ? [] : describeWork(latest, starts);
     const json = JSON.stringify(work);
     if (json === this.#work) return null;
     this.#work = json;
@@ -846,12 +856,6 @@ function loadOf(detail: Detail): DisplayLoad {
     return detail.olderCursor === null ? null : "more";
   }
   return detail.load;
-}
-
-function insideOf(row: TimelineRow): readonly TimelineRow[] {
-  if (row.kind === "turn") return row.children ?? [];
-  const isDelegation = row.kind === "work" && row.workKind === "delegation";
-  return isDelegation ? (row.childRows ?? []) : [];
 }
 
 function pathTo(rows: readonly TimelineRow[], seq: number): TimelineRow[] {

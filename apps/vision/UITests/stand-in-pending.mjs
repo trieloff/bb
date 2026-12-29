@@ -234,6 +234,11 @@ const works = {
       task("preview", { description: "Serve the preview", stoppable: true }),
     ],
   },
+  output: {
+    activeBackgroundCommands: [
+      task("suite", { description: "Run the whole suite", stoppable: true }),
+    ],
+  },
   agents: {
     activeBackgroundCommands: [
       task("contrast", {
@@ -252,6 +257,33 @@ function merged(parts) {
   }
   return all;
 }
+
+const SUITE = "/demo/jobs/suite.output";
+const suiteBegan = (threadId, seq) => ({
+  id: "suite_began",
+  threadId,
+  turnId: null,
+  sourceSeqStart: seq,
+  sourceSeqEnd: seq + 2,
+  startedAt: Date.now() - 2 * MINUTE,
+  createdAt: Date.now() - 2 * MINUTE,
+  kind: "work",
+  workKind: "command",
+  status: "completed",
+  callId: "suite_began",
+  command: "npm test",
+  description: null,
+  cwd: "/demo",
+  source: null,
+  output: `Command running in background with ID: suite. Output is being written to: ${SUITE}. You will be notified when it completes.`,
+  exitCode: 0,
+  completedAt: Date.now() - 2 * MINUTE,
+  approvalStatus: null,
+  activityIntents: [],
+});
+
+export const outputAt = (path) =>
+  path === SUITE ? "Collecting tests\ncart 9 of 14\ncheckout 3 of 8\n" : null;
 
 const waiting = new Map();
 const heard = [];
@@ -347,11 +379,24 @@ export function timelineChange(threadId) {
   const { work, rows } = waiting.get(threadId);
   return (timeline) => {
     const more = rows(threadId, timeline.maxSeq);
-    return {
+    const maxSeq = timeline.maxSeq + more.length;
+    const jobs = work.activeBackgroundCommands ?? [];
+    const changed = {
       ...timeline,
       ...work,
-      maxSeq: timeline.maxSeq + more.length,
+      maxSeq,
       rows: [...timeline.rows, ...more],
+    };
+    if (!jobs.some(({ itemId }) => itemId === "item_suite")) return changed;
+    return {
+      ...changed,
+      maxSeq: maxSeq + 3,
+      rows: [...changed.rows, suiteBegan(threadId, maxSeq + 1)],
+      activeBackgroundCommands: jobs.map((job) =>
+        job.itemId === "item_suite"
+          ? { ...job, sourceSeqStart: maxSeq + 2, sourceSeqEnd: maxSeq + 2 }
+          : job,
+      ),
     };
   };
 }
