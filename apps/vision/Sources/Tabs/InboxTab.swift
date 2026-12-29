@@ -230,10 +230,10 @@ private struct InboxKeys: ViewModifier {
 
     private var keys: some View {
         ZStack {
-            key("Next card", .downArrow) { focus.move(by: 1) }
-            key("Next card", .rightArrow) { focus.move(by: 1) }
-            key("Card before", .upArrow) { focus.move(by: -1) }
-            key("Card before", .leftArrow) { focus.move(by: -1) }
+            key("Next card", .downArrow) { focus.move(by: 1, atOnce: true) }
+            key("Next card", .rightArrow) { focus.move(by: 1, atOnce: true) }
+            key("Card before", .upArrow) { focus.move(by: -1, atOnce: true) }
+            key("Card before", .leftArrow) { focus.move(by: -1, atOnce: true) }
             Button("Undo") { Task { await model.board.desk.undo() } }
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(isWriting || model.board.desk.undoable == nil)
