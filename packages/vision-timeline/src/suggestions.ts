@@ -156,6 +156,7 @@ interface MentionQuestion {
   projectId: string | null;
   environmentId: string | null;
   attachments: { path: string; name: string; type: string }[];
+  coordinators: string[];
   finds: Finds[];
   shown: string[];
   isAll: boolean;
@@ -205,6 +206,7 @@ function threadCandidates(
     ...all.archived.filter(({ thread }) => !active.has(thread.id)),
   ];
   const current = threads.find(({ thread }) => thread.id === question.threadId);
+  const coordinators = new Set(question.coordinators);
   return threads
     .flatMap((one) => {
       const { thread, text } = one;
@@ -218,16 +220,18 @@ function threadCandidates(
       if (hit === null) return [];
       const distance = closeness(thread, current?.thread, question);
       const isArchived = thread.archivedAt !== null;
-      return [{ ...one, hit, distance, project, isArchived }];
+      const isCoordinator = !isArchived && coordinators.has(thread.id);
+      return [{ ...one, hit, distance, project, isArchived, isCoordinator }];
     })
     .sort(
       (left, right) =>
+        Number(right.isCoordinator) - Number(left.isCoordinator) ||
         left.hit.tier - right.hit.tier ||
         left.distance - right.distance ||
         right.thread.updatedAt - left.thread.updatedAt ||
         compareCodepoint(left.thread.id, right.thread.id),
     )
-    .map(({ thread, title, text, hit, project, isArchived }) => {
+    .map(({ thread, title, text, hit, project, isArchived, isCoordinator }) => {
       const detail = [
         ...(project === undefined || thread.projectId === question.projectId
           ? []
@@ -251,8 +255,8 @@ function threadCandidates(
         ),
         text,
         isArchived,
-        group: "threads",
-        label: "Threads",
+        group: isCoordinator ? "coordinators" : "threads",
+        label: isCoordinator ? "Coordinators" : "Threads",
       };
     });
 }

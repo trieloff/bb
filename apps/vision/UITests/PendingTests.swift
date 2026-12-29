@@ -601,6 +601,27 @@ extension SmokeTests {
         }
     }
 
+    func testSuggestsCoordinatorsApartFromThreads() throws {
+        try begin(in: .search, inACrowd: true)
+        expect(messageBox, "The message box doesn't show up")
+        startWriting()
+        let list = app.scrollViews["suggestions"].firstMatch
+        messageBox.typeText("@me")
+        let coordinator = list.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Meadow Coordinator'")
+        ).firstMatch
+        expect(coordinator, "The coordinator isn't suggested", within: 10)
+        XCTAssertTrue(list.staticTexts["Coordinators"].exists, "It's among the threads")
+        XCTAssertTrue(coordinator.isSelected, "Return would take another")
+        messageBox.typeText(XCUIKeyboardKey.delete.rawValue)
+        expect(list.staticTexts["Threads"].firstMatch, "No threads are suggested", within: 10)
+        waitForKeyboardToSettle()
+        try keepPicture("suggestions", inBothLooks: true)
+        coordinator.rest()
+        coordinator.tap()
+        XCTAssertTrue(until { !message.contains("@m") }, "It isn't taken")
+    }
+
     func testTakesASuggestion() throws {
         try begin(in: .search)
         expect(messageBox, "The message box doesn't show up")

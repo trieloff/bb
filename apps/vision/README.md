@@ -1274,6 +1274,10 @@ is new belongs there, not beside the box.
 
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
+Coordinators are a list of their own there, above the threads that match no better. As
+people in Messages do, they have a filled disc; a thread has only a bubble in its colour,
+and says whom it works for. The letters found are bold, not coloured: colour is for
+what's mentioned already.
 
 `DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The
 page's own box has the same draft: `box.js` writes it to the page's storage, under

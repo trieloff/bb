@@ -89,6 +89,7 @@ function question(query: string, rest = {}): string {
     projectId: "Bakery",
     environmentId: null,
     attachments: [],
+    coordinators: [],
     finds: [{ ...nothing, asked: query.toLowerCase() }],
     shown: [],
     isAll: true,
@@ -330,6 +331,48 @@ describe("what the server and plugins find", () => {
       plugins: [plugin(issue("#3 Bread oven"))],
     };
     expect(looser("bread oven", { finds: [full] })).toEqual([]);
+  });
+});
+
+describe("coordinators", () => {
+  const threads: Given[] = [
+    { title: "Now" },
+    { title: "Oven doors", ago: 1 },
+    { title: "Oven Coordinator", project: "bb-ovens", ago: 90 },
+    { title: "Clean the oven Coordinator", ago: 5, archivedAt: 1 },
+  ];
+  const groups = (query: string, coordinators: string[]) =>
+    suggest(query, { coordinators })
+      .groups.filter(({ title }) => title !== "Projects")
+      .map(({ title, items }) => [title, ...items.map((item) => item.title)]);
+
+  it("come first among what matches as well", () => {
+    learn(threads, []);
+    expect(groups("oven", ["t2", "t3"])).toEqual([
+      ["Coordinators", "Oven Coordinator"],
+      ["Threads", "Oven doors", "Clean the oven Coordinator"],
+    ]);
+  });
+
+  it("come below what matches better", () => {
+    learn(threads, []);
+    expect(groups("oven doors", ["t2"])[0]).toEqual(["Threads", "Oven doors"]);
+    learn(
+      [{ title: "Now" }, { title: "Oven" }, { title: "Big oven Coordinator" }],
+      [],
+    );
+    expect(groups("oven", ["t2"]).map(([title]) => title)).toEqual([
+      "Threads",
+      "Coordinators",
+    ]);
+  });
+
+  it("are threads where nobody says who they are", () => {
+    learn(threads, []);
+    expect(groups("oven", []).map(([title]) => title)).toContain("Threads");
+    expect(groups("oven", []).map(([title]) => title)).not.toContain(
+      "Coordinators",
+    );
   });
 });
 

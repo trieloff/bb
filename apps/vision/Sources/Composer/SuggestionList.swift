@@ -81,7 +81,7 @@ struct SuggestionList: View {
         private static let rowHeight = 60.0
         private static let maximumHeight = 380.0
     #else
-        private static let rowHeight = 50.0
+        private static let rowHeight = 54.0
         private static let maximumHeight = 300.0
     #endif
     /// How many rows there's room for while more may come.
@@ -109,7 +109,7 @@ struct SuggestionList: View {
                     if let note = suggestions.note { words(note) }
                     ForEach(suggestions.groups, id: \.id) { group in
                         Text(group.title)
-                            .font(.footnote.bold())
+                            .font(.footnote.weight(.semibold))
                             .foregroundStyle(Shade.softWords)
                             .padding(.horizontal, 12)
                             .padding(.top, 10)
@@ -189,7 +189,7 @@ struct SuggestionList: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .frame(minHeight: Self.rowHeight)
-                .background(isCurrent(item) ? Shade.linkGround : Shade(.clear), in: shape)
+                .background(isCurrent(item) ? Shade.hollow : Shade(.clear), in: shape)
                 .contentShape(.rect)
                 .lightsUp(in: shape)
         }
@@ -204,7 +204,7 @@ struct SuggestionList: View {
                 .frame(minHeight: 56)
                 .frame(maxWidth: 290)
                 .fixedSize()
-                .background(isCurrent(item) ? Shade.linkGround : Shade(.clear), in: shape)
+                .background(isCurrent(item) ? Shade.hollow : Shade(.clear), in: shape)
                 .floatsSolidly(in: shape)
                 .contentShape(.rect)
                 .lightsUp(in: shape)
@@ -230,15 +230,16 @@ struct SuggestionList: View {
     }
 
     private func label(_ item: PromptSuggestions.Item) -> some View {
-        HStack(spacing: 12) {
-            Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
-                .foregroundStyle(item.threadID.flatMap(model.board.colours)?.ink ?? .softWords)
-                .frame(width: 26)
+        let place = SuggestedPlace(item, on: model.board)
+        return HStack(spacing: 12) {
+            SuggestionSign(item: item, isCoordinator: place.isCoordinator)
+                .frame(width: 30)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                MarkedTitle(item: item)
+                MarkedTitle(item: item, name: place.name)
                     .font(.body)
                     .lineLimit(1)
-                if let detail = item.detail {
+                if let detail = place.detail {
                     Text(detail)
                         .font(.footnote)
                         .foregroundStyle(Shade.softWords)
@@ -250,18 +251,67 @@ struct SuggestionList: View {
     }
 }
 
-/// A name with the letters that were found in it bold and in a colour.
-private struct MarkedTitle: View {
-    @Environment(\.self) private var environment
+/// What a suggestion is called, and what tells it from others of that name.
+@MainActor
+struct SuggestedPlace {
+    let isCoordinator: Bool
+    let name: String
+    let detail: String?
+
+    init(_ item: PromptSuggestions.Item, on board: ThreadBoard) {
+        let id = item.threadID
+        isCoordinator = id.map { board.decisions?.coordinators[$0] != nil } ?? false
+        if isCoordinator {
+            // Its sign says what it is.
+            let name = item.title.withoutCoordinator
+            self.name = name
+            detail = item.detail.flatMap { $0.localizedCaseInsensitiveCompare(name) == .orderedSame ? nil : $0 }
+        } else {
+            name = item.title
+            // An archived one says that instead.
+            let thread = id.flatMap(board.thread).flatMap { $0.archivedAt == nil ? $0 : nil }
+            detail = thread.flatMap(board.place)?.withoutCoordinator ?? item.detail
+        }
+    }
+}
+
+/// A coordinator has a disc, as a person has in Messages. A thread has only a sign in its
+/// colour, and a project its picture.
+private struct SuggestionSign: View {
+    @Environment(AppModel.self) private var model
     let item: PromptSuggestions.Item
+    let isCoordinator: Bool
+
+    var body: some View {
+        if let id = item.threadID {
+            let colours = model.board.colours(of: id)
+            if isCoordinator {
+                ThreadDisc(colours: colours) { Image(systemName: Coordinator.symbol) }
+            } else {
+                Image(systemName: "bubble.left").foregroundStyle(colours?.ink ?? .softWords)
+            }
+        } else if let id = item.projectID {
+            ProjectTile(id: id, name: item.title, side: 26)
+        } else {
+            Image(sign: PageMenuIcon.symbol(for: item.icon) ?? "puzzlepiece.extension")
+                .foregroundStyle(Shade.softWords)
+        }
+    }
+}
+
+/// A name with the letters that were found in it bold. Colour is for what's mentioned already.
+private struct MarkedTitle: View {
+    let item: PromptSuggestions.Item
+    /// What the title begins with, or all of it.
+    let name: String
 
     var body: some View {
         var text = AttributedString(item.title)
         for range in item.marked {
             guard let part = Range(range, in: text) else { continue }
-            text[part].foregroundColor = Shade.link.resolve(in: environment)
             text[part].inlinePresentationIntent = .stronglyEmphasized
         }
-        return Text(text)
+        let end = text.characters.index(text.startIndex, offsetBy: name.count)
+        return Text(AttributedString(text[..<end])).accessibilityLabel(item.title)
     }
 }
