@@ -951,7 +951,7 @@ or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for th
 checks every target `project.yml` has for the platform, unit and UI tests too, so a new
 target or folder needs nothing here. It takes the packages' modules, which each build puts
 in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
-check fails and says which build brings them.
+check fails and says which build brings them. One check runs at a time, the others wait.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
@@ -966,6 +966,9 @@ node Scripts/test.mjs --from 1a2b3c4 phone --only SkyTests
 
 A shared build leaves out `Config/Local.xcconfig`. Tests that read the app's files find them
 with `AppFiles`, as the copy belongs to the next build by then.
+
+**Only your own tests here.** Name them with `--only`. GitHub runs all unit tests on each
+push to a pull request, so there's no need to run them on this Mac too.
 
 **One queue** for builds and simulators, first come, first served. One has it at a time, and
 a run lines up anew for each simulator, so a short one needn't wait for a long one to end.
