@@ -185,6 +185,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you snoozed for wrote into a thread is a card that says who it's from, and leads
   there. Several that came one after the other are a strip, each in front of the
   pages it leads to. Touch one to read all of it.
+- **What you unfold** at the end of a thread comes into view, or its beginning if it's
+  higher than the screen.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
