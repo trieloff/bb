@@ -242,6 +242,17 @@ struct AttentionDeskTests {
         #expect(desk.attention?.entries.map(\.id) == ["q"], "It still waits, so it's shown")
     }
 
+    /// Also while the last answer still goes out.
+    @Test func answersOnceHoweverOftenItsPressed() async {
+        let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
+        await desk.answer(entry("r", .ready).act(.done), saying: "Done", without: request)
+        server.delay = .milliseconds(50)
+        async let first = desk.answer(question.pick(["teal"]), saying: "Teal sent")
+        async let second = desk.answer(question.pick(["teal"]), saying: "Teal sent")
+        #expect(await [first, second].filter(\.self).count == 1)
+        #expect(server.asked == ["actOnCard", "answerQueue"])
+    }
+
     @Test func sendsWhatItHeldOnceTheTimeIsOver() async {
         desk.holdTime = .milliseconds(20)
         let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")

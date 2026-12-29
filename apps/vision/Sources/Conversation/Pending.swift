@@ -22,6 +22,8 @@ final class Pending {
     /// The queue as the server has it.
     @ObservationIgnored private var list = "[]"
     private(set) var status = ""
+    /// Those on their way out of the queue.
+    @ObservationIgnored private var leaving: Set<QueuedMessage.ID> = []
     @ObservationIgnored private var reads = 0
     @ObservationIgnored private var lastRead = 0
     /// Whether the server didn't answer the last time, so that this is older.
@@ -142,6 +144,8 @@ final class Pending {
     func stop() async { await act("POST", "stop") }
 
     func sendNow(_ message: QueuedMessage) async {
+        guard leaving.insert(message.id).inserted else { return }
+        defer { leaving.remove(message.id) }
         let isStarting = ["provisioning", "starting"].contains(status)
         await act("POST", part(message, "send"), Self.json(["mode": isStarting ? "steer" : "auto"]))
     }

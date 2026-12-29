@@ -768,7 +768,8 @@ the talk goes on whatever the app shows.
   word above its keyboard looks the same as a correction, so it isn't refused there.
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
   servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
-  (`AppCommands.swift`).
+  (`AppCommands.swift`). The system repeats a shortcut whose key is held, so what sends
+  or answers takes it at once and has nothing left for a second press.
 - Back and forward stand beside the sidebar's button. The system would put its own title
   between them, so the main window writes its title itself (`WindowTitle`). A button that
   leads nowhere can't be disabled, so it's only faint, and as holding one would need an

@@ -456,7 +456,7 @@ final class Composer {
             return
         }
         guard start == nil else {
-            Task { problem = await begin(at: nil) }
+            Task { if !isStarting { problem = await begin(at: nil) } }
             return
         }
         Task { await deliver(steers: way == .steer) }
@@ -471,6 +471,8 @@ final class Composer {
     }
 
     private func deliver(steers: Bool) async {
+        // A press before this one may have taken it.
+        guard hasMessage else { return }
         let message = message
         let conversation = conversation()
         let waits = usualWay != nil && !steers

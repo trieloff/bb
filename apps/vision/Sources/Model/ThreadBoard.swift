@@ -144,6 +144,7 @@ final class ThreadBoard {
         losses = 0
         failure = nil
         actionFailure = nil
+        unsentReply = nil
         clearUndo()
         if viewers + inboxViewers > 0 { Task { await poll() } }
     }
@@ -631,6 +632,8 @@ final class ThreadBoard {
 
     private(set) var undoable: Undoable?
     var actionFailure: String?
+    /// What was to go to several threads and didn't.
+    @ObservationIgnored var unsentReply: String?
     @ObservationIgnored private var undoExpiry: Task<Void, Never>?
     #if DEBUG
         /// Tests don't wait as long.

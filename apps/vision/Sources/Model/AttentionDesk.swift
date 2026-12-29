@@ -127,12 +127,13 @@ final class AttentionDesk {
         _ answer: AttentionAnswer, saying text: String, without request: ThreadBoard.Request? = nil
     ) async -> Bool {
         guard let send, answered[answer.entryID] == nil else { return false }
+        // At once, or a second press would get past while the last answer goes out.
+        answered[answer.entryID] = .underWay
         // Only the last answer can be taken back.
         await release()
         count += 1
         let number = count
         failure = nil
-        answered[answer.entryID] = .underWay
         holds[number] = Hold(
             entryID: answer.entryID, entry: latest?.entries.first { $0.id == answer.entryID },
             request: request)

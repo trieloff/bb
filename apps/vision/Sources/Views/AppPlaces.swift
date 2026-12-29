@@ -207,6 +207,24 @@ final class AppPlaces {
 
     // MARK: - Sidebars
 
+    @ObservationIgnored private var toggles: [ReferenceWritableKeyPath<AppPlaces, Bool>: ContinuousClock.Instant] = [:]
+
+    /// Flips one of them, but only once while its key is held. The system presses such a key
+    /// again after 0.4 seconds and then every tenth of one.
+    func toggle(
+        _ sidebar: ReferenceWritableKeyPath<AppPlaces, Bool>, at time: ContinuousClock.Instant = .now
+    ) {
+        let last = toggles[sidebar]
+        toggles[sidebar] = time
+        guard last.map({ time - $0 > .seconds(0.5) }) ?? true else { return }
+        self[keyPath: sidebar].toggle()
+        // Showing it may take longer than that.
+        Task {
+            try? await Task.sleep(for: .milliseconds(50))
+            toggles[sidebar] = .now
+        }
+    }
+
     /// Has the sidebars float, with room beside the thread or not.
     func floatSidebars(beside hasRoom: Bool) {
         hasFloatingSidebars = true
