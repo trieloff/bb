@@ -791,7 +791,8 @@ the talk goes on whatever the app shows.
   title, and an inspector. The floating sidebars are the iPad's.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
-  beside a thread and can be drawn wider.
+  beside a thread and can be drawn wider. The thread goes on below it, and at times the system
+  doesn't say how much is covered, so `ClearOfInspector` checks that by the inspector's width.
 - At the bottom of the sidebar a line counts the open issues and pull requests, and the
   coordinators and workers at work (`StatusCounts.swift`), whichever place is chosen. It's
   hidden along with the sidebar. The Inbox's list has only the water of the other
