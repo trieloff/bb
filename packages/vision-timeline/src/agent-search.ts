@@ -2,6 +2,8 @@ import { serializePromptDraftStorage } from "@bb/client-core";
 import {
   compareReasoningLevels,
   PERSONAL_PROJECT_ID,
+  permissionModeRank,
+  type PermissionMode,
   type ReasoningLevel,
 } from "@bb/domain";
 import type { CreateThreadRequest, ProviderCommand } from "@bb/server-contract";
@@ -22,6 +24,7 @@ interface AgentSearchQuestion {
   limits: string[];
   providerId: string;
   execution: CreateQuestion["execution"];
+  permissionMode: PermissionMode | null;
   efforts: ReasoningLevel[];
   triggers: string[];
   commands: ProviderCommand[];
@@ -50,9 +53,14 @@ function skillFor({ triggers, commands }: AgentSearchQuestion) {
 
 export function agentSearchBody(json: string): string | null {
   const question = JSON.parse(json) as AgentSearchQuestion;
-  const { execution, providerId, limits } = question;
+  const { execution, permissionMode, providerId, limits } = question;
   const words = question.words.trim();
   if (words === "") return null;
+  const isTooFree =
+    permissionMode !== null &&
+    permissionModeRank(execution.permissionMode) >
+      permissionModeRank(permissionMode);
+  if (isTooFree) return null;
   const skill = skillFor(question);
   const text = [
     `${skill === null ? "" : `${skill.text} `}Find this in bb: “${words}”`,
@@ -87,6 +95,9 @@ export function agentSearchBody(json: string): string | null {
         providerId,
         model: execution.model,
         ...(lowest === undefined ? {} : { reasoningLevel: lowest }),
+        ...(permissionMode === null
+          ? {}
+          : { permissionMode: execution.permissionMode }),
       },
       environment: { type: "project-default" },
       sendAt: null,

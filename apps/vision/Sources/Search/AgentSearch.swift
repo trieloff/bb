@@ -23,27 +23,34 @@ final class AgentSearch {
         defer { isStarting = false }
         do {
             guard let body = try await body(for: query) else {
-                problem = (query, "There's no agent to ask.")
+                problem = (query, "No agent keeps to the permission you chose.")
                 return nil
             }
             let thread = try JSONDecoder().decode(Begun.self, from: try await server.post("threads", body))
             return ThreadReference(profileID: server.id, threadID: thread.id, projectID: thread.projectId)
+        } catch is NoAgent {
+            problem = (query, "There's no agent to ask.")
+            return nil
         } catch {
             problem = (query, Searcher.words(for: error))
             return nil
         }
     }
 
-    /// Nil without an agent.
+    private struct NoAgent: Error {}
+
+    /// Nil if the agent could only run with more permission than the person last chose.
     private func body(for query: Searcher.Query) async throws -> String? {
-        struct Usual: Decodable { let providerId, model: String? }
+        struct Usual: Codable { let providerId, model, permissionMode: String? }
         let project = ThreadReference.personalProjectID
-        // An older server only says what was used last, and "null" before the first thread.
-        var chosen = await server.perhaps("projects/\(project)/new-thread-execution")
-        if chosen == nil {
-            chosen = try await server.text("projects/\(project)/default-execution-options")
-        }
-        let usual = try JSONDecoder().decode(Usual?.self, from: Data((chosen ?? "null").utf8))
+        // Has the permission, and is "null" before the first thread. Without it nothing starts.
+        async let last = server.text("projects/\(project)/default-execution-options")
+        async let next = server.perhaps("projects/\(project)/new-thread-execution")
+        let before = try await JSONDecoder().decode(Usual?.self, from: Data(last.utf8))
+        // An older server only says what was used last.
+        let usual = try await next.map { try JSONDecoder().decode(Usual.self, from: Data($0.utf8)) } ?? before
+        let defaults = Usual(
+            providerId: usual?.providerId, model: usual?.model, permissionMode: before?.permissionMode)
         let offered = try await server.text(
             "system/execution-options",
             ["providerId": usual?.providerId, "selectedModel": usual?.model, "projectId": project],
@@ -52,17 +59,18 @@ final class AgentSearch {
         let options = try await engine.options(
             PromptQuestion([
                 "options": .raw(offered), "providerId": .of(usual?.providerId),
-                "defaults": .raw(chosen), "chosen": .of(PromptChoices()),
+                "defaults": .of(defaults), "chosen": .of(PromptChoices()),
                 "isPermissionFixed": .of(false), "allowsTiers": .of(false), "isNew": .of(true),
             ]))
-        guard let provider = options.providerId, let execution = options.selection else { return nil }
+        guard let provider = options.providerId, let execution = options.selection else { throw NoAgent() }
         // Without the skill it still has the commands to look with.
         let commands = await server.perhaps(
             "projects/\(project)/commands", ["provider": provider], age: .seconds(60))
         return try await engine.agentSearchBody(
             PromptQuestion([
                 "words": .of(query.text), "limits": .of(query.limits), "providerId": .of(provider),
-                "execution": .raw(execution), "efforts": .of(options.efforts.map(\.id)),
+                "execution": .raw(execution), "permissionMode": .of(before?.permissionMode),
+                "efforts": .of(options.efforts.map(\.id)),
                 "triggers": .of(options.triggers), "commands": .raw(Self.list(commands)),
             ]))
     }

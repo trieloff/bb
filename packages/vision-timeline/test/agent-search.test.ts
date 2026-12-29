@@ -24,6 +24,7 @@ const ask = (rest = {}) => {
         supportsServiceTier: false,
         executionInputSources: {},
       },
+      permissionMode: null,
       efforts: ["high", "own", "low", "max"],
       triggers: ["/", "$"],
       commands: [{ ...skill, name: "git" }, skill],
@@ -63,6 +64,24 @@ describe("a search by an agent", () => {
     expect(ask({ efforts: [] }).executionInputSources).not.toHaveProperty(
       "reasoningLevel",
     );
+  });
+
+  it("keeps to the permission chosen last", () => {
+    const execution = {
+      model: "large",
+      reasoningLevel: "max",
+      permissionMode: "accept-edits",
+      supportsServiceTier: false,
+      executionInputSources: {},
+    };
+    expect(ask({ execution, permissionMode: "accept-edits" })).toMatchObject({
+      permissionMode: "accept-edits",
+      executionInputSources: { permissionMode: "explicit" },
+    });
+  });
+
+  it("doesn't start with more permission than that", () => {
+    expect(() => ask({ permissionMode: "accept-edits" })).toThrow();
   });
 
   it("brings the skill along", () => {

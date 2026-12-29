@@ -169,6 +169,7 @@ struct ComposerServerTests {
     @Test func hasAnAgentSearchWithTheLeastReasoning() async throws {
         PromptStub.answers["GET projects/proj_personal/new-thread-execution"] =
             #"{"providerId":"demo","model":"large"}"#
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = Self.defaults
         PromptStub.answers["GET projects/proj_personal/commands"] = """
             {"commands":[{"name":"bb-cli","source":"skill","origin":"user","description":"bb",
               "argumentHint":null,"submitOnSelect":false}]}
@@ -180,11 +181,25 @@ struct ComposerServerTests {
         let body = try PromptStub.sent("POST threads")
         #expect(body["projectId"] as? String == "proj_personal" && body["providerId"] as? String == "demo")
         #expect(body["model"] as? String == "large" && body["reasoningLevel"] as? String == "low")
+        // The one chosen last, not the usual "auto".
+        #expect(body["permissionMode"] as? String == "accept-edits")
+        let sources = try #require(body["executionInputSources"] as? [String: String])
+        #expect(sources["permissionMode"] == "explicit")
         // With "app", the next new thread would begin with as little.
         #expect(body["origin"] as? String == "sdk")
         let text = try #require((body["input"] as? [[String: Any]])?.first?["text"] as? String)
         #expect(text.hasPrefix("/bb-cli Find this in bb: “kettle”"))
         #expect(text.contains("Look first in the project “Shop” (proj_1), among settled threads."))
+    }
+
+    @Test func hasNoAgentSearchWithMorePermission() async {
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = Self.defaults
+        PromptStub.answers["GET system/execution-options"] = Self.options
+            .replacing(#"["accept-edits","full"]"#, with: #"["full"]"#)
+        let search = AgentSearch(server: server)
+        #expect(await search.start(for: Searcher.Query("kettle")) == nil)
+        #expect(search.problem?.reason == "No agent keeps to the permission you chose.")
+        #expect(!hasAsked("POST threads"))
     }
 
     @Test func saysWhyNoAgentSearches() async {
