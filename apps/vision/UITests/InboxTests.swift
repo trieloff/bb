@@ -24,6 +24,8 @@ extension SmokeTests {
         let view = page.exists ? page : app.windows.firstMatch
         if !button.isHittable { reach(button, in: view) }
         expect(button, message, within: 5)
+        // A menu that still opens lets a tap go past.
+        button.rest()
         button.tap()
     }
 
