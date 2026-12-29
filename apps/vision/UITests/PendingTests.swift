@@ -36,6 +36,7 @@ extension SmokeTests {
         // Accessibility may think that the box is still as low as with the message, and stay so.
         XCTAssertTrue(
             until { choice("Home").isHittable && send.isHittable }, "VoiceOver doesn't find the answers")
+        try expectAllInReach("The questions")
         XCTAssertFalse(send.isEnabled)
         choice("In the header").tap()
         choice("Home").tap()
