@@ -24,7 +24,7 @@ struct SharingScreen: View {
             }
             .disabled(desk.isSending)
             .overlay { state }
-            .searchable(text: $desk.search, prompt: "Threads")
+            .searchable(text: $desk.search, isPresented: $desk.isSearching, prompt: "Threads")
             .navigationTitle("Send to thread")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -133,7 +133,7 @@ private struct TargetButton<Label: View>: View {
 
     var body: some View {
         let isChosen = desk.target == target
-        Button { desk.target = target } label: {
+        Button { desk.choose(target) } label: {
             HStack {
                 label
                 Spacer(minLength: 8)

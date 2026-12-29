@@ -9,7 +9,7 @@ final class ShareController: UIViewController {
             rootView: ShareRoot(items: extensionContext?.inputItems as? [NSExtensionItem] ?? []) {
                 [weak self] isSent in self?.finish(isSent)
             }
-            // An extension doesn't take it from the assets by itself.
+            // Or it has the colour of the app it's opened from.
             .tint(Color("AccentColor")))
         addChild(host)
         host.view.frame = view.bounds

@@ -108,6 +108,10 @@ struct SharingTests {
         #expect(desk.projectID == "proj_shop" && !desk.canSend)
         desk.search = "shop dark"
         #expect(desk.found.map(\.id) == ["thr_new"])
+        desk.isSearching = true
+        desk.choose(.thread("thr_new"))
+        #expect(!desk.isSearching && desk.canSend)
+        #expect(desk.found.map(\.id) == ["thr_new", "thr_pin"])
     }
 
     @Test func sendsToAThreadAndUploadsOnlyOnce() async throws {
@@ -116,7 +120,7 @@ struct SharingTests {
             SharedMatter(text: "Look"), files: [file("a.png", "image/png"), file("b.pdf", "application/pdf")],
             server: stub.server)
         await desk.load()
-        desk.target = .thread("thr_pin")
+        desk.choose(.thread("thr_pin"))
         stub.fails = true
         #expect(await desk.send() == nil)
         #expect(desk.problem != nil && desk.canSend)

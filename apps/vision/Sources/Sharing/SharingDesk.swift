@@ -22,9 +22,12 @@ final class SharingDesk: Identifiable {
     private(set) var threads: [ThreadSummary] = []
     /// The project of a new thread.
     private(set) var projectID: String?
-    var target: Target?
+    private(set) var target: Target?
+    /// The thread found by searching, which would be anywhere in the list.
+    private var first: String?
     var note = ""
     var search = ""
+    var isSearching = false
     private(set) var isSending = false
     /// Why it wasn't sent.
     var problem: String?
@@ -44,6 +47,14 @@ final class SharingDesk: Identifiable {
 
     var canSend: Bool { target != nil && phase == .ready && !isSending }
     var project: ProjectSummary? { projects.first { $0.id == projectID } }
+
+    /// Ends the search, as there's no way to send while it's on.
+    func choose(_ target: Target) {
+        if case .thread(let id) = target, !search.isEmpty { first = id }
+        search = ""
+        isSearching = false
+        self.target = target
+    }
 
     func choose(project id: String) {
         projectID = id
@@ -82,7 +93,9 @@ final class SharingDesk: Identifiable {
     /// Those with all the words in their title or their project's name, in any order.
     var found: [ThreadSummary] {
         let words = search.split(whereSeparator: \.isWhitespace)
-        guard !words.isEmpty else { return threads }
+        guard !words.isEmpty else {
+            return threads.filter { $0.id == first } + threads.filter { $0.id != first }
+        }
         return threads.filter { thread in
             let name = "\(thread.title) \(thread.projectName)"
             return words.allSatisfy { name.localizedStandardContains($0) }
