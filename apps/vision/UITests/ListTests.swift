@@ -55,7 +55,7 @@ extension SmokeTests {
     func testCountsWhatGoesOnInAThread() throws {
         try begin(at: "Work", inACrowd: true)
         _ = listed("Release 3.2")
-        let numbers = ["1 open decision", "1 working thread", "1 queued message", "1 job"]
+        let numbers = ["1 open decision", "1 worker at work", "1 queued message", "1 job"]
         for number in numbers {
             XCTAssertTrue(says(number, "Release 3.2"), "The row doesn't say \(number)")
         }

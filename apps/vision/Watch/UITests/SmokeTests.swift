@@ -298,7 +298,7 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(try until { try heard().components(separatedBy: "\"voice\"").count > 2 })
     }
 
-    func testTalksWithBb() throws {
+    func testTalksWithDoubbleV() throws {
         try begin()
         expect(button("talk-start"), "The app doesn't open with the talk")
         picture("talk-start")
