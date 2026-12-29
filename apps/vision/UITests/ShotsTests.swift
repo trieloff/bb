@@ -88,6 +88,20 @@ extension SmokeTests {
         XCTAssertTrue(attached(1), "Not just the other one is attached")
     }
 
+    func testAttachesARecordingOfTheScreen() throws {
+        try take("home-light")
+        try take("recording")
+        try begin(in: .checkout)
+        switchThemOn()
+        choose(0)
+        tapBox()
+        app.typeText("Look")
+        XCTAssertTrue(tray.goes(), "The tray stays while one writes")
+        let remove = NSPredicate(format: "label BEGINSWITH 'Remove ' AND label ENDSWITH[c] '.mov'")
+        XCTAssertTrue(until { app.buttons.matching(remove).count == 1 }, "The newest isn't the recording")
+        XCTAssertEqual(message, "Look")
+    }
+
     func testHasTheMenuBehindTheTray() throws {
         try take("home-light")
         try begin()
@@ -107,7 +121,9 @@ extension SmokeTests {
 
     /// The page for a new thread has them among the project's issues.
     func testBeginsWithAnIssueAndAScreenshot() throws {
-        try take("home-light")
+        #if os(iOS)
+            try take("home-light")
+        #endif
         try begin()
         app.buttons["New thread"].firstMatch.tap()
         let shop = app.buttons.matching(identifier: "project")["storefront"].firstMatch

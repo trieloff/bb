@@ -40,7 +40,9 @@ final class WallShots {
     init(settings: UserDefaults = .standard) {
         self.settings = settings
         #if targetEnvironment(macCatalyst)
-            folder = ShotFolder(settings: settings) { try await Shots.newest(in: $0, most: Self.most) }
+            folder = ShotFolder(settings: settings) {
+                try await Shots.newest(in: $0, knowing: $1, most: Self.most, withRecordings: false)
+            }
         #endif
     }
 
