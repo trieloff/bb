@@ -17,6 +17,8 @@ struct Decisions: Equatable, Sendable {
     var coordinators: [String: Coordinator] = [:]
     var snoozes: [String: Snooze] = [:]
     var steps: [String: Step] = [:]
+    /// Empty with an older plugin.
+    var projects: [String: ProjectState] = [:]
     /// Projects the person leaves alone on weekends.
     var weekdayProjects: Set<String> = []
     /// Threads put on the Automation shelf.
@@ -134,6 +136,26 @@ enum DecisionsAnswer {
                 resolutionHours: row.metrics?.mttr ?? row.threadStats?.mttr ?? [])
         }
         return Dictionary(rows.map { ($0.id, $0) }) { first, _ in first }
+    }
+
+    static func projects(_ data: Data) throws -> [String: ProjectState] {
+        struct Answer: Decodable {
+            struct Row: Decodable {
+                let projectId: String
+                let archivedThreadUsedAt: Double?
+                let isArchived: Bool?
+            }
+            let projects: [Row]
+        }
+        let rows = try PluginAnswer.result(Answer.self, data).projects.map {
+            (
+                $0.projectId,
+                ProjectState(
+                    usedAt: $0.archivedThreadUsedAt.map(Date.init(milliseconds:)),
+                    isArchived: $0.isArchived ?? false)
+            )
+        }
+        return Dictionary(rows) { first, _ in first }
     }
 
     private struct Lifecycle: Decodable {

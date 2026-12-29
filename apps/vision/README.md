@@ -218,6 +218,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
 - **A new thread** has its project, place, branch, agent and model above the box.
+  The place chosen last, such as a new worktree, is there again the next time, in
+  every project.
   "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
 - **How a message goes out**: the arrow sends it the usual way. Hold it for the
   others: while the agent works, a message can steer it or wait in the queue.
@@ -286,7 +288,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   [plugin](#plugins).
   What's open has a button in the place of the dots that gives it all of the window.
   The title of a tab leads to the others, closes it, and shows Markdown and HTML the
-  way they're written; hold one in the details to put them in order.
+  way they're written; hold one in the details to put them in order. With the Unfurl
+  plugin a web page has its site's icon there.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
 - **Screenshots** is off until you switch it on in that menu, on each device. Then
@@ -336,7 +339,8 @@ With the [Decisions](#plugins) plugin on the server:
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
-  are below, along with those that a coordinator of several looks after. The water needs a
+  are below, and those whose repository is archived on GitHub are folded at the end
+  (`listProjectStates`, which also says when archived threads were last used). The water needs a
   bb-decisions with `listWork`; with an older one the rows are the same without it.
 - **A project's picture** is what its repository shows on GitHub, or else the first
   picture of its README, or its owner's icon, in the project's own colour where
@@ -788,8 +792,9 @@ the talk goes on whatever the app shows.
   between them, so the main window writes its title itself (`WindowTitle`). A button that
   leads nowhere can't be disabled, so it's only faint, and as holding one would need an
   arrow of its own, the lists are in the menu bar (`JourneyButtons.swift`).
-- A sheet there doesn't get the objects a window gives its views. Hand it those it needs
-  with `.environment`, or it crashes.
+- A sheet or popover there may at first get none of the objects around it, and a view that
+  insists on one ends the app. So they open with `presentsSheet`, `presentsPopover` and
+  `presentsCover` (`Presenting.swift`), which hand the objects over. A test sees to it.
 - It has no widgets, and pairing takes the code instead of the camera.
 - A window there is large, and with every step of a scroll SwiftUI goes through all that's made
   in it. So each entry of a conversation has a view of UIKit's to itself (`Apart.swift`), which
@@ -1001,7 +1006,7 @@ test that fails gets a second try, and the table says what it failed on at first
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
 which a change needs. A draft gets none until it's ready, nor does a change to this file or to
-`push`. One to the scripts, other than `test.mjs`, gets the Mac that tests them. After a merge
+`push`. One to scripts that `test.mjs` doesn't load gets the Mac that tests them. After a merge
 there are no UI tests, and the run takes only two.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):

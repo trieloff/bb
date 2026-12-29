@@ -101,7 +101,7 @@ private struct NewProjectPlace: ViewModifier {
 
     func body(content: Content) -> some View {
         @Bindable var places = places
-        content.sheet(isPresented: $places.isAddingProject) {
+        content.presentsSheet(isPresented: $places.isAddingProject) {
             if let added { places.begin(in: added, with: shell) }
             added = nil
         } content: {

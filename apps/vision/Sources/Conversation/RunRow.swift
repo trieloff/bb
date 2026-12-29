@@ -30,9 +30,9 @@ struct RunRow: View {
             }
             PictureStrip(pictures: run.pictures.map { .init(source: $0.path, id: $0.id) })
         }
-        .sheet(item: $opened) { opened in
+        .presentsSheet(item: $opened) { opened in
             if let call = run.calls.first(where: { $0.id == opened.id }) {
-                CallSheet(call: call).environment(conversation)
+                CallSheet(call: call)
             }
         }
         .holdsRow(opened != nil)

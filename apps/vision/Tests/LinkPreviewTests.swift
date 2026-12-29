@@ -94,6 +94,17 @@ struct LinkPreviewTests {
         #expect(preview.published == Date(timeIntervalSince1970: 1_777_887_000))
     }
 
+    /// The rest of the address stays here.
+    @Test(arguments: [
+        ("https://example.com/login?token=abc#x", "https://example.com/"),
+        ("http://example.com:8080", "http://example.com:8080/"),
+        ("https://me:secret@example.com/a", nil), ("http://localhost:3000/a", nil),
+        ("http://192.168.0.7/a", nil), ("about:blank", nil),
+    ])
+    func asksForTheIconBySiteAlone(address: String, site: String?) throws {
+        #expect(LinkPreviews.site(of: try #require(URL(string: address)))?.absoluteString == site)
+    }
+
     @Test(arguments: ["2026-05-04T09:30:00Z", "2026-05-04T09:30:00.000Z"])
     func readsDates(text: String) {
         #expect(LinkPreviews.Preview.date(text) == Date(timeIntervalSince1970: 1_777_887_000))

@@ -52,6 +52,8 @@ struct DetailsRow<Trailing: View>: View {
     var tint = Shade.softWords
     /// Those of the thread it stands for, behind its sign.
     var disc: SkyColours?
+    /// A site's own, in the place of the symbol.
+    var icon: UIImage?
     let title: String
     var detail: String?
     /// All of it for VoiceOver, where the words leave something to the sign.
@@ -78,7 +80,9 @@ struct DetailsRow<Trailing: View>: View {
     private var words: some View {
         HStack(spacing: 12) {
             Group {
-                if let disc {
+                if let icon {
+                    SiteIcon(image: icon).frame(width: 22)
+                } else if let disc {
                     ThreadDisc(colours: disc) { sign }.padding(.horizontal, -4)
                 } else {
                     sign.frame(width: 22)
@@ -113,6 +117,21 @@ struct DetailsRow<Trailing: View>: View {
     #else
         private static var height: Double { Reach.hand + 4 }
     #endif
+}
+
+/// Most are made for a light page, and some are all black.
+private struct SiteIcon: View {
+    @Environment(\.colorScheme) private var scheme
+    let image: UIImage
+
+    var body: some View {
+        let isDark = scheme == .dark
+        Image(uiImage: image).resizable().scaledToFit()
+            .clipShape(.rect(cornerRadius: 3))
+            .padding(isDark ? 2 : 0)
+            .frame(width: 20, height: 20)
+            .background(isDark ? .white : .clear, in: .rect(cornerRadius: 5))
+    }
 }
 
 extension ButtonStyle where Self == AttentionButtonStyle {

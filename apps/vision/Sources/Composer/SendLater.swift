@@ -7,7 +7,7 @@ struct SendLaterPlace: View {
 
     var body: some View {
         @Bindable var composer = shell.composer
-        Color.clear.sheet(isPresented: $composer.isScheduling) {
+        Color.clear.presentsSheet(isPresented: $composer.isScheduling) {
             SendLaterSheet(composer: composer)
         }
     }

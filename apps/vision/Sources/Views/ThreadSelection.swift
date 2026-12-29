@@ -34,7 +34,7 @@ struct SelectionBars: ViewModifier {
                 .toolbar { if isPicking { bottom } }
                 .toolbarVisibility(isPicking ? .hidden : .automatic, for: .tabBar)
             #endif
-            .sheet(item: $sheet) { sheet in
+            .presentsSheet(item: $sheet) { sheet in
                 switch sheet {
                 case .reply(let families): GroupReplySheet(families: families) { finish() } onFailure: { pickAgain($0) }
                 case .move(let families): MoveSheet(families: families) { finish() }
