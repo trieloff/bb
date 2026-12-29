@@ -483,7 +483,7 @@ extension SmokeTests {
         expect(release, "The branches don't show up", within: 5)
         release.rest()
         release.tap()
-        XCTAssertTrue(until { branch.exists && branch.label.contains("release/7.2") }, "It isn't chosen")
+        XCTAssertTrue(until { branch.exists && branch.value as? String == "release/7.2" }, "It isn't chosen")
 
         startWriting()
         XCTAssertGreaterThan(
