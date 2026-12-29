@@ -454,10 +454,19 @@ extension SmokeTests {
         let projects = app.buttons.matching(identifier: "project")
         expect(projects.firstMatch, "The projects don't show up")
         XCTAssertTrue(until { projects.count > 4 }, "There are only \(projects.count)")
+        // The row scrolls, with this one at its end.
+        func bring(_ chip: XCUIElement) {
+            for _ in 0..<8 where !chip.isHittable {
+                guard let seen = projects.allElementsBoundByIndex.first(where: \.isHittable) else { return }
+                if chip.frame.midX > seen.frame.midX { seen.swipeLeft() } else { seen.swipeRight() }
+            }
+        }
         let none = projects["No project"].firstMatch
+        bring(none)
         none.tap()
         XCTAssertTrue(until { none.isSelected }, "It isn't chosen")
         let demo = projects["demo-app"].firstMatch
+        bring(demo)
         demo.tap()
         XCTAssertTrue(until { demo.isSelected && !none.isSelected })
 
