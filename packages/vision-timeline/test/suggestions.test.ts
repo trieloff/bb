@@ -367,6 +367,21 @@ describe("coordinators", () => {
     ]);
   });
 
+  it("leave room for threads", () => {
+    const names = ["Ash", "Beech", "Cedar", "Dogwood"];
+    learn(
+      [
+        { title: "Now" },
+        ...names.map((name) => ({ title: `Oven ${name}` })),
+        { title: "Oven doors" },
+      ],
+      [],
+    );
+    const [first, second] = groups("oven", ["t1", "t2", "t3", "t4"]);
+    expect(first).toHaveLength(4);
+    expect(second).toEqual(["Threads", "Oven doors"]);
+  });
+
   it("are threads where nobody says who they are", () => {
     learn(threads, []);
     expect(groups("oven", []).map(([title]) => title)).toContain("Threads");

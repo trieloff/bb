@@ -1274,7 +1274,8 @@ is new belongs there, not beside the box.
 
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
-Coordinators are a list of their own there, above the threads that match no better. As
+Coordinators are a list of their own there, above the threads that match no better, and
+three at most, so that threads stay in view. As
 people in Messages do, they have a filled disc; a thread has only a bubble in its colour,
 and says whom it works for. The letters found are bold, not coloured: colour is for
 what's mentioned already.

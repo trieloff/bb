@@ -33,6 +33,7 @@ import {
 } from "./finding.js";
 
 const MOST = 8;
+const MOST_COORDINATORS = 3;
 const LEAST_OF_AN_ID = 6;
 
 export interface DisplaySuggestion {
@@ -608,7 +609,11 @@ function grouped(
     .map(([name, group]) =>
       group
         .sort((left, right) => rankOf(left) - rankOf(right))
-        .slice(0, MOST - (counts.get(name) ?? 0)),
+        .slice(
+          0,
+          (name === "coordinators" ? MOST_COORDINATORS : MOST) -
+            (counts.get(name) ?? 0),
+        ),
     )
     .filter(({ length }) => length > 0)
     .sort(

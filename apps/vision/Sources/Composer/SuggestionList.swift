@@ -82,7 +82,7 @@ struct SuggestionList: View {
         private static let maximumHeight = 380.0
     #else
         private static let rowHeight = 54.0
-        private static let maximumHeight = 300.0
+        private static let maximumHeight = 340.0
     #endif
     /// How many rows there's room for while more may come.
     private static let fewest = 3.0
@@ -265,7 +265,9 @@ struct SuggestedPlace {
             // Its sign says what it is.
             let name = item.title.withoutCoordinator
             self.name = name
-            detail = item.detail.flatMap { $0.localizedCaseInsensitiveCompare(name) == .orderedSame ? nil : $0 }
+            detail = item.detail.flatMap {
+                $0.localizedCaseInsensitiveCompare(name) == .orderedSame ? nil : $0
+            }
         } else {
             name = item.title
             // An archived one says that instead.
