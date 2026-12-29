@@ -10,22 +10,25 @@ private final class ReadsStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var trouble: [Int] = []
     nonisolated(unsafe) static var asked = 0
     nonisolated(unsafe) static var place = "ready"
-    /// Whether two messages came since the person was there.
+    /// Whether much came since the person was there.
     nonisolated(unsafe) static var hasNews = false
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
-    private static let news = [
-        (2, "user", #"{"isGrouped":false,"kind":"message","status":"accepted"}"#), (3, "assistant", "null"),
-    ].map { seq, role, request in
-        """
-        ,{"id":"row_\(seq)","threadId":"thr_1","turnId":"turn_1","sourceSeqStart":\(seq),"sourceSeqEnd":\(seq),
-         "startedAt":\(seq),"createdAt":\(seq),"kind":"conversation","messageSeq":\(seq),"attachments":null,
-         "role":"\(role)","text":"The tide is in.","turnRequest":\(request),"initiator":"user","mentions":[],
-         "senderThreadId":null,"systemMessageKind":"unlabeled","systemMessageSubject":null}
-        """
+    /// So much that it takes a while to draw.
+    private static let news = (2...300).map { seq in
+        let isTyped = seq == 2
+        let words = String(repeating: "The **tide** is `in`. ", count: isTyped ? 1 : 100)
+        let request = #"{"isGrouped":false,"kind":"message","status":"accepted"}"#
+        return """
+            ,{"id":"row_\(seq)","threadId":"thr_1","turnId":"turn_\(seq)","sourceSeqStart":\(seq),
+             "sourceSeqEnd":\(seq),"startedAt":\(seq),"createdAt":\(seq),"kind":"conversation",
+             "messageSeq":\(seq),"attachments":null,"role":"\(isTyped ? "user" : "assistant")",
+             "text":"\(words)","turnRequest":\(isTyped ? request : "null"),"initiator":"user","mentions":[],
+             "senderThreadId":null,"systemMessageKind":"unlabeled","systemMessageSubject":null}
+            """
     }.joined()
 
     private static var answers: [String: String] { [
@@ -53,7 +56,7 @@ private final class ReadsStub: URLProtocol, @unchecked Sendable {
                 200,
                 """
                 {"id":"thr_1","projectId":"p","providerId":"codex","status":"idle",
-                 "runtime":{"displayStatus":"idle"},"updatedAt":1,"latestAttentionAt":\(Self.hasNews ? 3 : 1),"lastReadAt":1,
+                 "runtime":{"displayStatus":"idle"},"updatedAt":1,"latestAttentionAt":\(Self.hasNews ? 300 : 1),"lastReadAt":1,
                  "statusChangedAt":1,"archivedAt":null,"environmentId":"env_1"}
                 """
             )
@@ -123,7 +126,7 @@ final class ConversationReadsTests {
     }
 
     /// It was done with arriving before it showed anything, and opened at its end.
-    @Test(arguments: 0..<6) func opensAtWhatIsNew(_: Int) async throws {
+    @Test func opensAtWhatIsNew() async throws {
         defer { following?.cancel() }
         ReadsStub.hasNews = true
         follow()

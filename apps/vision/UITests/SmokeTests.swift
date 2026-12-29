@@ -526,9 +526,11 @@ final class SmokeTests: XCTestCase {
         #endif
     }
 
-    /// Whether what's typed goes to the message box.
+    /// Whether what's typed goes to a message box. Behind a sheet there may be another.
     private var hasKeyboard: Bool {
-        messageBox.value(forKey: "hasKeyboardFocus") as? Bool == true
+        app.textViews.matching(identifier: "message-box").matching(
+            NSPredicate(format: "hasKeyboardFocus == true")
+        ).firstMatch.exists
     }
 
     /// Until the box has moved up above it.
