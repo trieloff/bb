@@ -18,7 +18,8 @@ extension SmokeTests {
     /// What waits is answered in the Inbox, which leads back.
     func testGoesFromAThreadToItsCardAndBack() throws {
         try XCTSkipIf(hasPanel, "It unfolds in the thread")
-        try begin(in: .toggle)
+        // The offer to take the answer back has the place of the thread's title.
+        try begin(in: .toggle, undoTime: 1)
         expect(strip, "The thread doesn't show its card")
         openStrip()
         let teal = app.descendants(matching: .any)["answer-Teal"].firstMatch

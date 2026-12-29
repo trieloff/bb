@@ -833,19 +833,25 @@ makes simulators of its own the first time and only ever has one of them running
 Several checkouts can do this at once on one Mac; see
 [Working side by side](#working-side-by-side).
 
-The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly. So where
-`ai-aligned-xcode` is installed, its rules don't apply here: one simulator per worktree,
-leases and a time budget. All checkouts share one set of simulators instead, which would
-be another worktree's to it, and the script's own queue sees to it that only one is in
-use. It only ever shuts down, erases or deletes simulators with exactly the names it
-gives them, such as `iPhone 18 Pro [bb Vision tests]`.
+The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly, so the rules of
+`ai-aligned-xcode` don't apply. All checkouts share one set of simulators, and it only ever
+shuts down, erases or deletes those with the names it gives them, such as
+`iPhone 18 Pro [bb Vision tests]`.
 
-The iPhone 18 Pro and the Apple Vision Pro run every test. The iPhone Duo and the iPad
-run the UI tests of what's laid out differently there, or only exists there: the list
-beside the page or behind it, the bars down the side, the inbox, the panel, the
-keyboard, windows and the fold. They're listed as `differs` in `Scripts/test.mjs`. Add a
-test there if what it checks looks or works differently on one of them, and run `--all`
-before a release or after a change to the layout.
+**A unit test** is for what the app reads, sorts, counts, says or sends. **A screen test** is
+for what takes a screen: going somewhere, touch, the keyboard, what covers what, and what the
+system or bb's page adds. One goes each way and looks at all that's on it, so add to that
+before you write another.
+
+The iPhone runs every test. The others run the unit tests and what's laid out, touched or
+opened differently there, listed as `differs` in `Scripts/test.mjs`:
+
+- **iPhone Duo**: what the fold or its narrow form changes.
+- **iPad**: its sidebars, windows and keyboard.
+- **Apple Vision Pro**: its windows, ornaments, popovers and typing, one way through each tab,
+  and the audits.
+
+GitHub runs every test on one of them each night. `--all` does so here.
 
 The watch app has tests of its own, in `Watch/Tests` and `Watch/UITests`. They all run on
 the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
@@ -901,7 +907,7 @@ and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look.
 of its own, as Photos would sort it by that.
 
 They share one launch of the app, as launching it takes longer than most of them.
-Each starts with `begin`, which has the server forget all changes
+Each starts with `begin`, at the thread, card or tab it's about, which has the server forget all changes
 (`stand-in-rehearsal.mjs`) and the app start over with new views and nothing it
 remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
 count on what an earlier one did. After one that failed, a picture of the screen
@@ -913,7 +919,10 @@ CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what c
 afterwards names its own time: `begin(undoTime: 2)`.
 
 Wait for what you need with `expect` or `until`, which look many times a second.
-XCTest's own waits take at least a second each. In CI all of them wait four times as long
+XCTest's own waits take at least a second each, and `frame` or `snapshot()` of what isn't
+there more than two: ask for its `place`. Loop with `step`, as `for … where` goes on looking
+once it's so. What was done has the place of a thread's title while it can be taken back, so
+pass `undoTime: 1` to a test that goes on to a thread. In CI all of them wait four times as long
 (`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is

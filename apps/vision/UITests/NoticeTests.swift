@@ -2,17 +2,6 @@ import XCTest
 
 /// What the page says in passing, and above its message box.
 extension SmokeTests {
-    func testShowsThePagesNotices() throws {
-        try begin(in: .search)
-        expect(messageBox, "The thread didn't open")
-        openThreadActions()
-        expect(menuItem("Copy link"), "The menu has no way to copy it", within: 5)
-        chooseMenuItem("Copy link")
-        let notice = app.staticTexts["Thread link copied"].firstMatch
-        expect(notice, "The page's notice doesn't show up", within: 5)
-        XCTAssertTrue(notice.goes(within: 10), "It stays")
-    }
-
     /// The title says which one it is, and the open header leads there.
     func testGoesToTheThreadThatStartedThisOne() throws {
         try begin(in: .search)

@@ -16,6 +16,8 @@
             let server: URL?
             let path: String
             let links: String
+            /// What's in front in the Inbox, instead of a page.
+            let card: Card?
             /// See `Fold.pretended`.
             let fold: Double
             /// How many seconds something done can be taken back, if the test depends on it.
@@ -25,9 +27,14 @@
             /// Whether the system ends the page while the app is in the background, as
             /// it does when others need the memory.
             let losesPage: Bool
-            /// How the person has their device: "dark", "large", "contrast" and "voice", which has
-            /// strips and tables be one thing each as with VoiceOver.
+            /// How the person has their device: "voice" has strips and tables be one thing each,
+            /// as with VoiceOver.
             let looks: Set<String>
+
+            struct Card: Decodable {
+                let thread: String
+                let entry: String?
+            }
         }
 
         static let shared = Rehearsal()
@@ -139,11 +146,7 @@
 
         private func begin(_ order: Order) async throws {
             Self.windows.forEach(Self.clear)
-            if order.looks != looks {
-                looks = order.looks
-                Self.windows.forEach { Self.show(looks, in: $0) }
-                await rest()
-            }
+            looks = order.looks
             let last = self.model
 
             DraftStore.forgetAll()
@@ -189,6 +192,10 @@
             await otherWindowsClose()
             // As a link does, which goes from the list to the page on a phone.
             if order.path != "/" { model.requestedPage = .init(path: order.path) }
+            if let card = order.card {
+                let thread = ThreadReference(profileID: "test", threadID: card.thread, projectID: nil)
+                model.requestedVisit = .inbox(first: thread, entry: card.entry)
+            }
         }
 
         /// Those a test left open, or that the system brought back at the launch, go
@@ -215,21 +222,6 @@
         private static var windows: [UIWindow] {
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 .flatMap(\.windows)
-        }
-
-        /// Of the simulator's own settings, a test can't change these while the app runs.
-        private static func show(_ looks: Set<String>, in window: UIWindow) {
-            // The window's own is for the theme chosen in bb. See `WindowTheme`.
-            window.windowScene?.traitOverrides.remove(UITraitUserInterfaceStyle.self)
-            if looks.contains("dark") {
-                window.windowScene?.traitOverrides.userInterfaceStyle = .dark
-            }
-            window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
-            window.traitOverrides.remove(UITraitAccessibilityContrast.self)
-            if looks.contains("large") {
-                window.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraLarge
-            }
-            if looks.contains("contrast") { window.traitOverrides.accessibilityContrast = .high }
         }
 
         /// Puts away what a test left open over a window: the keyboard, menus,

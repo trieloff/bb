@@ -35,6 +35,7 @@ private struct Beginning: Encodable {
     var server: String?
     var path = "/"
     var links = ""
+    var card: Card?
     var fold = 0.0
     /// Only for a test of what comes once something can't be taken back any more.
     var undoTime: Double?
@@ -52,6 +53,21 @@ private struct Beginning: Encodable {
     var losesPage = false
     var looks: [String] = []
     var failing: [Failure] = []
+}
+
+/// What's in front in the Inbox of `Waiting.queue`.
+enum Card: String, Encodable {
+    case harbor, cedar, fern, quill, lantern, falcon
+    /// The small things, which belong to several threads.
+    case you
+
+    private enum Keys: CodingKey { case thread, entry }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: Keys.self)
+        try values.encode("thr_flock_\(self == .you ? Card.harbor.rawValue : rawValue)", forKey: .thread)
+        if self == .you { try values.encode("loose:labels", forKey: .entry) }
+    }
 }
 
 /// Requests the server doesn't answer as it should, in the order of asking.
@@ -104,13 +120,24 @@ func until(atMost seconds: Double, _ isSo: () throws -> Bool) rethrows -> Bool {
     return try isSo()
 }
 
+/// Takes a step so many times at most, and none once it's so.
+@MainActor
+func step(atMost times: Int, until isSo: () -> Bool, _ step: () -> Void) {
+    for _ in 0..<times {
+        if isSo() { return }
+        step()
+    }
+}
+
 extension XCUIElement {
     func comes(within seconds: Double = 5) -> Bool { until(within: seconds) { exists } }
     func goes(within seconds: Double = 5) -> Bool { until(within: seconds) { !exists } }
 
     /// Nil if it's gone, for which `frame` would fail the test. A list may take a
-    /// row away and bring it back at any time.
-    var place: CGRect? { (try? snapshot())?.frame }
+    /// row away and bring it back at any time. XCTest looks for more than two seconds for one
+    /// that isn't there, so this asks first.
+    var seen: (any XCUIElementSnapshot)? { exists ? try? snapshot() : nil }
+    var place: CGRect? { seen?.frame }
 
     /// Until it has kept its place for a moment.
     func rest() {
@@ -133,10 +160,10 @@ extension SmokeTests {
     /// begun after that, also from Apple's own.
     var hasQuit: Bool { UserDefaults.standard.string(forKey: "quitWith") == (try? address("BB_SERVER")) }
 
-    /// Begins with the thread in front, or else with a tab: without one named, the
-    /// one that lists all threads.
+    /// Begins with the thread or the card in front, or else with a tab: without one named,
+    /// the one that lists all threads.
     func begin(
-        in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
+        in thread: DemoThread? = nil, on card: Card? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
         fold: Double = 0, undoTime: Double? = nil, inACrowd isCrowded: Bool = false, isDry: Bool = false,
         pinning pinned: [String] = [],
@@ -152,18 +179,18 @@ extension SmokeTests {
         }
         let id = thread?.id
         let beginning = Beginning(
-            server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
+            server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, card: card, fold: fold,
             undoTime: undoTime.map { $0 * patience }, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
             leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, dry: isDry,
             pinned: pinned,
-            waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks,
+            waiting: card == nil ? waiting : .queue, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks,
             failing: failing)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
         XCTAssertTrue(answer.hasBegun, "The app doesn't begin anew")
         isListAtTop = true
-        if thread == nil, isConnected { choose(tab: tab) }
+        if thread == nil, card == nil, isConnected { choose(tab: tab) }
     }
 
     /// Until the keyboard is in the window, with what's above it moved up. XCTest finds it before

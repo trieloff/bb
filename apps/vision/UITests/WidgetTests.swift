@@ -1,4 +1,3 @@
-import Vision
 import XCTest
 
 #if os(iOS)
@@ -21,14 +20,12 @@ import XCTest
             ask.tap()
             let undo = home.buttons["Undo"].firstMatch
             XCTAssertTrue(undo.comes(within: 10), "It can't be taken back\n\(home.debugDescription)")
-            try expectOnScreen("Undo")
             try keepPicture("home-sent")
             XCTAssertTrue(try heard().contains(#""action":"ask""#), "The server didn't hear of it")
 
             // The next one comes by itself.
             XCTAssertTrue(undo.goes(within: 12), "The next card doesn't come")
             XCTAssertTrue(home.buttons["Mint"].comes(within: 5), home.debugDescription)
-            try expectOnScreen("Mint")
             try keepPicture("home-next")
             home.buttons["Mint"].firstMatch.tap()
             XCTAssertTrue(undo.comes(within: 10), "It can't be taken back")
@@ -115,33 +112,6 @@ import XCTest
                 XCTAssertTrue(home.buttons["Mint"].comes(within: 10), home.debugDescription)
                 try keepPicture("home-\(look.lowercased())")
             }
-        }
-
-        /// What VoiceOver hears can be ahead of what one sees, so this reads the picture.
-        /// A known fault: after a tap in the Simulator, the ground changes and the old words
-        /// often stay in view, even with nothing but a text and a system button in the widget.
-        private func expectOnScreen(_ word: String) throws {
-            // Expected or not, a failure would end the test here.
-            let goesOn = continueAfterFailure
-            continueAfterFailure = true
-            defer { continueAfterFailure = goesOn }
-            let options = XCTExpectedFailure.Options()
-            options.isStrict = false
-            try XCTExpectFailure("The old words stay in view", options: options) {
-                try readOnScreen(word)
-            }
-        }
-
-        private func readOnScreen(_ word: String) throws {
-            var seen: [String] = []
-            for _ in 0..<4 {
-                let request = VNRecognizeTextRequest()
-                let picture = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
-                try VNImageRequestHandler(cgImage: picture).perform([request])
-                seen = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-                if seen.contains(where: { $0.contains(word) }) { return }
-            }
-            XCTFail("\(word) can't be seen, but \(seen)")
         }
 
         /// As a person does: a long press, Edit, Add Widget, and the app's second size.

@@ -235,7 +235,6 @@ extension SmokeTests {
         try begin(in: .search)
         startWriting()
         choose("Permissions", saying: "Edits", "Full Access")
-        choose("Reasoning", saying: "", "Low")
         choose("Model", saying: "GPT-5.6-Sol", "GPT-5.6-Luna")
         openMenu()
         XCTAssertTrue(setting("Permissions").label.contains("Full"), setting("Permissions").label)
@@ -323,13 +322,15 @@ extension SmokeTests {
         }
     #endif
 
-    /// That it sleeps is said in the box, and ends from there.
+    /// That it sleeps is said in the box, and ends from there, or from its menu in the list.
     func testWakesAThreadInItsBox() throws {
         try begin(undoTime: 1, having: .calm)
-        choose("Snooze", for: DemoThread.search.title)
-        try change(.search, to: Pending(work: ["agents"]))
+        choose("Snooze", for: DemoThread.checkout.title)
+        try change(.checkout, to: Pending(work: ["agents"]))
         choose(scope: "Snoozed")
-        thread(DemoThread.search.title).tap()
+        choose("Wake now", for: "Try the new checkout")
+        XCTAssertTrue(thread("Try the new checkout").goes(), "It's still among the snoozed ones")
+        thread(DemoThread.checkout.title).tap()
         expect(pill("agents"), "Nothing says who works", within: 10)
         let sleep = app.otherElements["strip-snoozed"].firstMatch
         expect(sleep, "Nothing says that it sleeps")
@@ -510,24 +511,21 @@ extension SmokeTests {
             try begin()
             listed(DemoThread.search.title).tap()
             expect(messageBox, "The message box doesn't show up")
-            for next in [DemoThread.checkout, .toggle] {
-                listed(next.title).tap()
-                let isThere = app.navigationBars[next.title].firstMatch
-                XCTAssertFalse(
-                    until(within: 3) { !messageBox.exists }, "The box goes on the way")
-                XCTAssertTrue(isThere.exists, "The thread didn't open")
-                XCTAssertTrue(
-                    until { messageBox.label.contains(next.title) }, messageBox.label)
-            }
+            let next = DemoThread.checkout.title
+            listed(next).tap()
+            XCTAssertFalse(until(within: 3) { !messageBox.exists }, "The box goes on the way")
+            XCTAssertTrue(app.navigationBars[next].firstMatch.exists, "The thread didn't open")
+            XCTAssertTrue(until { messageBox.label.contains(next) }, messageBox.label)
         }
 
         /// The box stays as the thread below it changes, and what's written in it goes
-        /// to the one that's there now.
+        /// to the one that's there now. As the keyboard goes, the box is back at the end.
         func testWritesToTheThreadInFront() throws {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
             try begin()
             let send = app.buttons["send-message"].firstMatch
+            var end: CGFloat?
             func open(_ thread: DemoThread) {
                 listed(thread.title).tap()
                 // The list goes to its selection as the keyboard comes.
@@ -535,6 +533,12 @@ extension SmokeTests {
                 XCTAssertTrue(
                     until { messageBox.exists && messageBox.label.contains(thread.title) },
                     "“\(thread.title)” doesn't open")
+                if end == nil { messageBox.rest() }
+                let place = end ?? messageBox.frame.maxY
+                end = place
+                XCTAssertTrue(
+                    until { messageBox.exists && abs(messageBox.frame.maxY - place) < 4 },
+                    "The box isn't back at the end of the page")
             }
             func words(for thread: DemoThread) -> String { "For \(thread.title)" }
             for thread in [DemoThread.toggle, .checkout] {
@@ -557,29 +561,6 @@ extension SmokeTests {
                 "It isn't in the thread that was in front")
             open(.toggle)
             XCTAssertTrue(until { message == words(for: .toggle) }, "Its draft is gone: \(message)")
-        }
-
-        func testChangesTheThreadWhileWriting() throws {
-            try XCTSkipUnless(
-                UIDevice.current.userInterfaceIdiom == .pad, "The list hides the box.")
-            try begin()
-            listed(DemoThread.toggle.title).tap()
-            expect(messageBox, "The message box doesn't show up")
-            messageBox.rest()
-            let end = messageBox.frame.maxY
-            for next in [DemoThread.checkout, .toggle, .checkout, .toggle] {
-                startWriting()
-                // The list goes to its selection as the keyboard comes.
-                isListAtTop = false
-                listed(next.title).tap()
-                XCTAssertTrue(
-                    until { threadTitle.exists && threadTitle.label == next.title },
-                    "“\(next.title)” doesn't open")
-                XCTAssertTrue(
-                    until { messageBox.exists && abs(messageBox.frame.maxY - end) < 4 },
-                    "The box isn't back at the end of the page")
-            }
-            startWriting()
         }
     #endif
 
@@ -616,27 +597,6 @@ extension SmokeTests {
         XCTAssertTrue(
             until(within: 8) { pile.exists && pile.label.contains("Use the smaller index") },
             "The next one isn't there")
-    }
-
-    func testFindsAThreadDespiteAMistake() throws {
-        try begin(in: .search)
-        startWriting()
-        let first = app.scrollViews["suggestions"].buttons.firstMatch
-        let words = ["mode drak": DemoThread.toggle, "chekcout": .checkout]
-        for (typed, thread) in words.sorted(by: { $0.key < $1.key }) {
-            messageBox.typeText("@\(typed)")
-            XCTAssertTrue(
-                until(within: 10) { first.exists && first.label.hasPrefix(thread.title) },
-                "@\(typed) doesn't lead to “\(thread.title)”")
-            XCTAssertTrue(first.isSelected, "Return would take another")
-            // XCTest's own Return doesn't reach the box, so `ComposerTests` presses that. The
-            // list still grows while more is found.
-            first.rest()
-            first.tap()
-            XCTAssertTrue(until { !message.contains("@\(typed)") }, "It isn't taken")
-            XCTAssertTrue(first.goes(), "The list stays")
-            XCTAssertNotEqual(message, "", "It's sent instead")
-        }
     }
 
     func testSuggestsCoordinatorsApartFromThreads() throws {

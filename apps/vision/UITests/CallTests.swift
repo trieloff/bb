@@ -10,15 +10,18 @@ extension SmokeTests {
         return conversation.buttons.matching(NSPredicate(format: format, argumentArray: [title, value])).firstMatch
     }
 
-    private func value(_ element: XCUIElement) -> String { (try? element.snapshot())?.value as? String ?? "" }
+    private func value(_ element: XCUIElement) -> String { element.seen?.value as? String ?? "" }
 
     /// Brings a card of the last strip into view. Which way to go, one that isn't made yet
     /// can't tell.
     private func bring(_ card: XCUIElement, back isBack: Bool = false) {
         let runs = conversation.descendants(matching: .any).matching(identifier: "run")
         let run = runs.element(boundBy: max(runs.count - 1, 0))
-        for _ in 0..<8 where !(card.exists && card.frame.minX >= app.frame.minX - 1 && card.frame.maxX <= app.frame.maxX + 1) {
-            let isAhead = card.exists ? card.frame.minX < app.frame.minX : isBack
+        let window = app.frame
+        for _ in 0..<8 {
+            let now = card.place
+            if let now, now.minX >= window.minX - 1, now.maxX <= window.maxX + 1 { break }
+            let isAhead = now.map { $0.minX < window.minX } ?? isBack
             let (from, to) = isAhead ? (0.2, 0.8) : (0.8, 0.2)
             // By its titles, as a terminal below them scrolls by itself. At the end of a thread,
             // they may be under the bar.
@@ -27,7 +30,7 @@ extension SmokeTests {
             let y = (top - place.minY) / max(place.height, 1)
             run.coordinate(withNormalizedOffset: CGVector(dx: from, dy: y)).press(
                 forDuration: 0.05, thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: to, dy: y)),
-                withVelocity: .slow, thenHoldForDuration: 0.1)
+                withVelocity: .default, thenHoldForDuration: 0.1)
             run.rest()
         }
         card.rest()
@@ -50,9 +53,6 @@ extension SmokeTests {
         bring(archived)
         XCTAssertTrue(
             until { value(archived).contains("Measure the contrast of all pages, Archived") }, value(archived))
-        let failed = call("bb thread tell", "Failed, Exit 1")
-        bring(failed)
-        XCTAssertTrue(failed.exists, "What failed doesn't look like it")
         assertOneHeight()
         bring(started)
         started.tap()

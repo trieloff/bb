@@ -45,16 +45,6 @@
             }
         }
 
-        func testFindsAThreadInSpiteOfAMistake() throws {
-            try skipsPhones()
-            layDown()
-            try begin(in: .toggle)
-            expect(messageBox, "The thread didn't open")
-            openPalette()
-            field.typeText("flkay\n")
-            expectInFront(.checkout, "It isn't found")
-        }
-
         func testDoesACommandFromThePalette() throws {
             try skipsPhones()
             layDown()

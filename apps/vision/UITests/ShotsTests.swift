@@ -38,7 +38,7 @@ extension SmokeTests {
 
     /// Asked of one that isn't there, `isSelected` would fail the test.
     private func isMarked(_ index: Int) -> Bool {
-        (try? shots.element(boundBy: index).snapshot())?.isSelected ?? false
+        shots.element(boundBy: index).seen?.isSelected ?? false
     }
 
     /// In a simulator that has just started, the notice may come late and take the tap.
@@ -75,31 +75,20 @@ extension SmokeTests {
 
         // While it stays in front, the system's picker may take half a minute to show it.
         #if os(iOS)
-            try beAway { try take("phone-dark") }
+            try beAway { try take("recording") }
         #else
-            try take("phone-dark")
+            try take("recording")
         #endif
         XCTAssertTrue(until(within: 10) { isMarked(2) }, "A new one doesn't turn up first")
-
-        tapBox()
-        app.typeText("Look")
-        XCTAssertTrue(tray.goes(), "The tray stays while one writes")
-        XCTAssertEqual(message, "Look")
-        XCTAssertTrue(attached(1), "Not just the other one is attached")
-    }
-
-    func testAttachesARecordingOfTheScreen() throws {
-        try take("home-light")
-        try take("recording")
-        try begin(in: .checkout)
-        switchThemOn()
         choose(0)
+
         tapBox()
         app.typeText("Look")
         XCTAssertTrue(tray.goes(), "The tray stays while one writes")
-        let remove = NSPredicate(format: "label BEGINSWITH 'Remove ' AND label ENDSWITH[c] '.mov'")
-        XCTAssertTrue(until { app.buttons.matching(remove).count == 1 }, "The newest isn't the recording")
         XCTAssertEqual(message, "Look")
+        XCTAssertTrue(attached(2), "Not just the other one and the recording are attached")
+        let film = NSPredicate(format: "label BEGINSWITH 'Remove ' AND label ENDSWITH[c] '.mov'")
+        XCTAssertEqual(app.buttons.matching(film).count, 1, "The newest isn't the recording")
     }
 
     func testHasTheMenuBehindTheTray() throws {

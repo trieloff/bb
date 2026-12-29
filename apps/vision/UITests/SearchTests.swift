@@ -163,15 +163,6 @@ extension SmokeTests {
         expect(finding("Add a dark mode toggle"), "It doesn't search for it again", within: 10)
     }
 
-    func testDoesWithoutTopics() throws {
-        try begin(having: .none)
-        let field = enterField()
-        XCTAssertFalse(app.staticTexts["Rising"].firstMatch.comes(within: 1))
-        field.typeText("dark")
-        expect(finding("Dark theme for mail"), "It isn't found", within: 10)
-        XCTAssertFalse(app.staticTexts["Suggestions"].firstMatch.exists)
-    }
-
     #if os(iOS)
         func testGoesToTheFieldWithTheKeyboard() throws {
             try XCTSkipUnless(

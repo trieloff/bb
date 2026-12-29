@@ -517,10 +517,6 @@ export const threadRoutes = {
   "POST pin": pin,
   "PATCH pin-order": placePin,
   "POST unpin": (id) => change(id, { pinnedAt: null, pinSortKey: null }),
-  "POST title/regenerate": () => [
-    { code: "unavailable", message: "No title service is available." },
-    503,
-  ],
   "POST archive-all": (id) => {
     const archivedThreadIds = familyOf(id);
     for (const member of archivedThreadIds)

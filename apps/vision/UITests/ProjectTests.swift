@@ -99,7 +99,7 @@ extension SmokeTests {
             }
             let (low, high) = (middle("Ember tools"), middle("Alder tools"))
             let last = menuItem("New project")
-            for _ in 0..<12 where !(last.exists && last.isHittable) {
+            step(atMost: 12, until: { last.exists && last.isHittable }) {
                 low.press(forDuration: 0, thenDragTo: high, withVelocity: .fast, thenHoldForDuration: 0)
             }
             let end = ["Wren tools", "No project", "New project"].map { menuItem($0) }

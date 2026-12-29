@@ -190,12 +190,11 @@ extension SmokeTests {
             app.typeKey("k", modifierFlags: .command)
             let field = app.textFields["palette-field"].firstMatch
             expect(field, "⌘K doesn't open the palette")
-            try audit("The palette")
             field.typeText("demo")
             let project = app.buttons.matching(
                 NSPredicate(format: "identifier == 'palette-row' AND label CONTAINS 'New thread'"))
             expect(project.firstMatch, "There's no project")
-            try audit("The palette with a project")
+            try audit("The palette")
         }
     #endif
 

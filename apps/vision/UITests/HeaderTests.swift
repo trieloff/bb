@@ -87,11 +87,13 @@ extension SmokeTests {
         expect(threadHeader, "The header went as well", within: 5)
     }
 
-    /// Its water is the edge of the band, and never lies over what's first.
+    /// A thread becomes one from its menu. Its water is the edge of the band, and never lies over what's first.
     func testShowsACoordinatorsWater() throws {
         try begin()
         choose("Coordinator", for: DemoThread.checkout.title)
-        listed(DemoThread.checkout.title).tap()
+        choose(tab: "Projects")
+        expect(thread(DemoThread.checkout.title), "It isn't a coordinator")
+        thread(DemoThread.checkout.title).tap()
         expect(messageBox, "The thread didn't open")
         let message = conversation.staticTexts.firstMatch
         expect(message, "There are no messages")
@@ -108,7 +110,7 @@ extension SmokeTests {
 
     /// A server without covers has the same header, with hills for pictures.
     func testHasAHeaderWithoutPictures() throws {
-        try open(.search)
+        try begin(in: .search)
         openHeader()
         XCTAssertFalse(picture.exists, "It has pictures")
         XCTAssertTrue(app.buttons["Settle"].firstMatch.exists, "It can't be settled")

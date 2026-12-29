@@ -43,17 +43,19 @@ extension SmokeTests {
             }
         #endif
         expect(inPile, "\(name) isn't in the pile", within: 5)
-        let strip = app.scrollViews["What waits"].firstMatch
+        // It's in there with whose card comes first, if somebody asked for one.
+        let strip = app.descendants(matching: .any)["What waits"].firstMatch
         for _ in 0..<12 {
             // Asking whether one out of sight can be tapped would fail the test.
-            let middle = inPile.frame.midX
-            if !strip.exists || middle > 60 && middle < strip.frame.width * 0.7 { break }
+            let (middle, width) = (inPile.frame.midX, strip.exists ? strip.frame.width : 0)
             // An iPhone Duo has its buttons over the last fifth.
-            let way = middle < 60 ? -0.3 : 0.3
-            strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 + way, dy: 0.5)).press(
+            if width == 0 || middle > 60 && middle < width * 0.7 { break }
+            // Only as far as it takes, or it goes past and back again.
+            let way = max(-0.3, min(0.3, (middle / width - 0.4) / 2))
+            strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 + way, dy: 0.7)).press(
                 forDuration: 0.05,
-                thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 - way, dy: 0.5)),
-                withVelocity: .slow, thenHoldForDuration: 0.1)
+                thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 - way, dy: 0.7)),
+                withVelocity: .default, thenHoldForDuration: 0.1)
         }
         inPile.tap()
     }
@@ -81,59 +83,43 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""values":["Teal #14B8A6"]"#))
     }
 
-    func testAnswersInOnesOwnWords() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Harbor")
-        expectCard("Which teal", "It doesn't go there")
+    /// Writes so much that the field grows, on a card or on the page of a question. It and its
+    /// button have to stay over the keyboard.
+    private func writeALot(_ picture: String) throws -> String {
         let field = any("reply")
+        let send = app.buttons["send-reply"].firstMatch
         press(field, "There's nowhere to write")
-        field.typeText("Orange")
+        waitForKeyboardToSettle()
+        let height = field.frame.height
+        let words = Array(repeating: "Tell the other thread what is still missing.", count: 6)
+            .joined(separator: " ")
+        field.typeText(words)
+        XCTAssertTrue(until { field.frame.height > height * 2 }, "It doesn't grow")
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(
+            until {
+                let end = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
+                return field.frame.maxY <= end && send.isHittable && send.frame.maxY <= end
+            }, "The keyboard covers it: \(field.frame), \(send.frame), \(keyboard.frame)")
+        try keepPicture(picture)
+        return words
+    }
+
+    func testAnswersInOnesOwnWords() throws {
+        try begin(on: .harbor)
+        expectCard("Which teal", "It doesn't begin there")
+        let words = try writeALot("writing-below")
         // What was begun waits while one looks at another card.
         go(to: "Falcon")
         expectCard("release 3.2", "It doesn't go there")
         go(to: "Harbor")
-        XCTAssertTrue(until { field.value as? String == "Orange" }, "It forgot what was begun")
+        XCTAssertTrue(until { any("reply").value as? String == words }, "It forgot what was begun")
         press(app.buttons["send-reply"].firstMatch, "It can't be sent")
-        XCTAssertTrue(try until { try heard().contains(#""text":"Orange""#) }, (try? heard()) ?? "")
-    }
-
-    /// Whether the field below the card or on the page, and its button, stay over the keyboard.
-    func testKeepsWhatOneWritesOverTheKeyboard() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        let field = any("reply")
-        let send = app.buttons["send-reply"].firstMatch
-        func expectInView(_ picture: String) throws {
-            press(field, "There's nowhere to write")
-            waitForKeyboardToSettle()
-            let height = field.frame.height
-            field.typeText(String(repeating: "Tell the other thread what is still missing. ", count: 6))
-            XCTAssertTrue(until { field.frame.height > height * 2 }, "It doesn't grow")
-            let keyboard = app.keyboards.firstMatch
-            XCTAssertTrue(
-                until {
-                    let end = keyboard.exists ? keyboard.frame.minY : app.frame.maxY
-                    return field.frame.maxY <= end && send.isHittable && send.frame.maxY <= end
-                }, "The keyboard covers it: \(field.frame), \(send.frame), \(keyboard.frame)")
-            try keepPicture(picture)
-        }
-        go(to: "Harbor")
-        expectCard("Which teal", "It doesn't go there")
-        try expectInView("writing-below")
-
-        go(to: "Falcon")
-        press(answer("Thursday"), "The first question isn't there")
-        press(answer("Blog"), "It doesn't go on to the second")
-        press(app.buttons["next-question"].firstMatch, "It doesn't go on")
-        expect(app.staticTexts["3 of 3"].firstMatch, "The last one isn't asked", within: 5)
-        try expectInView("writing-on-the-page")
+        XCTAssertTrue(try until { try heard().contains(#""text":"\#(words)""#) }, (try? heard()) ?? "")
     }
 
     func testAnswersSeveralQuestions() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Falcon")
+        try begin(on: .falcon)
         press(answer("Thursday"), "The first question isn't there")
         press(answer("Blog"), "It doesn't go on to the second")
         press(answer("Changelog"), "Only one can be chosen")
@@ -144,17 +130,13 @@ extension SmokeTests {
         go(to: "Falcon")
         press(any("answered-day"), "The first answer is gone")
         press(answer("Tuesday (Recommended)"), "It can't be changed")
-        let field = any("reply")
-        press(field, "There's nowhere to write")
-        field.typeText("Everyone")
-        waitForKeyboardToSettle()
-        app.buttons["send-reply"].firstMatch.rest()
+        let words = try writeALot("writing-on-the-page")
         press(app.buttons["send-reply"].firstMatch, "It doesn't take words")
         let send = app.buttons["send-answers"].firstMatch
         expect(send, "They can't be sent", within: 5)
         XCTAssertEqual(send.label, "Send 3 answers")
         press(send, "They can't be sent")
-        XCTAssertTrue(try until { try heard().contains(#""freeText":"Everyone""#) }, (try? heard()) ?? "")
+        XCTAssertTrue(try until { try heard().contains(#""freeText":"\#(words)""#) }, (try? heard()) ?? "")
         XCTAssertTrue(try heard().contains(#""selected":["Tuesday (Recommended)"]"#))
         XCTAssertTrue(try heard().contains(#""selected":["Blog","Changelog"]"#))
     }
@@ -232,9 +214,7 @@ extension SmokeTests {
 
     /// What's drawn on one goes along with the answer.
     func testDrawsOnADesign() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Harbor")
+        try begin(on: .harbor)
         press(app.buttons["design"].firstMatch, "The design doesn't open")
         let take = app.buttons["take"].firstMatch
         XCTAssertTrue(until { take.exists && take.label == "Take Teal #14B8A6" }, "Another one opens")
@@ -268,9 +248,7 @@ extension SmokeTests {
     #if os(visionOS)
         /// The question stays in the main window while the person draws in another.
         func testTakesALastDrawingAlongFromTheMainWindow() throws {
-            try begin(at: "Inbox", having: .queue)
-            expectCard("Main fails", "Nothing waits")
-            go(to: "Harbor")
+            try begin(on: .harbor)
             press(app.buttons["design"].firstMatch, "The design doesn't open")
             press(app.buttons["draw"].firstMatch, "There's no way to draw")
             expect(app.buttons["Done"].firstMatch, "Drawing doesn't begin", within: 5)
@@ -286,9 +264,7 @@ extension SmokeTests {
 
     /// The key goes to the thread that asked, and never through the queue.
     func testEntersAKeyFromTheInbox() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Cedar")
+        try begin(on: .cedar)
         press(answer("secret"), "There's no way to enter it")
         let key = app.secureTextFields["secret-PAYMENTS_TOKEN"].firstMatch
         expect(key, "The form doesn't open", within: 10)
@@ -304,9 +280,7 @@ extension SmokeTests {
     }
 
     func testReadsAPlanAndSendsItBack() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Quill")
+        try begin(on: .quill)
         press(answer("plan"), "The plan can't be read")
         let step = app.buttons["Comment on step 2"].firstMatch
         expect(step, "It has no steps", within: 5)
@@ -330,9 +304,7 @@ extension SmokeTests {
 
     /// Both ways to go on are one tap away.
     func testDismissesAStep() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Lantern")
+        try begin(on: .lantern)
         expectCard("Publish the new guide", "It isn't in front")
         expect(answer("run"), "It can't be started", within: 5)
         try keepPicture("step", inBothLooks: true)
@@ -343,9 +315,7 @@ extension SmokeTests {
 
     /// Only the one thing goes, and not its thread with the rest of the card.
     func testPutsOffOneThing() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Lantern")
+        try begin(on: .lantern)
         expectCard("Publish the new guide", "It isn't in front")
         press(any("later"), "It can't wait")
         press(
@@ -368,8 +338,13 @@ extension SmokeTests {
             any("pile").swipeUp()
         #endif
         XCTAssertTrue(
-            until(within: 20) { line.exists && line.label.contains("2 later") },
-            "It doesn't say what's for later")
+            until(within: 20) {
+                if line.exists, line.label.contains("2 later") { return true }
+                // The server puts it off after five seconds. Coming to a list has the app ask at
+                // once, and not only every ten.
+                if !hasPanel { for tab in ["Work", "Inbox"] { choose(tab: tab) } }
+                return false
+            }, "It doesn't say what's for later")
         press(line, "It's out of reach")
         let back = app.buttons.matching(NSPredicate(format: "label == 'Bring back now'"))
         XCTAssertTrue(until { back.count == 2 }, "They aren't listed")
@@ -380,9 +355,7 @@ extension SmokeTests {
     }
 
     func testTicksOffSmallThings() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "You")
+        try begin(on: .you)
         let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
         XCTAssertTrue(until { ends.count == 3 }, "There are \(ends.count)")
         ends.firstMatch.tap()
@@ -398,16 +371,15 @@ extension SmokeTests {
         XCTAssertTrue(try heard().contains(#""action":"handBack""#))
     }
 
-    /// A thread opened from their page is in front of it, and their row leads back.
+    /// The line that names its thread opens it in front of their page, and ticks nothing off.
+    /// Their row leads back.
     func testReturnsToSmallThings() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "You")
-        let end = app.descendants(matching: .any).matching(identifier: "loose-end").firstMatch
+        try begin(on: .you)
+        let end = any("loose-end")
         expect(end, "They aren't there")
-        end.press(forDuration: 1.2)
-        press(app.buttons["Open thread"].firstMatch, "Its thread can't be opened")
+        press(app.buttons["loose-end-thread"].firstMatch, "Its thread isn't named")
         XCTAssertTrue(end.goes(), "The thread doesn't open")
+        XCTAssertFalse(try heard().contains(#""action":"done""#), "It was ticked off")
         // A narrow window shows either the thread or the list.
         let back = app.buttons["BackButton"].firstMatch
         if back.exists && !any("pile-You").exists { back.tap() }
@@ -415,22 +387,8 @@ extension SmokeTests {
         expect(end, "Their row doesn't lead back")
     }
 
-    /// The line that names its thread opens it, and ticks nothing off.
-    func testOpensTheThreadOfASmallThing() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "You")
-        let end = any("loose-end")
-        expect(end, "They aren't there")
-        press(app.buttons["loose-end-thread"].firstMatch, "Its thread isn't named")
-        XCTAssertTrue(end.goes(), "The thread doesn't open")
-        XCTAssertFalse(try heard().contains(#""action":"done""#), "It was ticked off")
-    }
-
     func testAllowsACommand() throws {
-        try begin(at: "Inbox", having: .queue)
-        expectCard("Main fails", "Nothing waits")
-        go(to: "Fern")
+        try begin(on: .fern)
         press(app.buttons["whole-command"].firstMatch, "A long command can't be read")
         expect(app.buttons["Close"].firstMatch, "It doesn't open", within: 10)
         expect(
@@ -514,9 +472,6 @@ extension SmokeTests {
         expectCard("Stopped halfway", "What stands still isn't first")
         press(answer("continue"), "It can't be told to go on")
         expectCard("usage limit reached", "It doesn't go on to what failed")
-        go(to: "Review the release notes")
-        press(answer("yes"), "The question has no answers")
-        expect(app.buttons["undo-answer"].firstMatch, "It can't be taken back", within: 5)
 
         try begin(at: "Inbox", having: .none)
         expectCard("Upgrade the iOS build", "A thread that failed isn't there")

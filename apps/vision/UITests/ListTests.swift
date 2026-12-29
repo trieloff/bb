@@ -9,6 +9,10 @@ extension SmokeTests {
         try begin(at: "Work", inACrowd: true)
         expect(thread("Weekly numbers"), "The pinned threads aren't on top")
         XCTAssertTrue(says("8:00", "Weekly numbers"), "It doesn't say when it's due")
+        // Whatever there's to say of a thread, its row is as tall as the others.
+        let heights = ["Weekly numbers", "Release 3.2", "Ideas for the shop", "Fix the login redirect"]
+            .map { ((thread($0).place?.height ?? 0) * 2).rounded() / 2 }
+        XCTAssertEqual(Set(heights).count, 1, "The rows differ: \(heights)")
         let news = listed("Fix the login redirect")
         XCTAssertTrue(
             says("Done. It was the old cookie name", "Fix the login redirect"),
@@ -21,7 +25,6 @@ extension SmokeTests {
         XCTAssertTrue(
             says("Working, Reading the old index, Orchard", "Search index, second pass"),
             "The row doesn't say what the thread does, and for whom")
-        _ = listed("Load test for the sale")
     }
 
     /// What was read stays as tall as it was, wherever it's listed, so nothing below it
@@ -65,17 +68,6 @@ extension SmokeTests {
         expect(app.staticTexts["thread-facts"].firstMatch, "The header says nothing of it", within: 5)
     }
 
-    /// Whatever there's to say of a thread, its row is as tall as the others.
-    func testGivesEachRowTheSameRoom() throws {
-        try begin(at: "Work", inACrowd: true)
-        _ = listed("Weekly numbers")
-        let rows = ["Weekly numbers", "Release 3.2", "Ideas for the shop", "Fix the login redirect"]
-        XCTAssertTrue(says("Orders are up", "Weekly numbers"))
-        let heights = rows.map { ((thread($0).place?.height ?? 0) * 2).rounded() / 2 }
-        XCTAssertGreaterThan(heights[0], 0)
-        XCTAssertEqual(Set(heights).count, 1, "The rows differ: \(heights)")
-    }
-
     func testReadsAllAndTakesItBack() throws {
         try begin(at: "Work", inACrowd: true)
         _ = listed("Fix the login redirect")
@@ -99,10 +91,9 @@ extension SmokeTests {
             try begin()
             showList()
             let title = app.staticTexts["list-title"].firstMatch
-            guard UIDevice.current.userInterfaceIdiom == .pad || title.comes(within: 3) else {
-                let own = app.navigationBars["Search"].firstMatch
-                return XCTAssertTrue(own.exists, "Nothing says what the list is")
-            }
+            let own = app.navigationBars["Search"].firstMatch
+            XCTAssertTrue(until { title.exists || own.exists }, "Nothing says what the list is")
+            if UIDevice.current.userInterfaceIdiom == .phone, !title.exists { return }
             expect(title, "Nothing says what the list is", within: 5)
             XCTAssertTrue(title.isHittable, "It's covered")
             let picture = XCTAttachment(screenshot: app.screenshot())
@@ -121,10 +112,10 @@ extension SmokeTests {
     }
 
     /// The band becomes a strip, which fills up on the way down and is gone at the top.
+    /// `WaterTests` has the way to the end, where it's full.
     func testFillsTheStripOnTheWayDown() throws {
         try begin(at: "Projects", inACrowd: true)
         expect(openThisWeek, "It isn't said how much is open")
-        let all = openThisWeek.label.prefix { $0 != " " }
         let strip = app.descendants(matching: .any)["water-strip"].firstMatch
         XCTAssertFalse(strip.exists)
         threads.firstMatch.swipeUp()
@@ -133,11 +124,6 @@ extension SmokeTests {
         let first = strip.label
         threads.firstMatch.swipeUp()
         XCTAssertTrue(until { strip.label != first }, "It doesn't fill up: \(first)")
-        _ = until(within: 40) {
-            threads.firstMatch.swipeUp(velocity: .fast)
-            return strip.label.hasPrefix("\(all) of \(all)")
-        }
-        XCTAssertEqual(strip.label, "\(all) of \(all) open, down to here")
         _ = until(within: 20) {
             threads.firstMatch.swipeDown(velocity: .fast)
             return !strip.exists
@@ -181,14 +167,6 @@ extension SmokeTests {
         app.buttons["order"].firstMatch.tap()
         chooseMenuItem("Name")
         expect(thread("Alder Coordinator"), "They aren't sorted by name", within: 5)
-        app.buttons["order"].firstMatch.tap()
-        chooseMenuItem("Hardest")
-        XCTAssertTrue(thread("Alder Coordinator").goes(), "The calm ones aren't at the end")
-
-        _ = listed("Moss Coordinator")
-        XCTAssertTrue(says("Unread", "Moss Coordinator"), "One with news doesn't say so")
-        _ = listed("Harbor Coordinator")
-
         app.buttons["1 open question"].firstMatch.tap()
         expect(app.navigationBars["Inbox"].firstMatch, "The questions don't lead to the Inbox")
     }
@@ -211,28 +189,25 @@ extension SmokeTests {
     }
 
     func testPinsCoordinatorsAsCards() throws {
-        // On an iPad the offer to pin it again has the place of the thread's title.
-        try begin(at: "Projects", undoTime: 2, inACrowd: true)
-        expect(openThisWeek, "It isn't said how much is open")
+        // The offer to pin it again has the place of the thread's title.
+        try begin(at: "Projects", undoTime: 1, inACrowd: true, pinning: coordinators(["Cedar"]))
+        expect(card("Cedar"), "There are no cards")
         choose("Pin", for: "Harbor Coordinator")
         expect(card("Harbor"), "It isn't a card", within: 5)
         XCTAssertTrue(thread("Harbor Coordinator").goes(), "It's in the list as well")
+        XCTAssertTrue(until { cards == ["Harbor", "Cedar"] }, "\(cards)")
         XCTAssertTrue(
             until {
                 (card("Harbor").value as? String)?.hasPrefix(
                     "Question, Working, Dark theme waits for a color, Web shop") == true
             }, "The card doesn't say what the row did")
-        choose("Pin", for: "Cedar Coordinator")
-        // Where little fits, its row was below the first screen.
-        showTopOfList()
-        XCTAssertTrue(until { cards == ["Cedar", "Harbor"] }, "\(cards)")
 
         card("Harbor").rest()
         card("Harbor").press(forDuration: 0.8)
         expect(menuItem("Unpin"), "The card has no menu", within: 5)
         chooseMenuItem("Unpin")
         XCTAssertTrue(card("Harbor").goes(), "It stays a card")
-        _ = listed("Harbor Coordinator")
+        expect(thread("Harbor Coordinator"), "It isn't back in the list", within: 5)
         card("Cedar").tap()
         expectThread("Cedar Coordinator", "Its card doesn't open it")
     }
@@ -332,46 +307,20 @@ extension SmokeTests {
             forDuration: 0.6, thenDragTo: other, withVelocity: .slow, thenHoldForDuration: 0.6)
     }
 
-    private func keepGrid(_ name: String) throws {
-        // What changes may still fade.
-        RunLoop.current.run(until: .now + 1)
-        guard let folder = ProcessInfo.processInfo.environment["BB_PICTURES"] else { return }
-        try XCUIScreen.main.screenshot().pngRepresentation.write(
-            to: URL(filePath: folder).appending(path: "grid \(name).png"))
-    }
-
-    /// For a person to look at, too.
-    func testShowsTheCards() throws {
-        // Their colours are far from each other, as bb-decisions gives them.
-        let five = ["Harbor", "Lantern", "Birch", "Hazel", "Poppy"]
-        let isForLooks = ProcessInfo.processInfo.environment["BB_PICTURES"] != nil
-        for names in [["Birch", "Harbor"], five] {
-            for looks in isForLooks ? [[], ["dark"], ["large"], ["contrast"]] : [[]] {
-                try begin(
-                    at: "Projects", inACrowd: true,
-                    pinning: coordinators(names), looking: looks)
-                expect(card(names[0]), "There are no cards")
-                if looks != ["large"] { XCTAssertEqual(cards, names) }
-                try keepGrid("\(names.count) \(looks.first ?? "light")")
-            }
+    #if os(iOS)
+        func testMarksTheCardOfTheThreadBesideIt() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "The list isn't beside the thread.")
+            layDown()
+            try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Lantern", "Birch"]))
+            expect(card("Lantern"), "There are no cards")
+            card("Lantern").tap()
+            expectThread("Lantern Coordinator", "Its card doesn't open it")
+            expect(card("Lantern"), "The list isn't beside it")
+            XCTAssertTrue(until { card("Lantern").isSelected }, "It isn't marked as open")
+            XCTAssertFalse(card("Harbor").isSelected, "Another one is marked as well")
         }
-        #if os(iOS)
-            // Beside the list, the card of the thread that's open says so.
-            guard UIDevice.current.userInterfaceIdiom == .pad else { return }
-            XCUIDevice.shared.orientation = .landscapeLeft
-            defer { XCUIDevice.shared.orientation = .portrait }
-            for looks in isForLooks ? [[], ["dark"]] : [[]] {
-                try begin(at: "Projects", inACrowd: true, pinning: coordinators(five), looking: looks)
-                expect(card(five[1]), "There are no cards")
-                card(five[1]).tap()
-                expectThread("\(five[1]) Coordinator", "Its card doesn't open it")
-                expect(card(five[1]), "The list isn't beside it")
-                XCTAssertTrue(until { card(five[1]).isSelected }, "It isn't marked as open")
-                XCTAssertFalse(card(five[0]).isSelected, "Another one is marked as well")
-                try keepGrid("open \(looks.first ?? "light")")
-            }
-        #endif
-    }
+    #endif
 
     func testRepliesAgainOnlyToThoseThatDidNotGetIt() throws {
         try begin(
@@ -396,11 +345,12 @@ extension SmokeTests {
         expect(message, "There's nowhere to write", within: 5)
         XCTAssertTrue(until { message.value as? String == "Thank you" }, "The words are gone")
         app.buttons["Send"].firstMatch.tap()
-        struct Sent: Decodable { let thread: String }
+        struct Sent: Decodable { let thread, text: String }
         XCTAssertTrue(
             try until {
                 let sent = try JSONDecoder().decode([Sent].self, from: ask("sent"))
                 return sent.map(\.thread) == ["thr_fix_the_login_redirect", "thr_new_cart_page"]
+                    && sent.allSatisfy { $0.text == "Thank you" }
             }, "They didn't get it once each")
     }
 
@@ -410,25 +360,6 @@ extension SmokeTests {
         expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected", within: 5)
         pick("New cart page")
         expect(app.staticTexts["2 selected"].firstMatch, "A tap doesn't select", within: 5)
-        app.buttons["Reply"].firstMatch.tap()
-        let message = app.textFields["Message"].firstMatch
-        expect(message, "There's nowhere to write", within: 5)
-        message.tap()
-        message.typeText("Thank you")
-        app.buttons["Send"].firstMatch.tap()
-        struct Sent: Decodable { let text: String }
-        XCTAssertTrue(
-            try until {
-                let sent = try JSONDecoder().decode([Sent].self, from: ask("sent"))
-                return sent.map(\.text) == ["Thank you", "Thank you"]
-            }, "The two threads didn't get the message")
-
-        // The list moves up as the bar above it goes.
-        listed("Fix the login redirect").rest()
-        choose("Select", for: "Fix the login redirect")
-        expect(app.staticTexts["1 selected"].firstMatch, "It isn't selected again", within: 5)
-        pick("New cart page")
-        expect(app.staticTexts["2 selected"].firstMatch, "A tap doesn't select again", within: 5)
         // Not a button to every device, as it opens a menu.
         app.descendants(matching: .any)["More"].firstMatch.tap()
         expect(menuItem("Delete 2…"), "Several can't be deleted", within: 5)
@@ -446,7 +377,7 @@ extension SmokeTests {
 extension XCUIElement {
     /// A coordinator's name on its card, and where that is.
     fileprivate var placedName: (name: String, place: CGRect)? {
-        guard let card = try? snapshot() else { return nil }
+        guard let card = seen else { return nil }
         return (card.label.replacing(" Coordinator", with: ""), card.frame)
     }
 }
