@@ -5,7 +5,7 @@ name: DoubbleVision again
 
 on:
   workflow_run:
-    workflows: [DoubbleVision, DoubbleVision on every device]
+    workflows: [DoubbleVision, "DoubbleVision, every test"]
     types: [completed]
 
 permissions:

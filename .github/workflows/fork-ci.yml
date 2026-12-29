@@ -1,7 +1,7 @@
 name: DoubbleVision
 
 # Checks apps/vision in the fork trieloff/bb: builds it for all its platforms, and runs the
-# unit tests and a few UI tests. fork-nightly.yml runs every test on every device.
+# unit tests and a few UI tests. fork-nightly.yml runs every test on the iPhone.
 # apps/vision/README.md says more. The workflows that came from get-bb/bb stay as they are,
 # but those that need its runners are switched off here. Nothing here needs a secret.
 
@@ -14,7 +14,7 @@ on:
       - ".github/workflows/fork-ci.yml"
       - ".github/actions/*-vision/**"
   push:
-    branches: [merge/after, feat/mac]
+    branches: [merge/after]
     paths: *paths
   workflow_dispatch:
 
@@ -40,7 +40,10 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
+      tree: ${{ steps.scope.outputs.tree }}
+      isWhole: ${{ steps.scope.outputs.isWhole }}
       runs: ${{ steps.scope.outputs.runs }}
       macs: ${{ steps.scope.outputs.macs }}
     steps:
@@ -63,11 +66,14 @@ jobs:
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100" \
               --jq '.[] | .filename, .previous_filename // empty' > "$files" || : > "$files"
           fi
-          # The same commit on two branches is tested once.
-          merged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/merge/after" --jq .object.sha || true)"
-          TWIN=false
-          if [[ "$GITHUB_REF_NAME" != merge/after && "$merged" == "$GITHUB_SHA" ]]; then TWIN=true; fi
-          export TWIN
+          # A pull request that was up to date has tested just what's there after its merge.
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          tested="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree&per_page=100" \
+            --jq '[.artifacts[].workflow_run | select(.head_repository_id == .repository_id)] | length' || echo 0)"
+          TESTED=false
+          if [[ "$tested" -gt 0 ]]; then TESTED=true; fi
+          export TESTED
           node apps/vision/Scripts/scope.mjs < "$files" > "$RUNNER_TEMP/scope.txt"
           tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/scope.txt"
 
@@ -126,3 +132,21 @@ jobs:
       - name: Test the scripts
         if: matrix.scripts
         run: node --test apps/vision/Scripts/*.test.mjs
+
+  # Notes what passed, for the push that follows the merge.
+  tested:
+    name: Note what's tested
+    needs: [scope, checks, macs]
+    if: github.event_name == 'pull_request' && needs.scope.outputs.isWhole == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TREE: ${{ needs.scope.outputs.tree }}
+    steps:
+      - run: echo "$TREE" > "$RUNNER_TEMP/tested.txt"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tested-${{ env.TREE }}
+          path: ${{ runner.temp }}/tested.txt
+          overwrite: true
+          retention-days: 30
