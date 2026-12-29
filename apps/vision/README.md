@@ -916,6 +916,11 @@ Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each. In CI all of them wait four times as long
 (`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
 
+VoiceOver finds nothing beyond the edge of a container (`.accessibilityElement(children:
+.contain)`), and one that grows in place may keep its old size, so mark such a view for tests
+with a plain one behind it instead, as `BoxMark` does. Each accessibility audit looks for what
+lies outside of its container, and any other test can with `expectAllInReach`.
+
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
 up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's
 simulator sends the first keys for the next one to its Home Screen instead, whichever app it is.
