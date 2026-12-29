@@ -43,7 +43,11 @@
             return NavigationStack(path: path(after: front == nil ? 1 : 0)) {
                 Group {
                     if let front {
-                        front.modifier(TalkBelow(shell: shell)).navigationTitle(AppTab.inbox.title)
+                        front.modifier(TalkBelow(shell: shell))
+                            .safeAreaInset(edge: .bottom, spacing: 0) {
+                                if !places.hasInspector(in: .inbox) { StatusLine() }
+                            }
+                            .navigationTitle(AppTab.inbox.title)
                     } else if let thread = places.path(in: places.tab).first {
                         pane(thread)
                     } else {
@@ -111,14 +115,14 @@
 
         func body(content: Content) -> some View {
             content
-                // A card has the room to itself.
-                .inspector(isPresented: .constant(tab != .inbox || places.thread != nil)) {
-                    Group {
+                .inspector(isPresented: .constant(places.hasInspector(in: tab))) {
+                    VStack(spacing: 0) {
                         if places.isOnShow(in: tab), let thread = places.thread {
                             RightSidebar(shell: shell, thread: thread)
                         } else {
                             Color.clear
                         }
+                        StatusLine()
                     }
                     // What's opened in it may need more room than the details do.
                     .inspectorColumnWidth(min: 270, ideal: 300, max: 900)
@@ -128,6 +132,32 @@
                     places.hasRoomForDetails = true
                 }
                 .modifier(TakesPanel(shell: shell, isOnShow: places.isOnShow(in: tab)))
+        }
+    }
+
+    extension AppPlaces {
+        /// A card has the room to itself.
+        fileprivate func hasInspector(in tab: AppTab) -> Bool { tab != .inbox || thread != nil }
+    }
+
+    /// What's open and who's at work, in the corner at the bottom of the right column.
+    private struct StatusLine: View {
+        @Environment(AppModel.self) private var model
+
+        var body: some View {
+            let board = model.board
+            if board.hasLoaded {
+                let status = StatusCounts(
+                    attention: board.desk.attention, decisions: board.decisions, threads: board.threads)
+                HStack(spacing: 14) {
+                    ForEach(status.counts) { CountLabel(count: $0).help($0.spoken) }
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, 16)
+                .frame(height: 28)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("status-line")
+            }
         }
     }
 

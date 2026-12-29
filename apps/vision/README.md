@@ -749,6 +749,10 @@ the talk goes on whatever the app shows.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider.
+- In the bottom right corner a line counts the open issues and pull requests, and the
+  coordinators and workers at work (`StatusCounts.swift`). It's below the inspector, or below
+  the card in the Inbox. So the Inbox's list has only the water of the other coordinators,
+  without the numbers it has on an iPad.
 - The Inbox has the whole card beside its list, as an open iPhone Duo does, not the thread
   with a panel in its message box (`AppPlaces.answersInThreads`). What waits leads there from
   the details, the line over the message box and the decision in the conversation. Back
