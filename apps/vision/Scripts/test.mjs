@@ -40,6 +40,7 @@ import {
   withLogged,
 } from "./results.mjs";
 import { noteRun } from "./runs.mjs";
+import { chooseSimulator, newestSystemFor } from "./simulators.mjs";
 
 const APP = path.dirname(import.meta.dirname);
 const REPO = path.resolve(APP, "../..");
@@ -411,17 +412,22 @@ const simulatorName = ({ model }) => `${model} [bb Vision tests]`;
 
 async function findSimulators() {
   const { devices } = JSON.parse(await simctl("list", "devices", "-j"));
-  return Object.values(devices).flat();
+  return Object.entries(devices).flatMap(([system, those]) =>
+    those.map((device) => ({ ...device, system })),
+  );
 }
 
 async function simulatorFor(simulator) {
   const name = simulatorName(simulator);
-  const known = (await findSimulators()).find(
-    (device) => device.name === name && device.isAvailable,
-  );
-  if (known) return { udid: known.udid, isNew: false };
-  const udid = (await simctl("create", name, simulator.model)).trim();
-  return { udid, isNew: true };
+  const { runtimes } = JSON.parse(await simctl("list", "runtimes", "-j"));
+  const system = newestSystemFor(simulator.model, runtimes);
+  const devices = await findSimulators();
+  const { known, outdated } = chooseSimulator(name, system, devices);
+  const udid =
+    known?.udid ??
+    (await simctl("create", name, simulator.model, system)).trim();
+  for (const old of outdated) await simctl("delete", old.udid);
+  return { udid, isNew: !known };
 }
 
 async function ownSimulators() {
