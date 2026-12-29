@@ -17,11 +17,13 @@ private final class ReadsStub: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
-    private static let news = [(2, "user"), (3, "assistant")].map { seq, role in
+    private static let news = [
+        (2, "user", #"{"isGrouped":false,"kind":"message","status":"accepted"}"#), (3, "assistant", "null"),
+    ].map { seq, role, request in
         """
         ,{"id":"row_\(seq)","threadId":"thr_1","turnId":"turn_1","sourceSeqStart":\(seq),"sourceSeqEnd":\(seq),
          "startedAt":\(seq),"createdAt":\(seq),"kind":"conversation","messageSeq":\(seq),"attachments":null,
-         "role":"\(role)","text":"The tide is in.","turnRequest":null,"initiator":"user","mentions":[],
+         "role":"\(role)","text":"The tide is in.","turnRequest":\(request),"initiator":"user","mentions":[],
          "senderThreadId":null,"systemMessageKind":"unlabeled","systemMessageSubject":null}
         """
     }.joined()

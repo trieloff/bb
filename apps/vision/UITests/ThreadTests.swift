@@ -52,7 +52,6 @@ extension SmokeTests {
         XCTAssertTrue(sheet.goes(), "It stays open")
     }
 
-    /// With more than a screen of news, the end is elsewhere.
     func testBeginsWhereThePersonLeftOff() throws {
         for _ in 0..<2 {
             try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))
@@ -61,9 +60,10 @@ extension SmokeTests {
             ).firstMatch
             expect(new, "Nothing says where the person left off")
             new.rest()
-            let bar = app.navigationBars.firstMatch.frame.maxY
-            XCTAssertTrue(
-                (bar...bar + 60).contains(new.frame.minY), "It's at \(new.frame.minY), the bar ends at \(bar)")
+            let place = new.frame.minY - app.navigationBars.firstMatch.frame.maxY
+            // In a large window the rest may not fill the page.
+            let isAtEnd = !app.buttons["Go to the latest message"].firstMatch.exists
+            XCTAssertTrue(place > 0 && (place < 60 || isAtEnd), "It's \(place) points below the bar")
         }
     }
 
@@ -110,7 +110,7 @@ extension SmokeTests {
         expect(whole, "All of it can't be read", within: 5)
         // The way down to the end may lie over its middle now.
         fault.rest()
-        fault.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.5)).tap()
+        place(24, fault.frame.height / 2, in: fault).tap()
         XCTAssertTrue(whole.goes(), "It stays open")
     }
 

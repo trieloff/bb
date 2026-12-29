@@ -122,9 +122,11 @@ final class SmokeTests: XCTestCase {
 
     func showTopOfList() {
         guard !isListAtTop else { return }
-        var last = CGFloat.nan
-        for _ in 0..<8 {
-            let top = threads.cells.firstMatch.frame.minY
+        var last = ""
+        for _ in 0..<12 {
+            // Rows of one height may come to stand where others did.
+            let row = threads.cells.firstMatch
+            let top = "\(row.frame.minY) \(row.staticTexts.firstMatch.label)"
             if top == last { break }
             last = top
             scroll(threads.firstMatch, down: false)
