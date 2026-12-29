@@ -8,6 +8,9 @@ struct JobsPanel: View {
     let works: [ActiveWork]
     @State private var height = 160.0
 
+    /// On an iPhone it's a sheet, with something to pull it by.
+    private var hasGrabber: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+
     #if os(visionOS)
         private static let most = 620.0
     #else
@@ -29,6 +32,7 @@ struct JobsPanel: View {
                 }
             }
             .padding(12)
+            .padding(.top, hasGrabber ? 12 : 0)
             .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -105,7 +109,8 @@ private struct JobTerminal: View {
                     Text(start, style: .timer)
                         .font(.footnote)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        // The panel's glass would make `secondary` too faint.
+                        .foregroundStyle(.white.opacity(0.65))
                         .fixedSize()
                 }
             }

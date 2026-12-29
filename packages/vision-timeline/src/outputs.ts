@@ -12,6 +12,7 @@ import type { DisplayRequest } from "./display.js";
 const PLACE = /Output is being written to: (\S.*?\.output)(?=[.\s]|$)/u;
 const PREFIX = "job-start:";
 const MOST_FAILURES = 3;
+const REACH = 40;
 
 export interface JobStart {
   command: string;
@@ -70,8 +71,8 @@ export class JobStarts {
       });
       const query = {
         turnId,
-        sourceSeqStart: String(seq - 1),
-        sourceSeqEnd: String(seq + 1),
+        sourceSeqStart: String(Math.max(1, seq - REACH)),
+        sourceSeqEnd: String(seq + REACH),
       };
       return [{ rowId: PREFIX + id, query }];
     });

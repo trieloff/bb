@@ -110,7 +110,7 @@ describe("JobStarts", () => {
     expect(ask(starts, 8)).toEqual([
       {
         rowId: "job-start:a",
-        query: { turnId: "turn", sourceSeqStart: "6", sourceSeqEnd: "8" },
+        query: { turnId: "turn", sourceSeqStart: "1", sourceSeqEnd: "47" },
       },
     ]);
     expect(ask(starts, 9)).toEqual([]);
