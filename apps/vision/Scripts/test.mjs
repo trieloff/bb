@@ -176,6 +176,7 @@ const SIMULATORS = {
       "SmokeTests/testAnswersSeveralQuestions",
       "SmokeTests/testAsksBeforeItMerges",
       "SmokeTests/testAttachesTheLatestScreenshots",
+      "SmokeTests/testAuditsThePalette",
       "SmokeTests/testChangesTheThreadWhileWriting",
       "SmokeTests/testChangesWhatTheAgentMayDo",
       "SmokeTests/testDismissesAStep",
