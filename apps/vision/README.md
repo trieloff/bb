@@ -503,6 +503,8 @@ thread gets the agent, model and place its project usually has.
   other, a form goes from a file, and a HEIC picture is converted to at most 4096 pixels a side.
 - On a Mac an app group is no group of the keychain's, so app and share sheet have
   `BB_KEYCHAIN_GROUP` in common there.
+- A Mac offers the share sheet of any build it comes across, but only starts one with a
+  sandbox. So a test build's is none (`BB_SHARE_POINT`); try it in a signed build.
 
 ### Widget, Live Activity and watch
 
