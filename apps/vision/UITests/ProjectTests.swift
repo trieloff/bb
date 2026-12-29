@@ -74,6 +74,31 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""coordinator":"thr_demo00000003""#), heard)
     }
 
+    func testShowsThePlaceChosenLast() throws {
+        try begin()
+        let begins = app.buttons["New thread"].firstMatch
+        begins.tap()
+        let place = app.buttons["Place"].firstMatch
+        expect(place, "There's no place to choose")
+        XCTAssertEqual(place.value as? String, "Working locally")
+        place.rest()
+        place.tap()
+        expect(menuItem("New worktree"), "There's no other place", within: 5)
+        chooseMenuItem("New worktree")
+        XCTAssertTrue(until { place.value as? String == "New worktree" }, "It isn't chosen")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(place.goes(), "The page stays open")
+        begins.rest()
+        begins.tap()
+        expect(place, "The page doesn't open again")
+        XCTAssertTrue(until { place.value as? String == "New worktree" }, "The place is forgotten")
+        let other = choice("storefront")
+        expect(other, "There's no other project")
+        other.tap()
+        XCTAssertTrue(until { other.isSelected }, "It isn't chosen")
+        XCTAssertTrue(until { place.value as? String == "New worktree" }, "It's only for one project")
+    }
+
     func testChoosesAmongAllProjectsByName() throws {
         try begin(inACrowd: true)
         app.buttons["New thread"].firstMatch.tap()
