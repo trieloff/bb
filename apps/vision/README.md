@@ -1062,6 +1062,10 @@ touches the app, or by hand, once the repository variable `TESTFLIGHT_CI` is `on
 uploads: App Store Connect gives the build to internal groups that take every build, and
 nothing goes to external testers or to Beta App Review.
 
+All three uploads of a run have the same build number, the UTC time at which the run was
+created. If one fails, run only the failed jobs again: App Store Connect takes a number once
+for each platform.
+
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 

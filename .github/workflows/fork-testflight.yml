@@ -16,8 +16,29 @@ permissions:
   contents: read
 
 jobs:
+  # The uploads start when a Mac is free, each at another time, but are one build.
+  number:
+    name: Build number
+    if: vars.TESTFLIGHT_CI == 'on' && github.repository == 'trieloff/bb' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      build: ${{ steps.number.outputs.build }}
+    steps:
+      - id: number
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          created="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)"
+          build="$(date -u -d "$created" +%y%m%d%H%M)"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Build $build of DoubbleVision, from ${GITHUB_SHA:0:9}" >> "$GITHUB_STEP_SUMMARY"
+
   upload:
     name: ${{ matrix.type }}
+    needs: number
     if: vars.TESTFLIGHT_CI == 'on' && github.repository == 'trieloff/bb' && github.ref == 'refs/heads/main'
     strategy:
       fail-fast: false
@@ -53,6 +74,7 @@ jobs:
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          BUILD_NUMBER: ${{ needs.number.outputs.build }}
         run: apps/vision/Scripts/testflight.sh ${{ matrix.type }}
       - name: Remove it again
         if: always()
