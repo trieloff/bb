@@ -252,6 +252,8 @@ const LEFT_OUT_IN_CI = {
     "it encodes a film of noise, for which GitHub's Macs can take more than six minutes",
   "SmokeTests/testAnswersFromTheHomeScreen":
     "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
+  "SmokeTests/testAttachesTheLatestScreenshots":
+    "adding pictures to the simulator's library takes minutes on GitHub's Macs, or never ends",
   "SmokeTests/testTicksThingsOffOnTheHomeScreen":
     "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
   "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
@@ -849,6 +851,7 @@ const REASONS = {
   blind: "The simulator starts no app any more",
   tests: `${TIMES.tests / MINUTE} minutes are over`,
   lost: "The runner of the UI tests broke off",
+  silence: `Nothing was heard for ${TIMES.silence / MINUTE} minutes`,
 };
 
 async function testAll(name, port, build) {
@@ -870,7 +873,9 @@ async function testAll(name, port, build) {
   const isLost = options.retry && hasLostRunner(first, platform);
   const reason = first.tests.startsNoApp
     ? REASONS.blind
-    : (REASONS[first.cut] ?? (isLost && REASONS.lost));
+    : first.cut === "tests" || options.retry
+      ? (REASONS[first.cut] ?? (isLost && REASONS.lost))
+      : null;
   const rest = reason && !isStopping && restOf({ only, skip }, first, platform);
   if (!rest) {
     const failed =
