@@ -136,6 +136,8 @@ final class Composer {
     @ObservationIgnored private var saving: Task<Void, Never>?
 
     static let patience = Duration.seconds(1)
+    /// Tests set it.
+    @ObservationIgnored var now: () -> ContinuousClock.Instant = { .now }
 
     init(
         place: MessageBox.Place, server: PromptServer, drafts: DraftStore, tray: ShotTray = ShotTray(),
@@ -316,7 +318,7 @@ final class Composer {
         guard !isEditing else { return }
         isEditing = true
         isInterrupted = false
-        editingSince = .now
+        editingSince = now()
     }
 
     func ended() {
@@ -329,16 +331,16 @@ final class Composer {
 
     /// Has the box take the keyboard, also if it's still to come.
     func expectWriting() {
-        expectsWriting = .now
+        expectsWriting = now()
         requestFocus(true)
     }
 
     /// Whether it's to take the keyboard as it comes into view.
-    var isExpected: Bool { expectsWriting.map { .now - $0 < .seconds(3) } ?? false }
+    var isExpected: Bool { expectsWriting.map { now() - $0 < .seconds(3) } ?? false }
 
     func requestFocus(_ isFocused: Bool) {
         if !isFocused {
-            leftSince = .now
+            leftSince = now()
             expectsWriting = nil
         }
         focusRequest = FocusRequest(isFocused: isFocused, count: focusRequest.count + 1)
@@ -374,9 +376,9 @@ final class Composer {
             guard panel == .page, isEditing else { return }
             isInterrupted = true
             requestFocus(false)
-            if .now - lastShortcut < Self.patience { onHandOver?() }
+            if now() - lastShortcut < Self.patience { onHandOver?() }
         } else if panels.remove(panel) != nil {
-            if panel == .menu { menuLeft = .now }
+            if panel == .menu { menuLeft = now() }
             goOn()
         }
     }
@@ -394,7 +396,7 @@ final class Composer {
 
     /// Whether a menu is open over the box, or was a moment ago. The touch beside it
     /// that closes it is no reason to stop writing.
-    var hasMenu: Bool { panels.contains(.menu) || .now - menuLeft < Self.patience / 2 }
+    var hasMenu: Bool { panels.contains(.menu) || now() - menuLeft < Self.patience / 2 }
 
     private func goOn() {
         guard isInterrupted, !expectsPanel, panels.isEmpty else { return }
@@ -403,7 +405,7 @@ final class Composer {
     }
 
     func shortcut(_ key: String, _ modifiers: [String: Bool]) {
-        lastShortcut = .now
+        lastShortcut = now()
         onShortcut?(key, modifiers)
     }
 
