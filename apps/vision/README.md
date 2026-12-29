@@ -992,8 +992,12 @@ GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
 iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first. After a
-merge there are no UI tests, and the run takes only two Macs.
+test that fails gets a second try, and the table says what it failed on at first.
+
+GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
+which a change needs. A draft gets none until it's ready, nor does a change to this file or to
+`push`. One to the scripts, other than `test.mjs`, gets the Mac that tests them. After a merge
+there are no UI tests, and the run takes only two.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
 iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
