@@ -6,7 +6,6 @@ struct AgentPageView: View {
     @Environment(PageLook.self) private var look: PageLook?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.threadWaits) private var waits
     let page: AgentPage
     @State private var content: Conversation.PageContent?
     @State private var dressed: Dressed?
@@ -46,8 +45,8 @@ struct AgentPageView: View {
             }
         }
         .onScrollVisibilityChange(threshold: 0.01) { isInView = $0 }
-        .task(id: isInView && !waits) {
-            if isInView, !waits { return isAlive = true }
+        .task(id: isInView && !conversation.waits) {
+            if isInView, !conversation.waits { return isAlive = true }
             guard (try? await Task.sleep(for: Self.patience)) != nil, !isTouched else { return }
             isAlive = false
         }

@@ -46,6 +46,9 @@ final class Conversation {
     let threadID: String
     let projectID: String?
     let pending: Pending
+    /// Whether its messages are laid out while the person is elsewhere. What asks other servers
+    /// or runs an agent's code waits as well.
+    var waits = false
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
     /// The pages, surfaces and pictures in the messages that are here, the latest first.

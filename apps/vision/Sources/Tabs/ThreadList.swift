@@ -43,7 +43,9 @@ struct ThreadList<Content: View>: View {
     }
 
     var body: some View {
-        List(selection: selection) { content }
+        ChosenList(
+            selection: { selection }, beside: { places.hasFloatingSidebars ? opened : nil }, content: content
+        )
             .contextMenu(forSelectionType: String.self) { menu(for: $0) } primaryAction: { ids in
                 // Selecting several, a tap selects.
                 if !isPicking, let id = ids.first { open(id) }
@@ -52,7 +54,6 @@ struct ThreadList<Content: View>: View {
             .environment(\.threadOrder, order)
             .environment(\.threadLinks, links)
             .environment(\.threadsPlace, .list(tab))
-            .environment(\.threadBeside, places.hasFloatingSidebars ? opened : nil)
             #if os(visionOS)
                 .scrollInputBehavior(.enabled, for: .look)
             #endif
@@ -201,6 +202,18 @@ struct ThreadList<Content: View>: View {
         guard let current = places.threads[tab]?.threadID, threads.contains(where: { $0.id == current })
         else { return }
         if let next, model.board.decisions != nil { open(next) } else { places.leave() }
+    }
+}
+
+/// Asks itself what's chosen. If the list around it did, all its rows would be made anew with
+/// each press, as what they can do with threads is handed to them there.
+private struct ChosenList<Content: View>: View {
+    let selection: () -> Binding<Set<String>>
+    let beside: () -> String?
+    let content: Content
+
+    var body: some View {
+        List(selection: selection()) { content }.environment(\.threadBeside, beside())
     }
 }
 

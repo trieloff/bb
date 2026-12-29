@@ -5,13 +5,11 @@ struct ThreadMessages: View {
     @Environment(AppModel.self) private var model
     let shell: WebShell
     let conversation: Conversation
-    /// Whether it's the one to see, and not one that waits behind it.
-    var isShown = true
     @State private var show = PictureShow()
 
     var body: some View {
         ConversationView(
-            conversation: conversation, isShown: isShown,
+            conversation: conversation,
             isIdle: { [weak conversations = shell.conversation] in conversations?.isIdle ?? true },
             onActivity: shell.conversation.stir,
             onScroll: { shell.conversation.isScrolling = $0 },
@@ -27,9 +25,10 @@ struct ThreadMessages: View {
             if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
         // What its automations are called.
-        .task(id: isShown) {
-            guard isShown else { return }
-            await model.board.news.readAppointments(of: conversation.threadID)
+        .background {
+            Presence(conversation: conversation) {
+                await model.board.news.readAppointments(of: conversation.threadID)
+            }
         }
     }
 
@@ -118,7 +117,6 @@ struct ConversationView: View {
     @Environment(\.messageActions) private var actions
     @Environment(\.threadColumn) private var column
     let conversation: Conversation
-    let isShown: Bool
     var onActivity: () -> Void
     /// Whether it moves now.
     var onScroll: (Bool) -> Void
@@ -134,16 +132,15 @@ struct ConversationView: View {
     nonisolated static let space = "messages"
 
     init(
-        conversation: Conversation, isShown: Bool = true, isIdle: @escaping () -> Bool = { true },
+        conversation: Conversation, isIdle: @escaping () -> Bool = { true },
         onActivity: @escaping () -> Void = {},
         onScroll: @escaping (Bool) -> Void = { _ in }, keepsKeyboard: @escaping () -> Bool = { false }
     ) {
         self.conversation = conversation
-        self.isShown = isShown
         self.onActivity = onActivity
         self.onScroll = onScroll
         self.keepsKeyboard = keepsKeyboard
-        _keeper = State(initialValue: ScrollKeeper(for: conversation, isWaiting: !isShown, isIdle: isIdle))
+        _keeper = State(initialValue: ScrollKeeper(for: conversation, isIdle: isIdle))
     }
 
     private struct Edited: Identifiable {
@@ -198,16 +195,12 @@ struct ConversationView: View {
             panels = $0
         }
         .onScrollPhaseChange { _, phase in
-            guard isShown else { return }
+            guard !conversation.waits else { return }
             if phase.isScrolling { onActivity() }
             onScroll(phase.isScrolling)
         }
         .onChange(of: conversation.phase, initial: true) { _, phase in
-            if isShown, phase == .ready { onActivity() }
-        }
-        .onChange(of: isShown) { _, isShown in
-            keeper.sight.wait(!isShown)
-            if isShown, conversation.phase == .ready { onActivity() }
+            if !conversation.waits, phase == .ready { onActivity() }
         }
         .onChange(of: conversation.sentCount) { keeper.goToEnd() }
         .onChange(of: conversation.echo?.id) { _, id in if id != nil { keeper.goToEnd() } }
@@ -260,9 +253,14 @@ struct ConversationView: View {
                 }
             }
         }
-        .environment(\.threadWaits, !isShown)
-        .task(id: isShown) {
-            if isShown { await conversation.follow() }
+        .background {
+            Presence(conversation: conversation) {
+                if conversation.phase == .ready { onActivity() }
+                await conversation.follow()
+            } onChange: {
+                // Before the next frame, which has to have all that shows.
+                keeper.sight.wait($0)
+            }
         }
         .accessibilityIdentifier("conversation")
     }
@@ -271,6 +269,21 @@ struct ConversationView: View {
         var actions = actions
         if conversation.canEdit { actions.edit = { edited = Edited(message: $0) } }
         return actions
+    }
+}
+
+/// Does something while the person is at the thread. It's a view of its own, for the messages to
+/// stay as they are when the person comes or goes.
+private struct Presence: View {
+    let conversation: Conversation
+    let action: () async -> Void
+    var onChange: (_ waits: Bool) -> Void = { _ in }
+
+    var body: some View {
+        let waits = conversation.waits
+        Color.clear.allowsHitTesting(false)
+            .task(id: waits) { if !waits { await action() } }
+            .onChange(of: waits) { _, waits in onChange(waits) }
     }
 }
 
@@ -286,7 +299,6 @@ private struct PatientProgress: View {
 
 private struct TimelineRows: View {
     @Environment(\.threadHeight) private var height
-    @Environment(\.threadWaits) private var waits
     let conversation: Conversation
     let keeper: ScrollKeeper
     @AccessibilityFocusState private var focus: Conversation.Entry.ID?
@@ -299,7 +311,7 @@ private struct TimelineRows: View {
             known.map { $0..<entries.count }
             ?? RowSight.first(of: entries, at: conversation.aim?.id, in: height)
         // Of one that waits, one after the other.
-        let made = waits && known == nil ? 0..<0 : first
+        let made = known == nil && keeper.sight.isWaiting ? 0..<0 : first
         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
             EntryPlace(
                 entry: entry, place: keeper.sight.place(of: entry, isGuess: !made.contains(index)),

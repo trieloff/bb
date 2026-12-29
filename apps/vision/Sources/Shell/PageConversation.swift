@@ -106,6 +106,7 @@ final class PageConversation {
         // Another place among them means nothing.
         var next = staged.filter { one in one === current || wanted.contains { $0 === one } }
         next += wanted.filter { one in !next.contains { $0 === one } }
+        for one in next where !one.isFollowed && one !== current && !one.waits { one.waits = true }
         if next.map(\.identity) != staged.map(\.identity) { staged = next }
     }
 
@@ -131,6 +132,8 @@ final class PageConversation {
         // It's another try every time.
         if current?.threadID != thread.threadID { givenUp.remove(thread.threadID) }
         let next = of(thread)
+        if let next, next.waits { next.waits = false }
+        if let current, current !== next, staged.contains(where: { $0 === current }) { current.waits = true }
         // It stays as it is for when the person comes back.
         if let next, !staged.isEmpty, !staged.contains(where: { $0 === next }) { staged.append(next) }
         if next !== current { current = next }

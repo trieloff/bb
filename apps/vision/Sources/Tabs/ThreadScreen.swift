@@ -150,9 +150,8 @@ struct ThreadStage: View {
         ZStack {
             ForEach(all, id: \.identity) { one in
                 let isShown = one === conversation
-                ThreadMessages(shell: shell, conversation: one, isShown: isShown)
-                    // In its own colours already, or all of it would be drawn anew as it comes.
-                    .colours(of: (isShown ? cover : own(one)).map { SkyColours(hue: $0.hue) })
+                // In its own colours already, or all of it would be drawn anew as it comes.
+                OwnMessages(shell: shell, conversation: one, hue: (isShown ? cover : own(one))?.hue)
                     .opacity(isShown ? 1 : 0)
                     .allowsHitTesting(isShown)
                     .accessibilityHidden(!isShown)
@@ -164,6 +163,18 @@ struct ThreadStage: View {
     private func own(_ one: Conversation) -> Cover? {
         model.board.cover(
             of: .init(profileID: shell.profile.id, threadID: one.threadID, projectID: one.projectID))
+    }
+}
+
+/// Nothing in here changes as the thread comes to the front, so none of it is made again.
+private struct OwnMessages: View {
+    let shell: WebShell
+    let conversation: Conversation
+    let hue: Int?
+
+    var body: some View {
+        ThreadMessages(shell: shell, conversation: conversation)
+            .colours(of: hue.map { SkyColours(hue: $0) })
     }
 }
 

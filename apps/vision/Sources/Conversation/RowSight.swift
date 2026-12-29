@@ -53,7 +53,7 @@ final class RowSight {
     private enum Reach {
         static let now = 0.5
         static let moving = 1.0
-        static let resting = 4.0
+        static let resting = 6.0
         static let far = 7.0
         /// To let go of something takes its time, too.
         static let farMoving = 14.0

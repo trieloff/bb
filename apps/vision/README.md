@@ -1170,7 +1170,7 @@ much room as they're guessed to take until there's time for them. Even that take
 press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
 and lays out up to three more ahead: the one the pointer rests on, then those first in line.
 They're behind the one on show, unseen, and made entry by entry while the person neither
-scrolls nor types. `threadWaits` tells what's in them to hold back: no page of an agent's runs
+scrolls nor types. `Conversation.waits` tells what's in them to hold back: no page of an agent's runs
 there, and no link is looked up. The column has its width from
 the first frame: nothing around it may animate that, or every line breaks anew with each step.
 So an animation goes on what moves, not around the messages, and `ThreadScreen` takes any

@@ -41,7 +41,4 @@ extension EnvironmentValues {
     @Entry var threadColumn = ThreadColumn()
     /// How much of a thread shows at once.
     @Entry var threadHeight = 1000.0
-    /// Whether nobody is at the thread, and it only waits for them. What asks other servers
-    /// or runs an agent's code waits as well.
-    @Entry var threadWaits = false
 }
