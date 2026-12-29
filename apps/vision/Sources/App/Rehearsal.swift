@@ -58,7 +58,10 @@
             else { return }
             isHurried = !UserDefaults.standard.bool(forKey: "animated")
             lingers = UserDefaults.standard.bool(forKey: "lingers")
-            if lingers { InboxFocus.usualTickTime = Self.longTime }
+            if lingers {
+                InboxFocus.usualTickTime = Self.longTime
+                LinkStrip.moment = Self.longTime
+            }
             // Of a test that failed.
             UserDefaults.standard.removeObject(forKey: "pretendFold")
             hurry()

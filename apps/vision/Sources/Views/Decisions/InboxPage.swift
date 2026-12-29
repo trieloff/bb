@@ -116,7 +116,9 @@ private struct StopView: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollPutsKeyboardAway()
             .onChange(of: stop.id) { position.scrollTo(edge: .top) }
+            .keepsFieldInView()
             .accessibilityIdentifier("inbox")
+            .safeAreaBar(edge: .bottom, spacing: 0) { if hasBar(entry) { bar(entry) } }
         case .loose(let entries):
             LooseEnds(focus: focus, entries: entries, part: part, isDone: isDone, pile: pile) {
                 Swiped(focus: focus) {
@@ -158,11 +160,29 @@ private struct StopView: View {
     @ViewBuilder
     private func answers(_ entry: Attention.Entry) -> some View {
         if let form = entry.form {
-            QuestionForm(focus: focus, entry: entry, questions: form, open: open)
+            QuestionForm(focus: focus, entry: entry, questions: form)
         } else {
-            if !entry.actsFromMenu { Answers(focus: focus, entry: entry, open: open) }
-            ReplyRow(focus: focus, entry: entry, open: open)
+            Answers(focus: focus, entry: entry, open: open)
+            if !hasBar(entry) { ReplyRow(focus: focus, entry: entry) }
         }
+    }
+
+    /// Whether the field for words stays in view below the page, over the keyboard. Each of
+    /// several questions has its own on the page.
+    private func hasBar(_ entry: Attention.Entry) -> Bool {
+        part != .card && entry.form == nil && entry.replyAction != nil
+    }
+
+    private func bar(_ entry: Attention.Entry) -> some View {
+        ReplyRow(focus: focus, entry: entry)
+            .environment(\.isInBar, true)
+            .id(entry.id)
+            .disabled(isDone)
+            .opacity(isDone ? 0.45 : 1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: InboxSize.measure)
+            .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder

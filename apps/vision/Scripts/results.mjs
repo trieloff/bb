@@ -1,5 +1,7 @@
 const ENDS =
   /Test Case '-\[(\w+)\.(\w+) (\w+)\]' (passed|failed|skipped) \(([\d.]+)/u;
+const TOO_LONG =
+  /Test Case '-\[(\w+)\.(\w+) (\w+)\]' exceeded execution time allowance/u;
 const TROUBLE = /error: -\[(\w+)\.(\w+) (\w+)\] : (.*)$/u;
 const NO_START =
   /does not have a process ID|Failed to get background assertion for target app/u;
@@ -21,6 +23,16 @@ export function followTests() {
       const [, bundle, suite, test, words] = trouble;
       const id = `${bundle}/${suite}/${test}()`;
       troubles.set(id, [...(troubles.get(id) ?? []), words]);
+    }
+    const late = TOO_LONG.exec(line);
+    if (late) {
+      const [, bundle, suite, test] = late;
+      const name = `${test}()`;
+      const words = { nodeType: "Failure Message", name: "It took too long" };
+      ended.set(`${bundle}/${suite}/${name}`, {
+        ...{ name, nodeIdentifier: `${suite}/${name}`, bundle },
+        ...{ result: RESULTS.failed, children: [words] },
+      });
     }
     const end = ENDS.exec(line);
     if (!end) return;

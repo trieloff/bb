@@ -37,39 +37,41 @@ struct LaterTime: Equatable, Identifiable {
     }
 }
 
-/// The menu beside the field for words: when to come back to an entry, or all that
-/// can be done about it.
+/// The menu beside the field for words: when to come back to an entry.
 struct EntryMenu: View {
     @Environment(\.isInPanel) private var isInPanel
+    @Environment(\.isInBar) private var isInBar
     let focus: InboxFocus
     let entry: Attention.Entry
-    let open: ((Attention.Entry) -> Void)?
 
     var body: some View {
-        let hasAll = entry.actsFromMenu
         Menu {
-            if hasAll {
-                EntryActions(focus: focus, entry: entry, open: open)
-            } else {
-                LaterItems(focus: focus, entry: entry)
-                if entry.isOnCard { ThreadItems(focus: focus, entry: entry) }
-            }
+            LaterItems(focus: focus, entry: entry)
+            if entry.isOnCard { ThreadItems(focus: focus, entry: entry) }
         } label: {
-            Label(hasAll ? "Actions" : "Later", systemImage: hasAll ? "ellipsis" : "clock")
-                .labelStyle(.titleAndIcon)
+            let label = Label("Later", systemImage: "clock")
                 .font(.body.bold())
                 .foregroundStyle(Shade.link)
-                .padding(.horizontal, 16)
-                .frame(minHeight: InboxSize.target)
-                .background(isInPanel ? .hollow : Shade.paper, in: .capsule)
-                .contentShape(.capsule)
-                .lightsUp(in: .capsule)
+            if isInBar {
+                // The words need the room.
+                label.labelStyle(.iconOnly)
+                    .frame(width: InboxSize.target, height: InboxSize.target)
+                    .contentShape(.circle)
+                    .floats(in: .circle, isButton: true)
+            } else {
+                label.labelStyle(.titleAndIcon)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: InboxSize.target)
+                    .background(isInPanel ? .hollow : Shade.paper, in: .capsule)
+                    .contentShape(.capsule)
+                    .lightsUp(in: .capsule)
+            }
         }
         .buttonStyle(.plain)
         .fixedSize()
         // Apple Vision Pro takes no name from a menu's own label.
-        .accessibilityLabel(hasAll ? "Actions" : "Later")
-        .accessibilityIdentifier(hasAll ? "actions" : "later")
+        .accessibilityLabel("Later")
+        .accessibilityIdentifier("later")
     }
 }
 

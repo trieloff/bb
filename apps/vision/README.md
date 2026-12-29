@@ -377,6 +377,9 @@ With the [Decisions](#plugins) plugin on the server:
   you draw goes along with your answer, which needs a bb-decisions that takes
   pictures. A plan can go back with a wish for a single step, and keys and
   passwords go straight to where the agent wants them, never through the plugin.
+  What could start has Run and Dismiss below its card. On the page of a card, the field for
+  your own words floats at the bottom, over the keyboard. Each of several questions has its
+  field right below it, and the page scrolls along as that grows.
   "Later" puts off the one thing alone, which then waits behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
@@ -1093,6 +1096,10 @@ All three uploads of a run have the same build number, the UTC time at which the
 created. If one fails, run only the failed jobs again: App Store Connect takes a number once
 for each platform.
 
+GitHub gives its Macs out in no order. So the first job cancels the pull request runs none of
+whose Macs has begun, and the last one starts them again, however the uploads ended
+(`Scripts/aside.mjs`). It leaves out those that were pushed to, joined or closed meanwhile.
+
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 
@@ -1273,6 +1280,8 @@ for it with the page's box.
 - Between an iPad's floating sidebars, the open header is a card.
 - Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
   button (`SkyBand.strip`).
+- A Mac's sidebar is glass over what the window has below it. A thread's ground has more of
+  its colour there (`BelowSidebar`), or the glass would be grey.
 - `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box
