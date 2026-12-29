@@ -212,8 +212,12 @@ struct SurfaceChartView: View {
     }
 
     private var names: some AxisContent {
-        AxisMarks(values: shownNames) { _ in
-            AxisValueLabel(collisionResolution: .disabled).font(.footnote).foregroundStyle(Shade.softWords)
+        let shown = Set(shownNames)
+        // Of names it goes through all, whichever it's given.
+        return AxisMarks { mark in
+            if let name = mark.as(String.self), shown.contains(name) {
+                AxisValueLabel(collisionResolution: .disabled).font(.footnote).foregroundStyle(Shade.softWords)
+            }
         }
     }
 
