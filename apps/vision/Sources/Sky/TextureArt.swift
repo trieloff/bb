@@ -11,6 +11,8 @@ struct TextureArt: Hashable, Sendable {
         /// The same over a coordinator's water, which stays the clearest line there.
         case sky(bar: Double)
         case open
+        /// The same small, where it stands for the thread among others.
+        case tile
         /// Behind the messages, from the band down.
         case ground
         /// Over the lower edge of an open header's pictures.
@@ -28,17 +30,32 @@ struct TextureArt: Hashable, Sendable {
     var isOnGlass = false
     var size: CGSize
     var scale: Double
-    /// How often the thread was asked something, over time.
-    var turns: [Double] = []
+    /// What it shows where there's no picture.
+    var outline = Outline.peak
 
     /// How far the ground's texture goes, ever weaker.
     static let groundHeight = 150.0
     static let footHeight = 30.0
 
-    var width: Int { Int((size.width * scale).rounded(.up)) }
-    var height: Int { Int((size.height * scale).rounded(.up)) }
+    /// A thread's drawing small. It's the same at every size, only finer or coarser.
+    static func tile(
+        of threadID: String, _ texture: Texture?, hue: Int, isDark: Bool, side: Double, scale: Double
+    ) -> Self {
+        Self(
+            texture: texture, place: .tile, hue: hue, isDark: isDark,
+            size: CGSize(width: tileSide, height: tileSide), scale: side * scale / tileSide,
+            outline: Outline(threadID: threadID))
+    }
+    private static let tileSide = 60.0
+
+    var width: Int { Self.pixels(size.width, scale) }
+    var height: Int { Self.pixels(size.height, scale) }
+    /// A scale that isn't whole may be off by a trace.
+    private static func pixels(_ points: Double, _ scale: Double) -> Int {
+        Int((points * scale - 0.001).rounded(.up))
+    }
     var name: String {
-        "\(texture?.rawValue ?? -1) \(place) \(hue) \(isDark) \(isOnGlass) \(width)x\(height) \(scale) \(turns)"
+        "\(texture?.rawValue ?? -1) \(place) \(hue) \(isDark) \(isOnGlass) \(width)x\(height) \(scale) \(outline.rawValue)"
     }
 
     /// - Parameter picture: what a band shows, as large as this.
@@ -51,7 +68,7 @@ struct TextureArt: Hashable, Sendable {
             case .foot: foot()
             case .top: picture.map { texture == .ribs ? ribs(under($0, bar: size.height - 4)) : shade($0) }
             case .band(let bar), .sky(let bar): band(picture, bar: bar)
-            case .open: band(nil, bar: 0)
+            case .open, .tile: band(nil, bar: 0)
             }
         return pixels?.image
     }
@@ -75,7 +92,7 @@ struct TextureArt: Hashable, Sendable {
                 (0, 0.915, 0.030, -10), (0.26, 0.85, 0.060, -10), (0.5, 0.735, 0.098, -4),
                 (0.74, 0.645, 0.108, 2), (1, 0.555, 0.102, 7),
             ]
-        } else if place == .open {
+        } else if place == .open || place == .tile {
             [
                 (0, 0.215, 0.026, -8), (0.26, 0.315, 0.062, -10), (0.5, 0.455, 0.092, -4),
                 (0.74, 0.61, 0.098, 2), (1, 0.49, 0.100, 8),
@@ -117,8 +134,7 @@ struct TextureArt: Hashable, Sendable {
 
     // MARK: - The hill
 
-    /// How deep in the hill a place is, from 0 to 1. One calm hill, high where the thread
-    /// was asked much.
+    /// How deep in the thread's outline a place is, from 0 to 1.
     private struct Hill {
         let isSky: Bool
         let height: Float
@@ -135,33 +151,16 @@ struct TextureArt: Hashable, Sendable {
 
     private var hill: Hill {
         let shape: (top: Float, rise: Float, soft: Float) =
-            place == .open ? (0.24, 0.40, 0.46) : isOnGlass ? (0.10, 0.55, 0.95) : (0.16, 0.52, 0.92)
-        let ridge = Self.ridge(turns)
+            place == .tile ? (0.20, 0.52, texture == .print ? 0.42 : 0.30) : place == .open ? (0.24, 0.40, 0.46) : isOnGlass ? (0.10, 0.55, 0.95) : (0.16, 0.52, 0.92)
+        let heights = outline.heights
         var isSky = false
         if case .sky = place { isSky = true }
         return Hill(
             isSky: isSky, height: Float(height),
             edges: (0..<width).map {
-                shape.top + shape.rise * (1 - Self.height(ridge, at: Float($0) / Float(width)))
+                shape.top + shape.rise * (1 - Self.height(heights, at: Float($0) / Float(width)))
             },
             soft: shape.soft)
-    }
-
-    /// Points from the left edge to the right, from 0 to 1.
-    static func ridge(_ turns: [Double]) -> [Float] {
-        let count = 9
-        let turns = turns.contains { $0 > 0 } ? turns : [1]
-        var points = [Double](repeating: 0, count: count)
-        for (index, turn) in turns.enumerated() where turn > 0 {
-            // One alone stands in the middle.
-            let place = turns.count == 1 ? 0.5 : Double(index) / Double(turns.count - 1)
-            for point in points.indices {
-                let away = Double(point) - place * Double(count - 1)
-                points[point] += exp(-away * away / 2.6) * (1 + turn).squareRoot()
-            }
-        }
-        let (least, most) = (points.min() ?? 0, points.max() ?? 1)
-        return points.map { Float(($0 - least) / max(1e-6, most - least)) }
     }
 
     /// A smooth line through the points.
@@ -294,6 +293,9 @@ struct TextureArt: Hashable, Sendable {
             (paper, ink, second) = (
                 colour(0.92, 0.029, -10), colour(0.725, 0.100, -4), colour(0.60, 0.108, 5)
             )
+        case (false, true) where place == .tile:
+            // Alone it has to be as light as the other two.
+            (paper, ink, second) = (colour(0.215, 0.026, -8), colour(0.45, 0.092, -6), colour(0.61, 0.098, 4))
         case (false, true):
             (paper, ink, second) = (colour(0.205, 0.026, -8), colour(0.36, 0.078, -6), colour(0.45, 0.092, 4))
         }
@@ -335,7 +337,7 @@ struct TextureArt: Hashable, Sendable {
 
     /// As wide as the window, they're at the same places in the band and below it.
     private var ribs: (width: Int, start: Int) {
-        let rib = max(4, Int(((size.width > 500 ? 26 : 20.1) * scale).rounded()))
+        let rib = max(4, Int(((place == .tile ? 12 : size.width > 500 ? 26 : 20.1) * scale).rounded()))
         return (rib, Int((Double(width % rib) / 2).rounded()) - rib)
     }
 
