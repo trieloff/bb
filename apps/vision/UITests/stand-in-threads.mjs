@@ -233,6 +233,7 @@ const allThreads = () => [
 ];
 
 export function archivedThreads(params) {
+  if (params.has("sourceThreadId")) return [];
   const parent = params.get("parentThreadId");
   const project = params.get("projectId");
   const ids = params.get("threadIds")?.split(",");

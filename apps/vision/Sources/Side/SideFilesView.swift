@@ -20,7 +20,7 @@ struct SideFilesView: View {
     }
 
     #if os(visionOS)
-        /// The end of the bar has the plus.
+        /// The bar has the panes.
         private static let searchPlace = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
     #else
         private static let searchPlace = SearchFieldPlacement.automatic
@@ -28,7 +28,6 @@ struct SideFilesView: View {
 
     var body: some View {
         content
-            .modifier(SideBar(room: room, title: folder.map { ($0 as NSString).lastPathComponent } ?? "Files"))
             .task(id: room.place) { await load() }
     }
 
@@ -40,6 +39,7 @@ struct SideFilesView: View {
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .task(id: words) { await search() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { if room.hasRex { terminal } }
         } else {
             list
         }
@@ -50,6 +50,13 @@ struct SideFilesView: View {
             if let found {
                 ForEach(found) { row($0, isFound: true) }
             } else {
+                if folder == nil {
+                    // It has a ground and a margin of its own.
+                    SideTabRows(room: room, pane: .files)
+                        .listRowInsets(.init(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
                 if folder == nil, !stored.isEmpty {
                     Section("Saved by the agent") {
                         ForEach(stored, id: \.self) { path in
@@ -82,10 +89,28 @@ struct SideFilesView: View {
         }
     }
 
+    /// The thread's session in Rex, in the same folder.
+    private var terminal: some View {
+        Button { Task { await room.openRex() } } label: {
+            HStack(spacing: 8) {
+                if room.isOpening {
+                    ProgressView()
+                } else {
+                    Image(systemName: "apple.terminal").accessibilityHidden(true)
+                }
+                Text("Open in Terminal")
+            }
+        }
+        .buttonStyle(.onDetailsRow)
+        .disabled(room.isOpening)
+        .padding(.vertical, 8)
+        .accessibilityIdentifier("side-terminal")
+    }
+
     @ViewBuilder
     private func row(_ entry: Entry, isFound: Bool = false) -> some View {
         if entry.kind == .directory {
-            NavigationLink(value: SideRoom.Stop.files(in: entry.path)) {
+            NavigationLink(value: SideRoom.Stop.folder(entry.path)) {
                 Label(entry.name, systemImage: "folder").foregroundStyle(Shade.words)
             }
             .listRowBackground(Color.clear)

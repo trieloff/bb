@@ -49,23 +49,18 @@ private struct SideStack: View {
     @Bindable var room: SideRoom
     /// Something in it led elsewhere, and what covers the thread may go.
     let onLeave: () -> Void
-    @State private var address = ""
 
     var body: some View {
         NavigationStack(path: $room.stops) {
-            ScrollViewReader { place in
-                ScrollView {
-                    ThreadDetails(shell: shell, room: room, onLeave: onLeave).padding(16)
-                }
-                .task(id: room.seeksPages) {
-                    guard room.seeksPages else { return }
-                    // The facts above them come in first.
-                    try? await Task.sleep(for: .milliseconds(500))
-                    withAnimation(.unlessStill()) { place.scrollTo(ThreadDetails.pages, anchor: .top) }
-                    room.seeksPages = false
+            Group {
+                switch room.pane {
+                case .details: details
+                case .files: SideFilesView(room: room, folder: nil)
+                case .web: SideWebPane(room: room)
                 }
             }
-            .modifier(SideBar(room: room, title: Self.title))
+            .modifier(SideBar(room: room, title: room.pane.title))
+            .toolbar { ToolbarItem(placement: .principal) { PanePicker(room: room) } }
             .navigationDestination(for: SideRoom.Stop.self) { stop in
                 SideStopView(shell: shell, room: room, stop: stop)
             }
@@ -73,29 +68,12 @@ private struct SideStack: View {
         #if os(visionOS)
             // At the end of the bar, but over it: VoiceOver doesn't find what's in there.
             .overlay(alignment: .topTrailing) {
-                SideButton(room: room).menuStyle(.button).labelStyle(.iconOnly)
-                    .buttonBorderShape(.circle).frame(height: 60).padding(16)
+                if MaximizeButton.isOffered(for: room, in: places) {
+                    MaximizeButton(room: room).labelStyle(.iconOnly)
+                        .buttonBorderShape(.circle).frame(height: 60).padding(16)
+                }
             }
         #endif
-        .alert("Web page", isPresented: $room.asksForAddress) {
-            TextField("Address", text: $address)
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            Button("Cancel", role: .cancel) { address = "" }
-            Button("Open") {
-                if let url = SideTab.address(address) {
-                    room.open(.page(url))
-                } else {
-                    // Once this one is gone.
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(400))
-                        room.failure = "That’s no web address."
-                    }
-                }
-                address = ""
-            }
-        }
         .alert("That didn’t work", isPresented: hasFailed, presenting: failure) { _ in
             Button("OK") {}
         } message: {
@@ -105,12 +83,20 @@ private struct SideStack: View {
         .accessibilityIdentifier("right-sidebar")
     }
 
-    #if targetEnvironment(macCatalyst)
-        /// An inspector goes without: it's always there, and says what it's about.
-        private static let title = ""
-    #else
-        private static let title = "Details"
-    #endif
+    private var details: some View {
+        ScrollViewReader { place in
+            ScrollView {
+                ThreadDetails(shell: shell, room: room, onLeave: onLeave).padding(16)
+            }
+            .task(id: room.seeksPages) {
+                guard room.seeksPages else { return }
+                // The facts above them come in first.
+                try? await Task.sleep(for: .milliseconds(500))
+                withAnimation(.unlessStill()) { place.scrollTo(ThreadDetails.pages, anchor: .top) }
+                room.seeksPages = false
+            }
+        }
+    }
 
     private var failure: String? { room.failure ?? room.tabs.failure }
 
@@ -124,8 +110,23 @@ private struct SideStack: View {
     }
 }
 
-/// The bar of each of its parts: where one is, what can be opened, and a way out of
-/// what covers the thread.
+/// What the sidebar has side by side, in the place of a title.
+private struct PanePicker: View {
+    @Bindable var room: SideRoom
+
+    var body: some View {
+        Picker("Show", selection: $room.pane) {
+            ForEach(SideRoom.Pane.allCases) { Text($0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(maxWidth: 280)
+        .accessibilityIdentifier("side-panes")
+    }
+}
+
+/// The bar of each of its parts: where one is, all of the window for what's open, and a way
+/// out of what covers the thread.
 struct SideBar: ViewModifier {
     @Environment(AppPlaces.self) private var places
     let room: SideRoom
@@ -147,7 +148,9 @@ struct SideBar: ViewModifier {
                     }
                 }
                 #if os(iOS)
-                    ToolbarItem(placement: .topBarTrailing) { SideButton(room: room) }
+                    if MaximizeButton.isOffered(for: room, in: places) {
+                        ToolbarItem(placement: .topBarTrailing) { MaximizeButton(room: room) }
+                    }
                 #endif
             }
     }
@@ -187,27 +190,7 @@ struct SideTitleMenu<Items: View>: ViewModifier {
     }
 }
 
-/// The one at the end of the bar, which has no room for both beside a title.
-private struct SideButton: View {
-    @Environment(AppPlaces.self) private var places
-    let room: SideRoom
-
-    var body: some View {
-        // A sheet is made as high as the window by its upper edge.
-        #if targetEnvironment(macCatalyst)
-            // The person draws the inspector as wide as they like.
-            SideMenu(room: room)
-        #else
-            if !room.stops.isEmpty, !places.isStacked {
-                MaximizeButton(room: room)
-            } else {
-                SideMenu(room: room)
-            }
-        #endif
-    }
-}
-
-/// Gives what shows all of the window, or its side again.
+/// Gives what's open all of the window, or its side again.
 private struct MaximizeButton: View {
     let room: SideRoom
 
@@ -221,45 +204,15 @@ private struct MaximizeButton: View {
         }
         .accessibilityIdentifier("side-maximize")
     }
-}
 
-/// What can be opened.
-private struct SideMenu: View {
-    #if targetEnvironment(macCatalyst)
-        /// The toolbar right above has the other one.
-        private static let symbol = "plus"
-    #else
-        private static let symbol = "ellipsis"
-    #endif
-    let room: SideRoom
-
-    var body: some View {
-        Menu {
-            if room.hasRex {
-                Button("Terminal", systemImage: "apple.terminal") { Task { await room.openRex() } }
-            }
-            if room.plugins["side-chat"] != nil {
-                Button("Side chat", systemImage: "bubble.left.and.text.bubble.right") {
-                    room.open(.sideChat(about: nil))
-                }
-            }
-            Button("Files", systemImage: "folder") { room.open(.files) }
-            Button("Web page…", systemImage: "globe") { room.asksForAddress = true }
-            Divider()
-            Button("Info", systemImage: "info.circle") { room.open(.info) }
-            Button("More…", systemImage: "square.grid.2x2") { room.open(.more) }
-        } label: {
-            if room.isOpening {
-                ProgressView()
-            } else {
-                Label("Open", systemImage: Self.symbol)
-            }
-        }
-        .disabled(room.isOpening)
-        // Apple Vision Pro takes no name from a menu's own label.
-        .accessibilityLabel(room.isOpening ? "Opening" : "Open")
-        .accessibilityHint("Terminal, side chat, files and more beside the thread")
-        .accessibilityIdentifier("side-open")
+    static func isOffered(for room: SideRoom, in places: AppPlaces) -> Bool {
+        #if targetEnvironment(macCatalyst)
+            // The person draws the inspector as wide as they like.
+            false
+        #else
+            // A sheet is made as high as the window by its upper edge.
+            !room.stops.isEmpty && !places.isStacked
+        #endif
     }
 }
 
@@ -275,8 +228,9 @@ private struct SideStopView: View {
             SideChangesView(room: room).modifier(SideBar(room: room, title: "Changes"))
         case .change(let id):
             SideChangeView(room: room, id: id)
-        case .files(let folder):
-            SideFilesView(room: room, folder: folder)
+        case .folder(let path):
+            SideFilesView(room: room, folder: path)
+                .modifier(SideBar(room: room, title: (path as NSString).lastPathComponent))
         case .order:
             SideOrderView(room: room).modifier(SideBar(room: room, title: "Open"))
         case .more:
@@ -336,8 +290,8 @@ struct SideTabMenu<Extra: View>: View {
         if room.tabs.listed.count > 1 {
             Picker("Open", selection: Binding {
                 tab.id
-            } set: {
-                room.stops = [.tab($0)]
+            } set: { id in
+                room.tabs[id].map(room.open)
             }) {
                 ForEach(room.tabs.listed) { tab in
                     Label(room.title(of: tab), systemImage: tab.symbol).tag(tab.id)
@@ -377,10 +331,11 @@ private struct SideWebView: View {
 private struct SideOrderView: View {
     let room: SideRoom
     @State private var mode = EditMode.active
+    private var tabs: [SideTab] { room.listed(in: room.pane) }
 
     var body: some View {
         List {
-            ForEach(room.tabs.listed) { tab in
+            ForEach(tabs) { tab in
                 HStack(spacing: 12) {
                     Image(systemName: tab.symbol).foregroundStyle(Shade.softWords).frame(width: 22)
                         .accessibilityHidden(true)
@@ -390,11 +345,11 @@ private struct SideOrderView: View {
                 .listRowBackground(Color.clear)
             }
             .onDelete { places in
-                room.close(Set(places.map { room.tabs.listed[$0].id }))
-                if room.tabs.listed.isEmpty { room.stops = [] }
+                room.close(Set(places.map { tabs[$0].id }))
+                if tabs.isEmpty { room.stops = [] }
             }
             .onMove { from, to in
-                var ids = room.tabs.listed.map(\.id)
+                var ids = tabs.map(\.id)
                 ids.move(fromOffsets: from, toOffset: to)
                 room.tabs.arrange(ids)
             }
@@ -405,13 +360,16 @@ private struct SideOrderView: View {
     }
 }
 
-/// The tabs in the details.
+/// The tabs of one of the panes.
 struct SideTabRows: View {
     let room: SideRoom
+    let pane: SideRoom.Pane
 
     var body: some View {
-        let tabs = room.tabs.listed
-        if !tabs.isEmpty {
+        let tabs = room.listed(in: pane)
+        // The others say it where they have what opens one.
+        let isMaking = room.isOpening && pane == .details
+        if !tabs.isEmpty || isMaking {
             DetailsGroup(title: "Open", count: tabs.count > 1 ? tabs.count : nil) {
                 ForEach(tabs) { tab in
                     SideTabRow(room: room, tab: tab, detail: tab.detail(among: tabs))
@@ -426,8 +384,52 @@ struct SideTabRows: View {
                             }
                         }
                 }
+                if isMaking {
+                    DetailsRow(symbol: "ellipsis", title: "Opening", action: nil) { ProgressView() }
+                }
             }
         }
+    }
+}
+
+/// The web pages that are open, and a field for one more.
+private struct SideWebPane: View {
+    let room: SideRoom
+    @State private var address = ""
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                DetailsGroup {
+                    HStack(spacing: 12) {
+                        Image(systemName: "globe").foregroundStyle(Shade.softWords).frame(width: 22)
+                            .accessibilityHidden(true)
+                        TextField("Address", text: $address)
+                            .textFieldStyle(.plain)
+                            .keyboardType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .submitLabel(.go)
+                            .onSubmit(open)
+                            .accessibilityIdentifier("side-address")
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: Reach.hand + 4)
+                }
+                SideTabRows(room: room, pane: .web)
+            }
+            .padding(16)
+        }
+    }
+
+    private func open() {
+        guard !address.isEmpty else { return }
+        guard let url = SideTab.address(address) else {
+            room.failure = "That’s no web address."
+            return
+        }
+        address = ""
+        room.open(.page(url))
     }
 }
 
