@@ -956,8 +956,9 @@ check fails and says which build brings them.
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
 committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
-for the same again gets it without a build. The newest two stay, and those in use. So one
-builds, and the others test:
+for the same again gets it without a build. The newest two stay, those in use, and for a day
+the latest of each checkout for each platform, twelve at most. So one builds, and the others
+test:
 
 ```sh
 node Scripts/test.mjs --build-only phone vision
