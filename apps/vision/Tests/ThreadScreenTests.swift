@@ -100,4 +100,60 @@ struct ThreadScreenTests {
         }
         #expect(eye.widths == [660])
     }
+
+    /// Coming back, all of it had to be made again, and stood at its end.
+    @Test func comesBackToWhereThePersonLeftOff() async throws {
+        let (a, b) = (try fill("a"), try fill("b"))
+        let conversations = shell.conversation
+        conversations.show(a)
+        conversations.stage(["a", "b"])
+        staged.window.rootViewController = UIHostingController(
+            rootView: Stage(shell: shell, way: way).environment(model).environment(AppPlaces()))
+        way.thread = a
+        try await Task.sleep(for: .milliseconds(900))
+        let scroll = try #require(scrolls.first { $0.alphaInWindow > 0.9 })
+        #expect(scrolls.count == 2, "The next one isn't laid out")
+        scroll.contentOffset.y -= 700
+        try await Task.sleep(for: .milliseconds(300))
+        let place = scroll.contentOffset.y
+        for thread in [b, a] {
+            conversations.show(thread)
+            way.thread = thread
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        #expect(scrolls.first { $0.alphaInWindow > 0.9 } === scroll)
+        #expect(abs(scroll.contentOffset.y - place) < 1)
+    }
+
+    private struct Stage: View {
+        let shell: WebShell
+        let way: Way
+
+        var body: some View {
+            ZStack {
+                if let thread = way.thread, let conversation = shell.conversation.of(thread) {
+                    ThreadStage(shell: shell, conversation: conversation, isOnShow: true, cover: nil)
+                }
+            }
+        }
+    }
+
+    private var scrolls: [UIScrollView] {
+        var found: [UIScrollView] = []
+        var views: [UIView] = [staged.window]
+        while let view = views.popLast() {
+            if let scroll = view as? UIScrollView, scroll.contentSize.height > 900 { found.append(scroll) }
+            views += view.subviews
+        }
+        return found
+    }
+}
+
+extension UIView {
+    fileprivate var alphaInWindow: Double {
+        var alpha = 1.0
+        var view: UIView? = self
+        while let one = view { (alpha, view) = (alpha * one.alpha * Double(one.layer.opacity), one.superview) }
+        return alpha
+    }
 }

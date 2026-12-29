@@ -52,13 +52,16 @@ final class RowSight {
     /// frame lasts, so most of them are made ahead, while nothing moves.
     private enum Reach {
         static let now = 0.5
-        /// Of a thread that opens, with room for what's less high than guessed.
-        static let first = 1.5
         static let moving = 1.0
         static let resting = 4.0
         static let far = 7.0
         /// To let go of something takes its time, too.
         static let farMoving = 14.0
+        /// Of a thread that waits behind the one on show.
+        static let waiting = 0.5
+        static let farWaiting = 2.0
+        /// At once in the first moment of a thread, which has all that shows by then.
+        static let first = 0.05
         /// Up to where one with a view to itself is in the window, and from where it isn't.
         static let shown = 1.0
         static let hidden = 1.5
@@ -68,10 +71,27 @@ final class RowSight {
     static let edge = 16.0
     static let older = 32.0
     private static let frame = 0.008
+    /// The pause between two entries of a thread nobody is at, for others to get their turn.
+    private static let turn = 0.03
+    /// How long a thread counts as new on show.
+    private static let opening = 0.3
     /// How long it stands still before it counts as resting.
     private static let calm = 0.15
 
     weak var conversation: Conversation?
+    /// Whether the thread is made ready behind the one on show.
+    private(set) var isWaiting = false
+    private var opened = 0.0
+    /// Whether nothing the person does would have to wait.
+    var isIdle: () -> Bool = { true }
+
+    /// Whether anyone is at the thread. Whoever comes finds what shows, made or not.
+    func wait(_ isWaiting: Bool) {
+        self.isWaiting = isWaiting
+        opened = 0
+        if let scroll { look(at: scroll) }
+    }
+
     /// Something above what the person looks at is higher than it was, or less high.
     var onGrowthAbove: (Double) -> Void = { _ in }
     /// What's free above that for the header. A thread may only get it later.
@@ -98,7 +118,8 @@ final class RowSight {
     ) -> Range<Int> {
         guard !entries.isEmpty else { return 0..<0 }
         let aimed = aim.flatMap { id in entries.firstIndex { $0.id == id } }
-        let most = height * Reach.first
+        // With room for what's less high than guessed.
+        let most = height * 1.15
         var end = entries.count
         var room = 0.0
         if let aimed {
@@ -198,8 +219,14 @@ final class RowSight {
         self.scroll = scroll
         let seen = scroll.bounds
         guard seen.height > 0 else { return }
+        if isWaiting, !isIdle() { return look(in: Self.calm) }
+        if opened == 0 { opened = CACurrentMediaTime() }
         let isMoving = scroll.isTracking || CACurrentMediaTime() - lastMove < Self.calm
-        let (soon, far) = isMoving ? (Reach.moving, Reach.farMoving) : (Reach.resting, Reach.far)
+        let isNew = CACurrentMediaTime() - opened < Self.opening
+        let now = isWaiting ? -1 : isNew ? Reach.first : Reach.now
+        let (soon, far) =
+            isWaiting ? (Reach.waiting, Reach.farWaiting)
+            : isMoving ? (Reach.moving, Reach.farMoving) : (Reach.resting, Reach.far)
         var nearest: (distance: Double, place: Place)?
         var farthest: (distance: Double, place: Place)?
         for row in rows {
@@ -209,7 +236,7 @@ final class RowSight {
                 if distance > far, distance > farthest?.distance ?? 0, row.place.height != nil, !row.place.isHeld {
                     farthest = (distance, row.place)
                 }
-            } else if distance <= Reach.now {
+            } else if distance <= now {
                 row.place.isMade = true
             } else if distance <= soon, distance < nearest?.distance ?? .infinity {
                 nearest = (distance, row.place)
@@ -218,7 +245,7 @@ final class RowSight {
         nearest?.place.isMade = true
         farthest?.place.isMade = false
         if nearest != nil || farthest != nil {
-            look(in: Self.frame)
+            look(in: isWaiting ? Self.turn : Self.frame)
         } else if isMoving {
             look(in: Self.calm)
         }

@@ -104,6 +104,20 @@ struct ThreadsAheadTests {
         #expect(ReadingRoom(.init(), most: 4).atOnce == 1)
     }
 
+    @Test func laysOutTheLastAndTheNext() {
+        let room = ReadingRoom(.init(), most: 10, laysOut: true)
+        func stage(_ pointed: String? = nil, now: [String] = []) -> [String] {
+            ThreadsAhead.stage(
+                ready: ["a", "b", "c", "d", "v"], pointed: pointed, visited: ["x", "v", "w", "u"],
+                current: "x", now: now, room)
+        }
+        #expect(stage() == ["x", "v", "w", "a", "b", "c"])
+        // Those that are laid out stay before others.
+        #expect(stage("d", now: ["c", "b"]) == ["x", "v", "w", "d", "b", "c"])
+        #expect(ReadingRoom(.init(), laysOut: false).next == 0)
+        #expect(ReadingRoom(.init(isSavingPower: true), laysOut: true).next == 0)
+    }
+
     @Test func readsAgainWhenTheBoardHasNews() {
         func version(
             attention: Double = 1, read: Double = 1, updated: Double = 1, runs: Bool = false

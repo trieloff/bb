@@ -1162,7 +1162,12 @@ half a minute at most. It only ever reads, so a thread stays unread and its "New
 is where it was. Whatever leads to a thread has `readiesThread`.
 
 As a thread opens, only the entries that show are made (`RowSight.first`); the others are as
-much room as they're guessed to take until there's time for them. Its column has its width from
+much room as they're guessed to take until there's time for them. Even that takes longer than a
+press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
+and lays out up to three more ahead: the one the pointer rests on, then those first in line.
+They're behind the one on show, unseen, and made entry by entry while the person neither
+scrolls nor types. `threadWaits` tells what's in them to hold back: no page of an agent's runs
+there, and no link is looked up. The column has its width from
 the first frame: nothing around it may animate that, or every line breaks anew with each step.
 So an animation goes on what moves, not around the messages, and `ThreadScreen` takes any
 other from them while the thread or the width changes. A test keeps watch over the width of

@@ -86,7 +86,9 @@ struct ThreadScreen: View {
             ZStack {
                 if let conversation {
                     // As it opens there may be no room yet, and all would be laid out for that first.
-                    if proxy.size.width > 0 { ThreadMessages(shell: shell, conversation: conversation) }
+                    if proxy.size.width > 0 {
+                        ThreadStage(shell: shell, conversation: conversation, isOnShow: isOnShow, cover: cover)
+                    }
                 } else {
                     Color.clear.allowsHitTesting(false)
                         .onGeometryChange(for: Double.self) { $0.safeAreaInsets.bottom } action: {
@@ -132,6 +134,41 @@ struct ThreadScreen: View {
             ShellStatus(shell: shell).background { ThreadGround() }
         }
     }
+}
+
+/// The thread's messages, and unseen behind them those of the threads the person was at last or
+/// may go to next. Making a screen of messages takes longer than a press may.
+struct ThreadStage: View {
+    @Environment(AppModel.self) private var model
+    let shell: WebShell
+    let conversation: Conversation
+    let isOnShow: Bool
+    let cover: Cover?
+
+    var body: some View {
+        let all = isOnShow ? shell.conversation.onStage(with: conversation) : [conversation]
+        ZStack {
+            ForEach(all, id: \.identity) { one in
+                let isShown = one === conversation
+                ThreadMessages(shell: shell, conversation: one, isShown: isShown)
+                    // In its own colours already, or all of it would be drawn anew as it comes.
+                    .colours(of: (isShown ? cover : own(one)).map { SkyColours(hue: $0.hue) })
+                    .opacity(isShown ? 1 : 0)
+                    .allowsHitTesting(isShown)
+                    .accessibilityHidden(!isShown)
+                    .zIndex(isShown ? 1 : 0)
+            }
+        }
+    }
+
+    private func own(_ one: Conversation) -> Cover? {
+        model.board.cover(
+            of: .init(profileID: shell.profile.id, threadID: one.threadID, projectID: one.projectID))
+    }
+}
+
+extension Conversation {
+    nonisolated var identity: ObjectIdentifier { ObjectIdentifier(self) }
 }
 
 extension WebShell.Phase {

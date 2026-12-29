@@ -43,8 +43,16 @@ final class PageConversation {
     @ObservationIgnored private var recent: [Conversation] = []
     /// Those that were read before the person came to them.
     @ObservationIgnored private var ahead: [Conversation] = []
+    /// Those whose messages are laid out, seen or not. Empty where only the one on show is.
+    private(set) var staged: [Conversation] = []
     /// Whether the messages on show move under the person's hand.
     @ObservationIgnored var isScrolling = false
+    /// When the person last typed.
+    @ObservationIgnored var typedAt = ContinuousClock.now - .seconds(60)
+    /// Whether nothing the person does would have to wait for something else now.
+    var isIdle: Bool {
+        !isScrolling && current?.phase != .loading && .now - typedAt > .milliseconds(500)
+    }
     /// A message a link leads to, in a thread that isn't here yet.
     @ObservationIgnored private var wanted: (threadID: String, message: Int)?
     @ObservationIgnored private var lastStir = ContinuousClock.now - .seconds(60)
@@ -92,12 +100,26 @@ final class PageConversation {
         ahead.removeAll { !threadIDs.contains($0.threadID) }
     }
 
+    /// Has these laid out ahead, besides the one on show.
+    func stage(_ threadIDs: [String]) {
+        let wanted = threadIDs.compactMap { known($0) ?? readied($0) }
+        // Another place among them means nothing.
+        var next = staged.filter { one in one === current || wanted.contains { $0 === one } }
+        next += wanted.filter { one in !next.contains { $0 === one } }
+        if next.map(\.identity) != staged.map(\.identity) { staged = next }
+    }
+
+    func onStage(with conversation: Conversation) -> [Conversation] {
+        staged.contains { $0 === conversation } ? staged : staged + [conversation]
+    }
+
     /// Those the person was at, the last one first.
     var visited: [String] { recent.map(\.threadID) }
 
     /// Gives back all but the one on show, as the system needs the memory.
     func letGo() {
         ahead = []
+        staged.removeAll { $0 !== current }
         recent.removeAll { $0 !== current && !$0.isFollowed }
     }
 
@@ -109,6 +131,8 @@ final class PageConversation {
         // It's another try every time.
         if current?.threadID != thread.threadID { givenUp.remove(thread.threadID) }
         let next = of(thread)
+        // It stays as it is for when the person comes back.
+        if let next, !staged.isEmpty, !staged.contains(where: { $0 === next }) { staged.append(next) }
         if next !== current { current = next }
         if let next, let index = recent.firstIndex(where: { $0 === next }), index > 0 {
             recent.insert(recent.remove(at: index), at: 0)
@@ -121,6 +145,7 @@ final class PageConversation {
     func giveUp(on conversation: Conversation) {
         givenUp.insert(conversation.threadID)
         recent.removeAll { $0 === conversation }
+        staged.removeAll { $0 === conversation }
         guard conversation === current else { return }
         current = nil
         page?("take", [false])

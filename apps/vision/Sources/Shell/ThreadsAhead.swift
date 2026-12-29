@@ -90,6 +90,8 @@ final class ThreadsAhead {
     private var busy: Set<String> = []
     private var room = ReadingRoom(.init())
     private var look: Task<Void, Never>?
+    private var staging: Task<Void, Never>?
+    private var typing: (any NSObjectProtocol)?
     private var pressure: (any DispatchSourceMemoryPressure)?
     /// Until when the system needs the memory for others.
     private var rest = ContinuousClock.now
@@ -106,7 +108,12 @@ final class ThreadsAhead {
         pressure.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.letGo() } }
         pressure.activate()
         self.pressure = pressure
+        typing = NotificationCenter.default.addObserver(
+            forName: UITextView.textDidChangeNotification, object: nil, queue: .main
+        ) { [weak conversations] _ in MainActor.assumeIsolated { conversations?.typedAt = .now } }
     }
+
+    isolated deinit { typing.map(NotificationCenter.default.removeObserver) }
 
     // MARK: - What's in sight
 
@@ -124,7 +131,7 @@ final class ThreadsAhead {
     /// The pointer came to a thread, or left it.
     func point(at id: String, _ isOn: Bool) {
         if isOn { pointed = id } else if pointed == id { pointed = nil } else { return }
-        if isOn { lookNow() }
+        if isOn { lookNow() } else { stageSoon() }
     }
 
     /// How the threads of a place follow each other there, with those out of sight.
@@ -163,7 +170,43 @@ final class ThreadsAhead {
             Task { @MainActor in self?.lookSoon() }
         }
         conversations.keepAhead(Set(plan).union(busy))
+        stageSoon()
         fill()
+    }
+
+    /// Once the pointer rests: it may only pass over a thread on its way.
+    private func stageSoon() {
+        guard room.left + room.next > 0 else { return }
+        staging?.cancel()
+        staging = Task { [weak self] in
+            var pause = Duration.milliseconds(60)
+            repeat {
+                guard (try? await Task.sleep(for: pause)) != nil else { return }
+                pause = .milliseconds(200)
+            } while self.map { !$0.conversations.isIdle } == true
+            guard let self else { return }
+            let ready = plan.filter {
+                (conversations.known($0) ?? conversations.readied($0))?.isPrepared == true
+            }
+            conversations.stage(
+                Self.stage(
+                    ready: ready, pointed: pointed, visited: conversations.visited,
+                    current: conversations.current?.threadID,
+                    now: conversations.staged.map(\.threadID), room))
+        }
+    }
+
+    /// The threads to have laid out besides the one on show. Those that are stay for as long as
+    /// they may, since each takes its time.
+    static func stage(
+        ready: [String], pointed: String?, visited: [String], current: String?, now: [String],
+        _ room: ReadingRoom
+    ) -> [String] {
+        let left = visited.filter { $0 != current }.prefix(room.left)
+        let others = ready.filter { $0 != current && !left.contains($0) }
+        let next = others.filter { $0 == pointed } + others.filter { $0 != pointed && now.contains($0) }
+            + others.filter { $0 != pointed && !now.contains($0) }
+        return Array([current].compactMap(\.self) + left + next.prefix(room.next))
     }
 
     private var sight: Sight {
@@ -232,6 +275,7 @@ final class ThreadsAhead {
         // Somebody came, and reads it.
         guard !conversation.isFollowed else { return }
         note(version, of: thread, hasWorked)
+        stageSoon()
         if hasWorked, room.hasCards { await conversation.prepareCards(in: height, most: 12) }
     }
 
@@ -241,7 +285,7 @@ final class ThreadsAhead {
 
     /// Waits while the thread on show loads or moves. What the pointer is on doesn't.
     private func isCalm(for id: String) async -> Bool {
-        while conversations.isScrolling || conversations.current?.phase == .loading {
+        while !conversations.isIdle {
             if pointed == id { break }
             guard isOn, (try? await Task.sleep(for: .milliseconds(200))) != nil else { return false }
         }

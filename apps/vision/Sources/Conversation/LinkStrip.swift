@@ -9,6 +9,7 @@ struct LinkStrip: View {
     private let letters: [Notice]
     private let texts: [MessageText]
     private let alignment: HorizontalAlignment
+    @Environment(\.threadWaits) private var waits
     @State private var place = Nearness.far
     /// Those without a preview that were in view by the time that was known.
     @State private var plain: Set<URL> = []
@@ -62,8 +63,8 @@ struct LinkStrip: View {
                     }
                 }
             }
-            .task(id: place == .far ? [] : pages) {
-                if place != .far { await load(pages) }
+            .task(id: place == .far || waits ? [] : pages) {
+                if place != .far, !waits { await load(pages) }
             }
             .sheet(item: $opened) { LetterSheet(letter: $0).environment(conversation) }
             .holdsRow(opened != nil || !plain.isEmpty)

@@ -20,8 +20,10 @@ final class ScrollKeeper {
     init() {}
 
     /// Knows from the first frame where the conversation is to be.
-    init(for conversation: Conversation) {
+    init(for conversation: Conversation, isWaiting: Bool, isIdle: @escaping () -> Bool) {
         sight.conversation = conversation
+        sight.isIdle = isIdle
+        sight.wait(isWaiting)
         takeGrowth = { [weak conversation] in conversation?.takeGrowth() ?? .atEnd }
         takeAim = { [weak conversation] in conversation?.aim }
         isWorking = { [weak conversation] in conversation?.working != nil }

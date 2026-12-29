@@ -28,9 +28,9 @@ struct ConversationViewTests {
     }
 
     /// On the Mac each entry has a view to itself, which works here as well.
-    private func lay(footer: Double, apart: Bool = false) {
+    private func lay(footer: Double, apart: Bool = false, isShown: Bool = true) {
         host.rootView = AnyView(
-            ConversationView(conversation: conversation)
+            ConversationView(conversation: conversation, isShown: isShown)
                 .environment(\.entriesStandApart, apart)
                 .safeAreaBar(edge: .bottom, spacing: 0) { Color.clear.frame(height: footer) }
                 .environment(conversation).environment(model))
@@ -201,6 +201,21 @@ struct ConversationViewTests {
             #expect(try abs(scroll.contentOffset.y - place.y) < 1, "It moves at \(part)")
             #expect(try abs(scroll.contentSize.height - height) < 1)
         }
+    }
+
+    /// Before anyone comes, one entry is made after the other, and only those they'll see.
+    @Test func isMadeReadyBitByBit() async throws {
+        lay(footer: 80, apart: true, isShown: false)
+        let order = (0..<40).map { "row-\($0)" }
+        try await show(order, order.map { Self.answer($0) })
+        try await comes { try draws(in: scroll.bounds) && abs(below) < 2 }
+        try await settle()
+        #expect(stands.count < 12, "\(stands.count) are made")
+        let offset = try scroll.contentOffset.y
+        lay(footer: 80, apart: true)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(try draws(in: scroll.bounds) && abs(below) < 2)
+        #expect(try abs(scroll.contentOffset.y - offset) < 2)
     }
 
     /// What the person wrote into an entry keeps it, and those before it as well.
