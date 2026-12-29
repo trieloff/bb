@@ -102,6 +102,8 @@ final class WristDesk {
     #endif
 
     @ObservationIgnored var holdTime = AttentionAnswer.holdTime
+    /// How long cards wait for their pictures.
+    @ObservationIgnored var pictureTime = Thumbnails.patience
     @ObservationIgnored var feel: (Feeling) -> Void = { $0.play() }
     /// Told what was answered here, or taken back.
     @ObservationIgnored var onAnswer: (Attention.Entry.ID, String, _ isUndone: Bool) -> Void = { _, _, _ in }
@@ -257,9 +259,13 @@ final class WristDesk {
             let attention = try PluginAnswer.result(Attention.self, data)
             guard isStill(server) else { return }
             kept.write(data, as: .queue)
+            // Before the cards that have them, for none to change while one looks.
+            await Thumbnails.follow(attention, with: coordinators.compactMap(\.look), within: pictureTime) {
+                try await server.picture($0)
+            }
+            guard isStill(server) else { return }
             problem = nil
             readAt = .now
-            await showPictures(of: attention)
             receive(attention, asOf: began)
         } catch {
             guard isStill(server), !(error is CancellationError) else { return }
@@ -275,12 +281,6 @@ final class WristDesk {
         }
         let workAge = kept.read(.work).map { -$0.time.timeIntervalSinceNow }
         if water == nil || (workAge ?? .infinity) > Self.coordinatorsAge { await refreshWater() }
-    }
-
-    /// Before the cards that have them, for none to change while one looks.
-    private func showPictures(of attention: Attention) async {
-        guard let link = server as? ServerLink else { return }
-        await Thumbnails.follow(attention, with: coordinators.compactMap(\.look), by: link)
     }
 
     /// A watch may be handed another server while the last one still answers.

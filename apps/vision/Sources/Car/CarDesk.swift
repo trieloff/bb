@@ -72,9 +72,10 @@ final class CarDesk {
         let began = ContinuousClock.now
         do {
             let attention = try await link.attention()
-            problem = nil
             // For the rows to have them from the start.
-            await Thumbnails.follow(attention, by: link)
+            await Thumbnails.follow(attention) { try await link.picture($0) }
+            guard link === self.link else { return }
+            problem = nil
             desk.receive(attention, asOf: began)
             fetchPictures()
         } catch is CancellationError {

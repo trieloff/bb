@@ -14,6 +14,8 @@ private actor FakeServer: WristServer {
     let hasWork: Bool
     /// How long an answer takes to arrive.
     var delay = Duration.zero
+    /// A thread's picture, which it never sends.
+    var hangingPicture: String?
     private(set) var log: [String] = []
 
     init(_ entries: [Entry], hasWork: Bool = true) {
@@ -25,6 +27,13 @@ private actor FakeServer: WristServer {
     func refuse(_ reason: String?) { refusal = reason }
     func fail(_ error: (any Error)?) { failure = error }
     func wait(_ delay: Duration) { self.delay = delay }
+    func hang(on picture: String) { hangingPicture = picture }
+
+    func picture(_ hash: String) async throws -> Data {
+        log.append("picture \(hash)")
+        try await Task.sleep(for: .seconds(600))
+        return Data()
+    }
 
     func queue() async throws -> Data {
         try? await Task.sleep(for: delay)
@@ -43,6 +52,7 @@ private actor FakeServer: WristServer {
         return try JSONSerialization.data(withJSONObject: [
             "result": [
                 "entries": entries, "held": [], "coordinators": ["total": 3, "working": 1],
+                "covers": hangingPicture.map { [["threadId": "thr_harbor", "hue": 40, "picture": $0]] } ?? [],
             ]
         ])
     }
@@ -146,6 +156,23 @@ struct WristDeskTests {
         // Harbor has the cards, Lantern works, and the Pier rests.
         #expect(desk.mates.map(\.name) == ["Harbor", "Lantern", "Pier"])
         #expect(desk.mates[1].pace.state == .working)
+    }
+
+    /// It gets its drawing then.
+    @Test func showsACardWhosePictureNeverComes() async throws {
+        let server = FakeServer([.init(id: "a", kind: "question")])
+        // One of its own, as the device keeps those that came.
+        let hash = UUID().uuidString.lowercased().replacing("-", with: "")
+        await server.hang(on: hash)
+        let desk = WristDesk(kept: Kept(folder: folder))
+        desk.pictureTime = .milliseconds(200)
+        desk.attach(server)
+        let began = ContinuousClock.now
+        await desk.refresh()
+        #expect(desk.stops.map(\.id) == ["a"] && desk.readAt != nil)
+        #expect(ContinuousClock.now - began < .seconds(10))
+        #expect(await server.log == ["picture \(hash)"], "It wasn't asked for")
+        #expect(try entry(desk, "a").shown.picture == hash && !Thumbnails.has(hash))
     }
 
     /// As a tap on the face or on the iPhone's Live Activity does.

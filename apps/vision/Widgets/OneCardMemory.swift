@@ -143,13 +143,14 @@ actor OneCardReader {
             guard let link else { throw ServerLink.Failure.needsApp }
             let data = try await link.call("listQueue", [String: String]())
             let time = Date.now
+            let attention = try PluginAnswer.result(Attention.self, data)
             // A widget is drawn once, so its picture has to be here before.
-            await Thumbnails.follow(try PluginAnswer.result(Attention.self, data), by: link)
+            async let pictures: Void = Thumbnails.follow(attention) { try await link.picture($0) }
             let isOld = before.flockReadAt.map { time.timeIntervalSince($0) > flockAge } ?? true
             let isWorkOld = before.workReadAt.map { time.timeIntervalSince($0) > Self.workAge } ?? true
             async let coordinators = isOld ? try? link.call("listCoordinators", [String: String]()) : nil
             async let answer = isWorkOld ? try? link.call("listWork", [String: String]()) : nil
-            let (flock, work) = await (coordinators, answer)
+            let (flock, work, _) = await (coordinators, answer, pictures)
             return change {
                 $0.receive(data, at: time)
                 if let work, (try? ServerLink.water(in: work)) != nil {

@@ -130,9 +130,11 @@
                 FlockKeeper.shared.follow(wish)
                 return
             }
+            let covers = model.board.covers
             Task {
-                if let file = await model.board.covers.file(of: hash), let picture = try? Data(contentsOf: file) {
-                    Thumbnails.keep(picture, as: hash)
+                await Thumbnails.bring([hash]) { hash in
+                    guard let file = await covers.file(of: hash) else { throw URLError(.cannotLoadFromNetwork) }
+                    return try Data(contentsOf: file)
                 }
                 // What came meanwhile is shown already.
                 if wish == news.wish { FlockKeeper.shared.follow(wish) }

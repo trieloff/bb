@@ -1308,8 +1308,9 @@ for it with the page's box.
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue
   has the hue and the thumbnail of each thread in it, `ThreadLook`, and `LookTile` draws that.
   `Thumbnails` keeps small copies where the app and its widgets find them, as a widget can't
-  load one while it's drawn. For the Lock Screen the app or the widget brings it. Without
-  one, or with an older bb-decisions, they have the drawing.
+  load one while it's drawn. They're loaded side by side, and nothing waits for them longer than
+  three seconds: what comes later shows the next time. For the Lock Screen the app or the widget
+  brings it. Without one, or with an older bb-decisions, they have the drawing.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of three textures by its ID, whatever its pictures are: grain, print or

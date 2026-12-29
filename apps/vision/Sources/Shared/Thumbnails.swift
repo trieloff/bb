@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import Synchronization
 import UniformTypeIdentifiers
 
 /// Small copies of threads' pictures, in the folder that an app shares with its widgets.
@@ -9,14 +10,17 @@ enum Thumbnails {
     /// The widgets show one after the other, and nobody goes through more ahead.
     private static let most = 8
 
-    private static let folder: URL? = AppGroup.id
-        .flatMap { FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0) }?
-        .appending(path: "Library/Caches/thumbnails")
+    private static let folder: URL = {
+        let group = AppGroup.id.flatMap {
+            FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: $0)
+        }
+        return (group?.appending(path: "Library/Caches") ?? .cachesDirectory).appending(path: "thumbnails")
+    }()
 
     private static func file(_ hash: String) -> URL? {
         // It becomes the name of a file.
         guard !hash.isEmpty, hash.allSatisfy(\.isHexDigit) else { return nil }
-        return folder?.appending(path: "\(hash).jpg")
+        return folder.appending(path: "\(hash).jpg")
     }
 
     /// Nil if it isn't here.
@@ -69,26 +73,61 @@ enum Thumbnails {
         return context?.makeImage() ?? cut
     }
 
-    /// Brings those of what waits, and lets go of the others.
+    /// Loads a picture by its hash.
+    typealias Load = @Sendable (String) async throws -> Data
+
+    /// How long anyone waits for pictures, however many there are. What waits for the person is
+    /// worth more than how it looks.
+    static let patience: Duration = .seconds(3)
+    private static let underWay = Mutex<Set<String>>([])
+
+    /// Brings those of what waits, the first cards' first, and lets go of the others.
     /// - Parameter looks: those of other threads to show.
     static func follow(
-        _ attention: Attention, with looks: [ThreadLook] = [], by link: ServerLink
+        _ attention: Attention, with looks: [ThreadLook] = [], within limit: Duration = patience, by load: @escaping Load
     ) async {
-        guard let folder else { return }
-        let wanted = Set(
-            attention.stops.prefix(most).compactMap { $0.entries.first?.shown.picture }
-                + looks.compactMap(\.picture))
-        for hash in wanted where !has(hash) {
-            guard
-                let picture = try? await link.send(
-                    "GET", "plugins/decisions/http/cover-picture",
-                    query: [URLQueryItem(name: "hash", value: hash)], canRepeat: true)
-            else { continue }
-            keep(picture, as: hash)
-        }
+        var wanted: [String] = []
+        let cards = attention.stops.prefix(most).compactMap { $0.entries.first?.shown.picture }
+        for hash in cards + looks.compactMap(\.picture) where !wanted.contains(hash) { wanted.append(hash) }
+        await bring(wanted, within: limit, by: load)
         let kept = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         for file in kept where !wanted.contains(file.deletingPathExtension().lastPathComponent) {
             try? FileManager.default.removeItem(at: file)
         }
+    }
+
+    /// Loads those that aren't here side by side. Whoever asks goes on when the time is over, and
+    /// what comes later is there the next time.
+    static func bring(_ hashes: [String], within limit: Duration = patience, by load: @escaping Load) async {
+        let missing = hashes.filter { !has($0) && file($0) != nil }
+            .filter { hash in underWay.withLock { $0.insert(hash).inserted } }
+        guard !missing.isEmpty else { return }
+        let (end, over) = AsyncStream.makeStream(of: Void.self)
+        Task {
+            await withTaskGroup(of: Void.self) { group in
+                for hash in missing {
+                    group.addTask {
+                        if let picture = try? await load(hash) { keep(picture, as: hash) }
+                        underWay.withLock { _ = $0.remove(hash) }
+                    }
+                }
+            }
+            over.finish()
+        }
+        let clock = Task {
+            try? await Task.sleep(for: limit)
+            over.finish()
+        }
+        for await _ in end {}
+        clock.cancel()
+    }
+}
+
+extension ServerLink {
+    /// A thread's picture by its hash, at most 900 pixels wide.
+    func picture(_ hash: String) async throws -> Data {
+        try await send(
+            "GET", "plugins/decisions/http/cover-picture", query: [URLQueryItem(name: "hash", value: hash)],
+            canRepeat: true)
     }
 }
