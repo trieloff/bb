@@ -331,7 +331,8 @@ With the [Decisions](#plugins) plugin on the server:
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
-  are below, along with those that a coordinator of several looks after. The water needs a
+  are below, and those whose repository is archived on GitHub are folded at the end
+  (`listProjectStates`, which also says when archived threads were last used). The water needs a
   bb-decisions with `listWork`; with an older one the rows are the same without it.
 - **A project's picture** is what its repository shows on GitHub, or else the first
   picture of its README, or its owner's icon, in the project's own colour where

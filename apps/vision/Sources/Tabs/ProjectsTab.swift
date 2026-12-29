@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// All projects: first the coordinators the Decisions plugin knows, with their
-/// threads, then those without one.
+/// threads, then the projects without one.
 struct ProjectsTab: View {
     let shell: WebShell
 
@@ -15,6 +15,7 @@ private struct ProjectList: View {
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
     @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
+    @AppStorage("showsArchivedProjects") private var showsArchived = false
     /// Unread ones keep their place until the person leaves the list.
     @State private var opened: Set<String> = []
     /// Beside the list, where an iPhone Duo has its buttons and the time.
@@ -40,8 +41,7 @@ private struct ProjectList: View {
         let coordinators = order.sort(
             lists.coordinators.filter { !$0.thread.isPinned }, decisions, attention, opened: opened,
             at: board.time)
-        let others = ProjectListItem.items(
-            board.projects, coordinators: decisions.coordinators, by: order)
+        let others = OtherProjects(board.projects, decisions: decisions, by: order)
         let water = board.water.water
         ThreadList(tab: .projects, families: coordinators, cards: pinned) {
             if !pinned.isEmpty {
@@ -82,16 +82,21 @@ private struct ProjectList: View {
                     OrderMenu(order: $order)
                 }
             }
-            if !others.isEmpty {
+            if !others.current.isEmpty {
                 Section {
-                    ForEach(others) { item in
-                        ProjectButton(
-                            item: item, open: open, begin: { places.begin(in: item.id, with: shell) },
-                            search: { places.search(.project(id: item.id, name: item.project.name)) })
-                    }
+                    rows(others.current)
                 } header: {
                     if !lists.coordinators.isEmpty {
-                        ListHeading(title: "Other projects", count: others.count)
+                        ListHeading(title: "Other projects", count: others.current.count)
+                    }
+                }
+            }
+            if !others.archived.isEmpty {
+                Section {
+                    if showsArchived { rows(others.archived) }
+                } header: {
+                    ListHeading(title: "Archived projects", count: 0) {
+                        ArchivedButton(count: others.archived.count, isOpen: $showsArchived)
                     }
                 }
             }
@@ -160,10 +165,12 @@ private struct ProjectList: View {
         }
     }
 
-    private func open(_ thread: ThreadSummary) {
-        guard let server = model.activeProfileID else { return }
-        places.open(
-            ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID))
+    private func rows(_ projects: [ProjectSummary]) -> some View {
+        ForEach(projects) { project in
+            ProjectButton(
+                project: project, begin: { places.begin(in: project.id, with: shell) },
+                search: { places.search(.project(id: project.id, name: project.name)) })
+        }
     }
 
     private func questions(_ attention: Attention?, of decisions: Decisions) -> Int {
@@ -176,19 +183,29 @@ private struct ProjectList: View {
     }
 }
 
-/// Leads to the coordinator that looks after a project, or to a first thread of it.
+/// Shows the archived projects, or hides them.
+private struct ArchivedButton: View {
+    let count: Int
+    @Binding var isOpen: Bool
+
+    var body: some View {
+        Button { withAnimation { isOpen.toggle() } } label: { FoldLabel(count: count, isOpen: isOpen) }
+            .buttonStyle(RoomyButtonStyle(height: RowSize.least))
+            .padding(.vertical, -10)
+            .accessibilityLabel("Archived projects")
+            .accessibilityValue("\(count), \(isOpen ? "shown" : "hidden")")
+            .accessibilityIdentifier("archived-projects")
+    }
+}
+
+/// Leads to a new thread of a project.
 private struct ProjectButton: View {
-    let item: ProjectListItem
-    let open: (ThreadSummary) -> Void
+    let project: ProjectSummary
     let begin: () -> Void
     let search: () -> Void
 
     var body: some View {
-        Button {
-            if let coordinator = item.coordinator { open(coordinator) } else { begin() }
-        } label: {
-            ProjectRow(item: item)
-        }
+        Button(action: begin) { ProjectRow(project: project) }
         .buttonStyle(.plain)
         .contextMenu {
             Button("New thread", systemImage: "square.and.pencil", action: begin)
