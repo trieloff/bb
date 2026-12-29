@@ -7,7 +7,9 @@ Lints, tests and CI enforce most conventions; their failure messages say what to
 This is the fork `trieloff/bb`. Its core work is DoubbleVision (earlier: bb Vision), the native SwiftUI bb app for Apple Vision Pro, iPhone, iPad, Mac and Apple Watch. The rest of the repository is upstream bb.
 
 - Remotes: `origin` is the fork, `upstream` is `get-bb/bb`. Push and open pull requests on the fork; go to `get-bb/bb` only when asked.
-- `main` is upstream's `main` plus the app as of its last TestFlight release. Work since then is on `feat/*` branches.
+- `main` is upstream's `main` plus the app as of its last TestFlight release. Work since then comes together in `merge/after`. Start there, even if your worktree was made from `main` (`git fetch origin && git switch -c feat/<name> origin/merge/after`), and open your pull request into `merge/after`.
+- A coordinator joins the pull requests and makes the releases, so don't join your own. Take yours out of draft once it's done, and see that its checks are green: then it's in the next build.
+- Many agents share the Mac this is built on. Run there only the tests of what you changed, as "Working side by side" in the app's README says. GitHub runs the rest.
 - Read `apps/vision/README.md` first. It covers features, plugins, building, testing, TestFlight and the bridge to the web app.
 
 | Path                           | What it has                                                    |
