@@ -954,13 +954,14 @@ or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for th
 checks every target `project.yml` has for the platform, unit and UI tests too, so a new
 target or folder needs nothing here. It takes the packages' modules, which each build puts
 in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
-check fails and says which build brings them.
+check fails and says which build brings them. One check runs at a time, the others wait.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
 committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
-for the same again gets it without a build. The newest two stay, and those in use. So one
-builds, and the others test:
+for the same again gets it without a build. The newest two stay, those in use, and for a day
+the latest of each checkout for each platform, twelve at most. So one builds, and the others
+test:
 
 ```sh
 node Scripts/test.mjs --build-only phone vision
@@ -969,6 +970,9 @@ node Scripts/test.mjs --from 1a2b3c4 phone --only SkyTests
 
 A shared build leaves out `Config/Local.xcconfig`. Tests that read the app's files find them
 with `AppFiles`, as the copy belongs to the next build by then.
+
+**Only your own tests here.** Name them with `--only`. GitHub runs all unit tests on each
+push to a pull request, so there's no need to run them on this Mac too.
 
 **One queue** for builds and simulators, first come, first served. One has it at a time, and
 a run lines up anew for each simulator, so a short one needn't wait for a long one to end.
@@ -991,8 +995,12 @@ GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
 iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first. After a
-merge there are no UI tests, and the run takes only two Macs.
+test that fails gets a second try, and the table says what it failed on at first.
+
+GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
+which a change needs. A draft gets none until it's ready, nor does a change to this file or to
+`push`. One to the scripts, other than `test.mjs`, gets the Mac that tests them. After a merge
+there are no UI tests, and the run takes only two.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
 iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
