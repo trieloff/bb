@@ -29,6 +29,12 @@ struct SideTabTests {
         #expect(SideTab.address(text)?.absoluteString == address)
     }
 
+    @Test func saysNothingOfTheDesktopAPageIsOn() throws {
+        let page = #""id":"browser:a:none","kind":"browser","title":"Lamps","url":"https://example.com/a""#
+        #expect(try tab("{\(page)}").detail(among: []) == "example.com")
+        #expect(try tab("{\(page),\"desktopTarget\":{\"hostId\":\"h\"}}").detail(among: []) == nil)
+    }
+
     @Test func leavesTerminalsToRex() throws {
         let tab = try tab(#"{"id":"terminal:a:none","kind":"terminal","terminalId":"a"}"#)
         #expect(tab.content == .terminal && !tab.isListed)

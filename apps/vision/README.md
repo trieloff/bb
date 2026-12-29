@@ -281,7 +281,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   [plugin](#plugins).
   What's open has a button in the place of the dots that gives it all of the window.
   The title of a tab leads to the others, closes it, and shows Markdown and HTML the
-  way they're written; hold one in the details to put them in order.
+  way they're written; hold one in the details to put them in order. With the Unfurl
+  plugin a web page has its site's icon there.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
 - **Screenshots** is off until you switch it on in that menu, on each device. Then
