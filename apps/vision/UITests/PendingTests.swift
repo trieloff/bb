@@ -617,8 +617,11 @@ extension SmokeTests {
         expect(list.staticTexts["Threads"].firstMatch, "No threads are suggested", within: 10)
         waitForKeyboardToSettle()
         try keepPicture("suggestions", inBothLooks: true)
-        coordinator.rest()
-        coordinator.tap()
+        // Of the many with an M there are only a few, and Meadow isn't among them.
+        let first = list.buttons.firstMatch
+        XCTAssertTrue(first.label.contains(" Coordinator"), "It isn't a coordinator: \(first.label)")
+        first.rest()
+        first.tap()
         XCTAssertTrue(until { !message.contains("@m") }, "It isn't taken")
     }
 
