@@ -24,8 +24,8 @@ import {
 const BUILDS = path.join(CACHE, "builds");
 const MODULES = path.join(CACHE, "modules");
 const NOTE = "build.json";
-const KEPT = 2;
 const MOST_KEPT = 12;
+const LARGEST = 3 * 1024 ** 3;
 const DAY = 24 * 60 * 60 * 1000;
 const BUILT_FROM = ["apps/vision", "packages"];
 
@@ -188,24 +188,43 @@ function outdated(kept, now = Date.now()) {
     const own = sdksIn(folder).map((sdk) => `${sdk} ${checkout}`);
     const isLatest = own.some((name) => !covered.has(name));
     for (const name of own) covered.add(name);
-    if (index < KEPT) return false;
     return !isLatest || index >= MOST_KEPT || now - built > DAY;
   });
 }
 
-export async function clearOldBuilds() {
+function sizeOf(folder) {
+  const options = { encoding: "utf8" };
+  const size = execFileSync("/usr/bin/du", ["-sk", folder], options);
+  return Number.parseInt(size, 10) * 1024;
+}
+
+async function removeUnused(folder) {
+  const leaving = path.join(BUILDS, `.leaving-${path.basename(folder)}`);
+  renameSync(folder, leaving);
+  if ((await livingOf(usersOf(leaving))).length > 0) {
+    renameSync(leaving, folder);
+    return false;
+  }
+  rmSync(leaving, { recursive: true, force: true });
+  return true;
+}
+
+export async function clearOldBuilds(largest = LARGEST) {
   const kept = buildsKept();
   const known = new Set(kept.map(({ folder }) => folder));
   for (const name of readdirSync(BUILDS)) {
     const folder = path.join(BUILDS, name);
     if (!known.has(folder)) rmSync(folder, { recursive: true, force: true });
   }
-  for (const { folder } of outdated(kept)) {
-    const leaving = path.join(BUILDS, `.leaving-${path.basename(folder)}`);
-    renameSync(folder, leaving);
-    if ((await livingOf(usersOf(leaving))).length > 0)
-      renameSync(leaving, folder);
-    else rmSync(leaving, { recursive: true, force: true });
+  for (const { folder } of outdated(kept)) await removeUnused(folder);
+  const left = buildsKept().map(({ folder }) => ({
+    folder,
+    size: sizeOf(folder),
+  }));
+  let total = left.reduce((sum, { size }) => sum + size, 0);
+  for (const { folder, size } of left.slice(1).reverse()) {
+    if (total <= largest) break;
+    if (await removeUnused(folder)) total -= size;
   }
 }
 

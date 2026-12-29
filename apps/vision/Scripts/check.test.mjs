@@ -4,19 +4,18 @@ import { once } from "node:events";
 import {
   cpSync,
   mkdirSync,
-  mkdtempSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { after, beforeEach, test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
+import { setTimeout as pause } from "node:timers/promises";
 import { filesOf, targetsFor } from "./project.mjs";
+import { makeFolder } from "./temporary.mjs";
 
-const place = realpathSync(
-  mkdtempSync(path.join(os.tmpdir(), "bb-vision-check-test-")),
-);
+const place = realpathSync(makeFolder("check-test"));
 const app = path.join(place, "shop");
 const put = (file, text = "") => {
   mkdirSync(path.dirname(path.join(app, file)), { recursive: true });
@@ -27,7 +26,6 @@ beforeEach(() => {
   rmSync(app, { recursive: true, force: true });
   mkdirSync(app, { recursive: true });
 });
-after(() => rmSync(place, { recursive: true, force: true }));
 
 const files = (sources, destination = "iOS") =>
   filesOf(app, "Shop", { sources }, destination);
@@ -134,31 +132,86 @@ function check() {
   return { status, said: stdout + stderr };
 }
 
-test("waits for another check", { skip: Boolean(process.env.CI) }, async () => {
-  makeShop();
+const isInCI = { skip: Boolean(process.env.CI) };
+
+async function hold(name) {
   mkdirSync(cache, { recursive: true });
-  const other = spawn(
-    "/usr/bin/lockf",
-    [
-      ...["-k", path.join(cache, "check.lock")],
-      ...["/bin/sh", "-c", "echo held; exec cat"],
-    ],
-    { stdio: ["pipe", "pipe", "inherit"] },
-  );
+  const lock = path.join(cache, name);
+  const args = ["-k", lock, "/bin/sh", "-c", "echo held; exec cat"];
+  const other = spawn("/usr/bin/lockf", args, {
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  children.add(other);
   await once(other.stdout, "data");
+  return async () => {
+    other.stdin.end();
+    await once(other, "close");
+  };
+}
+
+const children = new Set();
+afterEach(() => {
+  for (const child of children) child.kill("SIGKILL");
+  children.clear();
+});
+
+function startCheck(more) {
   const mine = spawn(
     process.execPath,
     [path.join(app, "Scripts/check.mjs"), "ios"],
-    { env: { ...process.env, BB_VISION_CACHE: cache } },
+    { env: { ...process.env, BB_VISION_CACHE: cache, ...more } },
   );
-  let said = "";
-  mine.stdout.setEncoding("utf8").on("data", (words) => (said += words));
-  await once(mine.stdout, "data");
-  assert.equal(said, "Waiting for another check\n");
-  other.stdin.end();
-  const [status] = await once(mine, "close");
-  assert.equal(status, 0, said);
-  assert.match(said, /✔ ios ShopTests,/u);
+  children.add(mine);
+  mine.said = "";
+  for (const stream of [mine.stdout, mine.stderr])
+    stream.setEncoding("utf8").on("data", (words) => (mine.said += words));
+  mine.ended = once(mine, "close");
+  return mine;
+}
+
+async function until(isSo) {
+  const end = Date.now() + 60_000;
+  while (!isSo()) {
+    assert.ok(Date.now() < end, `Never happened: ${isSo}`);
+    await pause(20);
+  }
+}
+
+test("runs beside one other check, and waits for two", isInCI, async () => {
+  makeShop();
+  const letGo = await hold("check.lock");
+  assert.equal(check().status, 0);
+  const letTheSecondGo = await hold("check-2.lock");
+  const next = startCheck();
+  await until(() => next.said.includes("\n"));
+  assert.equal(next.said, "Waiting: 1 check is ahead, and 2 run at once\n");
+  const later = startCheck();
+  await until(() => later.said.includes("\n"));
+  const last = startCheck();
+  await until(() => last.said.includes("\n"));
+  assert.equal(last.said, "Waiting: 2 checks are ahead, and 2 run at once\n");
+  last.kill("SIGTERM");
+  assert.deepEqual(await last.ended, [143, null]);
+  await letTheSecondGo();
+  for (const one of [next, later]) {
+    assert.deepEqual(await one.ended, [0, null], one.said);
+    assert.match(one.said, /✔ ios ShopTests,/u);
+  }
+  await letGo();
+  assert.deepEqual(readdirSync(path.join(cache, "checks")), []);
+});
+
+test("leaves nothing behind when it's stopped", async () => {
+  makeShop();
+  const temporary = path.join(place, "temporary");
+  mkdirSync(temporary);
+  const mine = startCheck({ TMPDIR: temporary });
+  const left = () =>
+    readdirSync(temporary).filter((name) => name.startsWith("bb-vision-"));
+  await until(() => left().length > 0);
+  mine.kill("SIGTERM");
+  assert.deepEqual(await mine.ended, [143, null], mine.said);
+  assert.deepEqual(left(), []);
 });
 
 test("checks the tests against the app", () => {

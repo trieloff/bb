@@ -15,6 +15,9 @@ DEVELOPMENT_TEAM =
 // group of the keychain's.
 BB_KEYCHAIN_GROUP = group.$(BB_VISION_BUNDLE_ID)
 BB_KEYCHAIN_GROUP[sdk=macosx*] = $(DEVELOPMENT_TEAM).$(BB_VISION_BUNDLE_ID).shared
+// What the share sheet is to the system. Test builds on a Mac have "none": the system would
+// offer theirs in every app, but not start it, as they have no sandbox.
+BB_SHARE_POINT = com.apple.share-services
 MARKETING_VERSION = 0.1.0
 CURRENT_PROJECT_VERSION = 1
 

@@ -288,9 +288,9 @@ private struct BandRow: View {
 
     /// What the drawing would show.
     private var words: some View {
-        Text("\(working) at work")
+        Text(Word.atWork(working))
             .foregroundStyle(Shade.softWords)
-            .accessibilityLabel("\(count == 1 ? "1 coordinator" : "\(count) coordinators"), \(working) at work")
+            .accessibilityLabel("\(count == 1 ? "1 coordinator" : "\(count) coordinators"), \(Word.atWork(working))")
     }
 
     private func spoken(_ water: Water) -> String {

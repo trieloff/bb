@@ -447,7 +447,7 @@ enum PageMenuIcon {
         "Bug": "ladybug", "Calendar": "calendar", "ChartColumn": "chart.bar",
         "ChildThread": "arrow.turn.down.right",
         "Compact": "arrow.down.right.and.arrow.up.left",
-        "CircleCheck": "checkmark.circle", "CircleQuestion": "questionmark.circle",
+        "Check": "checkmark", "CircleCheck": "checkmark.circle", "CircleQuestion": "questionmark.circle",
         "CircleX": "xmark.circle", "Clean": "sparkles", "Clock": "clock", "Cloud": "cloud",
         "CloudOff": "icloud.slash", "Code": "chevron.left.forwardslash.chevron.right",
         "Columns2": "rectangle.split.2x1", "ComputerCloud": "desktopcomputer",

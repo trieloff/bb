@@ -5,7 +5,7 @@ import XCTest
 extension SmokeTests {
     private func pick(_ title: String) { listed(title).tap() }
 
-    func testListsWhatIsPinnedUnreadAndBusy() throws {
+    func testListsWhatIsPinnedUnreadAndAtWork() throws {
         try begin(at: "Work", inACrowd: true)
         expect(thread("Weekly numbers"), "The pinned threads aren't on top")
         XCTAssertTrue(says("8:00", "Weekly numbers"), "It doesn't say when it's due")

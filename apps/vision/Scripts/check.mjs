@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { lackOfModules, modulesFor, versionsFor } from "./builds.mjs";
 import { filesOf, readProject, targetsFor } from "./project.mjs";
-import { CHECK_LOCK, isTaken, takeLock } from "./queue.mjs";
+import { takeCheckTurn } from "./queue.mjs";
+import { exitOnSignals, makeFolder, removeFolder } from "./temporary.mjs";
 
 const APP = path.dirname(import.meta.dirname);
 const XCRUN = "/usr/bin/xcrun";
@@ -50,19 +49,33 @@ the last build for that platform, and fails without them.`);
   process.exit(names.includes("--help") ? 0 : 1);
 }
 
+const running = new Set();
+process.on("exit", () => {
+  for (const { pid } of running) {
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch (error) {
+      if (!["ESRCH", "EPERM"].includes(error.code)) throw error;
+    }
+  }
+});
+
 function compile(args) {
   return new Promise((resolve, reject) => {
     const child = spawn("/usr/bin/nice", ["-n", "10", XCRUN, ...args], {
       cwd: APP,
       stdio: ["ignore", "pipe", "pipe"],
+      detached: true,
     });
+    if (child.pid) running.add(child);
     const output = [];
     for (const stream of [child.stdout, child.stderr])
       stream.on("data", (chunk) => output.push(chunk));
     child.on("error", reject);
-    child.on("close", (code) =>
-      resolve({ code, output: Buffer.concat(output).toString("utf8") }),
-    );
+    child.on("close", (code) => {
+      running.delete(child);
+      resolve({ code, output: Buffer.concat(output).toString("utf8") });
+    });
   });
 }
 
@@ -136,7 +149,7 @@ async function check(name, target, options, folder) {
 
 async function checkAll(name, targets) {
   const options = optionsFor(name, PLATFORMS[name].sdk);
-  const folder = mkdtempSync(path.join(os.tmpdir(), "bb-vision-check-"));
+  const folder = makeFolder("check");
   const failed = new Set();
   try {
     for (const target of targets) {
@@ -155,19 +168,14 @@ async function checkAll(name, targets) {
       }
     }
   } finally {
-    rmSync(folder, { recursive: true, force: true });
+    removeFolder(folder);
   }
 }
 
-async function takeTurn() {
-  if (process.env.CI) return async () => {};
-  if (await isTaken(CHECK_LOCK)) console.log("Waiting for another check");
-  return takeLock(CHECK_LOCK);
-}
-
+exitOnSignals();
 const project = readProject(APP);
 const isWhole = (name) => names.length === 0 || names.includes(name);
-const leave = await takeTurn();
+const leave = process.env.CI ? async () => {} : await takeCheckTurn();
 try {
   for (const [name, { destination }] of Object.entries(PLATFORMS)) {
     const targets = targetsFor(project, destination, DESTINATIONS).filter(

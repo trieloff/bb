@@ -12,7 +12,7 @@ extension Attention.Entry {
         case .ready: "\(name) can start"
         case .stuck: "\(name) is stuck"
         case .failed: isWorkers ? "\(name)’s worker failed" : "\(name) failed"
-        case .loose: "For you"
+        case .loose: Word.forYou
         }
     }
 
@@ -45,7 +45,7 @@ extension Attention.Entry {
         case .approval: short ?? "Asks first"
         case .plan: "Read a plan"
         case .ready: short ?? "Can start"
-        case .loose: short ?? "For you"
+        case .loose: short ?? Word.forYou
         }
     }
 
@@ -57,38 +57,45 @@ extension Attention.Stop {
     var name: String {
         switch self {
         case .one(let entry): entry.name
-        case .loose: "You"
+        case .loose: Word.forYou
+        }
+    }
+
+    /// The same with how many there are: "For you 3".
+    var label: String {
+        switch self {
+        case .one(let entry): entry.name
+        case .loose(let entries): Word.forYou(entries.count)
         }
     }
 
     var headline: String {
         switch self {
         case .one(let entry): entry.headline
-        case .loose: "For you"
+        case .loose: label
         }
     }
 
-    var title: String {
+    /// Nil for a list, which says it itself.
+    var title: String? {
         switch self {
         case .one(let entry): entry.text
-        case .loose(let entries): Self.things(entries.count)
+        case .loose: nil
         }
     }
 
     func brief(at now: Date = .now) -> String {
         switch self {
         case .one(let entry): entry.brief(at: now)
-        case .loose(let entries): Self.things(entries.count)
+        case .loose(let entries): entries.first.map { $0.short ?? $0.text } ?? ""
         }
     }
-
-    static func things(_ count: Int) -> String { count == 1 ? "1 thing" : "\(count) things" }
 }
 
 extension Attention {
     /// What's said when nothing waits: "9 at work, 3 merged".
     var calm: String {
-        [coordinators.working == 0 ? "Nobody at work" : "\(coordinators.working) at work", merged]
+        [Word.atWork(coordinators.working), merged]
             .compactMap(\.self).joined(separator: ", ")
     }
 

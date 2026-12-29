@@ -29,6 +29,8 @@ final class Palette {
         var place: String?
         /// At the end: how old it is, or its keys.
         var note: String?
+        /// In place of a note, that it's done with.
+        var ending: Ending?
 
         var id: String {
             switch aim {

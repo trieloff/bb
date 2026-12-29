@@ -38,7 +38,7 @@ struct UpNextView: View {
         let runs = Array(next.runs.prefix(limit))
         let others = next.runs.count - runs.count
         return VStack(alignment: .leading, spacing: 10) {
-            Text(runs.isEmpty ? "Up next" : "At work")
+            Text(runs.isEmpty ? "Up next" : Word.atWork)
                 .font(.title3.bold())
                 .foregroundStyle(Shade.words)
                 .padding(.horizontal, 4)
@@ -121,7 +121,7 @@ struct UpNextView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(
-            "\(run.name), at work for \(run.since.span(until: now)), "
+            "\(run.name), \(Word.working.lowercased()) for \(run.since.span(until: now)), "
                 + (end.map { "maybe done around \($0.guess(from: now))" } ?? "just started"))
         .accessibilityIdentifier("up-next-run")
         .readiesThread(run.id)

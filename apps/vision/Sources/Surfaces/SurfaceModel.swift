@@ -12,10 +12,16 @@ final class SurfaceModel {
     enum Delivery: Equatable { case sending, sent }
 
     /// What there is to say about the last tap.
-    enum Remark: String {
-        case waits = "After this turn"
-        case isArchived = "Thread is archived"
-        case failed = "Not sent"
+    enum Remark {
+        case waits, isArchived, failed
+
+        func words(_ ending: Ending) -> String {
+            switch self {
+            case .waits: "After this turn"
+            case .isArchived: ending.sentence
+            case .failed: "Not sent"
+            }
+        }
     }
 
     struct Broken: Error {}

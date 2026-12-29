@@ -19,7 +19,7 @@ struct PageDialog: Decodable, Equatable, Identifiable, Sendable {
 
         let kind: Kind
         let id: String
-        let title: String
+        var title: String
         let icon: String?
         let isDisabled: Bool?
         /// Words that say what's wrong.

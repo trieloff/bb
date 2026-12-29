@@ -77,6 +77,7 @@ struct ThreadDetailsTests {
     }
 
     @Test func sumsUpThreadsAndChanges() {
+        #expect(ThreadFigure.forYou(0) == nil && ThreadFigure.forYou(3)?.spoken == "For you 3")
         #expect(ThreadFigure.threads([]) == nil)
         #expect(ThreadFigure.threads([.running, .idle, .running])?.spoken == "2 working threads")
         #expect(ThreadFigure.threads([.running, .needsYou])?.spoken == "1 waiting thread")
