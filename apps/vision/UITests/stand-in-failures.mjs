@@ -9,12 +9,6 @@ export function setFailures(next = []) {
   }));
 }
 
-export const addFailure = (next) => {
-  const before = failures;
-  setFailures([next]);
-  failures.push(...before);
-};
-
 export function fails(request, response, isApp) {
   const failure = failures.find(
     ({ path, left, isForPage }) =>

@@ -923,10 +923,9 @@ to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
 (`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
 
-For a test of what happens without an answer, `fail` in `UITests/Rehearsing.swift` has it
-refuse what the app asks for at an address, or break off the connection
-(`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
-for what bb's page asks for.
+For a test of what happens without an answer, `begin(failing:)` has it refuse what the app or
+bb's page asks for at an address, or break off the connection (`stand-in-failures.mjs`), until
+`recover`. It does so from the start, as a thread may be read ahead before anyone goes to it.
 
 Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
 recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in

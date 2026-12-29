@@ -315,9 +315,7 @@ extension SmokeTests {
         try ask("pending/\(thread.id)", JSONEncoder().encode(pending))
     }
 
-    /// Has the server fail from now on, until `recover`.
-    func fail(_ failure: Failure) throws { try ask("fail", JSONEncoder().encode(failure)) }
-
+    /// Ends what the test began with as `failing`.
     func recover() throws { try ask("recover", Data()) }
 
     /// The bodies of the requests the server got about what waits, as text.

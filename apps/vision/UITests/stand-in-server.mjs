@@ -33,7 +33,7 @@ import {
   outputOf,
   restoreDecisions,
 } from "./stand-in-decisions.mjs";
-import { addFailure, fails, setFailures } from "./stand-in-failures.mjs";
+import { fails, setFailures } from "./stand-in-failures.mjs";
 import { folder } from "./stand-in-folders.mjs";
 import { homeSection } from "./stand-in-home.mjs";
 import { holdLine, isLine, restoreLine } from "./stand-in-line.mjs";
@@ -474,12 +474,6 @@ function controlOf(request, response) {
     return async () => {
       setPlace(site[1], site[2] === "back");
       announce(site[1], MOVED);
-      answer(response, { ok: true });
-    };
-  }
-  if (request.url === "/stand-in/fail" && request.method === "POST") {
-    return async () => {
-      addFailure(JSON.parse(await read(request)));
       answer(response, { ok: true });
     };
   }
