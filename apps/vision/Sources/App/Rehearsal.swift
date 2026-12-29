@@ -52,13 +52,34 @@
         @ObservationIgnored private var looks: Set<String> = []
         fileprivate var hasVoiceOver: Bool { looks.contains("voice") }
 
+        /// The server the tests are at; nil outside of one.
+        @ObservationIgnored private var server: URL?
+        @ObservationIgnored private var watch: ColumnWatch?
+
+        /// Tells the server how wide the column of a thread that opens was in each frame. A test
+        /// only gets to see what comes of it.
+        func watch(_ column: UIView) {
+            guard let server else { return }
+            watch = ColumnWatch(column) { [network] widths in
+                var request = URLRequest(url: server.appending(path: "stand-in/widths"))
+                request.httpMethod = "POST"
+                request.httpBody = try? JSONEncoder().encode(widths)
+                let report = request
+                Task { _ = try? await network.data(for: report) }
+            }
+        }
+
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
                 let server = URL(string: address)
             else { return }
+            self.server = server
             isHurried = !UserDefaults.standard.bool(forKey: "animated")
             lingers = UserDefaults.standard.bool(forKey: "lingers")
-            if lingers { InboxFocus.usualTickTime = Self.longTime }
+            if lingers {
+                InboxFocus.usualTickTime = Self.longTime
+                LinkStrip.moment = Self.longTime
+            }
             // Of a test that failed.
             UserDefaults.standard.removeObject(forKey: "pretendFold")
             hurry()
@@ -263,6 +284,31 @@
         }
 
         private static let haste: Float = 20
+    }
+
+    /// Looks at a view with each frame for a second.
+    @MainActor
+    private final class ColumnWatch: NSObject {
+        private weak var column: UIView?
+        private let tell: ([Double]) -> Void
+        private var widths: [Double] = []
+        private var end = CACurrentMediaTime() + 1
+
+        init(_ column: UIView, tell: @escaping ([Double]) -> Void) {
+            self.column = column
+            self.tell = tell
+            super.init()
+            CADisplayLink(target: self, selector: #selector(look)).add(to: .main, forMode: .common)
+        }
+
+        @objc private func look(_ link: CADisplayLink) {
+            guard let column, column.window != nil, CACurrentMediaTime() < end else {
+                link.invalidate()
+                return tell(widths)
+            }
+            let width = Double(column.bounds.width)
+            if width != widths.last { widths.append(width) }
+        }
     }
 
     /// Has the main window begin anew whenever a UI test does, and closes the others.

@@ -50,10 +50,11 @@ private struct WorkList: View {
                 }
             }
         }
-        .onChange(of: places.threads[.work]?.threadID, initial: true) { _, id in
-            guard let id, let family = families.first(where: { $0.contains(id) }) else { return }
-            if family.isUnread { opened.insert(family.speaker.id) }
-        }
+        .modifier(
+            OnChosen(tab: .work) { id in
+                guard let family = families.first(where: { $0.contains(id) }) else { return }
+                if family.isUnread { opened.insert(family.speaker.id) }
+            })
         .onChange(of: places.tab) { _, tab in
             if tab != .work, places.threads[.work] == nil { opened = [] }
         }

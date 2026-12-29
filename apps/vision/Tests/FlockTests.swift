@@ -414,7 +414,9 @@ struct FlockStateTests {
             }
         }
 
-        @Test func fitsIntoTheIslandHeldOpen() throws {
+        /// An iPad has none, and other pixels to round to.
+        @Test(.enabled(if: UIDevice.current.userInterfaceIdiom == .phone))
+        func fitsIntoTheIslandHeldOpen() throws {
             for moment in try moments() {
                 for size in [DynamicTypeSize.large, .accessibility3] {
                     // Of the 160 points, the row beside the camera takes the rest. The card goes

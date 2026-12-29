@@ -77,6 +77,10 @@ actor TimelineEngine {
     let code: JSValue
     private let timeline: JSValue
 
+    /// A new one, made away from the main thread: reading bb's code takes longer than a frame.
+    @concurrent
+    static func fresh() async throws -> TimelineEngine { try TimelineEngine() }
+
     init() throws {
         guard let url = Bundle.main.url(forResource: "timeline", withExtension: "js"),
             let context = JSContext()

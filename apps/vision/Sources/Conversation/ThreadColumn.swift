@@ -39,4 +39,6 @@ struct ThreadColumn: Equatable, Sendable {
 
 extension EnvironmentValues {
     @Entry var threadColumn = ThreadColumn()
+    /// How much of a thread shows at once.
+    @Entry var threadHeight = 1000.0
 }

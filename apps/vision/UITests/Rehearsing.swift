@@ -202,8 +202,14 @@ extension SmokeTests {
     }
 
     func choose(tab: String) {
-        showList()
         let button = tabButton(tab)
+        #if os(iOS)
+            // Until the window has come, neither the list nor the way to it is there.
+            if UIDevice.current.userInterfaceIdiom == .pad {
+                _ = until { app.buttons["Show Sidebar"].firstMatch.exists || button.exists && button.isHittable }
+            }
+        #endif
+        showList()
         expect(button, "There's no tab “\(tab)”")
         button.tap()
         // What waits is in the middle, not in the list.

@@ -132,6 +132,7 @@ struct ThreadDetails: View {
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
                     }
+                    .readiesThread(member.id)
                 }
                 if threads.count > Self.most {
                     DetailsMore(count: threads.count - Self.most, isOpen: $showsAllThreads)

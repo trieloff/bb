@@ -50,7 +50,8 @@ struct CallCard: View {
     let call: AgentCall
     let scale: Double
     let open: () -> Void
-    @State private var content: CallContent?
+    @Environment(\.rowPlace) private var place
+    @State private var latest: CallContent?
     @State private var isRead = false
 
     #if os(visionOS)
@@ -76,11 +77,16 @@ struct CallCard: View {
         .task(id: Need(version: call.version, card: cardOnShow)) {
             guard call.hasContent else { return }
             if let content = await conversation.content(of: call), !Task.isCancelled {
-                self.content = content
+                latest = content
             }
             isRead = true
         }
         .accessibilityIdentifier("call")
+    }
+
+    private var content: CallContent? {
+        // To lay out its text takes a part of a frame, which a scroll would wait for.
+        latest ?? (place?.isHurried == true ? nil : conversation.known(of: call))
     }
 
     /// To look at something of which only the number is known says less than the output.

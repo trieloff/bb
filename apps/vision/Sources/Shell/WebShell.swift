@@ -55,6 +55,8 @@ final class WebShell: NSObject {
     let talk = PageTalk()
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
+    /// Reads threads before the person gets to them.
+    let ahead: ThreadsAhead
     /// What's open beside the thread.
     let side = Side()
     /// The colours of the thread on show, for what stands beside it.
@@ -141,6 +143,7 @@ final class WebShell: NSObject {
         session = model.session(for: profile)
         server = PromptServer(session: session)
         conversation = PageConversation()
+        ahead = ThreadsAhead(conversations: conversation, board: model.board, profileID: profile.id)
         toolbar = PageToolbar(server: profile.id, memory: .standard)
         theme = model.theme(of: profile.id)
 
@@ -199,6 +202,7 @@ final class WebShell: NSObject {
             let board = self.model.board
             conversation.readBefore = { [weak board] in board?.thread(thread.threadID)?.readAt }
             conversation.onTabsChange = { [weak self] in self?.side.tabsDidChange(of: thread.threadID) }
+            conversation.onLeave = { [weak self] in self?.ahead.lookSoon() }
             return conversation
         }
         look.read = { [weak self] names in

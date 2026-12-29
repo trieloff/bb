@@ -64,8 +64,8 @@ struct LinkStrip: View {
                     }
                 }
             }
-            .task(id: place == .far ? [] : pages) {
-                if place != .far { await load(pages) }
+            .task(id: place == .far || conversation.waits ? [] : pages) {
+                if place != .far, !conversation.waits { await load(pages) }
             }
             .presentsSheet(item: $opened) { LetterSheet(letter: $0).grown(from: $0.id, in: space) }
             .holdsRow(opened != nil || !plain.isEmpty)
@@ -98,8 +98,15 @@ struct LinkStrip: View {
         await previews.load(url, conversation.session)
         guard !wasKnown, previews.answers[url] == LinkPreviews.Answer.none else { return }
         // Nothing moves under someone's eyes, so it stays as it is.
-        if place == .near, .now - start > .milliseconds(400) { plain.insert(url) }
+        if place == .near, .now - start > Self.moment { plain.insert(url) }
     }
+
+    #if DEBUG
+        /// UI tests on a slow Mac give it longer.
+        static var moment = Duration.milliseconds(400)
+    #else
+        private static let moment = Duration.milliseconds(400)
+    #endif
 }
 
 struct LinkCard: View {

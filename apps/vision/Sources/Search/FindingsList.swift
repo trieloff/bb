@@ -44,6 +44,7 @@ struct FindingsList: View {
         .refreshedByPulling { await onRefresh() }
         .environment(\.threadHand, hand)
         .environment(\.threadLinks, links)
+        .environment(\.threadsPlace, .list(.search))
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
         .onChange(of: query) { whole = [] }
     }
