@@ -70,6 +70,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/prepare-vision
+      # Runs a tool of others, so before the keys are here.
+      - name: Take the signs from SF Giant
+        run: node apps/vision/Scripts/signs.mjs
       - name: Install what it's signed with
         env:
           LOCAL_XCCONFIG: ${{ secrets.LOCAL_XCCONFIG }}

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The system's symbols for what agents call. `src/signs.ts` in the package
+/// The signs for what agents call, the system's where it has one that says it. `src/signs.ts` in the package
 /// vision-timeline tells which one a command or tool has.
 enum CallSign {
     static let symbols = [
@@ -11,8 +11,10 @@ enum CallSign {
         "build": "hammer",
         "changes": "plus.forwardslash.minus",
         "checks": "checklist",
+        "claude": GiantSign.claude.rawValue,
         "cloud": "cloud",
-        "container": "cube",
+        "codex": GiantSign.openAI.rawValue,
+        "container": GiantSign.cargoShip.rawValue,
         "coordinators": Coordinator.symbol,
         "copy": "document.on.document",
         "cursor": "pointer.arrow.rays",
@@ -22,7 +24,7 @@ enum CallSign {
         "fetch": "arrow.down.circle",
         "film": "film",
         "folder": "folder.badge.plus",
-        "github": "chevron.left.forwardslash.chevron.right",
+        "github": GiantSign.gitHub.rawValue,
         "history": "clock.arrow.trianglehead.counterclockwise.rotate.90",
         "inbox": "tray.full",
         "issue": GitHubSign.issue.symbol,
@@ -45,17 +47,27 @@ enum CallSign {
         "script": "scroll",
         "search": "magnifyingglass",
         "server": "server.rack",
+        "slack": GiantSign.slack.rawValue,
         "sound": "speaker.wave.2",
         "stop": "stop.circle",
         "table": "tablecells",
         "test": "testtube.2",
         "threads": "bubble.left.and.bubble.right",
-        "tidy": "wand.and.sparkles",
+        "tidy": GiantSign.broom.rawValue,
         "time": "clock",
         "trash": "trash",
         "wait": "hourglass",
         "web": "globe",
     ]
+
+    /// Of an agent, by bb's ID for it: its maker's, or a chip for all others.
+    static func ofAgent(_ providerID: String?) -> String {
+        switch providerID {
+        case "claude-code": GiantSign.claude.rawValue
+        case "codex": GiantSign.openAI.rawValue
+        default: "cpu"
+        }
+    }
 }
 
 extension AgentCall {

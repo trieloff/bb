@@ -5,7 +5,7 @@ options:
     visionOS: "26.0"
     watchOS: "26.0"
   createIntermediateGroups: true
-  preGenCommand: cd ../../packages/vision-timeline && node scripts/build.mjs
+  preGenCommand: node Scripts/signs.mjs && cd ../../packages/vision-timeline && node scripts/build.mjs
 configFiles:
   Debug: Config/App.xcconfig
   Release: Config/App.xcconfig
@@ -65,6 +65,9 @@ targets:
       - path: ../../packages/vision-timeline/dist/timeline.js
         buildPhase: resources
       - path: ../../packages/vision-timeline/dist/code.js
+        buildPhase: resources
+      # The signs from SF Giant, made before the project is generated.
+      - path: SFGiant/Signs.xcassets
         buildPhase: resources
     settings:
       base:

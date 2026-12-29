@@ -1458,6 +1458,22 @@ npm pack @primer/octicons && tar xf primer-octicons-*.tgz
 node Scripts/octicons.mjs package
 ```
 
+What neither has comes from [SF Giant](https://sfgiant.app/docs/): GitHub's own mark, those of
+Claude, OpenAI and Slack, a broom for formatters and linters, and a cargo ship for
+containers. `Image(sign:)` draws these too, in the app; the widgets and the watch don't have
+them. To add one, give `GiantSign` a case. `Scripts/signs.mjs` has the address and checksum of version 1.0.0, from SF Giant's
+[Package.swift](https://github.com/edwardsanchez/sf-giant/blob/1.0.0/Package.swift); a newer
+one has others.
+
+That script makes `SFGiant/Signs.xcassets` before the project is generated, and only anew when
+the names or the script changed. Never commit it: SF Giant's
+[licence](https://github.com/edwardsanchez/sf-giant/blob/main/LICENSE.md) lets an app ship the
+signs, but nobody pass the drawings on, and this repository is public. SF Giant would have a
+plug-in in Xcode's build do this, on the Macs with the signing keys. The script runs the
+plug-in's tool by itself instead, with a known checksum, and in a sandbox without the network,
+the keychain or your files. In CI it refuses to once the keys for TestFlight are there. The
+first run needs the network, for 42 MB, which stay in `~/Library/Caches/bb-vision-signs`.
+
 ## Page menus
 
 `Resources/menus.js` watches for the menus the web app opens (Radix's

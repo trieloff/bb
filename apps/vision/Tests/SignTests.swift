@@ -10,6 +10,17 @@ struct SignTests {
         #expect(image.isSymbolImage)
     }
 
+    @Test(arguments: GiantSign.allCases) func isTakenFromSFGiant(sign: GiantSign) throws {
+        let image = try #require(UIImage(sign: sign.rawValue))
+        #expect(image.isSymbolImage)
+    }
+
+    @Test func showsWhoseAgentItIs() {
+        #expect(CallSign.ofAgent("claude-code") == GiantSign.claude.rawValue)
+        #expect(CallSign.ofAgent("codex") == GiantSign.openAI.rawValue)
+        #expect(["acp-opencode", nil].map(CallSign.ofAgent) == ["cpu", "cpu"])
+    }
+
     @Test func saysHowItStands() {
         #expect(
             GitHubSign.allCases.map(\.spoken) == [

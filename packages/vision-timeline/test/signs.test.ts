@@ -28,6 +28,9 @@ describe("signOfCommand", () => {
     ["rg -n demo src", "search"],
     ["./scripts/deploy.sh --now", "script"],
     ["sleep 30", "wait"],
+    ["docker compose up -d", "container"],
+    ["claude -p 'git push'", "claude"],
+    ["codex exec 'say hi'", "codex"],
   ])("reads %s", (command, sign) => {
     expect(signOfCommand(command)).toBe(sign);
   });
@@ -69,6 +72,8 @@ describe("signOfTool", () => {
     ["mcp__demo__get_thread", "threads"],
     ["read", "read"],
     ["codemode", "javascript"],
+    ["mcp__demo__slack_send_message", "slack"],
+    ["mcp__demo__send_message", "message"],
     ["other", null],
   ])("reads %s", (name, sign) => {
     expect(signOfTool(name)).toBe(sign);
