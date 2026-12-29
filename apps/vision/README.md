@@ -1041,15 +1041,23 @@ The file `one-at-a-time` has their builds wait for it, too.
 ## Checks on pull requests
 
 GitHub's own Macs check each pull request that touches the app
-(`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
-iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
-thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first.
+(`.github/workflows/fork-ci.yml`), two for each. One builds it for the iPhone, and runs the
+unit tests and eleven UI tests that together touch each tab, a thread, sending, the Inbox and
+the details. Those are `brief` in `Scripts/test.mjs`. A UI test that fails gets a second try,
+and the table says what it failed on at first. The other Mac builds for the Mac and Apple
+Vision Pro, and tests the scripts.
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
-which a change needs. A draft gets none until it's ready, nor does a change to this file or to
-`push`. One to scripts that `test.mjs` doesn't load gets the Mac that tests them. After a merge
-there are no UI tests, and the run takes only two.
+which a change needs:
+
+- The second Mac runs the watch's tests as well if the change touches a file of the watch app,
+  also one it shares by `project.yml`, or what runs the tests.
+- A draft gets no Mac until it's ready, nor does a change to this file or to `push`.
+- One to scripts that `test.mjs` doesn't load only has the scripts tested.
+- After a merge it's the same two without the UI tests, and without the watch.
+
+Now and then GitHub finds no Mac for a job, and the run fails without having begun.
+`.github/workflows/fork-again.yml` starts it again, once.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
 iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
@@ -1057,8 +1065,8 @@ takes any of them, or all. Those Macs are several times slower than one's own, s
 takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
 once, and doesn't replace a round before a release.
 
-- `--brief` runs those eleven here, `--only BBVisionTests` the unit tests, and `--retry` gives
-  the second try. `--part 1/3` runs a third of a simulator's UI
+- `--brief` runs the unit tests and those eleven here, `--only BBVisionTests` just the unit
+  tests, and `--retry` gives the second try. `--part 1/3` runs a third of a simulator's UI
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
   simulators, and waits three times as long before it gives up on one.
