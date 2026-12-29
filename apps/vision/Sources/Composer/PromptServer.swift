@@ -126,6 +126,16 @@ final class PromptServer {
         }
     }
 
+    // MARK: - Issues, which need the Decisions plugin too
+
+    /// Nil also without the plugin, or from an older version of it.
+    func issues(of project: String) async -> ProjectIssues? {
+        guard project != ThreadReference.personalProjectID else { return nil }
+        let request = ThreadBoard.rpc("listIssues", ["projectId": project])
+        guard let data = try? await ThreadBoard.send(request, session) else { return nil }
+        return try? PluginAnswer.result(ProjectIssues.self, data)
+    }
+
     // MARK: - Files
 
     func content(of attachment: MessageDraft.Attachment, in project: String?) async -> Data? {
@@ -184,19 +194,13 @@ private final class UploadWatcher: NSObject, URLSessionTaskDelegate {
     }
 }
 
-extension MessageFile {
-    /// The body of a form with it as the only field.
-    func form(_ boundary: String) -> Data {
-        // What would end the name, or its line.
-        let name = name.replacing("\"", with: "%22").replacing("\r", with: " ")
-            .replacing("\n", with: " ")
-        var body = Data()
-        body.append(
-            Data(
-                ("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(name)\"\r\n"
-                    + "Content-Type: \(type)\r\n\r\n").utf8))
-        body.append(data)
-        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
-        return body
+extension SharingServer {
+    @MainActor
+    init(_ server: PromptServer) {
+        let session = server.session
+        self.init(
+            get: { try await ThreadBoard.send(.init(method: "GET", path: $0), session) },
+            post: { try await ThreadBoard.send(.init(method: "POST", path: $0, body: $1), session) },
+            upload: { Data(try await server.upload($0, to: $1) { _ in }.json.utf8) })
     }
 }

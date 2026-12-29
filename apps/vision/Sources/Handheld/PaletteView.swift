@@ -118,6 +118,12 @@ struct PalettePlace: ViewModifier {
         case .search(let words):
             places.page = nil
             places.looksFor?(words)
+        case .ask(let words):
+            places.page = nil
+            // There it shows how it goes, and what else was found.
+            places.looksFor?(words)
+            RecentSearches.shared.add(words)
+            Task { await shell.ask(for: Searcher.Query(words), in: places) }
         }
     }
 }

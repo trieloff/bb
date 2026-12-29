@@ -50,8 +50,12 @@ parts=(
   # target, end of its identifier, setting with its profile, place in the package
   BBVision "" BB_VISION_PROFILE .
   BBVisionWidgets .widgets BB_VISION_WIDGETS_PROFILE PlugIns/BBVisionWidgets.appex
+  BBVisionShare .share BB_VISION_SHARE_PROFILE PlugIns/BBVisionShare.appex
 )
-[[ "$type" == macos ]] && parts=(BBVision "" BB_VISION_MAC_PROFILE Contents)
+[[ "$type" == macos ]] && parts=(
+  BBVision "" BB_VISION_MAC_PROFILE Contents
+  BBVisionShare .share BB_VISION_MAC_SHARE_PROFILE Contents/PlugIns/BBVisionShare.appex/Contents
+)
 [[ "$type" == ios ]] && parts+=(
   BBVisionWatch .watch BB_VISION_WATCH_PROFILE Watch/BBVisionWatch.app
   BBVisionWatchWidgets .watch.widgets BB_VISION_WATCH_WIDGETS_PROFILE Watch/BBVisionWatch.app/PlugIns/BBVisionWatchWidgets.appex
@@ -110,18 +114,18 @@ for target suffix key place in "${parts[@]}"; do
   [[ "$(info CFBundleVersion)" == "$build_number" ]] \
     || { print -u2 "$target isn't build $build_number."; exit 1; }
   signed="$part"
-  [[ "$type" == macos ]] && signed="$app"
+  [[ "$type" == macos ]] && signed="${part:h}"
   codesign -d --entitlements - --xml "$signed" > "$work/entitlements.plist" 2>/dev/null
   entitlement() { /usr/libexec/PlistBuddy -c "Print :$1" "$work/entitlements.plist" 2>/dev/null; }
   # Only packages for a device say that they're for testers.
   [[ "$type" == macos || "$(entitlement beta-reports-active)" == true ]] \
     && [[ -n "$(entitlement com.apple.developer.team-identifier)" && "$(entitlement get-task-allow)" != true ]] \
     || { print -u2 "$target isn't signed for App Store distribution."; exit 1; }
+  [[ "$type" != macos || "$(entitlement com.apple.security.app-sandbox)" == true ]] \
+    || { print -u2 "$target has no sandbox."; exit 1; }
 done
 
 if [[ "$type" == macos ]]; then
-  [[ "$(entitlement com.apple.security.app-sandbox)" == true ]] \
-    || { print -u2 "The Mac app has no sandbox."; exit 1; }
   keychain=()
   if [[ -n "${MAC_INSTALLER_KEYCHAIN:-}" ]]; then
     keychain=(--keychain "$MAC_INSTALLER_KEYCHAIN")

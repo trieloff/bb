@@ -160,7 +160,9 @@ enum Shots {
 
     /// The newest first. Those that are `known` and haven't changed aren't read again.
     @concurrent
-    static func newest(in folder: URL, knowing known: [ShotFile] = []) async throws -> [ShotFile] {
+    static func newest(
+        in folder: URL, knowing known: [ShotFile] = [], most: Int = Shots.most, withRecordings: Bool = true
+    ) async throws -> [ShotFile] {
         let isIn = folder.startAccessingSecurityScopedResource()
         defer { if isIn { folder.stopAccessingSecurityScopedResource() } }
         let keys: Set<URLResourceKey> = [.creationDateKey, .contentModificationDateKey, .contentTypeKey]
@@ -172,7 +174,7 @@ enum Shots {
                 let type = values.contentType
             else { return nil }
             let isMovie = type.conforms(to: .movie)
-            guard isMovie || type.conforms(to: .image) else { return nil }
+            guard isMovie ? withRecordings : type.conforms(to: .image) else { return nil }
             return (url, made, values.contentModificationDate, isMovie)
         }
         .sorted { $0.made > $1.made }
@@ -211,14 +213,22 @@ enum Shots {
             let type = UTType(filenameExtension: shot.url.pathExtension) ?? .quickTimeMovie
             return try await MessageFile.reading(shot.url, of: type, named: shot.url.lastPathComponent)
         }
-        guard var data = try? Data(contentsOf: shot.url) else { throw MessageFile.Unfit.unreadable }
-        var type = UTType(filenameExtension: shot.url.pathExtension) ?? .png
+        guard let data = try? Data(contentsOf: shot.url) else { throw MessageFile.Unfit.unreadable }
+        return try await file(
+            data, name: shot.url.lastPathComponent,
+            type: UTType(filenameExtension: shot.url.pathExtension) ?? .png)
+    }
+
+    /// The same for a picture that has been read.
+    @concurrent
+    static func file(_ data: Data, name: String, type: UTType) async throws -> MessageFile {
+        var (data, type) = (data, type)
         if SharedPicture.isNeeded(for: type), let picture = await SharedPicture.converting(data) {
             (data, type) = (picture.data, picture.type)
         }
         if data.count > SharedMovie.limit { throw MessageFile.Unfit.tooLarge }
         return MessageFile(
-            name: SharedPicture.name(shot.url.lastPathComponent, for: type),
+            name: SharedPicture.name(name, for: type),
             type: type.preferredMIMEType ?? "image/png", data: data)
     }
 }

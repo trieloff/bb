@@ -33,12 +33,12 @@ install_profile() {
 install() {
   local type="$1" name value password others=() missing=()
   local certificates=(DISTRIBUTION_P12_BASE64 DISTRIBUTION_P12_PASSWORD)
-  local needed=(BB_VISION_PROFILE_BASE64 BB_VISION_WIDGETS_PROFILE_BASE64)
+  local needed=(BB_VISION_PROFILE_BASE64 BB_VISION_WIDGETS_PROFILE_BASE64 BB_VISION_SHARE_PROFILE_BASE64)
   case "$type" in
     ios) needed+=(BB_VISION_WATCH_PROFILE_BASE64 BB_VISION_WATCH_WIDGETS_PROFILE_BASE64) ;;
     visionos) ;;
     macos)
-      needed=(BB_VISION_MAC_PROFILE_BASE64)
+      needed=(BB_VISION_MAC_PROFILE_BASE64 BB_VISION_MAC_SHARE_PROFILE_BASE64)
       certificates+=(MAC_INSTALLER_KEYCHAIN_BASE64 MAC_INSTALLER_KEYCHAIN_PASSWORD)
       ;;
     *) echo "Name the platform: ios, visionos or macos." >&2; exit 1 ;;

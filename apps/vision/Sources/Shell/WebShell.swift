@@ -110,6 +110,8 @@ final class WebShell: NSObject {
     /// What's being written, by place.
     @ObservationIgnored private var composers: [String: Composer] = [:]
     @ObservationIgnored private let server: PromptServer
+    /// Looks for what the search didn't find.
+    @ObservationIgnored let agentSearch: AgentSearch
     @ObservationIgnored private let voice = VoiceRecorder()
     @ObservationIgnored private var style: PageStyle
     /// Whether the page can go to a path without loading again.
@@ -142,6 +144,7 @@ final class WebShell: NSObject {
         self.style = style
         session = model.session(for: profile)
         server = PromptServer(session: session)
+        agentSearch = AgentSearch(server: server)
         conversation = PageConversation()
         ahead = ThreadsAhead(conversations: conversation, board: model.board, profileID: profile.id)
         toolbar = PageToolbar(server: profile.id, memory: .standard)
@@ -315,6 +318,9 @@ final class WebShell: NSObject {
             composer.conversation = { [weak self] in self?.conversation.known(thread.threadID) }
         }
         composer.knownWords = { [weak self] in self?.model.board.words.known ?? KnownWords([]) }
+        composer.coordinators = { [weak self] in
+            self?.model.board.decisions?.coordinators.keys.sorted() ?? []
+        }
         composer.onStart = { [weak self] thread, problem in
             guard let self else { return }
             open(thread.path)

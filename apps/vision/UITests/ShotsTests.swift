@@ -119,5 +119,52 @@ extension SmokeTests {
         XCTAssertFalse(tray.exists, "It can't be switched off")
     }
 
+    /// The page for a new thread has them among the project's issues.
+    func testBeginsWithAnIssueAndAScreenshot() throws {
+        #if os(iOS)
+            try take("home-light")
+        #endif
+        try begin()
+        app.buttons["New thread"].firstMatch.tap()
+        let shop = app.buttons.matching(identifier: "project")["storefront"].firstMatch
+        expect(shop, "It isn't a new thread")
+        shop.tap()
+        let issue = app.buttons["wall-issue"].firstMatch
+        expect(issue, "The project's issues don't show up")
+        XCTAssertTrue(issue.label.hasPrefix("Issue 97, Logo is hard to see"), issue.label)
+        issue.rest()
+        issue.tap()
+        XCTAssertTrue(until { issue.isSelected }, "It isn't marked")
+        XCTAssertEqual(message.trimmingCharacters(in: .whitespaces), "#97")
+        issue.tap()
+        XCTAssertTrue(until { !issue.isSelected }, "It can't be taken back")
+
+        let ask = app.buttons["ask-for-shots"].firstMatch
+        expect(ask, "The screenshots aren't offered")
+        #if os(iOS)
+            ask.tap()
+            // Photos may have been allowed in an earlier run.
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                .buttons["Allow Full Access"].firstMatch
+            if allow.comes(within: 5) {
+                allow.rest()
+                // A tap while the question still opens is lost.
+                let isAnswered = until(within: 10) {
+                    if allow.exists { allow.tap() }
+                    return allow.goes(within: 2)
+                }
+                XCTAssertTrue(isAnswered, "The system's question stays")
+            }
+            let shot = app.buttons["wall-shot"].firstMatch
+            expect(shot, "The screenshots don't show up")
+            shot.rest()
+            shot.tap()
+            XCTAssertTrue(until { shot.isSelected }, "It isn't marked")
+            XCTAssertTrue(attached(1), "It isn't attached")
+        #endif
+        // On Apple Vision Pro nothing can answer the system's question, which would then stay
+        // over the app for the tests that follow.
+    }
+
     private func tapBox() { messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
 }

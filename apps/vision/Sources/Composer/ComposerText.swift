@@ -141,6 +141,7 @@ struct ComposerText: UIViewRepresentable {
             view.updatePlaceholder()
             // Half-written characters are none yet.
             guard view.markedTextRange == nil else { return }
+            view.paintIssues()
             let range = view.selectedRange
             composer.edit(view.parts, from: range.location, to: range.upperBound)
         }
@@ -172,6 +173,7 @@ final class ComposerTextView: UITextView {
     private let hint = UILabel()
     /// What a mention is written in, as a link is in a message.
     private var linkColour = UIColor.tintColor
+    private var hasIssues = false
 
     var lineHeight: Double { (font ?? .preferredFont(forTextStyle: .body)).lineHeight }
     var verticalInsets: Double { textContainerInset.top + textContainerInset.bottom }
@@ -271,6 +273,26 @@ final class ComposerTextView: UITextView {
             mention.dress(in: linkColour, traitCollection)
             textStorage.edited(.editedAttributes, range: range, changeInLength: 0)
         }
+        paintIssues()
+    }
+
+    /// Where a new thread begins, the issues it names look like mentions.
+    func paintIssues() {
+        guard composer?.wall != nil else { return }
+        let text = textStorage.string
+        let ranges = IssueName.ranges(in: text).map { NSRange($0, in: text) }
+        guard hasIssues || !ranges.isEmpty else { return }
+        hasIssues = !ranges.isEmpty
+        let body = UIFont.preferredFont(forTextStyle: .body)
+        textStorage.beginEditing()
+        textStorage.addAttributes(plain, range: NSRange(location: 0, length: textStorage.length))
+        for range in ranges {
+            textStorage.addAttributes(
+                [.foregroundColor: linkColour, .font: UIFont.boldSystemFont(ofSize: body.pointSize)],
+                range: range)
+        }
+        textStorage.endEditing()
+        typingAttributes = plain
     }
 
     /// The colours of the thread it writes to. `caret` is nil for the app's own.

@@ -363,7 +363,7 @@ export function sendBody(json: string): string | null {
   );
 }
 
-interface CreateQuestion {
+export interface CreateQuestion {
   draft: string;
   projectId: string;
   providerId: string;
