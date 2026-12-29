@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   failedOnScreen,
   followTests,
+  hasLostRunner,
   joined,
   restOf,
   retried,
@@ -245,4 +246,27 @@ test("tries only UI tests again, and keeps what they failed on at first", () => 
       ["testPays()", "XCTAssertTrue failed - It's closed"],
     ],
   );
+});
+
+test("goes on after a lost runner instead of taking it for a test", () => {
+  const crash = {
+    name: "ShopUITests-Runner (4711) encountered an error",
+    bundle: "ShopUITests",
+    result: "Failed",
+  };
+  const tests = follow(["testAdds", "passed"]);
+  const first = outcomeOf(tests, [unitCase, crash], { unit: 7 });
+  assert.ok(hasLostRunner(first, PLATFORM));
+  assert.ok(
+    !hasLostRunner({ cases: [screenCase("testPays", "Failed")] }, PLATFORM),
+  );
+  const only = ["ShopTests", ...["testAdds", "testPays"].map(screen)];
+  const rest = restOf({ only }, first, PLATFORM);
+  assert.deepEqual(rest.only, [screen("testPays")]);
+  const second = outcomeOf(follow(["testPays", "passed"]));
+  assert.deepEqual(resultsOf(joined(first, second, PLATFORM)), {
+    "adds()": "Passed",
+    "testAdds()": "Passed",
+    "testPays()": "Passed",
+  });
 });

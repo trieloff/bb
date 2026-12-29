@@ -33,6 +33,7 @@ import { CACHE, inTurn } from "./queue.mjs";
 import {
   failedOnScreen,
   followTests,
+  hasLostRunner,
   joined,
   restOf,
   retried,
@@ -66,7 +67,7 @@ const GIGABYTE = 1024 ** 3;
 const LARGEST_SIMULATOR = 3 * GIGABYTE;
 const IN_CI = Boolean(process.env.CI);
 const LEAST_FREE_SPACE = 50 * GIGABYTE;
-const UNIT_TESTS_AT_ONCE = IN_CI ? 3 : 6;
+const UNIT_TESTS_AT_ONCE = 6;
 const TEST_LIMIT = (IN_CI ? 6 : 2) * MINUTE;
 const HAS_STARTED = /^(Test Suite .* started|. Test run started)/mu;
 const UNIT_TIME = /Test run with \d+ tests .* after ([\d.]+) seconds/u;
@@ -406,7 +407,9 @@ async function simulatorFor(simulator) {
   const known = (await findSimulators()).find(
     (device) => device.name === name && device.isAvailable,
   );
-  return known?.udid ?? (await simctl("create", name, simulator.model)).trim();
+  if (known) return { udid: known.udid, isNew: false };
+  const udid = (await simctl("create", name, simulator.model)).trim();
+  return { udid, isNew: true };
 }
 
 async function ownSimulators() {
@@ -759,7 +762,7 @@ function watchTests(state) {
 async function test(name, port, build, { only, skip }, suffix) {
   const { model, platform } = SIMULATORS[name];
   await putAwayAll();
-  const udid = await simulatorFor(SIMULATORS[name]);
+  const { udid, isNew } = await simulatorFor(SIMULATORS[name]);
   const results = path.join(RUN, `${name}${suffix}.xcresult`);
   const testRun = await testRunOf(build, platform);
   const state = { tests: followTests() };
@@ -773,7 +776,7 @@ async function test(name, port, build, { only, skip }, suffix) {
     await letAppearanceChange(udid);
     await stopScreenTime(udid);
     await skipKeyboardTour(udid);
-    await forgetLastRun(udid, testRun, platform);
+    if (!isNew) await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>
       run(
         XCODEBUILD,
@@ -835,6 +838,7 @@ async function test(name, port, build, { only, skip }, suffix) {
 const REASONS = {
   blind: "The simulator starts no app any more",
   tests: `${TIMES.tests / MINUTE} minutes are over`,
+  lost: "The runner of the UI tests broke off",
 };
 
 async function testAll(name, port, build) {
@@ -853,7 +857,10 @@ async function testAll(name, port, build) {
   const only = inBundles(selection.only);
   const skip = inBundles(selection.skip);
   const first = { ...(await attempt({ only, skip }, "")), selection };
-  const reason = first.tests.startsNoApp ? REASONS.blind : REASONS[first.cut];
+  const isLost = options.retry && hasLostRunner(first, platform);
+  const reason = first.tests.startsNoApp
+    ? REASONS.blind
+    : (REASONS[first.cut] ?? (isLost && REASONS.lost));
   const rest = reason && !isStopping && restOf({ only, skip }, first, platform);
   if (!rest) {
     const failed =

@@ -101,13 +101,21 @@ export function joined(first, second, { screenTests }) {
   };
 }
 
-export const failedOnScreen = ({ cases, cut }, { screenTests }) =>
-  cut
+const failedIn = ({ cases }, { screenTests }) =>
+  cases.filter(
+    ({ bundle, result }) => bundle === screenTests && result === "Failed",
+  );
+
+const isTest = ({ name }) => /^test\w+\(/u.test(name);
+
+export const hasLostRunner = (outcome, platform) =>
+  failedIn(outcome, platform).some((test) => !isTest(test));
+
+export const failedOnScreen = (outcome, platform) =>
+  outcome.cut
     ? []
-    : cases
-        .filter(
-          ({ bundle, result }) => bundle === screenTests && result === "Failed",
-        )
+    : failedIn(outcome, platform)
+        .filter(isTest)
         .map((test) => idOf(test).replace(/\(\)$/u, ""));
 
 export function retried(first, second, platform) {

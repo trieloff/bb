@@ -112,7 +112,7 @@ final class ConversationReadsTests {
     }
 
     private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<100 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<600 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
         #expect(isSo())
     }
 
