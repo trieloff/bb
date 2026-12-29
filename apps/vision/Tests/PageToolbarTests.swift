@@ -61,23 +61,23 @@ struct PageToolbarTests {
 }
 
 /// The projects on the page for a new thread.
-struct ProjectTilesTests {
+struct ProjectChipsTests {
     private let projects = ["a", "b", "c", "d", "e", "f"]
 
     @Test func beginsWithThoseUsedLast() {
-        let tiles = ProjectTiles.arranged(projects, recent: ["d", "x", "b"], chosen: "b", placed: [], count: 4)
+        let tiles = ProjectChips.arranged(projects, recent: ["d", "x", "b"], chosen: "b", placed: [], count: 4)
         #expect(tiles == ["d", "b", "a", "c"])
-        #expect(ProjectTiles.arranged(projects, recent: ["d"], chosen: "f", placed: [], count: 3) == ["f", "d", "a"])
+        #expect(ProjectChips.arranged(projects, recent: ["d"], chosen: "f", placed: [], count: 3) == ["f", "d", "a"])
     }
 
     @Test func keepsEachWhereItIs() {
         let placed = ["d", "b", "a", "c"]
-        #expect(ProjectTiles.arranged(projects, recent: ["c", "f"], chosen: "b", placed: placed, count: 4) == placed)
+        #expect(ProjectChips.arranged(projects, recent: ["c", "f"], chosen: "b", placed: placed, count: 4) == placed)
         #expect(
-            ProjectTiles.arranged(projects, recent: ["c"], chosen: "f", placed: placed, count: 4) == ["d", "b", "a", "f"])
+            ProjectChips.arranged(projects, recent: ["c"], chosen: "f", placed: placed, count: 4) == ["d", "b", "a", "f"])
         // One that's gone leaves its place to the next.
         #expect(
-            ProjectTiles.arranged(["a", "c", "d", "e"], recent: ["e"], chosen: "a", placed: placed, count: 4)
+            ProjectChips.arranged(["a", "c", "d", "e"], recent: ["e"], chosen: "a", placed: placed, count: 4)
                 == ["d", "a", "c", "e"])
     }
 }

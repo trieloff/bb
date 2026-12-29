@@ -86,7 +86,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To save pictures.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>To attach photos.</string>
+	<string>To attach photos, and show your latest screenshots for a new thread.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>

@@ -218,7 +218,14 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   button that takes it out. With a real keyboard, Return sends, Shift-Return starts
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
-- **A new thread** has its project, place, branch, agent and model above the box.
+- **A new thread** has its project, place, branch, agent and model in two rows of chips.
+  The rest of the page is one grid: the project's open issues and your latest screenshots,
+  the newest first, but no more than two of a kind in a row while there are others. Tap an
+  issue to name it in the message and a screenshot to attach it, and again to take it back.
+  A fork without issues of its own shows those of the repository it was forked from. The
+  screenshots come once you tap their tile: a Mac asks for the folder, the others for access to
+  Photos. Without access to all of them the tile stays, for you to choose more, or to get to the
+  system's settings if you said no. Hold a screenshot to hide them again. Issues need bb-decisions with `listIssues`.
   The place chosen last, such as a new worktree, is there again the next time, in
   every project.
   "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
@@ -1364,8 +1371,8 @@ with which a plugin asks something, or a plugin's card or popup.
 ### Screenshots
 
 `Sources/Composer/Shots` is the tray behind the plus button. While its switch is off, nothing
-in there runs. It's the app's only look at pictures nobody handed it, and it goes no further
-than this:
+in there runs. Besides the page for a new thread, it's the app's only look at pictures nobody
+handed it, and it goes no further than this:
 
 - **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
   with only screenshots and recordings of the screen. It runs outside the app, so the app asks
@@ -1387,6 +1394,11 @@ than this:
 - The app watches the folder only while the tray is open, and keeps no thumbnails.
 - A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
   Mac's Photos are under Photos in the menu.
+
+The page for a new thread (`ThreadWall`) has them among issues, where the system's picker can't
+be. So `WallShots` reads Photos itself, for which the system asks, once the person tapped the
+tile that offers it. It looks for screenshots only, the latest 24, while the page is open. On a
+Mac it has the tray's folder.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
 the box shows a first attachment only once the tray is gone. It hangs above bb's page, too
