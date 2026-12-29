@@ -1280,8 +1280,8 @@ for it with the page's box.
   the plugin doesn't say where its copies are from.
 - `ThreadCovers` is the one source of a thread's pictures. The first of its own is its
   thumbnail (`ThreadTile`) and lies behind its bar. Its project's doesn't count, as it would be
-  the same in all its threads. When a thread has answered, its cover is read again twice within
-  a minute, for the plugin copies a picture only then. A server without covers has the app look
+  the same in all its threads. When a thread has answered, its cover is read again 12 and 72
+  seconds later, for the plugin copies a picture only then. A server without covers has the app look
   for the last picture itself (`PictureFinder`).
 - A thread without a picture of its own has a drawing: its texture in one of eight outlines
   (`Outline`), both by its ID. The thumbnail is the same drawing, made for its size
