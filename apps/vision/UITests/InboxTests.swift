@@ -50,12 +50,12 @@ extension SmokeTests {
             let (middle, width) = (inPile.frame.midX, strip.exists ? strip.frame.width : 0)
             // An iPhone Duo has its buttons over the last fifth.
             if width == 0 || middle > 60 && middle < width * 0.7 { break }
-            // Only as far as it takes, or it goes past and back again.
+            // Only as far as it takes, and slowly, or it goes past and back again.
             let way = max(-0.3, min(0.3, (middle / width - 0.4) / 2))
             strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 + way, dy: 0.7)).press(
                 forDuration: 0.05,
                 thenDragTo: strip.coordinate(withNormalizedOffset: CGVector(dx: 0.4 - way, dy: 0.7)),
-                withVelocity: .default, thenHoldForDuration: 0.1)
+                withVelocity: .slow, thenHoldForDuration: 0.1)
         }
         inPile.tap()
     }
