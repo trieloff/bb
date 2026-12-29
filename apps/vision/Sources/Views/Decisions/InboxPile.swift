@@ -271,7 +271,7 @@ private struct PileRow: View {
     var body: some View {
         HStack(spacing: 10) {
             ThreadDisc(colours: colours) {
-                Image(systemName: stop.kind.symbol).foregroundStyle(stop.kind.shade)
+                Image(systemName: stop.kind.symbol).signed(in: stop.kind.shade)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(stop.kind.spoken)

@@ -78,7 +78,7 @@ struct PutOffList: View {
             List(things) { thing in
                 HStack(spacing: 12) {
                     Image(systemName: thing.entry.kind.symbol)
-                        .foregroundStyle(thing.entry.kind.shade)
+                        .signed(in: thing.entry.kind.shade)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(thing.entry.text)

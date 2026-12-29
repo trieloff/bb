@@ -81,21 +81,28 @@ private struct FoundThread: View {
                     .bold(thread.isUnread && thread.archivedAt == nil)
                     .lineLimit(2)
             }
-            HStack(spacing: 8) {
-                if model.board.decisions?.coordinators[thread.id] != nil {
-                    Image(systemName: Coordinator.symbol)
-                        .imageScale(.small)
-                        .accessibilityLabel("Coordinator")
-                }
-                if let place = model.board.place(of: thread) { Text(place).lineLimit(1) }
-                ForEach(model.board.pullRequests(of: thread)) { pull in
-                    PullRequestBadge(pull: pull, showsStatus: false).layoutPriority(1)
-                }
+            ViewThatFits(in: .horizontal) {
+                line(showsStatus: true)
+                line(showsStatus: false)
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func line(showsStatus: Bool) -> some View {
+        HStack(spacing: 8) {
+            if model.board.decisions?.coordinators[thread.id] != nil {
+                Image(systemName: Coordinator.symbol)
+                    .imageScale(.small)
+                    .accessibilityLabel("Coordinator")
+            }
+            if let place = model.board.place(of: thread) { Text(place).lineLimit(1) }
+            ForEach(model.board.pullRequests(of: thread)) { pull in
+                PullRequestBadge(pull: pull, showsStatus: showsStatus).layoutPriority(1)
+            }
+        }
     }
 }
 
@@ -158,7 +165,7 @@ private struct FoundWork: View {
     }
 }
 
-/// The number and how it stands. The sign says it as well as the colour.
+/// The number, how it stands and how its checks went.
 private struct WorkBadge: View {
     let item: WorkHit
 
@@ -169,16 +176,14 @@ private struct WorkBadge: View {
                 Text(verbatim: "#\(item.number)").monospacedDigit()
             }
             .foregroundStyle(item.sign.shade.inRow)
-            if item.checks == .failing {
-                Text("Failing").foregroundStyle(Shade.alarming.inRow)
-            }
+            if let checks = item.checksSign { ChecksBadge(sign: checks) }
         }
         .lineLimit(1)
         .accessibilityElement()
         .accessibilityLabel(
             [
                 "\(item.kind == .pull ? "Pull request" : "Issue") \(item.number)",
-                item.sign.spoken, item.checks.map { "checks \($0.rawValue)" },
+                item.sign.spoken, item.checksSign?.spoken,
             ].compactMap(\.self).joined(separator: ", "))
     }
 }

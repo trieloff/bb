@@ -20,6 +20,7 @@ struct GitHubFace: View {
                 Image(sign: github.symbol)
                     .foregroundStyle(github.shade ?? .softWords)
                     .fontWeight(.medium)
+                    .modifier(Pulsing(isOn: github.standing == .running))
                 Text(github.place).layoutPriority(1)
                 if let author = preview.author {
                     if preview.avatar == nil {
@@ -87,13 +88,11 @@ struct GitHubFace: View {
         let comments = github.comments ?? 0
         let isDated = isComment || ["commit", "release"].contains(github.type)
         let date = isDated ? preview.published?.formatted(date: .abbreviated, time: .omitted) : nil
-        if date != nil || word != nil || github.checks != nil || lines != nil || github.stars != nil || comments > 0 {
+        if date != nil || word != nil || github.checksSign != nil || lines != nil || github.stars != nil || comments > 0 {
             HStack(spacing: 9) {
                 if let word { Text(word).fontWeight(.medium).foregroundStyle(github.shade ?? .softWords) }
                 if let time = github.time { Text(time) }
-                if github.checksWord != nil {
-                    Image(systemName: github.checksSymbol).foregroundStyle(github.checksShade)
-                }
+                if let checks = github.checksSign { ChecksBadge(sign: checks) }
                 if let (added, removed) = lines {
                     HStack(spacing: 4) {
                         Text("+\(added.short)").foregroundStyle(Shade.pullOpen)
@@ -103,7 +102,7 @@ struct GitHubFace: View {
                 }
                 if let stars = github.stars { fact(stars, "star") }
                 if comments > 0, !isShort { fact(comments, "text.bubble") }
-                if let date, !isShort || github.checks == nil { Text(date) }
+                if let date, !isShort || github.checksSign == nil { Text(date) }
                 if github.type == "repository", let language = preview.detail { Text(language) }
             }
             .font(.caption)
@@ -127,10 +126,12 @@ extension Int {
 extension LinkPreviews.GitHub.State {
     var shade: Shade {
         switch self {
-        case .open, .success: .pullOpen
+        case .open: .pullOpen
+        case .success: ChecksSign.passed.shade
         case .merged, .completed: .pullMerged
-        case .closed, .failure: .alarming
-        case .running, .queued: .asking
+        case .closed: .alarming
+        case .failure: ChecksSign.failed.shade
+        case .running, .queued: .checksRunning
         case .draft, .notPlanned, .cancelled, .skipped: .pullDraft
         }
     }
@@ -148,28 +149,11 @@ extension LinkPreviews.GitHub {
         case "file": "text.document"
         default:
             switch standing {
-            case .success: "checkmark.circle.fill"
-            case .failure: "xmark.circle.fill"
-            case .running, .queued: "clock"
+            case .success: ChecksSign.passed.symbol
+            case .failure: ChecksSign.failed.symbol
+            case .running, .queued: ChecksSign.running.symbol
             default: "slash.circle"
             }
-        }
-    }
-
-    /// As on GitHub. The shape says it as well as the colour.
-    fileprivate var checksSymbol: String {
-        switch checks {
-        case "success": "checkmark.circle.fill"
-        case "failure": "xmark.circle.fill"
-        default: "circle.fill"
-        }
-    }
-
-    fileprivate var checksShade: Shade {
-        switch checks {
-        case "success": .pullOpen
-        case "failure": .alarming
-        default: .asking
         }
     }
 }

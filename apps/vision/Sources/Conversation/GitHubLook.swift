@@ -25,6 +25,9 @@ struct GitHubLook: View {
         let title: String?
         /// Nil if it isn't known how it stands.
         let sign: GitHubSign?
+        let checks: ChecksSign?
+        /// How many failed or run, if that's known.
+        let checksWords: String?
 
         var name: String {
             let repo = url.map { $0.pathComponents[2] } ?? ""
@@ -74,14 +77,19 @@ struct GitHubLook: View {
         let known = url.flatMap { url in model.board.pullRequests.values.first { $0.url == url } }
         var title = known?.title ?? item.title
         var sign = known?.sign
+        var checks = known?.checksSign
         if let url, case .preview(let preview) = previews.answers[url] {
             title = title ?? Self.withoutPlace(preview.title)
             sign = sign ?? preview.github?.sign
+            if known == nil { checks = preview.github?.checksSign }
         }
         if let state = url.flatMap({ previews.states[$0] }) { sign = state.sign(knowing: sign) }
         // What's known may be from before the call.
         if look.did == .merged { sign = .pullMerged }
-        return Subject(item: item, url: url, title: title, sign: sign)
+        if checks == .running, sign?.isDone == true { checks = nil }
+        return Subject(
+            item: item, url: url, title: title, sign: sign, checks: checks,
+            checksWords: checks == nil ? nil : known?.checksWords)
     }
 
     /// All a link's card has to say of it, unless that's from before the call.
@@ -151,7 +159,7 @@ struct GitHubLook: View {
             return github.sentence(preview.title, by: preview.author)
         }
         return subjects.map { subject in
-            [subject.title, subject.name, subject.sign?.spoken].compactMap(\.self).joined(separator: ", ")
+            [subject.title, subject.name, subject.sign?.spoken, subject.checks?.spoken].compactMap(\.self).joined(separator: ", ")
         }.joined(separator: "; ")
     }
 
@@ -164,7 +172,11 @@ struct GitHubLook: View {
             Text(subject.title ?? subject.name).font(.subheadline.bold()).lineLimit(4)
             Text(subject.title == nil ? " " : subject.name).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
             if let sign = subject.sign {
-                Text(sign.word).font(.footnote).foregroundStyle(sign.shade)
+                HStack(spacing: 8) {
+                    Text(sign.word).foregroundStyle(sign.shade)
+                    if let checks = subject.checks { ChecksBadge(sign: checks, words: subject.checksWords) }
+                }
+                .font(.footnote)
             }
         }
     }
@@ -183,6 +195,7 @@ struct GitHubLook: View {
                         }
                         .lineLimit(1)
                         Spacer(minLength: 0)
+                        if let checks = subject.checks { ChecksBadge(sign: checks).font(.footnote) }
                     }
                     .padding(.horizontal, GalleryCard.margin)
                     .frame(maxHeight: .infinity)

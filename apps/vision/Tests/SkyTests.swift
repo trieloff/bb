@@ -15,7 +15,7 @@ struct SkyTests {
         let words = Color(white: scheme == .dark ? 1 : 0)
         func shade(_ shade: Shade) -> Color { scheme == .dark ? shade.dark : shade.light }
         let signs: [(String, Shade)] = [
-            ("asking", .asking), ("alarming", .alarming), ("going", .going), ("news", .news),
+            ("alarming", .alarming), ("going", .going), ("news", .news),
             ("letters", sky.onTile),
         ]
         return signs.map { ("\($0) on tile", shade($1), shade(sky.tile)) } + [
@@ -33,7 +33,6 @@ struct SkyTests {
             ("link on paper", shade(own.link), scheme == .dark ? Color(hex: 0x1C1C1E) : .white),
             ("link on its button", shade(own.link), Self.over(shade(own.linkGround), shade(sky.ground))),
             ("arrow that sends", .white, shade(own.suggestion)),
-            ("asking on tint", shade(.asking), shade(sky.tint)),
             ("alarming on tint", shade(.alarming), shade(sky.tint)),
             ("added on tint", shade(.pullOpen), shade(sky.tint)),
         ]
@@ -104,7 +103,7 @@ struct SkyTests {
             let way = abs(one - other) % 360
             return min(way, 360 - way)
         }
-        let meanings: [Shade] = [.asking, .alarming, .going, .pullOpen, .hangUp]
+        let meanings: [Shade] = [.asking, .checksRunning, .warning, .alarming, .going, .pullOpen, .hangUp]
         for own in Self.hues {
             let sky = SkyColours(hue: own)
             let accents = sky.accents()

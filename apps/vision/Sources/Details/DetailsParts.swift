@@ -56,6 +56,8 @@ struct DetailsRow<Trailing: View>: View {
     var icon: UIImage?
     let title: String
     var detail: String?
+    /// How the checks of a pull request went, after the detail.
+    var checks: ChecksBadge?
     /// All of it for VoiceOver, where the words leave something to the sign.
     var spoken: String?
     /// What tapping it does; nil if it only says something.
@@ -75,7 +77,7 @@ struct DetailsRow<Trailing: View>: View {
         }
     }
 
-    private var sign: some View { Image(sign: symbol).foregroundStyle(tint) }
+    private var sign: some View { Image(sign: symbol).signed(in: tint) }
 
     private var words: some View {
         HStack(spacing: 12) {
@@ -98,7 +100,11 @@ struct DetailsRow<Trailing: View>: View {
                     Text(title).lineLimit(2)
                 #endif
                 if let detail {
-                    Text(detail).font(.subheadline).foregroundStyle(Shade.softWords).lineLimit(2)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(detail).foregroundStyle(Shade.softWords).lineLimit(2)
+                        checks?.layoutPriority(1)
+                    }
+                    .font(.subheadline)
                 }
             }
             .multilineTextAlignment(.leading)

@@ -32,7 +32,7 @@ struct StopPage: View {
         }
         .defaultScrollAnchor(.center, for: .alignment)
         .endsAboveBar(stop.kind != .loose)
-        .containerBackground(stop.kind.shade.dark.gradient.opacity(0.3), for: .tabView)
+        .containerBackground(stop.kind.shade.inWriting.dark.gradient.opacity(0.3), for: .tabView)
     }
 
     /// What the bar at the bottom has no room for.

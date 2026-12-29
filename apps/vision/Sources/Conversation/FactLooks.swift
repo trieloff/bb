@@ -75,9 +75,9 @@ struct ResultsLook: View {
 
     private var parts: [Part] {
         [
-            Part(count: look.failed, word: "failed", shade: .alarming),
-            Part(count: look.running, word: "running", shade: .asking),
-            Part(count: look.passed, word: "passed", shade: .going),
+            Part(count: look.failed, word: "failed", shade: ChecksSign.failed.shade),
+            Part(count: look.running, word: "running", shade: ChecksSign.running.shade),
+            Part(count: look.passed, word: "passed", shade: ChecksSign.passed.shade),
             Part(count: look.skipped, word: "skipped", shade: .pullDraft),
         ].filter { $0.count > 0 }
     }

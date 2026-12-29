@@ -41,6 +41,19 @@ struct SignTests {
         #expect(hit.sign == sign)
     }
 
+    @Test func saysHowTheChecksWent() {
+        #expect(["passing", "success"].map { ChecksSign($0) } == [.passed, .passed])
+        #expect(["failing", "failure"].map { ChecksSign($0, isDone: true) } == [.failed, .failed])
+        #expect(ChecksSign("pending") == .running && ChecksSign("pending", isDone: true) == nil)
+        #expect(ChecksSign("none") == nil && ChecksSign(nil) == nil)
+        #expect(ChecksSign([.passed, .running, .failed]) == .failed && ChecksSign([.passed, .running]) == .running)
+        #expect(ChecksSign([]) == nil)
+        #expect(ChecksSign.allCases.map(\.spoken) == ["checks passed", "checks failed", "checks running"])
+        #expect(ChecksSign.allCases.map { $0.words(2) } == ["Passing", "2 failing", "2 running"])
+        #expect(ChecksSign.failed.words(0) == "1 failing", "Some servers don't say how many")
+        #expect(ChecksSign.running.shade == .checksRunning && ChecksSign.running.shade != .asking)
+    }
+
     /// Nothing else says that one is missing: the place for it stays empty. So every name
     /// in the code is looked for, wherever that lies on the Mac that runs this.
     @Test func hasEverySignTheCodeNames() throws {

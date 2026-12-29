@@ -58,6 +58,7 @@ struct ThreadRow: View {
     let onFold: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var indent = 12.0
 
     private var thread: ThreadSummary { row.family.thread }
@@ -147,7 +148,17 @@ struct ThreadRow: View {
     }
 
     private func text(of sign: Attention.Entry.Kind) -> Text {
-        Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow)
+        // Among words a sign takes only one colour, so one with a ground comes as a picture.
+        let size = UITraitCollection(preferredContentSizeCategory: .init(typeSize))
+        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: size)
+        guard let ink = sign.shade.ink,
+            let picture = UIImage(
+                systemName: sign.symbol,
+                withConfiguration: UIImage.SymbolConfiguration(font: font).applying(
+                    UIImage.SymbolConfiguration(
+                        paletteColors: [ink, sign.shade].map { UIColor($0.color(in: scheme)) })))
+        else { return Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow) }
+        return Text(Image(uiImage: picture).renderingMode(.original))
     }
 
     @ViewBuilder

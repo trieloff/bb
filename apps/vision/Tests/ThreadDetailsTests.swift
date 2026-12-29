@@ -26,6 +26,8 @@ struct ThreadDetailsTests {
         #expect(try pull("draft", "checks_pending", "pending").standing == "Draft, 1 running")
         #expect(try pull("open", "conflicts", "passing").standing == "Conflicts")
         #expect(try pull("merged", "merged", "passing").standing == "Merged")
+        #expect(try pull("draft", "checks_pending", "pending").standingBesideChecks == "Draft")
+        #expect(try pull("open", "checks_failed", "failing", failed: 2).standingBesideChecks == "Open")
     }
 
     /// What bb's plugin says of the queue is newer than what waits first, and an older one
@@ -33,7 +35,7 @@ struct ThreadDetailsTests {
     @Test func knowsWhatIsInTheMergeQueue() throws {
         let queued = try pull("open", "queued", "passing", mergeability: "mergeable", inMergeQueue: "true")
         #expect(queued.sign == .pullQueued && queued.state == .open && !queued.isDone && !queued.canMerge)
-        #expect(queued.standing == "Queued" && queued.spoken == "Pull request 1, in the merge queue")
+        #expect(queued.standing == "Queued" && queued.spoken == "Pull request 1, in the merge queue, Passing")
         let older = try pull("open", "queued", "passing")
         #expect(older.sign == .pullQueued)
         #expect(try pull("open", "queued", "passing", inMergeQueue: "false").sign == .pull)
@@ -42,7 +44,7 @@ struct ThreadDetailsTests {
         let failing = try pull("open", "checks_failed", "failing", failed: 2, inMergeQueue: "true")
         #expect(failing.sign == .pullQueued && failing.status?.tone == .problem)
         #expect(failing.standing == "Queued, 2 failing")
-        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, one with a problem")
+        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, checks failed")
     }
 
     @Test func offersToMergeOnlyWhatGitHubTakes() throws {
@@ -69,11 +71,11 @@ struct ThreadDetailsTests {
         let broken = try pull("open", "checks_failed", "failing", failed: 2)
         func figure(_ pulls: PullRequest...) -> ThreadFigure? { .pulls(pulls) }
         #expect(figure() == nil)
-        #expect(figure(ready, merged)?.spoken == "1 open pull request")
-        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests, one with a problem")
-        #expect(figure(broken)?.spoken == "1 open pull request with a problem")
-        #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.sign.shade)
-        #expect(figure(merged)?.spoken == "1 pull request")
+        #expect(figure(ready, merged)?.spoken == "1 open pull request, checks passed")
+        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests, checks failed")
+        #expect(figure(broken)?.spoken == "1 open pull request, checks failed")
+        #expect(figure(ready, broken)?.shade == ready.sign.shade && figure(ready, broken)?.checks == .failed)
+        #expect(figure(merged)?.spoken == "1 pull request, checks passed")
     }
 
     @Test func sumsUpThreadsAndChanges() {

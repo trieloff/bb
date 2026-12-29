@@ -94,7 +94,7 @@ struct CoordinatorRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(name).foregroundStyle(Shade.words.inRow).lineLimit(1)
             if let sign {
-                Image(systemName: sign.symbol).imageScale(.small).foregroundStyle(sign.shade.inRow)
+                Image(systemName: sign.symbol).imageScale(.small).signedInRow(sign.shade)
             }
         }
         .font(.headline)

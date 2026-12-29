@@ -411,7 +411,7 @@ private struct MoreFrom: View {
                     Button { focus.go(to: stop.id) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: entry.kind.symbol)
-                                .foregroundStyle(entry.kind.shade)
+                                .signed(in: entry.kind.shade)
                                 .frame(width: 22)
                                 .accessibilityLabel(entry.kind.spoken)
                             VStack(alignment: .leading, spacing: 1) {

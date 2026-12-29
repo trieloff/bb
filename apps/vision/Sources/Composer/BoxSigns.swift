@@ -106,7 +106,7 @@ private struct SignFace: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(sign: symbol).foregroundStyle(shade)
+            Image(sign: symbol).signed(in: shade)
             if let label { Text(AttributedString(changes: label)).monospacedDigit() }
         }
         .font(.subheadline.weight(.semibold))

@@ -622,7 +622,7 @@ struct StripLine<Words: View, Trailing: View>: View {
 
     private var label: some View {
         HStack(spacing: 11) {
-            Image(sign: symbol).font(.title3).foregroundStyle(shade)
+            Image(sign: symbol).font(.title3).signed(in: shade)
                 .accessibilityLabel(spoken)
                 .accessibilityHidden(spoken.isEmpty)
             VStack(alignment: .leading, spacing: 1) { words }

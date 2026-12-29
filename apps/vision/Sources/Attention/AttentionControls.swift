@@ -96,7 +96,7 @@ struct AttentionButtonStyle: ButtonStyle {
     }
 
     private var words: Shade {
-        if ground != nil { return .onSign }
+        if let ground { return ground.ink ?? .onSign }
         return isMain ? tone.mainWords : tone == .plain ? .link : tone.words
     }
 }

@@ -120,7 +120,7 @@ private struct ChildRow: View {
                 let colours = model.board.colours(of: thread)
                 ThreadDisc(colours: colours) {
                     Image(systemName: thread.state.symbolOnDisc)
-                        .foregroundStyle(thread.state.shadeOnDisc ?? colours.onTile)
+                        .signed(in: thread.state.shadeOnDisc ?? colours.onTile)
                 }
                 .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
@@ -131,7 +131,7 @@ private struct ChildRow: View {
                             .font(.footnote)
                             .foregroundStyle(
                                 thread.state == .needsYou
-                                    ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                                    ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.secondary))
                             .accessibilityHidden(true)
                     }
                 }

@@ -76,7 +76,7 @@ struct AttentionCard: View {
     private var header: some View {
         HStack(spacing: 7) {
             Image(systemName: stop.kind.symbol)
-                .foregroundStyle(tone == .plain ? stop.kind.shade : tone.words)
+                .signed(in: tone == .plain ? stop.kind.shade : tone.words)
                 .onDisc(disc)
                 // The headline says the same.
                 .accessibilityHidden(true)
@@ -136,7 +136,7 @@ struct AttentionChip: View {
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 5) {
                 Image(systemName: stop.kind.symbol)
-                    .foregroundStyle(stop.kind.shade)
+                    .signed(in: stop.kind.shade)
                     .onDisc(disc)
                     .accessibilityHidden(true)
                 Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)

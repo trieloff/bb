@@ -1446,7 +1446,14 @@ have outlines, and a tab bar fills its own.
 How a pull request or an issue stands has GitHub's signs, from
 [Octicons](https://github.com/primer/octicons). `GitHubSign` has the sign, the colour
 and the words of each, and `Image(sign:)` draws one by its name, or one of Apple's. They
-are symbols, so they follow the text's size and weight. To take newer ones:
+are symbols, so they follow the text's size and weight. Red on one means closed, and nothing
+else: how its checks went is a second sign beside it, from `ChecksSign`, and conflicts or a
+missing review are words.
+
+What waits has its sign, colour and spoken word from `Attention.Entry.Kind`. A question is dark
+on yellow everywhere. That yellow is a ground and no colour for words, so a sign gets its colour
+with `signed(in:)`, and words beside it have `inWriting`. Checks that run have a darker orange,
+`checksRunning`, and breathe. To take newer signs of GitHub's:
 
 ```
 npm pack @primer/octicons && tar xf primer-octicons-*.tgz
