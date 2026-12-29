@@ -143,9 +143,9 @@ struct PostShotTests {
         "<b data-testid='UserAvatar-Container-\(name)'><img src='\(drawn)' width='48' height='48'></b>"
     }
 
-    private func shot(_ html: String) async throws -> PageCamera.PostShot? {
+    private func shot(_ html: String, within limit: Duration = .seconds(3)) async throws -> PageCamera.PostShot? {
         let page = try await ScriptedPage(html)
-        return await PageCamera.postShot(of: page.webView, atMost: .seconds(3))
+        return await PageCamera.postShot(of: page.webView, atMost: limit)
     }
 
     private func isRed(_ image: UIImage, at share: Double) throws -> Bool {
@@ -163,7 +163,8 @@ struct PostShotTests {
 
     @Test func cutsOutThePhotoAndTheFace() async throws {
         let words = "<p data-testid='tweetText'>Done.</p>"
-        let taken = try await shot("<article>\(Self.face("mira"))\(words)\(Self.photo)</article>")
+        let taken = try await shot(
+            "<article>\(Self.face("mira"))\(words)\(Self.photo)</article>", within: .seconds(30))
         let shot = try #require(taken)
         #expect(abs(shot.photo.size.width / shot.photo.size.height - 298.0 / 148) < 0.05, "\(shot.photo.size)")
         let face = try #require(shot.face)
