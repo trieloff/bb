@@ -126,6 +126,16 @@ final class PromptServer {
         }
     }
 
+    // MARK: - Issues, which need the Decisions plugin too
+
+    /// Nil also without the plugin, or from an older version of it.
+    func issues(of project: String) async -> ProjectIssues? {
+        guard project != ThreadReference.personalProjectID else { return nil }
+        let request = ThreadBoard.rpc("listIssues", ["projectId": project])
+        guard let data = try? await ThreadBoard.send(request, session) else { return nil }
+        return try? PluginAnswer.result(ProjectIssues.self, data)
+    }
+
     // MARK: - Files
 
     func content(of attachment: MessageDraft.Attachment, in project: String?) async -> Data? {

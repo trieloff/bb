@@ -87,7 +87,12 @@ import {
 } from "./stand-in-project-pictures.mjs";
 import { rexSession, withRex } from "./stand-in-rex.mjs";
 import { detailOf, previews, quietTimeline } from "./stand-in-rows.mjs";
-import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
+import {
+  listIssues,
+  restoreSearch,
+  searchPaths,
+  searchWork,
+} from "./stand-in-search.mjs";
 import {
   besideThread,
   changeTabs,
@@ -229,6 +234,7 @@ const pluginAnswers = {
     ...projectPictureAnswers,
     ...topicAnswers,
     searchWork,
+    listIssues,
   },
   automations: {
     automations_overview,

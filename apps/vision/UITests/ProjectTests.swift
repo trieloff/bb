@@ -50,12 +50,10 @@ extension SmokeTests {
         project("Garden planner").tap()
         expect(choice("Garden planner"), "It isn't the page for a new thread")
         XCTAssertTrue(until { choice("Garden planner").isSelected }, "Another project is chosen")
-        let option = app.switches["coordinator"].firstMatch
+        let option = app.buttons["coordinator"].firstMatch
         expect(option, "It can't have a coordinator")
         XCTAssertFalse(send.isEnabled, "There's nothing to send yet")
-        // The switch itself is within its row.
-        let knob = option.switches.firstMatch
-        (knob.exists ? knob : option).tap()
+        option.tap()
 
         let brief = app.buttons["brief"].firstMatch
         expect(brief, "The brief isn't there to read", within: 5)

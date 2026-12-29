@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// A thread yet to start: where it runs and who answers, and below that the box for
-/// its first message.
+/// A thread yet to start: where it runs and who answers in two rows of chips, then what it
+/// may be about, and below that the box for its first message.
 struct NewThreadScreen: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.scenePhase) private var scenePhase
     let shell: WebShell
     @State private var isChoosingBranch = false
     @State private var isAddingProject = false
@@ -13,23 +13,28 @@ struct NewThreadScreen: View {
     var body: some View {
         GeometryReader { proxy in
             let width = min(ThreadColumn.measure, proxy.size.width - 2 * Self.margin)
+            let wide = max(0, min(Self.measure, proxy.size.width - 2 * Self.margin))
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(spacing: 10) {
                     if let start = composer.start {
                         if start.hasFailed {
                             failure(start)
                         } else {
-                            ProjectTiles(shell: shell, start: start, columns: columns(width)) {
+                            let inset = (proxy.size.width - wide) / 2
+                            ProjectChips(shell: shell, start: start, inset: inset) {
                                 composer.requestFocus(false)
                                 isAddingProject = true
                             }
-                            if start.canMakeCoordinator { CoordinatorOption(start: start) }
-                            rows(start)
+                            StartChips(inset: inset) { settings(start) }
+                            if let wall = composer.wall {
+                                WallGrid(shell: shell, composer: composer, wall: wall, width: wide)
+                                    .frame(width: wide)
+                                    .padding(.top, 4)
+                            }
                         }
                     }
                 }
-                .frame(width: max(0, width))
-                .padding(.vertical, 16)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -47,8 +52,18 @@ struct NewThreadScreen: View {
             .onChange(of: proxy.size.height, initial: true) { _, height in shell.room = height }
         }
         .task(id: shell.projectToBegin) { await open() }
-        // Left on, it would make one of whatever is begun next.
-        .onDisappear { composer.start?.forgetCoordinator() }
+        .task(id: composer.start?.projectID) {
+            if let project = composer.start?.projectID { await composer.wall?.read(project) }
+        }
+        .task(id: scenePhase) {
+            // Access may have changed in the system's settings meanwhile.
+            if scenePhase == .active { await composer.wall?.shots.open() }
+        }
+        .onDisappear {
+            // Left on, it would make one of whatever is begun next.
+            composer.start?.forgetCoordinator()
+            composer.wall?.shots.close()
+        }
         .presentsSheet(isPresented: $isChoosingBranch) {
             if let start = composer.start { BranchPicker(start: start) }
         }
@@ -75,10 +90,8 @@ struct NewThreadScreen: View {
     }
 
     private static let margin = 16.0
-
-    private func columns(_ width: Double) -> Int {
-        typeSize.isAccessibilitySize ? 1 : width >= 560 ? 3 : 2
-    }
+    /// More tiles in a row are hard to look through.
+    private static let measure = 1080.0
 
     private func failure(_ start: ThreadStart) -> some View {
         ContentUnavailableView {
@@ -90,74 +103,89 @@ struct NewThreadScreen: View {
 
     // MARK: - What there is to choose
 
-    private func rows(_ start: ThreadStart) -> some View {
-        DetailsGroup {
-            if let places = start.places {
-                if places.environment == nil {
-                    SettingLabel(
-                        title: "No machine", symbol: "exclamationmark.triangle", value: nil)
-                }
-                SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
-                    start.choose(place: $0)
-                }
-                .equatable()
-                SettingMenu("Worktree", "square.on.square", places.worktrees, places.worktree) {
-                    start.choose(worktree: $0)
-                }
-                .equatable()
-                SettingMenu("Machine", "desktopcomputer", places.machines, places.machine) {
-                    start.choose(machine: $0)
-                }
-                .equatable()
-                if places.hasBranch {
-                    Button {
-                        composer.requestFocus(false)
-                        isChoosingBranch = true
-                    } label: {
-                        SettingLabel(
-                            title: "Branch", symbol: "arrow.trianglehead.branch",
-                            value: start.branch ?? "Default")
-                    }
-                    .buttonStyle(.plain)
-                }
+    @ViewBuilder
+    private func settings(_ start: ThreadStart) -> some View {
+        if start.canMakeCoordinator { CoordinatorOption(start: start) }
+        if let places = start.places {
+            if places.environment == nil {
+                Chip(title: "No machine", symbol: "exclamationmark.triangle")
             }
-            if let options = composer.options {
-                SettingMenu("Agent", "cpu", options.providers, options.providerId) {
-                    composer.choose($0, as: .provider)
-                }
-                .equatable()
-                SettingMenu(
-                    "Model", "brain", options.models, options.model, more: options.moreModels
-                ) { composer.choose($0, as: .model) }
-                .equatable()
-                SettingMenu("Reasoning", "lightbulb", options.efforts, options.effort) {
-                    composer.choose($0, as: .effort)
-                }
-                .equatable()
-                SettingMenu("Permissions", "hand.raised", options.modes, options.mode) {
-                    composer.choose($0, as: .mode)
-                }
-                .equatable()
-                if let problem = options.problem {
-                    SettingLabel(title: problem, symbol: "exclamationmark.triangle", value: nil)
-                }
+            SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
+                start.choose(place: $0)
             }
-            if shell.phase == .ready {
-                Button { shell.usesPageToBegin = true } label: {
-                    SettingLabel(title: "More in bb", symbol: "macwindow", value: nil)
+            .equatable()
+            SettingMenu("Worktree", "square.on.square", places.worktrees, places.worktree) {
+                start.choose(worktree: $0)
+            }
+            .equatable()
+            SettingMenu("Machine", "desktopcomputer", places.machines, places.machine) {
+                start.choose(machine: $0)
+            }
+            .equatable()
+            if places.hasBranch {
+                Button {
+                    composer.requestFocus(false)
+                    isChoosingBranch = true
+                } label: {
+                    Chip(title: start.branch ?? "Default", symbol: "arrow.trianglehead.branch")
                 }
                 .buttonStyle(.plain)
-                .accessibilityIdentifier("more-in-bb")
+                .accessibilityLabel("Branch")
+                .accessibilityValue(start.branch ?? "Default")
             }
+        }
+        if let options = composer.options {
+            SettingMenu("Agent", "cpu", options.providers, options.providerId) {
+                composer.choose($0, as: .provider)
+            }
+            .equatable()
+            SettingMenu(
+                "Model", "brain", options.models, options.model, more: options.moreModels
+            ) { composer.choose($0, as: .model) }
+            .equatable()
+            SettingMenu("Reasoning", "lightbulb", options.efforts, options.effort) {
+                composer.choose($0, as: .effort)
+            }
+            .equatable()
+            SettingMenu("Permissions", "hand.raised", options.modes, options.mode) {
+                composer.choose($0, as: .mode)
+            }
+            .equatable()
+            if let problem = options.problem {
+                Chip(title: problem, symbol: "exclamationmark.triangle")
+            }
+        }
+        if shell.phase == .ready {
+            Button { shell.usesPageToBegin = true } label: {
+                Chip(title: "More in bb", symbol: "macwindow")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("more-in-bb")
         }
     }
 }
 
+/// Chips in one row from edge to edge, which scrolls if they don't fit.
+private struct StartChips<Chips: View>: View {
+    /// What's free beside the first and the last.
+    let inset: Double
+    @ViewBuilder let chips: Chips
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) { chips }
+        }
+        .contentMargins(.horizontal, inset, for: .scrollContent)
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+    }
+}
+
 /// The projects used last, each a tap away, and the way to all of them.
-struct ProjectTiles: View {
+struct ProjectChips: View {
     let shell: WebShell
     let start: ThreadStart
-    let columns: Int
+    let inset: Double
     /// Asks for the folder of a new one.
     let add: () -> Void
 
@@ -167,39 +195,40 @@ struct ProjectTiles: View {
 
     var body: some View {
         let tiles = tiles
-        VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(
-                columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: columns),
-                spacing: 10
-            ) {
+        ScrollViewReader { row in
+            StartChips(inset: inset) {
+                // First, for the way there not to be out of view on an iPhone.
+                if all.count > tiles.count {
+                    AllProjectsMenu(
+                        start: start, projects: start.projectsByName, chosen: start.projectID, add: add
+                    ) {
+                        SignChip(symbol: "ellipsis")
+                    }
+                    .equatable()
+                } else {
+                    Button(action: add) { SignChip(symbol: "folder.badge.plus") }
+                        .accessibilityLabel("New project")
+                }
                 ForEach(tiles) { project in
                     let isChosen = project.id == start.projectID
                     Button { start.choose(project: project.id) } label: {
-                        label(project.name, isChosen: isChosen) {
+                        Chip(title: project.name, isChosen: isChosen) {
                             if project == Self.none {
                                 Image(systemName: "folder.badge.minus")
                             } else {
-                                ProjectTile(id: project.id, name: project.name, side: 26)
+                                ProjectTile(id: project.id, name: project.name, side: 24)
                             }
                         }
                     }
                     .accessibilityAddTraits(isChosen ? .isSelected : [])
                     .accessibilityIdentifier("project")
                 }
-                if all.count > tiles.count {
-                    AllProjectsMenu(
-                        start: start, projects: start.projectsByName, chosen: start.projectID, add: add
-                    ) {
-                        label("All projects") { Image(systemName: "ellipsis") }
-                    }
-                    .equatable()
-                } else {
-                    Button(action: add) {
-                        label("New project") { Image(systemName: "folder.badge.plus") }
-                    }
-                }
             }
             .buttonStyle(.plain)
+            // One chosen in the menu may be out of view.
+            .onChange(of: start.projectID, initial: true) { _, id in
+                Task { withAnimation { row.scrollTo(id) } }
+            }
         }
         // Before the lists are there, none has been used.
         .onChange(of: isKnown ? tiles.map(\.id) : [], initial: true) { _, ids in placed = ids }
@@ -222,7 +251,7 @@ struct ProjectTiles: View {
         let projects = Dictionary(all.map { ($0.id, $0) }) { first, _ in first }
         return Self.arranged(
             all.dropLast().map(\.id), recent: recent, chosen: start.projectID, placed: placed,
-            count: columns > 2 ? 7 : 4
+            count: 7
         ).compactMap { projects[$0] } + [Self.none]
     }
 
@@ -242,58 +271,71 @@ struct ProjectTiles: View {
         }
         return shown
     }
+}
 
-    private func label(
-        _ name: String, isChosen: Bool = false, @ViewBuilder sign: () -> some View
-    ) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return HStack(spacing: 10) {
-            sign()
-                .foregroundStyle(isChosen ? Shade.link : Shade.softWords)
-                .frame(minWidth: 26)
-            Text(name).foregroundStyle(Shade.words)
-                .lineLimit(1).minimumScaleFactor(0.85)
-            Spacer(minLength: 0)
-            if isChosen {
-                Image(systemName: "checkmark").bold().foregroundStyle(Shade.link)
-            }
+/// One thing that's chosen, or can be.
+private struct Chip<Sign: View>: View {
+    let title: String
+    var isChosen = false
+    @ViewBuilder let sign: Sign
+
+    var body: some View {
+        HStack(spacing: 7) {
+            sign.foregroundStyle(isChosen ? Shade.link : Shade.softWords)
+            Text(title).foregroundStyle(Shade.words)
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: BoxSize.target + 4)
-        .background(isChosen ? Shade.linkGround : Shade.paper, in: shape)
-        .contentShape(shape)
-        .lightsUp(in: shape)
+        .font(.subheadline.weight(.medium))
+        .lineLimit(1)
+        .padding(.horizontal, 13)
+        .frame(minHeight: BoxSize.target)
+        .background(isChosen ? Shade.linkGround : Shade.paper, in: .capsule)
+        .contentShape(.capsule)
+        .lightsUp(in: .capsule)
+        .fixedSize()
+    }
+}
+
+/// A round one without words.
+private struct SignChip: View {
+    let symbol: String
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(Shade.softWords)
+            .frame(width: BoxSize.target, height: BoxSize.target)
+            .background(Shade.paper, in: .circle)
+            .contentShape(.circle)
+            .lightsUp(in: .circle)
+    }
+}
+
+extension Chip where Sign == Image {
+    fileprivate init(title: String, symbol: String, isChosen: Bool = false) {
+        self.init(title: title, isChosen: isChosen) { Image(systemName: symbol) }
     }
 }
 
 /// Has the thread look after its project, from a brief that's ready for it.
 private struct CoordinatorOption: View {
-    @Bindable var start: ThreadStart
+    let start: ThreadStart
     @State private var isReading = false
 
     var body: some View {
-        DetailsGroup {
-            Toggle(isOn: $start.wantsCoordinator.animation()) {
-                HStack(spacing: 12) {
-                    Image(systemName: Coordinator.symbol).foregroundStyle(Shade.softWords)
-                        .frame(width: 22)
-                    Text("Coordinator").foregroundStyle(Shade.words).lineLimit(1)
-                }
-            }
-            .padding(.horizontal, 14)
-            .frame(minHeight: BoxSize.target + 4)
-            .accessibilityIdentifier("coordinator")
-            if start.wantsCoordinator {
-                Button { isReading = true } label: {
-                    SettingLabel(
-                        title: "Brief", symbol: "text.document",
-                        value: start.hasOwnBrief ? "Edited" : "Default")
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("brief")
-            }
+        Button { start.wantsCoordinator.toggle() } label: {
+            Chip(title: "Coordinator", symbol: Coordinator.symbol, isChosen: start.wantsCoordinator)
         }
-        .presentsSheet(isPresented: $isReading) { BriefPage(start: start) }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(start.wantsCoordinator ? .isSelected : [])
+        .accessibilityIdentifier("coordinator")
+        if start.wantsCoordinator {
+            Button { isReading = true } label: {
+                Chip(title: start.hasOwnBrief ? "Edited brief" : "Brief", symbol: "text.document")
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("brief")
+            .presentsSheet(isPresented: $isReading) { BriefPage(start: start) }
+        }
     }
 }
 
@@ -430,9 +472,8 @@ private struct SettingMenu: View, Equatable {
                 items(options)
                 if !more.isEmpty { Menu("More") { items(more) } }
             } label: {
-                SettingLabel(
-                    title: title, symbol: symbol,
-                    value: (options + more).first { $0.id == chosen }?.title ?? "Choose")
+                Chip(
+                    title: (options + more).first { $0.id == chosen }?.title ?? title, symbol: symbol)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(title)
@@ -448,34 +489,6 @@ private struct SettingMenu: View, Equatable {
             }
             .disabled(option.isDisabled)
         }
-    }
-}
-
-private struct SettingLabel: View {
-    let title: String
-    let symbol: String
-    let value: String?
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(Shade.softWords)
-                .frame(width: 22)
-            Text(title).foregroundStyle(Shade.words).lineLimit(1)
-                .layoutPriority(1)
-            Spacer(minLength: 6)
-            if let value {
-                Text(value).foregroundStyle(Shade.softWords).lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote.bold())
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-        }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, minHeight: BoxSize.target + 4)
-        .contentShape(.rect)
-        .lightsUp(in: .rect(cornerRadius: 16))
-        .accessibilityElement(children: .combine)
     }
 }
 

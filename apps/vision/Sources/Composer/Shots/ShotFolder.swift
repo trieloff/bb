@@ -137,7 +137,7 @@ enum Shots {
 
     /// The newest first.
     @concurrent
-    static func newest(in folder: URL) async throws -> [ShotFile] {
+    static func newest(in folder: URL, most: Int = Shots.most) async throws -> [ShotFile] {
         let isIn = folder.startAccessingSecurityScopedResource()
         defer { if isIn { folder.stopAccessingSecurityScopedResource() } }
         let keys: Set<URLResourceKey> = [.creationDateKey, .contentTypeKey]
@@ -169,14 +169,22 @@ enum Shots {
     static func file(_ shot: ShotFile, in folder: URL?) async throws -> MessageFile {
         let isIn = folder?.startAccessingSecurityScopedResource() == true
         defer { if isIn { folder?.stopAccessingSecurityScopedResource() } }
-        guard var data = try? Data(contentsOf: shot.url) else { throw MessageFile.Unfit.unreadable }
-        var type = UTType(filenameExtension: shot.url.pathExtension) ?? .png
+        guard let data = try? Data(contentsOf: shot.url) else { throw MessageFile.Unfit.unreadable }
+        return try await file(
+            data, name: shot.url.lastPathComponent,
+            type: UTType(filenameExtension: shot.url.pathExtension) ?? .png)
+    }
+
+    /// The same for one that has been read.
+    @concurrent
+    static func file(_ data: Data, name: String, type: UTType) async throws -> MessageFile {
+        var (data, type) = (data, type)
         if SharedPicture.isNeeded(for: type), let picture = await SharedPicture.converting(data) {
             (data, type) = (picture.data, picture.type)
         }
         if data.count > SharedMovie.limit { throw MessageFile.Unfit.tooLarge }
         return MessageFile(
-            name: SharedPicture.name(shot.url.lastPathComponent, for: type),
+            name: SharedPicture.name(name, for: type),
             type: type.preferredMIMEType ?? "image/png", data: data)
     }
 }

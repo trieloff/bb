@@ -38,6 +38,8 @@ final class Composer {
     let server: PromptServer
     /// What a new thread is given besides its message; nil for one there is.
     let start: ThreadStart?
+    /// What a new thread may be about; nil for one there is.
+    let wall: ThreadWall?
     /// The latest screenshots, to choose from.
     let tray: ShotTray
 
@@ -54,6 +56,8 @@ final class Composer {
     var problem: String?
     /// Whether what's written now has anything to send.
     private(set) var hasText = false
+    /// The issues it names, as `#12` or `owner/name#12`.
+    private(set) var issues: Set<String> = []
     /// Whether a thread is being started.
     private(set) var isStarting = false
     /// Whether the server is being told to send it later.
@@ -141,6 +145,7 @@ final class Composer {
         self.drafts = drafts
         self.tray = tray
         start = place == .newThread ? ThreadStart(server: server) : nil
+        wall = place == .newThread ? ThreadWall(server: server) : nil
         show(MessageDraft(stored: drafts.draft(at: place.id)))
         start?.onChange = { [weak self] in await self?.readOptions() }
     }
@@ -192,11 +197,25 @@ final class Composer {
     private func noteText() {
         let hasText = !quotes.isEmpty || written.parts.hasText
         if hasText != self.hasText { self.hasText = hasText }
+        guard wall != nil else { return }
+        let issues = IssueName.all(in: written.parts)
+        if issues != self.issues { self.issues = issues }
     }
 
     /// Writes where the cursor is, as if typed.
     func insert(_ text: String) {
         insertion = Insertion(text: text, count: insertion.count + 1)
+    }
+
+    /// Names an issue where the cursor is, or takes its name out again.
+    func toggle(issue name: String) {
+        let (parts, cursor) =
+            issues.contains(name)
+            ? IssueName.removing(name, from: written.parts)
+            : IssueName.adding(name, to: written.parts, at: written.from)
+        write(parts, cursor: cursor)
+        problem = nil
+        save()
     }
 
     func remove(_ quote: Quote) {

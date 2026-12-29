@@ -105,5 +105,43 @@ extension SmokeTests {
         XCTAssertFalse(tray.exists, "It can't be switched off")
     }
 
+    /// The page for a new thread has them among the project's issues.
+    func testBeginsWithAnIssueAndAScreenshot() throws {
+        try take("home-light")
+        try begin()
+        app.buttons["New thread"].firstMatch.tap()
+        let shop = app.buttons.matching(identifier: "project")["storefront"].firstMatch
+        expect(shop, "It isn't a new thread")
+        shop.tap()
+        let issue = app.buttons["wall-issue"].firstMatch
+        expect(issue, "The project's issues don't show up")
+        XCTAssertTrue(issue.label.hasPrefix("Issue 97, Logo is hard to see"), issue.label)
+        issue.rest()
+        issue.tap()
+        XCTAssertTrue(until { issue.isSelected }, "It isn't marked")
+        XCTAssertEqual(message.trimmingCharacters(in: .whitespaces), "#97")
+        issue.tap()
+        XCTAssertTrue(until { !issue.isSelected }, "It can't be taken back")
+
+        let ask = app.buttons["ask-for-shots"].firstMatch
+        expect(ask, "The screenshots aren't offered")
+        ask.tap()
+        #if os(iOS)
+            // Photos may have been allowed in an earlier run.
+            let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+                .buttons["Allow Full Access"].firstMatch
+            if allow.comes(within: 5) { allow.tap() }
+        #endif
+        let shot = app.buttons["wall-shot"].firstMatch
+        #if os(visionOS)
+            guard shot.comes(within: 5) else { throw XCTSkip("The system's question can't be answered here") }
+        #endif
+        expect(shot, "The screenshots don't show up")
+        shot.rest()
+        shot.tap()
+        XCTAssertTrue(until { shot.isSelected }, "It isn't marked")
+        XCTAssertTrue(attached(1), "It isn't attached")
+    }
+
     private func tapBox() { messageBox.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
 }

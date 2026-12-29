@@ -215,6 +215,8 @@ enum Preference {
     static let liveActivity = "liveActivity"
     /// Whether the plus button shows the latest screenshots.
     static let screenshots = "recentScreenshots"
+    /// Whether the page for a new thread shows them.
+    static let wallScreenshots = "wallScreenshots"
 }
 
 #if os(visionOS)

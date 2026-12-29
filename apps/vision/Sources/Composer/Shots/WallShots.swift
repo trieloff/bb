@@ -1,0 +1,204 @@
+import Photos
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// One of the latest screenshots, wherever the device keeps them.
+struct WallShot: Equatable, Identifiable, Sendable {
+    /// The same as in the tray, so what's chosen there is marked here.
+    let id: String
+    let made: Date
+
+    var words: String { "Screenshot, " + made.formatted(.relative(presentation: .named)) }
+}
+
+/// The latest screenshots for the page of a new thread. It looks at nothing until the person
+/// asks for them there. A Mac has them in a folder; elsewhere they're in Photos, which the
+/// app needs access to, as the system's own picker can't stand among other things.
+@MainActor
+@Observable
+final class WallShots {
+    enum Access { case unasked, open, denied }
+
+    nonisolated static let most = 24
+
+    private(set) var access = Access.unasked
+    @ObservationIgnored private let settings: UserDefaults
+    #if targetEnvironment(macCatalyst)
+        private let folder: ShotFolder
+    #else
+        private var found: [WallShot] = []
+        @ObservationIgnored private var assets: [String: PHAsset] = [:]
+        @ObservationIgnored private var watcher: LibraryWatcher?
+    #endif
+
+    init(settings: UserDefaults = .standard) {
+        self.settings = settings
+        #if targetEnvironment(macCatalyst)
+            folder = ShotFolder(settings: settings) { try await Shots.newest(in: $0, most: Self.most) }
+        #endif
+    }
+
+    /// Whether the person wants them there, on this device.
+    private var isOn: Bool {
+        get { settings.bool(forKey: Preference.wallScreenshots) }
+        set { settings.set(newValue, forKey: Preference.wallScreenshots) }
+    }
+
+    func hide() {
+        isOn = false
+        close()
+        access = .unasked
+    }
+
+    #if targetEnvironment(macCatalyst)
+        var shots: [WallShot] { folder.shots.map { WallShot(id: $0.id, made: $0.made) } }
+
+        func open() async {
+            guard isOn else { return access = .unasked }
+            do {
+                try await folder.open()
+                access = .open
+            } catch {
+                access = .unasked
+            }
+        }
+
+        func close() { folder.close() }
+
+        /// Asks for the folder if it isn't known yet.
+        func ask(for composer: Composer, in shell: WebShell) {
+            isOn = true
+            Task {
+                await open()
+                guard access != .open else { return }
+                ShotFolderPanel.present(for: composer, in: shell) { [self] chosen in
+                    guard let chosen, (try? folder.keep(chosen)) != nil else { return isOn = false }
+                    Task { await open() }
+                }
+            }
+        }
+
+        func picture(of shot: WallShot, fitting side: Double) async -> UIImage? {
+            guard let file = folder.shots.first(where: { $0.id == shot.id }) else { return nil }
+            return await folder.picture(of: file, fitting: side)
+        }
+
+        func choose(_ shot: WallShot, in composer: Composer) {
+            guard let file = folder.shots.first(where: { $0.id == shot.id }) else { return }
+            composer.choose(file, in: folder)
+        }
+    #else
+        var shots: [WallShot] { found }
+
+        func open() async {
+            guard isOn else { return access = .unasked }
+            switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+            case .authorized, .limited:
+                access = .open
+                look()
+                if watcher == nil { watcher = LibraryWatcher { [weak self] in self?.look() } }
+            case .notDetermined: access = .unasked
+            default: access = .denied
+            }
+        }
+
+        func close() {
+            watcher = nil
+            assets = [:]
+            found = []
+        }
+
+        func ask(for composer: Composer, in shell: WebShell) {
+            isOn = true
+            Task {
+                _ = await PHPhotoLibrary.requestAuthorization(for: .readWrite)
+                await open()
+            }
+        }
+
+        private func look() {
+            guard access == .open else { return }
+            let options = PHFetchOptions()
+            options.predicate = NSPredicate(
+                format: "(mediaSubtypes & %d) != 0", PHAssetMediaSubtype.photoScreenshot.rawValue)
+            options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
+            options.fetchLimit = Self.most
+            var latest: [PHAsset] = []
+            PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
+                latest.append(asset)
+            }
+            assets = Dictionary(latest.map { ($0.localIdentifier, $0) }) { first, _ in first }
+            let next = latest.map {
+                WallShot(id: $0.localIdentifier, made: $0.creationDate ?? .distantPast)
+            }
+            if next != found { found = next }
+        }
+
+        func picture(of shot: WallShot, fitting side: Double) async -> UIImage? {
+            guard let asset = assets[shot.id] else { return nil }
+            return await LibraryReader.picture(of: asset, fitting: side)
+        }
+
+        func choose(_ shot: WallShot, in composer: Composer) {
+            if composer.chosenShots.contains(shot.id) { return composer.putBack(shot: shot.id) }
+            guard let asset = assets[shot.id] else { return }
+            composer.attach("Screenshot", shot: shot.id) { try await LibraryReader.file(asset) }
+        }
+    #endif
+}
+
+#if !targetEnvironment(macCatalyst)
+    /// Tells when there's another picture, or one less.
+    private final class LibraryWatcher: NSObject, PHPhotoLibraryChangeObserver {
+        private let onChange: @MainActor @Sendable () -> Void
+
+        init(onChange: @escaping @MainActor @Sendable () -> Void) {
+            self.onChange = onChange
+            super.init()
+            PHPhotoLibrary.shared().register(self)
+        }
+
+        deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
+
+        func photoLibraryDidChange(_ change: PHChange) {
+            let onChange = onChange
+            Task { @MainActor in onChange() }
+        }
+    }
+
+    /// Photos answers on threads of its own.
+    private enum LibraryReader {
+        static func picture(of asset: PHAsset, fitting side: Double) async -> UIImage? {
+            await withCheckedContinuation { continuation in
+                let options = PHImageRequestOptions()
+                // With this, there's only one answer.
+                options.deliveryMode = .highQualityFormat
+                options.resizeMode = .fast
+                options.isNetworkAccessAllowed = true
+                PHImageManager.default().requestImage(
+                    for: asset, targetSize: CGSize(width: side, height: side),
+                    contentMode: .aspectFit, options: options
+                ) { image, _ in continuation.resume(returning: image) }
+            }
+        }
+
+        static func file(_ asset: PHAsset) async throws -> MessageFile {
+            let options = PHImageRequestOptions()
+            options.deliveryMode = .highQualityFormat
+            options.isNetworkAccessAllowed = true
+            let read: (data: Data, type: String?) = try await withCheckedThrowingContinuation { continuation in
+                PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) {
+                    data, type, _, _ in
+                    if let data {
+                        continuation.resume(returning: (data, type))
+                    } else {
+                        continuation.resume(throwing: MessageFile.Unfit.unreadable)
+                    }
+                }
+            }
+            let name = PHAssetResource.assetResources(for: asset).first?.originalFilename
+            return try await Shots.file(
+                read.data, name: name ?? "Screenshot.png", type: read.type.flatMap { UTType($0) } ?? .png)
+        }
+    }
+#endif
