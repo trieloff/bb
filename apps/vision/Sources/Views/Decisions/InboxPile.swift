@@ -97,6 +97,8 @@ struct PileStrip: View {
                         }
                     }
                     .padding(.horizontal, Self.margin)
+                    // One that's back pushes the others aside.
+                    .animation(.unlessStill(.snappy(duration: 0.25)), value: focus.returned)
                 }
                 .scrollPosition($position)
                 .scrollIndicators(.hidden)
@@ -111,6 +113,10 @@ struct PileStrip: View {
                         strip.scrollTo(id, anchor: .center)
                     }
                     place.selection = id
+                }
+                .onChange(of: focus.returned) { _, id in
+                    guard let id else { return }
+                    withAnimation(.unlessStill(.smooth)) { strip.scrollTo(id, anchor: .center) }
                 }
             }
         }
@@ -136,7 +142,7 @@ struct FirstToken: View {
         if let first = places.inboxFirst {
             let name = (model.board.title(of: first) ?? "This thread").withoutCoordinator
             Button {
-                withAnimation { places.inboxFirst = nil }
+                withAnimation(.unlessStill()) { places.inboxFirst = nil }
             } label: {
                 HStack(spacing: 8) {
                     Text("\(name) first").lineLimit(1)

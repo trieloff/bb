@@ -27,10 +27,10 @@ struct LooseEnds<Card: View>: View {
                     .listSectionSpacing(6)
                     .modifier(BareRow())
             }
-            if part != .answers, !isNearlyEmpty { Section { card }.modifier(BareRow()).modifier(dimming) }
+            if part != .answers, !isNearlyEmpty { Section { card.modifier(arriving) }.modifier(BareRow()).modifier(dimming) }
             if part != .card {
                 Section {
-                    ForEach(entries) { row($0) }
+                    ForEach(entries) { row($0).modifier(arriving) }
                 } footer: {
                     if !focus.ticks.isEmpty { clear }
                 }
@@ -49,6 +49,8 @@ struct LooseEnds<Card: View>: View {
     }
 
     private var dimming: Dimming { Dimming(isDone: isDone) }
+    /// Without the pile, which was there before.
+    private var arriving: Arrives { Arrives(places.isStacked ? focus.arrival : nil) }
 
     private func isTicked(_ entry: Attention.Entry) -> Bool {
         focus.ticks.contains { $0.id == entry.id }
