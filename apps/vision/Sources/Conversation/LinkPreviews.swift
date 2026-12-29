@@ -90,6 +90,7 @@ final class LinkPreviews {
     @ObservationIgnored private var going: [URL: Task<Void, Never>] = [:]
     @ObservationIgnored private var askedState: [URL: Date] = [:]
     @ObservationIgnored private var titles: [URL: String] = [:]
+    @ObservationIgnored private var signs: [URL: Task<UIImage?, Never>] = [:]
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     @ObservationIgnored private let camera = PageCamera()
 
@@ -268,10 +269,43 @@ final class LinkPreviews {
                 .init(
                     method: "GET", path: String(parts.path.dropFirst("/api/v1/".count)),
                     query: parts.queryItems ?? []), session),
-            let image = await PictureReader.image(in: data, fitting: side)
+            // Many a site's icon is an SVG.
+            let (picture, _) = await ThreadBoard.readable(data),
+            let image = await PictureReader.image(in: picture, fitting: side)
         else { return nil }
         images.setObject(image, forKey: source as NSString)
         return image
+    }
+
+    /// The icon of the site a page is on, asked for once for all of its pages.
+    func icon(of url: URL, fitting side: Double, _ session: ServerSession) async -> UIImage? {
+        guard let site = Self.site(of: url), site.host() != session.profile.serverURL.host() else { return nil }
+        let task = signs[site] ?? Task {
+            struct Input: Encodable { let url: String }
+            struct Result: Decodable { let preview: Preview? }
+            let input = Input(url: site.absoluteString)
+            guard let result = try? await Self.call("unfurl", input, Result.self, session) else {
+                // It may answer another time.
+                signs[site] = nil
+                return nil
+            }
+            guard let source = result.preview?.favicon else { return nil }
+            let icon = await image(source, fitting: side, session)
+            if icon == nil { signs[site] = nil }
+            return icon
+        }
+        signs[site] = task
+        return await task.value
+    }
+
+    /// Where a site begins. The address of a page someone has open may be good only once, or
+    /// tell a secret, so nobody else is to open that.
+    nonisolated static func site(of url: URL) -> URL? {
+        guard ["http", "https"].contains(url.scheme?.lowercased()), isPublic(url),
+            var parts = URLComponents(url: url, resolvingAgainstBaseURL: true)
+        else { return nil }
+        (parts.path, parts.query, parts.fragment) = ("/", nil, nil)
+        return parts.url
     }
 
     private struct Nothing: Encodable {

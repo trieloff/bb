@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 
 /// What opens beside a thread.
 enum SideItem: Equatable {
@@ -45,6 +46,10 @@ final class Side {
             guard response?.statusCode == 206, let place = response?.value(forHTTPHeaderField: "content-range")
             else { return nil }
             return PageFiles.Part(data: data, place: place)
+        }
+        room.icon = { url, side in
+            guard let session else { return nil }
+            return await session.links.icon(of: url, fitting: side, session)
         }
         room.pages = pages
         rooms[thread.threadID] = room
@@ -131,6 +136,8 @@ final class SideRoom {
     @ObservationIgnored let send: (ThreadBoard.Request) async throws -> Data
     /// The same for a part of a file; nil if the server gives none.
     @ObservationIgnored var sendPart: ((ThreadBoard.Request) async throws -> PageFiles.Part?)?
+    /// The icon of a web page's site, if there's one to be had.
+    @ObservationIgnored var icon: ((_ page: URL, _ side: Double) async -> UIImage?)?
     @ObservationIgnored fileprivate(set) var pages: SidePages?
 
     init(thread: ThreadReference, send: @escaping (ThreadBoard.Request) async throws -> Data) {
