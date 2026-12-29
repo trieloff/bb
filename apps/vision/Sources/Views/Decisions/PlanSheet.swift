@@ -111,6 +111,7 @@ struct PlanSheet: View {
                     .frame(maxWidth: .infinity)
                 }
             }
+            .keepsFieldInView()
             .scrollPutsKeyboardAway()
             .safeAreaInset(edge: .bottom, spacing: 0) { if step == nil { ways } }
             .navigationTitle("\(entry.name)’s plan")

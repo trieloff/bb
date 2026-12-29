@@ -367,6 +367,9 @@ With the [Decisions](#plugins) plugin on the server:
   you draw goes along with your answer, which needs a bb-decisions that takes
   pictures. A plan can go back with a wish for a single step, and keys and
   passwords go straight to where the agent wants them, never through the plugin.
+  What could start has Run and Dismiss below its card. On the page of a card, the field for
+  your own words floats at the bottom, over the keyboard. Each of several questions has its
+  field right below it, and the page scrolls along as that grows.
   "Later" puts off the one thing alone, which then waits behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
