@@ -24,6 +24,8 @@ struct Arrives: ViewModifier {
     @State private var isThere: Bool
 
     private static let way = 56.0
+    /// From nothing, the page would be empty for a few frames after the one before is gone.
+    private static let faint = 0.5
 
     /// - Parameter arrival: nil for something that's there at once.
     init(_ arrival: InboxFocus.Arrival?) {
@@ -34,7 +36,7 @@ struct Arrives: ViewModifier {
     func body(content: Content) -> some View {
         content
             .offset(x: isThere || reducesMotion ? 0 : start)
-            .opacity(isThere ? 1 : 0)
+            .opacity(isThere ? 1 : Self.faint)
             .onAppear {
                 guard !isThere else { return }
                 withAnimation(reducesMotion ? .easeOut(duration: 0.2) : .snappy(duration: 0.25)) { isThere = true }
