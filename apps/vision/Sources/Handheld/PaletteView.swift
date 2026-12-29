@@ -101,19 +101,9 @@ struct PalettePlace: ViewModifier {
         end(goesOn: command?.isAside == true || isApart)
         close()
         switch row.aim {
-        case .thread(let thread):
-            if isApart, supportsMultipleWindows {
-                return openWindow(id: WindowID.thread, value: thread)
-            }
-            let isHere = !isInSheet && places.thread?.threadID == thread.threadID
-            places.reveal(
-                thread, isCoordinator: model.board.decisions?.coordinators[thread.threadID] != nil)
-            if isHere {
-                writer?.goOn()
-            } else if writer?.isMessage == true {
-                shell.composer(at: .thread(thread)).expectWriting()
-            }
-        case .project(let id): places.begin(in: id, with: shell)
+        case .thread(let thread): open(thread, isApart: isApart, writer)
+        case .project(let id):
+            places.enter(project: id, with: shell) { open(reference(to: $0), isApart: isApart, writer) }
         case .command: command?.perform()
         case .search(let words):
             places.page = nil
@@ -124,6 +114,20 @@ struct PalettePlace: ViewModifier {
             places.looksFor?(words)
             RecentSearches.shared.add(words)
             Task { await shell.ask(for: Searcher.Query(words), in: places) }
+        }
+    }
+
+    private func open(_ thread: ThreadReference, isApart: Bool, _ writer: Writer?) {
+        if isApart, supportsMultipleWindows {
+            return openWindow(id: WindowID.thread, value: thread)
+        }
+        let isHere = !isInSheet && places.thread?.threadID == thread.threadID
+        places.reveal(
+            thread, isCoordinator: model.board.decisions?.coordinators[thread.threadID] != nil)
+        if isHere {
+            writer?.goOn()
+        } else if writer?.isMessage == true {
+            shell.composer(at: .thread(thread)).expectWriting()
         }
     }
 }
@@ -163,6 +167,8 @@ final class PaletteSource {
             + others.map { ThreadReference(profileID: server, threadID: $0.id, projectID: $0.projectID) }
     }()
 
+    private lazy var coordinators = board.decisions?.coordinators(of: board.projects) ?? [:]
+
     private(set) lazy var recents: [Palette.Row] = {
         visited.compactMap { board.anyThread($0.threadID) }.prefix(Palette.most).map {
             row(of: $0, title: MarkedText($0.title, ranges: []))
@@ -180,7 +186,7 @@ final class PaletteSource {
     /// Has bb's own code know what there is, and once that's asked for, the archived threads.
     func learn(then again: () -> Void) async {
         guard let engine = try? await TimelineEngine.forPrompts() else { return }
-        try? await engine.learnPlaces(of: server, PalettePlaces(board.projects))
+        try? await engine.learnPlaces(of: server, PalettePlaces(board.projects, board.decisions))
         again()
         await shell.learnArchived(with: engine)
         again()
@@ -215,7 +221,7 @@ final class PaletteSource {
         case .project:
             return Palette.Row(
                 aim: .project(hit.id), sign: .project(id: hit.id, name: hit.title), title: hit.marked,
-                note: "New thread")
+                note: hit.isArchived ? "Archived" : coordinators[hit.id] == nil ? "New thread" : nil)
         case .command:
             guard let command = commands.first(where: { $0.id == hit.id }) else { return nil }
             return Palette.Row(
