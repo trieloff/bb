@@ -19,7 +19,7 @@ struct ThreadMessages: View {
         .environment(shell.look)
         .environment(\.openURL, OpenURLAction(handler: open))
         .opensPictures(in: show)
-        .sheet(item: $passedOn) { desk in
+        .presentsSheet(item: $passedOn) { desk in
             SharingScreen(desk: desk) { arrival in
                 passedOn = nil
                 guard let arrival, desk.target == .new else { return }
