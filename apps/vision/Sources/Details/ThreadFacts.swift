@@ -33,6 +33,27 @@ final class ThreadFacts {
         }
     }
 
+    /// One that the base doesn't have yet.
+    struct Commit: Identifiable, Equatable, Sendable, Decodable {
+        let sha, shortSha, subject: String
+        let authoredAt: Double
+        var id: String { sha }
+    }
+
+    /// When the thread it belongs to hears of it.
+    enum ParentNews: String, CaseIterable, Identifiable, Sendable, Codable {
+        case auto, stuck, off
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .auto: "Auto"
+            case .stuck: "When stuck"
+            case .off: "Off"
+            }
+        }
+    }
+
     enum MergeMethod: String, CaseIterable, Identifiable, Sendable, Encodable {
         case merge, squash, rebase
         var id: Self { self }
@@ -49,6 +70,11 @@ final class ThreadFacts {
 
     private(set) var machine: Machine?
     private(set) var changes: Changes?
+    private(set) var commits: [Commit] = []
+    /// The threads that began as a copy of it, by id.
+    private(set) var forks: [String] = []
+    /// Nil for a thread that belongs to none.
+    private(set) var parentNews: ParentNews?
     /// Nil on a server without the plugin.
     private(set) var loudness: Loudness?
     /// All that bb connect shares; none on a server without the plugin.
@@ -67,19 +93,27 @@ final class ThreadFacts {
         if threadID != self.threadID {
             machine = nil
             changes = nil
+            commits = []
+            forks = []
+            parentNews = nil
             loudness = nil
             failure = nil
         }
         self.session = session
         self.threadID = threadID
         async let machine = Self.machine(environmentIDs.first, session)
-        async let changes = Self.changes(environmentIDs, session)
+        async let status = Self.status(environmentIDs, session)
+        async let forks = Self.forks(threadID, session)
+        async let parentNews = Self.parentNews(threadID, session)
         async let loudness = Self.loudness(threadID, session)
-        let facts = await (machine, changes, loudness)
+        let facts = await (machine, status, loudness, forks, parentNews)
         guard !Task.isCancelled, threadID == self.threadID else { return }
         self.machine = facts.0
-        self.changes = facts.1
+        self.changes = facts.1.flatMap { try? Changes(Self.changes($0).values) }
+        self.commits = facts.1.flatMap { try? Self.commits($0) } ?? []
         self.loudness = facts.2
+        self.forks = facts.3
+        self.parentNews = facts.4
     }
 
     // MARK: - Reading
@@ -125,8 +159,38 @@ final class ThreadFacts {
         return Machine(name: host.name, isConnected: host.status == "connected", place: place)
     }
 
-    private static func changes(_ environmentIDs: [String], _ session: ServerSession) async -> Changes? {
-        try? Changes(await folders(environmentIDs, session).values)
+    /// How the thread's folders stand, as the Git plugin tells it.
+    private static func status(_ environmentIDs: [String], _ session: ServerSession) async -> Data? {
+        guard !environmentIDs.isEmpty else { return nil }
+        return try? await ThreadBoard.send(rpc("bb--git", "status", ["keys": environmentIDs]), session)
+    }
+
+    private static func forks(_ threadID: String, _ session: ServerSession) async -> [String] {
+        struct Thread: Decodable { let id: String }
+        let request = ThreadBoard.Request(
+            method: "GET", path: "threads",
+            query: [.init(name: "sourceThreadId", value: threadID), .init(name: "originKind", value: "fork")])
+        guard let data = try? await ThreadBoard.send(request, session) else { return [] }
+        return (try? JSONDecoder().decode([Thread].self, from: data).map(\.id)) ?? []
+    }
+
+    private static func parentNews(_ threadID: String, _ session: ServerSession) async -> ParentNews? {
+        guard
+            let data = try? await ThreadBoard.send(
+                .init(method: "GET", path: "threads/\(threadID)"), session)
+        else { return nil }
+        return parentNews(data)
+    }
+
+    nonisolated static func parentNews(_ data: Data) -> ParentNews? {
+        struct Thread: Decodable {
+            let parentThreadId: String?
+            let parentNotifications: ParentNews?
+        }
+        guard let thread = try? JSONDecoder().decode(Thread.self, from: data),
+            thread.parentThreadId != nil
+        else { return nil }
+        return thread.parentNotifications
     }
 
     /// The changes in some folders, without those that have none to tell of.
@@ -155,6 +219,20 @@ final class ThreadFacts {
             }
     }
 
+    /// The newest first.
+    nonisolated static func commits(_ data: Data) throws -> [Commit] {
+        struct Row: Decodable {
+            struct Workspace: Decodable {
+                struct Base: Decodable { let commits: [Commit]? }
+                let mergeBase: Base?
+            }
+            let workspace: Workspace?
+        }
+        return try PluginAnswer.result([String: Row].self, data).values
+            .flatMap { $0.workspace?.mergeBase?.commits ?? [] }
+            .sorted { $0.authoredAt > $1.authoredAt }
+    }
+
     private struct Own: Decodable { let own: Loudness }
 
     private static func loudness(_ threadID: String, _ session: ServerSession) async -> Loudness? {
@@ -178,6 +256,20 @@ final class ThreadFacts {
                 Self.rpc("push-notifications", "threadNotifications.set", input), session)
         } catch {
             self.loudness = before
+            failure = error.localizedDescription
+        }
+    }
+
+    func set(_ news: ParentNews) async {
+        guard let session, let before = parentNews, before != news else { return }
+        parentNews = news
+        do {
+            _ = try await ThreadBoard.send(
+                .init(
+                    method: "PATCH", path: "threads/\(threadID)",
+                    body: try JSONEncoder().encode(["parentNotifications": news])), session)
+        } catch {
+            parentNews = before
             failure = error.localizedDescription
         }
     }

@@ -7,10 +7,12 @@ extension SmokeTests {
         app.descendants(matching: .any)["right-sidebar"].firstMatch
     }
 
-    /// A bar of Apple Vision Pro only has the words of a menu.
-    var opener: XCUIElement {
-        side.buttons.matching(NSPredicate(format: "identifier == 'side-open' OR label == 'Open'"))
-            .firstMatch
+    /// Goes to what the sidebar has beside the details.
+    private func openPane(_ title: String) {
+        let segment = side.buttons[title].firstMatch
+        expect(segment, "There's no “\(title)”", within: 5)
+        segment.tap()
+        XCTAssertTrue(until { segment.isSelected }, "“\(title)” isn't chosen")
     }
 
     private func row(_ title: String) -> XCUIElement {
@@ -47,15 +49,15 @@ extension SmokeTests {
         try begin(in: .toggle)
         expect(messageBox, "The thread didn't open")
         openDetails()
-        expect(opener, "There's nothing to open more with", within: 5)
-        opener.tap()
-        expect(menuItem("Web page…"), "The menu has no web page", within: 5)
-        menuItem("Web page…").tap()
-        let field = app.alerts.textFields.firstMatch
-        expect(field, "It doesn't ask for the address", within: 5)
-        field.typeText("localhost:9/lamps")
-        app.alerts.buttons["Open"].tap()
+        openPane("Web")
+        let field = side.textFields["side-address"].firstMatch
+        expect(field, "There's no field for an address", within: 5)
+        field.tap()
+        field.typeText("localhost:9/lamps\n")
         expect(row("localhost"), "The page has no tab", within: 10)
+        goBack()
+        expect(field, "Back doesn't lead to the pages", within: 5)
+        expect(side.buttons["Close localhost"].firstMatch, "The page isn't listed", within: 5)
     }
 
     func testShowsAThreadsFilesAndChanges() throws {
@@ -63,14 +65,16 @@ extension SmokeTests {
         try begin(in: .toggle)
         expect(messageBox, "The thread didn't open")
         openDetails()
+        openPane("Files")
         openRow("dark-mode.md")
         expect(side.staticTexts["Dark mode"].firstMatch, "The file doesn't show", within: 5)
         openTitle("dark-mode.md")
         menuItem("Source").tap()
         expect(line("Line 6: # Dark mode"), "It doesn't show as written")
         goBack()
-        expect(details, "The details don't come back", within: 5)
+        expect(row("package.json"), "The folder doesn't show", within: 5)
 
+        openPane("Details")
         openRow("12 files")
         openRow("theme.ts")
         expect(line("Line 11, added:   useEffect"), "It doesn't say what changed")
@@ -88,6 +92,7 @@ extension SmokeTests {
         let width = side.frame.width
         let size = side.buttons["side-maximize"].firstMatch
         XCTAssertFalse(size.exists, "The details themselves have use for it")
+        openPane("Files")
         openRow("dark-mode.md")
         expect(size, "It can't be made bigger", within: 5)
         size.tap()
@@ -105,8 +110,8 @@ extension SmokeTests {
         XCTAssertTrue(until { side.frame.width > width * 2.4 })
         side.rest()
         goBack()
-        expect(details, "The details don't come back", within: 5)
-        XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "The details are that big")
+        expect(row("dark-mode.md"), "The files don't come back", within: 5)
+        XCTAssertTrue(until { abs(side.frame.width - width) < 2 }, "The files are that big")
     }
 
     func testOpensAndClosesTabs() throws {
@@ -114,21 +119,13 @@ extension SmokeTests {
         try begin(in: .toggle)
         expect(messageBox, "The thread didn't open")
         openDetails()
+        openPane("Files")
         expect(row("theme.ts"), "The thread's tabs aren't there", within: 5)
         _ = try ask("open/\(DemoThread.toggle.id)/package.json", Data())
-        expect(row("package.json"), "What another window opened isn't there", within: 5)
         let close = side.buttons["Close package.json"].firstMatch
+        expect(close, "What another window opened isn't there", within: 5)
         reach(close, in: side)
         close.tap()
-        XCTAssertTrue(row("package.json").goes(), "It stays open")
-
-        opener.tap()
-        expect(menuItem("Info"), "There's nothing to open", within: 5)
-        chooseMenuItem("Info")
-        // The page shows this alone.
-        expect(side.webViews.staticTexts["Project"].firstMatch, "The page doesn't show it")
-        XCTAssertFalse(
-            side.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Open new tab'")).firstMatch.exists,
-            "The page's own tabs show")
+        XCTAssertTrue(close.goes(), "It stays open")
     }
 }

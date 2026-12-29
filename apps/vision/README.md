@@ -286,8 +286,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
 - **Details**: open decisions and what's for you, pull requests in words, the threads a thread started,
-  the servers it shares, its changes, the pages and pictures in it, its machine, model,
-  memory and notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
+  its forks, the servers it shares, its changes and commits, the pages and pictures in it, its
+  machine, model, memory and notifications, and what its parent hears of it. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
 - **Servers** a thread shares through bb connect are in its details, each with its port and
   address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
@@ -298,11 +298,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   windows. The app shows changes and files itself: diffs and code in colours, with
   their line numbers, Markdown laid out with its pictures, HTML as a live page with
   its own styles, scripts and pictures, and pictures and PDFs in the system's viewer.
-  The three dots open a terminal, a side chat, the thread's files and what plugins
-  have. The terminal is the thread's own session in
+  The details have three parts side by side: **Details**, **Files** with the open ones, the
+  thread's folder and a terminal, and **Web** with the open pages and a field for an address.
+  The terminal is the thread's own session in
   [Rex](https://www.superlogical.com/rex), if you have that app and bb has its
-  [plugin](#plugins).
-  What's open has a button in the place of the dots that gives it all of the window.
+  [plugin](#plugins). A side chat and what plugins have are in the thread's menu.
+  What's open has a button in the bar that gives it all of the window.
   The title of a tab leads to the others, closes it, and shows Markdown and HTML the
   way they're written; hold one in the details to put them in order. With the Unfurl
   plugin a web page has its site's icon there.
