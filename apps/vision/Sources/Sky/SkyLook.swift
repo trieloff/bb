@@ -38,6 +38,20 @@ extension ThreadBoard {
         return covers.covers[reference.threadID] ?? thread(reference.threadID).map(cover)
     }
 
+    /// Also of a thread that isn't known here, which has the colour of its name for the time being.
+    func cover(of threadID: String, named name: String) -> Cover {
+        if let cover = covers.covers[threadID] { return cover }
+        if let thread = thread(threadID) { return cover(of: thread) }
+        covers.want(threadID)
+        return Cover(threadID: threadID, name: name, isAlone: false)
+    }
+
+    /// Without the plugin, looks for the last picture in a thread.
+    func findPicture(of thread: ThreadSummary) async {
+        guard covers.isMissing, let session else { return }
+        await finder.find(in: thread, cover(of: thread), for: covers, session)
+    }
+
     func cover(of thread: ThreadSummary) -> Cover {
         if let cover = covers.covers[thread.id] { return cover }
         covers.want(thread.id)

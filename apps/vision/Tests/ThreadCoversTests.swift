@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 @testable import BBVision
 
@@ -106,6 +107,30 @@ struct ThreadCoversTests {
         covers.want("thr_a")
         try await Task.sleep(for: .seconds(0.3))
         #expect(CoverStub.asked == [[]])
+    }
+
+    @Test func keepsAPictureThatTheAppFound() async throws {
+        CoverStub.have(nil, open: [])
+        covers.attach(session)
+        await covers.readAll()
+        let plain = Cover(threadID: "thr_a", name: "Garden", isAlone: true)
+        await covers.learn(Self.picture, width: 60, height: 30, of: plain)
+        let cover = try #require(covers.covers["thr_a"])
+        #expect((cover.hue, cover.own.count) == (plain.hue, 1))
+        let need = ThreadTile.Need(look: .picture(cover.own[0].hash), side: 24, scale: 2)
+        #expect(covers.known(need) == nil)
+        let thumbnail = try #require(await covers.thumbnail(need))
+        #expect((thumbnail.size, thumbnail.scale) == (CGSize(width: 24, height: 24), 2))
+        #expect(covers.known(need) === thumbnail)
+        let gone = ThreadTile.Need(look: .picture("ab12"), side: 24, scale: 2)
+        #expect(await covers.thumbnail(gone) == nil)
+    }
+
+    private static var picture: Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 60, height: 30)).pngData {
+            UIColor.red.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 60, height: 30))
+        }
     }
 
     @Test func tellsOnlyWhatWaitsForThePersonByColour() {

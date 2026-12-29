@@ -92,7 +92,7 @@ struct ThreadHeader: View {
         let most = room.height - insets.bottom - 60
         let width = room.width - 2 * side
         let height = min(
-            Tiles.height(cover.pictures.count, width: width), room.height * Self.mostPictures)
+            Tiles.height(cover.own.count, width: width), room.height * Self.mostPictures)
         let whole = VStack(spacing: 0) {
             pictures(width: width, height: height)
             words(summary)
@@ -127,7 +127,7 @@ struct ThreadHeader: View {
 
     private func wide(_ summary: ThreadSummary?) -> some View {
         let height = min(room.height - insets.bottom - 24, room.width * 0.45)
-        let side = height * height / max(1, Tiles.height(cover.pictures.count, width: height))
+        let side = height * height / max(1, Tiles.height(cover.own.count, width: height))
         let width = min(side, room.width * 0.48)
         return HStack(alignment: .top, spacing: 0) {
             pictures(width: width, height: height).simultaneousGesture(closing)
@@ -164,11 +164,11 @@ struct ThreadHeader: View {
 
     private func pictures(width: Double, height: Double) -> some View {
         ZStack(alignment: .topLeading) {
-            if cover.pictures.isEmpty {
-                Hill(texture: texture, turns: cover.turns, colours: colours)
+            if cover.own.isEmpty {
+                Hill(threadID: thread.threadID, colours: colours)
             } else {
                 HeaderTiles(
-                    pictures: cover.pictures, colours: colours,
+                    pictures: cover.own, colours: colours,
                     size: CGSize(width: width, height: height), open: open
                 ) { picture in
                     chooseAsCover(picture)
@@ -194,8 +194,8 @@ struct ThreadHeader: View {
     /// For the clock and the bar over the pictures.
     private func upperEdge(width: Double, height: Double) -> some View {
         let size = CGSize(width: width, height: min(height, insets.top + SkyBand.below))
-        let frames = Tiles.frames(cover.pictures.count, in: CGSize(width: width, height: height))
-        let tiles = zip(cover.pictures, frames).filter { $1.minY < size.height }
+        let frames = Tiles.frames(cover.own.count, in: CGSize(width: width, height: height))
+        let tiles = zip(cover.own, frames).filter { $1.minY < size.height }
             .map { SkyArt.Tile(hash: $0.hash, frame: $1) }
         return Textured(texture: texture, place: .top, colours: colours, size: size, tiles: tiles) {
             LinearGradient(
@@ -217,11 +217,11 @@ struct ThreadHeader: View {
     /// thread's others come after them as they're found.
     private func open(_ picture: Cover.Picture, _ look: UIImage?) {
         let title = board.title(of: thread) ?? ""
-        let slides = cover.pictures.map {
+        let slides = cover.own.map {
             PictureShow.Slide(place: HeaderTiles.place, source: $0.hash, label: title)
         }
         let covers = board.covers
-        let shapes = Dictionary(cover.pictures.map { ($0.hash, $0.width / max(1, $0.height)) }) { $1 }
+        let shapes = Dictionary(cover.own.map { ($0.hash, $0.width / max(1, $0.height)) }) { $1 }
         let conversation = shell.conversation.current.flatMap { $0.threadID == thread.threadID ? $0 : nil }
         show.open(HeaderTiles.slide(picture), among: slides, look: look) { source in
             guard let shape = shapes[source] else { return await conversation?.fate(of: source) ?? .gone }
@@ -297,7 +297,7 @@ struct ThreadHeader: View {
             changes: facts.changes ?? board.news.changes[summary.id],
             issues: board.decisions?.coordinators[summary.id]?.metrics?.issues ?? 0,
             pace: pace?.caption,
-            pictures: cover.total ?? cover.pictures.count,
+            pictures: cover.total ?? cover.own.count,
             listed: shell.conversation.current?.showpieces.count { $0.isPicture } ?? 0,
             from: summary.createdAt, to: summary.updatedAt
         ).line

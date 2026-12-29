@@ -186,7 +186,6 @@ struct ThreadStanding: View {
 
 /// A thread in a line, with its tile.
 struct ThreadLine: View {
-    @Environment(AppModel.self) private var model
     let thread: ThreadSummary?
     let title: String
 
@@ -203,13 +202,7 @@ struct ThreadLine: View {
 
     /// Of one that's still to be read, or gone, there's only the room for it.
     private var tile: some View {
-        let known = thread.map { $0.projectName.isEmpty ? $0.title : $0.projectName }
-        let colours = thread.map { model.board.colours(of: $0) }
-        return ThreadTile(
-            image: thread.flatMap { model.board.news.pictures.images[$0.id] }, place: known ?? "",
-            colours: colours ?? SkyColours(hue: 0)
-        )
-        .opacity(thread == nil ? 0 : 1)
+        ThreadTile(id: thread?.id ?? "", name: thread?.title ?? "").opacity(thread == nil ? 0 : 1)
     }
 }
 
@@ -226,15 +219,15 @@ struct ThreadPicture: View {
 
     var body: some View {
         let cover = model.board.cover(of: thread)
-        let hash = cover.pictures.first?.hash
+        let hash = cover.own.first?.hash
         Color.clear
             .overlay {
-                if let image = drawn ?? model.board.news.pictures.images[thread.id] {
+                if let image = drawn {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
                     let colours = SkyColours(hue: cover.hue)
                     if hash == nil {
-                        Hill(texture: Texture(threadID: thread.id), turns: cover.turns, colours: colours)
+                        Hill(threadID: thread.id, colours: colours)
                     } else {
                         PlainSky(colours: colours)
                     }

@@ -114,8 +114,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and At work. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
-  a dot for news, the last picture in the thread (or the letters of whom it works
-  for), its title and when it had news or for how long it has worked, whom it works
+  a dot for news, the last picture in the thread (or its drawing), its title and when it had news or for how long it has worked, whom it works
   for with its key numbers, and two lines of what it asks, does or answered. The
   numbers are open decisions, what's for you, pull requests, threads it started, queued messages,
   jobs, the next run of an automation, and changed lines, as many as there's room
@@ -266,7 +265,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   (`outputs.ts` in `packages/vision-timeline`), and bb hands out files of the thread's
   machine. A job without such a file, or that prints nothing, only has its title line.
 - **The title** says which thread this one belongs to, or else its project. Behind it
-  is the thread's picture, or without one, a hill that is high where it worked much.
+  is the thread's picture, or without one, its drawing: the same one as in the lists.
   The thread has its colour from there. Touch the title or pull it down for the rest:
   all its pictures, how it stands, the thread it belongs to, a button for what's next,
   such as Merge or its changes, one that settles it, and its menu. The text below
@@ -1289,16 +1288,25 @@ for it with the page's box.
 
 `Sources/Sky` has what a thread looks like.
 
-- A `Cover` is what the Decisions plugin keeps of a thread: a hue, up to six pictures and
-  when it was asked things. A thread has its hue from its creation on, and only the person
-  changes it: pictures, a new name or how the thread stands don't. `ThreadCovers` reads them
-  all every 15 minutes, one when its thread opens or has answered, and those of new and
-  settled threads once they're on show. They and their pictures stay in the caches folder, so
+- A `Cover` is what the Decisions plugin keeps of a thread: a hue and up to six pictures. A
+  thread has its hue from its creation on, and only the person changes it: pictures, a new name
+  or how the thread stands don't. `ThreadCovers` reads them all every 15 minutes, one when its
+  thread opens, and those of new and settled threads once they're on show. They and their pictures stay in the caches folder, so
   a thread is drawn with the last ones at once. Without the plugin there's the hue of the
   name, which is worked out the same way in both.
 - A picture of the open header leads on to all others in the thread. `PictureSearch.swift`
   finds them in its timeline and leaves out those of the cover, which it knows by their looks:
   the plugin doesn't say where its copies are from.
+- `ThreadCovers` is the one source of a thread's pictures. The first of its own is its
+  thumbnail (`ThreadTile`) and lies behind its bar. Its project's doesn't count, as it would be
+  the same in all its threads. When a thread has answered, its cover is read again twice within
+  a minute, for the plugin copies a picture only then. A server without covers has the app look
+  for the last picture itself (`PictureFinder`).
+- A thread without a picture of its own has a drawing: its texture in one of eight outlines
+  (`Outline`), both by its ID. The thumbnail is the same drawing, made for its size
+  (`TextureArt.tile`). As threads of one project have neighbouring colours, it's the outline and
+  the texture that tell them apart, so the outlines are few and unlike each other. Letters are
+  only there if it can't be drawn, which the log has under "thumbnails".
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
   `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
@@ -1320,8 +1328,7 @@ for it with the page's box.
   ribbed glass (`Texture`). It's in the band, the open header and, ever weaker, in the first
   150 points behind the messages (`ThreadGround`). `TextureArt` draws each once at whole
   pixels, off the main thread, and `Textured` shows it; until then there's the plain colour.
-  Nothing is drawn again while one scrolls. The hill in it is high where the thread was
-  asked much.
+  Nothing is drawn again while one scrolls.
 - A picture is darker behind the bar only where it's light, so that white is legible on it
   (`TextureArt.most`). Print has it in the thread's colour, light in the light, so the signs
   on it are dark there. With Increase Contrast there's no texture, with Reduce Transparency
