@@ -57,6 +57,18 @@ enum ThreadAsk: Identifiable, Equatable, Sendable {
         let choices: [Choice]
     }
 
+    /// Its plan as the Inbox has one, to say there what should change.
+    static func entry(for plan: Plan, in thread: ThreadReference, called name: String) -> Attention.Entry {
+        var entry = Attention.Entry(
+            id: "ask/\(plan.id)", kind: .plan, threadID: thread.threadID, projectID: thread.projectID ?? "",
+            title: name, since: .now, text: plan.title)
+        entry.detail = plan.plan
+        entry.options = plan.choices.map { choice in
+            .init(value: choice.decision == .deny ? "deny" : "allow", label: choice.words(forPlan: true).title)
+        }
+        return entry
+    }
+
     /// Passwords, keys and the like, which go to a file rather than the agent.
     struct Secrets: Decodable, Equatable, Identifiable, Sendable {
         struct Field: Decodable, Equatable, Identifiable, Sendable {

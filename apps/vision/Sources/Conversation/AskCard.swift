@@ -99,10 +99,24 @@ struct AskCard: View {
     private var isPlan: Bool { if case .plan = ask { true } else { false } }
 
     private func choose(_ choice: ThreadAsk.Choice) {
-        Task {
-            await pending.choose(choice, for: ask)
-            // What should be different is for the person to write.
-            if isPlan, choice.decision == .deny, pending.failure == nil { shell.composer.expectWriting() }
+        if case .plan(let plan) = ask, choice.decision == .deny, let thread = shell.thread {
+            change(plan, in: thread)
+        } else {
+            Task { await pending.choose(choice, for: ask) }
+        }
+    }
+
+    /// Asks what should be different, as the Inbox does, before the plan goes back.
+    private func change(_ plan: ThreadAsk.Plan, in thread: ThreadReference) {
+        let board = shell.model.board
+        let entry =
+            shell.waiting.first { $0.source == .interaction(id: plan.id) }
+            ?? ThreadAsk.entry(for: plan, in: thread, called: board.title(of: thread) ?? "Thread")
+        shell.request = .plan(entry, shell.inbox, shell.model) { [pending, ask] answer in
+            guard
+                let choice = plan.choices.first(where: { ($0.decision == .deny) == (answer.action == .deny) })
+            else { return }
+            Task { await pending.choose(choice, for: ask, saying: answer.text) }
         }
     }
 

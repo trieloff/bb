@@ -47,6 +47,23 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""selected":["Home","Help"]"#), heard)
     }
 
+    /// As in the Inbox: first the words, and the plan goes back together with them.
+    func testSendsAPlanBackWithWords() throws {
+        try begin(in: .toggle, waitingWith: Pending(asks: ["plan"]))
+        expect(choice("Start"), "The plan can't be started")
+        choice("Change…").tap()
+        let field = app.descendants(matching: .any).matching(identifier: "reply").firstMatch
+        expect(field, "There's nowhere to write", within: 5)
+        XCTAssertFalse(try heard().contains("deny"), "It went back without a word")
+        field.tap()
+        field.typeText("Keep the shortcuts")
+        app.buttons["change-plan"].firstMatch.tap()
+        expect(messageBox, "The message box doesn't come back")
+        XCTAssertTrue(
+            try until { try heard().contains("Keep the shortcuts") }, (try? heard()) ?? "")
+        XCTAssertTrue(try heard().contains("deny"), (try? heard()) ?? "")
+    }
+
     func testAddsSecretsAndLeavesOtherFormsToThePage() throws {
         try begin(in: .toggle, waitingWith: Pending(asks: ["secrets"]))
         expect(choice("Enter it"), "The request for secrets doesn't show up")
