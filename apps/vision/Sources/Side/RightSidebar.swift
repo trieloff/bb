@@ -446,7 +446,9 @@ private struct SideWebPane: View {
                     .accessibilityIdentifier("side-address")
                 SideTabRows(room: room, pane: .web)
             }
-            .padding(16)
+            .padding([.horizontal, .bottom], 16)
+            // As high as the field in the files.
+            .padding(.top, 8)
         }
     }
 
