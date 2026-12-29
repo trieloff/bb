@@ -33,6 +33,8 @@ extension SmokeTests {
         try change(.toggle, to: Pending(asks: ["questions"]))
         expect(choice("Home"), "The questions don't show up")
         let send = choice("Send")
+        // Accessibility may think that the box is still as low as with the message.
+        XCTAssertTrue(choice("Home").isHittable && send.isHittable, "VoiceOver doesn't find the answers")
         XCTAssertFalse(send.isEnabled)
         choice("In the header").tap()
         choice("Home").tap()
@@ -383,7 +385,7 @@ extension SmokeTests {
             try begin(in: .toggle)
             openMenu()
             let tiles = ["Skills", "Plan first", "Goal"].map { menuItem($0) }
-            for tile in tiles { XCTAssertTrue(tile.exists, "One is missing") }
+            for tile in tiles { XCTAssertTrue(tile.comes(), "One is missing") }
             XCTAssertEqual(Set(tiles.map { $0.frame.midY.rounded() }).count, 1, "They aren't in one row")
         #endif
     }

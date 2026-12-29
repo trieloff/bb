@@ -83,10 +83,19 @@ enum Waiting: String, Encodable {
     case none
 }
 
+/// How many times longer all waits are: more than once on a slow Mac.
+private let patience = ProcessInfo.processInfo.environment["BB_PATIENCE"].flatMap(Double.init) ?? 1
+
 /// Looks again and again until it's so. XCTest's own waits look once a second
 /// only, and first after one.
 @MainActor
 func until(within seconds: Double = 5, _ isSo: () throws -> Bool) rethrows -> Bool {
+    try until(atMost: seconds * patience, isSo)
+}
+
+/// The same where the time is what's tested, so that a slow Mac gets no more of it.
+@MainActor
+func until(atMost seconds: Double, _ isSo: () throws -> Bool) rethrows -> Bool {
     let end = Date.now.addingTimeInterval(seconds)
     while Date.now < end {
         if try isSo() { return true }
@@ -144,7 +153,7 @@ extension SmokeTests {
         let id = thread?.id
         let beginning = Beginning(
             server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
-            undoTime: undoTime, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
+            undoTime: undoTime.map { $0 * patience }, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
             leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, dry: isDry,
             pinned: pinned,
             waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks,
@@ -239,7 +248,7 @@ extension SmokeTests {
         // Or the thread in which a test ended, over an iPad's hidden list.
         if !conversation.exists, !messageBox.exists {
             // Right after the simulator's own start this can take most of a minute.
-            expect(tabButton("Inbox"), "The app doesn't open the server it kept", within: 90)
+            expect(tabButton("Inbox"), "The app doesn't open the server it kept", within: 30)
         }
     }
 
@@ -255,6 +264,8 @@ extension SmokeTests {
     func ask(_ place: String, _ body: Data? = nil) throws -> Data {
         let url = try XCTUnwrap(URL(string: try address("BB_SERVER") + "/stand-in/" + place))
         var request = URLRequest(url: url)
+        // Pictures for the simulator's library take their time.
+        request.timeoutInterval = 60 * patience
         request.httpMethod = body == nil ? "GET" : "POST"
         request.httpBody = body
         let result = Reply()

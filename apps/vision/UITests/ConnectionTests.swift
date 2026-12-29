@@ -54,7 +54,7 @@ extension SmokeTests {
             thread(title).tap()
             expect(conversation.staticTexts.firstMatch, "It doesn't open")
             _ = try ask("read/thr_fix_the_login_redirect", Data())
-            XCTAssertTrue(stopsSaying("Unread", title, within: 3), "It's unread for a while")
+            XCTAssertTrue(stopsSaying("Unread", title, atMost: 3), "It's unread for a while")
         }
     #endif
 }

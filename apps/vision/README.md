@@ -888,7 +888,8 @@ CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what c
 afterwards names its own time: `begin(undoTime: 2)`.
 
 Wait for what you need with `expect` or `until`, which look many times a second.
-XCTest's own waits take at least a second each.
+XCTest's own waits take at least a second each. In CI all of them wait four times as long
+(`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
 up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's
@@ -978,7 +979,8 @@ GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
 iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first.
+test that fails gets a second try, and the table says what it failed on at first. After a
+merge there are no UI tests, and the run takes only two Macs.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
 iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it

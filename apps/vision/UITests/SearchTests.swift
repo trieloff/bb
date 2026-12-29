@@ -68,7 +68,8 @@ extension SmokeTests {
     func testShowsWhatIsThereWhileGitHubIsSlow() throws {
         try begin()
         search(for: "theme")
-        expect(finding("Dark theme for mail"), "The threads wait for GitHub", within: 3)
+        XCTAssertTrue(
+            until(atMost: 3) { finding("Dark theme for mail").exists }, "The threads wait for GitHub")
         let remark = findings.staticTexts.matching(
             NSPredicate(format: "label BEGINSWITH 'Not all repositories'")
         ).firstMatch
