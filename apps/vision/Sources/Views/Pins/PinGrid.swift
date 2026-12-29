@@ -88,16 +88,8 @@ final class PinDrag {
     /// The cards as they'd be if it were let go now.
     fileprivate(set) var order: [String]?
 
-    #if DEBUG
-        /// UI tests make the app busy once something is over the cards.
-        static var whenOver: (() -> Void)?
-    #endif
-
     func move(to place: CGPoint, among pinned: [String], places: (Int) -> PinPlaces) {
         guard let id, let next = PinOrder.shown(id, at: place, among: pinned, places: places) else { return }
-        #if DEBUG
-            if order == nil { Self.whenOver?() }
-        #endif
         if next != order { order = next }
     }
 

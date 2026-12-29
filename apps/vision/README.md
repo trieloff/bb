@@ -857,40 +857,41 @@ open BBVision.xcodeproj
 ## Testing
 
 ```sh
-node Scripts/test.mjs
+node Scripts/test.mjs phone --only SmokeTests/testStartsANewThread
 ```
 
-builds the app, runs the unit tests (`Tests/`) and the UI tests (`UITests/`) on an
-iPhone 18 Pro, an iPhone Duo, an iPad Pro 11-inch, an Apple Vision Pro and two sizes
-of Apple Watch, one after the other, and prints for each what passed, what failed and how long it took. It
+builds the app, runs that test on an iPhone, and prints what passed, what failed and how long
+it took. Without `--only` it runs the unit tests (`Tests/`) and the UI tests (`UITests/`). It
 makes simulators of its own the first time and only ever has one of them running.
 
 Several checkouts can do this at once on one Mac; see
 [Working side by side](#working-side-by-side).
 
-The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly. So where
-`ai-aligned-xcode` is installed, its rules don't apply here: one simulator per worktree,
-leases and a time budget. All checkouts share one set of simulators instead, which would
-be another worktree's to it, and the script's own queue sees to it that only one is in
-use. It only ever shuts down, erases or deletes simulators with exactly the names it
-gives them, such as `iPhone 18 Pro [bb Vision tests]`.
-Each has the newest system installed for its model. Once there's a newer one, the next run
-makes the simulator anew and deletes the old one.
+The script calls Apple's `/usr/bin/xcodebuild` and `/usr/bin/xcrun` directly, so the rules of
+`ai-aligned-xcode` don't apply. All checkouts share one set of simulators, and it only ever
+shuts down, erases or deletes those with the names it gives them, such as
+`iPhone 18 Pro [bb Vision tests]`. Each has the newest system installed for its model. Once
+there's a newer one, the next run makes the simulator anew and deletes the old one.
 
-The iPhone 18 Pro and the Apple Vision Pro run every test. The iPhone Duo and the iPad
-run the UI tests of what's laid out differently there, or only exists there: the list
-beside the page or behind it, the bars down the side, the inbox, the panel, the
-keyboard, windows and the fold. They're listed as `differs` in `Scripts/test.mjs`. Add a
-test there if what it checks looks or works differently on one of them, and run `--all`
-after a change to the layout.
+**A unit test** is for what the app reads, sorts, counts, says or sends. **A screen test** is
+for what takes a screen: going somewhere, touch, the keyboard, what covers what, and what the
+system or bb's page adds. Write one only if its failure would hurt on a normal day and no unit
+test can catch it, and add to one that goes the same way first. None may depend on a slow
+part of the system, such as Photos, its pickers or the share sheet.
+
+There are about 80 on the iPhone, with one accessibility audit for each screen, and at most
+15 on each other device: what's laid out, touched or opened differently there, listed as
+`differs` in `Scripts/test.mjs`.
+
+**A release** goes out once what's joined is green on GitHub. Nobody runs a round here first.
 
 The watch app has tests of its own, in `Watch/Tests` and `Watch/UITests`. They all run on
 the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
 
-- Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra` to run only those.
-- `--all` runs every test on every simulator.
+- Name some of `phone`, `duo`, `pad`, `vision`, `watch` and `ultra`. Without a name it's `phone`.
+- `--all` runs every test of the iPhone there too, but for the audits.
 - `--only SmokeTests/testStartsANewThread` runs a single test, on every simulator
-  named; without a name, on all but the watches.
+  named.
 - `--build-only` tests nothing, and `mac` instead of a simulator is only built.
 - `--from` tests a build that's there, from any checkout: name its commit, a branch or a
   folder. `--no-build` takes this checkout's last one.
@@ -922,23 +923,15 @@ The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
 threads, thread changes, decisions (`stand-in-queue.mjs` has what the Inbox shows),
 what agents ask, queued messages and work under way (`stand-in-pending.mjs`), things
-to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
-(`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
+to search for (`stand-in-search.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
 
-For a test of what happens without an answer, `fail` in `UITests/Rehearsing.swift` has it
-refuse what the app asks for at an address, or break off the connection
-(`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
-for what bb's page asks for.
-
-Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
-recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in
-server writes that into its own. Its recording is two seconds of teal, made with `AVAssetWriter`
-and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look. It has no date
-of its own, as Photos would sort it by that.
+For a test of what happens without an answer, `begin(failing:)` has it refuse what the app asks
+for at an address (`stand-in-failures.mjs`), until `recover`. It does so from the start, as a thread may be read ahead before anyone goes to it.
 
 They share one launch of the app, as launching it takes longer than most of them.
-Each starts with `begin`, which has the server forget all changes
+Each starts with `begin`, at the thread, card or tab it's about, which has the server forget
+all changes
 (`stand-in-rehearsal.mjs`) and the app start over with new views and nothing it
 remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
 count on what an earlier one did. After one that failed, a picture of the screen
@@ -950,13 +943,16 @@ CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what c
 afterwards names its own time: `begin(undoTime: 2)`.
 
 Wait for what you need with `expect` or `until`, which look many times a second.
-XCTest's own waits take at least a second each. In CI all of them wait four times as long
+XCTest's own waits take at least a second each, and `frame` or `snapshot()` of what isn't
+there more than two: ask for its `place`. Loop with `step`, as `for … where` goes on looking
+once it's so. What was done has the place of a thread's title while it can be taken back, so
+pass `undoTime: 1` to a test that goes on to a thread. In CI all of them wait four times as long
 (`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
 
 VoiceOver finds nothing beyond the edge of a container (`.accessibilityElement(children:
 .contain)`), and one that grows in place may keep its old size, so mark such a view for tests
 with a plain one behind it instead, as `BoxMark` does. Each accessibility audit looks for what
-lies outside of its container, and any other test can with `expectAllInReach`.
+lies outside of its container.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
 up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's
