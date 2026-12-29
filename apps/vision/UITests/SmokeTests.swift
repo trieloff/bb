@@ -126,7 +126,8 @@ final class SmokeTests: XCTestCase {
         for _ in 0..<12 {
             // Rows of one height may come to stand where others did.
             let row = threads.cells.firstMatch
-            let top = "\(row.frame.minY) \(row.staticTexts.firstMatch.label)"
+            let words = row.staticTexts.firstMatch
+            let top = "\(row.frame.minY) \(words.exists ? words.label : "")"
             if top == last { break }
             last = top
             scroll(threads.firstMatch, down: false)
