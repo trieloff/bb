@@ -337,10 +337,25 @@ struct SearcherTests {
         await searcher.search(for: query, known: known, suggest: suggest, send: server.send)
     }
 
+    /// As above, but the suggestions are there first, however busy the Mac is.
+    private func findOnceSuggested(_ query: Searcher.Query, _ suggest: @escaping Searcher.Suggest) async {
+        let gate = Gate()
+        let send = server.send
+        await searcher.search(
+            for: query, known: known,
+            suggest: { text in
+                defer { gate.open() }
+                return await suggest(text)
+            },
+            send: { request in
+                await gate.wait()
+                return try await send(request)
+            })
+    }
+
     @Test func suggestsOneTopicAndThreeSearches() async {
-        searcher.pause = .milliseconds(60)
         let kites = topic("Kites", ["1"]), sails = topic("Sails", ["2"])
-        await find(.init("dark")) { _ in
+        await findOnceSuggested(.init("dark")) { _ in
             [Self.words("Kites", kites), Self.words("Sails", sails)]
                 + ["Dark", "dark mode", "dark theme", "dark logos", "dark cart"].map { Self.words($0) }
         }
@@ -363,7 +378,6 @@ struct SearcherTests {
     }
 
     @Test func suggestionsForOtherLettersDoNotCount() async {
-        searcher.pause = .milliseconds(60)
         let gate = Gate()
         let first = Task {
             await find(.init("da")) { _ in
@@ -374,7 +388,7 @@ struct SearcherTests {
         while !gate.isAwaited { await Task.yield() }
         first.cancel()
         await first.value
-        await find(.init("dark")) { _ in
+        await findOnceSuggested(.init("dark")) { _ in
             gate.open()
             return [Self.words("dark mode")]
         }

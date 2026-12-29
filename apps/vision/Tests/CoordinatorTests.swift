@@ -69,8 +69,11 @@ struct CoordinatorTests {
         #expect(size("Waits", water: 25) == least)
         #expect(size("Waits for a color, and for the two pull requests that came in", metrics: crowded) == least)
         #expect(size("Waits", metrics: crowded, water: 25, sign: .question, members: 3) == least)
-        #expect(
-            size("Waits", text: .accessibility3)
-                == size("Waits", metrics: crowded, members: 3, text: .accessibility3))
+        // Rounding may add a pixel, which nobody sees. A line more is far more than that.
+        let pixel = 1 / UITraitCollection.current.displayScale
+        let (bare, full) = (
+            size("Waits", text: .accessibility3),
+            size("Waits", metrics: crowded, members: 3, text: .accessibility3))
+        #expect(bare.width == full.width && abs(bare.height - full.height) <= pixel, "\(bare), \(full)")
     }
 }

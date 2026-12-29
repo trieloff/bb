@@ -270,3 +270,21 @@ test("goes on after a lost runner instead of taking it for a test", () => {
     "testPays()": "Passed",
   });
 });
+
+test("goes on after a test that hangs, without that one", () => {
+  const tests = follow(["testAdds", "passed"], ["testPays", null]);
+  tests.read(
+    "Test Case '-[ShopUITests.SmokeTests testPays]' exceeded execution time allowance of 6 minutes. The test may have hung\n",
+  );
+  const first = outcomeOf(tests, [], { cut: "silence" });
+  const only = ["testAdds", "testPays", "testShips"].map(screen);
+  assert.deepEqual(restOf({ only }, first, PLATFORM).only, [
+    screen("testShips"),
+  ]);
+  const second = outcomeOf(follow(["testShips", "passed"]));
+  assert.deepEqual(resultsOf(joined(first, second, PLATFORM)), {
+    "testAdds()": "Passed",
+    "testPays()": "Failed",
+    "testShips()": "Passed",
+  });
+});

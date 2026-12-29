@@ -211,7 +211,8 @@ extension SmokeTests {
     }
 
     func testPinsCoordinatorsAsCards() throws {
-        try begin(at: "Projects", inACrowd: true)
+        // On an iPad the offer to pin it again has the place of the thread's title.
+        try begin(at: "Projects", undoTime: 2, inACrowd: true)
         expect(openThisWeek, "It isn't said how much is open")
         choose("Pin", for: "Harbor Coordinator")
         expect(card("Harbor"), "It isn't a card", within: 5)

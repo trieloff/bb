@@ -32,6 +32,9 @@
         }
 
         func testAnswersFromTheLockScreen() throws {
+            guard UIDevice.current.userInterfaceIdiom == .phone else {
+                throw XCTSkip("It's laid out for an iPhone, with a Dynamic Island.")
+            }
             try begin(at: "Inbox", having: .queue, hasLiveActivity: true)
             expect(app.descendants(matching: .any)["card"].firstMatch, "Nothing waits", within: 8)
             defer { quit() }
