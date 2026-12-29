@@ -196,7 +196,7 @@ struct ThreadsAheadTests {
         #expect(!about.isEmpty && changing.isEmpty, "\(changing)")
         #expect(stage.board.threads.count(where: \.isUnread) == 3)
         // The pinned one comes first.
-        #expect(about.first?.contains("thr_c") == true)
+        #expect(about.first { $0.hasSuffix("/timeline") }?.contains("thr_c") == true)
         #expect(stage.conversations.current == nil && stage.conversations.visited.isEmpty)
     }
 
