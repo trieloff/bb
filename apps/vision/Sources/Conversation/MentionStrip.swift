@@ -55,11 +55,11 @@ private struct MentionCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isLink)
         .accessibilityLabel(title)
-        .accessibilityValue(thread?.standing.label ?? "")
+        .accessibilityValue(thread?.standingLabel ?? "")
         .accessibilityIdentifier("mention")
         .speaks(
             SpokenCard(
-                label: title, value: thread?.standing.label ?? "", traits: .isLink,
+                label: title, value: thread?.standingLabel ?? "", traits: .isLink,
                 open: thread == nil ? nil : { follow() }))
     }
 }

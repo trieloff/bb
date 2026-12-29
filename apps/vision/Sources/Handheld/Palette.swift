@@ -17,7 +17,8 @@ final class Palette {
         }
 
         enum Sign: Equatable {
-            case thread(letters: String, SkyColours?)
+            /// Its colour may come only later, so the row asks for it as it's drawn.
+            case thread(id: String, letters: String)
             case project(id: String, name: String)
             case symbol(String)
         }

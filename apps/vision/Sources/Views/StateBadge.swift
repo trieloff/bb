@@ -10,14 +10,4 @@ extension ThreadSummary.State {
         case .idle: "circle"
         }
     }
-
-    /// Only for what's waiting for the person. The sign alone says the rest: green and blue may be
-    /// the thread's own.
-    var color: Color {
-        switch self {
-        case .needsYou: .orange
-        case .failed: .red
-        case .running, .unread, .idle: .gray
-        }
-    }
 }

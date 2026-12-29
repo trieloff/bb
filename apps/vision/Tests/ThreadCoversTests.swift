@@ -133,9 +133,27 @@ struct ThreadCoversTests {
         }
     }
 
+    /// In a conversation and in a mention.
+    @Test func givesASignTheThreadsColour() {
+        let colours = SkyColours(hue: 40)
+        func standing(_ state: ThreadSummary.State, archivedAt: Date? = nil) -> ThreadSummary.Standing {
+            var thread = ThreadSummary(
+                id: "thr_a", projectID: "p", projectName: "Garden", title: "Beds", state: state,
+                isUnread: false, isPinned: false, updatedAt: .now)
+            thread.archivedAt = archivedAt
+            return thread.standing(in: colours)
+        }
+        for state in [ThreadSummary.State.running, .unread, .idle] {
+            #expect(standing(state).shade == colours.ink)
+        }
+        #expect(standing(.idle, archivedAt: .now).shade == colours.ink)
+        #expect(standing(.needsYou).shade == .asking)
+        #expect(standing(.failed).shade == .alarming)
+    }
+
     @Test func tellsOnlyWhatWaitsForThePersonByColour() {
         for state in [ThreadSummary.State.running, .unread, .idle] {
-            #expect(state.shadeOnDisc == nil && state.color == .gray)
+            #expect(state.shadeOnDisc == nil)
         }
         #expect(ThreadSummary.State.needsYou.shadeOnDisc != nil)
         #expect(ThreadSummary.State.failed.shadeOnDisc != nil)
