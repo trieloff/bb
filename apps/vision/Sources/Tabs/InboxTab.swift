@@ -154,7 +154,6 @@ struct InboxPlace: ViewModifier {
 /// What answering needs more room for, over all of the window.
 struct InboxSheets: ViewModifier {
     @Environment(AppModel.self) private var model
-    @Environment(AppPlaces.self) private var places
     @Namespace private var space
     @Bindable var focus: InboxFocus
     let open: (Attention.Entry) -> Void
@@ -162,24 +161,21 @@ struct InboxSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.pictureSpace, space)
-            .sheet(item: sheet(isLarge: false)) { sheet in
-                Group {
-                    switch sheet {
-                    case .pictures: EmptyView()
-                    case .plan(let entry): PlanSheet(focus: focus, entry: entry)
-                    case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
-                    case .time(let entry, let withThread):
-                        LaterSheet(focus: focus, entry: entry, withThread: withThread)
-                    case .later: PutOffList(focus: focus)
-                    case .command(let entry): CommandSheet(entry: entry)
-                    }
+            .presentsSheet(item: sheet(isLarge: false)) { sheet in
+                switch sheet {
+                case .pictures: EmptyView()
+                case .plan(let entry): PlanSheet(focus: focus, entry: entry)
+                case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
+                case .time(let entry, let withThread):
+                    LaterSheet(focus: focus, entry: entry, withThread: withThread)
+                case .later: PutOffList(focus: focus)
+                case .command(let entry): CommandSheet(entry: entry)
                 }
-                .environment(places)
             }
             #if os(visionOS)
                 .modifier(OpensDesigns(focus: focus))
             #else
-                .fullScreenCover(item: sheet(isLarge: true)) { sheet in
+                .presentsCover(item: sheet(isLarge: true)) { sheet in
                     if case .pictures(let entry, let index) = sheet {
                         DesignScreen(focus: focus, entry: entry, index: index, in: space)
                     }

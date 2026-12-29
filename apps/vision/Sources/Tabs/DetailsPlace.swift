@@ -18,7 +18,7 @@ struct DetailsPlace: ViewModifier {
     func body(content: Content) -> some View {
         Group {
             if places.isStacked {
-                content.sheet(isPresented: isPresented(beside: false)) {
+                content.presentsSheet(isPresented: isPresented(beside: false)) {
                     DetailsPanel(shell: shell)
                 }
             } else {

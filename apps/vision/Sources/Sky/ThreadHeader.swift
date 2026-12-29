@@ -52,7 +52,7 @@ struct ThreadHeader: View {
         .background { shape.fill(colours.tint).shadow(color: .black.opacity(0.28), radius: 20, y: 12) }
         .modifier(MergePrompt(facts: facts, asked: $asked))
         .modifier(ThreadActionPrompts(prompt: $prompt) { _, _ in leave() })
-        .sheet(isPresented: $isChoosing) {
+        .presentsSheet(isPresented: $isChoosing) {
             CoverSheet(thread: thread, cover: cover) { chosen in
                 opened = chosen
                 look.take(chosen)

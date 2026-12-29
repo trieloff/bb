@@ -213,8 +213,8 @@ struct ConversationView: View {
         .environment(\.messageActions, ownActions)
         .environment(\.panels, panels)
         .environment(\.scrollKeeper, keeper)
-        .sheet(item: $selected) { TextSelectionSheet(text: $0.text) }
-        .sheet(item: $edited) { edited in
+        .presentsSheet(item: $selected) { TextSelectionSheet(text: $0.text) }
+        .presentsSheet(item: $edited) { edited in
             MessageEditSheet(
                 title: "Edit message", original: edited.message.raw,
                 canBeEmpty: !edited.message.attachments.isEmpty,
