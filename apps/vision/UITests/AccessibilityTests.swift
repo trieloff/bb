@@ -11,7 +11,7 @@ extension SmokeTests {
         _ screen: String, file: StaticString = #filePath, line: UInt = #line
     ) throws {
         standStill()
-        var findings: [String] = []
+        var findings = try strays().map(\.description)
         let bars = bars
         let flexible = flexible
         for kinds in Self.audits {

@@ -36,6 +36,7 @@ extension SmokeTests {
         // Accessibility may think that the box is still as low as with the message, and stay so.
         XCTAssertTrue(
             until { choice("Home").isHittable && send.isHittable }, "VoiceOver doesn't find the answers")
+        try expectAllInReach("The questions")
         XCTAssertFalse(send.isEnabled)
         choice("In the header").tap()
         choice("Home").tap()
@@ -454,10 +455,21 @@ extension SmokeTests {
         let projects = app.buttons.matching(identifier: "project")
         expect(projects.firstMatch, "The projects don't show up")
         XCTAssertTrue(until { projects.count > 4 }, "There are only \(projects.count)")
+        // The row scrolls, with this one at its end.
+        func bring(_ chip: XCUIElement) {
+            let window = app.windows.firstMatch.frame
+            func isSeen(_ one: XCUIElement) -> Bool { window.contains(one.frame) }
+            for _ in 0..<8 where !isSeen(chip) {
+                guard let seen = projects.allElementsBoundByIndex.last(where: isSeen) else { return }
+                if chip.frame.midX > seen.frame.midX { seen.swipeLeft() } else { seen.swipeRight() }
+            }
+        }
         let none = projects["No project"].firstMatch
+        bring(none)
         none.tap()
         XCTAssertTrue(until { none.isSelected }, "It isn't chosen")
         let demo = projects["demo-app"].firstMatch
+        bring(demo)
         demo.tap()
         XCTAssertTrue(until { demo.isSelected && !none.isSelected })
 
@@ -471,7 +483,7 @@ extension SmokeTests {
         expect(release, "The branches don't show up", within: 5)
         release.rest()
         release.tap()
-        XCTAssertTrue(until { branch.exists && branch.label.contains("release/7.2") }, "It isn't chosen")
+        XCTAssertTrue(until { branch.exists && branch.value as? String == "release/7.2" }, "It isn't chosen")
 
         startWriting()
         XCTAssertGreaterThan(
