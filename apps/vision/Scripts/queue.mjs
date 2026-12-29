@@ -20,6 +20,7 @@ export const CACHE =
   path.join(os.homedir(), "Library/Caches/bb-vision-tests");
 const TICKETS = path.join(CACHE, "queue");
 const LOCK = path.join(CACHE, "simulator.lock");
+export const CHECK_LOCK = path.join(CACHE, "check.lock");
 const NOTE = path.join(CACHE, "simulator.json");
 const IS_LOCKED = 75;
 const IN_TURN = "BB_VISION_TURN";
@@ -109,8 +110,8 @@ async function outsider() {
     : "a run outside the queue";
 }
 
-function isTaken() {
-  return execute("/usr/bin/lockf", ["-knst", "0", LOCK, "/usr/bin/true"]).then(
+export function isTaken(file = LOCK) {
+  return execute("/usr/bin/lockf", ["-knst", "0", file, "/usr/bin/true"]).then(
     () => false,
     ({ code }) => code === IS_LOCKED,
   );
@@ -185,10 +186,11 @@ process.on("exit", () => {
   for (const file of mine) rmSync(file, { force: true });
 });
 
-async function takeLock() {
+export async function takeLock(file = LOCK) {
+  mkdirSync(CACHE, { recursive: true });
   const lock = spawn(
     "/usr/bin/lockf",
-    ["-k", LOCK, "/bin/sh", "-c", "echo held; exec cat"],
+    ["-k", file, "/bin/sh", "-c", "echo held; exec cat"],
     { stdio: ["pipe", "pipe", "inherit"], detached: true },
   );
   held.add(lock);
@@ -196,7 +198,7 @@ async function takeLock() {
   await new Promise((resolve, reject) => {
     lock.stdout.once("data", resolve);
     lock.once("error", reject);
-    lock.once("close", () => reject(new Error("No lock for the simulator")));
+    lock.once("close", () => reject(new Error(`No lock for ${file}`)));
   });
   return async () => {
     lock.stdin.end();
