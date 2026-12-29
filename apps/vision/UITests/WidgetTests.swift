@@ -55,7 +55,8 @@ import XCTest
                 throw XCTSkip("The Home Screen is the same on an iPad.")
             }
             try begin(at: "Inbox", having: .things)
-            expect(app.staticTexts["Look at the chart labels by eye"].firstMatch, "The Inbox is empty")
+            let thing = app.descendants(matching: .any).matching(identifier: "loose-end").firstMatch
+            expect(thing, "The Inbox is empty")
             XCUIDevice.shared.press(.home)
             let fees = tick("Tell the support team about the new fees")
             // The test before may have left its widget.

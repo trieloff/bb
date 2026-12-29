@@ -64,20 +64,23 @@ struct PaletteField: UIViewRepresentable {
 
         // MARK: - Keys
 
-        /// What opened the palette closes it. As a command the key would be repeated.
-        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
-            if presses.contains(where: { $0.key.map(Self.closes) == true }) { return onPress(.close) }
-            super.pressesBegan(presses, with: event)
-        }
-
-        private static func closes(_ key: UIKey) -> Bool {
-            let modifiers = key.modifierFlags.intersection([.command, .control, .alternate, .shift])
-            return switch key.charactersIgnoringModifiers.lowercased() {
-            case "k": modifiers == .command
-            case "p": modifiers == [.command, .shift]
-            default: false
+        #if !targetEnvironment(macCatalyst)
+            /// What opened the palette closes it. As a command the key would be repeated. On a Mac
+            /// the menus have such keys first.
+            override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+                if presses.contains(where: { $0.key.map(Self.closes) == true }) { return onPress(.close) }
+                super.pressesBegan(presses, with: event)
             }
-        }
+
+            private static func closes(_ key: UIKey) -> Bool {
+                let modifiers = key.modifierFlags.intersection([.command, .control, .alternate, .shift])
+                return switch key.charactersIgnoringModifiers.lowercased() {
+                case "k": modifiers == .command
+                case "p": modifiers == [.command, .shift]
+                default: false
+                }
+            }
+        #endif
 
         private static let keys: [(String, UIKeyModifierFlags, Selector)] = [
             (UIKeyCommand.inputUpArrow, [], #selector(goUp)),
@@ -142,7 +145,11 @@ extension UIView {
     /// Whoever of the views in it has the keyboard. The app itself only knows it for the
     /// window in front.
     fileprivate var firstResponder: UIView? {
-        isFirstResponder ? self : subviews.lazy.compactMap(\.firstResponder).first
+        if isFirstResponder { return self }
+        // `first` of a lazy search asks the view it finds twice, and that at every depth: in a
+        // message's box this took seconds.
+        for view in subviews { if let found = view.firstResponder { return found } }
+        return nil
     }
 
     /// The page this is the inside of.

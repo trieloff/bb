@@ -1,7 +1,7 @@
 name: DoubbleVision
 
 # Checks apps/vision in the fork trieloff/bb: builds it for all its platforms, and runs the
-# unit tests and ten UI tests. fork-nightly.yml runs every test on every device.
+# unit tests and a few UI tests. fork-nightly.yml runs every test on every device.
 # apps/vision/README.md says more. The workflows that came from get-bb/bb stay as they are,
 # but those that need its runners are switched off here. Nothing here needs a secret.
 

@@ -5,29 +5,39 @@ struct MessageEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     let title: String
     let original: String
-    /// Whether it says something without any text, as with a picture.
     let canBeEmpty: Bool
-    /// What comes of it, if that isn't plain.
-    var note: String?
-    var action = "Save"
-    /// Answers why it couldn't be done.
-    let save: (String) async -> String?
-    @State private var text = ""
-    @State private var failure: String?
-    @State private var isSaving = false
+    let note: String?
+    let action: String
+    @State private var edit: MessageEdit
     @FocusState private var isFocused: Bool
+
+    /// - Parameters:
+    ///   - canBeEmpty: whether it says something without any text, as with a picture.
+    ///   - note: what comes of it, if that isn't plain.
+    ///   - save: answers why it couldn't be done.
+    init(
+        title: String, original: String, canBeEmpty: Bool, note: String? = nil, action: String = "Save",
+        save: @escaping (String) async -> String?
+    ) {
+        self.title = title
+        self.original = original
+        self.canBeEmpty = canBeEmpty
+        self.note = note
+        self.action = action
+        _edit = State(initialValue: MessageEdit(original, save: save))
+    }
 
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 0) {
-                if let line = failure ?? note {
+                if let line = edit.failure ?? note {
                     Text(line)
                         .font(.footnote)
-                        .foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                        .foregroundStyle(edit.failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
                 }
-                TextEditor(text: $text)
+                TextEditor(text: $edit.text)
                     .focused($isFocused)
                     .scrollContentBackground(.hidden)
                     .padding(.horizontal, 16)
@@ -41,29 +51,20 @@ struct MessageEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action, systemImage: "checkmark") {
-                        guard !isSaving else { return }
-                        isSaving = true
-                        Task {
-                            failure = await save(text)
-                            isSaving = false
-                            if failure == nil { dismiss() }
-                        }
+                        Task { if await edit.finish() { dismiss() } }
                     }
-                    .disabled(isUnfinished || isSaving)
+                    .disabled(isUnfinished || edit.isSaving)
                 }
             }
         }
-        .onAppear {
-            text = original
-            isFocused = true
-        }
+        .onAppear { isFocused = true }
         #if !os(visionOS)
             .presentationDetents([.medium, .large])
         #endif
     }
 
     private var isUnfinished: Bool {
-        text == original
-            || (!canBeEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        edit.text == original
+            || (!canBeEmpty && edit.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
 }

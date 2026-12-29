@@ -76,8 +76,7 @@ struct PlacesScriptTests {
         // The person may put them away, and gets them back.
         try await page.run("__bbVisionPlaces.toggleSections();")
         try await go(to: "/settings/keyboard")
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(try await page.run(seen) == "false,false,false,false")
+        #expect(try await soon { try await page.run(seen) == "false,false,false,false" })
         try await page.run("__bbVisionPlaces.toggleSections();")
 
         try await go(to: "/")

@@ -189,6 +189,20 @@ struct ComposerServerTests {
         #expect(composer.message.words.hasPrefix("One") && composer.message.words.hasSuffix("Two"))
     }
 
+    @Test func sendsLaterOnceHoweverOftenItsPressed() async throws {
+        PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"queued"}"#
+        let composer = composer()
+        write("One", in: composer)
+        let date = Date(timeIntervalSince1970: 1_900_000_000)
+        async let first = composer.send(at: date)
+        async let second = composer.send(at: date)
+        #expect(await [first, second] == [nil, nil])
+        // The sheet is still on its way out.
+        #expect(await composer.send(at: date) == nil)
+        try await until { hasAsked("POST threads/thr_1/send") }
+        #expect(PromptStub.requests.filter { $0.what == "POST threads/thr_1/send" }.count == 1)
+    }
+
     @Test func sendsLater() async throws {
         PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"queued"}"#
         let composer = composer()
@@ -301,6 +315,25 @@ struct ComposerServerTests {
         #expect(body.range(of: Data(#"filename="b.mov""#.utf8)) != nil)
         #expect(body.range(of: Data("Content-Type: video/quicktime".utf8)) != nil)
         #expect(body.range(of: movie) != nil)
+    }
+
+    @Test func stopsReadingOneThatIsTakenOutWithoutAWord() async throws {
+        let (composer, folder, samples) = try await shots("a.png")
+        defer { samples.remove() }
+        answerUpload("a.png")
+        let (begins, begin) = AsyncStream<Void>.makeStream()
+        composer.attach("long.mov", shot: "long") {
+            begin.finish()
+            try await Task.sleep(for: .seconds(600))
+            throw MessageFile.Unfit.tooLong
+        }
+        for await _ in begins {}
+        composer.choose(folder.shots[0], in: folder)
+        composer.putBack(shot: "long")
+        // The next one goes on at once.
+        await composer.tray.arriving?.value
+        #expect(composer.problem == nil && composer.uploads.isEmpty)
+        #expect(composer.attachments.map(\.name) == ["a.png"])
     }
 
     @Test func followsTheSystemsOwnView() async throws {

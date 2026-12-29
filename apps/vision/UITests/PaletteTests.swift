@@ -65,6 +65,21 @@
             expect(app.buttons["Show Sidebar"].firstMatch, "The list stays", within: 5)
         }
 
+        func testHidesTheListWithTheKeyboard() throws {
+            try skipsPhones()
+            try XCTSkipIf(hasQuit, "The first keys don't get to an app begun again.")
+            layDown()
+            try begin(in: .toggle)
+            for title in ["Hide Sidebar", "Show Sidebar"] {
+                let button = app.buttons[title].firstMatch
+                expect(button, "“\(title)” isn't there", within: 5)
+                // Until then it's a key that's held.
+                sleep(1)
+                app.typeKey("s", modifierFlags: [.command, .control])
+                XCTAssertTrue(button.goes(), "⌃⌘S doesn't do “\(title)”")
+            }
+        }
+
         func testGivesTheCursorBackToTheMessage() throws {
             try skipsPhones()
             layDown()
