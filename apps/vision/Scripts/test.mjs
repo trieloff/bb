@@ -117,6 +117,7 @@ const SIMULATORS = {
     model: "iPhone 18 Pro",
     platform: IOS,
     brief: [
+      APP_TESTS.unitTests,
       "SmokeTests/testAnswersAnAgent",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAuditsTheDetails",
@@ -277,8 +278,8 @@ only the UI tests of what differs on them. watch and ultra are the smallest and 
 largest Apple Watch, with an app and tests of their own. mac is only built.
 
   --all                  every test on every simulator
-  --brief                on the iPhone, a few UI tests that together touch each tab, a
-                         thread, the Inbox and the details; elsewhere the unit tests
+  --brief                the unit tests, and on the iPhone a few UI tests that together
+                         touch each tab, a thread, the Inbox and the details
   --retry                gives each UI test that failed a second try, and says so
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
                          of the watch app's only if you name watch or ultra
@@ -552,7 +553,7 @@ async function build() {
   if (ready && (isBuildOnly || isBuilt)) return ready;
   const began = Date.now();
   const built = await wait("build", async () => {
-    if (isOwn) await buildDemoServer();
+    if (isOwn && !(IN_CI && isBuilt)) await buildDemoServer();
     if (ready) return ready;
     const state = await copySources();
     for (const platform of platforms) {

@@ -75,7 +75,7 @@ export async function bringBack(ids, api, pause = () => sleep(PAUSE)) {
   return lost;
 }
 
-async function github(path, method = "GET") {
+export async function github(path, method = "GET") {
   const place = `repos/${process.env.GITHUB_REPOSITORY}/${path}`;
   const { stdout } = await promisify(execFile)(
     "gh",

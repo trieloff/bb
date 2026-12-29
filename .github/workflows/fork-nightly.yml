@@ -62,9 +62,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/build-vision
+      - uses: ./.github/actions/test-vision
         with:
-          device: ${{ matrix.device }}
+          builds: ${{ matrix.device }}
+          name: build-${{ matrix.device }}
       # An artifact by itself loses links and what may be executed.
       - name: Pack
         run: tar -C "$HOME/Library/Caches/bb-vision-tests/builds" -czf "$RUNNER_TEMP/build.tgz" .
