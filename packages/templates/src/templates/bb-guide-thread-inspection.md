@@ -38,6 +38,16 @@ Listing:
 
   bb thread search <query> [--limit <1-50>]
                                              Search threads and messages
+
+  When the search doesn't find it, have an agent look, as "Ask an agent" in
+  DoubbleVision does:
+
+    bb thread spawn --project proj_personal --reasoning-level low \
+      --prompt 'Use the bb-cli skill. Find this in bb: "…". Answer with links.'
+
+  Threads from the CLI don't change what the app's next new thread starts with
+  (SDK: `threads.spawn({ projectId, reasoningLevel, prompt })`).
+
   bb thread history <id>                   List prompt history
 
   bb thread count                          Count threads without listing them
