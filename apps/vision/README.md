@@ -886,8 +886,11 @@ refuse what the app asks for at an address, or break off the connection
 (`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
 for what bb's page asks for.
 
-Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
-notes it. The stand-in server writes that into its own.
+Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
+recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in
+server writes that into its own. Its recording is two seconds of teal, made with `AVAssetWriter`
+and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look. It has no date
+of its own, as Photos would sort it by that.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -1305,19 +1308,22 @@ in there runs. It's the app's only look at pictures nobody handed it, and it goe
 than this:
 
 - **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
-  with only screenshots. It runs outside the app, so the app asks for no permission, sees
-  nothing of it, and is given only what's chosen. The system says so itself in a card with an
-  OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
-  square. The app can't tell whether there are any, so without one the system's "No Photos" is
+  with only screenshots and recordings of the screen. It runs outside the app, so the app asks
+  for no permission, sees nothing of it, and is given only what's chosen. The system says so
+  itself in a card with an OK, each time until the first screenshot was chosen, and never
+  again. It cuts the thumbnails square. The app can't tell whether there are any, so without one the system's "No Photos" is
   in the tray. A new one is there when the person comes back from another app. While the tray
   stays in front, the simulator's picker may take half a minute to show it.
 - **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
   system's panel when they switch the tray on, and a bookmark that only allows reading
   remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
-  folder it is, so the panel begins with the desktop. The files are told by the mark macOS
-  gives them (`kMDItemIsScreenCapture`), not by their names. Without access, or with none
+  folder it is, so the panel begins with the desktop. The files are told by the marks macOS
+  gives them (`kMDItemIsScreenCapture`, and `kMDItemIsScreenRecording` for recordings), not by
+  their names. Without access, or with none
   there, the menu is as it was and its entry says so. Switch it on again to choose another
   folder.
+- A recording is made small enough for bb the same way as one from Photos (`SharedMovie`).
+  Taken out again meanwhile, it stops, as the next one waits for it.
 - The app watches the folder only while the tray is open, and keeps no thumbnails.
 - A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
   Mac's Photos are under Photos in the menu.

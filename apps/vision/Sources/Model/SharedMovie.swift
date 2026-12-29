@@ -1,5 +1,5 @@
 import AVFoundation
-import UniformTypeIdentifiers
+import UIKit
 
 /// A recording small enough for bb, which takes 35 MB for each file. A screen's
 /// gets there in less than a minute.
@@ -19,8 +19,13 @@ enum SharedMovie {
             // It only tries to keep to this, so there's some room left.
             export.fileLengthLimit = Int64(limit) * 9 / 10
             let result = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
-            try await export.export(to: result, as: .mp4)
-            if try result.byteCount <= limit { return result }
+            do {
+                try await export.export(to: result, as: .mp4)
+                if try result.byteCount <= limit { return result }
+            } catch {
+                try? FileManager.default.removeItem(at: result)
+                throw error
+            }
             try? FileManager.default.removeItem(at: result)
         }
         return nil
@@ -34,6 +39,31 @@ enum SharedMovie {
         (AVAssetExportPreset960x540, 500_000),
         (AVAssetExportPreset640x480, 0),
     ]
+}
+
+enum MovieReader {
+    /// How wide it is for its height, the way it's held, and how long it goes on in whole
+    /// seconds; nil if it can't be played, as before all of it is written.
+    @concurrent
+    static func facts(of file: URL) async -> (shape: Double, length: Duration)? {
+        let asset = AVURLAsset(url: file)
+        guard let length = try? await asset.load(.duration).seconds, length.isFinite, length > 0,
+            let track = try? await asset.loadTracks(withMediaType: .video).first,
+            let (size, turn) = try? await track.load(.naturalSize, .preferredTransform)
+        else { return nil }
+        let shown = CGRect(origin: .zero, size: size).applying(turn)
+        guard shown.width > 0, shown.height > 0 else { return nil }
+        return (shown.width / shown.height, .seconds(max(1, Int(length.rounded()))))
+    }
+
+    /// What it begins with, no larger than it shows.
+    @concurrent
+    static func still(of file: URL, fitting side: Double) async -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: side, height: side)
+        return (try? await generator.image(at: .zero).image).map { UIImage(cgImage: $0) }
+    }
 }
 
 extension URL {
