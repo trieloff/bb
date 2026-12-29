@@ -53,7 +53,7 @@ final class RowSight {
     private enum Reach {
         static let now = 0.5
         static let moving = 1.0
-        static let resting = 6.0
+        static let resting = 4.0
         static let far = 7.0
         /// To let go of something takes its time, too.
         static let farMoving = 14.0
@@ -74,7 +74,7 @@ final class RowSight {
     /// The pause between two entries of a thread nobody is at, for others to get their turn.
     private static let turn = 0.03
     /// How long a thread counts as new on show.
-    private static let opening = 0.3
+    private static let opening = 0.15
     /// How long it stands still before it counts as resting.
     private static let calm = 0.15
 
@@ -89,8 +89,7 @@ final class RowSight {
     func wait(_ isWaiting: Bool) {
         self.isWaiting = isWaiting
         opened = 0
-        // What doesn't show waits until all that does is on the screen.
-        if let scroll { look(at: scroll, isFirst: true) }
+        if let scroll { look(at: scroll) }
     }
 
     /// Something above what the person looks at is higher than it was, or less high.
@@ -216,7 +215,7 @@ final class RowSight {
 
     /// Makes what comes into view, and lets go of what's far. All but what shows is done bit
     /// by bit, for no step of a scroll to wait for it.
-    func look(at scroll: UIScrollView, isFirst: Bool = false) {
+    func look(at scroll: UIScrollView) {
         self.scroll = scroll
         let seen = scroll.bounds
         guard seen.height > 0 else { return }
@@ -243,7 +242,8 @@ final class RowSight {
                 nearest = (distance, row.place)
             }
         }
-        if isFirst { return look(in: Self.calm) }
+        // What doesn't show waits until all that does is on the screen.
+        if isNew { return look(in: Self.calm) }
         nearest?.place.isMade = true
         farthest?.place.isMade = false
         if nearest != nil || farthest != nil {

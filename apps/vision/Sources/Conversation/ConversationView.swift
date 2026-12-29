@@ -75,7 +75,8 @@ struct ThreadMessages: View {
             shell.composer.requestFocus(false)
             shell.isShowingCard = shell.hasOpenCard
         }
-        if let page = shell.link {
+        // The page's own address changes with every thread.
+        if let page = ServerAddress.pageURL(server: shell.profile.serverURL, path: thread.path) {
             actions.link = { URL(string: "\(page.absoluteString)#msg=\($0)") }
         }
         return actions

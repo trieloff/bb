@@ -44,7 +44,8 @@ struct ThreadList<Content: View>: View {
 
     var body: some View {
         ChosenList(
-            selection: { selection }, beside: { places.hasFloatingSidebars ? opened : nil }, content: content
+            selection: { selection }, beside: { places.hasFloatingSidebars ? opened : nil },
+            content: .init(content: content)
         )
             .contextMenu(forSelectionType: String.self) { menu(for: $0) } primaryAction: { ids in
                 // Selecting several, a tap selects.
@@ -210,11 +211,21 @@ struct ThreadList<Content: View>: View {
 private struct ChosenList<Content: View>: View {
     let selection: () -> Binding<Set<String>>
     let beside: () -> String?
-    let content: Content
+    let content: Same<Content>
 
     var body: some View {
         List(selection: selection()) { content }.environment(\.threadBeside, beside())
     }
+}
+
+/// The same rows for as long as nobody hands over others.
+private struct Same<Content: View>: View, Equatable {
+    let id = UUID()
+    let content: Content
+
+    nonisolated static func == (one: Self, other: Self) -> Bool { one.id == other.id }
+
+    var body: some View { content }
 }
 
 /// Does something with the thread that opens in a tab. A list that read this itself would make
