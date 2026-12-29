@@ -117,6 +117,7 @@ async function check(name, target, options, folder) {
       ? []
       : ["-parse-as-library"]),
     ...(target.needsPackages ? ["-I", modulesFor(name)] : []),
+    ...target.modules.flatMap((module) => ["-I", module]),
     ...(target.needs.length > 0 ? ["-I", folder] : []),
     ...options.all,
     ...(target.isTest ? options.tests : []),

@@ -72,6 +72,26 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""banner":["change"]"#), heard)
     }
 
+    func testCalculatesAsASliderMoves() throws {
+        try openSurface("calculator")
+        let sum = surface.staticTexts.matching(NSPredicate(format: "label CONTAINS '1,000 become'")).firstMatch
+        expect(sum, "Nothing is calculated")
+        XCTAssertTrue(sum.label.contains("1125"), sum.label)
+        let years = surface.sliders["Years"].firstMatch
+        bring(years)
+        years.adjust(toNormalizedSliderPosition: 0.9)
+        XCTAssertTrue(until { !sum.label.contains("1125") }, "The number stays")
+        surface.rest()
+        try keepPicture("surface-calculator-moved")
+        #if !os(visionOS)
+            guard ProcessInfo.processInfo.environment["BB_PICTURES"] != nil else { return }
+            XCUIDevice.shared.appearance = .dark
+            defer { XCUIDevice.shared.appearance = .light }
+            surface.rest()
+            try keepPicture("surface-calculator-dark")
+        #endif
+    }
+
     func testOpensAPictureOfASurface() throws {
         try openSurface("pages")
         let home = conversation.descendants(matching: .any).matching(identifier: "surface-picture").firstMatch

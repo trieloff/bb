@@ -201,7 +201,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   the app, and only a link you tap leads out of it.
 - **Surfaces**: what an agent describes in [A2UI](https://a2ui.org) for the a2ui
   plugin is drawn from the app's own views: cards, charts, tables, two pictures to
-  compare, and forms. No web page and no script is part of it. A larger one lies in a
+  compare, and forms. No web page is part of it, and the only script is a function that
+  [calculates](#surfaces-that-calculate). A larger one lies in a
   file, and its row in the message opens it beside the thread. Only a button you tap
   sends something, and what you sent stays marked. A part that isn't right is left out,
   with a word about it, and so is a field for a secret: what's typed goes into the
@@ -1278,6 +1279,29 @@ for it with the page's box.
   when it passes or what to run. The provider's own words are one touch away. `faults.ts`
   in `packages/vision-timeline` tells them from an answer, as some providers send them as
   one, and has the kinds that are known.
+
+## Surfaces that calculate
+
+An agent can write a small JavaScript function into a surface, `js`. It runs again when what
+it gets changes, such as with a slider, and the text, table or chart follows. The rules are
+the a2ui plugin's, in its `spec/README.md`.
+
+- `Engine` has the interpreter, [QuickJS-NG](https://github.com/quickjs-ng/quickjs) 0.18.0,
+  the one in bb. It's the release's own single file, unchanged, as the project has no Swift
+  package of its own. A test compares its checksum. For a newer one, take both files from
+  `quickjs-amalgam.zip` and write their sums into `Scripts/sources.test.mjs`. Only the app has
+  it, not its widgets, share sheet or watch.
+- `Engine/script.c` runs one call and is all the app sees of it. Its memory is in a zone of its
+  own that goes as a whole. The engine only asks between two steps of a program whether to
+  stop, and one step can be without end, as `reverse` of something 2^53 long. So a second
+  after its time is up a signal (`SIGURG`) takes the thread out of it, but never while it's in
+  one of the system's functions that others may wait for.
+- `SurfaceScript` gives each call a thread, an engine and 5 seconds. Two run at once in the app.
+- `SurfaceCalls` has a surface's values. A2UI's code leaves a part empty while a function
+  isn't done. So `SurfaceModel` renames `js` where something is drawn, to one that answers at
+  once with the value there is, and has the part resolved again when there's a new one. In an
+  action it stays `js`, and the action waits.
+- Nothing is calculated for a surface that's far away, closed, or in a thread laid out ahead.
 
 ## The header
 

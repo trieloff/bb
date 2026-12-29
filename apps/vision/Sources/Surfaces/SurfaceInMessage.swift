@@ -9,11 +9,25 @@ extension EnvironmentValues {
 struct SurfaceView: View {
     @Environment(Conversation.self) private var conversation
     let surface: SurfaceModel
+    /// Once there was something to say about its parts, the line stays. Else all below would
+    /// jump while a slider moves.
+    @State private var lastWords: String?
+
+    private var words: String? {
+        if surface.calls.isSlow { return "Calculating…" }
+        return surface.text.hasMissing || surface.calls.hasFailed ? "Part of this can’t be shown." : nil
+    }
 
     var body: some View {
+        let words = words
         VStack(alignment: .leading, spacing: 8) {
             if let root = surface.root { SurfaceNode(node: root) }
-            if surface.text.hasMissing { SurfaceNote(words: "Part of this can’t be shown.") }
+            if let line = words ?? lastWords {
+                SurfaceNote(words: line)
+                    .modifier(Pulsing(isOn: surface.calls.isSlow))
+                    .opacity(words == nil ? 0 : 1)
+                    .accessibilityHidden(words == nil)
+            }
             if let remark = surface.remark {
                 SurfaceNote(words: remark.rawValue)
                     .onAppear { AccessibilityNotification.Announcement(remark.rawValue).post() }
@@ -23,6 +37,7 @@ struct SurfaceView: View {
         // All of its height, whatever there's room for. See FoldedTests.
         .fixedSize(horizontal: false, vertical: true)
         .environment(surface)
+        .onChange(of: words, initial: true) { if let now = $1 { lastWords = now } }
         .onChange(of: conversation.working == nil) { _, isDone in if isDone { surface.agentIsDone() } }
         .task { await surface.restore() }
         .accessibilityElement(children: .contain)
@@ -64,6 +79,8 @@ final class SurfaceReading {
         guard !Task.isCancelled else { return }
         self.source = source
         if let text, let model = try? SurfaceModel(text, place: place, environmentID: environmentID, send: send) {
+            // Its first values are there with it.
+            if text.calls != nil { await model.calls.settle(within: .milliseconds(150)) }
             state = .made(model)
         } else {
             state = .broken
@@ -132,6 +149,9 @@ private struct SurfaceInThread: View {
             case .made(let surface):
                 SurfaceView(surface: surface)
                     .id(ObjectIdentifier(surface))
+                    .onChange(of: isAwake, initial: true) { surface.calls.isAwake = $1 }
+                    .onDisappear { surface.calls.isAwake = false }
+                    .onAppear { surface.calls.isAwake = isAwake }
                     .onGeometryChange(for: Double.self) { $0.size.height } action: { SurfaceHeights.shared[place] = $0 }
                     // What the person put in is only here.
                     .holdsRow(surface.isTouched, hasWriting: true)
@@ -140,14 +160,18 @@ private struct SurfaceInThread: View {
             }
         }
         .onGeometryChange(for: Nearness.self, of: Nearness.init) { nearness = $0 }
-        .task(id: Need(source: source, isNear: nearness != .far)) {
-            guard nearness != .far else { return }
+        .task(id: Need(source: source, isNear: mayBeRead)) {
+            guard mayBeRead else { return }
             let session = conversation.session
             await reading.read(
                 source, place: place, environmentID: conversation.about?.environmentID
             ) { try await ThreadBoard.send($0, session) }
         }
     }
+
+    /// Whether it may calculate: not far away, nor in a thread that nobody looks at.
+    private var isAwake: Bool { nearness != .far && !conversation.waits }
+    private var mayBeRead: Bool { isAwake || nearness != .far && !source.contains(/"js"/) }
 
     private struct Need: Equatable {
         let source: String
@@ -260,6 +284,8 @@ struct SurfaceDocument: View {
                     ScrollView {
                         SurfaceView(surface: surface)
                             .id(ObjectIdentifier(surface))
+                            .onAppear { surface.calls.isAwake = true }
+                            .onDisappear { surface.calls.isAwake = false }
                             .environment(conversation)
                             .padding(.leading, column.lead)
                             .padding(.trailing, column.trail)

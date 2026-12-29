@@ -10,6 +10,12 @@ struct SurfaceText: Equatable, Sendable {
         static let messages = 200
         static let components = 400
         static let depth = 24
+        /// Of a call of `js`: its code and what comes back in letters, what it may take up in
+        /// bytes, and how long it may take.
+        static let code = 32 << 10
+        static let result = 256 << 10
+        static let callMemory = 64 << 20
+        static let callSeconds = 5.0
     }
 
     /// Why it can't be shown at all.
@@ -39,6 +45,8 @@ struct SurfaceText: Equatable, Sendable {
     /// Whether something was left out, or is named and isn't there.
     let hasMissing: Bool
     let kinds: Set<String>
+    /// Set only if something in it calculates.
+    let calls: SurfaceSource?
 
     init(_ text: String, most: Int = Limit.message, check: Check? = nil) throws(Refusal) {
         guard text.utf16.count <= most else { throw .tooLarge }
@@ -73,6 +81,8 @@ struct SurfaceText: Equatable, Sendable {
         kinds = graph.kinds
         self.messages = messages.map(\.json)
         hasActions = self.messages.contains { $0.hasMember { $0 == "event" && $1.isObject } }
+        let calculates = self.messages.contains { $0.hasMember { $0 == "@call" && $1 == "js" } }
+        calls = calculates ? SurfaceSource(text) : nil
     }
 
     static let fileEndings = [".a2ui.json", ".a2ui.jsonl"]
@@ -292,7 +302,10 @@ enum SurfaceJSON {
     /// One value, a list of messages, or messages one after another.
     static func values(in text: String) -> [JSONValue]? {
         let bytes = Data(text.utf8)
-        guard let value = value(bytes) else { return sequence(bytes) }
+        guard let value = value(bytes) else {
+            let values = sequence(bytes)?.map { value($0) }
+            return values?.contains(nil) == false ? values?.compactMap(\.self) : nil
+        }
         if let values = value.array ?? value["messages"]?.array { return values }
         return [value]
     }
@@ -313,8 +326,8 @@ enum SurfaceJSON {
     }
 
     /// Nothing but spaces and commas may stand between them.
-    private static func sequence(_ bytes: Data) -> [JSONValue]? {
-        var values: [JSONValue] = []
+    static func sequence(_ bytes: Data) -> [Data]? {
+        var values: [Data] = []
         var (depth, start) = (0, 0)
         var isInText = false
         var isEscaped = false
@@ -338,8 +351,7 @@ enum SurfaceJSON {
                 depth -= 1
                 guard depth >= 0 else { return nil }
                 guard depth == 0 else { continue }
-                guard let value = value(bytes[start...index]) else { return nil }
-                values.append(value)
+                values.append(bytes[start...index])
             case UInt8(ascii: " "), UInt8(ascii: "\n"), UInt8(ascii: "\r"), UInt8(ascii: "\t"), UInt8(ascii: ","): continue
             default: guard depth > 0 else { return nil }
             }
