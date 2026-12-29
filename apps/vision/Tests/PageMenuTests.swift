@@ -180,7 +180,7 @@ struct PageMenuTests {
     }
 
     private func wait(_ condition: () async throws -> Bool) async throws {
-        for _ in 0..<150 {
+        for _ in 0..<1500 {
             if try await condition() { return }
             try await Task.sleep(for: .milliseconds(20))
         }

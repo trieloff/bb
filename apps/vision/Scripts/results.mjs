@@ -60,7 +60,11 @@ export function withLogged(cases, { ended }) {
   return [...cases, ...others.map(([, test]) => test)];
 }
 
-export function restOf(only, { cases, tests, unit }, { unitTests }) {
+export function restOf(
+  { only, skip: others = [] },
+  { cases, tests, unit },
+  { unitTests },
+) {
   const hasUnits = unit > 0 && cases.some(({ bundle }) => bundle === unitTests);
   const done = [
     ...(hasUnits ? [unitTests] : []),
@@ -73,8 +77,11 @@ export function restOf(only, { cases, tests, unit }, { unitTests }) {
   if (only.length > 0 && left.length === 0) return null;
   const skip =
     only.length === 0
-      ? done
-      : done.filter((end) => left.some((test) => isWithin(end, test)));
+      ? [...others, ...done]
+      : [
+          ...others,
+          ...done.filter((end) => left.some((test) => isWithin(end, test))),
+        ];
   return { only: left, skip };
 }
 
@@ -91,5 +98,33 @@ export function joined(first, second, { screenTests }) {
     boot: first.boot + second.boot,
     unit: first.unit + second.unit,
     again: first.tests.blind.size,
+  };
+}
+
+const failedIn = ({ cases }, { screenTests }) =>
+  cases.filter(
+    ({ bundle, result }) => bundle === screenTests && result === "Failed",
+  );
+
+const isTest = ({ name }) => /^test\w+\(/u.test(name);
+
+export const hasLostRunner = (outcome, platform) =>
+  failedIn(outcome, platform).some((test) => !isTest(test));
+
+export const failedOnScreen = (outcome, platform) =>
+  outcome.cut
+    ? []
+    : failedIn(outcome, platform)
+        .filter(isTest)
+        .map((test) => idOf(test).replace(/\(\)$/u, ""));
+
+export function retried(first, second, platform) {
+  const failed = failedOnScreen(first, platform);
+  return {
+    ...joined(first, second, platform),
+    again: first.again,
+    secondTries: first.cases.filter((test) =>
+      failed.includes(idOf(test).replace(/\(\)$/u, "")),
+    ),
   };
 }

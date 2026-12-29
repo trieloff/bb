@@ -213,7 +213,7 @@ struct SideTabsTests {
     private func tab(_ id: String) throws -> SideTab { try #require(SideTab(TabServer.tab(id))) }
 
     private func settled(_ isSo: () -> Bool) async -> Bool {
-        for _ in 0..<200 where !isSo() { try? await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<2000 where !isSo() { try? await Task.sleep(for: .milliseconds(5)) }
         return isSo()
     }
 

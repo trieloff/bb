@@ -312,7 +312,7 @@ struct ConversationViewTests {
     }
 
     private func comes(_ isSo: () throws -> Bool) async throws {
-        for _ in 0..<50 where try !isSo() { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<300 where try !isSo() { try await Task.sleep(for: .milliseconds(100)) }
         #expect(try isSo())
     }
 

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { followTests, joined, restOf, withLogged } from "./results.mjs";
+import {
+  failedOnScreen,
+  followTests,
+  hasLostRunner,
+  joined,
+  restOf,
+  retried,
+  withLogged,
+} from "./results.mjs";
 
 const NO_PROCESS = "Application 'app.example.shop' does not have a process ID";
 const NO_ASSERTION =
@@ -104,25 +112,46 @@ test("goes on with what hasn't run or found no app, not with the rest", () => {
   );
   const first = outcomeOf(tests, [unitCase], { unit: 7 });
   const done = ["ShopTests", screen("testAdds"), screen("testBuys")];
-  assert.deepEqual(restOf([], first, PLATFORM), { only: [], skip: done });
+  assert.deepEqual(restOf({ only: [] }, first, PLATFORM), {
+    only: [],
+    skip: done,
+  });
   const named = ["testAdds", "testPays", "testTracks", "testWraps"].map(screen);
-  assert.deepEqual(restOf(["ShopTests/CartTests", ...named], first, PLATFORM), {
-    only: named.slice(1),
-    skip: [],
-  });
-  assert.deepEqual(restOf(["ShopUITests/SmokeTests"], first, PLATFORM), {
-    only: ["ShopUITests/SmokeTests"],
-    skip: done.slice(1),
-  });
-  assert.equal(restOf([screen("testAdds")], first, PLATFORM), null);
+  assert.deepEqual(
+    restOf({ only: ["ShopTests/CartTests", ...named] }, first, PLATFORM),
+    {
+      only: named.slice(1),
+      skip: [],
+    },
+  );
+  assert.deepEqual(
+    restOf({ only: ["ShopUITests/SmokeTests"] }, first, PLATFORM),
+    {
+      only: ["ShopUITests/SmokeTests"],
+      skip: done.slice(1),
+    },
+  );
+  assert.equal(restOf({ only: [screen("testAdds")] }, first, PLATFORM), null);
+});
+
+test("goes on without what another part has", () => {
+  const first = outcomeOf(follow(["testAdds", "passed"]));
+  const skip = ["ShopTests", screen("testBuys")];
+  assert.deepEqual(restOf({ only: [], skip }, first, PLATFORM).skip, [
+    ...skip,
+    screen("testAdds"),
+  ]);
 });
 
 test("runs the unit tests again if they didn't end", () => {
   const tests = follow(["testPays", "failed", NO_PROCESS]);
   const cut = outcomeOf(tests, [unitCase], { unit: 0 });
-  assert.deepEqual(restOf([], cut, PLATFORM), { only: [], skip: [] });
+  assert.deepEqual(restOf({ only: [] }, cut, PLATFORM), { only: [], skip: [] });
   const lost = outcomeOf(tests, [], { unit: 7 });
-  assert.deepEqual(restOf([], lost, PLATFORM), { only: [], skip: [] });
+  assert.deepEqual(restOf({ only: [] }, lost, PLATFORM), {
+    only: [],
+    skip: [],
+  });
 });
 
 test("counts each test once, with its last result", () => {
@@ -185,4 +214,59 @@ test("takes from the log what the result bundle lacks", () => {
   assert.deepEqual(buys.children, [
     { nodeType: "Failure Message", name: "XCTAssertTrue failed - It's empty" },
   ]);
+});
+
+test("tries only UI tests again, and keeps what they failed on at first", () => {
+  const first = outcomeOf(
+    follow(
+      ["testAdds", "passed"],
+      ["testBuys", "failed", "XCTAssertTrue failed - It's empty"],
+      ["testPays", "failed", "XCTAssertTrue failed - It's closed"],
+    ),
+    [{ ...unitCase, result: "Failed" }],
+    { hasFinished: false },
+  );
+  const failed = ["testBuys", "testPays"].map(screen);
+  assert.deepEqual(failedOnScreen(first, PLATFORM), failed);
+  assert.deepEqual(failedOnScreen({ ...first, cut: "silence" }, PLATFORM), []);
+  const second = outcomeOf(
+    follow(["testBuys", "passed"], ["testPays", "failed", "It's closed"]),
+  );
+  const both = retried(first, second, PLATFORM);
+  assert.deepEqual(resultsOf(both), {
+    "adds()": "Failed",
+    "testAdds()": "Passed",
+    "testBuys()": "Passed",
+    "testPays()": "Failed",
+  });
+  assert.deepEqual(
+    both.secondTries.map(({ name, children }) => [name, children[0].name]),
+    [
+      ["testBuys()", "XCTAssertTrue failed - It's empty"],
+      ["testPays()", "XCTAssertTrue failed - It's closed"],
+    ],
+  );
+});
+
+test("goes on after a lost runner instead of taking it for a test", () => {
+  const crash = {
+    name: "ShopUITests-Runner (4711) encountered an error",
+    bundle: "ShopUITests",
+    result: "Failed",
+  };
+  const tests = follow(["testAdds", "passed"]);
+  const first = outcomeOf(tests, [unitCase, crash], { unit: 7 });
+  assert.ok(hasLostRunner(first, PLATFORM));
+  assert.ok(
+    !hasLostRunner({ cases: [screenCase("testPays", "Failed")] }, PLATFORM),
+  );
+  const only = ["ShopTests", ...["testAdds", "testPays"].map(screen)];
+  const rest = restOf({ only }, first, PLATFORM);
+  assert.deepEqual(rest.only, [screen("testPays")]);
+  const second = outcomeOf(follow(["testPays", "passed"]));
+  assert.deepEqual(resultsOf(joined(first, second, PLATFORM)), {
+    "adds()": "Passed",
+    "testAdds()": "Passed",
+    "testPays()": "Passed",
+  });
 });

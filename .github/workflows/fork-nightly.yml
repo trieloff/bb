@@ -1,0 +1,184 @@
+name: DoubbleVision on every device
+
+# Runs every test on every simulator, each night on main and by hand. GitHub's Macs are
+# several times slower than one's own, so this takes hours. It reports and blocks nothing.
+
+on:
+  schedule:
+    - cron: "17 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo-server:
+    name: Demo server
+    if: github.repository == 'trieloff/bb'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/demo-server-vision
+
+  build:
+    name: Build for ${{ matrix.device }}
+    if: github.repository == 'trieloff/bb'
+    strategy:
+      matrix:
+        device: [phone, watch, vision]
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/build-vision
+        with:
+          device: ${{ matrix.device }}
+      # An artifact by itself loses links and what may be executed.
+      - name: Pack
+        run: tar -C "$HOME/Library/Caches/bb-vision-tests/builds" -czf "$RUNNER_TEMP/build.tgz" .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-${{ matrix.device }}
+          path: ${{ runner.temp }}/build.tgz
+          compression-level: 0
+          retention-days: 1
+
+  test:
+    name: ${{ matrix.name }}
+    needs: [demo-server, build]
+    strategy:
+      fail-fast: false
+      # Five Macs run at once. One is left for pull requests.
+      max-parallel: 4
+      matrix:
+        include:
+          - {
+              name: iPhone 1/6,
+              build: phone,
+              tests: phone --part 1/6,
+              log: phone-1,
+            }
+          - {
+              name: iPhone 2/6,
+              build: phone,
+              tests: phone --part 2/6,
+              log: phone-2,
+            }
+          - {
+              name: iPhone 3/6,
+              build: phone,
+              tests: phone --part 3/6,
+              log: phone-3,
+            }
+          - {
+              name: iPhone 4/6,
+              build: phone,
+              tests: phone --part 4/6,
+              log: phone-4,
+            }
+          - {
+              name: iPhone 5/6,
+              build: phone,
+              tests: phone --part 5/6,
+              log: phone-5,
+            }
+          - {
+              name: iPhone 6/6,
+              build: phone,
+              tests: phone --part 6/6,
+              log: phone-6,
+            }
+          - {
+              name: iPhone Duo 1/6,
+              build: phone,
+              tests: duo --part 1/6,
+              log: duo-1,
+            }
+          - {
+              name: iPhone Duo 2/6,
+              build: phone,
+              tests: duo --part 2/6,
+              log: duo-2,
+            }
+          - {
+              name: iPhone Duo 3/6,
+              build: phone,
+              tests: duo --part 3/6,
+              log: duo-3,
+            }
+          - {
+              name: iPhone Duo 4/6,
+              build: phone,
+              tests: duo --part 4/6,
+              log: duo-4,
+            }
+          - {
+              name: iPhone Duo 5/6,
+              build: phone,
+              tests: duo --part 5/6,
+              log: duo-5,
+            }
+          - {
+              name: iPhone Duo 6/6,
+              build: phone,
+              tests: duo --part 6/6,
+              log: duo-6,
+            }
+          - { name: iPad 1/6, build: phone, tests: pad --part 1/6, log: pad-1 }
+          - { name: iPad 2/6, build: phone, tests: pad --part 2/6, log: pad-2 }
+          - { name: iPad 3/6, build: phone, tests: pad --part 3/6, log: pad-3 }
+          - { name: iPad 4/6, build: phone, tests: pad --part 4/6, log: pad-4 }
+          - { name: iPad 5/6, build: phone, tests: pad --part 5/6, log: pad-5 }
+          - { name: iPad 6/6, build: phone, tests: pad --part 6/6, log: pad-6 }
+          - {
+              name: Apple Vision Pro 1/6,
+              build: vision,
+              tests: vision --part 1/6,
+              log: vision-1,
+            }
+          - {
+              name: Apple Vision Pro 2/6,
+              build: vision,
+              tests: vision --part 2/6,
+              log: vision-2,
+            }
+          - {
+              name: Apple Vision Pro 3/6,
+              build: vision,
+              tests: vision --part 3/6,
+              log: vision-3,
+            }
+          - {
+              name: Apple Vision Pro 4/6,
+              build: vision,
+              tests: vision --part 4/6,
+              log: vision-4,
+            }
+          - {
+              name: Apple Vision Pro 5/6,
+              build: vision,
+              tests: vision --part 5/6,
+              log: vision-5,
+            }
+          - {
+              name: Apple Vision Pro 6/6,
+              build: vision,
+              tests: vision --part 6/6,
+              log: vision-6,
+            }
+          - { name: Apple Watch, build: watch, tests: watch, log: watch }
+          - { name: Apple Watch Ultra, build: watch, tests: ultra, log: ultra }
+    runs-on: xcode-27
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/test-vision
+        with:
+          build: build-${{ matrix.build }}
+          tests: --all --retry ${{ matrix.tests }}
+          name: ${{ matrix.log }}

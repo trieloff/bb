@@ -79,7 +79,7 @@ struct ProjectPicturesTests {
     }
 
     private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<50 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
+        for _ in 0..<300 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
         #expect(isSo())
     }
 
