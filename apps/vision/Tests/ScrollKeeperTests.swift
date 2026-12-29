@@ -15,7 +15,7 @@ struct ScrollKeeperTests {
                 Color.clear.frame(height: 3000).background { ScrollKeeperPlace(keeper: keeper) }
             })
         staged.window.isHidden = false
-        try await Task.sleep(for: .milliseconds(400))
+        #expect(await soon { (Self.scroll(in: staged.window)?.contentSize.height ?? 0) >= 3000 })
         let scroll = try #require(Self.scroll(in: staged.window))
 
         let aim = Conversation.Aim(id: "new", isMessage: false, turn: 1)

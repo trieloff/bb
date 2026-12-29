@@ -29,7 +29,7 @@ final class ShotTray {
     /// Those on their way, which the next one goes after.
     @ObservationIgnored var arriving: Task<Void, Never>?
     @ObservationIgnored private let settings: UserDefaults
-    @ObservationIgnored private(set) var openings = 0
+    @ObservationIgnored private var openings = 0
 
     init(folder: ShotFolder?, settings: UserDefaults = .standard) {
         (self.folder, self.settings) = (folder, settings)

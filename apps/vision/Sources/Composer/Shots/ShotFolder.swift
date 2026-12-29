@@ -29,7 +29,15 @@ final class ShotFolder {
 
     private static let key = "screenshotFolder"
 
-    init(settings: UserDefaults = .standard) { self.settings = settings }
+    /// What finds them; a test has it wait.
+    private let find: @Sendable (URL) async throws -> [ShotFile]
+
+    init(
+        settings: UserDefaults = .standard,
+        finding find: @escaping @Sendable (URL) async throws -> [ShotFile] = { try await Shots.newest(in: $0) }
+    ) {
+        (self.settings, self.find) = (settings, find)
+    }
 
     isolated deinit { close() }
 
@@ -45,7 +53,7 @@ final class ShotFolder {
         settings.set(try folder.bookmarkData(options: options), forKey: Self.key)
     }
 
-    private func find() -> URL? {
+    private func chosen() -> URL? {
         guard let kept = settings.data(forKey: Self.key) else { return nil }
         #if targetEnvironment(macCatalyst)
             let options: URL.BookmarkResolutionOptions = .withSecurityScope
@@ -63,7 +71,7 @@ final class ShotFolder {
     /// get in, as when nothing was chosen yet or the folder is gone.
     func open() async throws {
         close()
-        guard let folder = find() else { throw CocoaError(.fileNoSuchFile) }
+        guard let folder = chosen() else { throw CocoaError(.fileNoSuchFile) }
         self.folder = folder
         let opening = openings
         let isIn = folder.startAccessingSecurityScopedResource()
@@ -77,7 +85,7 @@ final class ShotFolder {
         watch.setCancelHandler { Darwin.close(file) }
         self.watch = watch
         watch.activate()
-        let found = try await Shots.newest(in: folder)
+        let found = try await find(folder)
         // The person may have closed it meanwhile.
         guard opening == openings else { return }
         shots = found
@@ -98,7 +106,7 @@ final class ShotFolder {
             for pause in [0.1, 0.9] {
                 try? await Task.sleep(for: .seconds(pause))
                 guard !Task.isCancelled, let folder = self?.folder,
-                    let found = try? await Shots.newest(in: folder)
+                    let found = try? await self?.find(folder)
                 else { return }
                 guard !Task.isCancelled, let self, self.folder == folder else { return }
                 if found != shots { shots = found }
