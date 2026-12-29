@@ -7,6 +7,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const extra = [
   ["proj_garden", "Garden planner", "https://github.com/example/garden.git", 3],
   ["proj_kites", "Kites", null, 40],
+  ["proj_blog", "Old blog", "https://github.com/example/blog.git", 90],
 ];
 let added = [];
 const named = new Map();
@@ -39,6 +40,13 @@ export function withProjects(bootstrap) {
 }
 
 export const projectAnswers = {
+  listProjectStates: () => ({
+    projects: extra.map(([projectId]) => ({
+      projectId,
+      archivedThreadUsedAt: null,
+      isArchived: projectId === "proj_blog",
+    })),
+  }),
   coordinatorSetup: ({ projectId }) => ({
     title: `${named.get(projectId)} Coordinator`,
     brief: `You look after ${named.get(projectId)}.`,

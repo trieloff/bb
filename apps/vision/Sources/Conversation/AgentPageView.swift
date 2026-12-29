@@ -51,9 +51,8 @@ struct AgentPageView: View {
             isAlive = false
         }
         .task(id: need) { await dress() }
-        .sheet(isPresented: $isLarge) {
+        .presentsSheet(isPresented: $isLarge) {
             LargePage(title: page.name, content: content, document: dressed?.document, theme: dressed?.theme)
-                .environment(conversation)
         }
         .holdsRow(isAlive || isLarge)
         .holdsRow(isTouched, hasWriting: true)

@@ -79,6 +79,13 @@ final class WebShell: NSObject {
             }
         }
     }
+    /// Closes what the person opened from the thread's message box.
+    func closePanels() {
+        guard openPill != nil || showsContext || isShowingCard else { return }
+        (openPill, showsContext, isShowingCard) = (nil, false, false)
+        // The box would take the keyboard back.
+        composer.requestFocus(false)
+    }
     /// What the page has the person choose from.
     private(set) var choices: PageChoices? {
         didSet { composer.follow(.choices, isOpen: choices != nil) }

@@ -414,32 +414,52 @@ struct SideTabRows: View {
         if !tabs.isEmpty {
             DetailsGroup(title: "Open", count: tabs.count > 1 ? tabs.count : nil) {
                 ForEach(tabs) { tab in
-                    DetailsRow(
-                        symbol: tab.symbol, title: room.title(of: tab), detail: tab.detail(among: tabs),
-                        action: { room.open(tab) }
-                    ) {
-                        if tab.canClose {
-                            Button("Close \(room.title(of: tab))", systemImage: "xmark") {
-                                withAnimation { room.close([tab.id]) }
+                    SideTabRow(room: room, tab: tab, detail: tab.detail(among: tabs))
+                        .contextMenu {
+                            if tabs.count > 1 {
+                                Button("Reorder", systemImage: "arrow.up.arrow.down") {
+                                    room.stops = [.order]
+                                }
                             }
-                            .labelStyle(.iconOnly)
-                            .font(.footnote.bold())
-                            .foregroundStyle(.tertiary)
-                            .buttonStyle(RoomyButtonStyle(width: Self.side, height: Self.side))
-                        }
-                    }
-                    .contextMenu {
-                        if tabs.count > 1 {
-                            Button("Reorder", systemImage: "arrow.up.arrow.down") {
-                                room.stops = [.order]
+                            if tab.canClose {
+                                Button("Close", systemImage: "xmark") { room.close([tab.id]) }
                             }
                         }
-                        if tab.canClose {
-                            Button("Close", systemImage: "xmark") { room.close([tab.id]) }
-                        }
-                    }
                 }
             }
+        }
+    }
+}
+
+private struct SideTabRow: View {
+    @Environment(\.displayScale) private var displayScale
+    let room: SideRoom
+    let tab: SideTab
+    let detail: String?
+    @State private var icon: UIImage?
+
+    private var page: URL? { if case .page(_, let url, _) = tab.content { url } else { nil } }
+
+    var body: some View {
+        DetailsRow(
+            symbol: tab.symbol, icon: icon, title: room.title(of: tab), detail: detail,
+            action: { room.open(tab) }
+        ) {
+            if tab.canClose {
+                Button("Close \(room.title(of: tab))", systemImage: "xmark") {
+                    withAnimation { room.close([tab.id]) }
+                }
+                .labelStyle(.iconOnly)
+                .font(.footnote.bold())
+                .foregroundStyle(.tertiary)
+                .buttonStyle(RoomyButtonStyle(width: Self.side, height: Self.side))
+            }
+        }
+        .task(id: page?.host()) {
+            icon = nil
+            guard let page else { return }
+            let found = await room.icon?(page, 32 * displayScale)
+            if !Task.isCancelled { icon = found }
         }
     }
 

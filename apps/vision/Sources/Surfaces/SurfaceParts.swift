@@ -255,9 +255,7 @@ struct SurfaceChip: View {
 }
 
 private struct SurfaceModal: View {
-    @Environment(AppModel.self) private var model
     @Environment(Conversation.self) private var conversation
-    @Environment(SurfaceModel.self) private var surface
     @Environment(\.openURL) private var openURL
     let node: Node
     @State private var isOpen = false
@@ -267,13 +265,8 @@ private struct SurfaceModal: View {
         if let trigger = node.child(for: "trigger") {
             opener(trigger)
                 .environment(\.opensSheet, SheetOpener(id: id) { isOpen = true })
-                .sheet(isPresented: $isOpen) {
-                    // On the Mac a sheet gets nothing of what's around the thread, so all that
-                    // the parts read is here.
+                .presentsSheet(isPresented: $isOpen) {
                     SurfaceSheet(content: node.child(for: "content")) { isOpen = false }
-                        .environment(model)
-                        .environment(conversation)
-                        .environment(surface)
                         .environment(\.openURL, OpenURLAction(handler: open))
                         .environment(\.opensSheet, nil)
                         .environment(\.fillsRow, false)

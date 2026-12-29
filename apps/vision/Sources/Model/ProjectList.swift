@@ -1,12 +1,11 @@
 import Foundation
 
-/// A project no coordinator's row stands for.
-struct ProjectListItem: Identifiable, Equatable, Sendable {
-    let project: ProjectSummary
-    /// The one that looks after it, along with others.
-    var coordinator: ThreadSummary?
-
-    var id: String { project.id }
+/// What the Decisions plugin knows about a project beyond bb's open threads.
+struct ProjectState: Hashable, Sendable {
+    /// When something was last done in one of its archived threads.
+    var usedAt: Date?
+    /// Whether its repository is archived on GitHub.
+    var isArchived = false
 }
 
 extension Coordinator {
@@ -24,26 +23,42 @@ extension Sequence {
     }
 }
 
-extension ProjectListItem {
-    /// All projects but those a coordinator's row stands for already: the only one
-    /// it looks after, or else the one it's in.
-    static func items(
-        _ projects: [ProjectSummary], coordinators: [String: Coordinator], by order: CoordinatorOrder
-    ) -> [ProjectListItem] {
-        var shown: Set<String> = []
-        var owners: [String: ThreadSummary] = [:]
-        let threads = projects.flatMap(\.threads).filter { coordinators[$0.id] != nil }
-        for thread in threads.sorted(by: { $0.id < $1.id }) {
-            let all = coordinators[thread.id]?.projectIDs ?? [thread.projectID]
-            shown.insert(coordinators[thread.id]?.projectID(of: thread) ?? thread.projectID)
-            for id in all where owners[id] == nil { owners[id] = thread }
+/// The projects no coordinator looks after.
+struct OtherProjects: Equatable, Sendable {
+    private(set) var current: [ProjectSummary] = []
+    /// Those whose repository is archived.
+    private(set) var archived: [ProjectSummary] = []
+
+    var isEmpty: Bool { current.isEmpty && archived.isEmpty }
+
+    init(_ projects: [ProjectSummary], decisions: Decisions, by order: CoordinatorOrder) {
+        var covered: Set<String> = []
+        for thread in projects.flatMap(\.threads) {
+            guard let coordinator = decisions.coordinators[thread.id] else { continue }
+            // One can have its thread in a project it doesn't look after.
+            covered.formUnion(coordinator.projectIDs ?? [thread.projectID])
         }
-        let items = projects.filter { !$0.isPersonal && !shown.contains($0.id) }
-            .map { ProjectListItem(project: $0, coordinator: owners[$0.id]) }
-        guard order != .name else {
-            return items.sorted(byName: \.project.name)
+        let others = projects.filter { !$0.isPersonal && !covered.contains($0.id) }
+        let sorted =
+            if order == .name {
+                others.sorted(byName: \.name)
+            } else {
+                others.map { ($0.usedAt(with: decisions.projects[$0.id]), $0) }
+                    .sorted { ($0.0, $1.1.id) > ($1.0, $0.1.id) }.map(\.1)
+            }
+        for project in sorted {
+            if decisions.projects[project.id]?.isArchived == true {
+                archived.append(project)
+            } else {
+                current.append(project)
+            }
         }
-        return items.map { ($0.project.usedAt, $0) }
-            .sorted { ($0.0, $1.1.id) > ($1.0, $0.1.id) }.map(\.1)
+    }
+}
+
+extension ProjectSummary {
+    /// When something was last done in it, also in threads that are archived by now.
+    fileprivate func usedAt(with state: ProjectState?) -> Date {
+        max(usedAt, state?.usedAt ?? .distantPast)
     }
 }

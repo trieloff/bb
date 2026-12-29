@@ -49,10 +49,10 @@ struct NewThreadScreen: View {
         .task(id: shell.projectToBegin) { await open() }
         // Left on, it would make one of whatever is begun next.
         .onDisappear { composer.start?.forgetCoordinator() }
-        .sheet(isPresented: $isChoosingBranch) {
+        .presentsSheet(isPresented: $isChoosingBranch) {
             if let start = composer.start { BranchPicker(start: start) }
         }
-        .sheet(isPresented: $isAddingProject) {
+        .presentsSheet(isPresented: $isAddingProject) {
             let session = composer.server.session
             NewProjectSheet {
                 try await ThreadBoard.send($0, session)
@@ -293,7 +293,7 @@ private struct CoordinatorOption: View {
                 .accessibilityIdentifier("brief")
             }
         }
-        .sheet(isPresented: $isReading) { BriefPage(start: start) }
+        .presentsSheet(isPresented: $isReading) { BriefPage(start: start) }
     }
 }
 

@@ -29,14 +29,19 @@ extension SmokeTests {
         let garden = project("Garden planner")
         reach(garden, "Garden planner")
         XCTAssertTrue(garden.label.contains("example/garden"), garden.label)
-        // One that a coordinator looks after along with its own leads to that.
-        let kites = project("Kites")
-        reach(kites, "Kites")
-        XCTAssertTrue(kites.label.contains("Webshop"), kites.label)
-        kites.tap()
-        XCTAssertTrue(
-            until { messageBox.exists && messageBox.label.contains("Webshop") },
-            "Its coordinator doesn't open")
+        // Those with an archived repository are folded away.
+        let old = project("Old blog")
+        let fold = app.buttons["archived-projects"].firstMatch
+        reach(fold, "Archived projects")
+        XCTAssertFalse(old.exists, "The archived project shows")
+        fold.rest()
+        fold.tap()
+        reach(old, "Old blog")
+        XCTAssertFalse(project("Kites").exists, "Webshop's coordinator looks after it already")
+        reach(fold, "Archived projects")
+        fold.rest()
+        fold.tap()
+        XCTAssertTrue(old.goes(), "It doesn't fold")
     }
 
     func testStartsACoordinator() throws {
