@@ -289,6 +289,38 @@ extension SmokeTests {
         XCTAssertTrue(thread("Quill Coordinator").goes(), "It's in the list as well")
     }
 
+    func testKeepsWhatIsDragged() throws {
+        try XCTSkipIf(!Self.canDrag, "A test can't drag there.")
+        try dragAbout([])
+    }
+
+    /// The system tells it late, or not at all, that something was let go.
+    func testKeepsWhatIsDraggedInABusyApp() throws {
+        try XCTSkipIf(!Self.canDrag, "A test can't drag there.")
+        try dragAbout(["busy"])
+    }
+
+    private func dragAbout(_ looks: [String]) throws {
+        try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Cedar"]), looking: looks)
+        expect(card("Harbor"), "There are no cards")
+        func drag(_ element: XCUIElement, onto other: XCUIElement) {
+            self.drag(element, to: other)
+            // Until it has time again.
+            if !looks.isEmpty { RunLoop.current.run(until: .now + 4) }
+        }
+        drag(card("Harbor"), onto: thread("Quill Coordinator"))
+        XCTAssertFalse(until(within: 1) { cards != ["Harbor", "Cedar"] }, "Let go elsewhere: \(cards)")
+        XCTAssertFalse(try heard().contains(#""after""#), "Let go elsewhere, and the server heard of it")
+
+        drag(thread("Quill Coordinator"), onto: card("Cedar"))
+        XCTAssertTrue(until { cards == ["Harbor", "Quill", "Cedar"] }, "\(cards)")
+        XCTAssertTrue(try until { try heard().contains(#""before":"thr_coord_cedar""#) }, "It isn't saved")
+
+        drag(card("Harbor"), onto: card("Quill"))
+        XCTAssertTrue(until { cards == ["Quill", "Harbor", "Cedar"] }, "\(cards)")
+        XCTAssertTrue(try until { try heard().contains(#""after":"thr_coord_quill""#) }, "It isn't saved")
+    }
+
     /// Something is new every few seconds, also while a finger is on a card.
     func testHoldsAndDragsACardWhileThereIsNews() throws {
         try begin(at: "Projects", inACrowd: true, pinning: coordinators(["Harbor", "Cedar"]))

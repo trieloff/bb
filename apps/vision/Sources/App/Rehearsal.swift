@@ -26,7 +26,8 @@
             /// it does when others need the memory.
             let losesPage: Bool
             /// How the person has their device: "dark", "large", "contrast" and "voice", which has
-            /// strips and tables be one thing each as with VoiceOver.
+            /// strips and tables be one thing each as with VoiceOver. With "busy" the app has
+            /// little time for a card once it's dragged over the others.
             let looks: Set<String>
         }
 
@@ -141,6 +142,7 @@
             Self.windows.forEach(Self.clear)
             if order.looks != looks {
                 looks = order.looks
+                PinDrag.whenOver = looks.contains("busy") ? { Self.keepBusy() } : nil
                 Self.windows.forEach { Self.show(looks, in: $0) }
                 await rest()
             }
@@ -215,6 +217,20 @@
         private static var windows: [UIWindow] {
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 .flatMap(\.windows)
+        }
+
+        private static var work: Timer?
+
+        /// Takes nine tenths of the time for three seconds, as a long list or a slow Mac may.
+        /// Not before a drag has begun: the system would open the card's menu instead.
+        private static func keepBusy() {
+            work?.invalidate()
+            let end = Date.now.addingTimeInterval(3)
+            let work = Timer(timeInterval: 0.3, repeats: true) {
+                if Date.now < end { usleep(270_000) } else { $0.invalidate() }
+            }
+            RunLoop.main.add(work, forMode: .common)
+            self.work = work
         }
 
         /// Of the simulator's own settings, a test can't change these while the app runs.

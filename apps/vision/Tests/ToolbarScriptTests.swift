@@ -67,11 +67,13 @@ struct ToolbarScriptTests {
         try await page.wait { page.messages.contains(.level(id: "voice", level: 0.5)) }
 
         // As a plugin does that takes its button away before each change.
-        let count = page.messages.count
+        // The header may be told of late, which says nothing about the button.
+        func told() -> Int { page.messages.count { items($0) != nil } }
+        let count = told()
         try await page.run(
             #"var take = bar.set("voice", { title: "A" }); take(); bar.set("voice", { title: "B" });"#)
         _ = try await page.report(items) { $0.first?.title == "B" }
-        #expect(page.messages.count == count + 1, "The button flickers")
+        #expect(told() == count + 1, "The button flickers")
 
         // What the button was before is replaced already, and can't be removed.
         try await page.run("remove();")
