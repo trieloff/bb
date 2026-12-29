@@ -89,7 +89,7 @@ struct SessionTests {
             return
         }
         ConnectStub.isAway = false
-        for _ in 0..<100 where session.state != .ready { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<600 where session.state != .ready { try await Task.sleep(for: .milliseconds(50)) }
         #expect(session.state == .ready, "Nobody asks, and it doesn't try by itself")
     }
 

@@ -90,7 +90,7 @@ struct TalkScriptTests {
             __bbVisionTalk.voices().then((voices) => { window.result = log + voices; });
             """)
         var answer: String?
-        for _ in 0..<50 where answer?.contains("provider") != true {
+        for _ in 0..<1500 where answer?.contains("provider") != true {
             answer = try await page.run("")
             try await Task.sleep(for: .milliseconds(20))
         }

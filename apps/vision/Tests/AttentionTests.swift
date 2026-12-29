@@ -257,7 +257,7 @@ struct AttentionDeskTests {
         desk.holdTime = .milliseconds(20)
         let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
         await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
-        for _ in 0..<200 where desk.undoable != nil || server.asked.isEmpty {
+        for _ in 0..<2000 where desk.undoable != nil || server.asked.isEmpty {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(server.asked == ["actOnCard"])

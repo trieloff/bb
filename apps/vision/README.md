@@ -983,7 +983,7 @@ The file `one-at-a-time` has their builds wait for it, too.
 
 GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
-iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
+iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
 test that fails gets a second try, and the table says what it failed on at first. After a
 merge there are no UI tests, and the run takes only two Macs.
@@ -994,7 +994,7 @@ takes any of them, or all. Those Macs are several times slower than one's own, s
 takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
 once, and doesn't replace a round before a release.
 
-- `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
+- `--brief` runs those eleven here, `--only BBVisionTests` the unit tests, and `--retry` gives
   the second try. `--part 1/3` runs a third of a simulator's UI
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase

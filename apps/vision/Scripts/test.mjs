@@ -120,6 +120,7 @@ const SIMULATORS = {
       "SmokeTests/testAnswersAnAgent",
       "SmokeTests/testAnswersCardAfterCard",
       "SmokeTests/testAuditsTheDetails",
+      "SmokeTests/testAuditsWork",
       "SmokeTests/testFindsAThreadByItsName",
       "SmokeTests/testGoesBackToTheListFromAThread",
       "SmokeTests/testKeepsItsRowsWhereTheyWere",
@@ -271,7 +272,7 @@ only the UI tests of what differs on them. watch and ultra are the smallest and 
 largest Apple Watch, with an app and tests of their own. mac is only built.
 
   --all                  every test on every simulator
-  --brief                on the iPhone, ten UI tests that together touch each tab, a
+  --brief                on the iPhone, a few UI tests that together touch each tab, a
                          thread, the Inbox and the details; elsewhere the unit tests
   --retry                gives each UI test that failed a second try, and says so
   --only <Suite[/test]>  only these tests, such as SmokeTests/testStartsANewThread;
