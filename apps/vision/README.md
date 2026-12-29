@@ -15,6 +15,9 @@ who of them has the window's one web page. `ThreadScreen` there is a thread: the
 app's own messages and message box, with the page behind them, unseen. It comes to
 the front only for what the app has nothing of its own for, such as a plugin's form.
 
+[The concepts of the app](docs/concepts/README.md) are on one endless page: each with a
+picture of every way it shows, and what doesn't fit together yet.
+
 ## Plugins
 
 The app works with any bb server. These plugins aren't part of bb. Install those you
@@ -1049,7 +1052,7 @@ which a change needs:
 
 - The second Mac runs the watch's tests as well if the change touches a file of the watch app,
   also one it shares by `project.yml`, or what runs the tests.
-- A draft gets no Mac until it's ready, nor does a change to this file or to `push`.
+- A draft gets no Mac until it's ready, nor does a change to this file, `docs` or `push`.
 - One to scripts that `test.mjs` doesn't load only has the scripts tested.
 - After a merge it's the same two without the UI tests, and without the watch.
 
@@ -1448,6 +1451,8 @@ but VoiceOver still says it in full.
 9. A setting has a title. A line below is only for cost, privacy, or what can't be undone.
 10. An error is one short clause: the reason, and the way out if there is one.
 11. No open, recent, last or background where everything in the list is that.
+
+[The concepts](docs/concepts/README.md) show which words and signs each thing has now.
 
 ## Signs
 

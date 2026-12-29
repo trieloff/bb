@@ -47,6 +47,7 @@ test("takes one for scripts the tests go without, and none for what Linux checks
   const script = "apps/vision/Scripts/check.mjs";
   assert.deepEqual(macsFor([script, "apps/vision/README.md"]), ["Scripts"]);
   assert.deepEqual(macsFor(["apps/vision/README.md"]), []);
+  assert.deepEqual(macsFor(["apps/vision/docs/concepts/canvas.js"]), []);
   assert.deepEqual(macsFor(["apps/vision/push/src/apns.ts"]), []);
   assert.deepEqual(macsFor([".github/workflows/fork-reviews.yml"]), []);
 });
