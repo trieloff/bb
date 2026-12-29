@@ -4,15 +4,15 @@ import SwiftUI
 enum ThreadPrompt: Equatable {
     case rename(ThreadSummary)
     /// `next` is the thread to go on with.
-    case archive([ThreadSummary], children: Int, isSettling: Bool, next: String?)
+    case archive([ThreadSummary], children: Int, ending: Ending, next: String?)
     case delete([ThreadSummary], children: Int)
     case read([ThreadSummary])
 
     var title: String {
         switch self {
         case .rename: "Rename thread"
-        case .archive(let threads, _, let isSettling, _):
-            "\(isSettling ? "Settle" : "Archive") \(Self.name(threads))?"
+        case .archive(let threads, _, let ending, _):
+            "\(ending.verb) \(Self.name(threads))?"
         case .delete(let threads, _): "Delete \(Self.name(threads))?"
         case .read(let threads): "Mark \(Self.name(threads)) as read?"
         }
@@ -93,9 +93,9 @@ struct ThreadActionPrompts: ViewModifier {
                 guard !name.isEmpty, name != thread.title else { return }
                 Task { await model.board.perform(.rename(name), on: thread) }
             }
-        case .archive(let threads, _, let isSettling, let next):
+        case .archive(let threads, _, let ending, let next):
             Button("Cancel", role: .cancel) {}
-            Button(isSettling ? "Settle" : "Archive") { remove(.archive, threads, next: next) }
+            Button(ending.verb) { remove(.archive, threads, next: next) }
         case .delete(let threads, _):
             Button("Cancel", role: .cancel) {}
             Button("Delete", role: .destructive) { remove(.delete, threads) }

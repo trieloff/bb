@@ -39,8 +39,8 @@ extension WristWidgetEntry {
 
     fileprivate var spoken: String {
         guard let attention else { return "Open bb on your iPhone" }
-        guard let first = attention.stops.first else { return "Nothing for you" }
-        return "\(count) for you. \(first.headline)"
+        guard let first = attention.stops.first else { return Word.nothing }
+        return "\(Word.waiting(count)). \(first.headline)"
     }
 
     /// "14:10", or "Yesterday".
@@ -227,6 +227,6 @@ extension Attention.Stop {
 
     /// "Which teal?"
     fileprivate var fewWords: String {
-        if case .one(let entry) = self { entry.short ?? entry.text } else { title }
+        entries.first.map { $0.short ?? $0.text } ?? ""
     }
 }
