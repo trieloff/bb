@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
+import { makeFolder } from "./temporary.mjs";
 
 const unitTests = "ShopTests";
 const all = ["Adds", "Buys", "Pays", "Ships", "Wraps"].map(
@@ -79,14 +79,10 @@ test("names no unit test where all are skipped, or Xcode would run the rest", ()
 });
 
 test("finds the UI tests by their names", () => {
-  const folder = mkdtempSync(path.join(os.tmpdir(), "bb-vision-parts-"));
-  try {
-    writeFileSync(
-      path.join(folder, "Shop.swift"),
-      "  func testPays() throws {}\n  func pays() {}\nfunc testBuys() {}\n",
-    );
-    assert.deepEqual(screenTestsIn(folder), [all[1], all[2]]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  const folder = makeFolder("parts");
+  writeFileSync(
+    path.join(folder, "Shop.swift"),
+    "  func testPays() throws {}\n  func pays() {}\nfunc testBuys() {}\n",
+  );
+  assert.deepEqual(screenTestsIn(folder), [all[1], all[2]]);
 });

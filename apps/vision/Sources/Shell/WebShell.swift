@@ -221,6 +221,7 @@ final class WebShell: NSObject {
         notices.page = { [weak self] function, arguments in
             self?.tell("__bbVisionNotices", function, arguments)
         }
+        notices.ending = { [weak model] in model?.board.ending ?? .archived }
         notices.onOpenMenu = { [weak self] frame in
             self?.menus.expect(from: .init(frame: frame))
         }

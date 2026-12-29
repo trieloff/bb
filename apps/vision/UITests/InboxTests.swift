@@ -318,7 +318,7 @@ extension SmokeTests {
         field.tap()
         field.typeText("Keep the shortcuts")
         app.buttons["Done"].firstMatch.tap()
-        let back = app.buttons["keep-planning"].firstMatch
+        let back = app.buttons["change-plan"].firstMatch
         expect(back, "It can't go back", within: 5)
         back.tap()
         XCTAssertTrue(
@@ -354,7 +354,7 @@ extension SmokeTests {
         XCTAssertTrue(until { !any("pile-Lantern").exists }, "It's still there")
         XCTAssertTrue(try heard().contains(#""action":"later""#), (try? heard()) ?? "")
 
-        go(to: "You")
+        go(to: "For you")
         let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
         XCTAssertTrue(until { ends.count == 3 }, "The rest went along: \(ends.count)")
         ends.firstMatch.swipeLeft()
@@ -382,7 +382,7 @@ extension SmokeTests {
     func testTicksOffSmallThings() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")
-        go(to: "You")
+        go(to: "For you")
         let ends = app.descendants(matching: .any).matching(identifier: "loose-end")
         XCTAssertTrue(until { ends.count == 3 }, "There are \(ends.count)")
         ends.firstMatch.tap()
@@ -402,7 +402,7 @@ extension SmokeTests {
     func testReturnsToSmallThings() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")
-        go(to: "You")
+        go(to: "For you")
         let end = app.descendants(matching: .any).matching(identifier: "loose-end").firstMatch
         expect(end, "They aren't there")
         end.press(forDuration: 1.2)
@@ -410,8 +410,8 @@ extension SmokeTests {
         XCTAssertTrue(end.goes(), "The thread doesn't open")
         // A narrow window shows either the thread or the list.
         let back = app.buttons["BackButton"].firstMatch
-        if back.exists && !any("pile-You").exists { back.tap() }
-        go(to: "You")
+        if back.exists && !any("pile-For you").exists { back.tap() }
+        go(to: "For you")
         expect(end, "Their row doesn't lead back")
     }
 
@@ -419,7 +419,7 @@ extension SmokeTests {
     func testOpensTheThreadOfASmallThing() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")
-        go(to: "You")
+        go(to: "For you")
         let end = any("loose-end")
         expect(end, "They aren't there")
         press(app.buttons["loose-end-thread"].firstMatch, "Its thread isn't named")

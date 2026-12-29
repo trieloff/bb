@@ -238,8 +238,7 @@ struct ThreadRow: View {
     private var state: String? {
         guard sign == nil, !isWorking else { return nil }
         return switch row.state {
-        case .needsYou, .failed: row.state.label
-        case .running: "Working"
+        case .needsYou, .failed, .running: row.state.label
         case .unread, .idle: nil
         }
     }
@@ -281,7 +280,7 @@ struct ThreadRow: View {
 
     private var spoken: String {
         [
-            sign?.spoken, row.isUnread ? "Unread" : nil, isWorking ? "Working" : nil,
+            sign?.spoken, row.isUnread ? Word.unread : nil, isWorking ? Word.working : nil,
             isWorking ? step?.nonEmpty : nil, state, place, wakes.map { "until \($0)" }, timeText,
         ].compactMap(\.self).joined(separator: ", ")
             + pulls.map { ", \($0.spoken)" }.joined()

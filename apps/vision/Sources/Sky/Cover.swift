@@ -21,8 +21,9 @@ struct Cover: Codable, Equatable, Sendable {
     }
 
     let threadId: String
+    /// The thread's from its creation on. Only the person changes it.
     var hue: Int
-    /// "hand", "pinned", "picture", "project" or "name".
+    /// "hand", or where bb once had it from: "name", "pinned", "picture" or "project".
     var hueFrom: String
     /// The best first, six at most.
     var pictures: [Picture] = []
@@ -35,8 +36,8 @@ struct Cover: Codable, Equatable, Sendable {
 }
 
 extension Cover {
-    /// For a thread bb has no cover of: no pictures, and the colour its name has
-    /// everywhere, as the plugin works it out. One that's alone needn't be told from
+    /// For a thread bb has no cover of, or not yet: no pictures, and the colour its name has
+    /// everywhere, as the plugin works it out for a new one. One that's alone needn't be told from
     /// others with that name.
     init(threadID: String, name: String, isAlone: Bool) {
         let hue = Self.hue(of: name)

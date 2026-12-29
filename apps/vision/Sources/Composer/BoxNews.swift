@@ -90,8 +90,8 @@ struct BoxNews {
         let entries = place == .newThread ? [] : shell.shownEntries
         self.entries = entries.map(\.id)
         let notices =
-            (shell.notices.state.cards.filter { $0.isAlert == true }
-            + shell.notices.state.cards.filter { $0.isAlert != true }).map(Subject.notice)
+            (shell.notices.cards.filter { $0.isAlert == true }
+            + shell.notices.cards.filter { $0.isAlert != true }).map(Subject.notice)
         // First it has to be brought back, and a notice has the button for that.
         let isClosed =
             place != .newThread && shell.conversation.current?.about?.isClosed == true
