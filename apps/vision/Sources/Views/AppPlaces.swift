@@ -225,6 +225,16 @@ final class AppPlaces {
         }
     }
 
+    /// What the palette's keys do. Elsewhere than on a Mac they only open it, as the palette's
+    /// own field has them before this once it's there.
+    func pressPalette() {
+        #if targetEnvironment(macCatalyst)
+            toggle(\.showsPalette)
+        #else
+            showsPalette = true
+        #endif
+    }
+
     /// Has the sidebars float, with room beside the thread or not.
     func floatSidebars(beside hasRoom: Bool) {
         hasFloatingSidebars = true

@@ -83,12 +83,10 @@ struct AppCommands: Commands {
         }
     #endif
 
-    /// Only opens it, as the system repeats a key that's held, or let go of while the app is busy.
-    /// `PaletteField` closes it.
     private func openPalette() {
         // These lie over the window, and would lie over the palette.
         guard let places, !model.isShowingServers, !model.isShowingOpenSource, !places.isAddingProject
         else { return }
-        places.showsPalette = true
+        places.pressPalette()
     }
 }
