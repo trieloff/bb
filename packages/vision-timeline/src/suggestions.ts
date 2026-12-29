@@ -45,6 +45,7 @@ export interface DisplaySuggestion {
   text: string;
   resource: string;
   submits: boolean;
+  isCoordinator: boolean;
 }
 
 export interface DisplaySuggestions {
@@ -253,6 +254,7 @@ function threadCandidates(
           },
           question.trigger,
           detail === "" ? null : detail,
+          isCoordinator,
         ),
         text,
         isArchived,
@@ -491,6 +493,7 @@ function rowOf(
   suggestion: PromptMentionSuggestion,
   trigger: string,
   detail: string | null,
+  isCoordinator = false,
 ): Pick<Candidate, "id" | "item"> {
   const id = JSON.stringify([suggestion.kind, suggestion.replacement]);
   return {
@@ -511,6 +514,7 @@ function rowOf(
               : `${trigger}${label}`,
         resource: JSON.stringify(resource),
         submits: false,
+        isCoordinator,
       };
     },
   };
@@ -537,6 +541,7 @@ function attached(
       text: `@${name}`,
       resource: JSON.stringify({ kind: "attachment", path, label: name }),
       submits: false,
+      isCoordinator: false,
     };
     return [
       {
@@ -784,6 +789,7 @@ export function suggestCommands(json: string): string {
           text: serializedTextForPromptMentionResource(resource),
           resource: JSON.stringify(resource),
           submits: command.submitOnSelect,
+          isCoordinator: false,
         };
       }),
     })),

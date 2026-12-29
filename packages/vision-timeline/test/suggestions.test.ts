@@ -354,6 +354,16 @@ describe("coordinators", () => {
     ]);
   });
 
+  it("aren't any once they're archived", () => {
+    learn(threads, []);
+    const items = suggest("oven", {
+      coordinators: ["t2", "t3"],
+    }).groups.flatMap((group) => group.items);
+    expect(
+      items.filter((item) => item.isCoordinator).map(({ title }) => title),
+    ).toEqual(["Oven Coordinator"]);
+  });
+
   it("come below what matches better", () => {
     learn(threads, []);
     expect(groups("oven doors", ["t2"])[0]).toEqual(["Threads", "Oven doors"]);

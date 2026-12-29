@@ -232,7 +232,7 @@ struct SuggestionList: View {
     private func label(_ item: PromptSuggestions.Item) -> some View {
         let place = SuggestedPlace(item, on: model.board)
         return HStack(spacing: 12) {
-            SuggestionSign(item: item, isCoordinator: place.isCoordinator)
+            SuggestionSign(item: item)
                 .frame(width: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
@@ -254,14 +254,11 @@ struct SuggestionList: View {
 /// What a suggestion is called, and what tells it from others of that name.
 @MainActor
 struct SuggestedPlace {
-    let isCoordinator: Bool
     let name: String
     let detail: String?
 
     init(_ item: PromptSuggestions.Item, on board: ThreadBoard) {
-        let id = item.threadID
-        isCoordinator = id.map { board.decisions?.coordinators[$0] != nil } ?? false
-        if isCoordinator {
+        if item.isCoordinator {
             // Its sign says what it is.
             let name = item.title.withoutCoordinator
             self.name = name
@@ -271,7 +268,7 @@ struct SuggestedPlace {
         } else {
             name = item.title
             // An archived one says that instead.
-            let thread = id.flatMap(board.thread).flatMap { $0.archivedAt == nil ? $0 : nil }
+            let thread = item.threadID.flatMap(board.thread).flatMap { $0.archivedAt == nil ? $0 : nil }
             detail = thread.flatMap(board.place)?.withoutCoordinator ?? item.detail
         }
     }
@@ -282,12 +279,11 @@ struct SuggestedPlace {
 private struct SuggestionSign: View {
     @Environment(AppModel.self) private var model
     let item: PromptSuggestions.Item
-    let isCoordinator: Bool
 
     var body: some View {
         if let id = item.threadID {
             let colours = model.board.colours(of: id)
-            if isCoordinator {
+            if item.isCoordinator {
                 ThreadDisc(colours: colours) { Image(systemName: Coordinator.symbol) }
             } else {
                 Image(systemName: "bubble.left").foregroundStyle(colours?.ink ?? .softWords)
