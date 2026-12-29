@@ -120,8 +120,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and At work. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
-  a dot for news, the last picture in the thread (or the letters of whom it works
-  for), its title and when it had news or for how long it has worked, whom it works
+  a dot for news, the last picture in the thread (or its drawing), its title and when it had news or for how long it has worked, whom it works
   for with its key numbers, and two lines of what it asks, does or answered. The
   numbers are open decisions, what's for you, pull requests, threads it started, queued messages,
   jobs, the next run of an automation, and changed lines, as many as there's room
@@ -273,7 +272,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   (`outputs.ts` in `packages/vision-timeline`), and bb hands out files of the thread's
   machine. A job without such a file, or that prints nothing, only has its title line.
 - **The title** says which thread this one belongs to, or else its project. Behind it
-  is the thread's picture, or without one, a hill that is high where it worked much.
+  is the thread's picture, or without one, its drawing: the same one as in the lists.
   The thread has its colour from there. Touch the title or pull it down for the rest:
   all its pictures, how it stands, the thread it belongs to, a button for what's next,
   such as Merge or its changes, one that settles it, and its menu. The text below
@@ -1325,16 +1324,25 @@ the a2ui plugin's, in its `spec/README.md`.
 
 `Sources/Sky` has what a thread looks like.
 
-- A `Cover` is what the Decisions plugin keeps of a thread: a hue, up to six pictures and
-  when it was asked things. A thread has its hue from its creation on, and only the person
-  changes it: pictures, a new name or how the thread stands don't. `ThreadCovers` reads them
-  all every 15 minutes, one when its thread opens or has answered, and those of new and
-  settled threads once they're on show. They and their pictures stay in the caches folder, so
+- A `Cover` is what the Decisions plugin keeps of a thread: a hue and up to six pictures. A
+  thread has its hue from its creation on, and only the person changes it: pictures, a new name
+  or how the thread stands don't. `ThreadCovers` reads them all every 15 minutes, one when its
+  thread opens, and those of new and settled threads once they're on show. They and their pictures stay in the caches folder, so
   a thread is drawn with the last ones at once. Without the plugin there's the hue of the
   name, which is worked out the same way in both.
 - A picture of the open header leads on to all others in the thread. `PictureSearch.swift`
   finds them in its timeline and leaves out those of the cover, which it knows by their looks:
   the plugin doesn't say where its copies are from.
+- `ThreadCovers` is the one source of a thread's pictures. The first of its own is its
+  thumbnail (`ThreadTile`) and lies behind its bar. Its project's doesn't count, as it would be
+  the same in all its threads. When a thread has answered, its cover is read again 12 and 72
+  seconds later, for the plugin copies a picture only then. A server without covers has the app look
+  for the last picture itself (`PictureFinder`).
+- A thread without a picture of its own has a drawing: its texture in one of eight outlines
+  (`Outline`), both by its ID. The thumbnail is the same drawing, made for its size
+  (`TextureArt.tile`). As threads of one project have neighbouring colours, it's the outline and
+  the texture that tell them apart, so the outlines are few and unlike each other. Letters are
+  only there if it can't be drawn, which the log has under "thumbnails".
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
   `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
@@ -1346,18 +1354,19 @@ the a2ui plugin's, in its `spec/README.md`.
   stands beside it, and `Shade.link`, `.linkGround`, `.inWords` and `.suggestion` are the
   thread's there and the app's blue elsewhere. A colour that says how something stands
   stays the same everywhere.
-- Where threads come together, each has its own colour: `ThreadTile` in Work, and
-  `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
-  in the box. A sign on it is amber or red if the person has to act, and in the
-  thread's own colour otherwise.
+- Where threads come together, `ThreadTile` stands for each: in the lists, ⌘K, suggestions,
+  letters, the Inbox, Up next, the details and the box. What goes on in it is a sign in a
+  circle at its corner, amber or red if the person has to act. What's of several threads has
+  only the circle (`EventDisc`).
+- The suggested answer to a question is in the colours of the thread that asks, as in that
+  thread (`colours(of: entry)`).
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of three textures by its ID, whatever its pictures are: grain, print or
   ribbed glass (`Texture`). It's in the band, the open header and, ever weaker, in the first
   150 points behind the messages (`ThreadGround`). `TextureArt` draws each once at whole
   pixels, off the main thread, and `Textured` shows it; until then there's the plain colour.
-  Nothing is drawn again while one scrolls. The hill in it is high where the thread was
-  asked much.
+  Nothing is drawn again while one scrolls.
 - A picture is darker behind the bar only where it's light, so that white is legible on it
   (`TextureArt.most`). Print has it in the thread's colour, light in the light, so the signs
   on it are dark there. With Increase Contrast there's no texture, with Reduce Transparency
@@ -1415,9 +1424,7 @@ is new belongs there, not beside the box.
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
 Coordinators are a list of their own there, above the threads that match no better, and
-three at most, so that threads stay in view. As
-people in Messages do, they have a filled disc; a thread has only a bubble in its colour,
-and says whom it works for. The letters found are bold, not coloured: colour is for
+three at most, so that threads stay in view. A thread says whom it works for. The letters found are bold, not coloured: colour is for
 what's mentioned already.
 
 `DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The
@@ -1537,7 +1544,18 @@ have outlines, and a tab bar fills its own.
 How a pull request or an issue stands has GitHub's signs, from
 [Octicons](https://github.com/primer/octicons). `GitHubSign` has the sign, the colour
 and the words of each, and `Image(sign:)` draws one by its name, or one of Apple's. They
-are symbols, so they follow the text's size and weight. To take newer ones:
+are symbols, so they follow the text's size and weight. Red on one means closed, and nothing
+else: how its checks went is a second sign beside it, from `ChecksSign`, and conflicts or a
+missing review are words.
+
+What waits has its sign, colour and spoken word from `Attention.Entry.Kind`. A question is dark
+on yellow everywhere. That yellow is a ground and no colour for words, so a sign gets its colour
+with `signed(in:)`, and words beside it have `inWriting`. Checks that run have a darker orange,
+`checksRunning`, and breathe.
+
+A ring is a progress bar and nothing else: checks, test results and snoozes, from
+`ProgressSign`. `NewsSign` is the one dot for news, blue on plain ground and white on a colour.
+The to-do sign is for what only you can do, and the clock means later. To take newer signs of GitHub's:
 
 ```
 npm pack @primer/octicons && tar xf primer-octicons-*.tgz

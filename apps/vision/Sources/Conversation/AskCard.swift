@@ -50,10 +50,12 @@ struct AskCard: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Label(name, systemImage: symbol)
-                .font(.subheadline.bold())
-                .symbolRenderingMode(.hierarchical)
-                .foregroundStyle(.orange)
+            Label {
+                Text(name)
+            } icon: {
+                Image(systemName: kind.symbol).signed(in: kind.shade)
+            }
+            .font(.subheadline.bold())
             if let count = pending.asks?.count, count > 1 {
                 Text("1 of \(count)").font(.footnote).foregroundStyle(.secondary)
             }
@@ -87,12 +89,12 @@ struct AskCard: View {
         }
     }
 
-    private var symbol: String {
+    private var kind: Attention.Entry.Kind {
         switch ask {
-        case .questions, .page: "questionmark.circle.fill"
-        case .approval: "hand.raised.fill"
-        case .plan: "list.bullet.clipboard.fill"
-        case .secrets: "key.fill"
+        case .questions, .page: .question
+        case .approval: .approval
+        case .plan: .plan
+        case .secrets: .secret
         }
     }
 

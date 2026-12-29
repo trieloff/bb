@@ -86,6 +86,8 @@ struct WorkHit: Decodable, Equatable, Sendable {
         }
     }
 
+    var checksSign: ChecksSign? { .init(checks?.rawValue, isDone: sign.isDone) }
+
     var date: Date? { updatedAt.map(Date.init(milliseconds:)) }
 }
 

@@ -170,7 +170,7 @@
 
         var body: some View {
             HStack(spacing: 6) {
-                Image(systemName: news.symbol).foregroundStyle(news.shade)
+                Image(systemName: news.symbol).signed(in: news.shade)
                     .accessibilityHidden(true)
                 Text(news.headline).accessibilityLabel("\(news.headline), \(news.work)")
                 Spacer(minLength: 8)
@@ -214,7 +214,7 @@
         private func headline(@ViewBuilder _ more: () -> some View) -> some View {
             HStack(spacing: 6) {
                 if hasSign {
-                    Image(systemName: news.symbol).font(.headline).foregroundStyle(news.shade)
+                    Image(systemName: news.symbol).font(.headline).signed(in: news.shade)
                         .accessibilityHidden(true)
                 }
                 // Only what fits is taken, so this shrinks the last one alone.
@@ -348,8 +348,8 @@
         private var counts: [Count] {
             let state = news.state
             let known: [(String, Image, Int?, Shade?)] = [
-                ("waiting", Image(systemName: AttentionSymbol.queue), state.waiting, .asking),
-                ("failing", Image(systemName: "xmark"), state.failing, .alarming),
+                ("waiting", Image(systemName: AttentionSymbol.queue), state.waiting, nil),
+                ("failing", Image(systemName: ChecksSign.failed.symbol), state.failing, ChecksSign.failed.shade),
                 ("open", Image(GitHubSign.pull), state.open, nil),
                 ("in draft", Image(GitHubSign.pullDraft), state.draft, nil),
                 ("issues", Image(GitHubSign.issue), state.issues, nil),
@@ -435,7 +435,7 @@
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
-                            .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
+                            .signed(in: tone == .plain && !news.isOld ? news.shade : tone.words)
                             .accessibilityHidden(true)
                         if namesWho {
                             Text(title).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.8)
@@ -520,7 +520,8 @@
         var body: some View {
             Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
                 .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+                .signed(in: news.isOld ? .softWords : news.shade)
+                .environment(\.colorScheme, .dark)
                 .accessibilityHidden(true)
         }
     }
@@ -559,7 +560,7 @@
         private var color: Color {
             if news.isOld { return Shade.softWords.dark }
             return news.entry == nil && news.undo == nil && news.state.waiting > 0
-                ? Shade.asking.dark : news.shade.dark
+                ? Shade.asking.dark : news.shade.inWriting.dark
         }
     }
 
@@ -590,14 +591,18 @@
             VStack(spacing: -1) {
                 Image(systemName: isCalm ? "circle.fill" : number == nil ? news.symbol : AttentionSymbol.queue)
                     .font(.system(size: isCalm ? 7 : number == nil ? 17 : 11, weight: .bold))
+                    .signed(in: number == nil ? shade : shade.inWriting)
                 if let number {
                     Text(number, format: .number).font(.system(size: 13, weight: .bold))
                 }
             }
-            .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+            .foregroundStyle(shade.inWriting)
+            .environment(\.colorScheme, .dark)
             .accessibilityElement()
             .accessibilityLabel(isCalm ? news.work : "\(news.headline), \(Word.waiting(news.state.waiting))")
         }
+
+        private var shade: Shade { news.isOld ? .softWords : news.shade }
 
         private var isCalm: Bool { news.undo == nil && news.state.waiting == 0 }
 

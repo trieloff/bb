@@ -308,11 +308,11 @@ private struct BandRow: View {
     private var questionButton: some View {
         Button { places.choose(.inbox) } label: {
             HStack(spacing: 4) {
-                Image(systemName: Attention.Entry.Kind.question.symbol)
+                Image(systemName: Attention.Entry.Kind.question.symbol).signed(in: .asking)
                 Text(questions, format: .number).monospacedDigit()
             }
             .bold()
-            .foregroundStyle(Shade.asking)
+            .foregroundStyle(Shade.asking.inWriting)
             .frame(minWidth: RowSize.least, minHeight: RowSize.least, alignment: .trailing)
             .contentShape(.rect)
         }

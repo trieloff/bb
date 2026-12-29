@@ -6,7 +6,7 @@ import UIKit
 
 /// What a thread's row has for a picture.
 @MainActor
-struct ThreadPicturesTests {
+struct PictureFinderTests {
     @Test func findsTheLastPictures() async throws {
         func view(_ path: String) -> String {
             """

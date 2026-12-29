@@ -5,6 +5,9 @@ import Observation
 @MainActor
 @Observable
 final class Agenda {
+    /// The clock alone means later.
+    nonisolated static let symbol = "clock.arrow.trianglehead.2.counterclockwise.rotate.90"
+
     /// One that only runs a script wants nobody, and isn't here.
     struct Item: Equatable, Identifiable, Sendable {
         let id, name: String

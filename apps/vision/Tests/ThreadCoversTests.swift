@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import UIKit
 
 @testable import BBVision
 
@@ -108,11 +109,54 @@ struct ThreadCoversTests {
         #expect(CoverStub.asked == [[]])
     }
 
-    @Test func tellsOnlyWhatWaitsForThePersonByColour() {
-        for state in [ThreadSummary.State.running, .unread, .idle] {
-            #expect(state.shadeOnDisc == nil && state.color == .gray)
+    @Test func keepsAPictureThatTheAppFound() async throws {
+        CoverStub.have(nil, open: [])
+        covers.attach(session)
+        await covers.readAll()
+        let plain = Cover(threadID: "thr_a", name: "Garden", isAlone: true)
+        await covers.learn(Self.picture, width: 60, height: 30, of: plain)
+        let cover = try #require(covers.covers["thr_a"])
+        #expect((cover.hue, cover.own.count) == (plain.hue, 1))
+        let need = ThreadTile.Need(look: .picture(cover.own[0].hash), side: 24, scale: 2)
+        #expect(covers.known(need) == nil)
+        let thumbnail = try #require(await covers.thumbnail(need))
+        #expect((thumbnail.size, thumbnail.scale) == (CGSize(width: 24, height: 24), 2))
+        #expect(covers.known(need) === thumbnail)
+        let gone = ThreadTile.Need(look: .picture("ab12"), side: 24, scale: 2)
+        #expect(await covers.thumbnail(gone) == nil)
+    }
+
+    private static var picture: Data {
+        UIGraphicsImageRenderer(size: CGSize(width: 60, height: 30)).pngData {
+            UIColor.red.setFill()
+            $0.fill(CGRect(x: 0, y: 0, width: 60, height: 30))
         }
-        #expect(ThreadSummary.State.needsYou.shadeOnDisc != nil)
-        #expect(ThreadSummary.State.failed.shadeOnDisc != nil)
+    }
+
+    /// In a conversation and in a mention.
+    @Test func givesASignTheThreadsColour() {
+        let colours = SkyColours(hue: 40)
+        func standing(_ state: ThreadSummary.State, archivedAt: Date? = nil) -> ThreadSummary.Standing {
+            var thread = ThreadSummary(
+                id: "thr_a", projectID: "p", projectName: "Garden", title: "Beds", state: state,
+                isUnread: false, isPinned: false, updatedAt: .now)
+            thread.archivedAt = archivedAt
+            return thread.standing(.settled, in: colours)
+        }
+        for state in [ThreadSummary.State.running, .unread, .idle] {
+            #expect(standing(state).shade == colours.ink)
+        }
+        #expect(standing(.idle, archivedAt: .now).shade == colours.ink)
+        #expect(standing(.needsYou).shade == .asking)
+        #expect(standing(.failed).shade == .alarming)
+    }
+
+    @Test func tellsOnlyWhatWaitsForThePersonByColour() {
+        let working = ThreadSummary.State.running.signOnTile
+        #expect(working != nil && working?.shade == nil)
+        #expect(ThreadSummary.State.unread.signOnTile == nil, "News is a dot beside the title")
+        #expect(ThreadSummary.State.idle.signOnTile == nil)
+        #expect(ThreadSummary.State.needsYou.signOnTile?.shade == .asking)
+        #expect(ThreadSummary.State.failed.signOnTile?.shade == .alarming)
     }
 }

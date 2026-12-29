@@ -17,7 +17,8 @@ final class Palette {
         }
 
         enum Sign: Equatable {
-            case thread(letters: String, SkyColours?)
+            /// Its picture and colour may come only later, so the row asks for them as it's drawn.
+            case thread(id: String, name: String)
             case project(id: String, name: String)
             case symbol(String)
         }
@@ -25,6 +26,8 @@ final class Palette {
         let aim: Aim
         let sign: Sign
         let title: MarkedText
+        /// Whether there's something new in the thread.
+        var isNew = false
         /// The project a thread belongs to.
         var place: String?
         /// At the end: how old it is, or its keys.
