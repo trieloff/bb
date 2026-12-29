@@ -21,24 +21,11 @@ import {
 } from "@bb/thread-view";
 import type { DisplayAsk, DisplayChoice } from "./display.js";
 
-const CHOICES: Record<
-  PendingInteractionApprovalDecision,
-  { order: number; role: DisplayChoice["role"]; label: string; plan: string }
-> = {
-  allow_once: {
-    order: 0,
-    role: "main",
-    label: "Allow once",
-    plan: "Approve plan",
-  },
-  allow_for_session: {
-    order: 1,
-    role: "other",
-    label: "Allow for session",
-    plan: "Approve plan",
-  },
-  deny: { order: 2, role: "deny", label: "Deny", plan: "Keep planning" },
-};
+const ORDER: PendingInteractionApprovalDecision[] = [
+  "allow_once",
+  "allow_for_session",
+  "deny",
+];
 
 const SECRETS = { pluginId: "secrets", rendererId: "secret-request" };
 
@@ -55,17 +42,14 @@ function choicesOf(
   interaction: PendingInteraction,
   payload: ApprovalPendingInteractionPayload,
 ): DisplayChoice[] {
-  const isPlan = payload.subject.kind === "plan";
-  return [...payload.availableDecisions]
-    .sort((left, right) => CHOICES[left].order - CHOICES[right].order)
-    .map((decision) => ({
-      id: decision,
-      title: isPlan ? CHOICES[decision].plan : CHOICES[decision].label,
-      role: CHOICES[decision].role,
-      resolution: JSON.stringify(
-        buildPendingInteractionApprovalResolution(interaction, decision),
-      ),
-    }));
+  return ORDER.filter((decision) =>
+    payload.availableDecisions.includes(decision),
+  ).map((decision) => ({
+    id: decision,
+    resolution: JSON.stringify(
+      buildPendingInteractionApprovalResolution(interaction, decision),
+    ),
+  }));
 }
 
 function withoutBackticks(command: string): string {

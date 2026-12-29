@@ -23,7 +23,7 @@ extension ThreadBoard {
         guard !requests.isEmpty else { return nil }
         let message: String? =
             switch change.action {
-            case .archive: say(decisions == nil ? "Archived" : "Settled")
+            case .archive: say(ending.word)
             case .snooze(let until):
                 count == 1 ? Self.snoozed(until) : say("Snoozed")
             case .quickSnooze:

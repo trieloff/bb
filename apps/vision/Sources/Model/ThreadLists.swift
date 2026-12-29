@@ -113,7 +113,7 @@ extension ThreadFamily {
     /// How it goes, for one that has `sign`. An agent can work on while its card
     /// waits for the person, but not in the middle of a question.
     func status(with sign: Attention.Entry.Kind?) -> String? {
-        if isWorking, thread.state != .needsYou { return "Working" }
+        if isWorking, thread.state != .needsYou { return Word.working }
         return sign?.spoken ?? (thread.state == .failed ? thread.state.label : nil)
     }
 

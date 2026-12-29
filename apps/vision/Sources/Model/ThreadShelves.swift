@@ -25,7 +25,7 @@ enum ThreadShelf: String, Hashable, Sendable {
         case .slopCop: "SlopCop"
         case .automation: "Automation"
         case .snoozed: "Snoozed"
-        case .settled: "Settled"
+        case .settled: Ending.settled.word
         }
     }
 

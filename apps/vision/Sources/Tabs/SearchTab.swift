@@ -241,7 +241,7 @@ private struct ScopePicker: View {
     @Environment(AppPlaces.self) private var places
 
     private static let scopes: [(AppPlaces.Scope, String)] = [
-        (.all, "All"), (.open, "Open"), (.snoozed, "Snoozed"), (.settled, "Settled"),
+        (.all, "All"), (.open, "Open"), (.snoozed, "Snoozed"), (.settled, Ending.settled.word),
     ]
 
     #if os(visionOS)

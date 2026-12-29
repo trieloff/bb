@@ -209,6 +209,7 @@ final class PaletteSource {
         case .thread:
             if let thread = board.thread(hit.id) { return row(of: thread, title: hit.marked) }
             let name = hit.place ?? hit.title
+            if board.covers.covers[hit.id] == nil { board.covers.want(hit.id) }
             let cover =
                 board.covers.covers[hit.id]
                 ?? Cover(threadID: hit.id, name: name, isAlone: hit.place == nil)
@@ -216,7 +217,7 @@ final class PaletteSource {
                 aim: .thread(
                     ThreadReference(profileID: server, threadID: hit.id, projectID: hit.projectId)),
                 sign: .thread(letters: name, SkyColours(hue: cover.hue)), title: hit.marked,
-                place: hit.place, note: hit.isArchived ? "Archived" : nil)
+                place: hit.place, ending: hit.isArchived ? board.ending : nil)
         case .project:
             return Palette.Row(
                 aim: .project(hit.id), sign: .project(id: hit.id, name: hit.title), title: hit.marked,
@@ -234,7 +235,8 @@ final class PaletteSource {
                 ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID)),
             sign: .thread(letters: board.place(of: thread) ?? thread.title, board.colours(of: thread)),
             title: title, place: thread.projectName.isEmpty ? nil : thread.projectName,
-            note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : "Archived")
+            note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : nil,
+            ending: thread.archivedAt == nil ? nil : board.ending)
     }
 }
 
@@ -346,13 +348,16 @@ private struct PaletteRow: View {
                 if let place = row.place {
                     Text(place).font(.subheadline).foregroundStyle(Shade.softWords).lineLimit(1)
                 }
-                if let note = row.note {
-                    Text(note)
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(Shade.softWords)
-                        .fixedSize()
-                        .frame(minWidth: 62, alignment: .trailing)
+                if row.note != nil || row.ending != nil {
+                    HStack(spacing: 4) {
+                        if let ending = row.ending { EndingLabel(ending: ending) }
+                        if let note = row.note { Text(note) }
+                    }
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Shade.softWords)
+                    .fixedSize()
+                    .frame(minWidth: 62, alignment: .trailing)
                 }
             }
             .padding(.horizontal, 10)

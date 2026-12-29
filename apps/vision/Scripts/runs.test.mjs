@@ -1,19 +1,12 @@
 import assert from "node:assert/strict";
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import os from "node:os";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { thisProcess } from "./queue.mjs";
 import { clearOldRuns } from "./runs.mjs";
+import { makeFolder } from "./temporary.mjs";
 
-const runs = mkdtempSync(path.join(os.tmpdir(), "bb-vision-runs-"));
-after(() => rmSync(runs, { recursive: true, force: true }));
+const runs = makeFolder("runs");
 
 function make(name, note, ...logs) {
   mkdirSync(path.join(runs, name));
