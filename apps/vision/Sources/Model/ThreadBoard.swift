@@ -144,6 +144,7 @@ final class ThreadBoard {
         losses = 0
         failure = nil
         actionFailure = nil
+        unsentReply = nil
         clearUndo()
         if viewers + inboxViewers > 0 { Task { await poll() } }
     }

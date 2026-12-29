@@ -15,7 +15,9 @@ final class GroupReply {
         guard let words = text.trimmed else { return nil }
         text = ""
         return Task {
-            if await !board.perform(on: threads, { _ in .send(words) }) { board.unsentReply = words }
+            let isSent = await board.perform(on: threads) { _ in .send(words) }
+            // Without a failure the person went to another server meanwhile.
+            if !isSent, board.actionFailure != nil { board.unsentReply = words }
         }
     }
 
