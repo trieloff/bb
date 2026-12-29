@@ -71,7 +71,8 @@
             try begin(in: .toggle)
             startWriting()
             messageBox.typeText("Hello")
-            let beside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.5))
+            // Above the keyboard, which may show with the bar on it.
+            let beside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.02, dy: 0.3))
             for close in [{ beside.tap() }, { self.app.typeKey("k", modifierFlags: .command) }] {
                 openPalette()
                 field.typeText("dark")
