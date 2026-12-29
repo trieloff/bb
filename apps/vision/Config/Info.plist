@@ -4,6 +4,8 @@
 <dict>
 	<key>BBAppGroup</key>
 	<string>group.$(BB_VISION_BUNDLE_ID)</string>
+	<key>BBKeychainGroup</key>
+	<string>$(BB_KEYCHAIN_GROUP)</string>
 	<key>BBPushEnvironment</key>
 	<string>$(BB_PUSH_ENVIRONMENT)</string>
 	<key>CFBundleDevelopmentRegion</key>
@@ -84,7 +86,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>To save pictures.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>To attach photos.</string>
+	<string>To attach photos, and show your latest screenshots for a new thread.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>

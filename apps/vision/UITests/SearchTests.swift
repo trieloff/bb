@@ -94,6 +94,20 @@ extension SmokeTests {
         expect(finding("coupons.ts"), "The project's files aren't found", within: 10)
     }
 
+    func testHasAnAgentLookForWhatIsNotFound() throws {
+        try begin()
+        search(for: "zebra")
+        expect(app.staticTexts["No results"].firstMatch, "Something is found", within: 10)
+        app.buttons["Ask an agent"].firstMatch.tap()
+        XCTAssertTrue(
+            until(within: 10) { messageBox.exists && messageBox.label.contains(DemoThread.search.title) },
+            "The agent's thread doesn't open")
+        XCTAssertTrue(try heard().contains("Find this in bb: “zebra”"), (try? heard()) ?? "")
+        for part in [#""projectId":"proj_personal""#, #""permissionMode":"accept-edits""#] {
+            XCTAssertTrue(try heard().contains(part), (try? heard()) ?? "")
+        }
+    }
+
     /// Goes into the field without writing anything.
     private func enterField() -> XCUIElement {
         let field = app.searchFields.firstMatch

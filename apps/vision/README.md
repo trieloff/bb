@@ -89,6 +89,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   are last searches, and three suggestions with the topic among them. Topics need
   bb-decisions with `listTopics`; a server without it isn't asked again for an hour
   (`ThreadTopics.swift`).
+  Ask an agent, below what was found, begins a thread that looks further: in no project,
+  with the agent and model a new thread there has, the least reasoning the model offers and
+  the `bb-cli` skill. New threads don't take that reasoning over (`AgentSearch.swift`,
+  `packages/vision-timeline/src/agent-search.ts`).
 - **The palette** opens with ⌘K (or ⇧⌘P, as in bb) on a Mac and an iPad with a keyboard,
   over whatever is in the window; ⌘K or Escape closes it, and the cursor is back where it
   was. It has the threads the window was in, the last one first and the one before
@@ -98,7 +102,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   what matches as well, threads you were in come first, then the latest, and the one in
   view last; archived ones are below the commands. A project begins a new thread there. Commands are what the
   app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
-  row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
+  two rows look for the words in Search, and have an agent look. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
   bb's code is asked for anything (`Handheld/Palette.swift`).
 - **Back and forward** (⌘[ and ⌘]) go through what the window has shown, on a Mac
@@ -206,7 +210,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **A message's menu**: long-press a message to reply, which quotes it, to copy it,
   take a part of its text or share it. From an answer you can also ask about it in a
   side chat, or go on from there in a new thread, and your own you can edit and send
-  again. Each is only there where the server and the agent can do it.
+  again. "Send to thread…" quotes it in another thread or a new one, with a link back
+  and a word of yours. Each is only there where the server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. It's one row, also while you write, and grows by a few lines
   before it scrolls. You can write at once, before bb's page is there. What you
@@ -217,7 +222,14 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   button that takes it out. With a real keyboard, Return sends, Shift-Return starts
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
-- **A new thread** has its project, place, branch, agent and model above the box.
+- **A new thread** has its project, place, branch, agent and model in two rows of chips.
+  The rest of the page is one grid: the project's open issues and your latest screenshots,
+  the newest first, but no more than two of a kind in a row while there are others. Tap an
+  issue to name it in the message and a screenshot to attach it, and again to take it back.
+  A fork without issues of its own shows those of the repository it was forked from. The
+  screenshots come once you tap their tile: a Mac asks for the folder, the others for access to
+  Photos. Without access to all of them the tile stays, for you to choose more, or to get to the
+  system's settings if you said no. Hold a screenshot to hide them again. Issues need bb-decisions with `listIssues`.
   The place chosen last, such as a new worktree, is there again the next time, in
   every project.
   "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
@@ -477,6 +489,22 @@ launch argument `-pretendFold 475` has a debug build act as if the display were
 folded across at that height.
 
 ## Outside the app
+
+### The share sheet
+
+Text, links, pictures, recordings and files of other apps go to a thread or begin one from
+the system's share sheet, on iPhone, iPad, Mac and Apple Vision Pro (`Share`, the target
+`BBVisionShare`). It's the same screen as for a message in the app, `Sources/Sharing`. A new
+thread gets the agent, model and place its project usually has.
+
+- It signs in as the widgets do, so the app has to be paired first. A direct server that asks
+  for a sign-in on its page can't be reached from there.
+- iOS ends a share sheet that takes much memory. So files are read and sent one after the
+  other, a form goes from a file, and a HEIC picture is converted to at most 4096 pixels a side.
+- On a Mac an app group is no group of the keychain's, so app and share sheet have
+  `BB_KEYCHAIN_GROUP` in common there.
+
+### Widget, Live Activity and watch
 
 Three things show what waits without the app: a Home Screen widget and a Live
 Activity (`Widgets`, the target `BBVisionWidgets`), and an Apple Watch app (`Watch`,
@@ -1046,9 +1074,9 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
 
 ## TestFlight
 
-1. In the Apple Developer portal, register an App ID of your own, and three more that
-   end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
-   `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
+1. In the Apple Developer portal, register an App ID of your own, and four more that
+   end in `.widgets`, `.share`, `.watch` and `.watch.widgets`. Register the app group
+   `group.<App ID>` and turn App Groups on for all five, with that group. Make an App
    Store profile for each and install them.
 2. In App Store Connect, create the app with that bundle ID, and iOS, visionOS and
    macOS as its platforms.
@@ -1059,12 +1087,14 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    DEVELOPMENT_TEAM = ABCDE12345
    BB_VISION_PROFILE = bb Vision App Store
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
+   BB_VISION_SHARE_PROFILE = bb Vision Share App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    BB_VISION_MAC_PROFILE = bb Vision Mac App Store
+   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    ```
 
-   The last is of the type Mac Catalyst App Store. The Mac's package also needs a Mac
+   The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac
    Installer Distribution certificate.
 
 4. Upload with an App Store Connect API key, once for each platform:
@@ -1093,13 +1123,13 @@ whose Macs has begun, and the last one starts them again, however the uploads en
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 
-| Secret                                                                                                                     | What it is                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_XCCONFIG`                                                                                                           | All of `Config/Local.xcconfig`                                                                                 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                         | The App Store Connect API key                                                                                  |
-| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                     | The Apple Distribution certificate with its key                                                                |
-| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                         | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
-| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE` and `MAC_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
+| Secret                                                                                                                                                           | What it is                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_XCCONFIG`                                                                                                                                                 | All of `Config/Local.xcconfig`                                                                                 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                                                               | The App Store Connect API key                                                                                  |
+| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                                                           | The Apple Distribution certificate with its key                                                                |
+| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                                                               | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
+| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `SHARE_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE`, `MAC_PROFILE` and `MAC_SHARE_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
 
 `Scripts/signing.sh` installs them on the runner and removes them afterwards.
 
@@ -1354,8 +1384,8 @@ with which a plugin asks something, or a plugin's card or popup.
 ### Screenshots
 
 `Sources/Composer/Shots` is the tray behind the plus button. While its switch is off, nothing
-in there runs. It's the app's only look at pictures nobody handed it, and it goes no further
-than this:
+in there runs. Besides the page for a new thread, it's the app's only look at pictures nobody
+handed it, and it goes no further than this:
 
 - **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
   with only screenshots and recordings of the screen. It runs outside the app, so the app asks
@@ -1377,6 +1407,11 @@ than this:
 - The app watches the folder only while the tray is open, and keeps no thumbnails.
 - A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
   Mac's Photos are under Photos in the menu.
+
+The page for a new thread (`ThreadWall`) has them among issues, where the system's picker can't
+be. So `WallShots` reads Photos itself, for which the system asks, once the person tapped the
+tile that offers it. It looks for screenshots only, the latest 24, while the page is open. On a
+Mac it has the tray's folder.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
 the box shows a first attachment only once the tray is gone. It hangs above bb's page, too

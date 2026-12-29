@@ -100,6 +100,20 @@
             XCTAssertTrue(until { search.value as? String == "zebra" }, "\(search.value ?? "")")
         }
 
+        func testHasAnAgentLookFromThePalette() throws {
+            try skipsPhones()
+            layDown()
+            try begin(in: .toggle)
+            expect(messageBox, "The thread didn't open")
+            openPalette()
+            field.typeText("zebra")
+            let row = app.buttons["Ask an agent to find “zebra”"].firstMatch
+            expect(row, "It doesn't offer to ask an agent", within: 5)
+            row.tap()
+            expectInFront(.search, "The agent's thread doesn't open")
+            XCTAssertTrue(try heard().contains("Find this in bb: “zebra”"), (try? heard()) ?? "")
+        }
+
         func testGoesBackAndForwardThroughThreads() throws {
             try skipsPhones()
             layDown()

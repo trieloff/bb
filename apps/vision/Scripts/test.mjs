@@ -172,6 +172,7 @@ const SIMULATORS = {
       "SmokeTests/testGoesOnToTheNextThread",
       "SmokeTests/testGoesToAThreadStartedFromThisOne",
       "SmokeTests/testGoesToTheFieldWithTheKeyboard",
+      "SmokeTests/testHasAnAgentLookFromThePalette",
       "SmokeTests/testHasTheDetailsOverTheThreadBesideTheList",
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",

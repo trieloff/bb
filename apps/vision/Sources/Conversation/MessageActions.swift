@@ -6,6 +6,8 @@ struct MessageActions {
     /// Quotes it in the message box, to write below it.
     var reply: ((_ text: String) -> Void)?
     var sideChat: ((Answer) -> Void)?
+    /// Has the person choose another thread for it.
+    var passOn: ((_ text: String, _ message: Int?) -> Void)?
     /// Goes on from there in a thread of its own.
     var fork: ((Answer) -> Void)?
     var edit: ((UserMessage) -> Void)?
@@ -45,6 +47,7 @@ struct AnswerMenuItems: View {
                 }
             }
         }
+        if !answer.isLive { PassOnItem(text: answer.text.source, message: answer.messageSeq) }
         ShareLink(item: answer.text.source)
     }
 }
@@ -62,6 +65,7 @@ struct UserMessageMenuItems: View {
             }
             CopyItems(text: message.words, message: message.messageSeq)
         }
+        if !message.isPending { PassOnItem(text: message.words, message: message.messageSeq) }
         ShareLink(item: message.words)
     }
 }
@@ -75,6 +79,7 @@ struct LetterMenuItems: View {
             ReplyItem(text: letter.text.source)
             CopyItems(text: letter.text.source, message: letter.messageSeq)
         }
+        PassOnItem(text: letter.text.source, message: letter.messageSeq)
         ShareLink(item: letter.text.source)
     }
 }
@@ -103,6 +108,18 @@ private struct ReplyItem: View {
     var body: some View {
         if let reply = actions.reply {
             Button("Reply", systemImage: "arrowshape.turn.up.left") { reply(text) }
+        }
+    }
+}
+
+private struct PassOnItem: View {
+    @Environment(\.messageActions) private var actions
+    let text: String
+    let message: Int?
+
+    var body: some View {
+        if let passOn = actions.passOn, text.trimmed != nil {
+            Button("Send to thread…", systemImage: "paperplane") { passOn(text, message) }
         }
     }
 }

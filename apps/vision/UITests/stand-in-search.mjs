@@ -134,6 +134,30 @@ const work = [
   },
 ];
 
+const PROJECT_REPOS = {
+  proj_demo00000001: "example/demo",
+  proj_demo00000002: "example/shop",
+};
+
+export function listIssues({ projectId }) {
+  const repo = PROJECT_REPOS[projectId] ?? null;
+  return {
+    repo,
+    isUpstream: false,
+    failure: null,
+    results: work
+      .filter(
+        (one) =>
+          one.kind === "issue" && one.state === "open" && one.repo === repo,
+      )
+      .map(({ age, ...one }) => ({
+        ...one,
+        url: `https://github.com/${one.repo}/issues/${one.number}`,
+        updatedAt: Date.now() - age * DAY,
+      })),
+  };
+}
+
 const files = {
   proj_demo00000001: [
     "src/theme/dark.css",
