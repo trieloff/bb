@@ -16,6 +16,13 @@ struct PresentingTests {
         }
     }
 
+    /// With a scheme of its own a sheet has the app behind it turn dark, too, for as long as it
+    /// takes to come. A cover hides that.
+    @Test func leavesWhatIsBehindASheetInItsColours() throws {
+        let files = try Self.sources().filter { $0.code.contains(".preferredColorScheme(") }.map(\.file)
+        #expect(files == ["TalkStage.swift"])
+    }
+
     @Test func handsOverAllThatViewsAskFor() throws {
         let asking = /@Environment\(([A-Z]\w*)\.self\)/
         let asked = Set(try Self.sources().flatMap { $0.code.matches(of: asking).map { String($0.output.1) } })

@@ -49,6 +49,7 @@ struct FlowLayout: Layout {
 /// One of several answers. The one the agent recommends stands out.
 struct ChoiceButton: View {
     let title: String
+    var symbol: String?
     var isProminent = false
     var isChosen = false
     var isBusy = false
@@ -61,6 +62,8 @@ struct ChoiceButton: View {
                     ProgressView().controlSize(.mini)
                 } else if isChosen {
                     Image(systemName: "checkmark").imageScale(.small)
+                } else if let symbol {
+                    Image(systemName: symbol).imageScale(.small).accessibilityHidden(true)
                 }
                 Text(title).multilineTextAlignment(.leading)
             }
@@ -85,6 +88,14 @@ struct ChoiceButton: View {
                 content.buttonStyle(.bordered)
             }
         }
+    }
+}
+
+extension ChoiceButton {
+    init(_ words: AnswerWords, isBusy: Bool = false, action: @escaping () -> Void) {
+        self.init(
+            title: words.title, symbol: words.symbol, isProminent: words.isMain, isBusy: isBusy,
+            action: action)
     }
 }
 

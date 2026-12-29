@@ -459,7 +459,7 @@ struct CalmView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Nothing for you")
+                Text(Word.nothing)
                     .font(.title.bold())
                     .foregroundStyle(Shade.words)
                     .padding(.horizontal, 4)
