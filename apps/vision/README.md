@@ -887,7 +887,8 @@ CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what c
 afterwards names its own time: `begin(undoTime: 2)`.
 
 Wait for what you need with `expect` or `until`, which look many times a second.
-XCTest's own waits take at least a second each.
+XCTest's own waits take at least a second each. In CI all of them wait four times as long
+(`BB_PATIENCE`), except `until(atMost:)`, for a test of how long something takes.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
 up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's

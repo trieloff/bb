@@ -383,7 +383,7 @@ extension SmokeTests {
             try begin(in: .toggle)
             openMenu()
             let tiles = ["Skills", "Plan first", "Goal"].map { menuItem($0) }
-            for tile in tiles { XCTAssertTrue(tile.exists, "One is missing") }
+            for tile in tiles { XCTAssertTrue(tile.comes(), "One is missing") }
             XCTAssertEqual(Set(tiles.map { $0.frame.midY.rounded() }).count, 1, "They aren't in one row")
         #endif
     }

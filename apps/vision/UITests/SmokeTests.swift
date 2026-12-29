@@ -57,8 +57,8 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Whether it stops to. A list beside the thread asks for news every few seconds.
-    func stopsSaying(_ words: String, _ title: String, within seconds: Double = 15) -> Bool {
-        until(within: seconds) {
+    func stopsSaying(_ words: String, _ title: String, atMost seconds: Double) -> Bool {
+        until(atMost: seconds) {
             guard let value = (try? thread(title).snapshot())?.value as? String else { return false }
             return !value.contains(words)
         }

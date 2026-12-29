@@ -153,7 +153,8 @@ struct ShotTests {
         let tray = try tray()
         tray.isOn = true
         async let opened = tray.open()
-        await Task.yield()
+        // Closed before it begins, it would open all the same.
+        while tray.openings == 0 { await Task.yield() }
         tray.close()
         #expect(await !opened)
         #expect(!tray.isOpen && names(tray).isEmpty)
