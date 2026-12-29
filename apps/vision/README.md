@@ -979,9 +979,11 @@ iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch ea
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
 test that fails gets a second try, and the table says what it failed on at first.
 
-Every test on every device runs each night on `main`, and by hand
-(`.github/workflows/fork-nightly.yml`). Those Macs are several times slower than one's own,
-so this takes hours. It blocks nothing, and doesn't replace a round before a release.
+Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
+iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
+takes any of them, or all. Those Macs are several times slower than one's own, so one device
+takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
+once, and doesn't replace a round before a release.
 
 - `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
   the second try. `--part 1/3` runs a third of a simulator's UI
