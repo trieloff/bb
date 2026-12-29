@@ -139,6 +139,23 @@ final class RowSight {
         return start..<end
     }
 
+    /// Which of the entries are made, with those between them, and how much room the others take
+    /// above and below. Only these need views: SwiftUI goes through each with every step of a
+    /// scroll, even if it's no more than room.
+    func made(of entries: [Conversation.Entry]) -> (rows: Range<Int>, above: Double, below: Double) {
+        let isMade = entries.map { place(of: $0).isMade }
+        func room(_ part: Range<Int>) -> Double {
+            part.reduce(0) { sum, index in
+                let gap = index > 0 ? entries[index].row.gap(after: entries[index - 1].row) : 0
+                return sum + gap + (place(of: entries[index]).height ?? 0)
+            }
+        }
+        guard let first = isMade.firstIndex(of: true), let last = isMade.lastIndex(of: true) else {
+            return (0..<0, room(entries.indices), 0)
+        }
+        return (first..<last + 1, room(0..<first), room(last + 1..<entries.count))
+    }
+
     func knows(_ entry: Conversation.Entry) -> Bool { places[entry.id] != nil }
 
     /// Whether the person wrote something into an entry, which would be lost with it.

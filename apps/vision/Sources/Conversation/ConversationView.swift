@@ -313,13 +313,21 @@ private struct TimelineRows: View {
             ?? RowSight.first(of: entries, at: conversation.aim?.id, in: height)
         // Of one that waits, one after the other.
         let made = known == nil && keeper.sight.isWaiting ? 0..<0 : first
-        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+        let places = entries.enumerated().map { index, entry in
+            keeper.sight.place(of: entry, isGuess: !made.contains(index))
+        }
+        // VoiceOver goes from one to the next, made or not.
+        let shown = groups ? (rows: entries.indices, above: 0, below: 0) : keeper.sight.made(of: entries)
+        Room(height: shown.above) {}
+        ForEach(shown.rows.map { (index: $0, entry: entries[$0]) }, id: \.entry.id) { index, entry in
             EntryPlace(
-                entry: entry, place: keeper.sight.place(of: entry, isGuess: !made.contains(index)),
+                entry: entry, place: places[index],
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
                 order: groups ? Double(entries.count - index) : 0, conversation: conversation,
                 keeper: keeper, focus: $focus)
         }
+        .transition(.identity)
+        Room(height: shown.below) {}
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
             keeper.sight.make(aim.id)
