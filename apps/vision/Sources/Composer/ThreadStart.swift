@@ -43,12 +43,19 @@ final class ThreadStart {
     /// What else depends on it is to be asked for again.
     @ObservationIgnored var onChange: (() async -> Void)?
     @ObservationIgnored private let server: PromptServer
+    @ObservationIgnored private let settings: UserDefaults
     @ObservationIgnored private var bootstrap: String?
     @ObservationIgnored private var reads = 0
 
     private static let projectKey = "newThreadProject"
+    private static let placeKey = "newThreadPlace"
+    /// Where another thread was, as packages/vision-timeline calls it.
+    private static let reuse = "reuse"
 
-    init(server: PromptServer) { self.server = server }
+    init(server: PromptServer, settings: UserDefaults = .standard) {
+        self.server = server
+        self.settings = settings
+    }
 
     var isReady: Bool { places?.environment != nil }
 
@@ -90,7 +97,7 @@ final class ThreadStart {
         projects = list.projects.map { Project(id: $0.id, name: $0.name) }
         projectsByName = projects.sorted(byName: \.name)
         let known = Set(projects.map(\.id)).union([ThreadReference.personalProjectID])
-        let last = UserDefaults.standard.string(forKey: Self.projectKey)
+        let last = settings.string(forKey: Self.projectKey)
         let before = projectID
         projectID =
             [wanted, projectID, last].compactMap(\.self).first(where: known.contains)
@@ -108,7 +115,7 @@ final class ThreadStart {
     func choose(project id: String) {
         guard id != projectID else { return }
         projectID = id
-        UserDefaults.standard.set(id, forKey: Self.projectKey)
+        settings.set(id, forKey: Self.projectKey)
         chosen = Chosen()
         forgetCoordinator()
         change()
@@ -116,6 +123,11 @@ final class ThreadStart {
 
     func choose(place id: String) {
         chosen = Chosen(place: id, hostId: chosen.hostId)
+        // It's for all projects from now on. Another thread's place is only for this
+        // one, and what there is without a project says nothing about the others.
+        if id != Self.reuse, projectID != ThreadReference.personalProjectID {
+            settings.set(id, forKey: Self.placeKey)
+        }
         change()
     }
 
@@ -153,12 +165,14 @@ final class ThreadStart {
         guard let projectID, let bootstrap else { return }
         reads += 1
         let read = reads
-        async let settings = server.settings()
+        var chosen = chosen
+        chosen.place = chosen.place ?? settings.string(forKey: Self.placeKey)
+        async let config = server.settings()
         async let hosts = server.perhaps("hosts", age: .seconds(10))
         async let providers = server.perhaps(
             "system/environment-providers", ["projectId": projectID], age: .seconds(10))
         async let setup = server.coordinatorSetup(of: projectID)
-        let answers = await (settings, hosts, Self.list(providers))
+        let answers = await (config, hosts, Self.list(providers))
         let latest = await setup
         guard read == reads else { return }
         if latest != self.setup { self.setup = latest }

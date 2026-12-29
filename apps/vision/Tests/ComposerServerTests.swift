@@ -335,6 +335,57 @@ struct ComposerServerTests {
         #expect(!composer.hasMessage && !composer.isStarting)
     }
 
+    @Test func remembersThePlace() async throws {
+        PromptStub.answers.merge(Self.toBegin) { $1 }
+        PromptStub.answers["GET sidebar-bootstrap"] = """
+            {"projects":[{"id":"proj_1","name":"Shop","kind":"standard","gitRemoteUrl":null,
+              "threads":[{"id":"thr_1","title":"One","environmentId":"env_1","latestAttentionAt":1}],
+              "sources":[{"id":"s1","type":"local_path","hostId":"h1","path":"/shop"}]},
+              {"id":"proj_2","name":"Docs","kind":"standard","gitRemoteUrl":null,"threads":[],
+              "sources":[{"id":"s2","type":"local_path","hostId":"h1","path":"/docs"}]}],
+             "personalProject":{"id":"proj_personal","name":"Personal","kind":"personal",
+              "gitRemoteUrl":null,"threads":[],"sources":[]}}
+            """
+        func provider(_ id: String, _ needs: String) -> String {
+            """
+            {"id":"\(id)","displayName":"\(id)","machineProviderId":null,"requires":{"projectCheckout":
+             \(needs == "checkout"),"gitCheckout":\(needs == "git"),"gitRemote":false,"projectless":
+             \(needs == "none")},"inputs":null,"acceptsEmptyInputs":true,"machineAvailability":{}}
+            """
+        }
+        PromptStub.answers["GET system/environment-providers"] = """
+            {"providers":[\(provider("project-checkout", "checkout")),\(provider("git-worktree", "git")),
+             \(provider("personal-workspace", "none"))]}
+            """
+        /// As after the app was started again.
+        func begin(_ project: String) async -> ThreadStart {
+            let start = ThreadStart(server: server, settings: settings)
+            await start.open(project)
+            return start
+        }
+        let first = await begin("proj_1")
+        #expect(first.places?.place == "project-checkout")
+        first.choose(place: "git-worktree")
+        try await until { first.places?.place == "git-worktree" }
+        #expect(await begin("proj_1").places?.place == "git-worktree")
+
+        // In another project as well, and in the same window.
+        await first.open("proj_2")
+        #expect(first.places?.place == "git-worktree")
+
+        // Another thread's place is only for once.
+        let second = await begin("proj_1")
+        second.choose(place: "reuse")
+        try await until { second.places?.place == "reuse" }
+        #expect(await begin("proj_1").places?.place == "git-worktree")
+
+        // Without a project there's none, which changes nothing for the others.
+        let third = await begin("proj_personal")
+        #expect(third.places?.place == "personal-workspace")
+        third.choose(place: "personal-workspace")
+        #expect(await begin("proj_1").places?.place == "git-worktree")
+    }
+
     /// A new thread for a project whose plugin has this ready for a coordinator.
     private func start(_ setup: String?) async throws -> (Composer, ThreadStart) {
         PromptStub.answers.merge(Self.toBegin) { $1 }
