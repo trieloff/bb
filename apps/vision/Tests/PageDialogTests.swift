@@ -38,6 +38,7 @@ struct PageDialogTests {
         #expect(asked.label(of: try #require(asked.main)) == "Delete")
 
         dialogs.answer(try #require(asked.main), writing: "", in: nil)
+        dialogs.answer(try #require(asked.main), writing: "", in: nil)
         #expect(dialogs.alert == nil)
         // SwiftUI also says that the alert went away.
         dialogs.dismiss(asked)

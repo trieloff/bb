@@ -164,6 +164,18 @@ struct ComposerServerTests {
         #expect(!composer.hasMessage && composer.problem == nil)
     }
 
+    @Test func sendsOnceHoweverOftenItsPressed() async throws {
+        PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"sent"}"#
+        let composer = composer()
+        write("One", in: composer)
+        composer.submit()
+        composer.submit()
+        try await until { hasAsked("POST threads/thr_1/send") }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(PromptStub.requests.filter { $0.what == "POST threads/thr_1/send" }.count == 1)
+        #expect(composer.problem == nil)
+    }
+
     @Test func takesBackWhatCouldNotBeSent() async throws {
         let composer = composer()
         write("One", in: composer)

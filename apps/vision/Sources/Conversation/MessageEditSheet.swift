@@ -41,6 +41,7 @@ struct MessageEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(action, systemImage: "checkmark") {
+                        guard !isSaving else { return }
                         isSaving = true
                         Task {
                             failure = await save(text)
