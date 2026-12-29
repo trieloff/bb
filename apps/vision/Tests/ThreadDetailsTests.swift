@@ -63,6 +63,28 @@ struct ThreadDetailsTests {
         #expect(try changes(#""c":{"outcome":"failed","message":"No"}"#) == nil)
     }
 
+    @Test func listsTheCommitsOfAllFolders() throws {
+        func commit(_ name: String, at time: Int) -> String {
+            #"{"sha":"\#(name)\#(name)","shortSha":"\#(name)","subject":"Say \#(name)","authorName":"A","authoredAt":\#(time)}"#
+        }
+        let rows = #"""
+            {"ok":true,"result":{
+              "a":{"workspace":{"allChanges":{"insertions":0,"deletions":0,"fileCount":0},"mergeBase":{"commits":[\#(commit("b", at: 2)),\#(commit("a", at: 1))]}}},
+              "b":{"workspace":{"allChanges":{"insertions":0,"deletions":0,"fileCount":0},"mergeBase":{"commits":[\#(commit("c", at: 3))]}}},
+              "c":{"workspace":{"allChanges":{"insertions":0,"deletions":0,"fileCount":0},"mergeBase":null}},
+              "d":{"outcome":"failed","message":"No"}}}
+            """#
+        #expect(try ThreadFacts.commits(Data(rows.utf8)).map(\.shortSha) == ["c", "b", "a"])
+    }
+
+    @Test func tellsWhenAParentHearsOfIt() {
+        func news(_ thread: String) -> ThreadFacts.ParentNews? { ThreadFacts.parentNews(Data(thread.utf8)) }
+        #expect(news(#"{"parentThreadId":"p","parentNotifications":"stuck"}"#) == .stuck)
+        #expect(news(#"{"parentThreadId":null,"parentNotifications":"auto"}"#) == nil)
+        // An older server doesn't say.
+        #expect(news(#"{"parentThreadId":"p"}"#) == nil)
+    }
+
     @Test func sumsUpPullRequests() throws {
         let merged = try pull("merged", "merged", "passing")
         let ready = try pull("open", "ready_to_merge", "passing")
