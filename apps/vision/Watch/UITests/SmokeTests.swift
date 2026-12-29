@@ -13,7 +13,8 @@ final class SmokeTests: XCTestCase {
         var server: String?
         var credential: String?
         var isHandedOver = false
-        var undoTime = 5.0
+        /// Only for a test of what comes once an answer can't be taken back any more.
+        var undoTime: Double?
         var waiting = "queue"
         var pending: [String: [String]] = [:]
         var leftOut: [String] = []
@@ -57,7 +58,7 @@ final class SmokeTests: XCTestCase {
     private func heard() throws -> String { String(decoding: try ask("heard"), as: UTF8.self) }
 
     private func begin(
-        having waiting: String = "queue", isConnected: Bool = true, undoTime: Double = 5
+        having waiting: String = "queue", isConnected: Bool = true, undoTime: Double? = nil
     ) throws {
         let server = try address("BB_SERVER")
         try begin(
@@ -68,6 +69,9 @@ final class SmokeTests: XCTestCase {
         struct Answer: Decodable { let hasBegun: Bool }
         if !Self.isLaunched {
             app.launchArguments = ["-rehearse", try address("BB_SERVER")]
+            if ProcessInfo.processInfo.environment["BB_LINGERS"] == "1" {
+                app.launchArguments += ["-lingers", "YES"]
+            }
             app.launch()
             Self.isLaunched = true
         }
@@ -167,7 +171,7 @@ final class SmokeTests: XCTestCase {
 
     /// What isn't suggested is a page further.
     func testGivesAnotherAnswer() throws {
-        try begin(undoTime: 1)
+        try begin()
         openCards()
         reach(card("Which teal"), "The question isn't there")
         expect(button("more-answers"), "The other answers have gone")
@@ -210,7 +214,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testSaysItInOnesOwnWords() throws {
-        try begin(having: "calm", undoTime: 1)
+        try begin(having: "calm")
         reach(button("coordinators"), "There's no way to the coordinators")
         button("coordinators").tap()
         let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch
@@ -231,7 +235,7 @@ final class SmokeTests: XCTestCase {
     }
 
     func testSendsAgainWhatDidNotGoOut() throws {
-        try begin(having: "calm", undoTime: 1)
+        try begin(having: "calm")
         reach(button("coordinators"), "There's no way to the coordinators")
         button("coordinators").tap()
         let mate = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Harbor'")).firstMatch

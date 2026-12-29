@@ -22,12 +22,12 @@ struct SharedServersTests {
             """#)
     }
 
-    private func command(_ line: String) throws -> TimelineRow {
+    private func command(sharing ports: [Int]) throws -> TimelineRow {
         try row(
             #"""
             {"kind":"run","id":"r","startedAt":1,"isLive":false,"pictures":[],"calls":[
-             {"id":"c","title":"\#(line)","isCommand":true,"glyph":"terminal","state":"done",
-              "startedAt":1,"added":0,"removed":0,"hasContent":true,"version":"1"}]}
+             {"id":"c","title":"bb","isCommand":true,"glyph":"terminal","state":"done",
+              "startedAt":1,"added":0,"removed":0,"hasContent":true,"ports":\#(ports),"version":"1"}]}
             """#)
     }
 
@@ -43,9 +43,8 @@ struct SharedServersTests {
 
     @Test func takesThoseItExposedOnItsOwnMachine() throws {
         let all = try servers(share(8000, on: "air"), share(8000), share(3000), share(80))
-        var traces = ServerTraces(
-            try command("cd app; bb connect expose 8000; bb connect expose 3000 --json"))
-        traces.add(ServerTraces(try command("bb connect unexpose 80")))
+        var traces = ServerTraces(try command(sharing: [8000]))
+        traces.add(ServerTraces(try command(sharing: [3000])))
         #expect(traces.servers(among: all, on: "studio").map(\.port) == [3000, 8000])
         #expect(traces.servers(among: all, on: nil).isEmpty)
     }

@@ -882,6 +882,11 @@ remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
 count on what an earlier one did. After one that failed, a picture of the screen
 is kept with the results and the app is launched again. Nothing is animated or glides
 on after a drag, unless you pass `--animated`.
+
+What goes away by itself, such as the offer to take an answer back, stays for two minutes in
+CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what comes
+afterwards names its own time: `begin(undoTime: 2)`.
+
 Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
 
@@ -975,9 +980,11 @@ iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch ea
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
 test that fails gets a second try, and the table says what it failed on at first.
 
-Every test on every device runs each night on `main`, and by hand
-(`.github/workflows/fork-nightly.yml`). Those Macs are several times slower than one's own,
-so this takes hours. It blocks nothing, and doesn't replace a round before a release.
+Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
+iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
+takes any of them, or all. Those Macs are several times slower than one's own, so one device
+takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
+once, and doesn't replace a round before a release.
 
 - `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
   the second try. `--part 1/3` runs a third of a simulator's UI

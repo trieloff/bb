@@ -86,6 +86,12 @@ function shortCommand(command: string): string {
     .slice(0, LONGEST_TITLE);
 }
 
+function sharedPorts(command: string): number[] {
+  return [...command.matchAll(/\bconnect\s+expose\s+(\d{1,5})\b/gu)].map(
+    ([, port]) => Number(port),
+  );
+}
+
 function toolTitle(title: string): string {
   return title
     .replace(/^(?:Ran|Running|Ran tool|Running tool) (?=mcp__)/u, "")
@@ -255,6 +261,7 @@ export function displayCall(row: CallRow): DisplayCall {
     removed: isEdit ? row.change.diffStats.removed : 0,
     hasContent: hasContent(row),
     ...expectedLook(row),
+    ports: row.workKind === "command" ? sharedPorts(row.command) : [],
     version: [row.status, sizeOf(row), steps].join(":"),
   };
 }

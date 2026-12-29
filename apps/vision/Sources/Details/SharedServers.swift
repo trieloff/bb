@@ -41,7 +41,7 @@ struct ServerTraces: Equatable {
         case .answer(let answer) where !answer.isLive:
             hosts = Set(answer.text.links.compactMap { $0.url.host()?.lowercased() })
         case .run(let run):
-            for call in run.calls where call.isCommand { ports.formUnion(Self.ports(in: call.title)) }
+            ports = Set(run.calls.flatMap(\.ports))
         default: break
         }
     }
@@ -49,11 +49,6 @@ struct ServerTraces: Equatable {
     mutating func add(_ other: Self) {
         hosts.formUnion(other.hosts)
         ports.formUnion(other.ports)
-    }
-
-    static func ports(in command: String) -> [Int] {
-        guard command.contains("expose") else { return [] }
-        return command.matches(of: /\bconnect\s+expose\s+(\d{1,5})\b/).compactMap { Int($0.output.1) }
     }
 
     /// Those of them that are the thread's, which works on the machine `hostID`.

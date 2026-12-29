@@ -1,7 +1,7 @@
 const MINUTE = 60_000;
 const [CHECKOUT, SEARCH] = ["thr_demo00000002", "thr_demo00000003"];
 export const PUT_AWAY = "thr_archived01";
-const GONE = "thr_gone000001";
+export const GONE = "thr_gone000001";
 const PULL = "https://github.com/example/demo/pull/211";
 
 const call = (workKind, rest) => ({

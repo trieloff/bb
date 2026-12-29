@@ -44,7 +44,7 @@ runs:
       shell: bash
       run: |
         for results in apps/vision/build/test/runs/*/*.xcresult; do
-          xcrun xcresulttool export attachments --only-failures \
+          xcrun xcresulttool export attachments \
             --path "$results" --output-path "${results%.xcresult}-pictures" || true
         done
     - name: Keep the log and the pictures of failures
