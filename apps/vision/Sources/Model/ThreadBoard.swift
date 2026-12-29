@@ -483,6 +483,7 @@ final class ThreadBoard {
             state.settled?.map {
                 $0.summary(projectName: names[$0.projectId] ?? "Another project", at: .now)
             } ?? self.decisions?.settled ?? []
+        decisions.projects = state.projects ?? self.decisions?.projects ?? [:]
         return decisions
     }
 
@@ -514,6 +515,8 @@ final class ThreadBoard {
         var decisions = Decisions()
         /// Nil when they couldn't be read.
         var settled: [SidebarBootstrap.Thread]?
+        /// The same.
+        var projects: [String: ProjectState]?
     }
 
     private static func decisions(_ session: ServerSession) async -> Result<PluginState, any Error> {
@@ -525,6 +528,7 @@ final class ThreadBoard {
             async let settings = try? send(
                 Request(method: "GET", path: DecisionsAnswer.settings), session)
             async let settled = try? settled(session)
+            async let projects = try? send(rpc("listProjectStates"), session)
             var state = PluginState()
             state.decisions.coordinators = try DecisionsAnswer.coordinators(try await coordinators)
             try DecisionsAnswer.readLifecycle(try await lifecycle, into: &state.decisions)
@@ -535,6 +539,7 @@ final class ThreadBoard {
                 state.decisions.groupsByProject = isGrouping
             }
             state.settled = await settled
+            state.projects = await projects.flatMap { try? DecisionsAnswer.projects($0) }
             return .success(state)
         } catch {
             return .failure(error)
