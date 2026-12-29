@@ -868,6 +868,8 @@ leases and a time budget. All checkouts share one set of simulators instead, whi
 be another worktree's to it, and the script's own queue sees to it that only one is in
 use. It only ever shuts down, erases or deletes simulators with exactly the names it
 gives them, such as `iPhone 18 Pro [bb Vision tests]`.
+Each has the newest system installed for its model. Once there's a newer one, the next run
+makes the simulator anew and deletes the old one.
 
 The iPhone 18 Pro and the Apple Vision Pro run every test. The iPhone Duo and the iPad
 run the UI tests of what's laid out differently there, or only exists there: the list
@@ -1001,14 +1003,15 @@ or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for th
 checks every target `project.yml` has for the platform, unit and UI tests too, so a new
 target or folder needs nothing here. It takes the packages' modules, which each build puts
 in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
-check fails and says which build brings them. One check runs at a time, the others wait.
+check fails and says which build brings them. Two checks run at once. The others wait in line
+and say how many are ahead, so give one more time than a `timeout` of a few minutes then.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
 committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
-for the same again gets it without a build. The newest two stay, those in use, and for a day
-the latest of each checkout for each platform, twelve at most. So one builds, and the others
-test:
+for the same again gets it without a build. What's in use stays, and for a day the latest of
+each checkout for each platform: twelve at most, and no more than 3 GB together, for which the
+oldest go first. So one builds, and the others test:
 
 ```sh
 node Scripts/test.mjs --build-only phone vision
