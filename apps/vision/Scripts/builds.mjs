@@ -11,6 +11,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  utimesSync,
 } from "node:fs";
 import path from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -25,9 +26,11 @@ import {
 const BUILDS = path.join(CACHE, "builds");
 const MODULES = path.join(CACHE, "modules");
 const NOTE = "build.json";
+const NOTE_OF_MODULES = "versions.json";
 const KEPT = 2;
 const MOST_KEPT = 12;
 const DAY = 24 * 60 * 60 * 1000;
+const MODULES_KEPT = 7 * DAY;
 const BUILT_FROM = ["apps/vision", "packages"];
 
 const git = (repo, ...args) =>
@@ -233,7 +236,7 @@ export async function keepBuild({ state, checkout, sdk, products, source }) {
   return buildOf(state, [sdk]);
 }
 
-function digestOf(folder) {
+function codeOf(folder) {
   const files = globSync(["Package.swift", "Sources/**/*.swift"], {
     cwd: folder,
   }).sort();
@@ -253,7 +256,7 @@ export function packagesOf(project, app) {
       /^ {4}(revision|exactVersion|version|from|branch|path): *(\S+)/mu.exec(
         lines,
       ) ?? [];
-    return [name, key === "path" ? digestOf(path.join(app, value)) : value];
+    return [name, key === "path" ? codeOf(path.join(app, value)) : value];
   });
   if (packages.length === 0 || packages.some(([, version]) => !version))
     throw new Error("Can't read the packages' versions in project.yml");
@@ -271,7 +274,13 @@ export function versionsFor(app) {
   return { ...packagesOf(project, app), swift };
 }
 
-export const modulesFor = (platform) => path.join(MODULES, platform);
+const digestOf = (text) =>
+  createHash("sha256").update(text).digest("hex").slice(0, 8);
+
+export function modulesFor(platform, versions) {
+  const mark = digestOf(JSON.stringify(Object.entries(versions).sort()));
+  return path.join(MODULES, `${platform}-${mark}`);
+}
 
 const modulesIn = (folder) =>
   readdirSync(folder)
@@ -291,10 +300,21 @@ function isWhole(module) {
   );
 }
 
+function clearOldModules(now = Date.now()) {
+  for (const name of readdirSync(MODULES)) {
+    if (!/^[a-z]+-[0-9a-f]{8}(?:\.new|\.old)?$/u.test(name)) continue;
+    const folder = path.join(MODULES, name);
+    const note = path.join(folder, NOTE_OF_MODULES);
+    const { mtimeMs } = statSync(existsSync(note) ? note : folder);
+    if (now - mtimeMs > MODULES_KEPT)
+      rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 export function keepModules(platform, products, versions) {
   const modules = modulesIn(products);
   if (modules.length === 0) throw new Error(`No modules in ${products}`);
-  const folder = modulesFor(platform);
+  const folder = modulesFor(platform, versions);
   const [draft, old] = [`${folder}.new`, `${folder}.old`];
   for (const rest of [draft, old])
     rmSync(rest, { recursive: true, force: true });
@@ -305,25 +325,22 @@ export function keepModules(platform, products, versions) {
       path.join(products, module),
       path.join(draft, module),
     ]);
-  writeWhole(path.join(draft, "versions.json"), { versions, modules });
+  writeWhole(path.join(draft, NOTE_OF_MODULES), { versions, modules });
   if (existsSync(folder)) renameSync(folder, old);
   renameSync(draft, folder);
   rmSync(old, { recursive: true, force: true });
+  clearOldModules();
 }
 
 export function lackOfModules(platform, versions) {
-  const folder = modulesFor(platform);
-  const note = readNote(path.join(folder, "versions.json"));
-  if (!note?.modules?.length) return "The packages' modules are missing";
-  const gone = note.modules.filter((name) => !isWhole(path.join(folder, name)));
+  const folder = modulesFor(platform, versions);
+  const note = path.join(folder, NOTE_OF_MODULES);
+  const { modules } = readNote(note) ?? {};
+  if (!modules?.length)
+    return "For these versions, the packages' modules are missing";
+  const gone = modules.filter((name) => !isWhole(path.join(folder, name)));
   if (gone.length > 0) return `Missing of the packages: ${gone.join(", ")}`;
-  const others = Object.keys({ ...note.versions, ...versions }).filter(
-    (name) => note.versions[name] !== versions[name],
-  );
-  if (others.length === 0) return null;
-  return `The packages' modules are of another version: ${others
-    .map(
-      (name) => `${name} ${note.versions[name]} instead of ${versions[name]}`,
-    )
-    .join(", ")}`;
+  const now = new Date();
+  utimesSync(note, now, now);
+  return null;
 }

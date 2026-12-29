@@ -29,6 +29,7 @@ const {
   keepModules,
   lackOfModules,
   latestOf,
+  modulesFor,
   packagesOf,
   productsIn,
   stateOf,
@@ -211,26 +212,21 @@ test("clears what a build left that broke off", async () => {
 
 const versions = { Cart: "1.0", swift: "6" };
 const GIANT = "Giant.framework/Modules/Giant.swiftmodule";
-function makeModules() {
+function makeModules(of = versions) {
   put(path.join(products, "Cart.swiftmodule/arm64.swiftmodule"), "cart");
   put(path.join(products, "Till.swiftmodule"), "till");
   put(path.join(products, `${GIANT}/ios.swiftinterface`), "giant");
   put(path.join(products, "BBVision.swiftmodule/arm64.swiftmodule"), "app");
-  keepModules("ios", products, versions);
-  return path.join(cache, "modules/ios");
+  keepModules("ios", products, of);
+  return modulesFor("ios", of);
 }
 
-test("knows modules that are missing, empty or of other versions", () => {
+test("knows modules that are missing or empty", () => {
   assert.match(lackOfModules("ios", versions), /are missing/u);
   const folder = makeModules();
   assert.equal(lackOfModules("ios", versions), null);
   assert.ok(!existsSync(path.join(folder, "BBVision.swiftmodule")));
   assert.match(lackOfModules("mac", versions), /are missing/u);
-  assert.match(
-    lackOfModules("ios", { ...versions, Cart: "1.1" }),
-    /Cart 1\.0 instead of 1\.1/u,
-  );
-  assert.match(lackOfModules("ios", { ...versions, More: "2" }), /More/u);
   writeFileSync(path.join(folder, "Till.swiftmodule"), "");
   assert.match(lackOfModules("ios", versions), /Till/u);
   makeModules();
@@ -239,6 +235,35 @@ test("knows modules that are missing, empty or of other versions", () => {
   makeModules();
   rmSync(path.join(folder, GIANT, "ios.swiftinterface"));
   assert.match(lackOfModules("ios", versions), /Giant/u);
+});
+
+test("keeps the modules of each set of versions beside the others", () => {
+  const others = { ...versions, Giant: "1" };
+  const old = path.join(cache, "modules/ios/versions.json");
+  put(old, "of the scripts before");
+  const folder = makeModules();
+  assert.match(lackOfModules("ios", others), /are missing/u);
+  assert.notEqual(makeModules(others), folder);
+  const { swift, Cart } = versions;
+  assert.equal(modulesFor("ios", { swift, Cart }), folder);
+  for (const known of [versions, others])
+    assert.equal(lackOfModules("ios", known), null);
+  assert.equal(readFileSync(old, "utf8"), "of the scripts before");
+});
+
+test("clears modules that weren't used for a week", () => {
+  const [gone, used] = ["1", "2"].map((Cart) => ({ ...versions, Cart }));
+  const long = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+  for (const known of [gone, used])
+    utimesSync(path.join(makeModules(known), "versions.json"), long, long);
+  const old = path.join(cache, "modules/ios/versions.json");
+  put(old, "of the scripts before");
+  utimesSync(old, long, long);
+  assert.equal(lackOfModules("ios", used), null);
+  makeModules();
+  assert.match(lackOfModules("ios", gone), /are missing/u);
+  assert.equal(lackOfModules("ios", used), null);
+  assert.ok(existsSync(old));
 });
 
 test("reads the packages' versions, or fails", () => {

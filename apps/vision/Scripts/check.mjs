@@ -95,11 +95,13 @@ function optionsFor(name, sdk) {
 async function check(name, target, options, folder) {
   const { destination, triple, build } = PLATFORMS[name];
   const files = filesOf(APP, target.name, target.target, destination);
-  const lack = target.needsPackages && lackOfModules(name, versionsFor(APP));
+  const versions = target.needsPackages ? versionsFor(APP) : null;
+  const lack = versions && lackOfModules(name, versions);
   if (lack)
     throw new Error(
       `${lack}. A build brings them: node Scripts/test.mjs --build-only ${build}`,
     );
+  const modules = versions && modulesFor(name, versions);
   const { code, output } = await compile([
     ...["swiftc", "-emit-sil", "-Onone", "-wmo", "-j", "4"],
     ...["-o", path.join(folder, `${target.name}.sil`)],
@@ -116,9 +118,7 @@ async function check(name, target, options, folder) {
     ...(files.some((file) => path.basename(file) === "main.swift")
       ? []
       : ["-parse-as-library"]),
-    ...(target.needsPackages
-      ? ["-I", modulesFor(name), "-F", modulesFor(name)]
-      : []),
+    ...(modules ? ["-I", modules, "-F", modules] : []),
     ...(target.needs.length > 0 ? ["-I", folder] : []),
     ...options.all,
     ...(target.isTest ? options.tests : []),
