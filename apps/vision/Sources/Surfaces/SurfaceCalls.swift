@@ -53,11 +53,12 @@ final class SurfaceCalls {
     /// The calls that say whether something can be sent.
     @ObservationIgnored var checks: Set<String> = []
 
-    /// Nothing is calculated for one that nobody can see.
+    /// Nothing is calculated for one that nobody can see, except what was tapped waits for.
     @ObservationIgnored var isAwake = true {
         didSet {
             guard isAwake != oldValue else { return }
-            if isAwake { schedule() } else { runs.values.forEach { $0.script.script.stop(within: 0) } }
+            if !isAwake { for (call, run) in runs where askers[call] == nil { run.script.script.stop(within: 0) } }
+            schedule()
         }
     }
 
@@ -141,8 +142,7 @@ final class SurfaceCalls {
             run.script.script.stop(within: Self.patience)
         }
         tell()
-        guard isAwake else { return }
-        for (call, sites) in waiting where runs[call] == nil {
+        for (call, sites) in waiting where runs[call] == nil && (isAwake || askers[call] != nil) {
             guard SurfaceTurns.shared.take(for: self) else { return }
             turn += 1
             let leash = Leash()

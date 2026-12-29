@@ -48,6 +48,7 @@ struct SurfaceScriptTests {
         "() => Array.prototype.reverse.call({ length: 2 ** 53 - 1 })",
         "() => Array.prototype.join.call({ length: 2 ** 53 - 1 })",
         "() => { const all = new Uint8Array(3e7); for (;;) all.indexOf(1); }",
+        "() => { const all = '[' + '1.25e-7,'.repeat(3e5) + '1]'; for (;;) JSON.parse(all); }",
     ])
     func stopsWhatHasNoEnd(code: String) async throws {
         let start = ContinuousClock.now
@@ -94,6 +95,13 @@ struct SurfaceScriptTests {
         #expect(try await run("(text) => text", .string(text)) == .value(.string(text)))
         #expect(try await run("() => 'x'.repeat(262142)") != .failed)
         #expect(SurfaceCall(["code": .string(String(repeating: " ", count: 32769))]) == nil)
+    }
+
+    @Test func takesResultsAsDeepAsTheWebApp() async throws {
+        let most = try #require(try SurfaceTests.samples.get().limits["resultDepth"])
+        let code = "(depth) => { let all = []; for (let i = 1; i < depth; i++) all = [all]; return all; }"
+        #expect(try await run(code, .integer(most)) != .failed)
+        #expect(try await run(code, .integer(most + 1)) == .failed)
     }
 
     @Test func canBeStopped() async throws {
@@ -256,6 +264,20 @@ struct SurfaceCallTests {
         #expect(try again?.serialized() == #"{"zeta":"z","mid":"x","new":"y"}"#)
     }
 
+    /// Two that differ in nothing else are still two.
+    @Test func tellsOrdersApart() async throws {
+        let code = "(all) => Object.keys(all).join()"
+        let surface = try surface(
+            Self.source(
+                #"{"id":"root","component":"Column","children":["a","b"]},"#
+                    + Self.text("a", code, input: #"{"x":1,"y":2}"#) + ","
+                    + Self.text("b", code, input: #"{"y":2,"x":1}"#)))
+        await surface.calls.settle(within: .seconds(10))
+        #expect(try part("a", of: surface).string(for: "text") == "x,y")
+        #expect(try part("b", of: surface).string(for: "text") == "y,x")
+        #expect(surface.surface?.dataModel.get("/") == ["n": 1])
+    }
+
     /// What's made of a value waits for it, also in a list whose items come and go.
     @Test func calculatesWithinOthersAndInLists() async throws {
         let surface = try surface(
@@ -301,6 +323,12 @@ struct SurfaceCallTests {
         surface.tap(button)
         try await until { surface.remark == .failed }
         #expect(asked.count == 1 && surface.deliveries.isEmpty && surface.canTap(button))
+        // Someone who goes on right after the tap has still sent it.
+        set("/n", 3, in: surface)
+        surface.tap(button)
+        surface.calls.isAwake = false
+        try await until { surface.deliveries["go"] == .sent }
+        #expect(asked.last?["action"]?["context"]?["sum"] == .number(4))
     }
 
     /// Whether it may be sent is known before it is.
@@ -327,6 +355,14 @@ struct SurfaceCallTests {
         surface.tap(button)
         try await until { surface.deliveries["go"] == .sent }
         #expect(count == 1)
+        // Another change while it waits.
+        set("/n", 3, in: surface)
+        surface.tap(button)
+        await Task.yield()
+        set("/n", 9, in: surface)
+        try await until { !surface.canTap(button) && !surface.calls.isWaiting }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(count == 1 && surface.deliveries.isEmpty)
     }
 
     /// Each of a list has its own.

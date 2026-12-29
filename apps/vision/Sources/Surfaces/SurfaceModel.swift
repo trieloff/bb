@@ -129,15 +129,16 @@ final class SurfaceModel {
     /// Triggers the action of a button. Without a tap nothing is ever sent or opened.
     func tap(_ node: Node) {
         guard !desk.isWaiting else { return }
-        let undecided = calls.decides(on: component(of: node)?.id, scope: SurfaceDrawnCall.scope(node.dataContextPath))
-        guard undecided.isEmpty else {
-            Task {
-                for call in undecided { _ = await calls.value(of: call) }
-                if canTap(node) { act(node) }
-            }
-            return
+        guard !undecided(node).isEmpty else { return act(node) }
+        Task {
+            // What it's about may change again meanwhile.
+            while let call = undecided(node).first { _ = await calls.value(of: call) }
+            if canTap(node) { act(node) }
         }
-        act(node)
+    }
+
+    private func undecided(_ node: Node) -> [SurfaceCall] {
+        calls.decides(on: component(of: node)?.id, scope: SurfaceDrawnCall.scope(node.dataContextPath))
     }
 
     private func act(_ node: Node) {

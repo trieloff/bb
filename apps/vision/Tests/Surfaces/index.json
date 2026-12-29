@@ -7,6 +7,7 @@
   "depth": 24,
   "codeBytes": 32768,
   "resultBytes": 262144,
+  "resultDepth": 256,
   "callMemoryBytes": 67108864,
   "callMilliseconds": 5000
  },
@@ -592,6 +593,14 @@
    "why": "too long a result",
    "args": {
     "code": "() => 'x'.repeat(300000)"
+   },
+   "fails": true
+  },
+  {
+   "why": "a result nested too deeply",
+   "args": {
+    "code": "(depth) => { let list = []; while (depth > 1) { list = [list]; depth -= 1; } return list; }",
+    "input": 300
    },
    "fails": true
   }

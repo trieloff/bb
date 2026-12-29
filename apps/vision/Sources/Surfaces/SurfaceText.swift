@@ -50,8 +50,11 @@ struct SurfaceText: Equatable, Sendable {
 
     init(_ text: String, most: Int = Limit.message, check: Check? = nil) throws(Refusal) {
         guard text.utf16.count <= most else { throw .tooLarge }
-        guard let values = SurfaceJSON.values(in: text) else { throw .notJSON }
+        guard var values = SurfaceJSON.values(in: text) else { throw .notJSON }
         guard values.count <= Limit.messages else { throw .tooManyMessages }
+        guard values.allSatisfy({ $0.isWithin(depth: Limit.depth) || !$0.isObject }) else { throw .tooDeep }
+        let calculates = values.contains { $0.hasMember { $0 == "@call" && $1 == "js" } }
+        calls = calculates ? SurfaceSource(text, numbering: &values) : nil
         var messages: [Message] = []
         for value in values {
             guard case .object = value else { throw .notAMessage }
@@ -81,8 +84,6 @@ struct SurfaceText: Equatable, Sendable {
         kinds = graph.kinds
         self.messages = messages.map(\.json)
         hasActions = self.messages.contains { $0.hasMember { $0 == "event" && $1.isObject } }
-        let calculates = self.messages.contains { $0.hasMember { $0 == "@call" && $1 == "js" } }
-        calls = calculates ? SurfaceSource(text) : nil
     }
 
     static let fileEndings = [".a2ui.json", ".a2ui.jsonl"]

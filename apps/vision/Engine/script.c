@@ -77,6 +77,33 @@ static struct tm *guardedLocalTime(const time_t *time, struct tm *parts) {
     return result;
 }
 
+/// And one around reading a number. `JSON.parse` reads many in one step.
+static double guardedNumber(const char *text, char **end) {
+    BBScript *script = enter();
+    double number = strtod(text, end);
+    done(script);
+    return number;
+}
+
+/// The engine has one lock for all of its runtimes, and sets it up once.
+static int guardedLock(pthread_mutex_t *lock) {
+    enter();
+    return pthread_mutex_lock(lock);
+}
+
+static int guardedUnlock(pthread_mutex_t *lock) {
+    int result = pthread_mutex_unlock(lock);
+    done(pthread_getspecific(current));
+    return result;
+}
+
+static int guardedOnce(pthread_once_t *once, void (*prepare)(void)) {
+    BBScript *script = enter();
+    int result = pthread_once(once, prepare);
+    done(script);
+    return result;
+}
+
 /// What would end the app ends the call.
 _Noreturn static void endCall(void) {
     BBScript *script = pthread_getspecific(current);
@@ -85,9 +112,17 @@ _Noreturn static void endCall(void) {
 }
 
 #define localtime_r guardedLocalTime
+#define strtod guardedNumber
+#define pthread_mutex_lock guardedLock
+#define pthread_mutex_unlock guardedUnlock
+#define pthread_once guardedOnce
 #define abort endCall
 #include "quickjs-amalgam.c"
 #undef abort
+#undef pthread_once
+#undef pthread_mutex_unlock
+#undef pthread_mutex_lock
+#undef strtod
 #undef localtime_r
 // The engine forbids itself these.
 #undef malloc
