@@ -101,13 +101,27 @@ actor ServerLink {
         request.timeoutInterval = patience
         if body != nil { request.setValue(type, forHTTPHeaderField: "content-type") }
         try await authorize(&request)
-        let (data, response) = try await load(request, canRepeat: canRepeat)
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        return try checked(try await load(request, canRepeat: canRepeat))
+    }
+
+    /// Sends a file as it is, without having all of it in memory.
+    func upload(_ file: URL, to path: String, type: String) async throws -> Data {
+        var request = URLRequest(url: profile.serverURL.appending(path: "api/v1/\(path)"))
+        request.httpMethod = "POST"
+        request.httpShouldHandleCookies = false
+        request.timeoutInterval = 120
+        request.setValue(type, forHTTPHeaderField: "content-type")
+        try await authorize(&request)
+        return try checked(try await client.session.upload(for: request, fromFile: file))
+    }
+
+    private func checked(_ answer: (data: Data, response: URLResponse)) throws -> Data {
+        let status = (answer.response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             if status == 401 { cookie = nil }
             throw Failure.status(status)
         }
-        return data
+        return answer.data
     }
 
     /// A connection that was kept may turn out to be gone once it's needed, above all on a

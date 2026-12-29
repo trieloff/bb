@@ -206,7 +206,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **A message's menu**: long-press a message to reply, which quotes it, to copy it,
   take a part of its text or share it. From an answer you can also ask about it in a
   side chat, or go on from there in a new thread, and your own you can edit and send
-  again. Each is only there where the server and the agent can do it.
+  again. "Send to thread…" quotes it in another thread or a new one, with a link back
+  and a word of yours. Each is only there where the server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. It's one row, also while you write, and grows by a few lines
   before it scrolls. You can write at once, before bb's page is there. What you
@@ -477,6 +478,22 @@ launch argument `-pretendFold 475` has a debug build act as if the display were
 folded across at that height.
 
 ## Outside the app
+
+### The share sheet
+
+Text, links, pictures, recordings and files of other apps go to a thread or begin one from
+the system's share sheet, on iPhone, iPad, Mac and Apple Vision Pro (`Share`, the target
+`BBVisionShare`). It's the same screen as for a message in the app, `Sources/Sharing`. A new
+thread gets the agent, model and place its project usually has.
+
+- It signs in as the widgets do, so the app has to be paired first. A direct server that asks
+  for a sign-in on its page can't be reached from there.
+- iOS ends a share sheet that takes much memory. So files are read and sent one after the
+  other, a form goes from a file, and a HEIC picture is converted to at most 4096 pixels a side.
+- On a Mac an app group is no group of the keychain's, so app and share sheet have
+  `BB_KEYCHAIN_GROUP` in common there.
+
+### Widget, Live Activity and watch
 
 Three things show what waits without the app: a Home Screen widget and a Live
 Activity (`Widgets`, the target `BBVisionWidgets`), and an Apple Watch app (`Watch`,
@@ -1037,9 +1054,9 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
 
 ## TestFlight
 
-1. In the Apple Developer portal, register an App ID of your own, and three more that
-   end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
-   `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
+1. In the Apple Developer portal, register an App ID of your own, and four more that
+   end in `.widgets`, `.share`, `.watch` and `.watch.widgets`. Register the app group
+   `group.<App ID>` and turn App Groups on for all five, with that group. Make an App
    Store profile for each and install them.
 2. In App Store Connect, create the app with that bundle ID, and iOS, visionOS and
    macOS as its platforms.
@@ -1050,12 +1067,14 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    DEVELOPMENT_TEAM = ABCDE12345
    BB_VISION_PROFILE = bb Vision App Store
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
+   BB_VISION_SHARE_PROFILE = bb Vision Share App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    BB_VISION_MAC_PROFILE = bb Vision Mac App Store
+   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    ```
 
-   The last is of the type Mac Catalyst App Store. The Mac's package also needs a Mac
+   The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac
    Installer Distribution certificate.
 
 4. Upload with an App Store Connect API key, once for each platform:
@@ -1084,13 +1103,13 @@ whose Macs has begun, and the last one starts them again, however the uploads en
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 
-| Secret                                                                                                                     | What it is                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_XCCONFIG`                                                                                                           | All of `Config/Local.xcconfig`                                                                                 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                         | The App Store Connect API key                                                                                  |
-| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                     | The Apple Distribution certificate with its key                                                                |
-| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                         | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
-| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE` and `MAC_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
+| Secret                                                                                                                                                           | What it is                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_XCCONFIG`                                                                                                                                                 | All of `Config/Local.xcconfig`                                                                                 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                                                               | The App Store Connect API key                                                                                  |
+| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                                                           | The Apple Distribution certificate with its key                                                                |
+| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                                                               | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
+| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `SHARE_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE`, `MAC_PROFILE` and `MAC_SHARE_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
 
 `Scripts/signing.sh` installs them on the runner and removes them afterwards.
 
