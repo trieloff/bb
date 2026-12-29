@@ -876,13 +876,8 @@ for what bb's page asks for.
 
 Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
 recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in
-server writes that into its own. Its recording is two seconds of teal:
-
-```sh
-ffmpeg -f lavfi -i color=c=teal:s=64x128:r=5:d=2 -c:v libx264 -pix_fmt yuv420p \
-  -movflags use_metadata_tags+faststart -metadata com.apple.quicktime.author=ReplayKitRecording \
-  recording.mov
-```
+server writes that into its own. Its recording is two seconds of teal, made with `AVAssetWriter`
+and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
