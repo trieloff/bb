@@ -7,6 +7,8 @@ import XCTest
 final class SmokeTests: XCTestCase {
     private let app = XCUIApplication()
     private static var isLaunched = false
+    /// How many times longer all waits are: more than once on a slow Mac.
+    private let patience = ProcessInfo.processInfo.environment["BB_PATIENCE"].flatMap(Double.init) ?? 1
 
     /// What a test begins with; see stand-in-rehearsal.mjs.
     private struct Beginning: Encodable {
@@ -62,7 +64,7 @@ final class SmokeTests: XCTestCase {
     ) throws {
         let server = try address("BB_SERVER")
         try begin(
-            Beginning(server: isConnected ? server : nil, undoTime: undoTime, waiting: waiting))
+            Beginning(server: isConnected ? server : nil, undoTime: undoTime.map { $0 * patience }, waiting: waiting))
     }
 
     private func begin(_ beginning: Beginning) throws {
@@ -81,7 +83,7 @@ final class SmokeTests: XCTestCase {
     }
 
     private func until(within seconds: Double = 8, _ isSo: () throws -> Bool) rethrows -> Bool {
-        let end = Date.now.addingTimeInterval(seconds)
+        let end = Date.now.addingTimeInterval(seconds * patience)
         while Date.now < end {
             if try isSo() { return true }
             RunLoop.current.run(until: .now.addingTimeInterval(0.05))

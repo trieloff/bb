@@ -61,9 +61,13 @@ struct AgentPageTests {
             <script>document.getElementById("told").style.height = 1000 + innerWidth + "px"</script></body>
             """
         _ = try await show(width, size: size)
-        for _ in 0..<100 where (heard.height ?? 0) < 1000 { try await Task.sleep(for: .milliseconds(20)) }
+        // It may tell its height once before it has its width.
+        let expected = 1000 + 400 / scale
+        for _ in 0..<1500 where abs((heard.height ?? 0) - expected) >= 3 {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         let height = try #require(heard.height)
-        #expect(abs(height - 1000 - 400 / scale) < 3)
+        #expect(abs(height - expected) < 3)
     }
 
     /// Long out of sight, it's only let go of if nobody put anything into it.

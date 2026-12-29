@@ -28,9 +28,44 @@ env:
   NODE_VERSION: "22.x"
   PNPM_VERSION: "12.26.0"
 
+# After a merge there's only the joined state to check, which each pull request was tested
+# with nearly as it is. So the run goes without the UI tests and takes no more than two of
+# the five Macs, for pull requests may be waiting.
 jobs:
+  scope:
+    name: What to run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      runs: ${{ steps.scope.outputs.runs }}
+      macs: ${{ steps.scope.outputs.macs }}
+      tests: ${{ steps.scope.outputs.tests }}
+    steps:
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs=true
+          macs=5
+          units='{"name":"iPhone","device":"phone","tests":"--only BBVisionTests"},{"name":"Apple Watch","device":"watch","tests":"--brief"}'
+          screens=',{"name":"iPhone (screens)","device":"phone","tests":"--brief"}'
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            macs=1
+            screens=
+            # The same commit is tested once.
+            merged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/merge/after" --jq .object.sha || true)"
+            if [[ "$GITHUB_REF_NAME" != merge/after && "$merged" == "$GITHUB_SHA" ]]; then runs=false; fi
+          fi
+          {
+            echo "runs=$runs"
+            echo "macs=$macs"
+            echo "tests=[$units$screens]"
+          } | tee -a "$GITHUB_OUTPUT"
+
   checks:
     name: Style and packages
+    needs: scope
+    if: needs.scope.outputs.runs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -53,6 +88,8 @@ jobs:
 
   demo-server:
     name: Demo server
+    needs: scope
+    if: needs.scope.outputs.runs == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -61,8 +98,11 @@ jobs:
 
   build:
     name: Build for ${{ matrix.name }}
+    needs: scope
+    if: needs.scope.outputs.runs == 'true'
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
       matrix:
         include:
           - { name: Apple Vision Pro, device: vision }
@@ -83,14 +123,12 @@ jobs:
   # builds above, that makes five Macs, as many as GitHub gives at once.
   test:
     name: Build and test on ${{ matrix.name }}
-    needs: demo-server
+    needs: [scope, demo-server]
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
       matrix:
-        include:
-          - { name: iPhone, device: phone, tests: --only BBVisionTests }
-          - { name: iPhone (screens), device: phone, tests: --brief }
-          - { name: Apple Watch, device: watch, tests: --brief }
+        include: ${{ fromJSON(needs.scope.outputs.tests) }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:

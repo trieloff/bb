@@ -45,7 +45,7 @@ extension SmokeTests {
             thread(titles[0]).rest()
             let hasMoved = until(within: 2.5) { titles.map { thread($0).place?.minY } != places }
             XCTAssertFalse(hasMoved, "The rows moved when \(title) was read")
-            XCTAssertTrue(stopsSaying("Unread", title), "\(title) is still unread")
+            XCTAssertTrue(stopsSaying("Unread", title, atMost: 15), "\(title) is still unread")
             _ = try ask("slow/0", Data())
         }
     }

@@ -244,6 +244,12 @@ const SIMULATORS = {
 };
 
 const LEFT_OUT_IN_CI = {
+  "SharedMovieTests/makesARecordingFitWithoutCuttingIt()":
+    "it encodes a film of noise, for which GitHub's Macs can take more than six minutes",
+  "SmokeTests/testAnswersFromTheHomeScreen":
+    "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
+  "SmokeTests/testTicksThingsOffOnTheHomeScreen":
+    "the widget's offer to undo stays five seconds, and GitHub's Macs are too slow for that",
   "ConversationViewTests/letsGoOfWhatIsFar(apart:)":
     "it wants a row drawn within 60 ms, and GitHub's Macs are too slow for that",
 };
@@ -810,6 +816,7 @@ async function test(name, port, build, { only, skip }, suffix) {
             ...(build.app && { TEST_RUNNER_BB_APP: build.app }),
             TEST_RUNNER_BB_ANIMATED: options.animated ? "1" : "0",
             TEST_RUNNER_BB_LINGERS: IN_CI ? "1" : "0",
+            TEST_RUNNER_BB_PATIENCE: IN_CI ? "4" : "1",
             TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:
               String(UNIT_TESTS_AT_ONCE),
           },

@@ -400,6 +400,8 @@ struct SurfaceHeightTests {
             .environment(conversation)
             .environment(model))
         staged.window.isHidden = false
+        // The first layout may take a while; what counts is what comes after it.
+        for _ in 0..<300 where heights.all.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
         try await Task.sleep(for: .milliseconds(600))
         return heights.all
     }
@@ -417,7 +419,7 @@ struct SurfaceHeightTests {
                         defaults: UserDefaults(suiteName: "SurfaceTests")!,
                         credentials: CredentialStore(service: "SurfaceTests"))))
         staged.window.isHidden = false
-        try await Task.sleep(for: .milliseconds(300))
+        for _ in 0..<300 where height <= 20 { try await Task.sleep(for: .milliseconds(100)) }
         #expect(height > 20)
     }
 
