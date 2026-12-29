@@ -320,6 +320,7 @@ struct PaletteView: View {
 }
 
 private struct PaletteRow: View {
+    @ScaledMetric(relativeTo: .subheadline) private var signs = 26.0
     let row: Palette.Row
     let isChosen: Bool
     let open: () -> Void
@@ -327,7 +328,7 @@ private struct PaletteRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                sign.frame(width: 26).accessibilityHidden(true)
+                sign.frame(width: signs).accessibilityHidden(true)
                 Text(row.title.attributed).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 if let place = row.place {

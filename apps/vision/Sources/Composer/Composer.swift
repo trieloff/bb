@@ -73,8 +73,6 @@ final class Composer {
 
     // For Composer+Suggesting.
     var suggestions: PromptSuggestions?
-    /// How high the list of them would like to be.
-    var suggestionsHeight = 0.0
     /// Where in the window the list hangs above.
     var frame = CGRect.zero
     @ObservationIgnored var found: SuggestionMatch.Found?

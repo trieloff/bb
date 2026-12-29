@@ -45,11 +45,24 @@ struct ConversationViewTests {
             """
     }
 
-    private func show(_ order: [String]?, _ rows: [String], isOpening: Bool = false) async throws {
+    /// A line that opens.
+    private static func line(_ id: String, lines: Int, isOpen: Bool) -> String {
+        let text = Array(repeating: "A line of \(id).", count: lines).joined(separator: "\\n\\n")
+        return """
+            {"kind":"notice","id":"\(id)","sort":"system","startedAt":1,"messageSeq":2,
+             "from":null,"automationId":null,
+             "title":{"segments":[],"notes":[],"tone":"default","path":null,"plain":"B"},"text":"\(text)",
+             "attachments":{"images":[],"files":[]},"isOpen":\(isOpen)}
+            """
+    }
+
+    private func show(
+        _ order: [String]?, _ rows: [String], isOpening: Bool = false, isWorking: Bool = false
+    ) async throws {
         let ids = try order.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
         let json = """
             {"order":\(ids ?? "null"),"rows":[\(rows.joined(separator: ","))],
-             "working":null,"hasOlder":false,"requests":[]}
+             "working":\(isWorking ? #"{"label":"Working","details":null,"startedAt":1}"# : "null"),"hasOlder":false,"requests":[]}
             """
         conversation.show(
             try JSONDecoder().decode(TimelineEngine.Update.self, from: Data(json.utf8)),
@@ -326,5 +339,72 @@ struct ConversationViewTests {
         // Closed again, nothing empty is left below.
         try await show(nil, [Self.answer("d", lines: 2)], isOpening: true)
         #expect(try abs(below) < 2)
+    }
+
+    // MARK: - Unfolding
+
+    private func unfold(_ id: String, lines: Int, isWorking: Bool = false) async throws {
+        try await show(
+            nil, [Self.line(id, lines: lines, isOpen: true)], isOpening: true, isWorking: isWorking)
+        try await settle()
+    }
+
+    /// It opens downwards, which at the end is behind the message box.
+    @Test(arguments: [false, true]) func showsWhatWasUnfoldedAtTheEnd(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
+        let rows = ["a", "b", "c"].map { Self.answer($0) }
+        try await show(["a", "b", "c", "n"], rows + [Self.line("n", lines: 6, isOpen: false)])
+        try await comes { try abs(below) < 2 }
+        let before = try scroll.contentSize.height
+        try await unfold("n", lines: 6)
+        #expect(try scroll.contentSize.height > before + 100)
+        let hidden = try below
+        #expect(hidden < 6, "\(hidden) of it are out of sight")
+    }
+
+    @Test(arguments: [false, true]) func showsTheBeginningOfWhatIsHigherThanTheScreen(apart: Bool) async throws {
+        lay(footer: 80, apart: apart)
+        let rows = ["a", "b", "c"].map { Self.answer($0) }
+        try await show(["a", "b", "c", "n"], rows + [Self.line("n", lines: 40, isOpen: false)])
+        try await comes { try abs(below) < 2 }
+        // The line is 34 high, and nothing else comes before the edge.
+        let top = try scroll.contentSize.height - RowSight.edge - 34
+        try await unfold("n", lines: 40)
+        let seen = try scroll.bounds.minY + scroll.adjustedContentInset.top
+        #expect(seen < top && top < seen + 30, "It begins \(top - seen) below the top")
+        #expect(try below > 200)
+    }
+
+    @Test func staysWhereAllOfItShows() async throws {
+        let rows = ["a", "b", "c"].map { Self.answer($0) }
+        try await show(["a", "b", "n", "c"], rows + [Self.line("n", lines: 2, isOpen: false)])
+        try await comes { try abs(below) < 2 }
+        let offset = try scroll.contentOffset.y
+        try await unfold("n", lines: 2)
+        #expect(try abs(scroll.contentOffset.y - offset) < 1)
+        #expect(try below > 40)
+    }
+
+    /// Opened further up it goes down as well, but not while an answer comes in.
+    @Test(arguments: [false, true]) func leavesWhoReadsWhileAnAnswerComesIn(isWorking: Bool) async throws {
+        let rows = ["a", "b", "c", "d"].map { Self.answer($0) }
+        try await show(
+            ["a", "b", "n", "c", "d"], rows + [Self.line("n", lines: 12, isOpen: false)], isWorking: isWorking)
+        try await comes { try abs(below) < 2 }
+        try await scrollUp(by: 300)
+        let offset = try scroll.contentOffset.y
+        try await unfold("n", lines: 12, isWorking: isWorking)
+        let opened = try scroll.contentOffset.y
+        #expect((opened > offset + 20) == !isWorking)
+        // What comes in then moves nothing.
+        try await show(nil, [Self.answer("d", lines: 14)], isWorking: isWorking)
+        #expect(try abs(scroll.contentOffset.y - opened) < 1)
+    }
+
+    @Test(arguments: [
+        (100.0...200.0, 0.0), (100...500, 0), (400...600, 112), (450...900, 338), (120...900, 8), (50...900, 0),
+    ])
+    func goesOnlyAsFarAsItHasTo(_ part: ClosedRange<Double>, _ step: Double) {
+        #expect(ScrollKeeper.step(toShow: part, in: 100...500) == step)
     }
 }

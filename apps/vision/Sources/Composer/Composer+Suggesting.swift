@@ -99,7 +99,7 @@ extension Composer {
         guard groups.isEmpty else {
             // What's chosen stays that, whatever comes after it.
             let current = shown(for: found)?.current ?? groups.first?.items.first?.id
-            let next = PromptSuggestions(groups: groups, current: current, about: found)
+            let next = PromptSuggestions(groups: groups, current: current, about: found, isAll: isAll)
             if next != suggestions { suggestions = next }
             if isTaking { _ = press(.enter) }
             return

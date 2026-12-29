@@ -85,7 +85,22 @@ final class ScrollKeeper {
     /// How many screens it runs at most to get there.
     private static let run = 2.0
 
+    /// What the person has just unfolded, until they go on from there or it folds.
+    private var unfolded: Unfolded?
+    private struct Unfolded {
+        weak var view: Unfolding?
+        var hasGrown = false
+    }
+    private var isShowingSoon = false
+    /// Whether the agent is at work, so that an answer may come in.
+    var isWorking: () -> Bool = { false }
+
     func goToEnd() {
+        unfolded = nil
+        runToEnd()
+    }
+
+    private func runToEnd() {
         guard let scroll else { return }
         letGo()
         isGoingToEnd = true
@@ -134,7 +149,8 @@ final class ScrollKeeper {
         wasAtEnd = isAtEnd
         let place = takeGrowth()
         // Opening something is a move as well.
-        if place == .inside { letGo() }
+        if place == .inside { letGo() } else { unfolded = nil }
+        unfolded?.hasGrown = true
         switch place {
         case _ where held != nil:
             keepEnd(of: scroll)
@@ -147,6 +163,61 @@ final class ScrollKeeper {
             keepEnd(of: scroll)
         }
         settle(scroll)
+        showUnfoldedSoon()
+    }
+
+    // MARK: - What was unfolded
+
+    /// Who reads further up while an answer comes in stays there.
+    fileprivate func unfold(_ view: Unfolding) {
+        guard let scroll, view.isDescendant(of: scroll), isAtEnd || !isWorking() else { return }
+        unfolded = Unfolded(view: view)
+    }
+
+    fileprivate func fold(_ view: Unfolding) {
+        if unfolded?.view === view { unfolded = nil }
+    }
+
+    fileprivate func sizeChanged(of view: Unfolding) {
+        if unfolded?.view === view { showUnfoldedSoon() }
+    }
+
+    /// Once all of this change is laid out. What was opened may take several steps to its size.
+    private func showUnfoldedSoon() {
+        guard unfolded?.hasGrown == true, !isShowingSoon else { return }
+        isShowingSoon = true
+        Task {
+            isShowingSoon = false
+            showUnfolded()
+        }
+    }
+
+    private func showUnfolded() {
+        guard let scroll, let view = unfolded?.view, view.isDescendant(of: scroll), !scroll.isTracking
+        else { return }
+        let room = Room(scroll)
+        let place = view.convert(view.bounds, to: scroll)
+        let top = scroll.bounds.minY + room.top + sight.room
+        let seen = top...max(top, scroll.bounds.maxY - room.bottom)
+        let step = Self.step(toShow: place.minY...place.maxY, in: seen)
+        let target = min(scroll.bounds.minY + step, room.end)
+        guard target - scroll.bounds.minY > 1 else { return }
+        if UIAccessibility.isReduceMotionEnabled {
+            move(scroll, to: target)
+        } else if room.end - target < Self.margin {
+            // The end may still move on.
+            runToEnd()
+        } else {
+            scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: target), animated: true)
+        }
+    }
+
+    /// How far to go down for all of it to show, or its beginning if it's higher than the screen.
+    static func step(toShow part: ClosedRange<Double>, in seen: ClosedRange<Double>) -> Double {
+        guard part.upperBound > seen.upperBound else { return 0 }
+        return max(
+            0,
+            min(part.upperBound + margin - seen.upperBound, part.lowerBound - margin - seen.lowerBound))
     }
 
     /// What the person looks at stays where it is.
@@ -168,7 +239,7 @@ final class ScrollKeeper {
                 Task { before = nil }
             }
         }
-        if isGoingToEnd { goToEnd() }
+        if isGoingToEnd { runToEnd() }
         settle(scroll)
     }
 
@@ -187,6 +258,7 @@ final class ScrollKeeper {
     /// it says nothing about where the person went.
     private func note(_ scroll: UIScrollView) {
         let room = Room(scroll)
+        if scroll.isTracking || scroll.isDecelerating { unfolded = nil }
         guard room == self.room || scroll.isTracking || scroll.isDecelerating else { return }
         // With another inset, SwiftUI sets the offset it had once more.
         if let before, scroll.bounds.minY == before, !scroll.isTracking {
@@ -196,6 +268,52 @@ final class ScrollKeeper {
         if let held = heldOffset(room), abs(scroll.bounds.minY - held) > 1 { letGo() }
         isAtEnd = scroll.bounds.minY >= room.end - Self.slack
         if isAtEnd || scroll.isTracking { isGoingToEnd = false }
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var scrollKeeper: ScrollKeeper?
+}
+
+extension View {
+    /// Has the conversation scroll to where all of this shows, once the person unfolds it.
+    func comesIntoView(_ isOpen: Bool) -> some View { background { UnfoldingPlace(isOpen: isOpen) } }
+}
+
+private struct UnfoldingPlace: UIViewRepresentable {
+    @Environment(\.scrollKeeper) private var keeper
+    let isOpen: Bool
+
+    func makeUIView(context: Context) -> Unfolding { Unfolding(isOpen: isOpen) }
+
+    func updateUIView(_ view: Unfolding, context: Context) {
+        view.keeper = keeper
+        view.isOpen = isOpen
+    }
+}
+
+/// Lies behind something that unfolds, as large as that is.
+private final class Unfolding: UIView {
+    weak var keeper: ScrollKeeper?
+    /// One that's made open again was opened before.
+    var isOpen: Bool {
+        didSet {
+            guard isOpen != oldValue else { return }
+            if isOpen { keeper?.unfold(self) } else { keeper?.fold(self) }
+        }
+    }
+
+    init(isOpen: Bool) {
+        self.isOpen = isOpen
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        keeper?.sizeChanged(of: self)
     }
 }
 

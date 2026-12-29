@@ -185,6 +185,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   you snoozed for wrote into a thread is a card that says who it's from, and leads
   there. Several that came one after the other are a strip, each in front of the
   pages it leads to. Touch one to read all of it.
+- **What you unfold** at the end of a thread comes into view, or its beginning if it's
+  higher than the screen.
 - **New since**: a thread with something new opens where you left off, under a
   line with the time.
 - **Pages in messages**: what an agent shows with the inline-vis plugin, written
@@ -1247,9 +1249,11 @@ that's live, however well it matches, unless that's only a guess, and it's the f
 go when there are too many.
 
 Threads, projects and sections are in the app, so each letter finds them at once.
-Files and what plugins have come from the server a moment later, and stay below what's
-already there. Until all is in, guesses wait, and Return waits for the word as it is
-now. The server finds a file only by letters in order, and GitHub's plugin only by
+Archived threads, files and what plugins have come from the server a moment later, and go
+below all that's already there, if need be under a second heading of the same name. The list
+stands on the box, so for the same word it also stays as high as it was
+(`SuggestionRoom`), and nothing moves under a finger. Until all is in, guesses wait, and
+Return waits for the word as it is now. The server finds a file only by letters in order, and GitHub's plugin only by
 words as they stand. So for several words, or a mistake, the app asks again for less
 (`askLooser`) and looks through the answers itself. `test/suggestions.test.ts` has a
 table of what has to be found and what mustn't.

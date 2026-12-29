@@ -108,9 +108,12 @@ extension SmokeTests {
         fault.rest()
         fault.tap()
         expect(whole, "All of it can't be read", within: 5)
-        // The way down to the end may lie over its middle now.
+        // It opens downwards, and is at the end of the thread.
+        let box = app.descendants(matching: .any)["box"].firstMatch
+        XCTAssertTrue(
+            until(within: 5) { whole.frame.maxY <= box.frame.minY }, "It's behind the message box")
         fault.rest()
-        place(24, fault.frame.height / 2, in: fault).tap()
+        fault.tap()
         XCTAssertTrue(whole.goes(), "It stays open")
     }
 
