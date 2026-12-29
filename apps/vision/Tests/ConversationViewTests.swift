@@ -375,6 +375,18 @@ struct ConversationViewTests {
         #expect(try below > 200)
     }
 
+    /// At the end one goes along with what comes in, so also with what one unfolds.
+    @Test func showsWhatWasUnfoldedAtTheEndWhileTheAgentWorks() async throws {
+        let rows = ["a", "b", "c"].map { Self.answer($0) }
+        try await show(
+            ["a", "b", "c", "n"], rows + [Self.line("n", lines: 6, isOpen: false)], isWorking: true)
+        try await comes { try abs(below) < 2 }
+        try await unfold("n", lines: 6, isWorking: true)
+        let hidden = try below
+        // The line that says what the agent does comes after it.
+        #expect(hidden < 60, "\(hidden) of it are out of sight")
+    }
+
     @Test func staysWhereAllOfItShows() async throws {
         let rows = ["a", "b", "c"].map { Self.answer($0) }
         try await show(["a", "b", "n", "c"], rows + [Self.line("n", lines: 2, isOpen: false)])
