@@ -1271,8 +1271,10 @@ for it with the page's box.
 `Sources/Sky` has what a thread looks like.
 
 - A `Cover` is what the Decisions plugin keeps of a thread: a hue, up to six pictures and
-  when it was asked things. `ThreadCovers` reads them all every 15 minutes, and one when
-  its thread opens or has answered. They and their pictures stay in the caches folder, so
+  when it was asked things. A thread has its hue from its creation on, and only the person
+  changes it: pictures, a new name or how the thread stands don't. `ThreadCovers` reads them
+  all every 15 minutes, one when its thread opens or has answered, and those of new and
+  settled threads once they're on show. They and their pictures stay in the caches folder, so
   a thread is drawn with the last ones at once. Without the plugin there's the hue of the
   name, which is worked out the same way in both.
 - A picture of the open header leads on to all others in the thread. `PictureSearch.swift`
@@ -1291,7 +1293,8 @@ for it with the page's box.
   stays the same everywhere.
 - Where threads come together, each has its own colour: `ThreadTile` in Work, and
   `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
-  in the box. Signs keep their colours on it.
+  in the box. A sign on it is amber or red if the person has to act, and in the
+  thread's own colour otherwise.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of three textures by its ID, whatever its pictures are: grain, print or

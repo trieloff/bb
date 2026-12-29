@@ -281,14 +281,12 @@ extension ThreadSummary.State {
         self == .idle ? "bubble.left.and.bubble.right" : symbol
     }
 
-    /// Nil if there's nothing to say, and the sign is in the thread's colour as well.
+    /// Nil if it waits for nobody, and the sign is in the thread's colour as well.
     var shadeOnDisc: Shade? {
         switch self {
         case .needsYou: .asking
         case .failed: .alarming
-        case .running: .going
-        case .unread: .news
-        case .idle: nil
+        case .running, .unread, .idle: nil
         }
     }
 }
