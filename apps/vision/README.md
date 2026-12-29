@@ -998,7 +998,7 @@ test that fails gets a second try, and the table says what it failed on at first
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
 which a change needs. A draft gets none until it's ready, nor does a change to this file or to
-`push`. One to the scripts, other than `test.mjs`, gets the Mac that tests them. After a merge
+`push`. One to scripts that `test.mjs` doesn't load gets the Mac that tests them. After a merge
 there are no UI tests, and the run takes only two.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
