@@ -163,10 +163,11 @@ struct ThreadRow: View {
 
     private var timeText: String? {
         let now = model.board.time
-        if isWorking { return subject.since.span(until: max(now, .now)) }
+        if isWorking { return subject.since.howLong(until: max(now, .now)) }
         // Its last news is from before it began to work.
         if row.state == .running { return nil }
-        return (subject.archivedAt ?? subject.attentionAt).moment(from: now).capitalizedFirst
+        if sign != nil, let entry = model.board.waiting(in: thread.id).first { return entry.time(at: now) }
+        return subject.time(at: now)
     }
 
     // MARK: - What else
@@ -247,7 +248,7 @@ struct ThreadRow: View {
         guard row.family.shelf == .snoozed,
             let until = model.board.decisions?.snoozes[thread.id]?.until
         else { return nil }
-        return until.wakeTime(from: model.board.time)
+        return until.when(from: model.board.time)
     }
 
     private var placeSymbol: String? {

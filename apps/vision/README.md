@@ -1471,7 +1471,12 @@ As few as will do. What a sign, a colour or a place says needs no word on the sc
 but VoiceOver still says it in full.
 
 1. Beside a drawing stands one number, or none. The drawing shows the trend.
-2. A time stands alone, without since, at, until or next.
+2. A time stands alone, without since, at, until or next. There are two ways to tell it, both
+   in `Time.swift`: how long for what goes on now ("48 min", "3 h", "2 days"), and when for
+   what's over or to come ("17:03", "Yesterday", "Sun", "Tomorrow 09:00"). Rows have short
+   days, headings whole ones. Seconds only tick for a single command. Widgets, the Live
+   Activity and the watch's face have the system's own counting text (`HowLong`), as they
+   aren't drawn anew every minute.
 3. A sign shows the state. It gets a word only when you must act: Needs you, Failed.
 4. A card's title is one verb. What it's about is right below.
 5. A name on the screen isn't said again.

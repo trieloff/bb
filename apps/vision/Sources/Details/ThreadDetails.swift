@@ -139,8 +139,8 @@ struct ThreadDetails: View {
                 }
                 ForEach(showsAllWorkers ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
                     TimelineView(.everyMinute) { time in
-                        let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
-                        let standing = [member.state.label, age].compactMap(\.self).joined(separator: ", ")
+                        let age = member.time(at: time.date)
+                        let standing = "\(member.state.label), \(age)"
                         DetailsRow(
                             symbol: member.state.symbolOnDisc,
                             tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,

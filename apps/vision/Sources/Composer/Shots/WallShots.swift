@@ -9,7 +9,7 @@ struct WallShot: Equatable, Identifiable, Sendable {
     let id: String
     let made: Date
 
-    var words: String { "Screenshot, " + made.formatted(.relative(presentation: .named)) }
+    var words: String { "Screenshot, " + made.when(from: .now, in: .sentence) }
 }
 
 /// The latest screenshots for the page of a new thread. It looks at nothing until the person

@@ -44,7 +44,7 @@ extension WristWidgetEntry {
     }
 
     /// "14:10", or "Yesterday".
-    fileprivate var readWords: String? { readAt?.moment(from: date) }
+    fileprivate var readWords: String? { readAt?.when(from: date) }
 }
 
 /// The week's water once around, and in the middle the sign and number of what waits.
@@ -161,11 +161,9 @@ struct WideCard: View {
             Text(stop.fewWords).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.85)
                 .privacySensitive()
             if !entry.isOld, stop.kind != .loose {
-                TimelineView(.everyMinute) { now in
-                    foot(stop.trailing(at: now.date), tone) {
-                        if let own = entry.own {
-                            small(own, only: tone == .plain ? nil : tone.words)
-                        }
+                foot(stop.trailing, since: stop.stuckSince, tone) {
+                    if let own = entry.own {
+                        small(own, only: tone == .plain ? nil : tone.words)
                     }
                 }
             }
@@ -181,7 +179,7 @@ struct WideCard: View {
             .monospacedDigit()
             .foregroundStyle(tone.softWords)
             if !entry.isOld {
-                foot(entry.readAt?.moment(from: entry.date), tone) {
+                foot(entry.readWords, tone) {
                     if let water = entry.water { small(water) }
                 }
             }
@@ -203,11 +201,14 @@ struct WideCard: View {
 
     /// The water, and beside it who waits, for how long, or from when it is.
     private func foot(
-        _ words: String?, _ tone: Tone, @ViewBuilder water: () -> some View
+        _ words: String?, since start: Date? = nil, _ tone: Tone, @ViewBuilder water: () -> some View
     ) -> some View {
         HStack(spacing: 5) {
             water()
-            if let words {
+            if let start {
+                HowLong(since: start, alignment: .trailing).font(.system(size: 13))
+                    .foregroundStyle(tone.softWords)
+            } else if let words {
                 Text(words).font(.system(size: 13)).monospacedDigit().foregroundStyle(tone.softWords)
                     .fixedSize()
             }
@@ -218,10 +219,13 @@ struct WideCard: View {
 }
 
 extension Attention.Stop {
-    /// Who waits, or for how long, if that's known.
-    fileprivate func trailing(at now: Date) -> String? {
+    fileprivate var stuckSince: Date? {
+        if case .one(let entry) = self, entry.kind == .stuck { entry.since } else { nil }
+    }
+
+    /// How many wait.
+    fileprivate var trailing: String? {
         guard case .one(let entry) = self else { return nil }
-        if entry.kind == .stuck { return entry.since.span(until: now) }
         return entry.waiting > 0 ? (entry.waiting == 1 ? "1 waits" : "\(entry.waiting) wait") : nil
     }
 

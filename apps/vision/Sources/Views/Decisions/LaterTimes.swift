@@ -194,7 +194,7 @@ private struct TimeItems: View {
                     focus.putOff(entry, until: time.date, withThread: withThread, on: model.board)
                 } label: {
                     Label(time.title, systemImage: time.symbol)
-                    Text(time.date.wakeTime(from: .now))
+                    Text(time.date.when(from: .now))
                 }
             }
             Button("Pick a time…", systemImage: "clock") {

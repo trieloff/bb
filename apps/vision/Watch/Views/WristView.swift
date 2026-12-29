@@ -187,7 +187,6 @@ struct ReadAt: View {
     }
 
     static func words(for time: Date, at now: Date) -> String {
-        let moment = time.moment(from: now)
-        return moment.prefix(1).uppercased() + moment.dropFirst()
+        time.when(from: now)
     }
 }

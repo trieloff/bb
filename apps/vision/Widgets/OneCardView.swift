@@ -89,7 +89,7 @@ struct OneCardBody: View {
             case .calm(let calm): self.calm(calm)
             case .silent(let since):
                 notice(
-                    Word.app, "No news", since.map { "Since \($0.moment(from: entry.date, for: locale))" }
+                    Word.app, "No news", since.map { "Since \($0.when(from: entry.date, in: .sentence, for: locale))" }
                 ) {
                     Button(intent: LookAgain()) { OneCardLabel(title: "Look again") }
                         .buttonStyle(OneCardButtonStyle(tone: tone))
@@ -127,13 +127,13 @@ struct OneCardBody: View {
             Header(
                 symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: true, name: one.name,
                 headline: one.headline,
-                place: asOf?.moment(from: entry.date, for: locale) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
+                place: asOf?.when(from: entry.date, for: locale) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
             words().invalidatableContent()
         } spoken: {
             [
-                one.headline, one.text, one.spokenStanding(at: entry.date),
+                one.headline, one.text, one.lastingSpokenStanding(at: entry.date),
                 count > 1 ? "1 of \(count)" : nil,
-                asOf.map { "As of \($0.moment(from: entry.date, for: locale))" },
+                asOf.map { "As of \($0.when(from: entry.date, in: .sentence, for: locale))" },
             ]
         } buttons: {
             if !offers.isEmpty { Offers(offers: offers, tone: tone) }
@@ -147,7 +147,7 @@ struct OneCardBody: View {
             Header(
                 symbol: "checklist", shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
                 name: Word.forYou(left), headline: Word.forYou(left),
-                place: asOf?.moment(from: entry.date, for: locale), tone: tone
+                place: asOf?.when(from: entry.date, for: locale), tone: tone
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Word.forYou(left))
@@ -178,7 +178,7 @@ struct OneCardBody: View {
 
     private func words(_ title: String, _ more: String?) -> some View {
         ViewThatFits(in: .vertical) {
-            Words(title: title, more: more, moreLines: 3, lines: 3, tone: tone)
+            Words(title: title, more: more.map { Text($0) }, moreLines: 3, lines: 3, tone: tone)
             Words(title: title, more: nil, lines: 3, tone: tone)
         }
     }
@@ -186,7 +186,7 @@ struct OneCardBody: View {
     // MARK: - Nothing waits
 
     private func calm(_ calm: OneCardFace.Calm) -> some View {
-        let time = calm.at.moment(from: entry.date, for: locale)
+        let time = calm.at.when(from: entry.date, for: locale)
         let more = calm.name == nil ? nil : calm.headline ?? calm.caption
         return VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .vertical) {
@@ -456,7 +456,7 @@ private struct Asked: View {
     let tone: Tone
 
     var body: some View {
-        let standing = entry.standing(at: date)
+        let standing = entry.lastingStanding(at: date)
         ViewThatFits(in: .vertical) {
             Words(title: entry.text, more: standing, moreLines: 2, lines: nil, tone: tone)
             Words(title: entry.text, more: nil, lines: nil, tone: tone)
@@ -473,7 +473,7 @@ private struct Asked: View {
 
 private struct Words: View {
     let title: String
-    let more: String?
+    let more: Text?
     var moreLines = 1
     /// Nil for all of them.
     let lines: Int?
@@ -483,8 +483,8 @@ private struct Words: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.subheadline.weight(.semibold)).lineLimit(lines)
                 .fixedSize(horizontal: false, vertical: true)
-            if let more, !more.isEmpty {
-                Text(more).font(.footnote).foregroundStyle(tone.softWords)
+            if let more {
+                more.font(.footnote).foregroundStyle(tone.softWords)
                     .lineLimit(moreLines).fixedSize(horizontal: false, vertical: true)
             }
         }

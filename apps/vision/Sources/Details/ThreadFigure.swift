@@ -118,7 +118,7 @@ extension ThreadFigure {
     }
 
     static func due(_ date: Date, from now: Date) -> Self {
-        let text = date.appointment(from: now)
+        let text = date.when(from: now)
         return .init(
             kind: .due, symbol: "clock", pieces: [.init(text: text)], caption: "Next run",
             spoken: text)

@@ -110,12 +110,12 @@ private struct WorkRow: View {
         }
     }
 
-    /// For how long it has worked, or when it last had news.
+    /// For how long it has worked or waits, or when it last had news.
     private var time: String {
         let now = board.time
         return family.isWorking
-            ? family.worker.since.span(until: max(now, .now))
-            : subject.attentionAt.moment(from: now).capitalizedFirst
+            ? family.worker.since.howLong(until: max(now, .now))
+            : stop?.time(at: now) ?? subject.time(at: now)
     }
 
     // MARK: - How it stands

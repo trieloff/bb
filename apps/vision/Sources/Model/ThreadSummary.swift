@@ -257,42 +257,4 @@ extension Date {
     init(milliseconds: Double) { self.init(timeIntervalSince1970: milliseconds / 1000) }
 
     var milliseconds: Int { Int((timeIntervalSince1970 * 1000).rounded()) }
-
-    /// When a snoozed thread is back, in words: "tomorrow, 09:00".
-    func wakeTime(from now: Date, calendar: Calendar = .current) -> String {
-        let time = formatted(date: .omitted, time: .shortened)
-        let days = calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: now), to: calendar.startOfDay(for: self)
-        ).day ?? 0
-        return switch days {
-        case 0: time
-        case 1: "tomorrow, \(time)"
-        case 2...6: "\(formatted(.dateTime.weekday(.wide))), \(time)"
-        default: "\(formatted(.dateTime.day().month(.wide))), \(time)"
-        }
-    }
-
-    /// How long ago this was, as short as it gets: "5m", "3h", "2d".
-    func age(at now: Date) -> String {
-        let minutes = Int(now.timeIntervalSince(self) / 60)
-        return switch minutes {
-        case ..<1: "now"
-        case ..<60: "\(minutes)m"
-        case ..<(24 * 60): "\(minutes / 60)h"
-        case ..<(7 * 24 * 60): "\(minutes / 60 / 24)d"
-        default: "\(minutes / 60 / 24 / 7)w"
-        }
-    }
-
-    /// How long until this, the same way. Hours go up to two days, so that
-    /// tomorrow morning isn't two days off.
-    func countdown(from now: Date) -> String {
-        let minutes = Int((timeIntervalSince(now) / 60).rounded(.up))
-        return switch minutes {
-        case ..<1: "now"
-        case ..<60: "\(minutes)m"
-        case ..<(48 * 60): "\((minutes + 59) / 60)h"
-        default: "\(minutes / 60 / 24)d"
-        }
-    }
 }

@@ -229,7 +229,7 @@ final class PaletteSource {
                 ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID)),
             sign: .thread(letters: board.place(of: thread) ?? thread.title, board.colours(of: thread)),
             title: title, place: thread.projectName.isEmpty ? nil : thread.projectName,
-            note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : nil,
+            note: thread.archivedAt == nil ? thread.time(at: board.time) : nil,
             ending: thread.archivedAt == nil ? nil : board.ending)
     }
 }

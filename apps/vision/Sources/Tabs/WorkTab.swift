@@ -105,10 +105,3 @@ private struct ReadUnreadButton: View {
         .padding(.vertical, -10)
     }
 }
-
-extension Date {
-    /// "14:30", "Tomorrow 09:00", "Monday 08:00" or "3 Mar 08:00".
-    func appointment(from now: Date) -> String {
-        wakeTime(from: now).replacing(", ", with: " ").capitalizedFirst
-    }
-}

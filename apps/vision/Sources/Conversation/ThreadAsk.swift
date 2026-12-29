@@ -228,6 +228,6 @@ struct QueuedMessage: Decodable, Equatable, Identifiable, Sendable {
 
     func caption(now: Date = .now, calendar: Calendar = .current) -> String? {
         guard let date else { return wait }
-        return wait?.replacing("{time}", with: date.wakeTime(from: now, calendar: calendar)).capitalizedFirst
+        return wait?.replacing("{time}", with: date.when(from: now, in: .sentence, calendar: calendar)).capitalizedFirst
     }
 }

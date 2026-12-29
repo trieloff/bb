@@ -22,8 +22,7 @@
         }
 
         var heard: String {
-            let time = Date(timeIntervalSince1970: Double(state.asOf))
-            return time.formatted(date: .omitted, time: .shortened)
+            Date(timeIntervalSince1970: Double(state.asOf)).when(from: .now)
         }
 
         var work: String { Word.atWork(state.working) }
@@ -194,7 +193,7 @@
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     if news.undo == nil, let since = news.stuckSince {
-                        headline { SinceText(date: since).foregroundStyle(Shade.softWords) }
+                        headline { HowLong(since: since).foregroundStyle(Shade.softWords) }
                     } else {
                         ViewThatFits(in: .horizontal) {
                             headline { held.foregroundStyle(Shade.softWords) }
@@ -226,29 +225,6 @@
 
         @ViewBuilder private var held: some View {
             if news.undo == nil, let held = news.held { Text(held) }
-        }
-    }
-
-    /// "48 min", which iOS keeps right by itself.
-    ///
-    /// Such a text wants all the room there is. Were it to say how much it needs, by
-    /// `fixedSize`, iOS would draw nothing of the whole activity.
-    private struct SinceText: View {
-        let date: Date
-        var alignment = Alignment.leading
-        @ScaledMetric(relativeTo: .callout) private var width = 56.0
-
-        var body: some View {
-            Text(
-                .currentDate,
-                format: .offset(
-                    to: date, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never)
-            )
-            // "min" where "minutes" doesn't fit.
-            .textVariant(.sizeDependent)
-            .monospacedDigit()
-            .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
-            .frame(width: width, alignment: alignment)
         }
     }
 
@@ -470,7 +446,7 @@
             if news.isOld || news.undo != nil {
                 EmptyView()
             } else if let since = news.stuckSince {
-                SinceText(date: since, alignment: .trailing)
+                HowLong(since: since, alignment: .trailing)
             } else if let held = news.held {
                 Text(held).fixedSize()
             }

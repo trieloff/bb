@@ -67,8 +67,7 @@ struct WorkItem: View {
                         HStack(spacing: 6) {
                             if let detail = item.detail { Text(detail) }
                             if let start = item.start {
-                                Text(start, style: .timer).monospacedDigit()
-                                    .accessibilityLabel("since \(start.moment(from: .now))")
+                                TimelineView(.everyMinute) { time in Text(start.howLong(until: time.date)) }
                             }
                         }
                         .font(.footnote)

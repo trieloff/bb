@@ -238,7 +238,7 @@ extension BoxNews.Subject {
         case .cutOff: "Connection lost, try again"
         case .entry(let entry, let count, let hasFailed):
             "\(hasFailed ? "Not sent" : "\(count) open"), \(entry.short ?? entry.text)"
-        case .asleep(_, let until): "Snoozed until \(until.wakeTime(from: .now))"
+        case .asleep(_, let until): "Snoozed until \(until.when(from: .now, in: .sentence))"
         case .card(let card): "\(card.items.count { $0.state == .open }) open, \(card.summary)"
         case .notice(let notice): notice.title
         case .queue(let messages):
@@ -515,7 +515,7 @@ struct BoxHead: View {
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
         StripLine(symbol: "moon.zzz.fill", spoken: "Snoozed") {
-            Text("Until \(until.wakeTime(from: .now))").bold()
+            Text("Until \(until.when(from: .now, in: .sentence))").bold()
         } button: {
             Button("Wake") { news.wake(thread) }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))

@@ -166,7 +166,7 @@ private struct SendLaterSheet: View {
                 } else {
                     Image(systemName: "clock")
                 }
-                Text(date.map { "Send \(SendTime.words(for: $0, from: now))" } ?? "Pick a time")
+                Text(date.map { "Send \($0.when(from: now, in: .sentence))" } ?? "Pick a time")
                     .monospacedDigit()
             }
             .font(.headline)
