@@ -10,6 +10,8 @@ struct SelectionBars: ViewModifier {
     @Binding var isPicking: Bool
     @Binding var picked: Set<String>
     let hand: ThreadHand
+    /// Begins selecting with these.
+    let pick: (Set<String>) -> Void
     @State private var sheet: SelectionSheet?
 
     func body(content: Content) -> some View {
@@ -34,7 +36,7 @@ struct SelectionBars: ViewModifier {
             #endif
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .reply(let families): GroupReplySheet(families: families) { finish() } onFailure: { pick($0) }
+                case .reply(let families): GroupReplySheet(families: families) { finish() } onFailure: { pickAgain($0) }
                 case .move(let families): MoveSheet(families: families) { finish() }
                 }
             }
@@ -73,12 +75,9 @@ struct SelectionBars: ViewModifier {
     }
 
     /// Those that didn't get a reply, unless the person has begun with others.
-    private func pick(_ threads: Set<String>) {
+    private func pickAgain(_ threads: Set<String>) {
         guard !isPicking else { return }
-        withAnimation {
-            picked = threads
-            isPicking = true
-        }
+        pick(threads)
     }
 
     #if os(iOS)
