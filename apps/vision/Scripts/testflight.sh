@@ -2,7 +2,7 @@
 # Archives DoubbleVision, checks the package and uploads it to App Store Connect,
 # which offers it in TestFlight once processed. README.md has the setup.
 #
-#   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload] ios|visionos|macos
+#   ASC_KEY_ID=… ASC_ISSUER_ID=… Scripts/testflight.sh [--no-upload|--archive|--finish] ios|visionos|macos
 #
 # iPhone and iPad get one package, with the watch app in it, Apple Vision Pro another and
 # the Mac a third, which is signed with a Mac installer certificate as well.
@@ -12,17 +12,25 @@
 # ~/.appstoreconnect/private_keys/AuthKey_<id>.p8, or from ASC_KEY_PATH.
 # BUILD_NUMBER sets the build number (default: the UTC time, so each upload is
 # newer than the last). --no-upload stops after the checks and keeps the package.
+#
+# CI does it in two steps, --archive and then --finish. The first builds, which runs the
+# plug-ins of packages, so what uploads isn't there yet (signing.sh).
 set -euo pipefail
 
 cd "${0:A:h:h}"
 upload=true
-[[ "${1:-}" == --no-upload ]] && { upload=false; shift; }
+step=all
+case "${1:-}" in
+  --no-upload) upload=false; shift ;;
+  --archive) upload=false; step=archive; shift ;;
+  --finish) step=finish; shift ;;
+esac
 type="${1:-}"
 case "$type" in
   ios) platform=iOS ;;
   visionos) platform=visionOS ;;
   macos) platform="macOS,variant=Mac Catalyst" ;;
-  *) print -u2 "Name the platform: Scripts/testflight.sh [--no-upload] ios|visionos|macos"; exit 1 ;;
+  *) print -u2 "Name the platform: Scripts/testflight.sh [--no-upload|--archive|--finish] ios|visionos|macos"; exit 1 ;;
 esac
 [[ -f Config/Local.xcconfig ]] || { print -u2 "Write Config/Local.xcconfig first; see README.md."; exit 1; }
 if $upload; then
@@ -30,10 +38,23 @@ if $upload; then
   : "${ASC_ISSUER_ID:?set ASC_ISSUER_ID}"
 fi
 
-xcodegen generate --quiet
-work="$(mktemp -d "${TMPDIR:-/tmp}/bb-vision.XXXXXX")"
-trap 'rm -rf "$work"' EXIT
-build_number="${BUILD_NUMBER:-$(date -u +%y%m%d%H%M)}"
+# Not in the system's folder for temporary files, where a package's plug-in may write.
+mkdir -p build
+if [[ "$step" == all ]]; then
+  work="$(mktemp -d "$PWD/build/testflight-$type.XXXXXX")"
+else
+  work="$PWD/build/testflight-$type"
+fi
+if [[ "$step" == finish ]]; then
+  [[ -f "$work/build-number" ]] || { print -u2 "Run it with --archive first."; exit 1; }
+  build_number="$(<"$work/build-number")"
+else
+  [[ "$step" == all ]] || { rm -rf "$work"; mkdir "$work"; }
+  build_number="${BUILD_NUMBER:-$(date -u +%y%m%d%H%M)}"
+  print -r -- "$build_number" > "$work/build-number"
+  xcodegen generate --quiet
+fi
+[[ "$step" == archive ]] || trap 'rm -rf "$work"' EXIT
 # The xcodebuild on PATH may be a wrapper for simulators; an archive uses none.
 xcodebuild=/usr/bin/xcodebuild
 
@@ -71,14 +92,17 @@ for target suffix key place in "${parts[@]}"; do
   signing+=("BB_PROFILE_OF_$target=$profiles[$bundle_id$suffix]")
 done
 
-# What's set here holds for the packages' targets too, and they know no team of their own.
-"$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
-  -skipPackagePluginValidation \
-  -destination "generic/platform=$platform" -derivedDataPath "$work/dd" \
-  -archivePath "$work/BBVision.xcarchive" -quiet \
-  CURRENT_PROJECT_VERSION="$build_number" CODE_SIGN_STYLE=Manual \
-  DEVELOPMENT_TEAM="$team" CODE_SIGN_IDENTITY="Apple Distribution" $signing \
-  PROVISIONING_PROFILE_SPECIFIER='$(BB_PROFILE_OF_$(TARGET_NAME))' archive
+if [[ "$step" != finish ]]; then
+  # What's set here holds for the packages' targets too, and they know no team of their own.
+  "$xcodebuild" -project BBVision.xcodeproj -scheme BBVision -configuration Release \
+    -skipPackagePluginValidation \
+    -destination "generic/platform=$platform" -derivedDataPath "$work/dd" \
+    -archivePath "$work/BBVision.xcarchive" -quiet \
+    CURRENT_PROJECT_VERSION="$build_number" CODE_SIGN_STYLE=Manual \
+    DEVELOPMENT_TEAM="$team" CODE_SIGN_IDENTITY="Apple Distribution" $signing \
+    PROVISIONING_PROFILE_SPECIFIER='$(BB_PROFILE_OF_$(TARGET_NAME))' archive
+fi
+[[ "$step" != archive ]] || exit 0
 
 if [[ "$type" == macos ]]; then
   app="$(print -r -- "$work"/BBVision.xcarchive/Products/Applications/*.app(N[1]))"
@@ -140,7 +164,6 @@ if [[ "$type" == macos ]]; then
 fi
 
 if ! $upload; then
-  mkdir -p build
   cp "$package" "build/bb-vision-$type-$build_number.$package:t:e"
   print "Checked build $build_number: apps/vision/build/bb-vision-$type-$build_number.$package:t:e"
   exit 0

@@ -36,6 +36,9 @@ packages:
   JSONSchema:
     url: https://github.com/ajevans99/swift-json-schema
     exactVersion: 0.13.2
+  # The signs from SF Giant.
+  Signs:
+    path: Signs
 targets:
   BBVision:
     type: application
@@ -96,6 +99,7 @@ targets:
         products: [A2UISwiftCore, BasicCatalog]
       - package: JSONSchema
         products: [JSONSchema, OrderedJSON]
+      - package: Signs
       - target: BBVisionWidgets
         destinationFilters: [iOS, visionOS]
       - target: BBVisionShare

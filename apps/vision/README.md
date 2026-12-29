@@ -854,6 +854,9 @@ xcodegen generate
 open BBVision.xcodeproj
 ```
 
+Xcode asks once whether to trust SFGiantBaker, the plug-in that brings some of the
+[signs](#signs).
+
 ## Testing
 
 ```sh
@@ -1004,9 +1007,11 @@ node Scripts/check.mjs ios
 or `mac`, `vision` and `watch`; all of them without a name, and `widgets` for those alone. It
 checks every target `project.yml` has for the platform, unit and UI tests too, so a new
 target or folder needs nothing here. It takes the packages' modules, which each build puts
-in `modules`. If they're missing, or `project.yml` or Xcode has other versions by now, the
-check fails and says which build brings them. Two checks run at once. The others wait in line
-and say how many are ahead, so give one more time than a `timeout` of a few minutes then.
+in `modules`, a folder for each set of versions, so branches with other packages don't get in
+each other's way. A change in `Signs` is another version, too. If there are none for the
+versions in `project.yml` and of Xcode, the check fails and says which build brings them. Those
+not used for a week go. Two checks run at once. The others wait in line and say how many are
+ahead, so give one more time than a `timeout` of a few minutes then.
 
 **One build for all.** `test.mjs` builds from a copy of the sources, so you can go on
 writing, and keeps the result in `builds` under its commit. With changes that aren't
@@ -1142,7 +1147,10 @@ without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 | `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                                                               | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
 | `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `SHARE_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE`, `MAC_PROFILE` and `MAC_SHARE_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
 
-`Scripts/signing.sh` installs them on the runner and removes them afterwards.
+`Scripts/signing.sh` installs them on the runner and removes them afterwards, in two steps.
+First only what the archive is signed with, whose key stays in a keychain. What uploads comes
+once the archive is there, as building runs the plug-ins of packages: `testflight.sh --archive`,
+then `signing.sh install-upload` and `testflight.sh --finish`.
 
 ## The bridge
 
@@ -1528,6 +1536,20 @@ are symbols, so they follow the text's size and weight. To take newer ones:
 npm pack @primer/octicons && tar xf primer-octicons-*.tgz
 node Scripts/octicons.mjs package
 ```
+
+What neither has comes from [SF Giant](https://sfgiant.app/docs/): GitHub's own mark, those of
+Claude, OpenAI and Slack, a broom for formatters and linters, and a cargo ship for
+containers. `Image(sign:)` draws these too, in the app; the widgets and the watch don't have
+them. They're in a package of their own, `Signs`: SF Giant's plug-in reads its code on each
+build and puts only the signs named there into the app. To add one, give `GiantSign` a case
+and name it in `drawn`. SF Giant's
+[licence](https://github.com/edwardsanchez/sf-giant/blob/main/LICENSE.md) lets an app ship
+the signs, but nobody pass the drawings on, so never commit those.
+
+The plug-in is a program of others in the build that's signed. Xcode keeps it from the network
+and the keychain, but it may read any file. So in CI the archive is made before the key for App
+Store Connect is there ([From CI](#from-ci)). For a newer SF Giant, change the revision in
+`Signs/Package.swift`, and read what its plug-in does first.
 
 ## Page menus
 
