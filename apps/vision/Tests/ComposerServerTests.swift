@@ -294,6 +294,48 @@ struct ComposerServerTests {
         #expect(composer.chosenShots == [shots[1].id] && composer.attachments.map(\.name) == ["b.png"])
     }
 
+    @Test func takesARecordingAlong() async throws {
+        let (composer, folder, samples) = try await shots("a.png")
+        defer { samples.remove() }
+        let movie = try await ShotSamples.movie()
+        try samples.add("b.mov", ago: 5, movie: movie)
+        await composer.tray.open()
+        #expect(folder.shots.map(\.url.lastPathComponent) == ["a.png", "b.mov"])
+        PromptStub.answers["POST projects/proj_1/attachments"] =
+            #"{"type":"localFile","path":"/a/b.mov","name":"b.mov","sizeBytes":2,"mimeType":"video/quicktime"}"#
+        composer.choose(folder.shots[1], in: folder)
+        #expect(composer.chosenShots == [folder.shots[1].id] && !composer.isReady)
+        // One can write meanwhile.
+        write("Look", in: composer)
+        await composer.tray.arriving?.value
+        #expect(composer.attachments.map(\.name) == ["b.mov"] && composer.isReady)
+        #expect(composer.problem == nil && composer.message.words == "Look")
+        try await until { hasAsked("POST projects/proj_1/attachments") }
+        let body = try #require(PromptStub.requests.last { $0.what == "POST projects/proj_1/attachments" }).body
+        #expect(body.range(of: Data(#"filename="b.mov""#.utf8)) != nil)
+        #expect(body.range(of: Data("Content-Type: video/quicktime".utf8)) != nil)
+        #expect(body.range(of: movie) != nil)
+    }
+
+    @Test func stopsReadingOneThatIsTakenOutWithoutAWord() async throws {
+        let (composer, folder, samples) = try await shots("a.png")
+        defer { samples.remove() }
+        answerUpload("a.png")
+        let (begins, begin) = AsyncStream<Void>.makeStream()
+        composer.attach("long.mov", shot: "long") {
+            begin.finish()
+            try await Task.sleep(for: .seconds(600))
+            throw MessageFile.Unfit.tooLong
+        }
+        for await _ in begins {}
+        composer.choose(folder.shots[0], in: folder)
+        composer.putBack(shot: "long")
+        // The next one goes on at once.
+        await composer.tray.arriving?.value
+        #expect(composer.problem == nil && composer.uploads.isEmpty)
+        #expect(composer.attachments.map(\.name) == ["a.png"])
+    }
+
     @Test func followsTheSystemsOwnView() async throws {
         let (composer, folder, samples) = try await shots("a.png", "b.png")
         defer { samples.remove() }

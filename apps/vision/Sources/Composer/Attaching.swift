@@ -22,6 +22,32 @@ struct MessageFile: Sendable {
     }
 }
 
+extension MessageFile {
+    /// A file as it is, or a recording made small enough for bb.
+    @concurrent
+    static func reading(
+        _ url: URL, of type: UTType, named name: String?, limit: Int = SharedMovie.limit
+    ) async throws -> MessageFile {
+        guard let count = try? url.byteCount else { throw Unfit.unreadable }
+        if count <= limit { return try MessageFile(url, type, name) }
+        guard type.conforms(to: .movie) else { throw Unfit.tooLarge }
+        guard let small = try await SharedMovie.fitting(url, limit: limit) else { throw Unfit.tooLong }
+        defer { try? FileManager.default.removeItem(at: small) }
+        // It's another kind of movie now, and so is the end of its name.
+        let file = name.map { URL(filePath: $0) }
+        let isMovie = file.flatMap { UTType(filenameExtension: $0.pathExtension) }?.conforms(to: .movie) == true
+        return try MessageFile(
+            small, .mpeg4Movie, isMovie ? file?.deletingPathExtension().lastPathComponent : name)
+    }
+
+    private init(_ url: URL, _ type: UTType, _ name: String?) throws {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw Unfit.unreadable }
+        self.init(
+            name: SharedPicture.name(name, for: type),
+            type: type.preferredMIMEType ?? "application/octet-stream", data: data)
+    }
+}
+
 /// Something chosen that isn't with the server yet, as a long recording takes a
 /// while to get small enough.
 @MainActor
@@ -34,6 +60,7 @@ final class FileUpload: Identifiable {
     /// How much of it the server has; nil until it's ready to go there.
     fileprivate(set) var share: Double?
     fileprivate(set) var picture: UIImage?
+    @ObservationIgnored fileprivate var reading: Task<MessageFile, any Error>?
 
     fileprivate init(name: String, shot: String? = nil) { (self.name, self.shot) = (name, shot) }
 }
@@ -90,12 +117,15 @@ extension Composer {
             for (upload, source) in chosen {
                 guard isWanted(upload) else { continue }
                 do {
-                    let file: MessageFile
-                    switch source {
-                    case .file(let ready): file = ready
-                    case .later(let read): file = try await read()
-                    case .item(let provider, let type): file = try await provider.file(of: type)
+                    let reading = Task {
+                        switch source {
+                        case .file(let ready): ready
+                        case .later(let read): try await read()
+                        case .item(let provider, let type): try await provider.file(of: type)
+                        }
                     }
+                    upload.reading = reading
+                    let file = try await reading.value
                     let picture =
                         file.type.hasPrefix("image/") ? await Self.small(file.data) : nil
                     guard isWanted(upload) else { continue }
@@ -120,7 +150,11 @@ extension Composer {
 
     private func isWanted(_ upload: FileUpload) -> Bool { uploads.contains { $0.id == upload.id } }
 
-    func remove(_ upload: FileUpload) { uploads.removeAll { $0.id == upload.id } }
+    func remove(_ upload: FileUpload) {
+        uploads.removeAll { $0.id == upload.id }
+        // The next one waits for it, and a long recording takes its time.
+        upload.reading?.cancel()
+    }
 
     func remove(_ attachment: MessageDraft.Attachment) {
         attachments.removeAll { $0.id == attachment.id }
@@ -160,19 +194,7 @@ extension NSItemProvider {
         if type.conforms(to: .image) { return try await picture(of: type) }
         let url = try await copy(of: type)
         defer { try? FileManager.default.removeItem(at: url) }
-        if try url.byteCount <= SharedMovie.limit { return try file(at: url, type) }
-        guard type.conforms(to: .movie) else { throw MessageFile.Unfit.tooLarge }
-        guard let small = try await SharedMovie.fitting(url) else { throw MessageFile.Unfit.tooLong }
-        defer { try? FileManager.default.removeItem(at: small) }
-        return try file(at: small, .mpeg4Movie)
-    }
-
-    @MainActor
-    private func file(at url: URL, _ type: UTType) throws -> MessageFile {
-        MessageFile(
-            name: SharedPicture.name(suggestedName, for: type),
-            type: type.preferredMIMEType ?? "application/octet-stream",
-            data: try Data(contentsOf: url, options: .mappedIfSafe))
+        return try await MessageFile.reading(url, of: type, named: suggestedName)
     }
 
     @MainActor

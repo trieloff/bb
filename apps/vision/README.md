@@ -248,6 +248,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   The rest are signs before the arrow, with how many there are if there's room:
   background jobs, sub-agents, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
+- **Background jobs** are little terminals with the last lines each printed, read anew
+  every two seconds while you look (`JobsPanel.swift`). bb doesn't pass on what a running
+  command prints. But Claude Code names the file it goes to as the command begins
+  (`outputs.ts` in `packages/vision-timeline`), and bb hands out files of the thread's
+  machine. A job without such a file, or that prints nothing, only has its title line.
 - **The title** says which thread this one belongs to, or else its project. Behind it
   is the thread's picture, or without one, a hill that is high where it worked much.
   The thread has its colour from there. Touch the title or pull it down for the rest:
@@ -371,6 +376,9 @@ With the [Decisions](#plugins) plugin on the server:
   you draw goes along with your answer, which needs a bb-decisions that takes
   pictures. A plan can go back with a wish for a single step, and keys and
   passwords go straight to where the agent wants them, never through the plugin.
+  What could start has Run and Dismiss below its card. On the page of a card, the field for
+  your own words floats at the bottom, over the keyboard. Each of several questions has its
+  field right below it, and the page scrolls along as that grows.
   "Later" puts off the one thing alone, which then waits behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
@@ -886,8 +894,11 @@ refuse what the app asks for at an address, or break off the connection
 (`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
 for what bb's page asks for.
 
-Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
-notes it. The stand-in server writes that into its own.
+Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
+recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in
+server writes that into its own. Its recording is two seconds of teal, made with `AVAssetWriter`
+and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look. It has no date
+of its own, as Photos would sort it by that.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -1061,6 +1072,14 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
 touches the app, or by hand, once the repository variable `TESTFLIGHT_CI` is `on`. It only
 uploads: App Store Connect gives the build to internal groups that take every build, and
 nothing goes to external testers or to Beta App Review.
+
+All three uploads of a run have the same build number, the UTC time at which the run was
+created. If one fails, run only the failed jobs again: App Store Connect takes a number once
+for each platform.
+
+GitHub gives its Macs out in no order. So the first job cancels the pull request runs none of
+whose Macs has begun, and the last one starts them again, however the uploads ended
+(`Scripts/aside.mjs`). It leaves out those that were pushed to, joined or closed meanwhile.
 
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
@@ -1242,6 +1261,8 @@ for it with the page's box.
 - Between an iPad's floating sidebars, the open header is a card.
 - Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
   button (`SkyBand.strip`).
+- A Mac's sidebar is glass over what the window has below it. A thread's ground has more of
+  its colour there (`BelowSidebar`), or the glass would be grey.
 - `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box
@@ -1301,19 +1322,22 @@ in there runs. It's the app's only look at pictures nobody handed it, and it goe
 than this:
 
 - **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
-  with only screenshots. It runs outside the app, so the app asks for no permission, sees
-  nothing of it, and is given only what's chosen. The system says so itself in a card with an
-  OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
-  square. The app can't tell whether there are any, so without one the system's "No Photos" is
+  with only screenshots and recordings of the screen. It runs outside the app, so the app asks
+  for no permission, sees nothing of it, and is given only what's chosen. The system says so
+  itself in a card with an OK, each time until the first screenshot was chosen, and never
+  again. It cuts the thumbnails square. The app can't tell whether there are any, so without one the system's "No Photos" is
   in the tray. A new one is there when the person comes back from another app. While the tray
   stays in front, the simulator's picker may take half a minute to show it.
 - **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
   system's panel when they switch the tray on, and a bookmark that only allows reading
   remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
-  folder it is, so the panel begins with the desktop. The files are told by the mark macOS
-  gives them (`kMDItemIsScreenCapture`), not by their names. Without access, or with none
+  folder it is, so the panel begins with the desktop. The files are told by the marks macOS
+  gives them (`kMDItemIsScreenCapture`, and `kMDItemIsScreenRecording` for recordings), not by
+  their names. Without access, or with none
   there, the menu is as it was and its entry says so. Switch it on again to choose another
   folder.
+- A recording is made small enough for bb the same way as one from Photos (`SharedMovie`).
+  Taken out again meanwhile, it stops, as the next one waits for it.
 - The app watches the folder only while the tray is open, and keeps no thumbnails.
 - A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
   Mac's Photos are under Photos in the menu.

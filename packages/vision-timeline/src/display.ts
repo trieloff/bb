@@ -328,6 +328,8 @@ export interface DisplayWorkItem {
   notes: string[];
   startedAt: number | null;
   stopId: string | null;
+  isCommand: boolean;
+  outputPath: string | null;
   bodies: DisplayBody[];
 }
 
@@ -341,6 +343,7 @@ export interface DisplayWork {
 
 export interface DisplayRequest {
   rowId: string;
+  delayMs?: number;
   query: Record<string, string>;
 }
 

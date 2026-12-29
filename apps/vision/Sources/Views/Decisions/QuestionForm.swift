@@ -11,7 +11,6 @@ struct QuestionForm: View {
     let focus: InboxFocus
     let entry: Attention.Entry
     let questions: [Question]
-    let open: ((Attention.Entry) -> Void)?
     @FocusState private var isWriting: Bool
 
     private var draft: InboxDraft { focus.draft(of: entry) }
@@ -28,7 +27,7 @@ struct QuestionForm: View {
             }
             if front == nil {
                 sendButton
-                EntryMenu(focus: focus, entry: entry, open: open)
+                EntryMenu(focus: focus, entry: entry)
             }
         }
         .onChange(of: isWriting) { focus.isWriting = isWriting }
@@ -81,7 +80,7 @@ struct QuestionForm: View {
         }
         nextButton(question)
         HStack(alignment: .top, spacing: InboxSize.gap) {
-            EntryMenu(focus: focus, entry: entry, open: open)
+            EntryMenu(focus: focus, entry: entry)
             if question.allowFreeText {
                 WordsField(
                     prompt: question.options.isEmpty ? "Your answer…" : "Something else…",
@@ -231,6 +230,7 @@ struct WideButton: View {
     @Environment(\.isInPanel) private var isInPanel
     let title: String
     var isMain = true
+    var hasShortcut = true
     let action: () -> Void
 
     var body: some View {
@@ -247,6 +247,6 @@ struct WideButton: View {
                 .lightsUp(in: .capsule)
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(isMain ? .init(.return, modifiers: .command) : nil)
+        .keyboardShortcut(isMain && hasShortcut ? .init(.return, modifiers: .command) : nil)
     }
 }

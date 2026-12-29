@@ -18,6 +18,8 @@ actor TimelineEngine {
     /// What's asked of the server for an opened entry.
     struct Request: Decodable, Equatable, Sendable {
         let rowId: String
+        /// How long to wait before it, after it failed.
+        let delayMs: Int?
         let query: [String: String]
     }
 

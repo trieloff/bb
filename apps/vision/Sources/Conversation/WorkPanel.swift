@@ -14,8 +14,16 @@ struct WorkPanel: View {
         let children =
             part == .agents ? model.board.threads.atWork(for: conversation.threadID) : []
         let works = conversation.work.part(part)
+        if part == .jobs {
+            JobsPanel(works: works)
+        } else {
+            panel(works, children)
+        }
+    }
+
+    private func panel(_ works: [ActiveWork], _ children: [ThreadSummary]) -> some View {
         let hasHeadings = works.count + (children.isEmpty ? 0 : 1) > 1
-        Panel(title: title, height: 360) {
+        return Panel(title: title, height: 360) {
             if !children.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     if hasHeadings { heading("Threads", "bubble.left.and.bubble.right") }
@@ -55,7 +63,7 @@ struct WorkPanel: View {
     }
 }
 
-private struct WorkItem: View {
+struct WorkItem: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
     let item: ActiveWork.Item
