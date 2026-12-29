@@ -137,6 +137,7 @@ if (!port || !upstreamPort) {
 }
 
 let visits = 0;
+const widths = [];
 function newVisitor() {
   visits += 1;
   return `stand-in-${port}-${Date.now()}-${visits}`;
@@ -148,6 +149,7 @@ const DEMO = {
 };
 
 function restoreAll() {
+  widths.length = 0;
   DEMO["cf-connecting-ip"] = newVisitor();
   restoreArchive();
   restoreCovers();
@@ -532,6 +534,13 @@ function controlOf(request, response) {
     return async () => {
       hear({ opened: await read(request) });
       answer(response, { ok: true });
+    };
+  }
+  if (request.url === "/stand-in/widths") {
+    return async () => {
+      if (request.method === "POST")
+        widths.push(JSON.parse(await read(request)));
+      answer(response, widths);
     };
   }
   if (request.url === "/stand-in/heard") {

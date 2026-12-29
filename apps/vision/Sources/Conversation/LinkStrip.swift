@@ -62,8 +62,8 @@ struct LinkStrip: View {
                     }
                 }
             }
-            .task(id: place == .far ? [] : pages) {
-                if place != .far { await load(pages) }
+            .task(id: place == .far || conversation.waits ? [] : pages) {
+                if place != .far, !conversation.waits { await load(pages) }
             }
             .presentsSheet(item: $opened) { LetterSheet(letter: $0) }
             .holdsRow(opened != nil || !plain.isEmpty)

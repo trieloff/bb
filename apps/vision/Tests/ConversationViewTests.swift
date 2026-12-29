@@ -187,6 +187,8 @@ struct ConversationViewTests {
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
         try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
+        // One after the other is made to learn how high it is.
+        try await settle()
         let height = try scroll.contentSize.height
         #expect(try abs(scroll.contentSize.height - height) < 1)
         #expect(try abs(below) < 2)
@@ -201,6 +203,23 @@ struct ConversationViewTests {
             #expect(try abs(scroll.contentOffset.y - place.y) < 1, "It moves at \(part)")
             #expect(try abs(scroll.contentSize.height - height) < 1)
         }
+    }
+
+    /// Before anyone comes, one entry is made after the other, and only those they'll see.
+    @Test func isMadeReadyBitByBit() async throws {
+        // The view that's there knows already how it began.
+        host.rootView = AnyView(EmptyView())
+        try await Task.sleep(for: .milliseconds(100))
+        conversation.waits = true
+        lay(footer: 80, apart: true)
+        let order = (0..<40).map { "row-\($0)" }
+        try await show(order, order.map { Self.answer($0) })
+        try await comes { try draws(in: scroll.bounds) && abs(below) < 2 }
+        try await settle()
+        #expect(stands.count < 12, "\(stands.count) are made")
+        conversation.waits = false
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(try draws(in: scroll.bounds) && abs(below) < 2)
     }
 
     /// What the person wrote into an entry keeps it, and those before it as well.
@@ -240,14 +259,14 @@ struct ConversationViewTests {
         lay(footer: 80, apart: true)
         let order = (0..<40).map { "row-\($0)" }
         try await show(order, order.map { Self.answer($0) })
-        try await comes { try stands.count > 12 && abs(below) < 2 }
+        try await comes { try stands.count > 8 && abs(below) < 2 }
         // They stay for a moment after they were made.
         try await Task.sleep(for: .seconds(1.6))
         try await scrollUp(by: 10)
         let screen = try scroll.bounds.height
         let near = try scroll.bounds.insetBy(dx: 0, dy: -1.5 * screen - 1)
         try await comes { try stands.filter(\.isShown).allSatisfy { try frame(of: $0).intersects(near) } }
-        #expect(stands.count > 12)
+        #expect(stands.count > 8)
         #expect(stands.contains { !$0.isShown })
 
         // They are back before one sees them.

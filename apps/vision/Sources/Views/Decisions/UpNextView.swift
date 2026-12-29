@@ -124,6 +124,7 @@ struct UpNextView: View {
             "\(run.name), at work for \(run.since.span(until: now)), "
                 + (end.map { "maybe done around \($0.guess(from: now))" } ?? "just started"))
         .accessibilityIdentifier("up-next-run")
+        .readiesThread(run.id)
     }
 
     private func more(_ count: Int, lane: Double) -> some View {

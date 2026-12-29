@@ -11,6 +11,7 @@ struct ThreadList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.threadsAhead) private var ahead
     let tab: AppTab
     /// All it lists, in order, folded away or not.
     let families: [ThreadFamily]
@@ -42,7 +43,10 @@ struct ThreadList<Content: View>: View {
     }
 
     var body: some View {
-        List(selection: selection) { content }
+        ChosenList(
+            selection: { selection }, beside: { places.hasFloatingSidebars ? opened : nil },
+            content: .init(content: content)
+        )
             .contextMenu(forSelectionType: String.self) { menu(for: $0) } primaryAction: { ids in
                 // Selecting several, a tap selects.
                 if !isPicking, let id = ids.first { open(id) }
@@ -50,7 +54,7 @@ struct ThreadList<Content: View>: View {
             .environment(\.threadHand, hand)
             .environment(\.threadOrder, order)
             .environment(\.threadLinks, links)
-            .environment(\.threadBeside, places.hasFloatingSidebars ? opened : nil)
+            .environment(\.threadsPlace, .list(tab))
             #if os(visionOS)
                 .scrollInputBehavior(.enabled, for: .look)
             #endif
@@ -67,7 +71,9 @@ struct ThreadList<Content: View>: View {
             .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
             .accessibilityIdentifier("threads")
             // Those that are gone aren't meant any more.
-            .onChange(of: families) {
+            .onChange(of: families, initial: true) {
+                let (all, board) = (cards + families, model.board)
+                ahead?.order(.list(tab)) { ThreadOrder(families: all, open: board.openFamilies).ids }
                 guard !picked.isEmpty else { return }
                 picked = picked.filter { id in families.contains { $0.contains(id) } }
             }
@@ -200,6 +206,42 @@ struct ThreadList<Content: View>: View {
     }
 }
 
+/// Asks itself what's chosen. If the list around it did, all its rows would be made anew with
+/// each press, as what they can do with threads is handed to them there.
+private struct ChosenList<Content: View>: View {
+    let selection: () -> Binding<Set<String>>
+    let beside: () -> String?
+    let content: Same<Content>
+
+    var body: some View {
+        List(selection: selection()) { content }.environment(\.threadBeside, beside())
+    }
+}
+
+/// The same rows for as long as nobody hands over others.
+private struct Same<Content: View>: View, Equatable {
+    let id = UUID()
+    let content: Content
+
+    nonisolated static func == (one: Self, other: Self) -> Bool { one.id == other.id }
+
+    var body: some View { content }
+}
+
+/// Does something with the thread that opens in a tab. A list that read this itself would make
+/// all its rows anew with each press, while the person waits for the thread.
+struct OnChosen: ViewModifier {
+    @Environment(AppPlaces.self) private var places
+    let tab: AppTab
+    let action: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: places.threads[tab]?.threadID, initial: true) { _, id in
+            if let id { action(id) }
+        }
+    }
+}
+
 /// The rows of some families in a `ThreadList`, with the threads of the open ones
 /// below them.
 struct ThreadRows: View {
@@ -260,6 +302,9 @@ struct ThreadOrder: Equatable {
     var families: [ThreadFamily] = []
     var open: Set<String> = []
 
+    /// All that have a row.
+    var ids: [String] { ThreadListRow.rows(of: families) { open.contains($0.id) }.map(\.id) }
+
     /// The thread to go on with when this one leaves with its family.
     func next(after id: String) -> String? {
         let rows = ThreadListRow.rows(of: families) { open.contains($0.id) }
@@ -308,6 +353,7 @@ struct RowPlace: ViewModifier {
         let isOpen = threadBeside == id
         content
             .accessibilityAddTraits(isOpen ? .isSelected : [])
+            .readiesThread(id)
             .listRowInsets(.vertical, 9)
             .listRowBackground(hasOwnGround || isOpen ? ground(isOpen) : nil)
     }

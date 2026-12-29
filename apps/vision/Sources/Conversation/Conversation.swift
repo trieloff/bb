@@ -27,6 +27,11 @@ final class Conversation {
         }
     }
 
+    private struct Said {
+        let version: String
+        let content: CallContent
+    }
+
     private struct Gist: Equatable {
         let showpieces: [Showpiece]
         let traces: ServerTraces
@@ -41,6 +46,9 @@ final class Conversation {
     let threadID: String
     let projectID: String?
     let pending: Pending
+    /// Whether its messages are laid out while the person is elsewhere. What asks other servers
+    /// or runs an agent's code waits as well.
+    var waits = false
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
     /// The pages, surfaces and pictures in the messages that are here, the latest first.
@@ -74,6 +82,8 @@ final class Conversation {
     private(set) var sentCount = 0
     /// What to look at first: where the person left off, or what a link leads to.
     private(set) var aim: Aim?
+    /// How many there were. A view that stays from one visit to the next goes by it.
+    @ObservationIgnored private var aims = 0
     /// What there is to say about the last thing the person wanted, for a moment.
     private(set) var remark: String?
     /// Whether the thread can go on from an earlier message, once or again.
@@ -140,6 +150,14 @@ final class Conversation {
     private static let fewReads = 2
     /// How many views follow it. Going from one to the next, there are two for a moment.
     @ObservationIgnored private var followers = 0
+    var isFollowed: Bool { followers > 0 }
+    /// Nobody is there any more.
+    @ObservationIgnored var onLeave: () -> Void = {}
+    /// Whether it's as it should be for who comes next.
+    @ObservationIgnored private(set) var isPrepared = false
+    @ObservationIgnored private var preparing: Task<Bool, Never>?
+    /// What the cards of calls said last, for those made again to say it at once.
+    @ObservationIgnored private var contents: [AgentCall.ID: Said] = [:]
     /// Whether to look again if its place is still there.
     @ObservationIgnored private var doubtsPlace = true
     @ObservationIgnored private var knowsPlugins = false
@@ -168,19 +186,23 @@ final class Conversation {
         followers += 1
         defer {
             followers -= 1
-            if followers == 0 { nextTry?.cancel() }
+            if followers == 0 { leave() }
         }
         do {
-            let engine = try engine ?? TimelineEngine()
-            self.engine = engine
+            if let preparing { _ = await preparing.value }
+            let isPrepared = isPrepared
+            self.isPrepared = false
+            let engine = try await engineOrNew()
             if phase != .ready { phase = .loading }
             doubtsPlace = true
-            let left = max(readBefore().map { Double($0.milliseconds) } ?? 0, lastReadAt ?? 0)
-            leftAt = left > 0 ? left : nil
-            isArriving = true
-            // Where an earlier visit led to is over.
-            if wanted == nil { aim = nil }
-            try await engine.visit()
+            noteArrival()
+            if isPrepared {
+                // It leads to what's new already.
+                isArriving = aim == nil
+            } else {
+                if wanted == nil { aim = nil }
+                try await engine.visit()
+            }
             hidesOrigins = false
             // The page shows up sooner than the live connection stands.
             await catchUp(engine)
@@ -191,6 +213,77 @@ final class Conversation {
         } catch is CancellationError {
         } catch {
             if phase != .ready { phase = .failed(error.localizedDescription) }
+        }
+    }
+
+    private func engineOrNew() async throws -> TimelineEngine {
+        if let engine { return engine }
+        let new = try await TimelineEngine.fresh()
+        // Somebody else may have been sooner.
+        if let engine { return engine }
+        engine = new
+        return new
+    }
+
+    private func noteArrival() {
+        let left = max(readBefore().map { Double($0.milliseconds) } ?? 0, lastReadAt ?? 0)
+        leftAt = left > 0 ? left : nil
+        isArriving = true
+    }
+
+    private func leave() {
+        nextTry?.cancel()
+        // Where this visit led to is over.
+        if wanted == nil { aim = nil }
+        onLeave()
+    }
+
+    // MARK: - Ahead of the person
+
+    /// Reads it as if the person came now, for it to be there when they do. It only reads: the
+    /// server isn't told that anyone was here. Answers whether all went well.
+    @discardableResult
+    func prepare() async -> Bool {
+        if let preparing { return await preparing.value }
+        guard !isFollowed else { return false }
+        isPrepared = false
+        let task = Task {
+            isPrepared = await isReadAhead()
+            preparing = nil
+            return isPrepared
+        }
+        preparing = task
+        return await task.value
+    }
+
+    private func isReadAhead() async -> Bool {
+        do {
+            let engine = try await engineOrNew()
+            noteArrival()
+            if wanted == nil { aim = nil }
+            try await engine.visit()
+            hidesOrigins = false
+            try await read(engine)
+            await arrive()
+            if doubtsPlace { await readPlace() }
+            await readPlugins()
+            return phase == .ready && !pending.isStale
+        } catch {
+            // Who comes reads it again, and says what's wrong.
+            return false
+        }
+    }
+
+    /// Reads what the cards say that show first, unless somebody came meanwhile.
+    func prepareCards(in height: Double, most: Int) async {
+        let first = RowSight.first(of: entries, at: aim?.id, in: height)
+        let calls = entries[first].reversed().flatMap { entry -> [AgentCall] in
+            guard case .run(let run) = entry.row else { return [] }
+            return Array(run.isLive || run.endsWithLook ? run.calls.suffix(4) : run.calls.prefix(4))
+        }
+        for call in calls.filter(\.hasContent).prefix(most) where contents[call.id]?.version != call.version {
+            guard !isFollowed else { return }
+            _ = await content(of: call)
         }
     }
 
@@ -549,6 +642,17 @@ final class Conversation {
     /// What a call is about. Only the end of a long output, unless it's to be the
     /// whole.
     func content(of call: AgentCall, isWhole: Bool = false) async -> CallContent? {
+        let content = await read(call, isWhole: isWhole)
+        if let content, !isWhole, content.body != nil {
+            contents[call.id] = Said(version: call.version, content: content)
+        }
+        return content
+    }
+
+    /// The same as far as it was read before, which may be a bit old.
+    func known(of call: AgentCall) -> CallContent? { contents[call.id]?.content }
+
+    private func read(_ call: AgentCall, isWhole: Bool) async -> CallContent? {
         guard let engine, let content = try? await engine.call(call.id, isWhole: isWhole) else {
             return nil
         }
@@ -695,7 +799,8 @@ final class Conversation {
 
     /// Has the view go to an entry that's here.
     func look(at id: Entry.ID, isMessage: Bool) {
-        aim = Aim(id: id, isMessage: isMessage, turn: (aim?.turn ?? 0) + 1)
+        aims += 1
+        aim = Aim(id: id, isMessage: isMessage, turn: aims)
     }
 
     /// Leads to what the person came for: a message, or what's new.

@@ -52,6 +52,25 @@ extension SmokeTests {
         XCTAssertTrue(sheet.goes(), "It stays open")
     }
 
+    /// The words came in a narrow column that grew. Only `--animated` shows all of that.
+    func testHasItsWidthFromTheFirstFrame() throws {
+        try begin(at: "Search")
+        for (index, title) in [DemoThread.toggle.title, DemoThread.checkout.title].enumerated() {
+            listed(title).tap()
+            expect(conversation, "\(title) doesn't open")
+            var widths: [[Double]] = []
+            XCTAssertTrue(
+                try until {
+                    widths = try JSONDecoder().decode([[Double]].self, from: ask("widths"))
+                    return widths.count > index
+                }, "\(title) has no messages")
+            XCTAssertEqual(widths.last?.count, 1, "The column changes as \(title) opens: \(widths)")
+            XCTAssertGreaterThan(widths.last?.first ?? 0, 250)
+            let back = app.buttons["BackButton"].firstMatch
+            if back.exists { back.tap() }
+        }
+    }
+
     func testBeginsWhereThePersonLeftOff() throws {
         for _ in 0..<2 {
             try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))

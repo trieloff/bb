@@ -49,7 +49,9 @@ private struct ProjectList: View {
                 } header: {
                     PinGrid(
                         families: pinned, all: lists.coordinators,
-                        opened: places.isStacked ? nil : places.path(in: .projects).first?.threadID,
+                        opened: { [places] in
+                            places.isStacked ? nil : places.path(in: .projects).first?.threadID
+                        },
                         drag: pinDrag
                     )
                     .padding(.top, 12)
@@ -126,10 +128,11 @@ private struct ProjectList: View {
         }
         .onChange(of: places.tab) { isHoldingBack = false }
         .onDisappear { isHoldingBack = false }
-        .onChange(of: places.threads[.projects]?.threadID, initial: true) { _, id in
-            guard let id, let thread = board.threads.first(where: { $0.id == id }) else { return }
-            if decisions.hasNews(thread, at: board.time) { opened.insert(id) }
-        }
+        .modifier(
+            OnChosen(tab: .projects) { id in
+                guard let thread = board.threads.first(where: { $0.id == id }) else { return }
+                if decisions.hasNews(thread, at: board.time) { opened.insert(id) }
+            })
         .onChange(of: places.tab) { _, tab in
             if tab != .projects, places.threads[.projects] == nil { opened = [] }
         }

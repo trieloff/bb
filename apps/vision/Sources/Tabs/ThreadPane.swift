@@ -21,7 +21,8 @@ struct ThreadPane<Page: View>: View {
         .colours(of: sky)
         .transaction(value: sky) { if look.fades { $0.animation = .easeOut(duration: 0.3) } }
         .onChange(of: Beside(isOnShow: isOnShow, sky: sky), initial: true) { _, beside in
-            if beside.isOnShow, shell.sky != beside.sky { shell.sky = beside.sky }
+            guard beside.isOnShow, shell.sky != beside.sky else { return }
+            withAnimation(look.fades ? .easeOut(duration: 0.3) : nil) { shell.sky = beside.sky }
         }
         .onFoldChange { shell.isFoldedAcross = $0?.direction == .across }
         .modifier(

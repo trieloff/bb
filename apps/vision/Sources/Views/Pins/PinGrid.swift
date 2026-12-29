@@ -126,6 +126,8 @@ struct PinGrid: View {
     @Environment(\.threadHand) private var hand
     @Environment(\.threadLinks) private var links
     @Environment(\.threadOrder) private var order
+    @Environment(\.threadsAhead) private var ahead
+    @Environment(\.threadsPlace) private var threadsPlace
     @Environment(\.openURL) private var openURL
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -133,8 +135,9 @@ struct PinGrid: View {
     let families: [ThreadFamily]
     /// All coordinators, for one that comes up from the list.
     let all: [ThreadFamily]
-    /// The one that's open beside the list.
-    let opened: String?
+    /// The one that's open beside the list. The grid asks itself, for the list to stay as it is
+    /// when that's another.
+    let opened: () -> String?
     let drag: PinDrag
 
     var body: some View {
@@ -145,13 +148,15 @@ struct PinGrid: View {
             isPicking ? nil : held(at: place, in: layout.places(families.count, size.width))
         } content: {
             PinCards(
-                families: families, all: all, opened: opened, drag: drag, layout: layout, moves: moves
+                families: families, all: all, opened: opened(), drag: drag, layout: layout, moves: moves
             )
             .disabled(isPicking)
             .opacity(isPicking ? 0.4 : 1)
             .environment(model)
             .environment(\.threadHand, hand)
             .environment(\.threadLinks, links)
+            .environment(\.threadsAhead, ahead)
+            .environment(\.threadsPlace, threadsPlace)
         }
     }
 
@@ -318,6 +323,7 @@ private struct PinButtonCard: View {
             .hoverEffect(.highlight)
         #endif
         .onDrag { drag.begin(thread.id) }
+        .readiesThread(thread.id)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(thread.title)
