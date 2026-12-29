@@ -20,6 +20,10 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
         let startedAt: Double?
         /// What the server knows it by, if it can be stopped.
         let stopId: String?
+        /// Whether its title is the command itself.
+        let isCommand: Bool
+        /// The file on the thread's machine that has what it prints.
+        let outputPath: String?
         let bodies: [ActivityBody]
 
         var start: Date? { startedAt.map(Date.init(milliseconds:)) }

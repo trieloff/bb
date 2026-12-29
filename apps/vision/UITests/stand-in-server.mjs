@@ -53,6 +53,8 @@ import {
   isPending,
   restorePending,
   setPending,
+  outputAt,
+  startOfJob,
   timelineChange,
   withBusy,
 } from "./stand-in-pending.mjs";
@@ -777,6 +779,13 @@ async function respond(request, response) {
     answer(response, { ok: true });
     return;
   }
+  const printed =
+    thread?.[2].startsWith("host-files/") &&
+    outputAt(thread[2].slice("host-files".length));
+  if (printed) {
+    response.writeHead(200, { "content-type": "text/plain" }).end(printed);
+    return;
+  }
   const file = thread && /^host-files(\/demo\/pictures\/.*)$/.exec(thread[2]);
   if (file) {
     const picture = pictureAt(decodeURIComponent(file[1]));
@@ -794,7 +803,8 @@ async function respond(request, response) {
   }
   const detail =
     thread?.[2] === "timeline/turn-summary-details" &&
-    detailOf(searchParams.get("itemId"));
+    (startOfJob(thread[1], searchParams.get("turnId")) ??
+      detailOf(searchParams.get("itemId")));
   if (detail) {
     answer(response, detail);
     return;

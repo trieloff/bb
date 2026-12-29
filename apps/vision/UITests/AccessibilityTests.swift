@@ -78,7 +78,10 @@ extension SmokeTests {
     private var flexible: [CGRect] {
         let isFlexible = NSPredicate(
             format: "identifier BEGINSWITH 'pile-' OR identifier IN {'snoozed', 'put-off', 'up-next-waking', 'thread-title'}")
+        // A bar's title stops growing before it needs the bar's height for itself.
+        let title = app.descendants(matching: .any)["list-title"].firstMatch
         return app.buttons.matching(isFlexible).allElementsBoundByIndex.compactMap(\.place)
+            + [title].compactMap(\.place)
     }
 
     private static let days = Set(Calendar.current.shortWeekdaySymbols)

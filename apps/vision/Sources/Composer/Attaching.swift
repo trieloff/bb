@@ -13,6 +13,7 @@ final class FileUpload: Identifiable {
     /// How much of it the server has; nil until it's ready to go there.
     fileprivate(set) var share: Double?
     fileprivate(set) var picture: UIImage?
+    @ObservationIgnored fileprivate var reading: Task<MessageFile, any Error>?
 
     fileprivate init(name: String, shot: String? = nil) { (self.name, self.shot) = (name, shot) }
 }
@@ -69,12 +70,15 @@ extension Composer {
             for (upload, source) in chosen {
                 guard isWanted(upload) else { continue }
                 do {
-                    let file: MessageFile
-                    switch source {
-                    case .file(let ready): file = ready
-                    case .later(let read): file = try await read()
-                    case .item(let provider, let type): file = try await provider.file(of: type)
+                    let reading = Task {
+                        switch source {
+                        case .file(let ready): ready
+                        case .later(let read): try await read()
+                        case .item(let provider, let type): try await provider.file(of: type)
+                        }
                     }
+                    upload.reading = reading
+                    let file = try await reading.value
                     let picture =
                         file.type.hasPrefix("image/") ? await Self.small(file.data) : nil
                     guard isWanted(upload) else { continue }
@@ -99,7 +103,11 @@ extension Composer {
 
     private func isWanted(_ upload: FileUpload) -> Bool { uploads.contains { $0.id == upload.id } }
 
-    func remove(_ upload: FileUpload) { uploads.removeAll { $0.id == upload.id } }
+    func remove(_ upload: FileUpload) {
+        uploads.removeAll { $0.id == upload.id }
+        // The next one waits for it, and a long recording takes its time.
+        upload.reading?.cancel()
+    }
 
     func remove(_ attachment: MessageDraft.Attachment) {
         attachments.removeAll { $0.id == attachment.id }
