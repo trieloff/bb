@@ -88,12 +88,19 @@ struct PromptSuggestions: Equatable, Sendable {
         let resource: String
         /// Whether that's all there is to say.
         let submits: Bool
+        /// Whether it's a thread that looks after a project, and isn't archived.
+        var isCoordinator = false
 
         /// Nil if it's no thread.
-        var threadID: String? {
-            struct Resource: Decodable { let kind, threadId: String? }
-            let resource = try? JSONDecoder().decode(Resource.self, from: Data(resource.utf8))
-            return resource?.kind == "thread" ? resource?.threadId : nil
+        var threadID: String? { about.flatMap { $0.kind == "thread" ? $0.threadId : nil } }
+
+        /// Nil if it's no project.
+        var projectID: String? { about.flatMap { $0.kind == "project" ? $0.projectId : nil } }
+
+        private struct Resource: Decodable { let kind, threadId, projectId: String? }
+
+        private var about: Resource? {
+            try? JSONDecoder().decode(Resource.self, from: Data(resource.utf8))
         }
 
         var marked: [Range<String.Index>] {

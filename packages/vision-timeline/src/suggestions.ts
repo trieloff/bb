@@ -33,6 +33,7 @@ import {
 } from "./finding.js";
 
 const MOST = 8;
+const MOST_COORDINATORS = 3;
 const LEAST_OF_AN_ID = 6;
 
 export interface DisplaySuggestion {
@@ -44,6 +45,7 @@ export interface DisplaySuggestion {
   text: string;
   resource: string;
   submits: boolean;
+  isCoordinator: boolean;
 }
 
 export interface DisplaySuggestions {
@@ -156,6 +158,7 @@ interface MentionQuestion {
   projectId: string | null;
   environmentId: string | null;
   attachments: { path: string; name: string; type: string }[];
+  coordinators: string[];
   finds: Finds[];
   shown: string[];
   isAll: boolean;
@@ -205,6 +208,7 @@ function threadCandidates(
     ...all.archived.filter(({ thread }) => !active.has(thread.id)),
   ];
   const current = threads.find(({ thread }) => thread.id === question.threadId);
+  const coordinators = new Set(question.coordinators);
   return threads
     .flatMap((one) => {
       const { thread, text } = one;
@@ -218,16 +222,18 @@ function threadCandidates(
       if (hit === null) return [];
       const distance = closeness(thread, current?.thread, question);
       const isArchived = thread.archivedAt !== null;
-      return [{ ...one, hit, distance, project, isArchived }];
+      const isCoordinator = !isArchived && coordinators.has(thread.id);
+      return [{ ...one, hit, distance, project, isArchived, isCoordinator }];
     })
     .sort(
       (left, right) =>
+        Number(right.isCoordinator) - Number(left.isCoordinator) ||
         left.hit.tier - right.hit.tier ||
         left.distance - right.distance ||
         right.thread.updatedAt - left.thread.updatedAt ||
         compareCodepoint(left.thread.id, right.thread.id),
     )
-    .map(({ thread, title, text, hit, project, isArchived }) => {
+    .map(({ thread, title, text, hit, project, isArchived, isCoordinator }) => {
       const detail = [
         ...(project === undefined || thread.projectId === question.projectId
           ? []
@@ -248,11 +254,12 @@ function threadCandidates(
           },
           question.trigger,
           detail === "" ? null : detail,
+          isCoordinator,
         ),
         text,
         isArchived,
-        group: "threads",
-        label: "Threads",
+        group: isCoordinator ? "coordinators" : "threads",
+        label: isCoordinator ? "Coordinators" : "Threads",
       };
     });
 }
@@ -486,6 +493,7 @@ function rowOf(
   suggestion: PromptMentionSuggestion,
   trigger: string,
   detail: string | null,
+  isCoordinator = false,
 ): Pick<Candidate, "id" | "item"> {
   const id = JSON.stringify([suggestion.kind, suggestion.replacement]);
   return {
@@ -506,6 +514,7 @@ function rowOf(
               : `${trigger}${label}`,
         resource: JSON.stringify(resource),
         submits: false,
+        isCoordinator,
       };
     },
   };
@@ -532,6 +541,7 @@ function attached(
       text: `@${name}`,
       resource: JSON.stringify({ kind: "attachment", path, label: name }),
       submits: false,
+      isCoordinator: false,
     };
     return [
       {
@@ -604,7 +614,11 @@ function grouped(
     .map(([name, group]) =>
       group
         .sort((left, right) => rankOf(left) - rankOf(right))
-        .slice(0, MOST - (counts.get(name) ?? 0)),
+        .slice(
+          0,
+          (name === "coordinators" ? MOST_COORDINATORS : MOST) -
+            (counts.get(name) ?? 0),
+        ),
     )
     .filter(({ length }) => length > 0)
     .sort(
@@ -775,6 +789,7 @@ export function suggestCommands(json: string): string {
           text: serializedTextForPromptMentionResource(resource),
           resource: JSON.stringify(resource),
           submits: command.submitOnSelect,
+          isCoordinator: false,
         };
       }),
     })),

@@ -49,7 +49,8 @@ struct SuggestionMatchTests {
                 .init([
                     "server": .of("p"), "trigger": .of("@"), "query": .of(query),
                     "threadId": .raw(nil), "projectId": .raw(nil), "environmentId": .raw(nil),
-                    "attachments": .raw("[]"), "finds": .raw("[]"), "shown": .raw("[]"),
+                    "attachments": .raw("[]"), "coordinators": .raw("[]"),
+                    "finds": .raw("[]"), "shown": .raw("[]"),
                     "isAll": .of(true),
                 ]))
             let item = try #require(answer.groups.first?.items.first)

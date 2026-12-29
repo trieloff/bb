@@ -150,7 +150,7 @@ extension Composer {
         return .init([
             "server": .of(server.id), "trigger": .of(String(found.trigger)),
             "query": .of(found.query), "threadId": .of(threadID), "projectId": .of(projectID),
-            "environmentId": .of(environmentID), "attachments": .of(files),
+            "environmentId": .of(environmentID), "attachments": .of(files), "coordinators": .of(coordinators()),
             "finds": .raw("[\(finds.map(\.json).joined(separator: ","))]"),
             "shown": .of(shown(for: found)?.items.map(\.id) ?? []), "isAll": .of(isAll),
         ])

@@ -106,6 +106,8 @@ final class Composer {
     @ObservationIgnored var conversation: () -> Conversation? = { nil }
     /// What the keyboard may not correct.
     @ObservationIgnored var knownWords: () -> KnownWords = { KnownWords([]) }
+    /// The threads that are coordinators, which are suggested apart from others.
+    @ObservationIgnored var coordinators: () -> [String] = { [] }
     @ObservationIgnored let drafts: DraftStore
     /// Calls a function of box.js. Nil comes back while there's no page.
     @ObservationIgnored private let page: DraftStore.Page
