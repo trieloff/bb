@@ -49,6 +49,24 @@ struct InboxFocusTests {
         #expect(focus.shown == nil && focus.stops.isEmpty)
     }
 
+    @Test func goesBackToTheCardThatWasInFront() {
+        let second = Attention.Entry(
+            id: "second", kind: .question, threadID: "thread-a", projectID: "p", title: "Harbor",
+            since: Date(timeIntervalSince1970: 1), text: "Another")
+        let loose = entry("d", .loose)
+        focus.follow(Attention(entries: [all[0], second, all[2], loose]), first: nil)
+        let thread = ThreadReference(profileID: "s", threadID: "thread-a", projectID: "p")
+        var stop = Journey.Stop(thread: thread, tab: .inbox, isCard: true, entry: "second")
+        focus.go(to: "c")
+        #expect(focus.goBack(to: stop) && focus.shown?.id == "second")
+        #expect(focus.goBack(to: .init(tab: .inbox, isCard: true)) && focus.shown?.id == "loose")
+        // Once it's answered, the thread's other one is next.
+        focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
+        #expect(focus.goBack(to: stop) && focus.selection == "a")
+        stop.thread = ThreadReference(profileID: "s", threadID: "gone", projectID: "p")
+        #expect(!focus.goBack(to: stop) && focus.selection == "a")
+    }
+
     @Test func unfoldsWhatIsChosenInTheInboxOnly() async {
         focus.unfolds = true
         focus.follow(Attention(entries: all), first: nil)

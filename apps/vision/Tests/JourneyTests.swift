@@ -3,7 +3,7 @@ import Testing
 
 @testable import BBVision
 
-/// The way back and forward through a window's threads.
+/// The way back and forward through what a window has shown.
 struct JourneyTests {
     private func stop(_ id: String, _ tab: AppTab = .work) -> Journey.Stop {
         .init(thread: ThreadReference(profileID: "s", threadID: id, projectID: "p"), tab: tab)
@@ -16,7 +16,7 @@ struct JourneyTests {
     }
 
     private func names(_ ways: [Int], _ journey: Journey) -> [String] {
-        ways.map { journey.stops[$0].thread.threadID }
+        ways.map { journey.stops[$0].thread?.threadID ?? "Inbox" }
     }
 
     @Test func goesBackAndForward() {
@@ -122,7 +122,7 @@ struct JourneyPlacesTests {
     @Test func choosesWhatAThreadWaitsWithInTheInbox() {
         let places = AppPlaces(tab: .inbox)
         var waiting: Set = ["a"]
-        places.chooseInInbox = { waiting.contains($0.threadID) }
+        places.chooseInInbox = { $0.thread.map { waiting.contains($0.threadID) } ?? false }
         places.putBesideInbox(thread("a"))
         places.noteStop()
         places.reveal(thread("b"), isCoordinator: false)
@@ -161,7 +161,7 @@ struct JourneyPlacesTests {
         let places = AppPlaces(tab: .work)
         places.isStacked = false
         var waiting: Set = ["a"]
-        places.chooseInInbox = { waiting.contains($0.threadID) }
+        places.chooseInInbox = { $0.thread.map { waiting.contains($0.threadID) } ?? false }
         places.cardInInbox = thread("a")
         visit("a", in: places)
         places.showInbox(first: thread("a"))
@@ -183,6 +183,88 @@ struct JourneyPlacesTests {
         waiting = []
         places.go(.forward)
         #expect(places.tab == .work && places.thread == thread("a"))
+    }
+
+    @Test func leadsBackToTheInboxWithNothingWaiting() {
+        let places = AppPlaces()
+        places.isStacked = false
+        places.noteStop()
+        #expect(places.ways(.back).isEmpty)
+        // From what's up next there.
+        visit("a", in: places)
+        places.choose(.work)
+        visit("b", in: places)
+        places.go(to: places.ways(.back).last ?? -1)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == nil)
+        #expect(places.ways(.back).isEmpty && places.ways(.forward).count == 2)
+        places.go(.forward)
+        places.noteStop()
+        #expect(places.thread == thread("a"))
+        places.go(.back)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func addsNoStepForWhatComesToTheFrontOfAnEmptyInbox(answersInThreads: Bool) {
+        let places = AppPlaces()
+        places.isStacked = false
+        places.answersInThreads = answersInThreads
+        places.chooseInInbox = { _ in true }
+        places.noteStop()
+        places.tab = .work
+        visit("b", in: places)
+        // Something waits by the time the person is back.
+        if answersInThreads {
+            places.putBesideInbox(thread("a"))
+        } else {
+            places.cardInInbox = thread("a")
+        }
+        places.go(.back)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.stop?.thread == thread("a"))
+        #expect(places.ways(.back).isEmpty)
+        places.go(.forward)
+        #expect(places.tab == .work && places.thread == thread("b"))
+    }
+
+    @Test func remembersWhichOfAThreadsCardsWasInFront() {
+        let places = AppPlaces()
+        places.isStacked = false
+        var asked: [String?] = []
+        places.chooseInInbox = { asked.append($0.entry); return true }
+        places.cardInInbox = thread("a")
+        for entry in ["first", "second"] {
+            places.entryInInbox = entry
+            places.noteStop()
+        }
+        places.tab = .work
+        visit("b", in: places)
+        places.go(.back)
+        #expect(places.tab == .inbox && asked == ["second"])
+    }
+
+    @Test func leadsBackToTheLooseEnds() {
+        let places = AppPlaces()
+        places.isStacked = false
+        var asked: [ThreadReference?] = []
+        var isWaiting = true
+        places.chooseInInbox = { asked.append($0.thread); return isWaiting }
+        places.hasLooseEnds = true
+        places.noteStop()
+        places.tab = .work
+        visit("b", in: places)
+        places.go(.back)
+        places.noteStop()
+        #expect(places.tab == .inbox && places.thread == nil && asked == [nil])
+        places.go(.forward)
+        places.noteStop()
+        // Once they're done, the Inbox is still there.
+        isWaiting = false
+        places.hasLooseEnds = false
+        places.go(.back)
+        #expect(places.tab == .inbox && places.thread == nil && places.journey.here == .inbox)
     }
 
     @Test func remembersTheLastThreadsAfterALaunch() {

@@ -101,11 +101,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
   bb's code is asked for anything (`Handheld/Palette.swift`).
-- **Back and forward** (⌘[ and ⌘]) go through the threads the window has shown, on a Mac
+- **Back and forward** (⌘[ and ⌘]) go through what the window has shown, on a Mac
   and an iPad with the list beside the thread. Hold a button for where it leads. A step is
-  a thread, and the Inbox with what it waits for is another, a card too; the tab comes
-  along. A page in a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed
-  over until that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
+  a thread, and the Inbox with what it waits for is another, a card too; so is the Inbox
+  when nothing waits, and what comes to its front by itself then is no other. The tab comes
+  along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
+  Archived and deleted threads are passed over until that's taken back. What was ahead goes
+  once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
