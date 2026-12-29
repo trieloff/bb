@@ -26,7 +26,7 @@ private struct OpensPictures: ViewModifier {
         content
             .environment(show)
             .environment(\.pictureSpace, space)
-            .fullScreenCover(isPresented: $show.isOpen) {
+            .presentsCover(isPresented: $show.isOpen) {
                 PictureScreen(show: show, space: space)
                     .background { if let shell { PageParking(shell: shell) } }
             }

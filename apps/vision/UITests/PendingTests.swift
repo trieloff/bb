@@ -410,6 +410,24 @@ extension SmokeTests {
         XCTAssertTrue(setting(next).goes(), "The menu stays")
     }
 
+    #if os(iOS)
+        /// On a Mac they opened anew over the new thread, and the app ended.
+        func testLeavesTheJobsForANewThread() throws {
+            try XCTSkipUnless(
+                UIDevice.current.userInterfaceIdiom == .pad, "On a phone they lie over the button.")
+            try begin(in: .checkout, waitingWith: Pending(work: ["command"]))
+            openPill("jobs")
+            let job = app.staticTexts["Serve the preview"].firstMatch
+            expect(job, "The jobs don't show up", within: 5)
+            app.typeKey("n", modifierFlags: .command)
+            expect(app.buttons.matching(identifier: "project").firstMatch, "There's no page for a new thread")
+            XCTAssertTrue(job.goes(), "The jobs lie over the new thread")
+            app.buttons["Close"].firstMatch.tap()
+            expect(messageBox, "The thread doesn't come back")
+            XCTAssertFalse(job.comes(within: 1), "The jobs open again")
+        }
+    #endif
+
     func testPicksAProject() throws {
         try begin(inACrowd: true)
         app.buttons["New thread"].firstMatch.tap()

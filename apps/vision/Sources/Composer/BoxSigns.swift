@@ -148,7 +148,7 @@ struct PillPlace: View {
         GeometryReader { proxy in
             let place = proxy.frame(in: .global)
             let frame = (shell.openPill ?? last).flatMap { shell.composer.pillFrames[$0] } ?? .zero
-            Color.clear.popover(
+            Color.clear.presentsPopover(
                 item: $shell.openPill,
                 attachmentAnchor: .rect(.rect(frame.offsetBy(dx: -place.minX, dy: -place.minY)))
             ) { pill in

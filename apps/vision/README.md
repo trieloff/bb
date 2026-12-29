@@ -783,8 +783,9 @@ the talk goes on whatever the app shows.
   between them, so the main window writes its title itself (`WindowTitle`). A button that
   leads nowhere can't be disabled, so it's only faint, and as holding one would need an
   arrow of its own, the lists are in the menu bar (`JourneyButtons.swift`).
-- A sheet there doesn't get the objects a window gives its views. Hand it those it needs
-  with `.environment`, or it crashes.
+- A sheet or popover there may at first get none of the objects around it, and a view that
+  insists on one ends the app. So they open with `presentsSheet`, `presentsPopover` and
+  `presentsCover` (`Presenting.swift`), which hand the objects over. A test sees to it.
 - It has no widgets, and pairing takes the code instead of the camera.
 - A window there is large, and with every step of a scroll SwiftUI goes through all that's made
   in it. So each entry of a conversation has a view of UIKit's to itself (`Apart.swift`), which

@@ -110,7 +110,7 @@ struct WorkPlace: View {
     var body: some View {
         GeometryReader { proxy in
             let place = proxy.frame(in: .global)
-            Color.clear.popover(
+            Color.clear.presentsPopover(
                 isPresented: $shell.showsContext,
                 attachmentAnchor: .rect(
                     .rect(shell.composer.contextFrame.offsetBy(dx: -place.minX, dy: -place.minY)))

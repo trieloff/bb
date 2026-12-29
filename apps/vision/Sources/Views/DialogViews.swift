@@ -37,7 +37,7 @@ struct DialogPresenter: ViewModifier {
             } message: { dialog in
                 if !dialog.words.isEmpty { Text(dialog.words) }
             }
-            .sheet(
+            .presentsSheet(
                 item: Binding(
                     get: { dialogs.sheet },
                     set: { if $0 == nil, let open = dialogs.sheet { dialogs.dismiss(open) } })
