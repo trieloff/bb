@@ -64,6 +64,8 @@ final class Dictation {
 struct WordsField: View {
     @Environment(AppModel.self) private var model
     @Environment(\.isInPanel) private var isInPanel
+    @Environment(\.isInBar) private var isInBar
+    @Environment(\.fieldPage) private var page
     let prompt: String
     @Binding var text: String
     var isWriting: FocusState<Bool>.Binding
@@ -89,13 +91,19 @@ struct WordsField: View {
                 button
             }
             .padding(.leading, 16)
-            .background(
-                isInPanel ? .hollow : Shade.paper, in: .rect(cornerRadius: InboxSize.target / 2))
+            .modifier(FieldGround(isInBar: isInBar, shade: isInPanel ? .hollow : .paper))
             if let failure = dictation.failure {
                 Label(failure, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(Shade.alarming)
             }
+        }
+        .id(FieldPlace.field)
+        // The system only scrolls to a field when it gets the keyboard, not as it grows.
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { _ in
+            guard isWriting.wrappedValue, let page else { return }
+            // Once the page has the field's new height.
+            Task { page.scrollTo(FieldPlace.field, anchor: .bottom) }
         }
         .onDisappear { dictation.cancel() }
     }
@@ -142,6 +150,33 @@ struct WordsField: View {
             Button("Dictate", systemImage: "microphone") { Task { await dictation.start() } }
                 .buttonStyle(RoundButtonStyle(ground: .clear))
         }
+    }
+}
+
+/// Glass over a page, and otherwise a part of it.
+private struct FieldGround: ViewModifier {
+    let isInBar: Bool
+    let shade: Shade
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: InboxSize.target / 2, style: .continuous)
+        if isInBar { content.floats(in: shape) } else { content.background(shade, in: shape) }
+    }
+}
+
+private enum FieldPlace { case field }
+
+extension EnvironmentValues {
+    /// Whether the field and what's beside it float over the page.
+    @Entry var isInBar = false
+    /// The scroll view the field for words is in.
+    @Entry fileprivate var fieldPage: ScrollViewProxy?
+}
+
+extension View {
+    /// Has a scroll view follow the field for words in it as that grows.
+    func keepsFieldInView() -> some View {
+        ScrollViewReader { page in environment(\.fieldPage, page) }
     }
 }
 

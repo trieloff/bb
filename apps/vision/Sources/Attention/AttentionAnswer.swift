@@ -143,8 +143,8 @@ extension Attention.Entry {
 
     var mainChoice: AttentionChoice? { choices.first(where: \.isMain) }
 
-    /// Whether its answers are in a menu. A step that can be large shouldn't start
-    /// by a tap in passing, and all that's asked is whether to.
+    /// Whether its answers are in a menu where there's only a line for it, as at the head of
+    /// a message box. A step that can be large shouldn't start by a tap in passing.
     var actsFromMenu: Bool { isAnswerable && (kind == .ready || kind == .loose) }
 
     /// What to offer in the row for writing; nil where words aren't an answer.
