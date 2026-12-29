@@ -96,8 +96,8 @@ struct RunningRow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("work")
-        .popover(isPresented: $showsWork) {
-            WorkPanel(part: .todos).environment(conversation)
+        .presentsPopover(isPresented: $showsWork) {
+            WorkPanel(part: .todos)
         }
     }
 }

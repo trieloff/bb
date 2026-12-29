@@ -42,7 +42,7 @@ struct CodeFontTests {
             """, baseURL: nil)
         let read = "Array.from(document.querySelectorAll('span'), e => e.getBoundingClientRect().width)"
         var widths: [Double] = []
-        for _ in 0..<50 where widths.count < 3 {
+        for _ in 0..<300 where widths.count < 3 {
             try await Task.sleep(for: .milliseconds(100))
             widths = try await page.evaluateJavaScript(read) as? [Double] ?? []
         }

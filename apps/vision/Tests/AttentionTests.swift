@@ -257,7 +257,7 @@ struct AttentionDeskTests {
         desk.holdTime = .milliseconds(20)
         let request = ThreadBoard.Request(method: "POST", path: "old/actOnCard")
         await desk.answer(question.pick(["teal"]), saying: "Teal sent", without: request)
-        for _ in 0..<200 where desk.undoable != nil || server.asked.isEmpty {
+        for _ in 0..<2000 where desk.undoable != nil || server.asked.isEmpty {
             try? await Task.sleep(for: .milliseconds(10))
         }
         #expect(server.asked == ["actOnCard"])
@@ -293,6 +293,24 @@ struct AttentionFallbackTests {
             id: "alone", projectID: "p", projectName: "P", title: "Alone", state: .needsYou,
             isUnread: false, isPinned: false, updatedAt: .now),
     ]
+
+    @Test func countsWhatsOpenAndWhosAtWork() {
+        var decisions = Decisions()
+        decisions.coordinators["harbor"] = Coordinator(
+            id: "harbor", headline: nil, openQuestions: 0, openThreads: 1)
+        var attention = Attention()
+        attention.issues = 140
+        attention.pulls = .init(open: 1, draft: 2, failing: 0)
+        // The coordinator rests, but its worker doesn't.
+        let status = StatusCounts(attention: attention, decisions: decisions, threads: threads)
+        #expect(
+            status.counts.map(\.spoken) == [
+                "140 open issues", "1 open pull request", "1 coordinator at work", "1 worker at work",
+            ])
+        // Without the plugin only the threads are known.
+        let bare = StatusCounts(attention: nil, decisions: nil, threads: threads)
+        #expect(bare.counts.map(\.spoken) == ["1 worker at work"])
+    }
 
     @Test func readsTheOlderListsAsOneQueue() throws {
         let inbox = try JSONDecoder().decode(

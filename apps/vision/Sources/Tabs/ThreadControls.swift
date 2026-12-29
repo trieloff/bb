@@ -55,7 +55,7 @@ struct DetailsButton: View {
         }
         .keyboardShortcut("i", modifiers: [.command, .option])
         .accessibilityIdentifier("details")
-        .popover(isPresented: isOpen) { DetailsPanel(shell: shell) }
+        .presentsPopover(isPresented: isOpen) { DetailsPanel(shell: shell) }
     }
 
     private var isOpen: Binding<Bool> {

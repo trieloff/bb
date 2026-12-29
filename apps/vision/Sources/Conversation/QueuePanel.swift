@@ -29,23 +29,20 @@ struct QueuePanel: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
         }
-        .sheet(item: $sheet) { sheet in
-            Group {
-                switch sheet {
-                case .text(let message):
-                    // It isn't sent in the meantime.
-                    MessageEditSheet(
-                        title: "Edit message", original: message.text ?? "",
-                        canBeEmpty: message.attachments > 0
-                    ) { text in
-                        await conversation.edit(message, text)
-                        return pending.failure
-                    }
-                    .task { await pending.hold(message) }
-                case .time(let message): QueuedTimeSheet(message: message)
+        .presentsSheet(item: $sheet) { sheet in
+            switch sheet {
+            case .text(let message):
+                // It isn't sent in the meantime.
+                MessageEditSheet(
+                    title: "Edit message", original: message.text ?? "",
+                    canBeEmpty: message.attachments > 0
+                ) { text in
+                    await conversation.edit(message, text)
+                    return pending.failure
                 }
+                .task { await pending.hold(message) }
+            case .time(let message): QueuedTimeSheet(message: message)
             }
-            .environment(conversation)
         }
         .onChange(of: queue.isEmpty) { _, isEmpty in
             if isEmpty, sheet == nil { dismiss() }

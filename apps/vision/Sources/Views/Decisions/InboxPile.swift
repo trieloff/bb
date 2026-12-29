@@ -187,7 +187,7 @@ struct PileList: View {
             }
             .listRowSeparator(.hidden)
             Section {
-                if !others.isEmpty {
+                if showsOthers(others) {
                     Button { places.choose(.projects) } label: {
                         OthersRow(paces: others)
                     }
@@ -204,6 +204,15 @@ struct PileList: View {
         .accessibilityIdentifier("pile")
         .animation(.unlessStill(), value: focus.stops.map(\.id))
         .refreshedByPulling { await model.board.refreshAll() }
+    }
+
+    /// On a Mac there's only their water, as the line at the bottom of the window has the numbers.
+    private func showsOthers(_ others: [Pace]) -> Bool {
+        #if targetEnvironment(macCatalyst)
+            model.board.water(of: others.map(\.id)) != nil
+        #else
+            !others.isEmpty
+        #endif
     }
 
     @ViewBuilder
@@ -289,13 +298,15 @@ private struct OthersRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
-                Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
-                Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(Shade.softWords)
-                    .accessibilityHidden(true)
-            }
+            #if !targetEnvironment(macCatalyst)
+                HStack(spacing: 6) {
+                    Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
+                    Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(Shade.softWords)
+                        .accessibilityHidden(true)
+                }
+            #endif
             if let water {
                 WaterPiece(part: water).frame(height: 56).clipShape(.rect(cornerRadius: 8))
             }
@@ -303,7 +314,12 @@ private struct OthersRow: View {
         .foregroundStyle(Shade.words)
         .padding(.vertical, 6)
         .contentShape(.rect)
-        .accessibilityElement(children: .combine)
+        #if targetEnvironment(macCatalyst)
+            .accessibilityElement()
+            .accessibilityLabel(paces.count == 1 ? "1 other" : "\(paces.count) others")
+        #else
+            .accessibilityElement(children: .combine)
+        #endif
         .accessibilityHint("Shows the coordinators")
     }
 }

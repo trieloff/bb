@@ -60,14 +60,12 @@ struct MessageTable: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Table, \(table.body.count) \(table.body.count == 1 ? "row" : "rows")")
         .accessibilityIdentifier("table")
-        .sheet(isPresented: $isLarge) {
-            // On the Mac a sheet gets nothing of what's around it.
+        .presentsSheet(isPresented: $isLarge) {
             LargeTable(table: table)
-                .environment(model)
                 .environment(\.openURL, OpenURLAction(handler: open))
                 .colours(of: sky)
         }
-        .sheet(isPresented: $isSelecting) {
+        .presentsSheet(isPresented: $isSelecting) {
             TextSelectionSheet(text: TableCopy(table, names: model.board.names(in: table)).markdown)
         }
         .holdsRow(isLarge || isSelecting)

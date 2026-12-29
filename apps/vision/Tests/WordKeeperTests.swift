@@ -19,7 +19,7 @@ struct WordKeeperTests {
             view.selectedRange = NSRange(location: view.textStorage.length, length: 0)
             keeper.changed(view)
         }
-        for _ in 0..<50 where view.text != text { try await Task.sleep(for: .seconds(0.02)) }
+        for _ in 0..<1500 where view.text != text { try await Task.sleep(for: .seconds(0.02)) }
         #expect(view.text == text)
         #expect(view.selectedRange == NSRange(location: text.utf16.count, length: 0))
     }

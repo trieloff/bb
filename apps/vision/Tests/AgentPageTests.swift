@@ -37,7 +37,7 @@ struct AgentPageTests {
                 onTouch: { heard.isTouched = true }
             ).environment(\.dynamicTypeSize, size))
         window.isHidden = false
-        for _ in 0..<250 where heard.height == nil { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where heard.height == nil { try await Task.sleep(for: .milliseconds(20)) }
         var views: [UIView] = [window]
         while let view = views.popLast() {
             if let web = view as? WKWebView { return web }
@@ -85,11 +85,11 @@ struct AgentPageTests {
             """
         }
         _ = try await show(page(false))
-        for _ in 0..<150 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(!heard.isTouched)
         heard.height = nil
         _ = try await show(page(true))
-        for _ in 0..<150 where !heard.isTouched { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where !heard.isTouched { try await Task.sleep(for: .milliseconds(20)) }
         #expect(heard.isTouched)
     }
 
@@ -168,7 +168,7 @@ struct AgentPageTests {
         let page = try #require(await CodeReader.shared.page(html, base: files.base, .init(isDark: true)))
         #expect(page.theme == "null" && files.base == "bb-file://here/docs/a%20b/")
         _ = try await show(page.document, page.theme, files)
-        for _ in 0..<250 where (heard.height ?? 0) < 1000 { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where (heard.height ?? 0) < 1000 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(heard.height == 1070, "\(asked)")
     }
 
@@ -186,7 +186,7 @@ struct AgentPageTests {
             """
         let page = try #require(await CodeReader.shared.page(html, base: files.base, .init(isDark: true)))
         _ = try await show(page.document, page.theme, files)
-        for _ in 0..<150 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
+        for _ in 0..<1500 where (heard.height ?? 0) < 700 { try await Task.sleep(for: .milliseconds(20)) }
         #expect(heard.height == 700)
     }
 

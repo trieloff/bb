@@ -11,7 +11,7 @@
         var body: some View {
             if DataScannerViewController.isSupported {
                 Button("Scan QR code", systemImage: "qrcode.viewfinder") { isScanning = true }
-                    .fullScreenCover(isPresented: $isScanning) {
+                    .presentsCover(isPresented: $isScanning) {
                         ScannerScreen { code in
                             isScanning = false
                             onScan(code)

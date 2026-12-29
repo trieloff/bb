@@ -428,7 +428,7 @@ struct ChipPlace: View {
         GeometryReader { proxy in
             let place = proxy.frame(in: .global)
             let frame = shown.flatMap { notices.frames[$0.id] } ?? .zero
-            Color.clear.popover(
+            Color.clear.presentsPopover(
                 isPresented: Binding(get: { notices.open != nil }, set: { if !$0 { fold() } }),
                 attachmentAnchor: .rect(.rect(frame.offsetBy(dx: -place.minX, dy: -place.minY)))
             ) {
