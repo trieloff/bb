@@ -978,7 +978,8 @@ GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
 iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
-test that fails gets a second try, and the table says what it failed on at first.
+test that fails gets a second try, and the table says what it failed on at first. After a
+merge there are no UI tests, and the run takes only two Macs.
 
 Every test on every device runs each night on `main`, and by hand
 (`.github/workflows/fork-nightly.yml`). Those Macs are several times slower than one's own,
