@@ -1066,6 +1066,10 @@ All three uploads of a run have the same build number, the UTC time at which the
 created. If one fails, run only the failed jobs again: App Store Connect takes a number once
 for each platform.
 
+GitHub gives its Macs out in no order. So the first job cancels the pull request runs none of
+whose Macs has begun, and the last one starts them again, however the uploads ended
+(`Scripts/aside.mjs`). It leaves out those that were pushed to, joined or closed meanwhile.
+
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 
