@@ -4,20 +4,17 @@ const LARGE = {
   phone: { title: "iPhone", build: "phone" },
   duo: { title: "iPhone Duo", build: "phone" },
   pad: { title: "iPad", build: "phone" },
-  vision: { title: "Apple Vision Pro", build: "vision" },
 };
 const SMALL = {
   watch: { title: "Apple Watch", build: "watch" },
   ultra: { title: "Apple Watch Ultra", build: "watch" },
 };
-const DAY = 24 * 60 * 60 * 1000;
 
-export function devicesFor(wish, now) {
-  const large = Object.keys(LARGE);
-  if (wish === "all") return [...large, ...Object.keys(SMALL)];
-  if (wish in { ...LARGE, ...SMALL }) return [wish];
-  if (wish && wish !== "next") throw new Error(`There's no device ${wish}.`);
-  return [large[Math.floor(now / DAY) % large.length], ...Object.keys(SMALL)];
+export function devicesFor(wish = "phone") {
+  const all = Object.keys({ ...LARGE, ...SMALL });
+  if (wish === "all") return all;
+  if (!all.includes(wish)) throw new Error(`There's no device ${wish}.`);
+  return [wish];
 }
 
 export function planFor(devices) {
@@ -41,7 +38,7 @@ export function planFor(devices) {
 }
 
 if (import.meta.main) {
-  const plan = planFor(devicesFor(process.argv[2], Date.now()));
+  const plan = planFor(devicesFor(process.argv[2] || undefined));
   for (const [name, value] of Object.entries(plan))
     console.log(`${name}=${JSON.stringify(value)}`);
 }

@@ -69,7 +69,8 @@ test("goes without the screens after a merge", () => {
       [MACS, ""],
     ],
   );
-  assert.ok(!scopeOf({ event: "push", isTwin: true, files: [] }).runs);
+  const tested = scopeOf({ event: "push", isTested: true, files: [] });
+  assert.deepEqual(tested, { runs: false, macs: [] });
 });
 
 test("knows what test.mjs loads, also by way of another script", () => {

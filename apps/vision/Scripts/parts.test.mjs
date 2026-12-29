@@ -56,6 +56,18 @@ test("leaves out only what it's told to", () => {
   });
 });
 
+test("has the same tests in a part, whatever is left out", () => {
+  const leftOut = [all[1]];
+  const without = (tests) => tests.filter((one) => one !== all[1]);
+  const [here, there] = [partsOf(2), partsOf(2, { leftOut })];
+  assert.deepEqual(there.map(ranBy), here.map(ranBy).map(without));
+  const named = all.slice(0, 4);
+  assert.deepEqual(
+    partsOf(2, { named, leftOut }).map(({ only }) => only),
+    partsOf(2, { named }).map(({ only }) => without(only)),
+  );
+});
+
 test("names no unit test where all are skipped, or Xcode would run the rest", () => {
   const unit = "CartTests/adds()";
   const parts = partsOf(2, { leftOut: [unit, all[1]] });

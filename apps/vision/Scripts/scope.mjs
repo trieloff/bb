@@ -61,9 +61,9 @@ function readWatchSources() {
 const isUnder = (file, source) =>
   file === source || file.startsWith(source.replace(/\/?$/u, "/"));
 
-export function scopeOf({ event, isDraft = false, isTwin = false, files }) {
+export function scopeOf({ event, isDraft = false, isTested = false, files }) {
   if (event === "push")
-    return isTwin
+    return isTested
       ? { runs: false, macs: [] }
       : { runs: true, macs: [UNITS, MACS] };
   const none = { runs: true, macs: [] };
@@ -85,13 +85,14 @@ export function scopeOf({ event, isDraft = false, isTwin = false, files }) {
 }
 
 if (import.meta.main) {
-  const { EVENT, DRAFT, TWIN } = process.env;
+  const { EVENT, DRAFT, TESTED } = process.env;
   const scope = scopeOf({
     event: EVENT,
     isDraft: DRAFT === "true",
-    isTwin: TWIN === "true",
+    isTested: TESTED === "true",
     files: readFileSync(0, "utf8").split("\n").filter(Boolean),
   });
-  for (const [name, value] of Object.entries(scope))
+  const isWhole = scope.macs.some(({ name }) => name === PHONE.name);
+  for (const [name, value] of Object.entries({ ...scope, isWhole }))
     console.log(`${name}=${JSON.stringify(value)}`);
 }

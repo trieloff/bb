@@ -878,7 +878,7 @@ run the UI tests of what's laid out differently there, or only exists there: the
 beside the page or behind it, the bars down the side, the inbox, the panel, the
 keyboard, windows and the fold. They're listed as `differs` in `Scripts/test.mjs`. Add a
 test there if what it checks looks or works differently on one of them, and run `--all`
-before a release or after a change to the layout.
+after a change to the layout.
 
 The watch app has tests of its own, in `Watch/Tests` and `Watch/UITests`. They all run on
 the smallest watch, `watch`; the largest, `ultra`, only shows each kind of card.
@@ -1057,16 +1057,17 @@ which a change needs:
   also one it shares by `project.yml`, or what runs the tests.
 - A draft gets no Mac until it's ready, nor does a change to this file or to `push`.
 - One to scripts that `test.mjs` doesn't load only has the scripts tested.
-- After a merge it's the same two without the UI tests, and without the watch.
+- After a merge it's the same two without the UI tests, and without the watch. If the pull
+  request was up to date, all that is tested already, and nothing runs.
 
 Now and then GitHub finds no Mac for a job, and the run fails without having begun.
 `.github/workflows/fork-again.yml` starts it again, once.
 
-Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
-iPhone, iPhone Duo, iPad and Apple Vision Pro in turn, and the watches every night. By hand it
-takes any of them, or all. Those Macs are several times slower than one's own, so one device
-takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
-once, and doesn't replace a round before a release.
+Every test for the iPhone runs each night that `main` has changed
+(`.github/workflows/fork-nightly.yml`). By hand it takes the iPhone Duo, the iPad and the
+watches too. It blocks nothing, and takes at most three of the five Macs GitHub gives at once.
+Apple Vision Pro isn't among them: there, GitHub's Macs need five minutes for a test that
+takes 14 seconds on one's own, so its tests run here.
 
 - `--brief` runs the unit tests and those eleven here, `--only BBVisionTests` just the unit
   tests, and `--retry` gives the second try. `--part 1/3` runs a third of a simulator's UI
