@@ -220,7 +220,7 @@ final class ThreadsAhead {
             sight.listed = [card].compactMap(\.self) + seen(in: .list(places.tab))
             sight.beside = seen(in: .side)
             let ways = [places.ways(.back).first, places.ways(.forward).first]
-            sight.ways = ways.compactMap { $0.map { places.journey.stops[$0].thread.threadID } }
+            sight.ways = ways.compactMap { $0.flatMap { places.journey.stops[$0].thread?.threadID } }
         }
         return sight
     }
