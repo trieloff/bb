@@ -17,10 +17,9 @@ extension SmokeTests {
         expect(messageBox, "Nothing can be written")
     }
 
+    /// From the start: a list beside the thread has it read ahead, and what's been read stays.
     func testSaysThatAThreadIsGone() throws {
-        try begin()
-        _ = listed(DemoThread.toggle.title)
-        try fail(Failure(path: reads(of: .toggle), status: 404))
+        try begin(failing: [Failure(path: reads(of: .toggle), status: 404)])
         listed(DemoThread.toggle.title).tap()
         expect(app.staticTexts["Thread is gone"].firstMatch, "Nothing says so")
         XCTAssertTrue(messageBox.goes(), "One could still write to it")

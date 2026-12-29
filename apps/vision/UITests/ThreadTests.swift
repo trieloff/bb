@@ -177,6 +177,10 @@ extension SmokeTests {
         // The server only tells of what waits.
         try change(.checkout, to: Pending(isBusy: true))
         let field = app.searchFields["Threads"].firstMatch
+        // On Apple Vision Pro it's behind a button.
+        let search = app.navigationBars["Send to thread"].buttons["Search"].firstMatch
+        _ = until { field.exists || search.exists }
+        if !field.exists, search.exists { search.tap() }
         expect(field, "There's no field to search in")
         field.tap()
         field.typeText("flaky checkout\n")
