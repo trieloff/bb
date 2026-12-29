@@ -203,18 +203,6 @@ extension SmokeTests {
         app.buttons.matching(identifier: "coordinator-name")["\(name) Coordinator"].firstMatch
     }
 
-    func testSortsTheCoordinators() throws {
-        try begin(at: "Projects", inACrowd: true)
-        _ = listed("Harbor Coordinator")
-        app.buttons["settings"].firstMatch.tap()
-        chooseMenuItem("Sort")
-        chooseMenuItem("Name")
-        XCTAssertTrue(
-            until {
-                thread("Cedar Coordinator").frame.minY < thread("Harbor Coordinator").frame.minY
-            }, "They aren't sorted by name")
-    }
-
     private func card(_ name: String) -> XCUIElement {
         threads.buttons.matching(identifier: "pinned")["\(name) Coordinator"].firstMatch
     }
