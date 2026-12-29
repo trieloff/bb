@@ -41,6 +41,6 @@ struct QuestionPanelTests {
             shell.room = 500 + Double(step) * 33.7
             try await Task.sleep(for: .milliseconds(60))
         }
-        #expect(height > 200)
+        #expect(await soon { height > 200 })
     }
 }

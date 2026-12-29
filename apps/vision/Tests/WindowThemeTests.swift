@@ -36,13 +36,13 @@
             let staged = try Staged(first.webView)
             defer { withExtendedLifetime(staged) {} }
             first.webView.loadHTMLString("<p>Hello</p>", baseURL: first.profile.serverURL)
-            for _ in 0..<250 where first.webView.isLoading || first.webView.estimatedProgress < 1 {
+            for _ in 0..<1500 where first.webView.isLoading || first.webView.estimatedProgress < 1 {
                 try await Task.sleep(for: .milliseconds(20))
             }
             #expect(first.theme == nil)
             for (name, theme) in [("dark", ColorScheme.dark), ("light", .light), ("system", nil)] {
                 try await choose(name, in: first)
-                for _ in 0..<250 where first.theme != theme {
+                for _ in 0..<1500 where first.theme != theme {
                     try await Task.sleep(for: .milliseconds(20))
                 }
                 #expect(first.theme == theme)

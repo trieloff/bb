@@ -150,12 +150,20 @@ struct ShotTests {
     @Test func staysClosedIfClosedWhileItLooks() async throws {
         defer { samples.remove() }
         try samples.add("One.png", ago: 1)
-        let tray = try tray()
+        let (looks, look) = AsyncStream<Void>.makeStream()
+        let (ends, end) = AsyncStream<Void>.makeStream()
+        let folder = ShotFolder(settings: settings) { folder in
+            look.finish()
+            for await _ in ends {}
+            return try await Shots.newest(in: folder)
+        }
+        try folder.keep(samples.folder)
+        let tray = ShotTray(folder: folder, settings: settings)
         tray.isOn = true
         async let opened = tray.open()
-        // Closed before it begins, it would open all the same.
-        while tray.openings == 0 { await Task.yield() }
+        for await _ in looks {}
         tray.close()
+        end.finish()
         #expect(await !opened)
         #expect(!tray.isOpen && names(tray).isEmpty)
     }

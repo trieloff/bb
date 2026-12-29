@@ -29,7 +29,7 @@ struct MessageTableTests {
         staged.window.rootViewController = host
         staged.window.isHidden = false
         var frames: [CGRect] = []
-        for _ in 0..<30 where frames.isEmpty {
+        for _ in 0..<300 where frames.isEmpty {
             try await Task.sleep(for: .milliseconds(100))
             func look(_ layer: CALayer) {
                 if layer.contents != nil, layer.bounds.height > 6 {

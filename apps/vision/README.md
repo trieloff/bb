@@ -101,11 +101,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
   bb's code is asked for anything (`Handheld/Palette.swift`).
-- **Back and forward** (⌘[ and ⌘]) go through the threads the window has shown, on a Mac
+- **Back and forward** (⌘[ and ⌘]) go through what the window has shown, on a Mac
   and an iPad with the list beside the thread. Hold a button for where it leads. A step is
-  a thread, and the Inbox with what it waits for is another, a card too; the tab comes
-  along. A page in a sheet is no step: ⌘[ closes it. Archived and deleted threads are passed
-  over until that's taken back. What was ahead goes once something else opens (`Views/Journey.swift`).
+  a thread, and the Inbox with what it waits for is another, a card too; so is the Inbox
+  when nothing waits, and what comes to its front by itself then is no other. The tab comes
+  along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
+  Archived and deleted threads are passed over until that's taken back. What was ahead goes
+  once something else opens (`Views/Journey.swift`).
 - **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
@@ -352,7 +354,8 @@ With the [Decisions](#plugins) plugin on the server:
   `startCoordinator`.
 - **The Inbox** is a pile of all that waits for you, with one card in front: first
   what's stuck or failed, then what's asked, then what could start, and last the
-  small things only you can do. Answer with a tap, or in your own words, typed or
+  small things only you can do. A tap ticks one of those off, and one on the line that
+  names its thread opens it. Answer with a tap, or in your own words, typed or
   spoken. The next card follows, and for five seconds the answer can be taken
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
   Pictures of what's asked about stand above the answers, as large as leaves the first
@@ -749,6 +752,10 @@ the talk goes on whatever the app shows.
 - The sidebar has the search field, the four places as rows, and below them the list of the
   one chosen. A narrow window hides it. The inspector with the thread's details is always
   beside a thread and can be drawn wider.
+- In the bottom right corner a line counts the open issues and pull requests, and the
+  coordinators and workers at work (`StatusCounts.swift`). It's below the inspector, or below
+  the card in the Inbox. So the Inbox's list has only the water of the other coordinators,
+  without the numbers it has on an iPad.
 - The Inbox has the whole card beside its list, as an open iPhone Duo does, not the thread
   with a panel in its message box (`AppPlaces.answersInThreads`). What waits leads there from
   the details, the line over the message box and the decision in the conversation. Back
@@ -980,7 +987,7 @@ The file `one-at-a-time` has their builds wait for it, too.
 
 GitHub's own Macs check each pull request that touches the app
 (`.github/workflows/fork-ci.yml`). They build it for every platform, run the unit tests on an
-iPhone and an Apple Watch, and ten UI tests on the iPhone that together touch each tab, a
+iPhone and an Apple Watch, and eleven UI tests on the iPhone that together touch each tab, a
 thread, sending, the Inbox and the details. Those are `brief` in `Scripts/test.mjs`. A UI
 test that fails gets a second try, and the table says what it failed on at first. After a
 merge there are no UI tests, and the run takes only two Macs.
@@ -991,7 +998,7 @@ takes any of them, or all. Those Macs are several times slower than one's own, s
 takes some hours. It blocks nothing, takes at most three of the five Macs GitHub gives at
 once, and doesn't replace a round before a release.
 
-- `--brief` runs those ten here, `--only BBVisionTests` the unit tests, and `--retry` gives
+- `--brief` runs those eleven here, `--only BBVisionTests` the unit tests, and `--retry` gives
   the second try. `--part 1/3` runs a third of a simulator's UI
   tests, the first part with the unit tests.
 - With `CI` set, `Scripts/test.mjs` has the Mac to itself: it doesn't line up or erase
@@ -1000,11 +1007,10 @@ once, and doesn't replace a round before a release.
   run lists them.
 - The logs and what was on the screen when a test failed stay with the run for a week.
 
-`.github/workflows/fork-reviews.yml` has Claude and Codex review the pull request, through
-the pipeline of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is
-`on`. It needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock,
-which code in a pull request from a branch of this repository can read. It can't run yet:
-the pipeline installs with npm, and this repository has pnpm.
+`.github/workflows/fork-reviews.yml` has Claude review the pull request, through the pipeline
+of `ai-ecoverse/slicc-shared-web`, once the repository variable `REVIEWS_CI` is `on`. It
+needs the repository secret `AWS_BEARER_TOKEN_BEDROCK`, a key for Amazon Bedrock. Pull
+requests from forks don't get it, and no review. A draft is reviewed once it's ready.
 
 ## TestFlight
 

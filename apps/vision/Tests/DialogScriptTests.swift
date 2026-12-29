@@ -82,8 +82,7 @@ struct DialogScriptTests {
         let field = try #require(asked.field)
         let main = try #require(asked.main)
         try await page.run("__bbVisionDialogs.press('\(main.id)', { '\(field.id)': 'New' });")
-        try await Task.sleep(for: .milliseconds(300))
-        #expect(try await page.run("result = log.join();") == "submit:New")
+        #expect(try await soon { try await page.run("result = log.join();") == "submit:New" })
 
         try await page.run("__bbVisionDialogs.dismiss('\(asked.id)');")
         _ = try await page.report(dialog) { $0 == nil }

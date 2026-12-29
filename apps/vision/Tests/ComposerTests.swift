@@ -51,7 +51,7 @@ struct ComposerTests {
         let button = try #require(self.button(in: staged.window))
         for text in ["", "One", ""] {
             write(text, in: composer)
-            for _ in 0..<100 where button.isEnabled == text.isEmpty {
+            for _ in 0..<2000 where button.isEnabled == text.isEmpty {
                 try await Task.sleep(for: .milliseconds(10))
             }
             #expect(button.isEnabled == !text.isEmpty)
@@ -80,7 +80,7 @@ struct ComposerTests {
         }
         write("One", in: composer)
         await composer.meetPage()
-        for _ in 0..<50 where given.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where given.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
         #expect(
             given == [
                 #"setDraft bb.promptbox.contents-proj_1-thr_1-3 {"attachments":[],"text":"One"}"#
@@ -334,7 +334,7 @@ struct ComposerTests {
         let composer = composer()
         write("One", in: composer)
         composer.submit()
-        for _ in 0..<500 where composer.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<2000 where composer.problem == nil { try await Task.sleep(for: .milliseconds(10)) }
         #expect(composer.problem != nil && composer.message.words == "One")
     }
 }

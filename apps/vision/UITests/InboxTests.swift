@@ -388,6 +388,18 @@ extension SmokeTests {
         expect(end, "Their row doesn't lead back")
     }
 
+    /// The line that names its thread opens it, and ticks nothing off.
+    func testOpensTheThreadOfASmallThing() throws {
+        try begin(at: "Inbox", having: .queue)
+        expectCard("Main fails", "Nothing waits")
+        go(to: "You")
+        let end = any("loose-end")
+        expect(end, "They aren't there")
+        press(app.buttons["loose-end-thread"].firstMatch, "Its thread isn't named")
+        XCTAssertTrue(end.goes(), "The thread doesn't open")
+        XCTAssertFalse(try heard().contains(#""action":"done""#), "It was ticked off")
+    }
+
     func testAllowsACommand() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails", "Nothing waits")

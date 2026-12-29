@@ -20,7 +20,6 @@ private struct SendLaterSheet: View {
     @State private var now = Date.now
     @State private var chosen: SendTime.Kind? = .minutes(60)
     @State private var own = Date.now
-    @State private var isSending = false
     @State private var problem: String?
     @State private var height = 0.0
 
@@ -54,12 +53,12 @@ private struct SendLaterSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close", systemImage: "xmark") { dismiss() }.disabled(isSending)
+                    Button("Close", systemImage: "xmark") { dismiss() }.disabled(composer.isBooking)
                 }
             }
             .background(Shade.ground)
         }
-        .interactiveDismissDisabled(isSending)
+        .interactiveDismissDisabled(composer.isBooking)
         #if os(visionOS)
             .frame(width: 520, height: 720)
         #else
@@ -162,7 +161,7 @@ private struct SendLaterSheet: View {
             Task { await send(at: date) }
         } label: {
             HStack(spacing: 8) {
-                if isSending {
+                if composer.isBooking {
                     ProgressView().tint(.white)
                 } else {
                     Image(systemName: "clock")
@@ -178,19 +177,16 @@ private struct SendLaterSheet: View {
             .lightsUp(in: .capsule)
         }
         .buttonStyle(.plain)
-        .disabled(isSending || date == nil)
+        .disabled(composer.isBooking || date == nil)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .accessibilityIdentifier("schedule")
     }
 
     private func send(at date: Date) async {
-        guard !isSending else { return }
-        isSending = true
         problem = nil
         // The server only takes what's still to come.
         problem = await composer.send(at: max(date, Date.now.addingTimeInterval(60)))
-        isSending = false
     }
 
     /// What the title above and the button below take.

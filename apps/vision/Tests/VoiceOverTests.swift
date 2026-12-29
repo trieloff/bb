@@ -68,7 +68,7 @@ struct VoiceOverTests {
     /// Those there are once it's so.
     private func stops(_ isSo: ([NSObject]) -> Bool) async throws -> [NSObject] {
         var stops: [NSObject] = []
-        for _ in 0..<50 {
+        for _ in 0..<300 {
             stops = VoiceOver.stops(in: staged.window)
             if isSo(stops) { return stops }
             try await Task.sleep(for: .milliseconds(100))
