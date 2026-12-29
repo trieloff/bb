@@ -881,6 +881,11 @@ remembers (`Sources/App/Rehearsal.swift`, only in debug builds). So a test can't
 count on what an earlier one did. After one that failed, a picture of the screen
 is kept with the results and the app is launched again. Nothing is animated or glides
 on after a drag, unless you pass `--animated`.
+
+What goes away by itself, such as the offer to take an answer back, stays for two minutes in
+CI (`BB_LINGERS`), as the Macs there are too slow to get to it. A test of what comes
+afterwards names its own time: `begin(undoTime: 2)`.
+
 Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
 

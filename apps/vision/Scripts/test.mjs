@@ -809,6 +809,7 @@ async function test(name, port, build, { only, skip }, suffix) {
             TEST_RUNNER_BB_CONNECT: `http://localhost:${port}`,
             ...(build.app && { TEST_RUNNER_BB_APP: build.app }),
             TEST_RUNNER_BB_ANIMATED: options.animated ? "1" : "0",
+            TEST_RUNNER_BB_LINGERS: IN_CI ? "1" : "0",
             TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:
               String(UNIT_TESTS_AT_ONCE),
           },
