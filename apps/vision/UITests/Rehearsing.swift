@@ -118,6 +118,10 @@ extension XCUIElement {
 /// app that remembers nothing.
 extension SmokeTests {
     private static var isLaunched = false
+    /// Whether the app was quit in this run, for which the server's address stands: Xcode starts
+    /// the tests anew after one that failed. An iPad's simulator keeps the first keys from an app
+    /// begun after that, also from Apple's own.
+    var hasQuit: Bool { UserDefaults.standard.string(forKey: "quitWith") == (try? address("BB_SERVER")) }
 
     /// Begins with the thread in front, or else with a tab: without one named, the
     /// one that lists all threads.
@@ -239,6 +243,7 @@ extension SmokeTests {
     func quit() {
         app.terminate()
         Self.isLaunched = false
+        UserDefaults.standard.set(try? address("BB_SERVER"), forKey: "quitWith")
     }
 
     /// Asks the stand-in server for something only tests do.

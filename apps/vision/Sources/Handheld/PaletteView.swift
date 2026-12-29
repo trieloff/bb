@@ -29,7 +29,7 @@ struct PalettePlace: ViewModifier {
             .background {
                 if UIDevice.current.isRoomy, isInSheet == (places.page != nil) {
                     // bb's web app has these for its commands.
-                    Button("Commands") { places.showsPalette.toggle() }
+                    Button("Commands") { places.showsPalette = true }
                         .keyboardShortcut("p", modifiers: [.command, .shift])
                         .opacity(0)
                         .accessibilityHidden(true)

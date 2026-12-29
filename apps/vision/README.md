@@ -885,7 +885,8 @@ Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
 
 `typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
-up. `typeText("\n")` does arrive, as the on-screen Return.
+up. `typeText("\n")` does arrive, as the on-screen Return. And once an app was quit, an iPad's
+simulator sends the first keys for the next one to its Home Screen instead, whichever app it is.
 
 To run them from Xcode, start the servers yourself and name them in the scheme's
 environment:

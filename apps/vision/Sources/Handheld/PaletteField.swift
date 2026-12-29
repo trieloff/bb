@@ -64,6 +64,21 @@ struct PaletteField: UIViewRepresentable {
 
         // MARK: - Keys
 
+        /// What opened the palette closes it. As a command the key would be repeated.
+        override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+            if presses.contains(where: { $0.key.map(Self.closes) == true }) { return onPress(.close) }
+            super.pressesBegan(presses, with: event)
+        }
+
+        private static func closes(_ key: UIKey) -> Bool {
+            let modifiers = key.modifierFlags.intersection([.command, .control, .alternate, .shift])
+            return switch key.charactersIgnoringModifiers.lowercased() {
+            case "k": modifiers == .command
+            case "p": modifiers == [.command, .shift]
+            default: false
+            }
+        }
+
         private static let keys: [(String, UIKeyModifierFlags, Selector)] = [
             (UIKeyCommand.inputUpArrow, [], #selector(goUp)),
             (UIKeyCommand.inputDownArrow, [], #selector(goDown)),
