@@ -223,14 +223,16 @@ struct ShotTests {
     }
 
     /// The folder says nothing of what's added to a file in it.
-    @Test func hasARecordingOnceAllOfItIsThere() async throws {
+    @Test(arguments: [false, true])
+    func hasARecordingOnceAllOfItIsThere(isOnItsWayBefore: Bool) async throws {
         defer { samples.remove() }
         try samples.add("Old.png", ago: 5)
         let movie = try await ShotSamples.movie()
         let tray = try tray()
         tray.isOn = true
-        await tray.open()
+        if !isOnItsWayBefore { await tray.open() }
         let file = try samples.add("New.mov", ago: 0, movie: movie.prefix(100_000))
+        if isOnItsWayBefore { await tray.open() }
         try await Task.sleep(for: .milliseconds(1500))
         #expect(names(tray) == ["Old.png"])
         let writing = try FileHandle(forWritingTo: file)

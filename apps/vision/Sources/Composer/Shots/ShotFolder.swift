@@ -95,6 +95,8 @@ final class ShotFolder {
         // The person may have closed it meanwhile.
         guard opening == openings else { return }
         shots = found
+        // One may be on its way there already, and nothing tells when it has arrived.
+        lookAgain()
     }
 
     func close() {
