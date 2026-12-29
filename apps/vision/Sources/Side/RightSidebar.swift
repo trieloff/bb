@@ -8,22 +8,30 @@ struct RightSidebar: View {
     let thread: ThreadReference
     /// Where it floats it's only moved out of sight, and stays until it's there.
     @State private var isThere = false
+    /// The one it's about. It follows once the thread's messages are on the screen, as making
+    /// all of this anew would hold them up.
+    @State private var shown: ThreadReference?
 
     var body: some View {
         let room = shell.side.room(for: thread)
+        let shown = shown ?? thread
         ZStack {
             Color.clear
             if isThere || places.showsDetails {
-                SideStack(shell: shell, room: room) {
+                SideStack(shell: shell, room: shell.side.room(for: shown)) {
                     if !places.hasRoomForDetails { places.showsDetails = false }
                 }
-                .id(thread.threadID)
+                .id(shown.threadID)
+                .allowsHitTesting(shown == thread)
                 .environment(shell.conversation.current)
                 .environment(shell.look)
             }
         }
         .coloursBesideBars(of: shell.sky)
-        .animation(.easeOut(duration: 0.3), value: shell.sky)
+        .task(id: thread) {
+            if self.shown != nil { try? await Task.sleep(for: .milliseconds(30)) }
+            if !Task.isCancelled { self.shown = thread }
+        }
         .task(id: thread.threadID) { await room.load() }
         .onChange(of: places.showsDetails) { _, isShown in
             if !isShown { room.isMaximized = false }
@@ -406,32 +414,52 @@ struct SideTabRows: View {
         if !tabs.isEmpty {
             DetailsGroup(title: "Open", count: tabs.count > 1 ? tabs.count : nil) {
                 ForEach(tabs) { tab in
-                    DetailsRow(
-                        symbol: tab.symbol, title: room.title(of: tab), detail: tab.detail(among: tabs),
-                        action: { room.open(tab) }
-                    ) {
-                        if tab.canClose {
-                            Button("Close \(room.title(of: tab))", systemImage: "xmark") {
-                                withAnimation { room.close([tab.id]) }
+                    SideTabRow(room: room, tab: tab, detail: tab.detail(among: tabs))
+                        .contextMenu {
+                            if tabs.count > 1 {
+                                Button("Reorder", systemImage: "arrow.up.arrow.down") {
+                                    room.stops = [.order]
+                                }
                             }
-                            .labelStyle(.iconOnly)
-                            .font(.footnote.bold())
-                            .foregroundStyle(.tertiary)
-                            .buttonStyle(RoomyButtonStyle(width: Self.side, height: Self.side))
-                        }
-                    }
-                    .contextMenu {
-                        if tabs.count > 1 {
-                            Button("Reorder", systemImage: "arrow.up.arrow.down") {
-                                room.stops = [.order]
+                            if tab.canClose {
+                                Button("Close", systemImage: "xmark") { room.close([tab.id]) }
                             }
                         }
-                        if tab.canClose {
-                            Button("Close", systemImage: "xmark") { room.close([tab.id]) }
-                        }
-                    }
                 }
             }
+        }
+    }
+}
+
+private struct SideTabRow: View {
+    @Environment(\.displayScale) private var displayScale
+    let room: SideRoom
+    let tab: SideTab
+    let detail: String?
+    @State private var icon: UIImage?
+
+    private var page: URL? { if case .page(_, let url, _) = tab.content { url } else { nil } }
+
+    var body: some View {
+        DetailsRow(
+            symbol: tab.symbol, icon: icon, title: room.title(of: tab), detail: detail,
+            action: { room.open(tab) }
+        ) {
+            if tab.canClose {
+                Button("Close \(room.title(of: tab))", systemImage: "xmark") {
+                    withAnimation { room.close([tab.id]) }
+                }
+                .labelStyle(.iconOnly)
+                .font(.footnote.bold())
+                .foregroundStyle(.tertiary)
+                .buttonStyle(RoomyButtonStyle(width: Self.side, height: Self.side))
+            }
+        }
+        .task(id: page?.host()) {
+            icon = nil
+            guard let page else { return }
+            let found = await room.icon?(page, 32 * displayScale)
+            if !Task.isCancelled { icon = found }
         }
     }
 

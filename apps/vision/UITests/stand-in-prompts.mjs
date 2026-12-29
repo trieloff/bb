@@ -38,6 +38,14 @@ const places = [
   place("personal-workspace", "No project folder", { projectless: true }),
 ];
 
+const usual = {
+  providerId: "codex",
+  model: "gpt-5.6-luna",
+  reasoningLevel: "high",
+  permissionMode: "accept-edits",
+  serviceTier: "default",
+};
+
 const files = new Map();
 const past = [
   "Compare both themes page by page",
@@ -97,16 +105,17 @@ export function promptAnswer(method, path, searchParams, body) {
     if (area === "projects" && rest === "branches")
       return [branchesFor(searchParams)];
     if (rest === "prompt-history") return [history];
+    if (id === "proj_personal") return [usual];
     return null;
   }
   if (method !== "POST") return null;
   if (area === "projects" && rest === "attachments") return [keep(body), 201];
   if (area === "threads" && id === undefined) {
-    const { projectId, environment, input, title } = JSON.parse(
+    const { projectId, environment, input, title, permissionMode } = JSON.parse(
       body.toString(),
     );
     const text = input.map((piece) => piece.text ?? "").join("");
-    hear({ began: text, projectId, environment, title });
+    hear({ began: text, projectId, environment, title, permissionMode });
     return [{ id: "thr_demo00000003", projectId: "proj_demo00000001" }, 201];
   }
   return null;
@@ -114,5 +123,8 @@ export function promptAnswer(method, path, searchParams, body) {
 
 export const isPrompt = (method, path) =>
   method === "GET"
-    ? /\/(environment-providers|branches|prompt-history)$/u.test(path)
+    ? /\/(environment-providers|branches|prompt-history)$/u.test(path) ||
+      /\/proj_personal\/(new-thread-execution|default-execution-options)$/u.test(
+        path,
+      )
     : method === "POST" && /\/(attachments|v1\/threads)$/u.test(path);

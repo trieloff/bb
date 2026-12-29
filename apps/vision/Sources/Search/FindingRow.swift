@@ -56,6 +56,7 @@ private struct FoundThreadActions: ViewModifier {
                 }
             }
             .modifier(ThreadSwipeActions(family: family, hand: hand) { nil })
+            .readiesThread(thread.id)
     }
 
     private var family: ThreadFamily {

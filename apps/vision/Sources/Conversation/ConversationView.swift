@@ -6,10 +6,14 @@ struct ThreadMessages: View {
     let shell: WebShell
     let conversation: Conversation
     @State private var show = PictureShow()
+    @State private var passedOn: SharingDesk?
 
     var body: some View {
         ConversationView(
-            conversation: conversation, onActivity: shell.conversation.stir,
+            conversation: conversation,
+            isIdle: { [weak conversations = shell.conversation] in conversations?.isIdle ?? true },
+            onActivity: shell.conversation.stir,
+            onScroll: { shell.conversation.isScrolling = $0 },
             keepsKeyboard: { shell.composer.hasMenu }
         )
         .id(ObjectIdentifier(conversation))
@@ -18,11 +22,29 @@ struct ThreadMessages: View {
         .environment(shell.look)
         .environment(\.openURL, OpenURLAction(handler: open))
         .opensPictures(in: show)
+        .presentsSheet(item: $passedOn) { desk in
+            SharingScreen(desk: desk) { arrival in
+                passedOn = nil
+                guard let arrival, desk.target == .new else { return }
+                shell.open(
+                    ThreadReference(
+                        profileID: shell.profile.id, threadID: arrival.threadID,
+                        projectID: arrival.projectID
+                    ).path)
+            }
+            #if os(visionOS)
+                .frame(width: 560, height: 680)
+            #endif
+        }
         .onChange(of: conversation.phase) { _, phase in
             if case .failed = phase { shell.conversation.giveUp(on: conversation) }
         }
         // What its automations are called.
-        .task(id: conversation.threadID) { await model.board.news.readAppointments(of: conversation.threadID) }
+        .background {
+            Presence(conversation: conversation) {
+                await model.board.news.readAppointments(of: conversation.threadID)
+            }
+        }
     }
 
     /// Says where the pile is, for the panel to open from.
@@ -42,6 +64,12 @@ struct ThreadMessages: View {
         }
         if conversation.plugins.contains("side-chat") {
             actions.sideChat = { shell.side.open(.sideChat(about: $0), in: thread) }
+        }
+        actions.passOn = { text, message in
+            let origin = SharedMatter.Origin(threadID: conversation.threadID, message: message)
+            passedOn = SharingDesk(
+                SharedMatter(text: text, origin: origin), project: conversation.projectID,
+                server: SharingServer(shell.composer.server))
         }
         actions.queue = { frame in
             shell.composer.place(.queue, at: frame, in: Self.pile)
@@ -68,7 +96,8 @@ struct ThreadMessages: View {
             shell.composer.requestFocus(false)
             shell.isShowingCard = shell.hasOpenCard
         }
-        if let page = shell.link {
+        // The page's own address changes with every thread.
+        if let page = ServerAddress.pageURL(server: shell.profile.serverURL, path: thread.path) {
             actions.link = { URL(string: "\(page.absoluteString)#msg=\($0)") }
         }
         return actions
@@ -110,10 +139,12 @@ struct ConversationView: View {
     @Environment(\.messageActions) private var actions
     @Environment(\.threadColumn) private var column
     let conversation: Conversation
-    var onActivity: () -> Void = {}
+    var onActivity: () -> Void
+    /// Whether it moves now.
+    var onScroll: (Bool) -> Void
     /// Whether a touch means something else than being done with writing.
-    var keepsKeyboard: () -> Bool = { false }
-    @State private var keeper = ScrollKeeper()
+    var keepsKeyboard: () -> Bool
+    @State private var keeper: ScrollKeeper
     @State private var isAtEnd = true
     @State private var selected: Selected?
     @State private var edited: Edited?
@@ -121,6 +152,18 @@ struct ConversationView: View {
 
     /// Where the messages are, for the keeper.
     nonisolated static let space = "messages"
+
+    init(
+        conversation: Conversation, isIdle: @escaping () -> Bool = { true },
+        onActivity: @escaping () -> Void = {},
+        onScroll: @escaping (Bool) -> Void = { _ in }, keepsKeyboard: @escaping () -> Bool = { false }
+    ) {
+        self.conversation = conversation
+        self.onActivity = onActivity
+        self.onScroll = onScroll
+        self.keepsKeyboard = keepsKeyboard
+        _keeper = State(initialValue: ScrollKeeper(for: conversation, isIdle: isIdle))
+    }
 
     private struct Edited: Identifiable {
         let message: UserMessage
@@ -147,10 +190,10 @@ struct ConversationView: View {
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(width: column.width)
+            .background { ScrollKeeperPlace(keeper: keeper) }
             .padding(.leading, column.lead)
             .padding(.trailing, column.trail)
             .padding(.vertical, RowSight.edge)
-            .background { ScrollKeeperPlace(keeper: keeper) }
             .coordinateSpace(.named(Self.space))
         }
         .modifier(HandheldScrolling(keepsKeyboard: keepsKeyboard))
@@ -174,10 +217,12 @@ struct ConversationView: View {
             panels = $0
         }
         .onScrollPhaseChange { _, phase in
+            guard !conversation.waits else { return }
             if phase.isScrolling { onActivity() }
+            onScroll(phase.isScrolling)
         }
         .onChange(of: conversation.phase, initial: true) { _, phase in
-            if phase == .ready { onActivity() }
+            if !conversation.waits, phase == .ready { onActivity() }
         }
         .onChange(of: conversation.sentCount) { keeper.goToEnd() }
         .onChange(of: conversation.echo?.id) { _, id in if id != nil { keeper.goToEnd() } }
@@ -198,12 +243,13 @@ struct ConversationView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 12 + lift)
                 .animation(.unlessStill(.snappy(duration: 0.2)), value: lift > 0)
+                // Not further out: the messages would move along, as they do while a thread opens.
+                .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
             }
         }
-        .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
         .overlay {
             switch conversation.phase {
-            case .loading: ProgressView()
+            case .loading: PatientProgress()
             case .gone:
                 ContentUnavailableView("Thread is gone", systemImage: "bubble.left.and.bubble.right")
             case .ready, .failed: EmptyView()
@@ -229,13 +275,14 @@ struct ConversationView: View {
                 }
             }
         }
-        .task {
-            keeper.takeGrowth = conversation.takeGrowth
-            keeper.sight.conversation = conversation
-            let conversation = conversation
-            keeper.takeAim = { [weak conversation] in conversation?.aim }
-            keeper.isWorking = { [weak conversation] in conversation?.working != nil }
-            await conversation.follow()
+        .background {
+            Presence(conversation: conversation) {
+                if conversation.phase == .ready { onActivity() }
+                await conversation.follow()
+            } onChange: {
+                // Before the next frame, which has to have all that shows.
+                keeper.sight.wait($0)
+            }
         }
         .accessibilityIdentifier("conversation")
     }
@@ -247,7 +294,33 @@ struct ConversationView: View {
     }
 }
 
+/// Does something while the person is at the thread. It's a view of its own, for the messages to
+/// stay as they are when the person comes or goes.
+private struct Presence: View {
+    let conversation: Conversation
+    let action: () async -> Void
+    var onChange: (_ waits: Bool) -> Void = { _ in }
+
+    var body: some View {
+        let waits = conversation.waits
+        Color.clear.allowsHitTesting(false)
+            .task(id: waits) { if !waits { await action() } }
+            .onChange(of: waits) { _, waits in onChange(waits) }
+    }
+}
+
+/// Only shows once it takes long enough to wonder.
+private struct PatientProgress: View {
+    @State private var isLong = false
+
+    var body: some View {
+        ProgressView().opacity(isLong ? 1 : 0)
+            .task { if (try? await Task.sleep(for: .milliseconds(500))) != nil { isLong = true } }
+    }
+}
+
 private struct TimelineRows: View {
+    @Environment(\.threadHeight) private var height
     let conversation: Conversation
     let keeper: ScrollKeeper
     @AccessibilityFocusState private var focus: Conversation.Entry.ID?
@@ -255,14 +328,29 @@ private struct TimelineRows: View {
 
     var body: some View {
         let entries = conversation.entries
-        let known = entries.firstIndex(where: keeper.sight.knows) ?? 0
-        ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+        let known = entries.firstIndex(where: keeper.sight.knows)
+        let first =
+            known.map { $0..<entries.count }
+            ?? RowSight.first(of: entries, at: conversation.aim?.id, in: height)
+        // Of one that waits, one after the other.
+        let made = known == nil && keeper.sight.isWaiting ? 0..<0 : first
+        let places = entries.enumerated().map { index, entry in
+            keeper.sight.place(of: entry, isGuess: !made.contains(index))
+        }
+        // VoiceOver goes from one to the next, made or not.
+        let shown = groups ? (rows: entries.indices.map { ($0, 0) }, after: 0) : keeper.sight.made(of: entries)
+        ForEach(shown.rows.map { (index: $0.index, before: $0.before, entry: entries[$0.index]) }, id: \.entry.id) {
+            index, before, entry in
             EntryPlace(
-                entry: entry, place: keeper.sight.place(of: entry, isOlder: index < known),
+                entry: entry, place: places[index],
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
                 order: groups ? Double(entries.count - index) : 0, conversation: conversation,
-                keeper: keeper, focus: $focus)
+                keeper: keeper, focus: $focus
+            )
+            .padding(.top, before)
         }
+        .transition(.identity)
+        Room(height: shown.after) {}
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
             keeper.sight.make(aim.id)

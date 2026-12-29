@@ -477,6 +477,37 @@ describe("what the agent did between two texts", () => {
     });
   });
 
+  it("fetches what tells where a job's output goes", () => {
+    const job = {
+      ...base(3),
+      kind: "work",
+      workKind: "workflow",
+      status: "pending",
+      itemId: "job",
+      taskType: "local_bash",
+      description: "Build",
+      taskStatus: "running",
+      stoppable: true,
+      script: null,
+    };
+    const timeline = started([question(1, "Build")]);
+    const jobs = { activeBackgroundCommands: [job] };
+    timeline.receive(snapshot(5, [question(1, "Build")], jobs));
+    const { requests, work } = render(timeline);
+    expect(work?.[0]?.items).toMatchObject([{ outputPath: null }]);
+    expect(requests).toHaveLength(1);
+    const output = "Output is being written to: /tmp/a.output. More";
+    const range = { sourceSeqStart: 2, sourceSeqEnd: 4 };
+    const rows = [command(2, "make", { ...range, output })];
+    timeline.addDetail(
+      requests[0]?.rowId ?? "",
+      JSON.stringify({ rows, olderCursor: null }),
+    );
+    expect(render(timeline).work?.[0]?.items).toMatchObject([
+      { outputPath: "/tmp/a.output" },
+    ]);
+  });
+
   it("gets by with a part of long output until all of it is wanted", () => {
     const outputPreview = {
       experimental_fullOutputAvailability: "available" as const,

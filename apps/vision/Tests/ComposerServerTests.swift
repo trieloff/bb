@@ -164,6 +164,57 @@ struct ComposerServerTests {
         #expect(!composer.hasMessage && composer.problem == nil)
     }
 
+    // MARK: - An agent that searches
+
+    @Test func hasAnAgentSearchWithTheLeastReasoning() async throws {
+        PromptStub.answers["GET projects/proj_personal/new-thread-execution"] =
+            #"{"providerId":"demo","model":"large"}"#
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = Self.defaults
+        PromptStub.answers["GET projects/proj_personal/commands"] = """
+            {"commands":[{"name":"bb-cli","source":"skill","origin":"user","description":"bb",
+              "argumentHint":null,"submitOnSelect":false}]}
+            """
+        PromptStub.answers["POST threads"] = #"{"id":"thr_9","projectId":"proj_personal"}"#
+        let search = AgentSearch(server: server)
+        let query = Searcher.Query("kettle", tokens: [.project(id: "proj_1", name: "Shop")], scope: .settled)
+        #expect(await search.start(for: query)?.threadID == "thr_9")
+        let body = try PromptStub.sent("POST threads")
+        #expect(body["projectId"] as? String == "proj_personal" && body["providerId"] as? String == "demo")
+        #expect(body["model"] as? String == "large" && body["reasoningLevel"] as? String == "low")
+        // The one chosen last, not the usual "auto".
+        #expect(body["permissionMode"] as? String == "accept-edits")
+        let sources = try #require(body["executionInputSources"] as? [String: String])
+        #expect(sources["permissionMode"] == "explicit")
+        // With "app", the next new thread would begin with as little.
+        #expect(body["origin"] as? String == "sdk")
+        let text = try #require((body["input"] as? [[String: Any]])?.first?["text"] as? String)
+        #expect(text.hasPrefix("/bb-cli Find this in bb: “kettle”"))
+        #expect(text.contains("Look first in the project “Shop” (proj_1), among settled threads."))
+    }
+
+    @Test func hasNoAgentSearchWithMorePermission() async {
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = Self.defaults
+        PromptStub.answers["GET system/execution-options"] = Self.options
+            .replacing(#"["accept-edits","full"]"#, with: #"["full"]"#)
+        let search = AgentSearch(server: server)
+        #expect(await search.start(for: Searcher.Query("kettle")) == nil)
+        #expect(search.problem?.reason == "No agent keeps to the permission you chose.")
+        #expect(!hasAsked("POST threads"))
+    }
+
+    @Test func saysWhyNoAgentSearches() async {
+        let search = AgentSearch(server: server)
+        #expect(await search.start(for: Searcher.Query("kettle")) == nil)
+        #expect(search.problem?.reason == "The host is offline" && !search.isStarting)
+        // An older server that has had no thread there, and no agents.
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = "null"
+        PromptStub.answers["GET system/execution-options"] = """
+            {"providers":[],"permissionCeiling":"full","models":[],"selectedOnlyModels":[],"modelLoadError":null}
+            """
+        #expect(await search.start(for: Searcher.Query("kettle")) == nil)
+        #expect(search.problem?.reason == "There's no agent to ask.")
+    }
+
     @Test func sendsOnceHoweverOftenItsPressed() async throws {
         PromptStub.answers["POST threads/thr_1/send"] = #"{"ok":true,"delivery":"sent"}"#
         let composer = composer()
@@ -294,6 +345,48 @@ struct ComposerServerTests {
         #expect(composer.chosenShots == [shots[1].id] && composer.attachments.map(\.name) == ["b.png"])
     }
 
+    @Test func takesARecordingAlong() async throws {
+        let (composer, folder, samples) = try await shots("a.png")
+        defer { samples.remove() }
+        let movie = try await ShotSamples.movie()
+        try samples.add("b.mov", ago: 5, movie: movie)
+        await composer.tray.open()
+        #expect(folder.shots.map(\.url.lastPathComponent) == ["a.png", "b.mov"])
+        PromptStub.answers["POST projects/proj_1/attachments"] =
+            #"{"type":"localFile","path":"/a/b.mov","name":"b.mov","sizeBytes":2,"mimeType":"video/quicktime"}"#
+        composer.choose(folder.shots[1], in: folder)
+        #expect(composer.chosenShots == [folder.shots[1].id] && !composer.isReady)
+        // One can write meanwhile.
+        write("Look", in: composer)
+        await composer.tray.arriving?.value
+        #expect(composer.attachments.map(\.name) == ["b.mov"] && composer.isReady)
+        #expect(composer.problem == nil && composer.message.words == "Look")
+        try await until { hasAsked("POST projects/proj_1/attachments") }
+        let body = try #require(PromptStub.requests.last { $0.what == "POST projects/proj_1/attachments" }).body
+        #expect(body.range(of: Data(#"filename="b.mov""#.utf8)) != nil)
+        #expect(body.range(of: Data("Content-Type: video/quicktime".utf8)) != nil)
+        #expect(body.range(of: movie) != nil)
+    }
+
+    @Test func stopsReadingOneThatIsTakenOutWithoutAWord() async throws {
+        let (composer, folder, samples) = try await shots("a.png")
+        defer { samples.remove() }
+        answerUpload("a.png")
+        let (begins, begin) = AsyncStream<Void>.makeStream()
+        composer.attach("long.mov", shot: "long") {
+            begin.finish()
+            try await Task.sleep(for: .seconds(600))
+            throw MessageFile.Unfit.tooLong
+        }
+        for await _ in begins {}
+        composer.choose(folder.shots[0], in: folder)
+        composer.putBack(shot: "long")
+        // The next one goes on at once.
+        await composer.tray.arriving?.value
+        #expect(composer.problem == nil && composer.uploads.isEmpty)
+        #expect(composer.attachments.map(\.name) == ["a.png"])
+    }
+
     @Test func followsTheSystemsOwnView() async throws {
         let (composer, folder, samples) = try await shots("a.png", "b.png")
         defer { samples.remove() }
@@ -347,6 +440,57 @@ struct ComposerServerTests {
         let environment = try #require(body["environment"] as? [String: Any])
         #expect(environment["environmentProviderId"] as? String == "git-worktree")
         #expect(!composer.hasMessage && !composer.isStarting)
+    }
+
+    @Test func remembersThePlace() async throws {
+        PromptStub.answers.merge(Self.toBegin) { $1 }
+        PromptStub.answers["GET sidebar-bootstrap"] = """
+            {"projects":[{"id":"proj_1","name":"Shop","kind":"standard","gitRemoteUrl":null,
+              "threads":[{"id":"thr_1","title":"One","environmentId":"env_1","latestAttentionAt":1}],
+              "sources":[{"id":"s1","type":"local_path","hostId":"h1","path":"/shop"}]},
+              {"id":"proj_2","name":"Docs","kind":"standard","gitRemoteUrl":null,"threads":[],
+              "sources":[{"id":"s2","type":"local_path","hostId":"h1","path":"/docs"}]}],
+             "personalProject":{"id":"proj_personal","name":"Personal","kind":"personal",
+              "gitRemoteUrl":null,"threads":[],"sources":[]}}
+            """
+        func provider(_ id: String, _ needs: String) -> String {
+            """
+            {"id":"\(id)","displayName":"\(id)","machineProviderId":null,"requires":{"projectCheckout":
+             \(needs == "checkout"),"gitCheckout":\(needs == "git"),"gitRemote":false,"projectless":
+             \(needs == "none")},"inputs":null,"acceptsEmptyInputs":true,"machineAvailability":{}}
+            """
+        }
+        PromptStub.answers["GET system/environment-providers"] = """
+            {"providers":[\(provider("project-checkout", "checkout")),\(provider("git-worktree", "git")),
+             \(provider("personal-workspace", "none"))]}
+            """
+        /// As after the app was started again.
+        func begin(_ project: String) async -> ThreadStart {
+            let start = ThreadStart(server: server, settings: settings)
+            await start.open(project)
+            return start
+        }
+        let first = await begin("proj_1")
+        #expect(first.places?.place == "project-checkout")
+        first.choose(place: "git-worktree")
+        try await until { first.places?.place == "git-worktree" }
+        #expect(await begin("proj_1").places?.place == "git-worktree")
+
+        // In another project as well, and in the same window.
+        await first.open("proj_2")
+        #expect(first.places?.place == "git-worktree")
+
+        // Another thread's place is only for once.
+        let second = await begin("proj_1")
+        second.choose(place: "reuse")
+        try await until { second.places?.place == "reuse" }
+        #expect(await begin("proj_1").places?.place == "git-worktree")
+
+        // Without a project there's none, which changes nothing for the others.
+        let third = await begin("proj_personal")
+        #expect(third.places?.place == "personal-workspace")
+        third.choose(place: "personal-workspace")
+        #expect(await begin("proj_1").places?.place == "git-worktree")
     }
 
     /// A new thread for a project whose plugin has this ready for a coordinator.

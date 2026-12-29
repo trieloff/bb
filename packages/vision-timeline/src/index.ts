@@ -78,6 +78,7 @@ import {
 import { Origins } from "./origins.js";
 import { isSentPicture, sentPictures } from "./sent.js";
 import { lookOf } from "./looks/index.js";
+import { JobStarts } from "./outputs.js";
 import { describeWork } from "./work.js";
 
 export interface ThreadState {
@@ -150,6 +151,7 @@ class Timeline {
   #sent = new Map<string, string>();
   #order = "";
   #work = "[]";
+  #jobStarts = new JobStarts();
   #context = "null";
   #streamingId: string | null = null;
   #thinking: { id: string; label: string } | null = null;
@@ -257,9 +259,10 @@ class Timeline {
   }
 
   addDetail(rowId: string, json: string): void {
+    const page = JSON.parse(json) as TimelineTurnSummaryDetailsResponse;
+    if (this.#jobStarts.answer(rowId, page.rows)) return;
     const detail = this.#details.get(rowId);
     if (detail === undefined) return;
-    const page = JSON.parse(json) as TimelineTurnSummaryDetailsResponse;
     detail.rows =
       detail.load === "loadingMore"
         ? [...page.rows, ...detail.rows]
@@ -269,6 +272,7 @@ class Timeline {
   }
 
   failDetail(rowId: string): void {
+    if (this.#jobStarts.answer(rowId, null)) return;
     const detail = this.#details.get(rowId);
     if (detail === undefined) return;
     detail.load = detail.load === "loadingMore" ? "loaded" : "failed";
@@ -360,7 +364,10 @@ class Timeline {
       isNewAbove,
       work: this.#changedWork(latest),
       context: this.#changedContext(latest),
-      requests: [...this.#requests.values()],
+      requests: [
+        ...this.#requests.values(),
+        ...(latest === null ? [] : this.#jobStarts.requests(latest)),
+      ],
     };
     this.#requests.clear();
     return JSON.stringify(update);
@@ -390,7 +397,7 @@ class Timeline {
   }
 
   #changedWork(latest: ThreadTimelineResponse | null): DisplayWork[] | null {
-    const work = latest === null ? [] : describeWork(latest);
+    const work = latest === null ? [] : describeWork(latest, this.#jobStarts);
     const json = JSON.stringify(work);
     if (json === this.#work) return null;
     this.#work = json;
@@ -910,6 +917,7 @@ function streamingMessageId(rows: readonly TimelineRow[]): string | null {
 export function createTimeline(): Timeline {
   return new Timeline();
 }
+export { agentSearchBody } from "./agent-search.js";
 export { learnPlaces, searchPalette } from "./palette.js";
 export { pageDocument, pageTheme, pageTokens } from "./pages.js";
 export { describePlaces } from "./places.js";

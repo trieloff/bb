@@ -190,6 +190,11 @@ struct ThreadGround: View {
                     #else
                         Rectangle().fill(sky.ground)
                     #endif
+                    #if targetEnvironment(macCatalyst)
+                        if !reducesTransparency {
+                            BelowSidebar(colours: sky, width: proxy.safeAreaInsets.leading)
+                        }
+                    #endif
                     let glow = LinearGradient(
                         colors: [bubble.opacity(0.75), bubble.opacity(0)], startPoint: .top,
                         endPoint: .bottom)
@@ -232,6 +237,28 @@ struct ThreadGround: View {
         #endif
     }
 }
+
+#if targetEnvironment(macCatalyst)
+    /// The thread's colour below the sidebar, whose glass would be grey over the ground alone.
+    private struct BelowSidebar: View {
+        @Environment(\.colorScheme) private var colorScheme
+        let colours: SkyColours
+        /// None while the sidebar is hidden.
+        let width: Double
+
+        var body: some View {
+            LinearGradient(
+                colors: [colours.skyBelow, colours.skyAbove, colours.bubble]
+                    .map { $0.color(in: colorScheme) },
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(width: width)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+#endif
 
 /// The band over a thread, and the header it opens to.
 struct ThreadSky: View {

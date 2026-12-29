@@ -55,6 +55,8 @@ final class WebShell: NSObject {
     let talk = PageTalk()
     /// The place the page has for a thread's messages.
     let conversation: PageConversation
+    /// Reads threads before the person gets to them.
+    let ahead: ThreadsAhead
     /// What's open beside the thread.
     let side = Side()
     /// The colours of the thread on show, for what stands beside it.
@@ -108,6 +110,8 @@ final class WebShell: NSObject {
     /// What's being written, by place.
     @ObservationIgnored private var composers: [String: Composer] = [:]
     @ObservationIgnored private let server: PromptServer
+    /// Looks for what the search didn't find.
+    @ObservationIgnored let agentSearch: AgentSearch
     @ObservationIgnored private let voice = VoiceRecorder()
     @ObservationIgnored private var style: PageStyle
     /// Whether the page can go to a path without loading again.
@@ -140,7 +144,9 @@ final class WebShell: NSObject {
         self.style = style
         session = model.session(for: profile)
         server = PromptServer(session: session)
+        agentSearch = AgentSearch(server: server)
         conversation = PageConversation()
+        ahead = ThreadsAhead(conversations: conversation, board: model.board, profileID: profile.id)
         toolbar = PageToolbar(server: profile.id, memory: .standard)
         theme = model.theme(of: profile.id)
 
@@ -199,6 +205,7 @@ final class WebShell: NSObject {
             let board = self.model.board
             conversation.readBefore = { [weak board] in board?.thread(thread.threadID)?.readAt }
             conversation.onTabsChange = { [weak self] in self?.side.tabsDidChange(of: thread.threadID) }
+            conversation.onLeave = { [weak self] in self?.ahead.lookSoon() }
             return conversation
         }
         look.read = { [weak self] names in
@@ -311,6 +318,9 @@ final class WebShell: NSObject {
             composer.conversation = { [weak self] in self?.conversation.known(thread.threadID) }
         }
         composer.knownWords = { [weak self] in self?.model.board.words.known ?? KnownWords([]) }
+        composer.coordinators = { [weak self] in
+            self?.model.board.decisions?.coordinators.keys.sorted() ?? []
+        }
         composer.onStart = { [weak self] thread, problem in
             guard let self else { return }
             open(thread.path)

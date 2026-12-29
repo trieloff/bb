@@ -83,7 +83,7 @@ struct SideTab: Identifiable, Equatable, Sendable {
         case .file(let file):
             tabs.contains { $0.id != id && $0.title == title } ? file.folder : nil
         case .page(let title, let url, let isElsewhere):
-            isElsewhere ? "Open on a desktop" : title == nil ? nil : url?.host()
+            isElsewhere || title == nil ? nil : url?.host()
         default: nil
         }
     }

@@ -34,6 +34,8 @@ struct Answers: View {
     var body: some View {
         if entry.hasPictures {
             DesignGallery(focus: focus, entry: entry, take: take)
+        } else if entry.kind == .ready || entry.kind == .loose {
+            StepButtons(choices: entry.choices, hasShortcut: !focus.isWriting, take: take)
         } else {
             ForEach(entry.choices) { choice in
                 ChoiceRow(choice: choice) { take(choice) }
@@ -49,19 +51,45 @@ struct Answers: View {
     }
 }
 
+/// Whether to take a next step: two buttons of one size, side by side where they fit.
+private struct StepButtons: View {
+    let choices: [AttentionChoice]
+    let hasShortcut: Bool
+    let take: (AttentionChoice) -> Void
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            // The suggested one is at the end, as in the system's dialogs.
+            HStack(spacing: InboxSize.gap) { buttons(ways.reversed()) }
+            VStack(spacing: InboxSize.gap) { buttons(ways) }
+        }
+    }
+
+    /// The card itself opens the thread.
+    private var ways: [AttentionChoice] { choices.filter { $0.effect != .openThread } }
+
+    private func buttons(_ choices: [AttentionChoice]) -> some View {
+        ForEach(choices) { choice in
+            WideButton(title: choice.title, isMain: choice.isMain, hasShortcut: hasShortcut) {
+                take(choice)
+            }
+            .accessibilityIdentifier("answer-\(choice.id)")
+        }
+    }
+}
+
 /// The menu and the person's own words.
 struct ReplyRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.isInBar) private var isInBar
     let focus: InboxFocus
     let entry: Attention.Entry
-    /// Nil where the thread is on show.
-    let open: ((Attention.Entry) -> Void)?
     var hasField = true
     @FocusState private var isWriting: Bool
 
     var body: some View {
-        HStack(alignment: .top, spacing: InboxSize.gap) {
-            EntryMenu(focus: focus, entry: entry, open: open)
+        HStack(alignment: isInBar ? .bottom : .top, spacing: InboxSize.gap) {
+            EntryMenu(focus: focus, entry: entry)
             if hasField, entry.replyAction != nil {
                 WordsField(
                     prompt: entry.replyPrompt, text: focus.words(for: entry), isWriting: $isWriting,

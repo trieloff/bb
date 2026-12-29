@@ -29,14 +29,19 @@ extension SmokeTests {
         let garden = project("Garden planner")
         reach(garden, "Garden planner")
         XCTAssertTrue(garden.label.contains("example/garden"), garden.label)
-        // One that a coordinator looks after along with its own leads to that.
-        let kites = project("Kites")
-        reach(kites, "Kites")
-        XCTAssertTrue(kites.label.contains("Webshop"), kites.label)
-        kites.tap()
-        XCTAssertTrue(
-            until { messageBox.exists && messageBox.label.contains("Webshop") },
-            "Its coordinator doesn't open")
+        // Those with an archived repository are folded away.
+        let old = project("Old blog")
+        let fold = app.buttons["archived-projects"].firstMatch
+        reach(fold, "Archived projects")
+        XCTAssertFalse(old.exists, "The archived project shows")
+        fold.rest()
+        fold.tap()
+        reach(old, "Old blog")
+        XCTAssertFalse(project("Kites").exists, "Webshop's coordinator looks after it already")
+        reach(fold, "Archived projects")
+        fold.rest()
+        fold.tap()
+        XCTAssertTrue(old.goes(), "It doesn't fold")
     }
 
     func testStartsACoordinator() throws {
@@ -45,12 +50,10 @@ extension SmokeTests {
         project("Garden planner").tap()
         expect(choice("Garden planner"), "It isn't the page for a new thread")
         XCTAssertTrue(until { choice("Garden planner").isSelected }, "Another project is chosen")
-        let option = app.switches["coordinator"].firstMatch
+        let option = app.buttons["coordinator"].firstMatch
         expect(option, "It can't have a coordinator")
         XCTAssertFalse(send.isEnabled, "There's nothing to send yet")
-        // The switch itself is within its row.
-        let knob = option.switches.firstMatch
-        (knob.exists ? knob : option).tap()
+        option.tap()
 
         let brief = app.buttons["brief"].firstMatch
         expect(brief, "The brief isn't there to read", within: 5)
@@ -69,6 +72,31 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(#""began":"You look after Garden planner.""#), heard)
         XCTAssertTrue(heard.contains(#""title":"Garden planner Coordinator""#), heard)
         XCTAssertTrue(heard.contains(#""coordinator":"thr_demo00000003""#), heard)
+    }
+
+    func testShowsThePlaceChosenLast() throws {
+        try begin()
+        let begins = app.buttons["New thread"].firstMatch
+        begins.tap()
+        let place = app.buttons["Place"].firstMatch
+        expect(place, "There's no place to choose")
+        XCTAssertEqual(place.value as? String, "Working locally")
+        place.rest()
+        place.tap()
+        expect(menuItem("New worktree"), "There's no other place", within: 5)
+        chooseMenuItem("New worktree")
+        XCTAssertTrue(until { place.value as? String == "New worktree" }, "It isn't chosen")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(place.goes(), "The page stays open")
+        begins.rest()
+        begins.tap()
+        expect(place, "The page doesn't open again")
+        XCTAssertTrue(until { place.value as? String == "New worktree" }, "The place is forgotten")
+        let other = choice("storefront")
+        expect(other, "There's no other project")
+        other.tap()
+        XCTAssertTrue(until { other.isSelected }, "It isn't chosen")
+        XCTAssertTrue(until { place.value as? String == "New worktree" }, "It's only for one project")
     }
 
     func testChoosesAmongAllProjectsByName() throws {

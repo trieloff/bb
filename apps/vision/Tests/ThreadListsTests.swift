@@ -43,7 +43,7 @@ struct ThreadListsTests {
         #expect(projects.recent.map(\.id) == ["new", "old"])
     }
 
-    @Test func listsTheProjectsNoCoordinatorStandsFor() {
+    @Test func listsTheProjectsNoCoordinatorLooksAfter() {
         func project(_ id: String, _ threads: [ThreadSummary] = [], madeAt: Double = 0) -> ProjectSummary {
             ProjectSummary(
                 id: id, name: id, isPersonal: id == "own",
@@ -54,23 +54,51 @@ struct ThreadListsTests {
             project("zoo"), project("cart", [thread("old", in: "cart")]), project("docs", madeAt: 30),
             project("shop"), project("app", [thread("1", in: "app", at: 20)]),
         ]
-        func items(
-            _ order: CoordinatorOrder, _ looksAfter: [String: [String]?]
-        ) -> [ProjectListItem] {
+        func others(
+            _ order: CoordinatorOrder, _ looksAfter: [String: [String]?],
+            _ states: [String: ProjectState] = [:]
+        ) -> OtherProjects {
             let coordinators = looksAfter.map { id, projects in
                 Coordinator(id: id, projectIDs: projects, headline: nil, openQuestions: 0, openThreads: 0)
             }
-            return ProjectListItem.items(
-                projects, coordinators: Dictionary(uniqueKeysWithValues: coordinators.map { ($0.id, $0) }),
+            return OtherProjects(
+                projects,
+                decisions: Decisions(
+                    coordinators: Dictionary(uniqueKeysWithValues: coordinators.map { ($0.id, $0) }),
+                    projects: states),
                 by: order)
         }
-        // The one of a single project has a row for both.
-        let some = items(.hardest, ["one": ["shop"], "both": ["zoo", "docs"]])
-        #expect(some.map(\.id) == ["docs", "app", "cart", "zoo"])
-        #expect(some.map(\.coordinator?.id) == ["both", nil, nil, "both"])
-        #expect(items(.name, [:]).map(\.id) == ["app", "cart", "docs", "shop", "zoo"])
+        // All that one looks after are left out, not only the one it's in.
+        let some = others(.hardest, ["one": ["shop"], "both": ["zoo", "docs"]])
+        #expect(some.current.map(\.id) == ["app", "cart"])
+        #expect(others(.name, [:]).current.map(\.id) == ["app", "cart", "docs", "shop", "zoo"])
         // An older plugin doesn't say which they are.
-        #expect(items(.name, ["old": nil]).map(\.id) == ["app", "docs", "shop", "zoo"])
+        #expect(others(.name, ["old": nil]).current.map(\.id) == ["app", "docs", "shop", "zoo"])
+        // One may have its thread in a project it doesn't look after.
+        #expect(others(.name, ["old": ["zoo"]]).current.map(\.id) == ["app", "cart", "docs", "shop"])
+
+        let states = [
+            "zoo": ProjectState(usedAt: Date(timeIntervalSince1970: 25)),
+            "app": ProjectState(usedAt: Date(timeIntervalSince1970: 5)),
+            "shop": ProjectState(isArchived: true), "cart": ProjectState(isArchived: true),
+        ]
+        let known = others(.activity, [:], states)
+        #expect(known.current.map(\.id) == ["docs", "zoo", "app"], "Archived threads count as use")
+        #expect(known.archived.map(\.id) == ["cart", "shop"])
+        #expect(others(.name, ["old": ["shop"]], states).archived.map(\.id) == ["cart"])
+    }
+
+    @Test func readsTheStatesOfProjects() throws {
+        let answer = #"""
+            {"result":{"projects":[
+              {"projectId":"a","archivedThreadUsedAt":2000,"isArchived":true},
+              {"projectId":"b","archivedThreadUsedAt":null,"isArchived":false}]}}
+            """#
+        #expect(
+            try DecisionsAnswer.projects(Data(answer.utf8)) == [
+                "a": ProjectState(usedAt: Date(timeIntervalSince1970: 2), isArchived: true),
+                "b": ProjectState(),
+            ])
     }
 
     private func entry(

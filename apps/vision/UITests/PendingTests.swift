@@ -200,7 +200,7 @@ extension SmokeTests {
         try change(.search, to: Pending(work: ["command"]))
         XCTAssertTrue(pill("agents").goes(within: 10), "The agent stays")
         XCTAssertTrue(todos.goes(), "The to-do list stays")
-        openPill("jobs")
+        openPill("jobs", with: "Stop Serve the preview")
         let stop = app.buttons["Stop Serve the preview"].firstMatch
         expect(stop, "The command can't be stopped", within: 5)
         stop.tap()
@@ -208,6 +208,26 @@ extension SmokeTests {
         XCTAssertTrue(stop.goes(), "What tells of it stays")
         let heard = try heard()
         XCTAssertTrue(heard.contains(#""stop":"item_preview""#), heard)
+    }
+
+    func testShowsWhatAJobPrints() throws {
+        try begin(in: .search, waitingWith: Pending(work: ["output", "command"]))
+        openPill("jobs", with: "Stop Run the whole suite")
+        let suite = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label == 'Run the whole suite'")).firstMatch
+        expect(suite, "The job has no terminal", within: 5)
+        XCTAssertTrue(
+            until { (suite.value as? String)?.contains("checkout 3 of 8") == true },
+            "It doesn't show the last line: \(suite.value ?? "nothing")")
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "jobs"
+        picture.lifetime = .keepAlways
+        add(picture)
+        app.buttons["Stop Run the whole suite"].firstMatch.tap()
+        expect(app.buttons["Stop Serve the preview"].firstMatch, "The other job went, too", within: 5)
+        XCTAssertTrue(suite.goes(within: 10), "The job isn't gone")
+        let heard = try heard()
+        XCTAssertTrue(heard.contains(#""stop":"item_suite""#), heard)
     }
 
     /// In the menu that adds things, which says what's chosen.
@@ -365,12 +385,12 @@ extension SmokeTests {
         app.descendants(matching: .any)["pill-\(name)"].firstMatch
     }
 
-    private func openPill(_ name: String) {
+    private func openPill(_ name: String, with button: String = "Close") {
         expect(pill(name), "There's no sign for it")
         // It says more once others go, and takes no taps while it changes.
         pill(name).rest()
         pill(name).tap()
-        expect(app.buttons["Close"].firstMatch, "It doesn't open", within: 5)
+        expect(app.buttons[button].firstMatch, "It doesn't open", within: 5)
     }
 
     private func openMenu() {
@@ -617,6 +637,30 @@ extension SmokeTests {
             XCTAssertTrue(first.goes(), "The list stays")
             XCTAssertNotEqual(message, "", "It's sent instead")
         }
+    }
+
+    func testSuggestsCoordinatorsApartFromThreads() throws {
+        try begin(in: .search, inACrowd: true)
+        expect(messageBox, "The message box doesn't show up")
+        startWriting()
+        let list = app.scrollViews["suggestions"].firstMatch
+        messageBox.typeText("@me")
+        let coordinator = list.buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Meadow Coordinator'")
+        ).firstMatch
+        expect(coordinator, "The coordinator isn't suggested", within: 10)
+        XCTAssertTrue(list.staticTexts["Coordinators"].exists, "It's among the threads")
+        XCTAssertTrue(coordinator.isSelected, "Return would take another")
+        messageBox.typeText(XCUIKeyboardKey.delete.rawValue)
+        expect(list.staticTexts["Threads"].firstMatch, "No threads are suggested", within: 10)
+        waitForKeyboardToSettle()
+        try keepPicture("suggestions", inBothLooks: true)
+        // Of the many with an M there are only a few, and Meadow isn't among them.
+        let first = list.buttons.firstMatch
+        XCTAssertTrue(first.label.contains(" Coordinator"), "It isn't a coordinator: \(first.label)")
+        first.rest()
+        first.tap()
+        XCTAssertTrue(until { !message.contains("@m") }, "It isn't taken")
     }
 
     func testTakesASuggestion() throws {

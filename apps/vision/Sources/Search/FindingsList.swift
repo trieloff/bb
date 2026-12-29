@@ -32,6 +32,9 @@ struct FindingsList: View {
             ForEach(FindingKind.allCases) { kind in
                 if let part = searcher.parts[kind] { section(kind, part) }
             }
+            if query.text.count > 1 {
+                AgentSearchRow(search: shell.agentSearch, query: query, onAsk: ask)
+            }
             if searcher.foundNothing { nothing.modifier(ListRemark()) }
         }
         .listStyle(.sidebar)
@@ -44,6 +47,7 @@ struct FindingsList: View {
         .refreshedByPulling { await onRefresh() }
         .environment(\.threadHand, hand)
         .environment(\.threadLinks, links)
+        .environment(\.threadsPlace, .list(.search))
         .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
         .onChange(of: query) { whole = [] }
     }
@@ -113,6 +117,11 @@ struct FindingsList: View {
         }
         .accessibilityHidden(true)
         .selectionDisabled()
+    }
+
+    private func ask() {
+        onOpen()
+        Task { await shell.ask(for: query, in: places) }
     }
 
     // MARK: - Opening

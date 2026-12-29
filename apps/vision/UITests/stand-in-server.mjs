@@ -53,6 +53,8 @@ import {
   isPending,
   restorePending,
   setPending,
+  outputAt,
+  startOfJob,
   timelineChange,
   withBusy,
 } from "./stand-in-pending.mjs";
@@ -87,7 +89,12 @@ import {
 } from "./stand-in-project-pictures.mjs";
 import { rexSession, withRex } from "./stand-in-rex.mjs";
 import { detailOf, previews, quietTimeline } from "./stand-in-rows.mjs";
-import { restoreSearch, searchPaths, searchWork } from "./stand-in-search.mjs";
+import {
+  listIssues,
+  restoreSearch,
+  searchPaths,
+  searchWork,
+} from "./stand-in-search.mjs";
 import {
   besideThread,
   changeTabs,
@@ -135,6 +142,7 @@ if (!port || !upstreamPort) {
 }
 
 let visits = 0;
+const widths = [];
 function newVisitor() {
   visits += 1;
   return `stand-in-${port}-${Date.now()}-${visits}`;
@@ -146,6 +154,7 @@ const DEMO = {
 };
 
 function restoreAll() {
+  widths.length = 0;
   DEMO["cf-connecting-ip"] = newVisitor();
   restoreArchive();
   restoreCovers();
@@ -229,6 +238,7 @@ const pluginAnswers = {
     ...projectPictureAnswers,
     ...topicAnswers,
     searchWork,
+    listIssues,
   },
   automations: {
     automations_overview,
@@ -532,6 +542,13 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
+  if (request.url === "/stand-in/widths") {
+    return async () => {
+      if (request.method === "POST")
+        widths.push(JSON.parse(await read(request)));
+      answer(response, widths);
+    };
+  }
   if (request.url === "/stand-in/heard") {
     return async () => answer(response, heardAnswers());
   }
@@ -777,6 +794,13 @@ async function respond(request, response) {
     answer(response, { ok: true });
     return;
   }
+  const printed =
+    thread?.[2].startsWith("host-files/") &&
+    outputAt(thread[2].slice("host-files".length));
+  if (printed) {
+    response.writeHead(200, { "content-type": "text/plain" }).end(printed);
+    return;
+  }
   const file = thread && /^host-files(\/demo\/pictures\/.*)$/.exec(thread[2]);
   if (file) {
     const picture = pictureAt(decodeURIComponent(file[1]));
@@ -794,7 +818,8 @@ async function respond(request, response) {
   }
   const detail =
     thread?.[2] === "timeline/turn-summary-details" &&
-    detailOf(searchParams.get("itemId"));
+    (startOfJob(thread[1], searchParams.get("turnId")) ??
+      detailOf(searchParams.get("itemId")));
   if (detail) {
     answer(response, detail);
     return;

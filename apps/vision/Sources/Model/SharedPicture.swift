@@ -27,8 +27,9 @@ struct SharedPicture: Sendable {
 
     /// As large as it was, but upright, as not everyone turns it by what the
     /// camera noted. That stays behind, and with it where the picture was taken.
+    /// - Parameter side: how long its sides may be at most.
     @concurrent
-    static func converting(_ data: Data) async -> SharedPicture? {
+    static func converting(_ data: Data, side: Int? = nil) async -> SharedPicture? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
         let index = CGImageSourceGetPrimaryImageIndex(source)
         guard
@@ -41,7 +42,7 @@ struct SharedPicture: Sendable {
                 [
                     kCGImageSourceCreateThumbnailFromImageAlways: true,
                     kCGImageSourceCreateThumbnailWithTransform: true,
-                    kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+                    kCGImageSourceThumbnailMaxPixelSize: min(max(width, height), side ?? .max),
                 ] as CFDictionary)
         else { return nil }
         let isSeeThrough = properties[kCGImagePropertyHasAlpha] as? Bool == true

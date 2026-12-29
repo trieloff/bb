@@ -17,6 +17,18 @@ final class ScrollKeeper {
 
     /// Which entries are made, by where the person is.
     let sight = RowSight()
+    init() {}
+
+    /// Knows from the first frame where the conversation is to be.
+    init(for conversation: Conversation, isIdle: @escaping () -> Bool) {
+        sight.conversation = conversation
+        sight.isIdle = isIdle
+        sight.wait(conversation.waits)
+        takeGrowth = { [weak conversation] in conversation?.takeGrowth() ?? .atEnd }
+        takeAim = { [weak conversation] in conversation?.aim }
+        isWorking = { [weak conversation] in conversation?.working != nil }
+    }
+
     /// Says where what changed the size is.
     var takeGrowth: () -> Growth = { .atEnd }
     /// The entry to keep at the top, whatever comes in around it, until the
@@ -325,6 +337,8 @@ private final class Unfolding: UIView {
 struct ScrollKeeperPlace: UIViewRepresentable {
     let keeper: ScrollKeeper
     var isBehind = false
+    /// The view as wide as the column the words are in.
+    static let column = "column"
 
     func makeUIView(context: Context) -> UIView {
         isBehind ? RoomView(keeper) : ContentView(keeper)
@@ -345,9 +359,19 @@ struct ScrollKeeperPlace: UIViewRepresentable {
     }
 
     private final class ContentView: PlaceView {
+        override init(_ keeper: ScrollKeeper) {
+            super.init(keeper)
+            accessibilityIdentifier = ScrollKeeperPlace.column
+        }
+
+        required init?(coder: NSCoder) { nil }
+
         override func didMoveToWindow() {
             super.didMoveToWindow()
             guard window != nil else { return }
+            #if DEBUG
+                Rehearsal.shared.watch(self)
+            #endif
             var view = superview
             while let candidate = view, !(candidate is UIScrollView) { view = candidate.superview }
             keeper.hold(view as? UIScrollView)

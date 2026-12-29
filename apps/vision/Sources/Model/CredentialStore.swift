@@ -27,8 +27,8 @@ struct CredentialStore: Sendable {
         var values = item(profileID)
         values[kSecValueData as String] = Data(credential.utf8)
         values[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        // Where the widgets find it as well. Everything else looks in all groups.
-        values[kSecAttrAccessGroup as String] = AppGroup.id
+        // Where the widgets and the share sheet find it as well. Everything else looks in all groups.
+        values[kSecAttrAccessGroup as String] = AppGroup.keychain
         remove(profileID)
         var status = SecItemAdd(values as CFDictionary, nil)
         if status == errSecMissingEntitlement {
@@ -38,9 +38,10 @@ struct CredentialStore: Sendable {
         guard status == errSecSuccess else { throw KeychainError(status: status) }
     }
 
-    /// Moves one that an older version of the app kept to itself to the widgets.
+    /// Moves one that an older version of the app kept to itself to where
+    /// the widgets and the share sheet find it.
     func share(_ profileID: String) {
-        guard let group = AppGroup.id, let credential = read(profileID) else { return }
+        guard let group = AppGroup.keychain, let credential = read(profileID) else { return }
         var query = item(profileID)
         query[kSecAttrAccessGroup as String] = group
         guard SecItemCopyMatching(query as CFDictionary, nil) == errSecItemNotFound else { return }

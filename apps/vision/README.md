@@ -89,6 +89,10 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   are last searches, and three suggestions with the topic among them. Topics need
   bb-decisions with `listTopics`; a server without it isn't asked again for an hour
   (`ThreadTopics.swift`).
+  Ask an agent, below what was found, begins a thread that looks further: in no project,
+  with the agent and model a new thread there has, the least reasoning the model offers and
+  the `bb-cli` skill. New threads don't take that reasoning over (`AgentSearch.swift`,
+  `packages/vision-timeline/src/agent-search.ts`).
 - **The palette** opens with ⌘K (or ⇧⌘P, as in bb) on a Mac and an iPad with a keyboard,
   over whatever is in the window; ⌘K or Escape closes it, and the cursor is back where it
   was. It has the threads the window was in, the last one first and the one before
@@ -98,7 +102,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   what matches as well, threads you were in come first, then the latest, and the one in
   view last; archived ones are below the commands. A project begins a new thread there. Commands are what the
   app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
-  row looks for the words in Search. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
+  two rows look for the words in Search, and have an agent look. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or
   bb's code is asked for anything (`Handheld/Palette.swift`).
 - **Back and forward** (⌘[ and ⌘]) go through what the window has shown, on a Mac
@@ -206,7 +210,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **A message's menu**: long-press a message to reply, which quotes it, to copy it,
   take a part of its text or share it. From an answer you can also ask about it in a
   side chat, or go on from there in a new thread, and your own you can edit and send
-  again. Each is only there where the server and the agent can do it.
+  again. "Send to thread…" quotes it in another thread or a new one, with a link back
+  and a word of yours. Each is only there where the server and the agent can do it.
 - **Message box**: the app's own, in glass, with the system's keyboard,
   dictation and paste. It's one row, also while you write, and grows by a few lines
   before it scrolls. You can write at once, before bb's page is there. What you
@@ -217,7 +222,16 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   button that takes it out. With a real keyboard, Return sends, Shift-Return starts
   a line, Command-Return steers, the up arrow in an empty box brings back what you
   sent before, and bb's shortcuts work.
-- **A new thread** has its project, place, branch, agent and model above the box.
+- **A new thread** has its project, place, branch, agent and model in two rows of chips.
+  The rest of the page is one grid: the project's open issues and your latest screenshots,
+  the newest first, but no more than two of a kind in a row while there are others. Tap an
+  issue to name it in the message and a screenshot to attach it, and again to take it back.
+  A fork without issues of its own shows those of the repository it was forked from. The
+  screenshots come once you tap their tile: a Mac asks for the folder, the others for access to
+  Photos. Without access to all of them the tile stays, for you to choose more, or to get to the
+  system's settings if you said no. Hold a screenshot to hide them again. Issues need bb-decisions with `listIssues`.
+  The place chosen last, such as a new worktree, is there again the next time, in
+  every project.
   "More in bb" has bb's own page for the rest, such as a new machine in the cloud.
 - **How a message goes out**: the arrow sends it the usual way. Hold it for the
   others: while the agent works, a message can steer it or wait in the queue.
@@ -246,6 +260,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   The rest are signs before the arrow, with how many there are if there's room:
   background jobs, sub-agents, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
+- **Background jobs** are little terminals with the last lines each printed, read anew
+  every two seconds while you look (`JobsPanel.swift`). bb doesn't pass on what a running
+  command prints. But Claude Code names the file it goes to as the command begins
+  (`outputs.ts` in `packages/vision-timeline`), and bb hands out files of the thread's
+  machine. A job without such a file, or that prints nothing, only has its title line.
 - **The title** says which thread this one belongs to, or else its project. Behind it
   is the thread's picture, or without one, a hill that is high where it worked much.
   The thread has its colour from there. Touch the title or pull it down for the rest:
@@ -281,7 +300,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   [plugin](#plugins).
   What's open has a button in the place of the dots that gives it all of the window.
   The title of a tab leads to the others, closes it, and shows Markdown and HTML the
-  way they're written; hold one in the details to put them in order.
+  way they're written; hold one in the details to put them in order. With the Unfurl
+  plugin a web page has its site's icon there.
 - **The plus button** opens a menu with your photos, the camera, files and ways to
   begin a message. Hold it to go straight to your photos.
 - **Screenshots** is off until you switch it on in that menu, on each device. Then
@@ -331,7 +351,8 @@ With the [Decisions](#plugins) plugin on the server:
   order of the Inbox, then by the plugin's measure of backlog and pace. The
   heading sorts them by name, last activity or open pull requests instead. A
   thread's menu makes it a coordinator, or no longer one. The projects without one
-  are below, along with those that a coordinator of several looks after. The water needs a
+  are below, and those whose repository is archived on GitHub are folded at the end
+  (`listProjectStates`, which also says when archived threads were last used). The water needs a
   bb-decisions with `listWork`; with an older one the rows are the same without it.
 - **A project's picture** is what its repository shows on GitHub, or else the first
   picture of its README, or its owner's icon, in the project's own colour where
@@ -367,6 +388,9 @@ With the [Decisions](#plugins) plugin on the server:
   you draw goes along with your answer, which needs a bb-decisions that takes
   pictures. A plan can go back with a wish for a single step, and keys and
   passwords go straight to where the agent wants them, never through the plugin.
+  What could start has Run and Dismiss below its card. On the page of a card, the field for
+  your own words floats at the bottom, over the keyboard. Each of several questions has its
+  field right below it, and the page scrolls along as that grows.
   "Later" puts off the one thing alone, which then waits behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
@@ -465,6 +489,22 @@ launch argument `-pretendFold 475` has a debug build act as if the display were
 folded across at that height.
 
 ## Outside the app
+
+### The share sheet
+
+Text, links, pictures, recordings and files of other apps go to a thread or begin one from
+the system's share sheet, on iPhone, iPad, Mac and Apple Vision Pro (`Share`, the target
+`BBVisionShare`). It's the same screen as for a message in the app, `Sources/Sharing`. A new
+thread gets the agent, model and place its project usually has.
+
+- It signs in as the widgets do, so the app has to be paired first. A direct server that asks
+  for a sign-in on its page can't be reached from there.
+- iOS ends a share sheet that takes much memory. So files are read and sent one after the
+  other, a form goes from a file, and a HEIC picture is converted to at most 4096 pixels a side.
+- On a Mac an app group is no group of the keychain's, so app and share sheet have
+  `BB_KEYCHAIN_GROUP` in common there.
+
+### Widget, Live Activity and watch
 
 Three things show what waits without the app: a Home Screen widget and a Live
 Activity (`Widgets`, the target `BBVisionWidgets`), and an Apple Watch app (`Watch`,
@@ -882,8 +922,11 @@ refuse what the app asks for at an address, or break off the connection
 (`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
 for what bb's page asks for.
 
-Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
-notes it. The stand-in server writes that into its own.
+Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", and a movie for a
+recording of the screen if its author is "ReplayKitRecording", as iOS notes them. The stand-in
+server writes that into its own. Its recording is two seconds of teal, made with `AVAssetWriter`
+and `quickTimeMetadataAuthor`: ffmpeg puts the author where Photos doesn't look. It has no date
+of its own, as Photos would sort it by that.
 
 They share one launch of the app, as launching it takes longer than most of them.
 Each starts with `begin`, which has the server forget all changes
@@ -997,7 +1040,7 @@ test that fails gets a second try, and the table says what it failed on at first
 
 GitHub gives five Macs at once, for all pull requests together, so `Scripts/scope.mjs` says
 which a change needs. A draft gets none until it's ready, nor does a change to this file or to
-`push`. One to the scripts, other than `test.mjs`, gets the Mac that tests them. After a merge
+`push`. One to scripts that `test.mjs` doesn't load gets the Mac that tests them. After a merge
 there are no UI tests, and the run takes only two.
 
 Every test of a device runs each night on `main` (`.github/workflows/fork-nightly.yml`):
@@ -1022,9 +1065,9 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
 
 ## TestFlight
 
-1. In the Apple Developer portal, register an App ID of your own, and three more that
-   end in `.widgets`, `.watch` and `.watch.widgets`. Register the app group
-   `group.<App ID>` and turn App Groups on for all four, with that group. Make an App
+1. In the Apple Developer portal, register an App ID of your own, and four more that
+   end in `.widgets`, `.share`, `.watch` and `.watch.widgets`. Register the app group
+   `group.<App ID>` and turn App Groups on for all five, with that group. Make an App
    Store profile for each and install them.
 2. In App Store Connect, create the app with that bundle ID, and iOS, visionOS and
    macOS as its platforms.
@@ -1035,12 +1078,14 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    DEVELOPMENT_TEAM = ABCDE12345
    BB_VISION_PROFILE = bb Vision App Store
    BB_VISION_WIDGETS_PROFILE = bb Vision Widgets App Store
+   BB_VISION_SHARE_PROFILE = bb Vision Share App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
    BB_VISION_MAC_PROFILE = bb Vision Mac App Store
+   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    ```
 
-   The last is of the type Mac Catalyst App Store. The Mac's package also needs a Mac
+   The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac
    Installer Distribution certificate.
 
 4. Upload with an App Store Connect API key, once for each platform:
@@ -1058,16 +1103,24 @@ touches the app, or by hand, once the repository variable `TESTFLIGHT_CI` is `on
 uploads: App Store Connect gives the build to internal groups that take every build, and
 nothing goes to external testers or to Beta App Review.
 
+All three uploads of a run have the same build number, the UTC time at which the run was
+created. If one fails, run only the failed jobs again: App Store Connect takes a number once
+for each platform.
+
+GitHub gives its Macs out in no order. So the first job cancels the pull request runs none of
+whose Macs has begun, and the last one starts them again, however the uploads ended
+(`Scripts/aside.mjs`). It leaves out those that were pushed to, joined or closed meanwhile.
+
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
 
-| Secret                                                                                                                     | What it is                                                                                                     |
-| -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `LOCAL_XCCONFIG`                                                                                                           | All of `Config/Local.xcconfig`                                                                                 |
-| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                         | The App Store Connect API key                                                                                  |
-| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                     | The Apple Distribution certificate with its key                                                                |
-| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                         | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
-| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE` and `MAC_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
+| Secret                                                                                                                                                           | What it is                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `LOCAL_XCCONFIG`                                                                                                                                                 | All of `Config/Local.xcconfig`                                                                                 |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`                                                                                                               | The App Store Connect API key                                                                                  |
+| `DISTRIBUTION_P12_BASE64`, `DISTRIBUTION_P12_PASSWORD`                                                                                                           | The Apple Distribution certificate with its key                                                                |
+| `MAC_INSTALLER_KEYCHAIN_BASE64`, `MAC_INSTALLER_KEYCHAIN_PASSWORD`                                                                                               | A keychain file with only the Mac Installer Distribution certificate and its key, which `productbuild` may use |
+| `BB_VISION_PROFILE_BASE64` and the same with `WIDGETS_PROFILE`, `SHARE_PROFILE`, `WATCH_PROFILE`, `WATCH_WIDGETS_PROFILE`, `MAC_PROFILE` and `MAC_SHARE_PROFILE` | The profiles `Local.xcconfig` names                                                                            |
 
 `Scripts/signing.sh` installs them on the runner and removes them afterwards.
 
@@ -1160,6 +1213,28 @@ thread's events, so the app asks for those of the messages it shows (`src/origin
 plugins pass on what the person said or tapped, such as Audio and Decisions, and theirs stay
 the person's own. Of a script that runs `bb thread tell` bb notes nothing.
 
+A thread is ready before anyone goes to it (`Shell/ThreadsAhead.swift`): the one the pointer
+is on first, then those in sight that are pinned, where back and forward lead, the threads in
+the details, and the rest of the list from the top. That's ten on a Mac, six on an iPad and
+Apple Vision Pro, four on an iPhone, half as many on battery or an expensive network, and
+only the one under the pointer with Low Power Mode, Low Data Mode or a hot device (`Model/ReadingRoom.swift`). It waits
+while the thread on show loads or scrolls, and gives everything back when the system is short
+of memory. What was read is read again once the board has news of the thread, one at work every
+half a minute at most. It only ever reads, so a thread stays unread and its "New since" line
+is where it was. Whatever leads to a thread has `readiesThread`.
+
+As a thread opens, only the entries that show are made (`RowSight.first`); the others are as
+much room as they're guessed to take until there's time to make each once and see. Even that takes longer than a
+press may, so on a Mac `ThreadStage` keeps the messages of the two threads left last laid out,
+and lays out up to three more ahead: the one the pointer rests on, then those first in line.
+They're behind the one on show, unseen, and made entry by entry while the person neither
+scrolls nor types. `Conversation.waits` tells what's in them to hold back: no page of an agent's runs
+there, and no link is looked up. The column has its width from
+the first frame: nothing around it may animate that, or every line breaks anew with each step.
+So an animation goes on what moves, not around the messages, and `ThreadScreen` takes any
+other from them while the thread or the width changes. A test keeps watch over the width of
+each frame (`Rehearsal.watch`).
+
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
 where they would be, by `data-thread-window`, `data-page-scroll-viewport` and
@@ -1238,6 +1313,8 @@ for it with the page's box.
 - Between an iPad's floating sidebars, the open header is a card.
 - Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
   button (`SkyBand.strip`).
+- A Mac's sidebar is glass over what the window has below it. A thread's ground has more of
+  its colour there (`BelowSidebar`), or the glass would be grey.
 - `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box
@@ -1279,6 +1356,11 @@ is new belongs there, not beside the box.
 
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
+Coordinators are a list of their own there, above the threads that match no better, and
+three at most, so that threads stay in view. As
+people in Messages do, they have a filled disc; a thread has only a bubble in its colour,
+and says whom it works for. The letters found are bold, not coloured: colour is for
+what's mentioned already.
 
 `DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The
 page's own box has the same draft: `box.js` writes it to the page's storage, under
@@ -1293,26 +1375,34 @@ with which a plugin asks something, or a plugin's card or popup.
 ### Screenshots
 
 `Sources/Composer/Shots` is the tray behind the plus button. While its switch is off, nothing
-in there runs. It's the app's only look at pictures nobody handed it, and it goes no further
-than this:
+in there runs. Besides the page for a new thread, it's the app's only look at pictures nobody
+handed it, and it goes no further than this:
 
 - **iPhone, iPad and Apple Vision Pro**: `ShotPicker` is the system's own picker in one row,
-  with only screenshots. It runs outside the app, so the app asks for no permission, sees
-  nothing of it, and is given only what's chosen. The system says so itself in a card with an
-  OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
-  square. The app can't tell whether there are any, so without one the system's "No Photos" is
+  with only screenshots and recordings of the screen. It runs outside the app, so the app asks
+  for no permission, sees nothing of it, and is given only what's chosen. The system says so
+  itself in a card with an OK, each time until the first screenshot was chosen, and never
+  again. It cuts the thumbnails square. The app can't tell whether there are any, so without one the system's "No Photos" is
   in the tray. A new one is there when the person comes back from another app. While the tray
   stays in front, the simulator's picker may take half a minute to show it.
 - **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
   system's panel when they switch the tray on, and a bookmark that only allows reading
   remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
-  folder it is, so the panel begins with the desktop. The files are told by the mark macOS
-  gives them (`kMDItemIsScreenCapture`), not by their names. Without access, or with none
+  folder it is, so the panel begins with the desktop. The files are told by the marks macOS
+  gives them (`kMDItemIsScreenCapture`, and `kMDItemIsScreenRecording` for recordings), not by
+  their names. Without access, or with none
   there, the menu is as it was and its entry says so. Switch it on again to choose another
   folder.
+- A recording is made small enough for bb the same way as one from Photos (`SharedMovie`).
+  Taken out again meanwhile, it stops, as the next one waits for it.
 - The app watches the folder only while the tray is open, and keeps no thumbnails.
 - A screenshot that only went to the clipboard is pasted, as ever. Those of an iPhone in a
   Mac's Photos are under Photos in the menu.
+
+The page for a new thread (`ThreadWall`) has them among issues, where the system's picker can't
+be. So `WallShots` reads Photos itself, for which the system asks, once the person tapped the
+tile that offers it. It looks for screenshots only, the latest 24, while the page is open. On a
+Mac it has the tray's folder.
 
 The tray hangs over the messages as the suggestions do, so nothing moves. For the same reason
 the box shows a first attachment only once the tray is gone. It hangs above bb's page, too

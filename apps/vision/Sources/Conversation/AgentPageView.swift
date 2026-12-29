@@ -45,8 +45,8 @@ struct AgentPageView: View {
             }
         }
         .onScrollVisibilityChange(threshold: 0.01) { isInView = $0 }
-        .task(id: isInView) {
-            if isInView { return isAlive = true }
+        .task(id: isInView && !conversation.waits) {
+            if isInView, !conversation.waits { return isAlive = true }
             guard (try? await Task.sleep(for: Self.patience)) != nil, !isTouched else { return }
             isAlive = false
         }

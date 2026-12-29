@@ -164,15 +164,15 @@ struct InboxPanel: View {
     @ViewBuilder
     private var answers: some View {
         if let form = entry.form {
-            QuestionForm(focus: focus, entry: entry, questions: form, open: opening)
+            QuestionForm(focus: focus, entry: entry, questions: form)
         } else {
             if entry.hasPictures {
                 DesignGallery(focus: focus, entry: entry, take: take)
-            } else if !entry.actsFromMenu {
+            } else {
                 choices
             }
             if hasReplyRow {
-                ReplyRow(focus: focus, entry: entry, open: opening, hasField: hasField)
+                ReplyRow(focus: focus, entry: entry, hasField: hasField)
             }
         }
     }
@@ -183,15 +183,21 @@ struct InboxPanel: View {
     }
 
     /// Otherwise the menu goes along with the answers.
-    private var hasReplyRow: Bool { hasField || entry.hasPictures || entry.actsFromMenu }
+    private var hasReplyRow: Bool { hasField || entry.hasPictures }
 
     private var choices: some View {
         FlowLayout {
             ForEach(entry.choices.filter { $0.effect != .openThread || !isHere }) { choice in
-                PanelChoice(choice: choice) { take(choice) }
+                PanelChoice(choice: choice, hasShortcut: !isWritingPastStep) { take(choice) }
             }
-            if !hasReplyRow { EntryMenu(focus: focus, entry: entry, open: opening) }
+            if !hasReplyRow { EntryMenu(focus: focus, entry: entry) }
         }
+    }
+
+    /// A next step can be large, so ⌘Return doesn't start one while it could be meant to
+    /// send what's being written.
+    private var isWritingPastStep: Bool {
+        entry.actsFromMenu && (focus.isWriting || shell.composer.isEditing)
     }
 
     private func take(_ choice: AttentionChoice) {
@@ -204,6 +210,7 @@ struct InboxPanel: View {
 /// An answer in the panel, as wide as its words.
 struct PanelChoice: View {
     let choice: AttentionChoice
+    var hasShortcut = true
     let action: () -> Void
 
     var body: some View {
@@ -233,7 +240,7 @@ struct PanelChoice: View {
             .lightsUp(in: shape)
         }
         .buttonStyle(.plain)
-        .keyboardShortcut(choice.isMain ? .init(.return, modifiers: .command) : nil)
+        .keyboardShortcut(choice.isMain && hasShortcut ? .init(.return, modifiers: .command) : nil)
         .accessibilityIdentifier("answer-\(choice.id)")
         .accessibilityHint(choice.isMain ? "Suggested" : "")
     }
@@ -257,6 +264,7 @@ struct FittingScroll<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         }
+        .keepsFieldInView()
         .scrollBounceBehavior(.basedOnSize)
         .scrollClipDisabled(height <= limit)
         .frame(height: min(height, limit))
