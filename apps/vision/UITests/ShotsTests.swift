@@ -146,7 +146,15 @@ extension SmokeTests {
             // Photos may have been allowed in an earlier run.
             let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard")
                 .buttons["Allow Full Access"].firstMatch
-            if allow.comes(within: 5) { allow.tap() }
+            if allow.comes(within: 5) {
+                allow.rest()
+                // A tap while the question still opens is lost.
+                let isAnswered = until(within: 10) {
+                    if allow.exists { allow.tap() }
+                    return allow.goes(within: 2)
+                }
+                XCTAssertTrue(isAnswered, "The system's question stays")
+            }
             let shot = app.buttons["wall-shot"].firstMatch
             expect(shot, "The screenshots don't show up")
             shot.rest()
