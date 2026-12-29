@@ -1187,7 +1187,7 @@ A thread is ready before anyone goes to it (`Shell/ThreadsAhead.swift`): the one
 is on first, then those in sight that are pinned, where back and forward lead, the threads in
 the details, and the rest of the list from the top. That's ten on a Mac, six on an iPad and
 Apple Vision Pro, four on an iPhone, half as many on battery or an expensive network, and
-none with Low Power Mode, Low Data Mode or a hot device (`Model/ReadingRoom.swift`). It waits
+only the one under the pointer with Low Power Mode, Low Data Mode or a hot device (`Model/ReadingRoom.swift`). It waits
 while the thread on show loads or scrolls, and gives everything back when the system is short
 of memory. What was read is read again once the board has news of the thread, one at work every
 half a minute at most. It only ever reads, so a thread stays unread and its "New since" line
