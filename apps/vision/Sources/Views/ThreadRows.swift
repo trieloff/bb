@@ -149,17 +149,10 @@ struct ThreadRow: View {
     }
 
     private func text(of sign: Attention.Entry.Kind) -> Text {
-        // Among words a sign takes only one colour, so one with a ground comes as a picture.
-        let size = UITraitCollection(preferredContentSizeCategory: .init(typeSize))
-        let font = UIFont.preferredFont(forTextStyle: .body, compatibleWith: size)
-        guard let ink = sign.shade.ink,
-            let picture = UIImage(
-                systemName: sign.symbol,
-                withConfiguration: UIImage.SymbolConfiguration(font: font).applying(
-                    UIImage.SymbolConfiguration(
-                        paletteColors: [ink, sign.shade].map { UIColor($0.color(in: scheme)) })))
-        else { return Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow) }
-        return Text(Image(uiImage: picture).renderingMode(.original))
+        guard let sign = sign.drawn(for: typeSize, in: scheme) else {
+            return Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow)
+        }
+        return sign
     }
 
     @ViewBuilder
@@ -294,6 +287,22 @@ struct ThreadRow: View {
             isWorking ? step?.nonEmpty : nil, state, place, wakes.map { "until \($0)" }, timeText,
         ].compactMap(\.self).joined(separator: ", ")
             + pulls.map { ", \($0.spoken)" }.joined()
+    }
+}
+
+extension Attention.Entry.Kind {
+    /// Its sign for among words, if it has a ground. There SwiftUI gives a symbol only one colour,
+    /// whatever its own are, so it comes as a drawing.
+    func drawn(for typeSize: DynamicTypeSize, in scheme: ColorScheme) -> Text? {
+        guard let ink = shade.ink else { return nil }
+        let traits = UITraitCollection(preferredContentSizeCategory: .init(typeSize))
+        let colours = [ink, shade].map { UIColor($0.color(in: scheme)) }
+        let look = UIImage.SymbolConfiguration(font: .preferredFont(forTextStyle: .body, compatibleWith: traits))
+            .applying(UIImage.SymbolConfiguration(paletteColors: colours))
+        guard let symbol = UIImage(systemName: symbol, withConfiguration: look) else { return nil }
+        let drawing = UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }
+        return Text(Image(uiImage: drawing).renderingMode(.original))
+            .baselineOffset(-(symbol.baselineOffsetFromBottom ?? 0))
     }
 }
 

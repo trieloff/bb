@@ -39,6 +39,26 @@ struct ToneTests {
         }
     }
 
+    /// SwiftUI made it black once, which can't be seen in dark.
+    @Test("stay yellow among words", arguments: [ColorScheme.light, .dark])
+    @MainActor func stayYellowAmongWords(scheme: ColorScheme) throws {
+        let sign = try #require(Attention.Entry.Kind.question.drawn(for: .large, in: scheme))
+        let renderer = ImageRenderer(content: Text("Harbor \(sign)").environment(\.colorScheme, scheme))
+        let image = try #require(renderer.cgImage)
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try #require(
+            CGContext(
+                data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let yellow = stride(from: 0, to: pixels.count, by: 4).count {
+            pixels[$0] > 200 && (120..<220).contains(pixels[$0 + 1]) && pixels[$0 + 2] < 110
+        }
+        #expect(yellow > 50)
+        #expect(Attention.Entry.Kind.stuck.drawn(for: .large, in: scheme) == nil)
+    }
+
     static func contrast(_ one: Color, _ other: Color) -> Double {
         let lights = [one, other].map(light).sorted()
         return (lights[1] + 0.05) / (lights[0] + 0.05)
