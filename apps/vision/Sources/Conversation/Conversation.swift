@@ -79,6 +79,8 @@ final class Conversation {
     private(set) var sentCount = 0
     /// What to look at first: where the person left off, or what a link leads to.
     private(set) var aim: Aim?
+    /// How many there were. A view that stays from one visit to the next goes by it.
+    @ObservationIgnored private var aims = 0
     /// What there is to say about the last thing the person wanted, for a moment.
     private(set) var remark: String?
     /// Whether the thread can go on from an earlier message, once or again.
@@ -793,7 +795,8 @@ final class Conversation {
 
     /// Has the view go to an entry that's here.
     func look(at id: Entry.ID, isMessage: Bool) {
-        aim = Aim(id: id, isMessage: isMessage, turn: (aim?.turn ?? 0) + 1)
+        aims += 1
+        aim = Aim(id: id, isMessage: isMessage, turn: aims)
     }
 
     /// Leads to what the person came for: a message, or what's new.

@@ -135,8 +135,9 @@ struct PinGrid: View {
     let families: [ThreadFamily]
     /// All coordinators, for one that comes up from the list.
     let all: [ThreadFamily]
-    /// The one that's open beside the list.
-    let opened: String?
+    /// The one that's open beside the list. The grid asks itself, for the list to stay as it is
+    /// when that's another.
+    let opened: () -> String?
     let drag: PinDrag
 
     var body: some View {
@@ -147,7 +148,7 @@ struct PinGrid: View {
             isPicking ? nil : held(at: place, in: layout.places(families.count, size.width))
         } content: {
             PinCards(
-                families: families, all: all, opened: opened, drag: drag, layout: layout, moves: moves
+                families: families, all: all, opened: opened(), drag: drag, layout: layout, moves: moves
             )
             .disabled(isPicking)
             .opacity(isPicking ? 0.4 : 1)

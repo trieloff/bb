@@ -93,6 +93,7 @@ final class ThreadsAhead {
     private var staging: Task<Void, Never>?
     private var typing: (any NSObjectProtocol)?
     private var pressure: (any DispatchSourceMemoryPressure)?
+    private static let restTime = Duration.seconds(60)
     /// Until when the system needs the memory for others.
     private var rest = ContinuousClock.now
 
@@ -142,16 +143,24 @@ final class ThreadsAhead {
 
     /// The system wants its memory back.
     func letGo() {
-        rest = .now + .seconds(60)
+        rest = .now + Self.restTime
         plan = []
         readings = [:]
         conversations.letGo()
+        staging?.cancel()
+        look?.cancel()
+        look = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.restTime)) != nil else { return }
+            self?.lookNow()
+        }
     }
 
     // MARK: - Choosing
 
     /// Once what changes now has come to rest, such as a list that's scrolled.
     func lookSoon() {
+        // It looks by itself once that's over.
+        guard .now >= rest else { return }
         look?.cancel()
         look = Task { [weak self] in
             guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
@@ -160,9 +169,10 @@ final class ThreadsAhead {
     }
 
     private func lookNow() {
+        guard .now >= rest else { return }
         look?.cancel()
         look = nil
-        guard isOn, .now >= rest else { return }
+        guard isOn else { return }
         room = ReadingRoom(supply())
         plan = withObservationTracking {
             sight.order(within: room.threads)

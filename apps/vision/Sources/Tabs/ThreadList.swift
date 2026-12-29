@@ -204,6 +204,20 @@ struct ThreadList<Content: View>: View {
     }
 }
 
+/// Does something with the thread that opens in a tab. A list that read this itself would make
+/// all its rows anew with each press, while the person waits for the thread.
+struct OnChosen: ViewModifier {
+    @Environment(AppPlaces.self) private var places
+    let tab: AppTab
+    let action: (String) -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: places.threads[tab]?.threadID, initial: true) { _, id in
+            if let id { action(id) }
+        }
+    }
+}
+
 /// The rows of some families in a `ThreadList`, with the threads of the open ones
 /// below them.
 struct ThreadRows: View {

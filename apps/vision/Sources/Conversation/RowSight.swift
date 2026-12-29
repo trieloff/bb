@@ -89,7 +89,8 @@ final class RowSight {
     func wait(_ isWaiting: Bool) {
         self.isWaiting = isWaiting
         opened = 0
-        if let scroll { look(at: scroll) }
+        // What doesn't show waits until all that does is on the screen.
+        if let scroll { look(at: scroll, isFirst: true) }
     }
 
     /// Something above what the person looks at is higher than it was, or less high.
@@ -215,7 +216,7 @@ final class RowSight {
 
     /// Makes what comes into view, and lets go of what's far. All but what shows is done bit
     /// by bit, for no step of a scroll to wait for it.
-    func look(at scroll: UIScrollView) {
+    func look(at scroll: UIScrollView, isFirst: Bool = false) {
         self.scroll = scroll
         let seen = scroll.bounds
         guard seen.height > 0 else { return }
@@ -242,6 +243,7 @@ final class RowSight {
                 nearest = (distance, row.place)
             }
         }
+        if isFirst { return look(in: Self.calm) }
         nearest?.place.isMade = true
         farthest?.place.isMade = false
         if nearest != nil || farthest != nil {

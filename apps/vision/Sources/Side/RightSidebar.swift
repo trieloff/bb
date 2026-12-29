@@ -8,21 +8,30 @@ struct RightSidebar: View {
     let thread: ThreadReference
     /// Where it floats it's only moved out of sight, and stays until it's there.
     @State private var isThere = false
+    /// The one it's about. It follows once the thread's messages are on the screen, as making
+    /// all of this anew would hold them up.
+    @State private var shown: ThreadReference?
 
     var body: some View {
         let room = shell.side.room(for: thread)
+        let shown = shown ?? thread
         ZStack {
             Color.clear
             if isThere || places.showsDetails {
-                SideStack(shell: shell, room: room) {
+                SideStack(shell: shell, room: shell.side.room(for: shown)) {
                     if !places.hasRoomForDetails { places.showsDetails = false }
                 }
-                .id(thread.threadID)
+                .id(shown.threadID)
+                .allowsHitTesting(shown == thread)
                 .environment(shell.conversation.current)
                 .environment(shell.look)
             }
         }
         .coloursBesideBars(of: shell.sky)
+        .task(id: thread) {
+            if self.shown != nil { try? await Task.sleep(for: .milliseconds(30)) }
+            if !Task.isCancelled { self.shown = thread }
+        }
         .task(id: thread.threadID) { await room.load() }
         .onChange(of: places.showsDetails) { _, isShown in
             if !isShown { room.isMaximized = false }
