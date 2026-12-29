@@ -343,6 +343,7 @@ export interface DisplayWork {
 
 export interface DisplayRequest {
   rowId: string;
+  delayMs?: number;
   query: Record<string, string>;
 }
 

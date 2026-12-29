@@ -527,6 +527,7 @@ final class Conversation {
 
     private func load(_ request: TimelineEngine.Request, _ engine: TimelineEngine) {
         Task {
+            if let delay = request.delayMs { try? await Task.sleep(for: .milliseconds(delay)) }
             await fetch(request, engine)
             if awaited.remove(request.rowId) != nil { isOpening = true }
             await render()

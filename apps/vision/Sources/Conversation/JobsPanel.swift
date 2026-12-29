@@ -54,6 +54,7 @@ struct JobsPanel: View {
 private struct JobTerminal: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
+    @Environment(\.colorSchemeContrast) private var contrast
     let job: ActiveWork.Item
     /// How many of its last lines are shown.
     let lines: Int
@@ -110,7 +111,7 @@ private struct JobTerminal: View {
                         .font(.footnote)
                         .monospacedDigit()
                         // The panel's glass would make `secondary` too faint.
-                        .foregroundStyle(.white.opacity(0.65))
+                        .foregroundStyle(.white.opacity(contrast == .increased ? 1 : 0.65))
                         .fixedSize()
                 }
             }

@@ -11,7 +11,7 @@ import type { DisplayRequest } from "./display.js";
 
 const PLACE = /Output is being written to: (\S.*?\.output)(?=[.\s]|$)/u;
 const PREFIX = "job-start:";
-const MOST_FAILURES = 3;
+const RETRY_DELAYS_MS = [2_000, 10_000, 60_000, 300_000];
 const REACH = 40;
 
 export interface JobStart {
@@ -22,7 +22,7 @@ export interface JobStart {
 interface Search {
   seq: number;
   askedAt: number;
-  state: "asking" | "again" | "over";
+  state: "asking" | "running" | "failed" | "over";
   failures: number;
   start: JobStart | null;
 }
@@ -60,8 +60,13 @@ export class JobStarts {
       const isDue =
         known === undefined
           ? maxSeq > seq
-          : known.state === "again" && maxSeq > known.askedAt;
+          : known.state === "failed" ||
+            (known.state === "running" && maxSeq > known.askedAt);
       if (turnId === null || !isDue) return [];
+      const delayMs =
+        known?.state === "failed"
+          ? RETRY_DELAYS_MS[known.failures - 1]
+          : undefined;
       this.#searches.set(id, {
         seq,
         askedAt: maxSeq,
@@ -74,7 +79,13 @@ export class JobStarts {
         sourceSeqStart: String(Math.max(1, seq - REACH)),
         sourceSeqEnd: String(seq + REACH),
       };
-      return [{ rowId: PREFIX + id, query }];
+      return [
+        {
+          rowId: PREFIX + id,
+          ...(delayMs === undefined ? {} : { delayMs }),
+          query,
+        },
+      ];
     });
   }
 
@@ -84,7 +95,8 @@ export class JobStarts {
     if (search === undefined) return true;
     if (rows === null) {
       search.failures += 1;
-      search.state = search.failures < MOST_FAILURES ? "again" : "over";
+      search.state =
+        search.failures <= RETRY_DELAYS_MS.length ? "failed" : "over";
       return true;
     }
     const around = commandsIn(rows).filter(
@@ -93,7 +105,7 @@ export class JobStarts {
         (status === "pending" || search.seq <= sourceSeqEnd),
     );
     if (around.some(({ status }) => status === "pending")) {
-      search.state = "again";
+      search.state = "running";
       return true;
     }
     search.state = "over";

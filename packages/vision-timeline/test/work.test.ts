@@ -151,14 +151,14 @@ describe("JobStarts", () => {
     expect(starts.startOf("a")?.outputPath).toBe("/tmp/a.output");
   });
 
-  it("gives up after three failures", () => {
+  it("tries again after a while if it failed, without news of the thread", () => {
     const starts = new JobStarts();
-    const asked = [8, 9, 10, 11].map((maxSeq) => {
-      const { length } = ask(starts, maxSeq);
+    const delays = Array.from({ length: 6 }, () => {
+      const [request] = ask(starts, 8);
       starts.answer("job-start:a", null);
-      return length;
+      return request === undefined ? "none" : request.delayMs;
     });
-    expect(asked).toEqual([1, 1, 1, 0]);
+    expect(delays).toEqual([undefined, 2000, 10_000, 60_000, 300_000, "none"]);
   });
 
   it("tells a job that is called by its command", () => {
