@@ -1254,6 +1254,8 @@ for it with the page's box.
 - Between an iPad's floating sidebars, the open header is a card.
 - Nothing shows through a Mac's toolbar. So the band is a strip below it there, and a
   button (`SkyBand.strip`).
+- A Mac's sidebar is glass over what the window has below it. A thread's ground has more of
+  its colour there (`BelowSidebar`), or the glass would be grey.
 - `UITests/stand-in-covers.mjs` draws the pictures for the tests.
 
 ## The message box
