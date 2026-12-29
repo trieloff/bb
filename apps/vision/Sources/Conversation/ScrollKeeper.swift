@@ -86,11 +86,9 @@ final class ScrollKeeper {
     private static let run = 2.0
 
     /// What the person has just unfolded, until they go on from there or it folds.
-    private var unfolded: Unfolded?
-    private struct Unfolded {
-        weak var view: Unfolding?
-        var hasGrown = false
-    }
+    private weak var unfolded: Unfolding?
+    /// Who reads further up while an answer comes in stays there.
+    private var mayShowUnfolded = false
     private var isShowingSoon = false
     /// Whether the agent is at work, so that an answer may come in.
     var isWorking: () -> Bool = { false }
@@ -150,7 +148,6 @@ final class ScrollKeeper {
         let place = takeGrowth()
         // Opening something is a move as well.
         if place == .inside { letGo() } else { unfolded = nil }
-        unfolded?.hasGrown = true
         switch place {
         case _ where held != nil:
             keepEnd(of: scroll)
@@ -168,23 +165,22 @@ final class ScrollKeeper {
 
     // MARK: - What was unfolded
 
-    /// Who reads further up while an answer comes in stays there.
-    fileprivate func unfold(_ view: Unfolding) {
-        guard let scroll, view.isDescendant(of: scroll), isAtEnd || !isWorking() else { return }
-        unfolded = Unfolded(view: view)
-    }
+    /// Before it takes its room, after which nobody would be at the end.
+    fileprivate func willShowUnfolded() { mayShowUnfolded = isAtEnd || !isWorking() }
 
-    fileprivate func fold(_ view: Unfolding) {
-        if unfolded?.view === view { unfolded = nil }
+    fileprivate func unfold(_ view: Unfolding) {
+        guard mayShowUnfolded else { return }
+        mayShowUnfolded = false
+        unfolded = view
     }
 
     fileprivate func sizeChanged(of view: Unfolding) {
-        if unfolded?.view === view { showUnfoldedSoon() }
+        if unfolded === view { showUnfoldedSoon() }
     }
 
     /// Once all of this change is laid out. What was opened may take several steps to its size.
     private func showUnfoldedSoon() {
-        guard unfolded?.hasGrown == true, !isShowingSoon else { return }
+        guard unfolded != nil, !isShowingSoon else { return }
         isShowingSoon = true
         Task {
             isShowingSoon = false
@@ -193,7 +189,7 @@ final class ScrollKeeper {
     }
 
     private func showUnfolded() {
-        guard let scroll, let view = unfolded?.view, view.isDescendant(of: scroll), !scroll.isTracking
+        guard let scroll, let view = unfolded, view.isDescendant(of: scroll), !scroll.isTracking
         else { return }
         let room = Room(scroll)
         let place = view.convert(view.bounds, to: scroll)
@@ -277,36 +273,43 @@ extension EnvironmentValues {
 
 extension View {
     /// Has the conversation scroll to where all of this shows, once the person unfolds it.
-    func comesIntoView(_ isOpen: Bool) -> some View { background { UnfoldingPlace(isOpen: isOpen) } }
+    func comesIntoView(_ isOpen: Bool) -> some View { modifier(ComesIntoView(isOpen: isOpen)) }
+}
+
+private struct ComesIntoView: ViewModifier {
+    @Environment(\.scrollKeeper) private var keeper
+    let isOpen: Bool
+    /// Only then there's a view for it: a long thread has a lot that could unfold. One that's
+    /// made open again was opened before.
+    @State private var hasOpened = false
+
+    func body(content: Content) -> some View {
+        content
+            .background { if hasOpened, let keeper { UnfoldingPlace(keeper: keeper) } }
+            .onChange(of: isOpen) { _, isOpen in
+                if isOpen { keeper?.willShowUnfolded() }
+                hasOpened = isOpen
+            }
+    }
 }
 
 private struct UnfoldingPlace: UIViewRepresentable {
-    @Environment(\.scrollKeeper) private var keeper
-    let isOpen: Bool
+    let keeper: ScrollKeeper
 
-    func makeUIView(context: Context) -> Unfolding { Unfolding(isOpen: isOpen) }
+    func makeUIView(context: Context) -> Unfolding { Unfolding(keeper) }
 
-    func updateUIView(_ view: Unfolding, context: Context) {
-        view.keeper = keeper
-        view.isOpen = isOpen
-    }
+    func updateUIView(_ view: Unfolding, context: Context) {}
 }
 
 /// Lies behind something that unfolds, as large as that is.
 private final class Unfolding: UIView {
-    weak var keeper: ScrollKeeper?
-    /// One that's made open again was opened before.
-    var isOpen: Bool {
-        didSet {
-            guard isOpen != oldValue else { return }
-            if isOpen { keeper?.unfold(self) } else { keeper?.fold(self) }
-        }
-    }
+    private weak var keeper: ScrollKeeper?
 
-    init(isOpen: Bool) {
-        self.isOpen = isOpen
+    init(_ keeper: ScrollKeeper) {
+        self.keeper = keeper
         super.init(frame: .zero)
         isUserInteractionEnabled = false
+        keeper.unfold(self)
     }
 
     required init?(coder: NSCoder) { nil }
