@@ -20,13 +20,16 @@ struct ThreadDays: Equatable, Sendable {
 
     private(set) var days: [Day] = []
     private let horizon: Date?
+    /// Threads settled within this were settled together.
+    private static let moment: TimeInterval = 60
 
     var families: [ThreadFamily] { days.flatMap(\.families) }
 
     /// How many threads a day has; nil while the pages still to come may have more of it.
     func count(of day: Day, isGrowing: Bool) -> Int? {
         guard isGrowing else { return day.count }
-        guard let horizon, day.start > horizon else { return nil }
+        // A little more, for one that was settled together with its parent around midnight.
+        guard let horizon, day.start - Self.moment > horizon else { return nil }
         return day.count
     }
 
@@ -41,7 +44,7 @@ struct ThreadDays: Equatable, Sendable {
         var seen = current
         let settled = archived.filter { seen.insert($0.id).inserted }
         let places = Dictionary(settled.map { ($0.id, $0.archivedAt ?? .distantPast) }) { a, _ in a }
-        let threads = (open + settled.map { Self.withoutLateParent($0, places) })
+        let threads = (open + settled.map { Self.apartUnlessTogether($0, places) })
             .filter(sieve.leaves)
         func shelf(_ thread: ThreadSummary) -> ThreadShelf {
             if thread.archivedAt != nil { return .settled }
@@ -83,13 +86,13 @@ struct ThreadDays: Equatable, Sendable {
         return family.state == .running ? time : min(family.thread.attentionAt, time)
     }
 
-    /// A thread whose parent was settled before it stands by itself: it's listed
-    /// before the parent is known. Those settled together have about one time.
-    private static func withoutLateParent(
+    /// A thread that wasn't settled together with its parent stands by itself, on its own
+    /// day. Either may come with a later page, and would change a row that's there already.
+    private static func apartUnlessTogether(
         _ thread: ThreadSummary, _ places: [String: Date]
     ) -> ThreadSummary {
         guard let parent = thread.familyID, let date = thread.archivedAt,
-            places[parent].map({ $0 < date - 60 }) ?? true
+            places[parent].map({ abs($0.timeIntervalSince(date)) > moment }) ?? true
         else { return thread }
         var thread = thread
         thread.parentID = nil

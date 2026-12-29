@@ -70,6 +70,7 @@ import {
   startOver,
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers, pageAt } from "./stand-in-links.mjs";
+import { GONE, PUT_AWAY } from "./stand-in-looks.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
 import { takeShots } from "./stand-in-shots.mjs";
 import { restoreSurfaces, surfaceCalls } from "./stand-in-surfaces.mjs";
@@ -186,6 +187,8 @@ const PAIRED_HOST = "bee.localhost";
 const automations_overview = () => ({
   automations: [
     ["Nightly look", "agent", 3, "thr_demo00000002"],
+    ["Measure again", "agent", 4, PUT_AWAY],
+    ["Water the plants", "agent", 5, GONE],
     ["Collect the numbers", "agent", 26, undefined],
     ["Tidy the caches", "script", 1, undefined],
   ].map(([name, mode, hours, targetThreadId], index) => ({

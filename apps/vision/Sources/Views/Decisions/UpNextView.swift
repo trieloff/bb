@@ -157,8 +157,8 @@ struct UpNextView: View {
     }
 
     private func automation(_ item: Agenda.Item, at clock: String) -> some View {
-        let place = item.threadID.flatMap { board.anyThread($0)?.title.withoutCoordinator }
-            ?? item.projectName
+        let thread = item.threadID.flatMap(board.anyThread)
+        let place = thread?.title.withoutCoordinator ?? item.projectName
         let name = board.told(item.name)
         return Button { item.threadID.map(open) } label: {
             VStack(alignment: .leading, spacing: 1) {
@@ -174,9 +174,12 @@ struct UpNextView: View {
             .lightsUp(in: .rect(cornerRadius: 16))
         }
         .buttonStyle(.plain)
-        // One that begins a thread of its own leads nowhere yet.
-        .allowsHitTesting(item.threadID != nil)
-        .accessibilityRemoveTraits(item.threadID == nil ? .isButton : [])
+        // One that begins a thread of its own leads nowhere yet, nor does one whose thread is gone.
+        .allowsHitTesting(thread != nil)
+        .accessibilityRemoveTraits(thread == nil ? .isButton : [])
+        .task(id: board.hasLoaded && thread == nil ? item.threadID : nil) {
+            if let id = item.threadID { board.readThreads([id]) }
+        }
         .accessibilityLabel("\(name), \(place), at \(clock)")
         .accessibilityIdentifier("up-next-automation")
     }
