@@ -144,7 +144,7 @@ final class ThreadBoard {
         losses = 0
         failure = nil
         actionFailure = nil
-        unsentReply = nil
+        unsentReplies = [:]
         clearUndo()
         if viewers + inboxViewers > 0 { Task { await poll() } }
     }
@@ -632,7 +632,8 @@ final class ThreadBoard {
 
     private(set) var undoable: Undoable?
     var actionFailure: String?
-    @ObservationIgnored var unsentReply: GroupReply.Unsent?
+    /// What was to go to several threads, by those that didn't get it.
+    @ObservationIgnored var unsentReplies: [String: String] = [:]
     @ObservationIgnored private var undoExpiry: Task<Void, Never>?
     #if DEBUG
         /// Tests don't wait as long.
@@ -693,6 +694,7 @@ final class ThreadBoard {
         }
         if hasNewOwner { water.readSoon() }
         await reload(plugin: decisions != nil && done.contains { $0.change.action.movesThread })
+        guard session === self.session else { return nil }
         return Set(threads.map(\.id)).subtracting(done.map(\.change.thread.id))
     }
 

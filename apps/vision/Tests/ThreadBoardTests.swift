@@ -103,7 +103,7 @@ struct ThreadBoardTests {
         BoardStub.coordinatorsStatus = nil
         BoardStub.readAt = nil
         BoardStub.messages = []
-        BoardStub.unknown = ["lost"]
+        BoardStub.unknown = []
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -121,32 +121,50 @@ struct ThreadBoardTests {
         let first = reply.send(to: threads, on: board)
         #expect(reply.send(to: threads, on: board) == nil)
         await first?.value
-        #expect(BoardStub.messages == ["t"] && board.unsentReply == nil)
+        #expect(BoardStub.messages == ["t"] && board.unsentReplies.isEmpty)
+    }
+
+    private func thread(_ id: String) -> ThreadSummary {
+        ThreadSummary(
+            id: id, projectID: "p", projectName: "P", title: id, state: .idle, isUnread: false,
+            isPinned: false, updatedAt: .now)
     }
 
     /// Nobody gets it twice, and nobody else what was meant for these.
     @Test func bringsBackAReplyForThoseThatDidNotGetIt() async throws {
-        let one = try #require(board.threads.first)
-        // The server has no answer for a thread it doesn't know.
-        let other = ThreadSummary(
-            id: "lost", projectID: "p", projectName: "P", title: "Lost", state: .idle,
-            isUnread: false, isPinned: false, updatedAt: .now)
-        func begun(for threads: [ThreadSummary]) -> String {
+        let (one, two, three) = (thread("t"), thread("two"), thread("three"))
+        func begun(for threads: ThreadSummary...) -> String {
             let reply = GroupReply()
             reply.begin(for: threads, on: board)
             return reply.text
         }
+        BoardStub.unknown = ["two", "three"]
         let reply = GroupReply()
         reply.text = "Thank you"
-        #expect(await reply.send(to: [one, other], on: board)?.value == ["lost"])
-        #expect(BoardStub.messages.sorted() == ["lost", "t"])
-        #expect(begun(for: [other]) == "Thank you")
-        #expect(begun(for: [one, other]) == "" && begun(for: [one]) == "")
+        #expect(await reply.send(to: [one, two, three], on: board)?.value == ["two", "three"])
+        #expect(begun(for: two, three) == "Thank you" && begun(for: two) == "Thank you")
+        #expect(begun(for: one, two) == "" && begun(for: one) == "")
 
-        BoardStub.unknown = []
-        reply.begin(for: [other], on: board)
-        #expect(await reply.send(to: [other], on: board)?.value == [])
-        #expect(BoardStub.messages.sorted() == ["lost", "lost", "t"] && begun(for: [other]) == "")
+        // One that's left out of the next try still lacks it.
+        BoardStub.unknown = ["three"]
+        reply.begin(for: [two], on: board)
+        #expect(await reply.send(to: [two], on: board)?.value == [])
+        #expect(begun(for: two) == "" && begun(for: three) == "Thank you")
+        #expect(BoardStub.messages.sorted() == ["t", "three", "two", "two"])
+    }
+
+    /// Those threads are another server's.
+    @Test func leavesAReplyBehindWithItsServer() async throws {
+        BoardStub.unknown = ["lost"]
+        BoardStub.delay = 0.3
+        let reply = GroupReply()
+        reply.text = "Thank you"
+        let sending = reply.send(to: [thread("lost")], on: board)
+        try await until { board.actionFailure != nil }
+        // It still reads the list again.
+        board.attach(nil)
+        #expect(await sending?.value == [])
+        #expect(board.unsentReplies.isEmpty)
     }
 
     /// A list that didn't come isn't an empty one.
