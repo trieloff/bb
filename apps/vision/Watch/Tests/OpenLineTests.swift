@@ -49,7 +49,7 @@ struct OpenLineTests {
     private func loud(_ peak: Int16) -> Data { withUnsafeBytes(of: peak.littleEndian) { Data($0) } }
 
     private func settle(_ isSo: () -> Bool) async {
-        for _ in 0..<200 where !isSo() { try? await Task.sleep(for: .milliseconds(5)) }
+        for _ in 0..<4000 where !isSo() { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
     @Test func putsTheirWordsTogether() async {

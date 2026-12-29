@@ -1,12 +1,13 @@
 name: DoubbleVision
 
 # Checks apps/vision in the fork trieloff/bb: builds it for all its platforms, and runs the
-# unit tests and ten UI tests. fork-nightly.yml runs every test on every device.
+# unit tests and a few UI tests. fork-nightly.yml runs every test on every device.
 # apps/vision/README.md says more. The workflows that came from get-bb/bb stay as they are,
 # but those that need its runners are switched off here. Nothing here needs a secret.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths: &paths
       - "apps/vision/**"
       - "packages/vision-timeline/**"
@@ -28,39 +29,49 @@ env:
   NODE_VERSION: "22.x"
   PNPM_VERSION: "12.26.0"
 
-# After a merge there's only the joined state to check, which each pull request was tested
-# with nearly as it is. So the run goes without the UI tests and takes no more than two of
-# the five Macs, for pull requests may be waiting.
+# apps/vision/Scripts/scope.mjs says which Macs a change needs. GitHub gives five at once to
+# all of this repository, so a draft gets none, a change to the scripts one, and what was
+# just merged no more than two, for pull requests may be waiting.
 jobs:
   scope:
     name: What to run
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       runs: ${{ steps.scope.outputs.runs }}
       macs: ${{ steps.scope.outputs.macs }}
+      builds: ${{ steps.scope.outputs.builds }}
       tests: ${{ steps.scope.outputs.tests }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24.x"
+          package-manager-cache: false
       - id: scope
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          runs=true
-          macs=5
-          units='{"name":"iPhone","device":"phone","tests":"--only BBVisionTests"},{"name":"Apple Watch","device":"watch","tests":"--brief"}'
-          screens=',{"name":"iPhone (screens)","device":"phone","tests":"--brief"}'
-          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
-            macs=1
-            screens=
-            # The same commit is tested once.
-            merged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/merge/after" --jq .object.sha || true)"
-            if [[ "$GITHUB_REF_NAME" != merge/after && "$merged" == "$GITHUB_SHA" ]]; then runs=false; fi
+          files="$RUNNER_TEMP/files.txt"
+          : > "$files"
+          if [[ -n "$NUMBER" ]]; then
+            # Without the list, everything runs.
+            gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100" \
+              --jq '.[] | .filename, .previous_filename // empty' > "$files" || : > "$files"
           fi
-          {
-            echo "runs=$runs"
-            echo "macs=$macs"
-            echo "tests=[$units$screens]"
-          } | tee -a "$GITHUB_OUTPUT"
+          # The same commit on two branches is tested once.
+          merged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/merge/after" --jq .object.sha || true)"
+          TWIN=false
+          if [[ "$GITHUB_REF_NAME" != merge/after && "$merged" == "$GITHUB_SHA" ]]; then TWIN=true; fi
+          export TWIN
+          node apps/vision/Scripts/scope.mjs < "$files" > "$RUNNER_TEMP/scope.txt"
+          tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/scope.txt"
 
   checks:
     name: Style and packages
@@ -89,7 +100,7 @@ jobs:
   demo-server:
     name: Demo server
     needs: scope
-    if: needs.scope.outputs.runs == 'true'
+    if: needs.scope.outputs.tests != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -99,14 +110,12 @@ jobs:
   build:
     name: Build for ${{ matrix.name }}
     needs: scope
-    if: needs.scope.outputs.runs == 'true'
+    if: needs.scope.outputs.builds != '[]'
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
       matrix:
-        include:
-          - { name: Apple Vision Pro, device: vision }
-          - { name: Mac, device: mac }
+        include: ${{ fromJSON(needs.scope.outputs.builds) }}
     runs-on: xcode-27
     timeout-minutes: 45
     steps:

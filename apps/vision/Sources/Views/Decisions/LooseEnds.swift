@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Small things only the person can do, to tick off as in Reminders. One that's
-/// ticked stays for a moment, and a second tap takes the tick off again.
+/// ticked stays for a moment, and a second tap takes the tick off again. The line below
+/// it opens its thread.
 struct LooseEnds<Card: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
@@ -55,40 +56,38 @@ struct LooseEnds<Card: View>: View {
 
     private func row(_ entry: Attention.Entry) -> some View {
         let isTicked = isTicked(entry)
-        return Button {
-            if isTicked {
-                focus.untick(entry, on: model.board)
-            } else {
-                focus.tick(entry, on: model.board)
-            }
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+        return HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Button { toggle(entry) } label: {
                 Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
                     .font(.title2)
                     .foregroundStyle(isTicked ? Shade.going : .softWords)
                     .contentTransition(.symbolEffect(.replace))
-                VStack(alignment: .leading, spacing: 2) {
+                    .padding(10)
+                    .contentShape(.rect)
+            }
+            .padding(-10)
+            // The words beside it do the same.
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Button { toggle(entry) } label: {
                     Text(entry.text)
                         .strikethrough(isTicked)
                         .foregroundStyle(isTicked ? Shade.softWords : .words)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
-                        .font(.subheadline)
-                        .foregroundStyle(Shade.softWords)
-                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(.rect)
                 }
-                Spacer(minLength: 0)
+                .accessibilityAddTraits(.isToggle)
+                .accessibilityValue(isTicked ? "1" : "0")
+                .accessibilityIdentifier("loose-end")
+                threadLine(entry)
             }
-            .padding(.vertical, 4)
-            .frame(minHeight: InboxSize.target)
-            .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .padding(.vertical, 4)
+        .frame(minHeight: InboxSize.target)
+        .contentShape(.rect)
         .listRowBackground(Rectangle().fill(Shade.paper))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isToggle)
-        .accessibilityValue(isTicked ? "1" : "0")
-        .accessibilityIdentifier("loose-end")
         .sensoryFeedback(.success, trigger: isTicked) { !$0 && $1 }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if !isTicked { ways(entry) }
@@ -100,6 +99,33 @@ struct LooseEnds<Card: View>: View {
                 EntryActions(focus: focus, entry: entry, open: open)
             }
         }
+    }
+
+    private func toggle(_ entry: Attention.Entry) {
+        if isTicked(entry) {
+            focus.untick(entry, on: model.board)
+        } else {
+            focus.tick(entry, on: model.board)
+        }
+    }
+
+    /// Where it comes from, which leads there.
+    private func threadLine(_ entry: Attention.Entry) -> some View {
+        Button { open(entry) } label: {
+            Text(entry.isWorkers ? "\(entry.name), \(entry.title)" : entry.name)
+                .font(.subheadline)
+                .foregroundStyle(Shade.softWords)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                // Easier to hit than the line is high, without moving anything.
+                .padding(.top, 2)
+                .padding(.bottom, 14)
+                .contentShape(.rect)
+        }
+        .padding(.top, -2)
+        .padding(.bottom, -14)
+        .accessibilityHint("Opens the thread")
+        .accessibilityIdentifier("loose-end-thread")
     }
 
     @ViewBuilder

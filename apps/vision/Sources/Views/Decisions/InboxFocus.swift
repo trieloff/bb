@@ -139,6 +139,20 @@ final class InboxFocus {
         go(to: stop?.id)
     }
 
+    /// Goes to what was in front at a stop on the way back or forward, or else to another
+    /// thing its thread waits for. False if there's none.
+    func goBack(to stop: Journey.Stop) -> Bool {
+        let own = stops.filter {
+            switch $0 {
+            case .one(let entry): entry.threadID == stop.thread?.threadID
+            case .loose: stop.isLooseEnds
+            }
+        }
+        guard let next = own.first(where: { $0.id == stop.entry }) ?? own.first else { return false }
+        go(to: next.id)
+        return true
+    }
+
     /// What someone came here for, as from a widget.
     private struct Quest {
         let threadID: String

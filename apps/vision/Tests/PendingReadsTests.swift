@@ -7,6 +7,7 @@ import Testing
 private final class QueueStub: URLProtocol, @unchecked Sendable {
     static let host = "queue.example.test"
     nonisolated(unsafe) static var answers: [String: String] = [:]
+    nonisolated(unsafe) static var sent = 0
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -15,6 +16,7 @@ private final class QueueStub: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         let url = request.url!
         let answer = Self.answers[url.lastPathComponent]
+        if url.lastPathComponent == "send" { Self.sent += 1 }
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
@@ -68,6 +70,18 @@ struct PendingReadsTests {
 
         await read(["queued-messages": "[]", "interactions": "[]"], with: engine)
         #expect(pending.queue == [] && !pending.isStale)
+    }
+
+    @Test func sendsAQueuedMessageOnceHoweverOftenItsPressed() async throws {
+        await read(
+            ["queued-messages": Self.message, "interactions": "[]", "send": "{}"],
+            with: try TimelineEngine())
+        let message = try #require(pending.queue?.first)
+        QueueStub.sent = 0
+        async let first: Void = pending.sendNow(message)
+        async let second: Void = pending.sendNow(message)
+        _ = await (first, second)
+        #expect(QueueStub.sent == 1 && pending.failure == nil)
     }
 
     /// Nothing is known then, and the page may have it.

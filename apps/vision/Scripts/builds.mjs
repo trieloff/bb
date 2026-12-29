@@ -25,6 +25,8 @@ const BUILDS = path.join(CACHE, "builds");
 const MODULES = path.join(CACHE, "modules");
 const NOTE = "build.json";
 const KEPT = 2;
+const MOST_KEPT = 12;
+const DAY = 24 * 60 * 60 * 1000;
 const BUILT_FROM = ["apps/vision", "packages"];
 
 const git = (repo, ...args) =>
@@ -92,10 +94,11 @@ export function buildsKept() {
 export const dayAndTime = (time) =>
   new Date(time).toLocaleString("sv").slice(0, 16);
 
+const sdksIn = (folder) =>
+  readdirSync(folder).filter((sdk) => existsSync(productsIn(folder, sdk)));
+
 function listed({ id, checkout, built, folder }) {
-  const sdks = readdirSync(folder).filter((sdk) =>
-    existsSync(productsIn(folder, sdk)),
-  );
+  const sdks = sdksIn(folder);
   return `  ${id}  ${sdks.join(", ")}  ${dayAndTime(built)}  ${checkout}`;
 }
 
@@ -179,6 +182,17 @@ const usersOf = (folder) =>
         .filter(Boolean)
     : [];
 
+function outdated(kept, now = Date.now()) {
+  const covered = new Set();
+  return kept.filter(({ folder, checkout, built }, index) => {
+    const own = sdksIn(folder).map((sdk) => `${sdk} ${checkout}`);
+    const isLatest = own.some((name) => !covered.has(name));
+    for (const name of own) covered.add(name);
+    if (index < KEPT) return false;
+    return !isLatest || index >= MOST_KEPT || now - built > DAY;
+  });
+}
+
 export async function clearOldBuilds() {
   const kept = buildsKept();
   const known = new Set(kept.map(({ folder }) => folder));
@@ -186,7 +200,7 @@ export async function clearOldBuilds() {
     const folder = path.join(BUILDS, name);
     if (!known.has(folder)) rmSync(folder, { recursive: true, force: true });
   }
-  for (const { folder } of kept.slice(KEPT)) {
+  for (const { folder } of outdated(kept)) {
     const leaving = path.join(BUILDS, `.leaving-${path.basename(folder)}`);
     renameSync(folder, leaving);
     if ((await livingOf(usersOf(leaving))).length > 0)

@@ -62,7 +62,7 @@ struct ThreadList<Content: View>: View {
             .modifier(
                 SelectionBars(
                     families: chosen, all: families, isPicking: $isPicking, picked: $picked,
-                    hand: hand)
+                    hand: hand, pick: pick)
             )
             .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
             .accessibilityIdentifier("threads")
@@ -126,6 +126,15 @@ struct ThreadList<Content: View>: View {
         }
     }
 
+    /// Begins selecting several, with these.
+    private func pick(_ ids: Set<String>) {
+        beganPicking = .now
+        withAnimation {
+            isPicking = true
+            picked = ids
+        }
+    }
+
     private var editMode: Binding<EditMode> {
         Binding { isPicking ? .active : .inactive } set: { mode in
             isPicking = mode.isEditing
@@ -150,13 +159,7 @@ struct ThreadList<Content: View>: View {
             ThreadMenu(
                 family: family, hand: hand, link: link(to: family.thread),
                 openInWindow: { openInWindow(family.thread) },
-                select: {
-                    beganPicking = .now
-                    withAnimation {
-                        isPicking = true
-                        picked = [id]
-                    }
-                },
+                select: { pick([id]) },
                 next: { order.next(after: id) })
         }
     }

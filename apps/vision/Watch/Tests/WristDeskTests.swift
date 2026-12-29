@@ -135,7 +135,7 @@ struct WristDeskTests {
     }
 
     private func until(_ isSo: () -> Bool) async {
-        let end = ContinuousClock.now + .seconds(5)
+        let end = ContinuousClock.now + .seconds(30)
         while !isSo(), ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
     }
 

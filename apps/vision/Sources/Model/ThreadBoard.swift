@@ -144,7 +144,7 @@ final class ThreadBoard {
         losses = 0
         failure = nil
         actionFailure = nil
-        unsentReply = nil
+        unsentReplies = [:]
         clearUndo()
         if viewers + inboxViewers > 0 { Task { await poll() } }
     }
@@ -632,8 +632,8 @@ final class ThreadBoard {
 
     private(set) var undoable: Undoable?
     var actionFailure: String?
-    /// What was to go to several threads and didn't.
-    @ObservationIgnored var unsentReply: String?
+    /// What was to go to several threads, by those that didn't get it.
+    @ObservationIgnored var unsentReplies: [String: String] = [:]
     @ObservationIgnored private var undoExpiry: Task<Void, Never>?
     #if DEBUG
         /// Tests don't wait as long.
@@ -654,12 +654,20 @@ final class ThreadBoard {
     func perform(
         on threads: [ThreadSummary], _ action: (ThreadSummary) -> Action
     ) async -> Bool {
-        guard let session, !threads.isEmpty else { return false }
+        await attempt(on: threads, action)?.isEmpty == true
+    }
+
+    /// Answers for which of them the server didn't do it; nil if there's none to do it, or
+    /// another one by now.
+    func attempt(
+        on threads: [ThreadSummary], _ action: (ThreadSummary) -> Action
+    ) async -> Set<String>? {
+        guard let session, !threads.isEmpty else { return nil }
         let changes = threads.map { Change(thread: $0, action: action($0)) }
         changes.forEach(foresee)
         let answers = await Self.send(
             changes.map { Self.request($0.action, threadID: $0.thread.id) }, session)
-        guard session === self.session else { return false }
+        guard session === self.session else { return nil }
         var done: [(change: Change, answer: Data)] = []
         var failures: [String] = []
         for (change, answer) in zip(changes, answers) {
@@ -686,7 +694,8 @@ final class ThreadBoard {
         }
         if hasNewOwner { water.readSoon() }
         await reload(plugin: decisions != nil && done.contains { $0.change.action.movesThread })
-        return done.count == threads.count
+        guard session === self.session else { return nil }
+        return Set(threads.map(\.id)).subtracting(done.map(\.change.thread.id))
     }
 
     /// Their answers in the same order.

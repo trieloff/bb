@@ -22,6 +22,7 @@ process.env.BB_VISION_CACHE = cache;
 const {
   buildOf,
   buildsKept,
+  clearOldBuilds,
   findBuild,
   holdOn,
   keepBuild,
@@ -32,7 +33,7 @@ const {
   productsIn,
   stateOf,
 } = await import("./builds.mjs");
-const { thisProcess, writeWhole } = await import("./queue.mjs");
+const { readNote, thisProcess, writeWhole } = await import("./queue.mjs");
 const app = path.dirname(import.meta.dirname);
 const repo = path.join(place, "repo");
 const products = path.join(place, "products");
@@ -169,6 +170,28 @@ test("keeps the newest two, and older ones while they are in use", async () => {
   const five = commit("5");
   await keep(five);
   assert.deepEqual(ids(), [five.id, four.id]);
+});
+
+test("keeps the latest of each checkout for each platform, for a day", async () => {
+  const [mac, phone] = ["macosx", "iphonesimulator"];
+  const forMac = await keep(commit("1"), mac, "~/slow");
+  const older = await keep(commit("2"), phone, "~/slow");
+  const forPhone = await keep(commit("3"), phone, "~/slow");
+  for (const text of ["4", "5", "6"]) await keep(commit(text));
+  const others = ids().slice(0, 2);
+  assert.deepEqual(ids(), [...others, forPhone.id, forMac.id]);
+  assert.ok(!existsSync(older.folder));
+  const note = path.join(forMac.folder, "build.json");
+  const yesterday = Date.now() - 25 * 60 * 60 * 1000;
+  writeWhole(note, { ...readNote(note), built: yesterday });
+  await clearOldBuilds();
+  assert.deepEqual(ids(), [...others, forPhone.id]);
+});
+
+test("keeps twelve at most", async () => {
+  for (let n = 1; n <= 14; n += 1)
+    await keep(commit(`${n}`), "iphonesimulator", `~/shop-${n}`);
+  assert.equal(ids().length, 12);
 });
 
 test("doesn't take a build that was deleted meanwhile", async () => {

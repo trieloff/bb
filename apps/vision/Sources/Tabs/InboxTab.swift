@@ -132,9 +132,13 @@ struct InboxPlace: ViewModifier {
                 focus.seek(places.inboxEntry, of: places.inboxFirst?.threadID)
             }
             .onChange(of: beside, initial: true) { _, beside in
+                places.entryInInbox = beside?.entry
                 places.cardInInbox = places.answersInThreads ? nil : beside?.thread
                 guard places.answersInThreads, attention != nil else { return }
                 places.putBesideInbox(beside?.thread)
+            }
+            .onChange(of: focus.shown?.kind == .loose, initial: true) { _, isLoose in
+                places.hasLooseEnds = isLoose
             }
             .onChange(of: places.answersInThreads) { _, isBeside in
                 places.cardInInbox = isBeside ? nil : beside?.thread

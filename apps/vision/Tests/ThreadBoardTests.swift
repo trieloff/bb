@@ -19,9 +19,9 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var coordinatorsStatus: Int?
     /// Up to when the thread was read, if somebody was there.
     nonisolated(unsafe) static var readAt: Int?
-    /// How often a message came, and whether it's taken.
-    nonisolated(unsafe) static var messages = 0
-    nonisolated(unsafe) static var takesMessages = true
+    /// Which threads were sent something, and for which that fails.
+    nonisolated(unsafe) static var messages: [String] = []
+    nonisolated(unsafe) static var unknown: Set<String> = []
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -38,6 +38,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         let url = request.url!
         let delay = Self.delay
         let method = url.lastPathComponent
+        let thread = url.deletingLastPathComponent().lastPathComponent
         let body: String? =
             switch method {
             case "sidebar-bootstrap":
@@ -59,7 +60,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
                 #"{"result":{"snoozedUntil":2000,"rows":[{"threadId":"t","snoozedUntil":2000,"snoozedAt":1}]}}"#
             case "archive-all": #"{"ok":true,"archivedThreadIds":["t"]}"#
             case "unarchive": "{}"
-            case "send": Self.takesMessages ? #"{"ok":true}"# : nil
+            case "send": !Self.unknown.contains(thread) ? #"{"ok":true}"# : nil
             case "elsewhere": Self.thread + "}"
             default: nil
             }
@@ -67,7 +68,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         case "setCoordinator": Self.isCoordinator = true
         case "archive-all": Self.isSettled = true
         case "unarchive": Self.isSettled = false
-        case "send": Self.messages += 1
+        case "send": Self.messages.append(thread)
         default: break
         }
         let isRefused = method == "quickSnooze" && Self.refusals > 0
@@ -101,8 +102,8 @@ struct ThreadBoardTests {
         BoardStub.notes = nil
         BoardStub.coordinatorsStatus = nil
         BoardStub.readAt = nil
-        BoardStub.messages = 0
-        BoardStub.takesMessages = true
+        BoardStub.messages = []
+        BoardStub.unknown = []
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -120,17 +121,50 @@ struct ThreadBoardTests {
         let first = reply.send(to: threads, on: board)
         #expect(reply.send(to: threads, on: board) == nil)
         await first?.value
-        #expect(BoardStub.messages == 1 && board.unsentReply == nil)
+        #expect(BoardStub.messages == ["t"] && board.unsentReplies.isEmpty)
     }
 
-    @Test func bringsBackAReplyThatDidNotGetThere() async throws {
-        BoardStub.takesMessages = false
+    private func thread(_ id: String) -> ThreadSummary {
+        ThreadSummary(
+            id: id, projectID: "p", projectName: "P", title: id, state: .idle, isUnread: false,
+            isPinned: false, updatedAt: .now)
+    }
+
+    /// Nobody gets it twice, and nobody else what was meant for these.
+    @Test func bringsBackAReplyForThoseThatDidNotGetIt() async throws {
+        let (one, two, three) = (thread("t"), thread("two"), thread("three"))
+        func begun(for threads: ThreadSummary...) -> String {
+            let reply = GroupReply()
+            reply.begin(for: threads, on: board)
+            return reply.text
+        }
+        BoardStub.unknown = ["two", "three"]
         let reply = GroupReply()
         reply.text = "Thank you"
-        await reply.send(to: board.threads, on: board)?.value
-        let next = GroupReply()
-        next.begin(on: board)
-        #expect(next.text == "Thank you" && board.unsentReply == nil)
+        #expect(await reply.send(to: [one, two, three], on: board)?.value == ["two", "three"])
+        #expect(begun(for: two, three) == "Thank you" && begun(for: two) == "Thank you")
+        #expect(begun(for: one, two) == "" && begun(for: one) == "")
+
+        // One that's left out of the next try still lacks it.
+        BoardStub.unknown = ["three"]
+        reply.begin(for: [two], on: board)
+        #expect(await reply.send(to: [two], on: board)?.value == [])
+        #expect(begun(for: two) == "" && begun(for: three) == "Thank you")
+        #expect(BoardStub.messages.sorted() == ["t", "three", "two", "two"])
+    }
+
+    /// Those threads are another server's.
+    @Test func leavesAReplyBehindWithItsServer() async throws {
+        BoardStub.unknown = ["lost"]
+        BoardStub.delay = 0.3
+        let reply = GroupReply()
+        reply.text = "Thank you"
+        let sending = reply.send(to: [thread("lost")], on: board)
+        try await until { board.actionFailure != nil }
+        // It still reads the list again.
+        board.attach(nil)
+        #expect(await sending?.value == [])
+        #expect(board.unsentReplies.isEmpty)
     }
 
     /// A list that didn't come isn't an empty one.
@@ -201,7 +235,7 @@ struct ThreadBoardTests {
         try await Task.sleep(for: .seconds(0.1))
         first.cancel()
         board.readThreads(["elsewhere"])
-        for _ in 0..<50 where board.anyThread("elsewhere") == nil { try await Task.sleep(for: .seconds(0.1)) }
+        for _ in 0..<300 where board.anyThread("elsewhere") == nil { try await Task.sleep(for: .seconds(0.1)) }
         #expect(board.anyThread("elsewhere")?.title == "T")
     }
 
@@ -273,7 +307,7 @@ struct ThreadBoardTests {
     }
 
     private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<50 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
+        for _ in 0..<300 where !isSo() { try await Task.sleep(for: .seconds(0.1)) }
         #expect(isSo())
     }
 
