@@ -96,12 +96,14 @@ final class Palette {
             search = nil
             return showRecents()
         }
-        let most = room - 2
+        // As in Search, one letter is too little for an agent.
+        let last = [Self.everywhere(words)] + (words.count > 1 ? [Self.byAgent(words)] : [])
+        let most = room - last.count
         search = Task {
             let found = await find(words, most)
             guard !Task.isCancelled else { return }
             let old = keepsChoice ? choice : nil
-            rows = Array(found.prefix(most)) + [Self.everywhere(words), Self.byAgent(words)]
+            rows = Array(found.prefix(most)) + last
             choice = rows.first { $0.id == old }?.id ?? rows[0].id
         }
     }

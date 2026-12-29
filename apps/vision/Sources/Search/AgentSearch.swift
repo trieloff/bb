@@ -36,11 +36,14 @@ final class AgentSearch {
 
     /// Nil without an agent.
     private func body(for query: Searcher.Query) async throws -> String? {
-        struct Defaults: Decodable { let providerId, model: String? }
+        struct Usual: Decodable { let providerId, model: String? }
         let project = ThreadReference.personalProjectID
-        let defaults = try await server.text("projects/\(project)/default-execution-options")
-        // "null" until the first thread there.
-        let usual = try JSONDecoder().decode(Defaults?.self, from: Data(defaults.utf8))
+        // An older server only says what was used last, and "null" before the first thread.
+        var chosen = await server.perhaps("projects/\(project)/new-thread-execution")
+        if chosen == nil {
+            chosen = try await server.text("projects/\(project)/default-execution-options")
+        }
+        let usual = try JSONDecoder().decode(Usual?.self, from: Data((chosen ?? "null").utf8))
         let offered = try await server.text(
             "system/execution-options",
             ["providerId": usual?.providerId, "selectedModel": usual?.model, "projectId": project],
@@ -49,7 +52,7 @@ final class AgentSearch {
         let options = try await engine.options(
             PromptQuestion([
                 "options": .raw(offered), "providerId": .of(usual?.providerId),
-                "defaults": .raw(defaults), "chosen": .of(PromptChoices()),
+                "defaults": .raw(chosen), "chosen": .of(PromptChoices()),
                 "isPermissionFixed": .of(false), "allowsTiers": .of(false), "isNew": .of(true),
             ]))
         guard let provider = options.providerId, let execution = options.selection else { return nil }
@@ -130,10 +133,14 @@ struct AgentSearchRow: View {
             #endif
             .foregroundStyle(.primary)
             .disabled(search.isStarting)
+            .accessibilityValue(search.isStarting ? "Starting" : "")
             .accessibilityHint("Starts a thread that looks for it")
         } footer: {
             if let problem = search.problem, problem.query == query { Text(problem.reason) }
         }
         .selectionDisabled()
+        .onChange(of: search.problem?.reason) { _, reason in
+            if let reason { AccessibilityNotification.Announcement(reason).post() }
+        }
     }
 }

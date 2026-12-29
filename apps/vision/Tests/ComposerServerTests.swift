@@ -167,7 +167,8 @@ struct ComposerServerTests {
     // MARK: - An agent that searches
 
     @Test func hasAnAgentSearchWithTheLeastReasoning() async throws {
-        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = Self.defaults
+        PromptStub.answers["GET projects/proj_personal/new-thread-execution"] =
+            #"{"providerId":"demo","model":"large"}"#
         PromptStub.answers["GET projects/proj_personal/commands"] = """
             {"commands":[{"name":"bb-cli","source":"skill","origin":"user","description":"bb",
               "argumentHint":null,"submitOnSelect":false}]}
@@ -187,10 +188,16 @@ struct ComposerServerTests {
     }
 
     @Test func saysWhyNoAgentSearches() async {
-        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = "null"
         let search = AgentSearch(server: server)
         #expect(await search.start(for: Searcher.Query("kettle")) == nil)
         #expect(search.problem?.reason == "The host is offline" && !search.isStarting)
+        // An older server that has had no thread there, and no agents.
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = "null"
+        PromptStub.answers["GET system/execution-options"] = """
+            {"providers":[],"permissionCeiling":"full","models":[],"selectedOnlyModels":[],"modelLoadError":null}
+            """
+        #expect(await search.start(for: Searcher.Query("kettle")) == nil)
+        #expect(search.problem?.reason == "There's no agent to ask.")
     }
 
     @Test func sendsOnceHoweverOftenItsPressed() async throws {

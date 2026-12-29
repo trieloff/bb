@@ -39,6 +39,9 @@
             palette.type(" kettle ")
             #expect(await palette.settled() == row("kettle"))
             #expect(palette.rows.dropFirst().map(\.aim) == [.search("kettle"), .ask("kettle")])
+            palette.type("k")
+            _ = await palette.settled()
+            #expect(palette.rows.last?.aim == .search("k"))
             palette.type("")
             #expect(palette.chosen == row("b"))
         }
@@ -80,7 +83,7 @@
             }
             palette.makeRoom(for: 4)
             #expect(palette.rows.count == 4)
-            palette.type("w")
+            palette.type("wa")
             _ = await palette.settled()
             #expect(palette.rows.map(\.id).suffix(2) == ["search", "ask"] && palette.rows.count == 4)
         }
