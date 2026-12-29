@@ -148,7 +148,9 @@ export async function makeSigns(app, env = process.env) {
   return true;
 }
 
-if (import.meta.main) {
+if (import.meta.main && process.argv[2] === "--checksum") {
+  console.log(TOOLS.sha256);
+} else if (import.meta.main) {
   const isNew = await makeSigns(path.dirname(import.meta.dirname));
   if (isNew) console.log("Took the signs from SF Giant.");
 }

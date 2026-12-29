@@ -1472,7 +1472,8 @@ signs, but nobody pass the drawings on, and this repository is public. SF Giant 
 plug-in in Xcode's build do this, on the Macs with the signing keys. The script runs the
 plug-in's tool by itself instead, with a known checksum, and in a sandbox without the network,
 the keychain or your files. In CI it refuses to once the keys for TestFlight are there. The
-first run needs the network, for 42 MB, which stay in `~/Library/Caches/bb-vision-signs`.
+first run needs the network, for 42 MB, which stay in `~/Library/Caches/bb-vision-signs`,
+and in CI in GitHub's cache.
 
 ## Page menus
 

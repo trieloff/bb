@@ -19,6 +19,15 @@ runs:
         bash .github/actions/setup-workspace/install-dependencies.sh --ignore-scripts
         --filter "@bb/vision-timeline..." --filter "@bb/demo-server"
         --filter "@bb/domain..." --filter "@bb/server-contract..." --filter "@bb/text-utils..."
+    # So that builds don't need SF Giant's server. The script checks what comes from here.
+    - name: Tell the checksum of SF Giant's tools
+      id: signs
+      shell: bash
+      run: echo "checksum=$(node apps/vision/Scripts/signs.mjs --checksum)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ~/Library/Caches/bb-vision-signs
+        key: sf-giant-${{ steps.signs.outputs.checksum }}
     - name: Install XcodeGen
       shell: bash
       env:
