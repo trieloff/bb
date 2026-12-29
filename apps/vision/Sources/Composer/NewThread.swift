@@ -110,18 +110,15 @@ struct NewThreadScreen: View {
             if places.environment == nil {
                 Chip(title: "No machine", symbol: "exclamationmark.triangle")
             }
-            SettingMenu("Place", "folder.badge.gearshape", places.places, places.place) {
+            setting("Place", "folder.badge.gearshape", places.places, places.place) {
                 start.choose(place: $0)
             }
-            .equatable()
-            SettingMenu("Worktree", "square.on.square", places.worktrees, places.worktree) {
+            setting("Worktree", "square.on.square", places.worktrees, places.worktree) {
                 start.choose(worktree: $0)
             }
-            .equatable()
-            SettingMenu("Machine", "desktopcomputer", places.machines, places.machine) {
+            setting("Machine", "desktopcomputer", places.machines, places.machine) {
                 start.choose(machine: $0)
             }
-            .equatable()
             if places.hasBranch {
                 Button {
                     composer.requestFocus(false)
@@ -135,22 +132,18 @@ struct NewThreadScreen: View {
             }
         }
         if let options = composer.options {
-            SettingMenu("Agent", "cpu", options.providers, options.providerId) {
+            setting("Agent", "cpu", options.providers, options.providerId) {
                 composer.choose($0, as: .provider)
             }
-            .equatable()
-            SettingMenu(
+            setting(
                 "Model", "brain", options.models, options.model, more: options.moreModels
             ) { composer.choose($0, as: .model) }
-            .equatable()
-            SettingMenu("Reasoning", "lightbulb", options.efforts, options.effort) {
+            setting("Reasoning", "lightbulb", options.efforts, options.effort) {
                 composer.choose($0, as: .effort)
             }
-            .equatable()
-            SettingMenu("Permissions", "hand.raised", options.modes, options.mode) {
+            setting("Permissions", "hand.raised", options.modes, options.mode) {
                 composer.choose($0, as: .mode)
             }
-            .equatable()
             if let problem = options.problem {
                 Chip(title: problem, symbol: "exclamationmark.triangle")
             }
@@ -161,6 +154,17 @@ struct NewThreadScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("more-in-bb")
+        }
+    }
+
+    /// Without a choice there's nothing, not even the gap beside it.
+    @ViewBuilder
+    private func setting(
+        _ title: String, _ symbol: String, _ options: [PromptOption], _ chosen: String?,
+        more: [PromptOption] = [], choose: @escaping (String) -> Void
+    ) -> some View {
+        if options.count + more.count > 1 {
+            SettingMenu(title, symbol, options, chosen, more: more, choose: choose).equatable()
         }
     }
 }
@@ -467,18 +471,16 @@ private struct SettingMenu: View, Equatable {
     }
 
     var body: some View {
-        if options.count + more.count > 1 {
-            Menu {
-                items(options)
-                if !more.isEmpty { Menu("More") { items(more) } }
-            } label: {
-                Chip(
-                    title: (options + more).first { $0.id == chosen }?.title ?? title, symbol: symbol)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(title)
-            .accessibilityValue((options + more).first { $0.id == chosen }?.title ?? "")
+        Menu {
+            items(options)
+            if !more.isEmpty { Menu("More") { items(more) } }
+        } label: {
+            Chip(
+                title: (options + more).first { $0.id == chosen }?.title ?? title, symbol: symbol)
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue((options + more).first { $0.id == chosen }?.title ?? "")
     }
 
     private func items(_ options: [PromptOption]) -> some View {
