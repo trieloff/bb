@@ -34,7 +34,7 @@ struct SelectionBars: ViewModifier {
             #endif
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .reply(let families): GroupReplySheet(families: families) { finish() }
+                case .reply(let families): GroupReplySheet(families: families) { finish() } onFailure: { pick($0) }
                 case .move(let families): MoveSheet(families: families) { finish() }
                 }
             }
@@ -69,6 +69,15 @@ struct SelectionBars: ViewModifier {
         withAnimation {
             isPicking = false
             picked = []
+        }
+    }
+
+    /// Those that didn't get a reply, unless the person has begun with others.
+    private func pick(_ threads: Set<String>) {
+        guard !isPicking else { return }
+        withAnimation {
+            picked = threads
+            isPicking = true
         }
     }
 
@@ -212,12 +221,14 @@ private struct GroupReplySheet: View {
     @Environment(\.dismiss) private var dismiss
     let families: [ThreadFamily]
     let onSend: () -> Void
+    let onFailure: (Set<String>) -> Void
     @State private var reply = GroupReply()
     @FocusState private var isWriting: Bool
 
     var body: some View {
         NavigationStack {
             TextField("Message", text: $reply.text, axis: .vertical)
+                .accessibilityLabel("Message")
                 .lineLimit(5...)
                 .focused($isWriting)
                 .padding()
@@ -239,7 +250,7 @@ private struct GroupReplySheet: View {
         }
         .presentationDetents([.medium, .large])
         .onAppear {
-            reply.begin(on: model.board)
+            reply.begin(for: families.map(\.thread), on: model.board)
             isWriting = true
         }
     }
@@ -249,9 +260,13 @@ private struct GroupReplySheet: View {
     }
 
     private func send() {
-        guard reply.send(to: families.map(\.thread), on: model.board) != nil else { return }
+        guard let sending = reply.send(to: families.map(\.thread), on: model.board) else { return }
         dismiss()
         onSend()
+        Task {
+            let left = await sending.value
+            if !left.isEmpty { onFailure(left) }
+        }
     }
 }
 

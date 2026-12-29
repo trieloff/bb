@@ -196,6 +196,7 @@ const SIMULATORS = {
       "SmokeTests/testHasTheDetailsWhereThereIsRoom",
       "SmokeTests/testHasTheThreadsOnTheFlatHalfOnly",
       "SmokeTests/testHidesTheListBesideAThreadOnlyThePageHas",
+      "SmokeTests/testHidesTheListWithTheKeyboard",
       "SmokeTests/testIsCalmWhenNothingWaits",
       "SmokeTests/testKeepsTheBarsSignsLegible",
       "SmokeTests/testKeepsTheBoxFromThreadToThread",

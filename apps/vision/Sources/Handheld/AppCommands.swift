@@ -20,29 +20,13 @@ struct AppCommands: Commands {
                 .disabled(places == nil)
             Button("Servers…", systemImage: "server.rack") { model.isShowingServers = true }
         }
-        CommandGroup(before: .sidebar) {
-            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { place, tab in
-                Button(tab.title, systemImage: tab.symbol) { places?.visit(tab) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(place + 1)")), modifiers: .command)
-                    .disabled(places == nil)
-            }
-            Divider()
-            Button(places?.showsList == true ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
-                places?.toggle(\.showsList)
-            }
-            .keyboardShortcut("s", modifiers: [.command, .control])
-            .disabled(places.map(\.isStacked) ?? true)
-            #if !targetEnvironment(macCatalyst)
-                Button(
-                    places?.showsDetails == true ? "Hide Details" : "Show Details",
-                    systemImage: "sidebar.trailing"
-                ) {
-                    places?.toggle(\.showsDetails)
-                }
-                .disabled(places?.thread == nil)
-            #endif
-            Divider()
-        }
+        #if targetEnvironment(macCatalyst)
+            CommandGroup(before: .sidebar) { sights }
+        #else
+            // The iPad has "Show Sidebar" there with the same keys, which does nothing for lists
+            // like these, and leaves ours out.
+            CommandGroup(replacing: .sidebar) { sights }
+        #endif
         CommandMenu("Go") {
             Button("Back", systemImage: "chevron.backward") { places?.go(.back) }
                 .keyboardShortcut("[", modifiers: .command)
@@ -62,6 +46,31 @@ struct AppCommands: Commands {
                     .disabled(places == nil)
             }
         }
+    }
+
+    @ViewBuilder
+    private var sights: some View {
+        ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { place, tab in
+            Button(tab.title, systemImage: tab.symbol) { places?.visit(tab) }
+                .keyboardShortcut(KeyEquivalent(Character("\(place + 1)")), modifiers: .command)
+                .disabled(places == nil)
+        }
+        Divider()
+        Button(places?.showsList == true ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.leading") {
+            places?.toggle(\.showsList)
+        }
+        .keyboardShortcut("s", modifiers: [.command, .control])
+        .disabled(places.map(\.isStacked) ?? true)
+        #if !targetEnvironment(macCatalyst)
+            Button(
+                places?.showsDetails == true ? "Hide Details" : "Show Details",
+                systemImage: "sidebar.trailing"
+            ) {
+                places?.toggle(\.showsDetails)
+            }
+            .disabled(places?.thread == nil)
+        #endif
+        Divider()
     }
 
     #if targetEnvironment(macCatalyst)

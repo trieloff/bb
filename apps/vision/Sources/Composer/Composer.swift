@@ -56,6 +56,8 @@ final class Composer {
     private(set) var hasText = false
     /// Whether a thread is being started.
     private(set) var isStarting = false
+    /// Whether the server is being told to send it later.
+    private(set) var isBooking = false
     /// Whether the person picks a time to send at.
     var isScheduling = false {
         didSet { if isScheduling != oldValue { follow(.times, isOpen: isScheduling) } }
@@ -463,6 +465,10 @@ final class Composer {
     /// Has the server send it then, whether this device is on or not. Answers what
     /// went wrong.
     func send(at date: Date) async -> String? {
+        // A press before this one may have taken it.
+        guard !isBooking, start != nil ? hasOpening : hasMessage else { return nil }
+        isBooking = true
+        defer { isBooking = false }
         let problem = start == nil ? await schedule(date) : await begin(at: date)
         if problem == nil { isScheduling = false }
         return problem

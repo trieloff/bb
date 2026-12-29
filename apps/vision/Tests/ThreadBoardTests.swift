@@ -19,9 +19,9 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var coordinatorsStatus: Int?
     /// Up to when the thread was read, if somebody was there.
     nonisolated(unsafe) static var readAt: Int?
-    /// How often a message came, and whether it's taken.
-    nonisolated(unsafe) static var messages = 0
-    nonisolated(unsafe) static var takesMessages = true
+    /// Which threads were sent something, and for which that fails.
+    nonisolated(unsafe) static var messages: [String] = []
+    nonisolated(unsafe) static var unknown: Set<String> = []
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -38,6 +38,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         let url = request.url!
         let delay = Self.delay
         let method = url.lastPathComponent
+        let thread = url.deletingLastPathComponent().lastPathComponent
         let body: String? =
             switch method {
             case "sidebar-bootstrap":
@@ -59,7 +60,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
                 #"{"result":{"snoozedUntil":2000,"rows":[{"threadId":"t","snoozedUntil":2000,"snoozedAt":1}]}}"#
             case "archive-all": #"{"ok":true,"archivedThreadIds":["t"]}"#
             case "unarchive": "{}"
-            case "send": Self.takesMessages ? #"{"ok":true}"# : nil
+            case "send": !Self.unknown.contains(thread) ? #"{"ok":true}"# : nil
             case "elsewhere": Self.thread + "}"
             default: nil
             }
@@ -67,7 +68,7 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
         case "setCoordinator": Self.isCoordinator = true
         case "archive-all": Self.isSettled = true
         case "unarchive": Self.isSettled = false
-        case "send": Self.messages += 1
+        case "send": Self.messages.append(thread)
         default: break
         }
         let isRefused = method == "quickSnooze" && Self.refusals > 0
@@ -101,8 +102,8 @@ struct ThreadBoardTests {
         BoardStub.notes = nil
         BoardStub.coordinatorsStatus = nil
         BoardStub.readAt = nil
-        BoardStub.messages = 0
-        BoardStub.takesMessages = true
+        BoardStub.messages = []
+        BoardStub.unknown = ["lost"]
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -120,17 +121,32 @@ struct ThreadBoardTests {
         let first = reply.send(to: threads, on: board)
         #expect(reply.send(to: threads, on: board) == nil)
         await first?.value
-        #expect(BoardStub.messages == 1 && board.unsentReply == nil)
+        #expect(BoardStub.messages == ["t"] && board.unsentReply == nil)
     }
 
-    @Test func bringsBackAReplyThatDidNotGetThere() async throws {
-        BoardStub.takesMessages = false
+    /// Nobody gets it twice, and nobody else what was meant for these.
+    @Test func bringsBackAReplyForThoseThatDidNotGetIt() async throws {
+        let one = try #require(board.threads.first)
+        // The server has no answer for a thread it doesn't know.
+        let other = ThreadSummary(
+            id: "lost", projectID: "p", projectName: "P", title: "Lost", state: .idle,
+            isUnread: false, isPinned: false, updatedAt: .now)
+        func begun(for threads: [ThreadSummary]) -> String {
+            let reply = GroupReply()
+            reply.begin(for: threads, on: board)
+            return reply.text
+        }
         let reply = GroupReply()
         reply.text = "Thank you"
-        await reply.send(to: board.threads, on: board)?.value
-        let next = GroupReply()
-        next.begin(on: board)
-        #expect(next.text == "Thank you" && board.unsentReply == nil)
+        #expect(await reply.send(to: [one, other], on: board)?.value == ["lost"])
+        #expect(BoardStub.messages.sorted() == ["lost", "t"])
+        #expect(begun(for: [other]) == "Thank you")
+        #expect(begun(for: [one, other]) == "" && begun(for: [one]) == "")
+
+        BoardStub.unknown = []
+        reply.begin(for: [other], on: board)
+        #expect(await reply.send(to: [other], on: board)?.value == [])
+        #expect(BoardStub.messages.sorted() == ["lost", "lost", "t"] && begun(for: [other]) == "")
     }
 
     /// A list that didn't come isn't an empty one.
