@@ -3,9 +3,11 @@ import SwiftUI
 /// One thing found, with the words that were looked for marked in it.
 struct FindingRow: View {
     let finding: Finding
+    let shell: WebShell
 
     var body: some View {
         switch finding {
+        case .project(let id, let title, _): FoundProject(id: id, title: title, shell: shell)
         case .thread(let thread, let title):
             FoundThread(thread: thread, title: title)
                 .modifier(WithDisc(thread: thread))
@@ -16,6 +18,30 @@ struct FindingRow: View {
                 .modifier(FoundThreadActions(thread: thread))
         case .work(let item, let title): FoundWork(item: item, title: title)
         case .file(let hit): FoundFile(hit: hit)
+        }
+    }
+}
+
+/// As it stands in Projects, with the menu it has there.
+private struct FoundProject: View {
+    @Environment(AppModel.self) private var model
+    let id: String
+    let title: MarkedText
+    let shell: WebShell
+
+    var body: some View {
+        let board = model.board
+        if let project = board.projects.first(where: { $0.id == id }) {
+            let coordinator = board.coordinator(ofProject: id)
+            let row = ProjectRow(
+                project: project, title: title, colours: coordinator.map(board.colours),
+                pulls: board.openPulls(in: project),
+                isArchived: board.decisions?.projects[id]?.isArchived == true)
+            if let coordinator {
+                row.modifier(FoundThreadActions(thread: coordinator))
+            } else {
+                row.contextMenu { ProjectMenu(project: project, shell: shell) }
+            }
         }
     }
 }

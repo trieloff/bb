@@ -144,7 +144,12 @@ struct SearchTab: View {
         state.writeOn()
         let suggest: Searcher.Suggest = { await board.topics.suggestions(for: $0) }
         await state.searcher.search(
-            for: query, known: known, suggest: state.isWriting ? suggest : nil, send: board.sending)
+            for: query, known: known, suggest: state.isWriting ? suggest : nil,
+            projects: { [shell] words in
+                await shell.findProjects(words).map {
+                    .project($0.id, title: $0.marked, coordinatorID: board.coordinator(ofProject: $0.id)?.id)
+                }
+            }, send: board.sending)
     }
 
     // MARK: - Narrowing it down

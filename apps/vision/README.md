@@ -70,8 +70,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **Search** starts with every thread by day, archived ones too, which load as you
   scroll. Each day says how many threads it has, once all of them are there.
   With bb-decisions you choose between all, open, snoozed (by the day they
-  wake) and settled ones. Type, and it finds threads, messages, pull requests and
-  issues, and files, each in a section of its own. Chips narrow it down to a
+  wake) and settled ones. Type, and it finds projects, threads, messages, pull requests and
+  issues, and files, each in a section of its own. A project comes first and stands for its
+  coordinator, too: it opens that, or without one a new thread, as in Projects. ⌘K finds and
+  opens projects with the same code (`PlaceFinding.swift`, `AppPlaces.enter`). Filtered by a
+  project, a coordinator, snoozed or settled there are none. Chips narrow it down to a
   project, a coordinator, this week or unread threads. A message opens its thread
   at that place, and a file opens beside its thread. ⌘F leads to the field,
   and so does ⌘K on an iPhone and Apple Vision Pro. Pull requests and issues need bb-decisions with `searchWork`; without it,
@@ -100,7 +103,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   after them commands, in any order of words and with small mistakes
   (`packages/vision-timeline/src/palette.ts`, with the matcher of the `@` mentions). Of
   what matches as well, threads you were in come first, then the latest, and the one in
-  view last; archived ones are below the commands. A project begins a new thread there. Commands are what the
+  view last; archived ones are below the commands. A project opens its coordinator, or begins a new thread there. Commands are what the
   app's buttons, the settings menu, the thread's own menu and plugins' buttons do. The last
   two rows look for the words in Search, and have an agent look. Arrows, Tab, ⌃N and ⌃P choose, Return opens, and
   ⌘Return opens a thread in a window of its own. Its rows are ready before the server or

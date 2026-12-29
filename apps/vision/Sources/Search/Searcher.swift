@@ -65,6 +65,9 @@ final class Searcher {
     /// What completes the letters typed.
     typealias Suggest = @MainActor (String) async -> [Suggestion]
 
+    /// Finds projects by their names, without asking the server.
+    typealias FindProjects = @MainActor (String) async -> [Finding]
+
     /// What bb and its plugin have in their lists already.
     struct Known: Sendable {
         var threads: [ThreadSummary] = []
@@ -94,7 +97,9 @@ final class Searcher {
     func forget() { query = Query("") }
 
     /// Ends when all places answered. A letter typed meanwhile cancels it.
-    func search(for query: Query, known: Known, suggest: Suggest? = nil, send: Send?) async {
+    func search(
+        for query: Query, known: Known, suggest: Suggest? = nil, projects find: FindProjects? = nil, send: Send?
+    ) async {
         guard !query.isEmpty, let send else {
             asking?.cancel()
             self.query = query
@@ -104,15 +109,18 @@ final class Searcher {
         }
         // Coming back to it from a thread isn't another search.
         if query == self.query, !parts.isEmpty, !parts.values.contains(where: \.isLooking) { return }
-        let kinds = Self.kinds(for: query)
+        let find = Self.hasProjects(query) ? find : nil
+        let kinds = (find == nil ? [] : [.projects]) + Self.kinds(for: query)
         // Leaves what was found in place, so nothing moves with every letter.
         parts = Dictionary(
             uniqueKeysWithValues: kinds.map { ($0, .looking(last: parts[$0]?.found)) })
         ask(for: query, suggest)
         do { try await Task.sleep(for: pause) } catch { return }
         self.query = query
+        let projects = Task { await find?(query.text) ?? [] }
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { await self.findThreads(query, known, send) }
+            if find != nil { group.addTask { await self.placeProjects(projects) } }
+            group.addTask { await self.findThreads(query, known, projects, send) }
             if kinds.contains(.work) { group.addTask { await self.findWork(query, known, send) } }
             if kinds.contains(.files) { group.addTask { await self.findFiles(query, known, send) } }
         }
@@ -146,11 +154,39 @@ final class Searcher {
         let hasTime = isAboutThreads || query.tokens.contains(.week)
         return FindingKind.allCases.filter {
             switch $0 {
+            case .projects: false
             case .threads, .messages: true
             case .work: !isAboutThreads
             case .files: !hasTime
             }
         }
+    }
+
+    /// A project has no other in it, and none of its own is snoozed or settled.
+    private static func hasProjects(_ query: Query) -> Bool {
+        guard query.scope == .all || query.scope == .open else { return false }
+        return !query.tokens.contains {
+            switch $0 {
+            case .project, .coordinator: true
+            case .week, .unread, .topic: false
+            }
+        }
+    }
+
+    /// They're found first and stand above all the rest, so with others on show they come together
+    /// with the threads.
+    private func placeProjects(_ projects: Task<[Finding], Never>) async {
+        let items = await projects.value
+        if parts[.threads] == .looking(last: nil) { receive(Found(items: items), for: .projects) }
+    }
+
+    /// The threads, and with them the projects, which stand for their coordinators.
+    private func receive(threads: Found, with projects: [Finding]) {
+        if parts[.projects] != nil { receive(Found(items: projects), for: .projects) }
+        let coordinators = Set(projects.compactMap(\.coordinatorID))
+        var threads = threads
+        threads.items.removeAll { finding in finding.thread.map { coordinators.contains($0.id) } ?? false }
+        receive(threads, for: .threads)
     }
 
     /// Nothing but the latest search may say what was found.
@@ -182,9 +218,11 @@ final class Searcher {
 
     // MARK: - Threads and messages
 
-    private func findThreads(_ query: Query, _ known: Known, _ send: @escaping Send) async {
+    private func findThreads(
+        _ query: Query, _ known: Known, _ projects: Task<[Finding], Never>, _ send: @escaping Send
+    ) async {
         guard query.text.count > 1 else {
-            receive(Self.titles(query, known), for: .threads)
+            receive(threads: Self.titles(query, known), with: await projects.value)
             return
         }
         let request = ThreadBoard.Request(
@@ -201,13 +239,14 @@ final class Searcher {
                 let sieve = ThreadSieve(query.tokens, among: known.threads + threads, at: known.time)
                 return { sieve.leaves($0) && query.scope.has(known.shelf(of: $0)) }
             }
-            receive(found.threads, for: .threads)
+            receive(threads: found.threads, with: await projects.value)
             receive(found.messages, for: .messages)
         } catch let failure as ThreadBoard.RequestFailure where failure.status == 404 {
             // An older server only has the list.
-            receive(Self.titles(query, known), for: .threads)
+            receive(threads: Self.titles(query, known), with: await projects.value)
             receive(nil, for: .messages)
         } catch {
+            if parts[.projects] != nil { receive(Found(items: await projects.value), for: .projects) }
             fail(.threads, error)
             fail(.messages, error)
         }
