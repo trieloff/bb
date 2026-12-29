@@ -139,6 +139,8 @@ targets:
       - path: Share
         excludes: ["*.plist", "*.entitlements"]
       - Sources/Sharing
+      # For the accent colour.
+      - Resources/Assets.xcassets
       - Sources/Layout/Reach.swift
       - path: Sources/Model
         includes:

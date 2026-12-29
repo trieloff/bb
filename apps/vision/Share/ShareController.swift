@@ -8,7 +8,9 @@ final class ShareController: UIViewController {
         let host = UIHostingController(
             rootView: ShareRoot(items: extensionContext?.inputItems as? [NSExtensionItem] ?? []) {
                 [weak self] isSent in self?.finish(isSent)
-            })
+            }
+            // An extension doesn't take it from the assets by itself.
+            .tint(Color("AccentColor")))
         addChild(host)
         host.view.frame = view.bounds
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

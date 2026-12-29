@@ -157,6 +157,10 @@ extension SmokeTests {
         try passOnAnswer()
         // The server only tells of what waits.
         try change(.checkout, to: Pending(isBusy: true))
+        let field = app.searchFields["Threads"].firstMatch
+        expect(field, "There's no field to search in")
+        field.tap()
+        field.typeText("flaky checkout\n")
         let other = app.buttons.matching(identifier: "sharing-thread")
             .matching(NSPredicate(format: "label CONTAINS %@", DemoThread.checkout.title)).firstMatch
         expect(other, "The other thread can't be chosen")
@@ -179,11 +183,11 @@ extension SmokeTests {
             let new = app.buttons["sharing-new-thread"].firstMatch
             expect(new, "The share sheet doesn't list where it can go", within: 20)
             new.tap()
-        let send = app.buttons["sharing-send"].firstMatch
+            let send = app.buttons["sharing-send"].firstMatch
             send.tap()
             XCTAssertTrue(send.goes(), "It isn't sent")
             let heard = try heard()
-            XCTAssertTrue(heard.contains("\"began\":\"One thing is left for you"), heard)
+            XCTAssertTrue(heard.contains("\"began\":\"The dark theme is on every page now"), heard)
         }
     #endif
 

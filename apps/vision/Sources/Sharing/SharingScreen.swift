@@ -139,7 +139,8 @@ private struct TargetButton<Label: View>: View {
                 Spacer(minLength: 8)
                 if isChosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
-            .foregroundStyle(.primary)
+            // In a button, plain `.primary` is the accent colour.
+            .foregroundStyle(Color.primary)
             .frame(minHeight: Reach.hand)
             .contentShape(.rect)
         }
