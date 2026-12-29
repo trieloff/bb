@@ -200,14 +200,16 @@ struct PlanSheet: View {
             HStack(spacing: 10) {
                 if accepts.contains("deny") {
                     // Once something's written, that's what it's for.
-                    WideButton(title: "Keep planning", isMain: words != nil) {
-                        give(entry.act(.deny, text: words), "Back to planning")
+                    let change = AnswerWords.changePlan
+                    WideButton(title: change.short ?? change.title, isMain: words != nil) {
+                        give(entry.act(.deny, text: words), change.receipt)
                     }
-                    .accessibilityIdentifier("keep-planning")
+                    .accessibilityIdentifier("change-plan")
                 }
                 if accepts.contains("allow") {
-                    WideButton(title: "Start", isMain: words == nil) {
-                        give(entry.act(.allow), "Plan started")
+                    let start = AnswerWords.startPlan
+                    WideButton(title: start.title, isMain: words == nil) {
+                        give(entry.act(.allow), start.receipt)
                     }
                     .accessibilityIdentifier("start-plan")
                 }

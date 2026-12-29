@@ -101,12 +101,9 @@ struct DecisionInbox: Equatable, Sendable {
         /// What's still open, in words.
         var outline: String {
             let open = items.filter { $0.state == .open }
-            let questions = open.count { $0.kind == .question }
-            let others = open.count - questions
-            return [
-                questions > 0 ? "\(questions) \(questions == 1 ? "question" : "questions")" : nil,
-                others > 0 ? "\(others) open" : nil,
-            ].compactMap { $0 }.joined(separator: " · ")
+            func count(_ kind: Item.Kind) -> Int { open.count { $0.kind == kind } }
+            return Word.parts(questions: count(.question), steps: count(.next), loose: count(.loose))
+                .joined(separator: " · ")
         }
     }
 

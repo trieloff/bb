@@ -7,7 +7,7 @@ struct ToastLayer: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            ForEach(notices.state.toasts) { toast in
+            ForEach(notices.toasts) { toast in
                 NoticeContent(notices: notices, notice: toast)
                     .frame(maxWidth: 440)
                     .hovers(in: .rect(cornerRadius: NoticeContent.radius))
@@ -51,7 +51,7 @@ private struct PageCards: View {
     let notices: PageNotices
 
     var body: some View {
-        ForEach(notices.state.cards.filter { !$0.isShort }) {
+        ForEach(notices.cards.filter { !$0.isShort }) {
             NoticeCard(notices: notices, notice: $0)
         }
         WorkBar(notices: notices)

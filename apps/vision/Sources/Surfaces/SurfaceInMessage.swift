@@ -8,6 +8,7 @@ extension EnvironmentValues {
 /// A surface with what there is to say about it.
 struct SurfaceView: View {
     @Environment(Conversation.self) private var conversation
+    @Environment(AppModel.self) private var model: AppModel?
     let surface: SurfaceModel
 
     var body: some View {
@@ -15,8 +16,10 @@ struct SurfaceView: View {
             if let root = surface.root { SurfaceNode(node: root) }
             if surface.text.hasMissing { SurfaceNote(words: "Part of this can’t be shown.") }
             if let remark = surface.remark {
-                SurfaceNote(words: remark.rawValue)
-                    .onAppear { AccessibilityNotification.Announcement(remark.rawValue).post() }
+                let ending = model?.board.ending ?? .archived
+                let words = remark.words(ending)
+                SurfaceNote(words: words, symbol: remark == .isArchived ? ending.symbol : nil)
+                    .onAppear { AccessibilityNotification.Announcement(words).post() }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -33,12 +36,16 @@ struct SurfaceView: View {
 /// Something short in the place of what can't be shown.
 struct SurfaceNote: View {
     let words: String
+    var symbol: String?
 
     var body: some View {
-        Text(words)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            if let symbol { Image(systemName: symbol).imageScale(.small).accessibilityHidden(true) }
+            Text(words)
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

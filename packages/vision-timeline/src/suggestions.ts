@@ -46,6 +46,7 @@ export interface DisplaySuggestion {
   resource: string;
   submits: boolean;
   isCoordinator: boolean;
+  isArchived: boolean;
 }
 
 export interface DisplaySuggestions {
@@ -234,12 +235,10 @@ function threadCandidates(
         compareCodepoint(left.thread.id, right.thread.id),
     )
     .map(({ thread, title, text, hit, project, isArchived, isCoordinator }) => {
-      const detail = [
-        ...(project === undefined || thread.projectId === question.projectId
-          ? []
-          : [project.name]),
-        ...(isArchived ? ["Archived"] : []),
-      ].join(" · ");
+      const detail =
+        project === undefined || thread.projectId === question.projectId
+          ? null
+          : project.name;
       return {
         ...hit,
         ...rowOf(
@@ -253,8 +252,8 @@ function threadCandidates(
             relation: null,
           },
           question.trigger,
-          detail === "" ? null : detail,
-          isCoordinator,
+          detail,
+          { isCoordinator, isArchived },
         ),
         text,
         isArchived,
@@ -493,7 +492,7 @@ function rowOf(
   suggestion: PromptMentionSuggestion,
   trigger: string,
   detail: string | null,
-  isCoordinator = false,
+  { isCoordinator, isArchived } = { isCoordinator: false, isArchived: false },
 ): Pick<Candidate, "id" | "item"> {
   const id = JSON.stringify([suggestion.kind, suggestion.replacement]);
   return {
@@ -515,6 +514,7 @@ function rowOf(
         resource: JSON.stringify(resource),
         submits: false,
         isCoordinator,
+        isArchived,
       };
     },
   };
@@ -542,6 +542,7 @@ function attached(
       resource: JSON.stringify({ kind: "attachment", path, label: name }),
       submits: false,
       isCoordinator: false,
+      isArchived: false,
     };
     return [
       {
@@ -790,6 +791,7 @@ export function suggestCommands(json: string): string {
           resource: JSON.stringify(resource),
           submits: command.submitOnSelect,
           isCoordinator: false,
+          isArchived: false,
         };
       }),
     })),

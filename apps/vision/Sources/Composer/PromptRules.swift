@@ -90,6 +90,7 @@ struct PromptSuggestions: Equatable, Sendable {
         let submits: Bool
         /// Whether it's a thread that looks after a project, and isn't archived.
         var isCoordinator = false
+        var isArchived = false
 
         /// Nil if it's no thread.
         var threadID: String? { about.flatMap { $0.kind == "thread" ? $0.threadId : nil } }

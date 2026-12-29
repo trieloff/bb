@@ -112,12 +112,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
   Archived and deleted threads are passed over until that's taken back. What was ahead goes
   once something else opens (`Views/Journey.swift`).
-- **Work** has three sections: Pinned, Unread and Busy. A thread is only in the
+- **Work** has three sections: Pinned, Unread and At work. A thread is only in the
   first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
   a dot for news, the last picture in the thread (or the letters of whom it works
   for), its title and when it had news or for how long it has worked, whom it works
   for with its key numbers, and two lines of what it asks, does or answered. The
-  numbers are open decisions, pull requests, threads it started, queued messages,
+  numbers are open decisions, what's for you, pull requests, threads it started, queued messages,
   jobs, the next run of an automation, and changed lines, as many as there's room
   for. "Read all" asks first above ten and can be taken back. A thread is read once
   you open it, but its row stays until you leave the list, so nothing moves when you
@@ -281,7 +281,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 - **The running step** is at the end of the conversation: how far the agent's to-do
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
-- **Details**: open decisions, pull requests in words, the threads a thread started,
+- **Details**: open decisions and what's for you, pull requests in words, the threads a thread started,
   the servers it shares, its changes, the pages and pictures in it, its machine, model,
   memory and notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
@@ -683,7 +683,7 @@ with a TestFlight build and the plugin installed:
 ## In the car
 
 "Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
-itself and fills the screen, as it does whenever the app comes to that screen. "7 for you"
+itself and fills the screen, as it does whenever the app comes to that screen. "7 waiting"
 leads to what can be decided while driving, without keys, passwords and small things to do.
 Designs and colours are there as large pictures, and a tap on one is the answer; the others
 are rows, and open a card with the answers that take one tap. For five seconds there's Undo.
@@ -1443,11 +1443,17 @@ but VoiceOver still says it in full.
 4. A card's title is one verb. What it's about is right below.
 5. A name on the screen isn't said again.
 6. A button and its receipt are one word, if that's clear. No "it", no "this one".
-7. A state has one word everywhere. Pull requests have those of `PullRequest.swift`.
+7. A state has one word everywhere. One thread is Working, several are At work, news is
+   Unread, and small things only the person can do are For you, with their number beside it
+   (`Word.swift`). Pull requests have those of `PullRequest.swift`.
 8. Where there's nothing, say so in two or three words, once per screen, or not at all.
 9. A setting has a title. A line below is only for cost, privacy, or what can't be undone.
 10. An error is one short clause: the reason, and the way out if there is one.
 11. No open, recent, last or background where everything in the list is that.
+12. A thread that's done with is Settled, with a tick. Without the Decisions plugin it's
+    Archived, with a box, as in bb (`Ending.swift`).
+13. The buttons of a question are the same in the Inbox, in its thread and outside the app
+    (`AnswerWords` in `AttentionAnswer.swift`).
 
 ## Signs
 

@@ -50,9 +50,9 @@ extension SmokeTests {
 
     func testAddsSecretsAndLeavesOtherFormsToThePage() throws {
         try begin(in: .toggle, waitingWith: Pending(asks: ["secrets"]))
-        expect(choice("Enter…"), "The request for secrets doesn't show up")
+        expect(choice("Enter it"), "The request for secrets doesn't show up")
         XCTAssertTrue(messageBox.goes(), "The message box stays")
-        choice("Enter…").tap()
+        choice("Enter it").tap()
         let key = app.secureTextFields["secret-MAIL_API_KEY"].firstMatch
         expect(key, "There's nowhere to enter the first one")
         let add = app.buttons["add-secrets"].firstMatch
@@ -69,8 +69,8 @@ extension SmokeTests {
         XCTAssertTrue(heard.contains(answer), heard)
 
         try change(.toggle, to: Pending(asks: ["secrets"]))
-        expect(choice("Decline"), "The next request doesn't show up")
-        choice("Decline").tap()
+        expect(choice("Skip"), "The next request doesn't show up")
+        choice("Skip").tap()
         expect(messageBox, "The message box doesn't come back")
         heard = try self.heard()
         XCTAssertTrue(heard.contains(#""cancel""#), heard)

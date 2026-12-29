@@ -239,12 +239,14 @@ struct SuggestionList: View {
                 MarkedTitle(item: item, name: place.name)
                     .font(.body)
                     .lineLimit(1)
-                if let detail = place.detail {
-                    Text(detail)
-                        .font(.footnote)
-                        .foregroundStyle(Shade.softWords)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                if place.detail != nil || item.isArchived {
+                    HStack(spacing: 6) {
+                        if let detail = place.detail { Text(detail).truncationMode(.middle) }
+                        if item.isArchived { EndingLabel(ending: model.board.ending).fixedSize() }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Shade.softWords)
+                    .lineLimit(1)
                 }
             }
         }
@@ -267,7 +269,7 @@ struct SuggestedPlace {
             }
         } else {
             name = item.title
-            // An archived one says that instead.
+            // One that's done with says that instead.
             let thread = item.threadID.flatMap(board.thread).flatMap { $0.archivedAt == nil ? $0 : nil }
             detail = thread.flatMap(board.place)?.withoutCoordinator ?? item.detail
         }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What's pinned, what's unread and what's busy.
+/// What's pinned, what's unread and what's at work.
 struct WorkTab: View {
     let shell: WebShell
 
@@ -26,10 +26,10 @@ private struct WorkList: View {
         ThreadList(tab: .work, families: families) {
             section("Pinned", lists.pinned, lists.places)
             let news = lists.unread.filter(\.isUnread)
-            section("Unread", lists.unread, lists.places, count: news.count) {
+            section(Word.unread, lists.unread, lists.places, count: news.count) {
                 if !news.isEmpty { ReadUnreadButton(families: news) { opened = [] } }
             }
-            section("Busy", lists.working, lists.places)
+            section(Word.atWork, lists.working, lists.places)
         }
         #if os(visionOS)
             // On glass, the headings of a plain list have grounds of their own.

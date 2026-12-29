@@ -64,7 +64,7 @@ extension SmokeTests {
         expect(panel, "It doesn't unfold", within: 5)
         _ = try ask("archive/\(DemoThread.toggle.id)", Data())
         XCTAssertTrue(panel.goes(within: 10), "It stays in front")
-        expect(app.staticTexts["Thread is archived"].firstMatch, "Nothing says that it's archived", within: 5)
+        expect(app.staticTexts["Thread is settled"].firstMatch, "Nothing says that it's settled", within: 5)
     }
 
     /// The Inbox leaves this card out, so it opens above the thread.
