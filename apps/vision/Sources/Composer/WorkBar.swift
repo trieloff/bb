@@ -6,7 +6,7 @@ struct WorkBar: View {
     let notices: PageNotices
 
     var body: some View {
-        let cards = notices.state.cards.filter(\.isShort)
+        let cards = notices.cards.filter(\.isShort)
         // The title says which thread it belongs to.
         let chips = notices.state.chips.filter { $0.brief == nil }
         if !cards.isEmpty || !chips.isEmpty {

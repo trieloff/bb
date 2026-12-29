@@ -10,7 +10,8 @@ struct ThreadDetails: View {
     /// Something in it led elsewhere, and what covers the thread may go.
     var onLeave: () -> Void = {}
     @State private var facts = ThreadFacts()
-    @State private var showsAllWaiting = false
+    @State private var showsAllDecisions = false
+    @State private var showsAllForYou = false
     @State private var showsAllThreads = false
     @State private var showsAllForks = false
     @State private var showsCommits = false
@@ -80,9 +81,15 @@ struct ThreadDetails: View {
     @ViewBuilder
     private var waiting: some View {
         let entries = shell.waiting
+        waiting("Decisions", entries.filter { $0.kind != .loose }, showsAll: $showsAllDecisions)
+        waiting(Word.forYou, entries.filter { $0.kind == .loose }, showsAll: $showsAllForYou)
+    }
+
+    @ViewBuilder
+    private func waiting(_ title: String, _ entries: [Attention.Entry], showsAll: Binding<Bool>) -> some View {
         if !entries.isEmpty {
-            DetailsGroup(title: "Decisions", count: entries.count) {
-                ForEach(showsAllWaiting ? entries : Array(entries.prefix(Self.most))) { entry in
+            DetailsGroup(title: title, count: entries.count) {
+                ForEach(showsAll.wrappedValue ? entries : Array(entries.prefix(Self.most))) { entry in
                     DetailsRow(
                         symbol: entry.kind.symbol, tint: entry.kind.shade,
                         title: entry.short ?? entry.text,
@@ -93,7 +100,7 @@ struct ThreadDetails: View {
                     }
                 }
                 if entries.count > Self.most {
-                    DetailsMore(count: entries.count - Self.most, isOpen: $showsAllWaiting)
+                    DetailsMore(count: entries.count - Self.most, isOpen: showsAll)
                 }
             }
         }
@@ -328,14 +335,12 @@ extension ThreadSummary.State {
         self == .idle ? "bubble.left.and.bubble.right" : symbol
     }
 
-    /// Nil if there's nothing to say, and the sign is in the thread's colour as well.
+    /// Nil if it waits for nobody, and the sign is in the thread's colour as well.
     var shadeOnDisc: Shade? {
         switch self {
         case .needsYou: .asking
         case .failed: .alarming
-        case .running: .going
-        case .unread: .news
-        case .idle: nil
+        case .running, .unread, .idle: nil
         }
     }
 }

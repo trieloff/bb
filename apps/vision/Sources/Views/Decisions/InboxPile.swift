@@ -275,8 +275,10 @@ private struct PileRow: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(stop.kind.spoken)
+            // The name says the same.
+            .accessibilityHidden(stop.kind == .loose)
             VStack(alignment: .leading, spacing: 1) {
-                Text(stop.name).bold()
+                Text(stop.label).bold()
                 TimelineView(.everyMinute) { time in
                     Text(line(at: time.date))
                         .font(.subheadline)
@@ -306,7 +308,7 @@ private struct OthersRow: View {
             #if !targetEnvironment(macCatalyst)
                 HStack(spacing: 6) {
                     Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
-                    Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+                    Text(Word.atWork(paces.count { $0.state == .working })).foregroundStyle(Shade.softWords)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(Shade.softWords)
                         .accessibilityHidden(true)

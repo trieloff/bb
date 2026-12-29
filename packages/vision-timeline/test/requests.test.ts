@@ -94,10 +94,10 @@ describe("requests", () => {
     if (ask?.kind !== "approval") throw new Error("not an approval");
     expect(ask.details[0]).toBe("/demo");
     expect(ask.details.some((line) => line.includes("pnpm"))).toBe(false);
-    expect(ask.choices.map(({ title, role }) => [title, role])).toEqual([
-      ["Allow once", "main"],
-      ["Allow for session", "other"],
-      ["Deny", "deny"],
+    expect(ask.choices.map(({ id }) => id)).toEqual([
+      "allow_once",
+      "allow_for_session",
+      "deny",
     ]);
     expect(ask.choices.map(({ resolution }) => JSON.parse(resolution))).toEqual(
       [
@@ -160,10 +160,7 @@ describe("requests", () => {
     );
     expect(plan).toMatchObject({ kind: "plan", plan: "1. Start" });
     if (plan?.kind !== "plan") throw new Error("not a plan");
-    expect(plan.choices.map(({ title }) => title)).toEqual([
-      "Approve plan",
-      "Keep planning",
-    ]);
+    expect(plan.choices.map(({ id }) => id)).toEqual(["allow_once", "deny"]);
     expect(other).toEqual({ kind: "page", id: "p2" });
   });
 });

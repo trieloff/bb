@@ -189,7 +189,7 @@ struct TimelineEngineTests {
         }
         #expect(inquiry.questions.first?.options.first?.title == "One")
         #expect(inquiry.questions.first?.isRequired == false)
-        #expect(plan.choices.map(\.role) == [.main, .deny])
+        #expect(plan.choices.map { $0.words(forPlan: true) } == [.startPlan, .changePlan])
         #expect(plan.choices.first?.resolution.contains("allow_once") == true)
     }
 

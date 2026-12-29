@@ -4,23 +4,18 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readlinkSync,
   realpathSync,
-  rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import os from "node:os";
 import path from "node:path";
-import { after, test } from "node:test";
+import { test } from "node:test";
 import { homeOf, linkPackages } from "./packages.mjs";
+import { makeFolder } from "./temporary.mjs";
 
-const place = realpathSync(
-  mkdtempSync(path.join(os.tmpdir(), "bb-vision-tree-")),
-);
-after(() => rmSync(place, { recursive: true, force: true }));
+const place = realpathSync(makeFolder("tree"));
 
 const home = path.join(place, "home");
 const tree = path.join(place, "tree");

@@ -13,6 +13,9 @@ final class ThreadCovers {
     @ObservationIgnored private var session: ServerSession?
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var nextRead = ContinuousClock.now
+    /// Those on show without one, until they're asked for, and those that were.
+    @ObservationIgnored private var wanted: Set<String> = []
+    @ObservationIgnored private var asked: Set<String> = []
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
     @ObservationIgnored private let textures = NSCache<NSString, UIImage>()
     /// One of a kind at a time, whoever asks.
@@ -25,6 +28,10 @@ final class ThreadCovers {
     private static let pause: Duration = .seconds(3600)
     /// How many pictures the device keeps.
     nonisolated private static let most = 400
+    /// How many covers it keeps besides those of open threads.
+    private static let mostSettled = 2000
+    /// How many the plugin takes at a time.
+    private static let mostAsked = 500
     nonisolated private static let list = "covers.json"
 
     init() {
@@ -38,6 +45,8 @@ final class ThreadCovers {
         covers = [:]
         canChoose = false
         nextRead = .now
+        wanted = []
+        asked = []
         images.removeAllObjects()
         textures.removeAllObjects()
         reading.values.forEach { $0.cancel() }
@@ -65,7 +74,24 @@ final class ThreadCovers {
     func readAll() async {
         guard ContinuousClock.now >= nextRead else { return }
         nextRead = .now + Self.interval
+        asked = []
         await read(nil)
+    }
+
+    /// Asks for the cover of a thread that's on show without one: a new one, or one that's
+    /// settled, as the list of all has only the open ones. All of a screen are asked for at once.
+    func want(_ threadID: String) {
+        guard session != nil, canChoose, asked.insert(threadID).inserted else { return }
+        wanted.insert(threadID)
+        guard wanted.count == 1 else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            let all = Array(wanted)
+            wanted = []
+            for start in stride(from: 0, to: all.count, by: Self.mostAsked) {
+                await read(Array(all[start..<min(start + Self.mostAsked, all.count)]))
+            }
+        }
     }
 
     /// Reads a thread's, as when it's opened.
@@ -96,7 +122,12 @@ final class ThreadCovers {
     }
 
     private func take(_ read: [Cover], isAll: Bool) {
-        var covers = isAll ? [:] : covers
+        var covers = covers
+        // A settled thread keeps its colour, though the list of all no longer has it.
+        if isAll, covers.count > read.count + Self.mostSettled {
+            let settled = Set(covers.keys).subtracting(read.map(\.threadId))
+            for id in settled.prefix(settled.count - Self.mostSettled) { covers[id] = nil }
+        }
         for cover in read { covers[cover.threadId] = cover }
         guard covers != self.covers else { return }
         self.covers = covers
