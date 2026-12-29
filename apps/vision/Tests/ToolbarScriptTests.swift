@@ -124,6 +124,8 @@ struct ToolbarScriptTests {
     @Test func waitsForTheThreadBeforeItOpensTheMenu() async throws {
         let page = try await ScriptedPage(Self.thread + Self.header, scripts: "toolbar")
         _ = try await page.report(header)
+        // It gives up after a few seconds, which can pass on a busy Mac before the thread is there.
+        try await page.run("performance.now = () => 0;")
         try await page.run(#"__bbVisionToolbar.openMenu("thr_two");"#)
         try await Task.sleep(for: .milliseconds(120))
         #expect(try await page.run("result = log.join();") == "")
