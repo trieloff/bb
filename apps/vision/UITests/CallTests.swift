@@ -20,8 +20,13 @@ extension SmokeTests {
         for _ in 0..<8 where !(card.exists && card.frame.minX >= app.frame.minX - 1 && card.frame.maxX <= app.frame.maxX + 1) {
             let isAhead = card.exists ? card.frame.minX < app.frame.minX : isBack
             let (from, to) = isAhead ? (0.2, 0.8) : (0.8, 0.2)
-            run.coordinate(withNormalizedOffset: CGVector(dx: from, dy: 0.1)).press(
-                forDuration: 0.05, thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: to, dy: 0.1)),
+            // By its titles, as a terminal below them scrolls by itself. At the end of a thread,
+            // they may be under the bar.
+            let (place, bar) = (run.frame, app.navigationBars.firstMatch)
+            let top = max(place.minY + place.height * 0.1, bar.exists ? bar.frame.maxY + 12 : 0)
+            let y = (top - place.minY) / max(place.height, 1)
+            run.coordinate(withNormalizedOffset: CGVector(dx: from, dy: y)).press(
+                forDuration: 0.05, thenDragTo: run.coordinate(withNormalizedOffset: CGVector(dx: to, dy: y)),
                 withVelocity: .slow, thenHoldForDuration: 0.1)
             run.rest()
         }

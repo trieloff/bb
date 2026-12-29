@@ -231,6 +231,8 @@ function threads() {
   return all;
 }
 
+export const threadInCrowd = (id) => threads().find((one) => one.id === id);
+
 const answered = new Set();
 
 export function beginCrowd() {
@@ -450,6 +452,7 @@ export function stepInCrowd(id, segments) {
     status: "pending",
     callId: "call-step",
     command: "make",
+    output: "",
     description: step.command,
   });
   return {

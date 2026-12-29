@@ -5,6 +5,8 @@ extension EnvironmentValues {
     @Entry var pictureSpace: Namespace.ID?
     /// The entry of a thread that a picture is in.
     @Entry var picturePlace = ""
+    /// Whose page has to stay in a window while a picture covers its place, for its sound.
+    @Entry var soundingShell: WebShell?
 }
 
 extension View {
@@ -16,6 +18,7 @@ extension View {
 }
 
 private struct OpensPictures: ViewModifier {
+    @Environment(\.soundingShell) private var shell
     @Bindable var show: PictureShow
     @Namespace private var space
 
@@ -23,7 +26,10 @@ private struct OpensPictures: ViewModifier {
         content
             .environment(show)
             .environment(\.pictureSpace, space)
-            .fullScreenCover(isPresented: $show.isOpen) { PictureScreen(show: show, space: space) }
+            .fullScreenCover(isPresented: $show.isOpen) {
+                PictureScreen(show: show, space: space)
+                    .background { if let shell { PageParking(shell: shell) } }
+            }
     }
 }
 
@@ -147,10 +153,13 @@ private struct PictureScreen: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(slide.title.isEmpty ? "Picture" : slide.title)
+        .accessibilityLabel(slide.spoken)
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("large-picture")
         .accessibilityAction(.escape) { show.close() }
+        .accessibilityScrollAction { edge in
+            if edge == .trailing { show.go(1) } else if edge == .leading { show.go(-1) }
+        }
     }
 
     @ToolbarContentBuilder
@@ -182,11 +191,11 @@ private struct PictureScreen: View {
     /// For a keyboard, which the buttons say nothing of.
     private var keys: some View {
         ZStack {
-            Button("Previous") { withAnimation { show.go(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
-            Button("Next") { withAnimation { show.go(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
+            Button("Previous") { withAnimation(.unlessStill()) { show.go(-1) } }.keyboardShortcut(.leftArrow, modifiers: [])
+            Button("Next") { withAnimation(.unlessStill()) { show.go(1) } }.keyboardShortcut(.rightArrow, modifiers: [])
             Button("Close") { show.close() }.keyboardShortcut(.space, modifiers: [])
         }
         .opacity(0)
-        .accessibilityHidden(true)
+        .isSilent()
     }
 }

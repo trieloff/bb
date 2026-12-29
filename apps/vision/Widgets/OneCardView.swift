@@ -55,6 +55,7 @@ struct OneCardBody: View {
 
     static let margins = EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
 
+    @Environment(\.locale) private var locale
     let entry: OneCardEntry
     var isSmall = true
     var look = Look.colored
@@ -88,8 +89,7 @@ struct OneCardBody: View {
             case .calm(let calm): self.calm(calm)
             case .silent(let since):
                 notice(
-                    "bb", since.map { "No news since \($0.moment(from: entry.date))" } ?? "No news",
-                    nil
+                    "bb", "No news", since.map { "Since \($0.moment(from: entry.date, for: locale))" }
                 ) {
                     Button(intent: LookAgain()) { OneCardLabel(title: "Look again") }
                         .buttonStyle(OneCardButtonStyle(tone: tone))
@@ -127,13 +127,13 @@ struct OneCardBody: View {
             Header(
                 symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: true, name: one.name,
                 headline: one.headline,
-                place: asOf?.moment(from: entry.date) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
+                place: asOf?.moment(from: entry.date, for: locale) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
             words().invalidatableContent()
         } spoken: {
             [
                 one.headline, one.text, one.spokenStanding(at: entry.date),
                 count > 1 ? "1 of \(count)" : nil,
-                asOf.map { "As of \($0.moment(from: entry.date))" },
+                asOf.map { "As of \($0.moment(from: entry.date, for: locale))" },
             ]
         } buttons: {
             if !offers.isEmpty { Offers(offers: offers, tone: tone) }
@@ -147,7 +147,7 @@ struct OneCardBody: View {
             Header(
                 symbol: "checklist", shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
                 name: "For you", headline: "For you",
-                place: asOf?.moment(from: entry.date) ?? "\(left)", tone: tone
+                place: asOf?.moment(from: entry.date, for: locale) ?? "\(left)", tone: tone
             )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("For you, \(Attention.Stop.things(left))")
@@ -186,7 +186,7 @@ struct OneCardBody: View {
     // MARK: - Nothing waits
 
     private func calm(_ calm: OneCardFace.Calm) -> some View {
-        let time = calm.at.moment(from: entry.date)
+        let time = calm.at.moment(from: entry.date, for: locale)
         let more = calm.name == nil ? nil : calm.headline ?? calm.caption
         return VStack(alignment: .leading, spacing: 0) {
             ViewThatFits(in: .vertical) {

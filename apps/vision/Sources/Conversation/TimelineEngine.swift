@@ -129,6 +129,14 @@ actor TimelineEngine {
     func recover() throws { try call("recover") }
     func release() throws { try call("release") }
 
+    /// What to ask of the thread's events, to learn which plugins sent messages in the
+    /// person's name; nil if that's known of all that are here.
+    func originsQuery() throws -> [String: String]? {
+        try string("originsQuery").flatMap { try JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
+    }
+
+    func addOrigins(_ json: String) throws { try call("addOrigins", json) }
+
     func setOpen(_ rowID: String, _ isOpen: Bool) throws { try call("setOpen", rowID, isOpen) }
     func addDetail(_ rowID: String, _ json: String) throws { try call("addDetail", rowID, json) }
     func failDetail(_ rowID: String) throws { try call("failDetail", rowID) }

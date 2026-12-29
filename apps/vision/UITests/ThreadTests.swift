@@ -3,6 +3,24 @@ import XCTest
 /// What a thread shows someone who comes back to it, and what they can do there
 /// without leaving it.
 extension SmokeTests {
+    /// It comes to the front for what only it can show. There for nothing, it takes the
+    /// touches that are meant for the system's own views, and nobody sees why.
+    func testLeavesThePageBehindAThread() throws {
+        let page = app.descendants(matching: .any)["page-in-front"].firstMatch
+        for thread in [DemoThread.checkout, .toggle] {
+            try begin(in: thread)
+            expect(messageBox, "The thread didn't open")
+            openHeader()
+            XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
+            closeHeader()
+            XCTAssertTrue(page.goes(), "bb's page lies over “\(thread.title)” for nothing")
+            XCTAssertFalse(page.comes(within: 1), "bb's page comes back over “\(thread.title)”")
+        }
+
+        try change(.toggle, to: Pending(asks: ["form"]))
+        expect(page, "A form that only the page has doesn't bring it to the front")
+    }
+
     func testLeadsToWhatIsNew() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["mail", "pull", "news"]))
         let new = conversation.staticTexts.matching(
@@ -10,6 +28,8 @@ extension SmokeTests {
         ).firstMatch
         expect(new, "Nothing says where the person left off")
         new.rest()
+        XCTAssertGreaterThan(
+            new.frame.minY, app.navigationBars.firstMatch.frame.maxY, "It lies behind the bar")
         // It's at the top unless the rest doesn't fill the page.
         XCTAssertTrue(
             new.frame.minY < app.frame.midY
@@ -30,6 +50,21 @@ extension SmokeTests {
             "Not all of it is there", within: 5)
         app.buttons["Close"].firstMatch.tap()
         XCTAssertTrue(sheet.goes(), "It stays open")
+    }
+
+    func testBeginsWhereThePersonLeftOff() throws {
+        for _ in 0..<2 {
+            try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))
+            let new = conversation.staticTexts.matching(
+                NSPredicate(format: "label BEGINSWITH 'New since'")
+            ).firstMatch
+            expect(new, "Nothing says where the person left off")
+            new.rest()
+            let place = new.frame.minY - app.navigationBars.firstMatch.frame.maxY
+            // In a large window the rest may not fill the page.
+            let isAtEnd = !app.buttons["Go to the latest message"].firstMatch.exists
+            XCTAssertTrue(place > 0 && (place < 60 || isAtEnd), "It's \(place) points below the bar")
+        }
     }
 
     func testTellsWhatNobodyTyped() throws {
@@ -73,7 +108,9 @@ extension SmokeTests {
         fault.rest()
         fault.tap()
         expect(whole, "All of it can't be read", within: 5)
-        fault.tap()
+        // The way down to the end may lie over its middle now.
+        fault.rest()
+        place(24, fault.frame.height / 2, in: fault).tap()
         XCTAssertTrue(whole.goes(), "It stays open")
     }
 

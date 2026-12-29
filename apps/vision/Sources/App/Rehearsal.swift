@@ -25,7 +25,8 @@
             /// Whether the system ends the page while the app is in the background, as
             /// it does when others need the memory.
             let losesPage: Bool
-            /// How the person has their device: "dark", "large" and "contrast".
+            /// How the person has their device: "dark", "large", "contrast" and "voice", which has
+            /// strips and tables be one thing each as with VoiceOver.
             let looks: Set<String>
         }
 
@@ -45,6 +46,7 @@
         private(set) var isHurried = false
         @ObservationIgnored private var losesPage = false
         @ObservationIgnored private var looks: Set<String> = []
+        fileprivate var hasVoiceOver: Bool { looks.contains("voice") }
 
         private init() {
             guard let address = UserDefaults.standard.string(forKey: "rehearse"),
@@ -126,6 +128,7 @@
             ThreadWater.forget("test")
             ProjectPictures.forget("test")
             ThreadTopics.forget("test")
+            ThreadWords.forget("test")
             if let server = order.server {
                 let profile = ServerProfile(
                     id: "test", label: "Test", serverURL: server, mode: .direct)
@@ -184,7 +187,11 @@
 
         /// Of the simulator's own settings, a test can't change these while the app runs.
         private static func show(_ looks: Set<String>, in window: UIWindow) {
-            window.overrideUserInterfaceStyle = looks.contains("dark") ? .dark : .unspecified
+            // The window's own is for the theme chosen in bb. See `WindowTheme`.
+            window.windowScene?.traitOverrides.remove(UITraitUserInterfaceStyle.self)
+            if looks.contains("dark") {
+                window.windowScene?.traitOverrides.userInterfaceStyle = .dark
+            }
             window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
             window.traitOverrides.remove(UITraitAccessibilityContrast.self)
             if looks.contains("large") {
@@ -258,6 +265,7 @@
             content
                 .onAppear { if isMain { Rehearsal.shared.hasOpened(with: model) } }
                 .environment(model)
+                .environment(\.pretendsVoiceOver, Rehearsal.shared.hasVoiceOver)
                 .transaction { if Rehearsal.shared.isHurried { $0.disablesAnimations = true } }
                 .id(ObjectIdentifier(model))
                 .onAppear { if !isMain { Rehearsal.shared.others += 1 } }

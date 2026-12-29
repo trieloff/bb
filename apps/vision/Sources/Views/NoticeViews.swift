@@ -20,7 +20,7 @@ struct ToastLayer: View {
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.snappy(duration: 0.3), value: notices.state.toasts.map(\.id))
+        .animation(.unlessStill(.snappy(duration: 0.3)), value: notices.state.toasts.map(\.id))
     }
 
     /// Goes the way it came.
@@ -195,6 +195,7 @@ private struct NoticeContent: View {
                                 .font(.footnote.bold())
                                 .foregroundStyle(.tertiary)
                                 .rotationEffect(.degrees(notice.isOpen == true ? 90 : 0))
+                                .accessibilityHidden(true)
                         }
                         .frame(minHeight: ButtonSize.side)
                         .contentShape(.rect)
@@ -396,6 +397,7 @@ struct ChipButton: View {
                     }
                 } else {
                     Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
                 }
             }
         }

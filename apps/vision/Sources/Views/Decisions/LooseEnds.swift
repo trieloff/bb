@@ -43,7 +43,7 @@ struct LooseEnds<Card: View>: View {
         .contentMargins(.top, pile == nil ? 6 : 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
         .frame(maxWidth: InboxSize.measure + 40)
-        .animation(.default, value: entries.map(\.id))
+        .animation(.unlessStill(), value: entries.map(\.id))
         .accessibilityIdentifier("loose-ends")
     }
 

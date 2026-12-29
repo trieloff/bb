@@ -46,7 +46,7 @@ private struct ChoicesPanel: View {
                 .id(menu.isFurther ? menu.title : nil)
                 .transition(.push(from: menu.isFurther ? .trailing : .leading))
         }
-        .animation(.snappy, value: menu.isFurther)
+        .animation(.unlessStill(.snappy), value: menu.isFurther)
         .frame(idealWidth: Self.width, maxWidth: .infinity, alignment: .top)
         .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         .presentationDetents(height > 0 ? [.height(height)] : [.medium])
@@ -275,8 +275,10 @@ private struct ChoicesPanel: View {
                     if let value = item.subtitle { Text(value).foregroundStyle(.secondary) }
                     Image(systemName: "chevron.forward")
                         .font(.footnote.bold()).foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 } else if item.checked == true {
                     Image(systemName: "checkmark").bold().foregroundStyle(Shade.link)
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 12)

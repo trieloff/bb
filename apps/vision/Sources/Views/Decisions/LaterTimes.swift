@@ -67,6 +67,8 @@ struct EntryMenu: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        // Apple Vision Pro takes no name from a menu's own label.
+        .accessibilityLabel(hasAll ? "Actions" : "Later")
         .accessibilityIdentifier(hasAll ? "actions" : "later")
     }
 }

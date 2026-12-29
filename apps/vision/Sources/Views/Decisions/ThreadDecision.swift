@@ -6,6 +6,7 @@ struct ThreadDecisionPanel: View {
     let board: ThreadBoard
     let card: DecisionInbox.Card
     @State private var request: DecisionRequest?
+    @State private var width = 360.0
 
     var body: some View {
         NavigationStack {
@@ -17,13 +18,16 @@ struct ThreadDecisionPanel: View {
                             .foregroundStyle(.secondary)
                             .listRowSeparator(.hidden)
                             .listRowInsets(.top, 0)
-                        DecisionCardItems(board: board, card: card, hasHeadings: true) { request = $0 }
+                        DecisionCardItems(
+                            board: board, card: card, hasHeadings: true, width: max(200, width - 40)
+                        ) { request = $0 }
                     }
                     .listRowBackground(Color.clear)
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .contentMargins(.top, 0, for: .scrollContent)
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
                 .accessibilityIdentifier("decision-card")
                 // Its pictures go once it's answered, and it would move out of view.
                 .onChange(of: card.items) { before, items in
@@ -31,7 +35,7 @@ struct ThreadDecisionPanel: View {
                         item.kind == .question && item.state != .open
                             && before.contains { $0.id == item.id && $0.state == .open }
                     }
-                    if let answered { withAnimation { list.scrollTo(answered.id) } }
+                    if let answered { withAnimation(.unlessStill()) { list.scrollTo(answered.id) } }
                 }
             }
             .navigationTitle("Decision")

@@ -37,6 +37,7 @@ One thing is left for you: the icon in the header works in teal, blue and pink, 
 ![Dark](/demo/pictures/home-dark.png)
 
 The labels are easy to read in both.`,
+  shared: `The preview runs. Open [the shop with the dark theme](https://demo--4631.example.com/cart) to try it.`,
   linked: `[The cart in the light](/demo/pictures/phone-light.png)`,
   report: `The coupons stay in the cart now, also after signing in. It's tested and yours to release.
 
@@ -140,6 +141,31 @@ const base = (threadId, seq, at) => ({
 });
 
 const answer = (text) => ({ role: "assistant", text, turnRequest: null });
+
+export const quietTimeline = ({ id, latestAttentionAt }, text) => ({
+  contextBoundarySeq: null,
+  completedTurnDisplay: "flat",
+  maxSeq: 1,
+  tag: `stand-in:${id}:1`,
+  activePromptMode: null,
+  activeThinking: null,
+  activeWorkflows: [],
+  activeBackgroundCommands: [],
+  pendingSteers: [],
+  pendingTodos: null,
+  extensionStates: {},
+  providerCommands: null,
+  sessionOptions: null,
+  modelFallback: null,
+  contextWindowUsage: null,
+  timelinePage: {
+    returnedSegmentCount: 1,
+    olderCursor: null,
+    historySnapshot: "stand-in",
+    olderRowsSourceSeqEnd: null,
+  },
+  rows: text ? [{ ...base(id, 1, latestAttentionAt), ...answer(text) }] : [],
+});
 
 const letter = ([senderThreadId, text]) => ({
   role: "user",

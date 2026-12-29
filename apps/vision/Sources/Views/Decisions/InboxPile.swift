@@ -202,7 +202,7 @@ struct PileList: View {
         }
         .listStyle(.sidebar)
         .accessibilityIdentifier("pile")
-        .animation(.default, value: focus.stops.map(\.id))
+        .animation(.unlessStill(), value: focus.stops.map(\.id))
         .refreshedByPulling { await model.board.refreshAll() }
     }
 
@@ -294,6 +294,7 @@ private struct OthersRow: View {
                 Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(Shade.softWords)
+                    .accessibilityHidden(true)
             }
             if let water {
                 WaterPiece(part: water).frame(height: 56).clipShape(.rect(cornerRadius: 8))

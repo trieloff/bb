@@ -140,6 +140,7 @@ struct WaterPiece: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(made?.spoken ?? "")
+            .accessibilityHidden(made?.spoken == nil)
         }
         .allowsHitTesting(false)
     }

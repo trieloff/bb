@@ -135,7 +135,7 @@ extension Coordinator {
     ) -> String {
         ([
             sign?.spoken, hasNews ? "Unread" : nil, isWorking ? "Working" : nil, headline, project,
-        ] + CoordinatorFigures(coordinator: self).others.map { "\($0.value) \($0.label)" }
+        ] + CoordinatorFigures(coordinator: self).others.map(\.spoken)
             + [water])
             .compactMap { $0 }.joined(separator: ", ")
     }

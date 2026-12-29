@@ -100,7 +100,7 @@ final class TableCells {
             }
             func code(_ style: Font.TextStyle, _ base: UIFont.TextStyle, isStrong: Bool) -> UIFont {
                 let size = UIFontMetrics(forTextStyle: base).scaledValue(for: CodeFont.size(style), compatibleWith: traits)
-                return .code(size: size, isStrong: isStrong)
+                return .code(size: size, isStrong: isStrong || traits.legibilityWeight == .bold)
             }
             (plain, strong) = (font(.subheadline, nil), font(.subheadline, .semibold))
             name = font(.footnote, .semibold)

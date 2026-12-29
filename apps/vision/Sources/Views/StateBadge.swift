@@ -23,11 +23,12 @@ extension ThreadSummary.State {
 }
 
 struct StateBadge: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let state: ThreadSummary.State
 
     var body: some View {
         Image(systemName: state.symbol)
-            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: state == .running)
+            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: state == .running && !reducesMotion)
             .foregroundStyle(state == .idle ? AnyShapeStyle(.tertiary) : AnyShapeStyle(state.color))
             .accessibilityLabel(state.label)
     }

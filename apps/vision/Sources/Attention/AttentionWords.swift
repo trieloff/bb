@@ -98,9 +98,11 @@ extension Attention {
 
 extension Date {
     /// "14:29" today, "Monday" this week, and the day before that.
-    func moment(from now: Date, in calendar: Calendar = .current) -> String {
+    func moment(
+        from now: Date, in calendar: Calendar = .current, for locale: Locale = .autoupdatingCurrent
+    ) -> String {
         if calendar.isDate(self, inSameDayAs: now) {
-            return formatted(date: .omitted, time: .shortened)
+            return formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
         }
         if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
             calendar.isDate(self, inSameDayAs: yesterday)
@@ -109,9 +111,9 @@ extension Date {
         }
         // The same weekday a week ago would sound like today.
         if let days = calendar.dateComponents([.day], from: self, to: now).day, days < 6 {
-            return formatted(.dateTime.weekday(.wide))
+            return formatted(.dateTime.weekday(.wide).locale(locale))
         }
-        return formatted(.dateTime.day().month(.abbreviated))
+        return formatted(.dateTime.day().month(.abbreviated).locale(locale))
     }
 
     /// "48 min", "3 h" or "2 days".

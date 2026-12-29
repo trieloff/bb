@@ -11,10 +11,8 @@ struct ListBar: ViewModifier {
 
     func body(content: Content) -> some View {
         let said = barsRunDownSide ? nil : Said(model.board)
-        // With a field right below an iPad's bar, the system leaves its own out.
-        let hasOwnTitle = tab == .search && places.hasFloatingSidebars
         content
-            .navigationTitle(said != nil || hasOwnTitle ? "" : makesWay ? Self.blank : tab.title)
+            .navigationTitle(said != nil ? "" : makesWay ? Self.blank : hasOwnTitle ? "" : tab.title)
             #if os(iOS)
                 .toolbarTitleDisplayMode(.inlineLarge)
             #endif
@@ -24,7 +22,7 @@ struct ListBar: ViewModifier {
                     ToolbarItem(placement: .topBarLeading) { SaidLabel(said: said) }
                 }
                 #if os(iOS)
-                    if said == nil, hasOwnTitle {
+                    if said == nil, !makesWay, hasOwnTitle {
                         ToolbarItem(placement: .topBarLeading) {
                             Text(tab.title)
                                 .font(.largeTitle.bold())
@@ -45,6 +43,15 @@ struct ListBar: ViewModifier {
                     }
                 #endif
             }
+    }
+
+    /// With a field right below the bar, the system leaves its own out.
+    private var hasOwnTitle: Bool {
+        #if os(iOS)
+            tab == .search && !places.isStacked
+        #else
+            false
+        #endif
     }
 
     /// Whether `SaidOverlay` has the title's place.

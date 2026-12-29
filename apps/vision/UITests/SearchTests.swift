@@ -129,8 +129,8 @@ extension SmokeTests {
         #else
             empty(field)
         #endif
-        _ = other.comes(within: 10)
-        _ = listed(DemoThread.checkout.title)
+        // One near the top, as the field's suggestions may lie over the list.
+        expect(thread("Review the release notes"), "The others don't come back", within: 10)
     }
 
     /// Takes the token out of it.
@@ -176,10 +176,13 @@ extension SmokeTests {
             try XCTSkipUnless(
                 UIDevice.current.userInterfaceIdiom == .pad, "Few have a keyboard with a phone.")
             try begin(at: "Work")
-            // The app has only just begun anew, and turned.
             threads.firstMatch.rest()
-            app.typeKey("f", modifierFlags: .command)
             let field = app.searchFields.firstMatch
+            // Just after the app has begun, a key may get lost.
+            for _ in 0..<3 where !field.exists {
+                app.typeKey("f", modifierFlags: .command)
+                _ = field.comes(within: 2)
+            }
             expect(field, "⌘F doesn't lead to the search", within: 5)
             XCTAssertTrue(
                 until { field.value(forKey: "hasKeyboardFocus") as? Bool == true },

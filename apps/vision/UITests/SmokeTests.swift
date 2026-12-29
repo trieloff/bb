@@ -57,8 +57,8 @@ final class SmokeTests: XCTestCase {
     }
 
     /// Whether it stops to. A list beside the thread asks for news every few seconds.
-    func stopsSaying(_ words: String, _ title: String) -> Bool {
-        until(within: 15) {
+    func stopsSaying(_ words: String, _ title: String, within seconds: Double = 15) -> Bool {
+        until(within: seconds) {
             guard let value = (try? thread(title).snapshot())?.value as? String else { return false }
             return !value.contains(words)
         }
@@ -122,9 +122,12 @@ final class SmokeTests: XCTestCase {
 
     func showTopOfList() {
         guard !isListAtTop else { return }
-        var last = CGFloat.nan
-        for _ in 0..<8 {
-            let top = threads.cells.firstMatch.frame.minY
+        var last = ""
+        for _ in 0..<12 {
+            // Rows of one height may come to stand where others did.
+            let row = threads.cells.firstMatch
+            let words = row.staticTexts.firstMatch
+            let top = "\(row.frame.minY) \(words.exists ? words.label : "")"
             if top == last { break }
             last = top
             scroll(threads.firstMatch, down: false)
@@ -176,7 +179,9 @@ final class SmokeTests: XCTestCase {
     /// In the bar over a thread. It opens the thread's header.
     var threadTitle: XCUIElement { app.buttons["thread-title"].firstMatch }
     /// In that header.
-    var threadActions: XCUIElement { app.buttons["thread-actions"].firstMatch }
+    var threadActions: XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'thread-actions'")).firstMatch
+    }
     var threadHeader: XCUIElement {
         app.descendants(matching: .any)["thread-header"].firstMatch
     }
@@ -206,7 +211,12 @@ final class SmokeTests: XCTestCase {
     /// It's the page's menu, which has to be there.
     func openThreadActions() {
         openHeader()
-        XCTAssertTrue(until(within: 10) { threadActions.isEnabled }, "The page doesn't load")
+        // Until then it has only what the app knows of the thread.
+        expect(app.buttons["thread-actions"].firstMatch, "The page doesn't load")
+        pressThreadActions()
+    }
+
+    func pressThreadActions() {
         #if os(visionOS)
             threadActions.tap()
         #else
@@ -516,21 +526,22 @@ final class SmokeTests: XCTestCase {
         #endif
     }
 
-    /// Whether what's typed goes to the message box.
+    /// Whether what's typed goes to a message box. Behind a sheet there may be another.
     private var hasKeyboard: Bool {
-        messageBox.value(forKey: "hasKeyboardFocus") as? Bool == true
+        app.textViews.matching(identifier: "message-box").matching(
+            NSPredicate(format: "hasKeyboardFocus == true")
+        ).firstMatch.exists
     }
 
     /// Until the box has moved up above it.
     private func waitForKeyboard() {
-        #if os(visionOS)
-            // It opens in the room, away from the window.
-            XCTAssertTrue(until { hasKeyboard }, "There's no keyboard")
-        #else
-        XCTAssertTrue(keyboardComes(), "There's no keyboard")
-        let send = app.buttons["send-message"].firstMatch
-        XCTAssertTrue(
-            until { send.frame.maxY < app.keyboards.firstMatch.frame.minY }, "The keyboard covers the box")
+        XCTAssertTrue(until { hasKeyboard }, "What's typed goes elsewhere")
+        waitForKeyboardToSettle()
+        // On Vision Pro it opens in the room, away from the window.
+        #if !os(visionOS)
+            let (send, keyboard) = (app.buttons["send-message"].firstMatch, app.keyboards.firstMatch)
+            XCTAssertTrue(
+                until { !keyboard.exists || send.frame.maxY < keyboard.frame.minY }, "The keyboard covers the box")
         #endif
     }
 

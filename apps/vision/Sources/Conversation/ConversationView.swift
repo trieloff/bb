@@ -37,7 +37,7 @@ struct ThreadMessages: View {
     /// Only what the page, its server and the agent can do.
     private var actions: MessageActions {
         var actions = MessageActions()
-        if conversation.about?.isArchived == false {
+        if conversation.about?.isClosed == false {
             actions.reply = { shell.composer.quote($0) }
         }
         if conversation.plugins.contains("side-chat") {
@@ -197,12 +197,17 @@ struct ConversationView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 12 + lift)
-                .animation(.snappy(duration: 0.2), value: lift > 0)
+                .animation(.unlessStill(.snappy(duration: 0.2)), value: lift > 0)
             }
         }
-        .animation(.snappy(duration: 0.2), value: isAtEnd)
+        .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
         .overlay {
-            if conversation.phase == .loading { ProgressView() }
+            switch conversation.phase {
+            case .loading: ProgressView()
+            case .gone:
+                ContentUnavailableView("Thread is gone", systemImage: "bubble.left.and.bubble.right")
+            case .ready, .failed: EmptyView()
+            }
         }
         .environment(\.selectText, SelectTextAction { selected = Selected(text: $0) })
         .environment(\.messageActions, ownActions)
@@ -244,6 +249,7 @@ private struct TimelineRows: View {
     let conversation: Conversation
     let keeper: ScrollKeeper
     @AccessibilityFocusState private var focus: Conversation.Entry.ID?
+    @Environment(\.groupsForVoiceOver) private var groups
 
     var body: some View {
         let entries = conversation.entries
@@ -252,7 +258,8 @@ private struct TimelineRows: View {
             EntryPlace(
                 entry: entry, place: keeper.sight.place(of: entry, isOlder: index < known),
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
-                conversation: conversation, keeper: keeper, focus: $focus)
+                order: groups ? Double(entries.count - index) : 0, conversation: conversation,
+                keeper: keeper, focus: $focus)
         }
         .onChange(of: conversation.aim, initial: true) { _, aim in
             guard let aim else { return focus = nil }
@@ -268,11 +275,35 @@ private struct EntryPlace: View {
     let entry: Conversation.Entry
     let place: RowSight.Place
     let gap: Double
+    /// Higher for what comes sooner, as those that aren't made yet would come after all that
+    /// are. Only VoiceOver needs it: it changes in every row with each entry that comes.
+    let order: Double
     let conversation: Conversation
     let keeper: ScrollKeeper
     let focus: AccessibilityFocusState<Conversation.Entry.ID?>.Binding
+    @Environment(\.groupsForVoiceOver) private var groups
 
     var body: some View {
+        if groups, case .message(let message) = entry.row {
+            room
+                .overlay(alignment: .top) {
+                    TurnHeading(message: message)
+                        .padding(.top, gap)
+                        .accessibilityFocused(focus, equals: entry.id)
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilitySortPriority(order)
+        } else if groups {
+            room.accessibilityFocused(focus, equals: entry.id).accessibilityElement(children: .contain)
+                .accessibilitySortPriority(order)
+        } else {
+            // Only on a container of its own: here an order, even 0, would have the first button
+            // of a row take all of the row, and a touch in its middle miss it.
+            room.accessibilityFocused(focus, equals: entry.id)
+        }
+    }
+
+    private var room: some View {
         Room(height: place.isMade ? nil : (place.height ?? 0) + gap) {
             if place.isMade {
                 EntryView(entry: entry)
@@ -280,7 +311,6 @@ private struct EntryPlace: View {
                         keeper.sight.note(entry, height: $0)
                     }
                     .background { AimedAt(entry: entry, conversation: conversation, keeper: keeper) }
-                    .accessibilityFocused(focus, equals: entry.id)
                     .environment(\.rowPlace, place)
                     .padding(.top, gap)
                     .transition(.identity)
@@ -365,6 +395,9 @@ private struct OlderEntries: View {
                 if !Task.isCancelled { await conversation.loadOlder() }
             }
             .accessibilityLabel("Loading earlier messages")
+            .accessibilityHidden(!conversation.isLoadingOlder)
+            // Before all entries, which have their own.
+            .accessibilitySortPriority(.greatestFiniteMagnitude)
     }
 }
 
@@ -469,6 +502,7 @@ struct EndButton: View {
                 .frame(width: Self.side, height: Self.side)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(isRunning ? "The agent is working" : "")
         .floats(in: .circle, isButton: true)
         .overlay(alignment: .topTrailing) {
             if isRunning { Circle().fill(Shade.link).frame(width: 10, height: 10) }

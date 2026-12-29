@@ -41,6 +41,7 @@ private struct SideStack: View {
     @Bindable var room: SideRoom
     /// Something in it led elsewhere, and what covers the thread may go.
     let onLeave: () -> Void
+    @State private var address = ""
 
     var body: some View {
         NavigationStack(path: $room.stops) {
@@ -52,7 +53,7 @@ private struct SideStack: View {
                     guard room.seeksPages else { return }
                     // The facts above them come in first.
                     try? await Task.sleep(for: .milliseconds(500))
-                    withAnimation { place.scrollTo(ThreadDetails.pages, anchor: .top) }
+                    withAnimation(.unlessStill()) { place.scrollTo(ThreadDetails.pages, anchor: .top) }
                     room.seeksPages = false
                 }
             }
@@ -68,6 +69,25 @@ private struct SideStack: View {
                     .buttonBorderShape(.circle).frame(height: 60).padding(16)
             }
         #endif
+        .alert("Web page", isPresented: $room.asksForAddress) {
+            TextField("Address", text: $address)
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Cancel", role: .cancel) { address = "" }
+            Button("Open") {
+                if let url = SideTab.address(address) {
+                    room.open(.page(url))
+                } else {
+                    // Once this one is gone.
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(400))
+                        room.failure = "That’s no web address."
+                    }
+                }
+                address = ""
+            }
+        }
         .alert("That didn’t work", isPresented: hasFailed, presenting: failure) { _ in
             Button("OK") {}
         } message: {
@@ -189,7 +209,7 @@ private struct MaximizeButton: View {
             systemImage: room.isMaximized
                 ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
         ) {
-            withAnimation(.snappy) { room.isMaximized.toggle() }
+            withAnimation(.unlessStill(.snappy)) { room.isMaximized.toggle() }
         }
         .accessibilityIdentifier("side-maximize")
     }
@@ -216,6 +236,7 @@ private struct SideMenu: View {
                 }
             }
             Button("Files", systemImage: "folder") { room.open(.files) }
+            Button("Web page…", systemImage: "globe") { room.asksForAddress = true }
             Divider()
             Button("Info", systemImage: "info.circle") { room.open(.info) }
             Button("More…", systemImage: "square.grid.2x2") { room.open(.more) }
@@ -227,6 +248,9 @@ private struct SideMenu: View {
             }
         }
         .disabled(room.isOpening)
+        // Apple Vision Pro takes no name from a menu's own label.
+        .accessibilityLabel(room.isOpening ? "Opening" : "Open")
+        .accessibilityHint("Terminal, side chat, files and more beside the thread")
         .accessibilityIdentifier("side-open")
     }
 }

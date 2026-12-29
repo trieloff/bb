@@ -9,6 +9,13 @@ struct InboxPanel: View {
     /// All that waits in the thread.
     let entries: [Attention.Entry]
     let entry: Attention.Entry
+    /// How high all is that's above a question's pictures, and all below them.
+    @State private var wordsHeight = 0.0
+    @State private var answersHeight = 0.0
+
+    private static let gap = 12.0
+    /// Below the last of it.
+    private static let foot = 4.0
 
     private var focus: InboxFocus { shell.inbox }
     private var isHere: Bool { entry.threadID == shell.thread?.threadID }
@@ -24,12 +31,20 @@ struct InboxPanel: View {
         VStack(alignment: .leading, spacing: 6) {
             header.padding(.horizontal, 16)
             FittingScroll(limit: limit) {
-                VStack(alignment: .leading, spacing: 12) {
-                    words
-                    answers
+                VStack(alignment: .leading, spacing: Self.gap) {
+                    VStack(alignment: .leading, spacing: Self.gap) { words }
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { wordsHeight = $0 }
+                    if let question = entry.questionPictures {
+                        FittedQuestionGallery(
+                            question: question, start: wordsHeight + Self.gap,
+                            end: limit - Self.gap - answersHeight - Self.foot, least: 60)
+                    }
+                    VStack(alignment: .leading, spacing: Self.gap) { answers }
+                        .onGeometryChange(for: Double.self) { $0.size.height } action: { answersHeight = $0 }
                 }
+                .coordinateSpace(.named(FittedQuestionGallery.space))
                 .padding(.horizontal, 16)
-                .padding(.bottom, 4)
+                .padding(.bottom, Self.foot)
             }
         }
         .padding(.top, 6)
@@ -39,7 +54,7 @@ struct InboxPanel: View {
         .opacity(isDone ? 0.45 : 1)
         .environment(\.isInPanel, true)
         // The rest is for the question, the names and what's below them.
-        .environment(\.designHeight, min(max(140, limit - 165), 260))
+        .environment(\.designHeight, designHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.contextMenuPreview, shape)
         .contextMenu { EntryActions(focus: focus, entry: entry, open: opening) }
@@ -49,8 +64,20 @@ struct InboxPanel: View {
 
     private var shape: RoundedRectangle { .init(cornerRadius: BoxSize.radius, style: .continuous) }
 
-    /// Designs are there to be looked at, and get more of the room.
-    private var limit: Double { max(115, shell.room * (entry.hasPictures ? 0.6 : 0.45) - 70) }
+    /// Pictures are there to be looked at, and get more of the room. In whole points: what's as
+    /// high as a part of a pixel is rounded now up, now down, and the layout wouldn't end.
+    private var limit: Double {
+        let isPictured = entry.hasPictures || entry.questionPictures != nil
+        let usual = max(115, shell.room * (isPictured ? 0.6 : 0.45) - 70).rounded(.down)
+        guard entry.questionPictures != nil else { return usual }
+        // A question's pictures leave all the rest in view, for which it may get higher.
+        let needed = wordsHeight + answersHeight + 2 * Self.gap + Self.foot + 100
+        return max(usual, min(needed, shell.room * 0.8 - 70).rounded(.down))
+    }
+
+    private var designHeight: Double {
+        entry.questionPictures == nil ? min(max(140, limit - 165), 260) : 140
+    }
 
     // MARK: - What it's about
 

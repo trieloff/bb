@@ -17,15 +17,19 @@ private final class BoardStub: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var notes: String?
     /// What the plugin answers about its coordinators, where it's not the usual.
     nonisolated(unsafe) static var coordinatorsStatus: Int?
+    /// Up to when the thread was read, if somebody was there.
+    nonisolated(unsafe) static var readAt: Int?
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
 
-    private static let thread = """
-        {"id":"t","projectId":"p","title":"T","runtime":{"displayStatus":"idle"},"latestAttentionAt":1,
-         "updatedAt":1
+    private static var thread: String {
         """
+        {"id":"t","projectId":"p","title":"T","runtime":{"displayStatus":"idle"},"latestAttentionAt":1,
+         "lastReadAt":\(readAt.map(String.init) ?? "null"),"updatedAt":1
+        """
+    }
 
     override func startLoading() {
         let url = request.url!
@@ -91,6 +95,7 @@ struct ThreadBoardTests {
         BoardStub.inbox = nil
         BoardStub.notes = nil
         BoardStub.coordinatorsStatus = nil
+        BoardStub.readAt = nil
         let profile = ServerProfile(
             id: "board", label: "Board", serverURL: URL(string: "http://\(BoardStub.host)")!,
             mode: .direct)
@@ -111,6 +116,42 @@ struct ThreadBoardTests {
         board.attach(session)
         await board.refresh()
         #expect(board.hasLoaded && board.knowsCoordinators == knows)
+    }
+
+    /// It was half a minute, in which everything looked like an ordinary thread.
+    @Test func asksSoonForTheFirstListOfCoordinators() async throws {
+        let session = try #require(board.session)
+        board.attach(nil)
+        BoardStub.isCoordinator = true
+        BoardStub.coordinatorsStatus = 500
+        board.attach(session)
+        let watching = Task { await board.watch() }
+        defer { watching.cancel() }
+        try await until { board.hasLoaded }
+        #expect(!board.knowsCoordinators)
+        BoardStub.coordinatorsStatus = nil
+        try await until { board.knowsCoordinators }
+        #expect(board.decisions?.coordinators["t"] != nil)
+    }
+
+    /// The list was being read when the thread was, and had it unread for ten seconds more.
+    @Test func showsAtOnceThatAThreadWasRead() async throws {
+        #expect(board.thread("t")?.state == .unread)
+        BoardStub.delay = 0.3
+        let read = Task { await board.refresh() }
+        try await Task.sleep(for: .seconds(0.1))
+        BoardStub.readAt = 5
+        let learning = Task { await board.learn("t", readAt: 5) }
+        try await until { board.thread("t")?.isUnread == false }
+        await read.value
+        #expect(board.thread("t")?.isUnread == false, "The older answer brings it back")
+        await learning.value
+        #expect(board.thread("t")?.state == .idle)
+
+        // Somebody marks it as unread again, on another device.
+        BoardStub.readAt = nil
+        await board.refresh()
+        #expect(board.thread("t")?.isUnread == true)
     }
 
     /// A read that began before a change ends after it, with the old state.

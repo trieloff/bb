@@ -83,7 +83,15 @@ private struct StopView: View {
                     pile
                     Swiped(focus: focus) {
                         VStack(alignment: .leading, spacing: InboxSize.gap) {
-                            if part != .answers { card(entry) }
+                            if part != .answers {
+                                card(entry)
+                                if let question = entry.questionPictures, size.height > 0 {
+                                    FittedQuestionGallery(
+                                        question: question,
+                                        end: size.height - (part == .card ? 16 : roomForAnswers(entry)),
+                                        alignment: .center)
+                                }
+                            }
                             if part != .card { answers(entry) }
                             if part != .answers, !places.isStacked, !places.answersInThreads {
                                 LatestWords(entry: entry) { open(entry) }
@@ -99,8 +107,9 @@ private struct StopView: View {
                     .disabled(isDone)
                     .opacity(isDone ? 0.45 : 1)
                     .environment(\.sideRoom, 16 + max(0, size.width - InboxSize.measure) / 2)
-                    .environment(\.designHeight, max(200, size.height * 0.44))
+                    .environment(\.designHeight, designHeight(entry))
                 }
+                .coordinateSpace(.named(FittedQuestionGallery.space))
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
             .scrollPosition($position)
@@ -115,6 +124,16 @@ private struct StopView: View {
                 }
             }
         }
+    }
+
+    private func designHeight(_ entry: Attention.Entry) -> Double {
+        // With pictures of the question above them, each gets a part of the room.
+        entry.questionPictures == nil ? max(200, size.height * 0.44) : max(130, size.height * 0.22)
+    }
+
+    /// For the first of them to be in view.
+    private func roomForAnswers(_ entry: Attention.Entry) -> Double {
+        entry.hasPictures ? designHeight(entry) + InboxSize.target + 40 : 90
     }
 
     @ViewBuilder

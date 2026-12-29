@@ -28,6 +28,10 @@ final class ServerSession {
     @ObservationIgnored private var renewal: Task<Void, Never>?
     @ObservationIgnored private var signIn: Task<Void, Never>?
     @ObservationIgnored private var expiresAt: Date?
+    /// How often in a row bb connect couldn't be reached.
+    @ObservationIgnored private var losses = 0
+    /// The time until the next attempt after the first of those, which doubles with each.
+    @ObservationIgnored var patience: TimeInterval = 2
 
     init(profile: ServerProfile, credentials: CredentialStore, client: ConnectClient) {
         self.profile = profile
@@ -74,6 +78,7 @@ final class ServerSession {
                 server: profile.serverURL, credential: credential)
             await install(cookie)
             expiresAt = cookie.expiresAt
+            losses = 0
             state = .ready
             scheduleRenewal(
                 after: max(
@@ -82,11 +87,14 @@ final class ServerSession {
         } catch ConnectClient.Failure.unauthorized {
             state = .needsPairing
         } catch {
+            guard !Task.isCancelled else { return }
             // A session still valid keeps working while bb connect is away.
             if let expiresAt, expiresAt > .now {
                 scheduleRenewal(after: Self.minimumRenewalDelay)
             } else {
                 state = .failed(error.localizedDescription)
+                scheduleRenewal(after: min(Self.minimumRenewalDelay, patience * pow(2, Double(losses))))
+                losses += 1
             }
         }
     }

@@ -41,17 +41,17 @@ main branch, as above; a released version may lack what the app asks for.
 
 These come with bb. Turn one off, and what it does is missing in the app too:
 
-| Plugin                 | In the app                              |
-| ---------------------- | --------------------------------------- |
-| `bb--git`              | A thread's changes                      |
-| `bb--github-pr-status` | Pull requests in lists and details      |
-| `inline-vis`           | Pages in messages                       |
-| `side-chat`            | Side chats                              |
-| `secrets`              | The form for keys and passwords         |
-| `automations`          | When a thread's automation runs next    |
-| `push-notifications`   | How loud a thread is                    |
-| `ask-user-question`    | Questions an agent asks                 |
-| `connect`              | Pairing, and reaching bb from elsewhere |
+| Plugin                 | In the app                                                  |
+| ---------------------- | ----------------------------------------------------------- |
+| `bb--git`              | A thread's changes                                          |
+| `bb--github-pr-status` | Pull requests in lists and details                          |
+| `inline-vis`           | Pages in messages                                           |
+| `side-chat`            | Side chats                                                  |
+| `secrets`              | The form for keys and passwords                             |
+| `automations`          | When a thread's automation runs next                        |
+| `push-notifications`   | How loud a thread is                                        |
+| `ask-user-question`    | Questions an agent asks                                     |
+| `connect`              | Pairing, reaching bb from elsewhere, and a thread's servers |
 
 ## What's native everywhere
 
@@ -259,9 +259,14 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   list is, what it's at, and for how long. A running command says that itself. The
   message box has the button that stops it.
 - **Details**: open decisions, pull requests in words, the threads a thread started,
-  its changes, the pages and pictures in it, its machine, model, memory and
-  notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
+  the servers it shares, its changes, the pages and pictures in it, its machine, model,
+  memory and notifications. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
+- **Servers** a thread shares through bb connect are in its details, each with its port and
+  address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
+  thread shared one, so the app takes those the loaded messages link to or have a
+  `bb connect expose` for (`Details/SharedServers.swift`). One is listed until it's
+  unexposed, whether it still answers or not.
 - **What's open beside a thread** is in its details, the same tabs as in bb's other
   windows. The app shows changes and files itself: diffs and code in colours, with
   their line numbers, Markdown laid out with its pictures, HTML as a live page with
@@ -348,7 +353,10 @@ With the [Decisions](#plugins) plugin on the server:
   small things only you can do. Answer with a tap, or in your own words, typed or
   spoken. The next card follows, and for five seconds the answer can be taken
   back. Swipe, or tap one in the pile, to go to another; what you began stays.
-  Options with pictures stand side by side, as large as there's room. Tap one to
+  Pictures of what's asked about stand above the answers, as large as leaves the first
+  answer in view, or over the message box all of them, and open as those in a thread do.
+  The place of each is there before it loads. A talk's card has them, too. Options with
+  pictures stand side by side, as large as there's room. Tap one to
   see it on the whole screen, or in a window of its own on Vision Pro. There you
   can switch between them, take one, or draw on it with the system's tools: what
   you draw goes along with your answer, which needs a bb-decisions that takes
@@ -627,6 +635,50 @@ with a TestFlight build and the plugin installed:
 - Switched off in the sliders' menu, it stays away.
 - After a night with the Mac asleep it says how old it is, and catches up in the morning.
 
+## In the car
+
+"Hey Siri, start DoubbleVision" opens the app on the car's screen, and the talk begins by
+itself and fills the screen, as it does whenever the app comes to that screen. "7 for you"
+leads to what can be decided while driving, without keys, passwords and small things to do.
+Designs and colours are there as large pictures, and a tap on one is the answer; the others
+are rows, and open a card with the answers that take one tap. For five seconds there's Undo.
+What a question is about is pictured above its answers, on its card. Meanwhile the talk
+goes on in a corner, and "Talk" gives it the whole screen again. It also goes on while the
+map is in front.
+
+- `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its
+  templates: CarPlay draws them, the app only fills them in. Before iOS 27 there's no corner
+  for the talk, so going to the list ends it.
+- `CarDesk` has the talk and what waits. It asks the server itself, as the app may have no
+  window on the iPhone. `CarPlan` decides what to show and say.
+- The talk is the watch's (`Watch/Talk`), and not the page's: a page gets no microphone
+  while the iPhone is locked.
+
+Apple has to allow an app in CarPlay, and only from iOS 26.4 on for apps to talk with:
+
+1. Ask for it at [developer.apple.com/carplay](https://developer.apple.com/carplay/), as a
+   voice-based conversational app.
+2. Once it's granted, turn on the capability for the App ID, and make its App Store profile
+   anew.
+3. Add `BB_VISION_IPHONE_ENTITLEMENTS = Car` to `Config/Local.xcconfig`.
+
+Until then the app is signed without it and isn't in CarPlay. A build for the Simulator
+always has it. It's silent there, as on the watch.
+
+## Siri and Shortcuts
+
+`Sources/Siri/SiriIntents.swift` has what Siri can do, on every device but the watch:
+
+| Say                                            | What happens                                        |
+| ---------------------------------------------- | --------------------------------------------------- |
+| "Start DoubbleVision", "Talk to DoubbleVision" | The app opens with a talk                           |
+| "What's waiting in DoubbleVision"              | Siri says how many things wait, and the first three |
+| "Answer the next question in DoubbleVision"    | Siri reads it and takes one of its answers          |
+| "Open the Inbox in DoubbleVision"              | The app opens there                                 |
+
+`INAlternativeAppNames` in `Config/Info.plist` tells Siri that the name is said "double
+vision". Each phrase has to have the app's name in it.
+
 ## Links
 
 | Link                             | Opens                                                           |
@@ -661,6 +713,8 @@ const remove = toolbar?.set("voice", {
 - `symbol` names one of Apple's SF Symbols, `icon` one of bb's icons for when
   there's no such symbol.
 - `isOn`, `isDisabled` and `isDestructive` change how it looks.
+- The app keeps a button's place for the next start, so offer it within ten seconds of the
+  page's. What's pressed before that runs once it's there.
 - Tapping the button calls `onSelect(null)`. Holding it opens `menu`, and
   `onSelect` gets the `id` of what is chosen there.
 - `setLevel(id, 0…1)` fills symbols that can show a level, such as `waveform`, as
@@ -702,9 +756,16 @@ the talk goes on whatever the app shows.
   buttons are never disabled (`disabledInBar`), only faint (`UIImage.inBar`), and lists have
   no control for pulling (`refreshedByPulling`); ⌘R loads them again. bb's theme is given to
   the window itself (`windowTheme`), or its title would keep the Mac's.
+  The page says which it is only once it has loaded, so each server's is remembered on the
+  device (`AppModel.theme`).
 - In the message box, Return sends, and with Shift, Option, Control or Command it begins a
   new line. The Mac writes line ends by itself, so both are key commands
   (`ComposerText.swift`).
+- The Mac corrects a word without asking the text view first. So `WordKeeper.swift` puts a
+  known word back right after. The words are those of several threads (`ThreadWords.swift`),
+  which bb-decisions with `listWords` finds once an hour. A spelling picked from the menu
+  stays. The message box has this, also for a new thread. An iPhone does ask, but a tap on a
+  word above its keyboard looks the same as a correction, so it isn't refused there.
 - The menu bar has a new thread (⌘N), a new project (⇧⌘N), the places (⌘1 to ⌘4), the
   servers, the sidebar (⌃⌘S), back (⌘[), forward (⌘]) and the palette (⌘K)
   (`AppCommands.swift`).
@@ -794,7 +855,8 @@ wallpapers for minutes. The app goes before each run, with all it kept. A simula
 has grown past 3 GB is erased, and so is each that's shut down while the Mac has less
 than 50 GB free. Screen Time's service is stopped once a simulator has started:
 WebKit asks it about every web page and waits, and on iOS 27.1 it can hang from the start,
-which holds up the whole app.
+which holds up the whole app. iOS's introduction to the iPad's keyboard counts as seen, as it
+would swallow what a test types.
 
 The UI tests tap through the app and are skipped without a server.
 `UITests/stand-in-server.mjs` adds what they need to `apps/demo-server`: live
@@ -803,6 +865,11 @@ what agents ask, queued messages and work under way (`stand-in-pending.mjs`), th
 to search for (`stand-in-search.mjs`), screenshots in the simulator's photos
 (`stand-in-shots.mjs`), topics (`stand-in-topics.mjs`), calls of each
 kind that has a look (`stand-in-looks.mjs`), and a bb connect.
+
+For a test of what happens without an answer, `fail` in `UITests/Rehearsing.swift` has it
+refuse what the app asks for at an address, or break off the connection
+(`stand-in-failures.mjs`), until `recover`. `begin(failing:)` does so from the start, also
+for what bb's page asks for.
 
 Photos takes a picture for a screenshot if its EXIF comment says "Screenshot", as iOS
 notes it. The stand-in server writes that into its own.
@@ -816,6 +883,9 @@ is kept with the results and the app is launched again. Nothing is animated or g
 on after a drag, unless you pass `--animated`.
 Wait for what you need with `expect` or `until`, which look many times a second.
 XCTest's own waits take at least a second each.
+
+`typeKey(.return, modifierFlags: [])` never reaches the app while the on-screen keyboard is
+up. `typeText("\n")` does arrive, as the on-screen Return.
 
 To run them from Xcode, start the servers yourself and name them in the scheme's
 environment:
@@ -1001,6 +1071,9 @@ the width that leaves and enlarges it as a whole, as most pages have sizes in pi
 part of it runs inside of the page, unseen by its scripts, and tells once that someone put
 something in. The page then stays, however far away it is.
 
+SVG pictures are drawn by WebKit (`DrawnPicture`), as the system reads none, and are PNGs from
+then on. Badges are left out.
+
 A connection to the provider that's lost and found again leaves nothing in the thread. While it
 is lost, the running step says so.
 
@@ -1008,18 +1081,25 @@ bb's timeline doesn't say when a script or a plugin sent a message in the person
 name. `packages/vision-timeline/src/automated.ts` knows them by how they begin:
 "Callback: …", "[watch] …", "Daily check (automated reminder …)", "Shop janitor: …", and the
 two of the Decisions plugin. bb notes which plugin sent one (`originPluginId`), but only in the
-thread's events, and nothing at all for a script that runs `bb thread tell`.
+thread's events, so the app asks for those of the messages it shows (`src/origins.ts`). Some
+plugins pass on what the person said or tapped, such as Audio and Decisions, and theirs stay
+the person's own. Of a script that runs `bb thread tell` bb notes nothing.
 
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
 where they would be, by `data-thread-window`, `data-page-scroll-viewport` and
 `data-scroll-footer`, and what lies over them.
-`Sources/Shell/PageConversation.swift` is the app's half. On iPhone and iPad the
-app's messages are behind the page, which lets touches on them through. On Apple
-Vision Pro they are in front, and go behind the page while something of its own
-covers them, such as a dialog. They keep clear of the strip the "Thread context"
+`Sources/Shell/PageConversation.swift` is the app's half. The app's messages are in
+front, and go behind the page while something of its own covers them, such as a
+dialog. The holder of a button the app has taken doesn't count: `toolbar.js` sees to
+it that it gets no touches. They keep clear of the strip the "Thread context"
 card takes. A thread the app can't load, and one beside another in the
 page, stay the page's.
+
+A thread that couldn't be read is read again, after two seconds and then ever less often,
+for as long as somebody looks at it. The box says so after a few times. Only what the app
+can't make sense of goes to the page (`Conversation.Outlook`), and of a thread the server
+doesn't have the app says so itself.
 
 `Sources/Conversation/Pending.swift` has what a thread waits with: what its
 agents ask and the messages queued. The package puts both into words too, in
@@ -1144,7 +1224,8 @@ than this:
   nothing of it, and is given only what's chosen. The system says so itself in a card with an
   OK, each time until the first screenshot was chosen, and never again. It cuts the thumbnails
   square. The app can't tell whether there are any, so without one the system's "No Photos" is
-  in the tray.
+  in the tray. A new one is there when the person comes back from another app. While the tray
+  stays in front, the simulator's picker may take half a minute to show it.
 - **Mac**: `ShotFolder` reads the folder where the Mac puts them. The person chooses it in the
   system's panel when they switch the tray on, and a bookmark that only allows reading
   remembers it. The app is in the sandbox and can't get at it any other way, nor learn which
@@ -1252,7 +1333,8 @@ page when they don't recognise it. When the web app changes, look here first.
 - An HTML file runs in the frame that pages in messages have, without cookies or a way
   to the app. `Sources/Conversation/PageFiles.swift` hands it the files beside it at
   `bb-file://`. It can show them all, but its scripts can only read what pages are made
-  of, scripts, styles and fonts, from its own folder. `filePage` in
+  of, scripts, styles and fonts, from its own folder. The page itself is at an address there
+  too, or its scripts could `import()` nothing, and films go to it in parts. `filePage` in
   `packages/vision-timeline` leaves a page's looks alone, unless it's a part of one or
   uses the colours of bb's theme.
 - `Resources/dialogs.js` reads the page's dialogs: their title, words, fields,

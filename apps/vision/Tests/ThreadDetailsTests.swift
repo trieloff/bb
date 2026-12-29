@@ -42,7 +42,7 @@ struct ThreadDetailsTests {
         let failing = try pull("open", "checks_failed", "failing", failed: 2, inMergeQueue: "true")
         #expect(failing.sign == .pullQueued && failing.status?.tone == .problem)
         #expect(failing.standing == "Queued, 2 failing")
-        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests")
+        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, one with a problem")
     }
 
     @Test func offersToMergeOnlyWhatGitHubTakes() throws {
@@ -70,7 +70,8 @@ struct ThreadDetailsTests {
         func figure(_ pulls: PullRequest...) -> ThreadFigure? { .pulls(pulls) }
         #expect(figure() == nil)
         #expect(figure(ready, merged)?.spoken == "1 open pull request")
-        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests")
+        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests, one with a problem")
+        #expect(figure(broken)?.spoken == "1 open pull request with a problem")
         #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.sign.shade)
         #expect(figure(merged)?.spoken == "1 pull request")
     }
@@ -88,6 +89,20 @@ struct ThreadDetailsTests {
         let many = ThreadFigure.changes(.init(files: 9, insertions: 12_400, deletions: 0))
         #expect(many?.spoken == "12400 lines added, 0 removed")
         #expect((many?.pieces.first?.text.count ?? 9) <= 5)
+    }
+
+    @Test("Lists tell only how big the changes are", arguments: [
+        (0, 0, "<10"), (6, 3, "<10"), (6, 4, "10"), (99, 0, "10"), (0, 384, "100"),
+        (999, 1, 1_000.formatted(.number.notation(.compactName))),
+        (125_000, 384, 100_000.formatted(.number.notation(.compactName))),
+    ])
+    func tellsMagnitude(added: Int, removed: Int, text: String) {
+        let changes = ThreadFacts.Changes(files: 1, insertions: added, deletions: removed)
+        #expect(ThreadFigure.magnitude(of: changes)?.pieces.map(\.text) == [text])
+    }
+
+    @Test func tellsNoMagnitudeWithoutChanges() {
+        #expect(ThreadFigure.magnitude(of: .init()) == nil)
     }
 }
 

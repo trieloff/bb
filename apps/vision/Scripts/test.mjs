@@ -118,6 +118,7 @@ const SIMULATORS = {
       "SmokeTests/testKeepsItsRowsWhereTheyWere",
       "SmokeTests/testKeepsTheBarsSignsLegible",
       "SmokeTests/testKeepsTheTalkFromTabToTabAndInASheet",
+      "SmokeTests/testNamesTheSearch",
       "SmokeTests/testNarrowsASearchDownAndWidensItAgain",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
       "SmokeTests/testOpensTheSettingsOfBB",
@@ -127,6 +128,7 @@ const SIMULATORS = {
       "SmokeTests/testShowsPicturesSideBySide",
       "SmokeTests/testShowsTheCards",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
+      "SmokeTests/testShowsWhatAQuestionIsAbout",
       "SmokeTests/testSwipesAThread",
       "SmokeTests/testTicksOffSmallThings",
       "SmokeTests/testWakesAThreadInItsBox",
@@ -154,6 +156,7 @@ const SIMULATORS = {
       "SmokeTests/testEntersAKeyFromTheInbox",
       "SmokeTests/testFindsAThreadInSpiteOfAMistake",
       "SmokeTests/testFindsThingsOfEveryKind",
+      "SmokeTests/testFoldsWhatWaitsInAnArchivedThread",
       "SmokeTests/testGivesTheCursorBackToTheMessage",
       "SmokeTests/testGoesBackAndForwardThroughThreads",
       "SmokeTests/testGoesBackToTheListFromAThread",
@@ -174,9 +177,11 @@ const SIMULATORS = {
       "SmokeTests/testKeepsTheThreadFromTabToTab",
       "SmokeTests/testKeepsTheThreadInItsPlaceBesideTheSidebars",
       "SmokeTests/testLaysTheListOverAnUprightThread",
+      "SmokeTests/testMarksAThreadAsReadBesideIt",
       "SmokeTests/testMaximizesWhatIsOpen",
       "SmokeTests/testNamesTheSearch",
       "SmokeTests/testOpensAThreadInItsOwnWindowAndReturns",
+      "SmokeTests/testOpensAWebPageBesideTheThread",
       "SmokeTests/testOpensAndClosesTabs",
       "SmokeTests/testOpensAndClosesTheHeaderOverAThread",
       "SmokeTests/testOpensTheSettingsOfBB",
@@ -192,6 +197,7 @@ const SIMULATORS = {
       "SmokeTests/testShowsPicturesSideBySide",
       "SmokeTests/testShowsTheCards",
       "SmokeTests/testShowsThePagesButtonsInTheBar",
+      "SmokeTests/testShowsWhatAQuestionIsAbout",
       "SmokeTests/testShowsWhatWaitsInTheNextThread",
       "SmokeTests/testSwitchesToTheOtherThreadAndBack",
       "SmokeTests/testTicksOffSmallThings",
@@ -421,6 +427,14 @@ async function stopScreenTime(udid) {
   const agent = "com.apple.ScreenTimeSettingsAgent";
   const stop = ["launchctl", "bootout", `${domain}/${agent}`];
   await run(XCRUN, ["simctl", "spawn", udid, ...stop], {
+    patience: 30 * SECOND,
+  });
+}
+
+async function skipKeyboardTour(udid) {
+  const shown = ["KeyboardDidShowProductivityTutorial", "-bool", "true"];
+  const write = ["defaults", "write", "com.apple.keyboard.preferences"];
+  await run(XCRUN, ["simctl", "spawn", udid, ...write, ...shown], {
     patience: 30 * SECOND,
   });
 }
@@ -703,6 +717,7 @@ async function test(name, port, build, { only, skip }, suffix) {
     );
     await letAppearanceChange(udid);
     await stopScreenTime(udid);
+    await skipKeyboardTour(udid);
     await forgetLastRun(udid, testRun, platform);
     const tests = await timed(() =>
       run(

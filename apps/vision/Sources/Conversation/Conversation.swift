@@ -7,7 +7,10 @@ import Observation
 final class Conversation {
     enum Phase: Equatable {
         case loading, ready
+        /// The app can't make anything of it, but the page may.
         case failed(String)
+        /// The server has no such thread.
+        case gone
     }
 
     /// An entry that keeps its place while what it shows changes, so that one
@@ -24,11 +27,30 @@ final class Conversation {
         }
     }
 
+    private struct Gist: Equatable {
+        let showpieces: [Showpiece]
+        let traces: ServerTraces
+        var isEmpty: Bool { showpieces.isEmpty && traces.isEmpty }
+
+        init(_ row: TimelineRow) {
+            showpieces = Showpiece.all(in: row)
+            traces = ServerTraces(row)
+        }
+    }
+
     let threadID: String
     let projectID: String?
     let pending: Pending
     private(set) var phase: Phase = .loading
     private(set) var entries: [Entry] = []
+    /// The pages, surfaces and pictures in the messages that are here, the latest first.
+    /// This and the next are kept, as the details and the header would else be made anew
+    /// with each piece of an answer.
+    private(set) var showpieces: [Showpiece] = []
+    /// What the messages say of servers.
+    private(set) var serverTraces = ServerTraces()
+    /// Those of each row that has any.
+    @ObservationIgnored private var gists: [Entry.ID: Gist] = [:]
     private(set) var working: TimelineEngine.Working?
     /// What the agent did, if nothing was said since.
     var lastRun: AgentRun? {
@@ -42,7 +64,10 @@ final class Conversation {
     private(set) var stopFailure: String?
     private(set) var hasOlder = false
     /// Whether the server can't be reached for longer than a moment.
-    private(set) var isCutOff = false
+    var isCutOff: Bool { isFeedLost || lostReads > Self.fewReads }
+    private var isFeedLost = false
+    /// How often in a row it couldn't be read.
+    private var lostReads = 0
     private(set) var isLoadingOlder = false
     /// Counts the messages the person sent since the conversation opened, for
     /// the view to go to the end with each.
@@ -54,6 +79,8 @@ final class Conversation {
     /// Whether the thread can go on from an earlier message, once or again.
     private(set) var canFork = false
     private(set) var canEdit = false
+    /// What the thread's agent is called, for who can't see whose words are where.
+    private(set) var agentName: String?
     /// The plugins the server runs, by id.
     private(set) var plugins: Set<String> = []
     /// The message the person just sent, until the server has it.
@@ -64,8 +91,12 @@ final class Conversation {
     struct About: Equatable, Sendable {
         let projectID, providerID: String
         let environmentID: String?
-        /// Whether nothing more can be said in it.
         let isArchived: Bool
+        /// Whether the place it worked at is gone.
+        var hasLostPlace = false
+
+        /// Whether nothing more can be said in it.
+        var isClosed: Bool { isArchived || hasLostPlace }
     }
 
     struct Aim: Equatable {
@@ -99,12 +130,24 @@ final class Conversation {
     @ObservationIgnored private let pause = LiveFeed.Pause()
     @ObservationIgnored private var isSeeking = false
     @ObservationIgnored private var engine: TimelineEngine?
-    @ObservationIgnored private var isRendering = false
+    @ObservationIgnored private var drawing: Task<Void, Never>?
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var isOpening = false
     @ObservationIgnored private var nextTry: Task<Void, Never>?
+    /// The time until the first of those, which doubles with each.
+    @ObservationIgnored var patience = Duration.seconds(2)
+    private static let mostPatience = Duration.seconds(60)
+    private static let fewReads = 2
+    /// How many views follow it. Going from one to the next, there are two for a moment.
+    @ObservationIgnored private var followers = 0
+    /// Whether to look again if its place is still there.
+    @ObservationIgnored private var doubtsPlace = true
+    @ObservationIgnored private var knowsPlugins = false
     /// What the person opened that still has to load.
     @ObservationIgnored private var awaited: Set<String> = []
+    @ObservationIgnored private var learning: Task<Void, Never>?
+    /// Whether the server doesn't say who sent what.
+    @ObservationIgnored private var hidesOrigins = false
     @ObservationIgnored private var growth = ScrollKeeper.Growth.atEnd
     @ObservationIgnored private var lastSent: String?
     @ObservationIgnored private var providers: [String: Provider] = [:]
@@ -120,43 +163,57 @@ final class Conversation {
         }
     }
 
-    /// Follows the thread until the caller stops.
+    /// Follows the thread until the caller stops, however long the server is away.
     func follow() async {
+        followers += 1
+        defer {
+            followers -= 1
+            if followers == 0 { nextTry?.cancel() }
+        }
         do {
             let engine = try engine ?? TimelineEngine()
             self.engine = engine
+            if phase != .ready { phase = .loading }
+            doubtsPlace = true
             let left = max(readBefore().map { Double($0.milliseconds) } ?? 0, lastReadAt ?? 0)
             leftAt = left > 0 ? left : nil
             isArriving = true
             // Where an earlier visit led to is over.
             if wanted == nil { aim = nil }
             try await engine.visit()
+            hidesOrigins = false
             // The page shows up sooner than the live connection stands.
-            try await read(engine)
-            await arrive()
-            Task { await readPlugins() }
+            await catchUp(engine)
             for await event in LiveFeed.events(session, threadID: threadID, pause: pause) {
                 try Task.checkCancellation()
                 await take(event, engine)
             }
         } catch is CancellationError {
-        } catch let error as URLError where error.code == .cancelled {
         } catch {
-            if entries.isEmpty { phase = .failed(error.localizedDescription) }
+            if phase != .ready { phase = .failed(error.localizedDescription) }
         }
     }
 
     private func take(_ event: LiveFeed.Event, _ engine: TimelineEngine) async {
         switch event {
-        case .lost: isCutOff = true
+        case .lost: isFeedLost = true
         case .connected:
-            isCutOff = false
+            isFeedLost = false
+            doubtsPlace = true
+            hidesOrigins = false
             onTabsChange()
             await catchUp(engine)
         case .message(let json):
             if json.contains("\"tabs-changed\"") { onTabsChange() }
+            if json.contains("\"environment-changed\"") { doubtsPlace = true }
             switch try? await engine.hear(json) {
-            case .applied: await render()
+            case .applied:
+                // A message of the person's own is awaited, and shows at once.
+                if echo == nil, json.contains("\"role\":\"user\"") {
+                    await learnOrigins(engine)
+                } else {
+                    await render()
+                }
             case .thread, .refetch: await catchUp(engine)
             case .ignored, nil: break
             }
@@ -175,17 +232,67 @@ final class Conversation {
         String(decoding: try await get(path, query), as: UTF8.self)
     }
 
-    /// Reads what changed, and once more a little later if that didn't work: the
+    /// Reads what changed, and again a little later as long as that doesn't work: the
     /// next change may be long in coming.
     private func catchUp(_ engine: TimelineEngine) async {
         nextTry?.cancel()
         nextTry = nil
-        let isRead = (try? await read(engine)) != nil
-        guard !isRead || pending.isStale, !Task.isCancelled, nextTry == nil else { return }
-        nextTry = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(2))
-            guard !Task.isCancelled else { return }
-            try? await self?.read(engine)
+        guard await !hasRead(engine), !Task.isCancelled, nextTry == nil else { return }
+        nextTry = Task { [weak self, patience] in
+            var pause = patience
+            while true {
+                try? await Task.sleep(for: pause)
+                guard !Task.isCancelled, let self, await !hasRead(engine) else { return }
+                pause = min(pause * 2, Self.mostPatience)
+            }
+        }
+    }
+
+    /// Answers whether there's no more to be had for now.
+    private func hasRead(_ engine: TimelineEngine) async -> Bool {
+        do {
+            try await read(engine)
+        } catch {
+            guard !Task.isCancelled else { return false }
+            let outlook = Outlook(after: error, signsInItself: session.profile.mode == .connect)
+            if outlook == .later {
+                lostReads += 1
+                return false
+            }
+            // What's here stays, whatever the server says of it now.
+            if phase != .ready {
+                phase = outlook == .never ? .gone : .failed(error.localizedDescription)
+            }
+            return true
+        }
+        if lostReads > 0 { lostReads = 0 }
+        if doubtsPlace { Task { await readPlace() } }
+        Task { await readPlugins() }
+        await arrive()
+        return !pending.isStale
+    }
+
+    /// What's to be expected of a thread that couldn't be read.
+    enum Outlook: Equatable {
+        /// It may come once the server can be reached again.
+        case later
+        case never
+        /// Only the page may know what to do.
+        case page
+
+        init(after error: any Error, signsInItself: Bool) {
+            switch error {
+            case is CancellationError, is URLError: self = .later
+            case let failure as ThreadBoard.RequestFailure:
+                self =
+                    switch failure.status {
+                    case _ where failure.isMissing: .never
+                    case 401, 403: signsInItself ? .later : .page
+                    case 408, 425, 429, 500...: .later
+                    default: .page
+                    }
+            default: self = .page
+            }
         }
     }
 
@@ -196,7 +303,34 @@ final class Conversation {
         try await readTimeline(engine)
         try await state
         await cards
+        await learnOrigins(engine)
+    }
+
+    /// Learns which messages a plugin sent, and draws. For a moment that waits: what a plugin
+    /// sent would look like the person's own, and then change.
+    private func learnOrigins(_ engine: TimelineEngine) async {
+        guard !hidesOrigins, (try? await engine.originsQuery()) != nil else { return await render() }
+        if learning == nil {
+            learning = Task {
+                await readOrigins(engine)
+                learning = nil
+                await render()
+            }
+        }
+        let end = ContinuousClock.now + .milliseconds(600)
+        while learning != nil, .now < end, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(15)) }
         await render()
+    }
+
+    private func readOrigins(_ engine: TimelineEngine) async {
+        for _ in 0..<Self.mostSteps {
+            guard let query = try? await engine.originsQuery() else { return }
+            do {
+                try await engine.addOrigins(text("threads/\(threadID)/events", query))
+            } catch {
+                return hidesOrigins = true
+            }
+        }
     }
 
     private func readTimeline(_ engine: TimelineEngine) async throws {
@@ -229,14 +363,18 @@ final class Conversation {
             lists, status: thread.status, displayStatus: thread.runtime.displayStatus, with: engine)
         // What the person just wrote waits, and shows as that.
         if hasNew { echo = nil }
+        let isSamePlace = about?.environmentID == thread.environmentId
         let about = About(
             projectID: thread.projectId, providerID: thread.providerId,
-            environmentID: thread.environmentId, isArchived: thread.archivedAt != nil)
+            environmentID: thread.environmentId, isArchived: thread.archivedAt != nil,
+            hasLostPlace: isSamePlace && self.about?.hasLostPlace == true)
+        if !isSamePlace { doubtsPlace = true }
         if about != self.about { self.about = about }
         let readAt = [leftAt, thread.lastReadAt].compactMap(\.self).min()
         leftAt = nil
         if lastReadAt != thread.lastReadAt { lastReadAt = thread.lastReadAt }
         let provider = await provider(thread.providerId)
+        if agentName != provider?.displayName { agentName = provider?.displayName }
         canFork =
             provider?.capabilities?.supportsFork == true && thread.environmentId != nil
             && thread.archivedAt == nil
@@ -248,9 +386,28 @@ final class Conversation {
                 statusChangedAt: thread.statusChangedAt, lastReadAt: readAt, latestAttentionAt: thread.latestAttentionAt))
     }
 
+    /// The server refuses to say more in a thread whose place it took down.
+    private func readPlace() async {
+        struct Place: Decodable {
+            let status, hostLifecycle: String?
+            var isGone: Bool { status == "destroyed" || (hostLifecycle ?? "active") != "active" }
+        }
+        doubtsPlace = false
+        guard let id = about?.environmentID else { return }
+        guard let data = try? await get("environments/\(id)"),
+            let place = try? JSONDecoder().decode(Place.self, from: data)
+        else {
+            doubtsPlace = true
+            return
+        }
+        guard about?.environmentID == id, about?.hasLostPlace != place.isGone else { return }
+        about?.hasLostPlace = place.isGone
+    }
+
     private struct Provider: Decodable {
         struct Capabilities: Decodable { let supportsFork: Bool? }
         let id: String
+        let displayName: String?
         let capabilities: Capabilities?
     }
 
@@ -270,27 +427,32 @@ final class Conversation {
             }
             let plugins: [Plugin]
         }
-        guard plugins.isEmpty, let data = try? await get("plugins/shell-summary"),
+        guard !knowsPlugins, let data = try? await get("plugins/shell-summary"),
             let summary = try? JSONDecoder().decode(Summary.self, from: data)
         else { return }
+        knowsPlugins = true
         plugins = Set(summary.plugins.filter { $0.status == "running" }.map(\.id))
     }
 
     // MARK: - Showing
 
-    /// Several changes at once are drawn once.
+    /// Several changes at once are drawn once. For all who asked, it's over when theirs shows.
     private func render() async {
         isStale = true
-        guard !isRendering, let engine else { return }
-        isRendering = true
-        defer { isRendering = false }
-        while isStale {
-            isStale = false
-            guard let update = try? await engine.render() else { continue }
-            show(update, isOpening: isOpening)
-            isOpening = false
-            for request in update.requests { load(request, engine) }
+        if let drawing { return await drawing.value }
+        guard let engine else { return }
+        let drawing = Task {
+            while isStale {
+                isStale = false
+                guard let update = try? await engine.render() else { continue }
+                show(update, isOpening: isOpening)
+                isOpening = false
+                for request in update.requests { load(request, engine) }
+            }
+            drawing = nil
         }
+        self.drawing = drawing
+        await drawing.value
     }
 
     func show(_ update: TimelineEngine.Update, isOpening: Bool = false) {
@@ -304,6 +466,7 @@ final class Conversation {
         }
         let first = entries.first?.id
         if let order = update.order { entries = order.compactMap { known[$0] } }
+        sumUp(update)
         let place = entries.firstIndex { $0.id == first } ?? 0
         growth = place > 0 ? .atStart : isOpening ? .inside : .atEnd
         if working != update.working { working = update.working }
@@ -312,7 +475,7 @@ final class Conversation {
             self.work = work
             stopping.formIntersection(work.flatMap(\.items).compactMap(\.stopId))
         }
-        if let context = update.context { self.context = context.usage }
+        if let context = update.context, context.usage != self.context { self.context = context.usage }
         noticeSent()
         if isArriving, wanted == nil, let new = entries.first(where: \.isDivider) {
             isArriving = false
@@ -320,6 +483,27 @@ final class Conversation {
         }
         isNewAbove = update.isNewAbove ?? false
         if phase != .ready { phase = .ready }
+    }
+
+    /// Works out what the details and the header say of the messages, and only looks at
+    /// the rows that changed.
+    private func sumUp(_ update: TimelineEngine.Update) {
+        let before = gists
+        for row in update.rows {
+            let gist = Gist(row)
+            gists[row.id] = gist.isEmpty ? nil : gist
+        }
+        if let order = update.order, !gists.isEmpty {
+            let ids = Set(order)
+            gists = gists.filter { ids.contains($0.key) }
+        }
+        // Another order alone may change that of the pieces.
+        guard update.order != nil || gists != before else { return }
+        let found = gists.isEmpty ? [] : entries.compactMap { gists[$0.id] }
+        let pieces = found.reversed().flatMap(\.showpieces)
+        if pieces != showpieces { showpieces = pieces }
+        let traces = found.reduce(into: ServerTraces()) { $0.add($1.traces) }
+        if traces != serverTraces { serverTraces = traces }
     }
 
     /// Where the latest change was. Earlier entries come in all at once, but
@@ -399,7 +583,10 @@ final class Conversation {
     }
 
     /// Doesn't wait for the next attempt to reach the server.
-    func reconnect() { pause.end() }
+    func reconnect() {
+        pause.end()
+        if lostReads > 0, let engine { Task { await catchUp(engine) } }
+    }
 
     /// Lets go of older entries, once the person is back at the end.
     func release() {
@@ -554,7 +741,7 @@ final class Conversation {
         } catch {
             return false
         }
-        await render()
+        if let engine = self.engine { await learnOrigins(engine) }
         return true
     }
 }

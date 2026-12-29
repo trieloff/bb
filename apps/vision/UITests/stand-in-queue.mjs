@@ -1,4 +1,6 @@
 import { answerPending, hear, setPending } from "./stand-in-pending.mjs";
+import { itemsOf } from "./stand-in-decisions.mjs";
+import { contextImage } from "./stand-in-pictures.mjs";
 import { setFlock } from "./stand-in-threads.mjs";
 
 const MINUTE = 60_000;
@@ -108,6 +110,7 @@ const entry = (name, kind, minutes, text, fields = {}) => {
     text,
     short: null,
     detail: null,
+    contextImages: [],
     options: [],
     recommended: null,
     multiSelect: false,
@@ -235,7 +238,32 @@ const longQuestion = () =>
     },
   );
 
+const pictured = (name, minutes, text, pictures, fields = {}) =>
+  entry(name, "question", minutes, text, {
+    ...onCard("q0"),
+    contextImages: pictures.map(contextImage),
+    options: [option("Approve"), option("Not yet")],
+    recommended: "Approve",
+    allowsText: true,
+    ...fields,
+  });
+
+const aboutPictures = () => [
+  pictured("Quill", 30, "Is the new start page right?", ["home-light"]),
+  pictured("Willow", 20, "Can these three screens go out?", [
+    "home-light",
+    "phone-light",
+    "home-dark",
+  ]),
+  pictured("Maple", 10, "Does the lost sketch still count?", ["lost"]),
+  pictured("Comet", 5, "Which icon suits this page?", ["home-light"], {
+    options: [option("Teal", null, "a.png"), option("Blue", null, "b.png")],
+    recommended: "Teal",
+  }),
+];
+
 const beginnings = {
+  pictures: aboutPictures,
   queue: everything,
   things: () => everything().filter(({ kind }) => kind === "loose"),
   long: () => [longQuestion()],
@@ -302,6 +330,17 @@ const undoAnswer = ({ answerId }) => {
   hear({ undone: answerId });
   held = held.filter((answer) => answer.answerId !== answerId);
   return { ok: true };
+};
+
+export const contextPath = (threadId, itemId, index) => {
+  const asked = [
+    ...entries.filter(
+      (one) => one.threadId === threadId && one.source.itemId === itemId,
+    ),
+    ...itemsOf(threadId).filter(({ id }) => id === itemId),
+  ];
+  return asked.find((one) => one.contextImages?.[index])?.contextImages[index]
+    .image;
 };
 
 const queueAnswers = { listQueue, answerQueue, undoAnswer };

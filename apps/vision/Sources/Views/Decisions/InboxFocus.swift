@@ -274,7 +274,7 @@ final class InboxFocus {
     /// Takes what's ticked off out of view.
     func clearTicks() {
         fading?.cancel()
-        withAnimation {
+        withAnimation(.unlessStill()) {
             ticks.removeAll()
             arrange()
         }

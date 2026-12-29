@@ -66,6 +66,8 @@ struct ThreadScreen: View {
             .padding(.horizontal, isAlone ? floatingRoom?.side ?? 0 : 0)
             .opacity(shows ? 1 : 0)
             .accessibilityHidden(!shows)
+            // Even hidden, a test finds it.
+            .accessibilityIdentifier(needsPage ? "page-in-front" : "page")
             .modifier(PageServices(shell: shell))
         #if os(visionOS)
             view

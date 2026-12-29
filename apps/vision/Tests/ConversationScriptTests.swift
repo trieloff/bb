@@ -150,6 +150,20 @@ struct ConversationScriptTests {
         #expect(state?.covers == [.init(x: 0, y: 60, width: 200, height: 120)])
     }
 
+    /// bb has its sidebar button in a holder over the corner of every thread. Hidden, as the
+    /// app has a button of its own, it brought the page to the front.
+    @Test func overlooksTheHolderOfAHiddenButton() async throws {
+        let page = try await ScriptedPage(
+            Self.page + """
+                <div id="holder" style="position: fixed; left: 0; top: 40px; width: 48px; height: 48px">
+                  <button data-sidebar="trigger">Toggle sidebar</button></div>
+                """, scripts: "toolbar", "conversation")
+        let state = try await page.report(self.state) { $0 != nil }
+        #expect(state?.covers == [.init(x: 0, y: 40, width: 48, height: 48)])
+        try await page.run(#"__bbVisionToolbar.take(["list"])"#)
+        _ = try await page.report(self.state) { $0?.covers.isEmpty == true }
+    }
+
     @Test func leavesOtherPagesAndSplitViewsAlone() async throws {
         let page = try await ScriptedPage(Self.page, scripts: "conversation")
         _ = try await page.report(state) { $0 != nil }

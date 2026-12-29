@@ -16,7 +16,9 @@ struct ThreadFigure: Identifiable, Equatable {
     let pieces: [Piece]
     /// What it's a number of.
     let caption: String
-    let spoken: String
+    var spoken: String
+    /// Whether something is wrong with one, which otherwise only its colour says.
+    var isBroken = false
 
     var id: String { kind.rawValue }
 }
@@ -41,7 +43,7 @@ extension ThreadBoard {
             .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
             .jobs(thread.jobCount + thread.agentCount),
             news.appointments[thread.id]?.first.map { .due($0.date, from: time) },
-            (changes ?? news.changes[thread.id]).flatMap { .changes($0) },
+            (changes ?? news.changes[thread.id]).flatMap { .magnitude(of: $0) },
             memory.map { .memory($0) },
         ].compactMap(\.self)
     }
@@ -61,10 +63,15 @@ extension ThreadFigure {
         let shown = open.isEmpty ? pulls : open
         guard let first = shown.first else { return nil }
         let isBroken = open.contains { $0.state == .open && $0.status?.tone == .problem }
-        return .init(
+        var figure = Self(
             kind: .pulls, symbol: first.sign.symbol, shade: isBroken ? .alarming : first.sign.shade,
             count: shown.count, (open.isEmpty ? "" : "open ") + "pull request",
             open.isEmpty ? "PR" : "Open PR")
+        if isBroken {
+            figure.isBroken = true
+            figure.spoken += shown.count == 1 ? " with a problem" : ", one with a problem"
+        }
+        return figure
     }
 
     /// Those that need the person, or else those at work, or else all.
@@ -118,6 +125,24 @@ extension ThreadFigure {
             ],
             caption: "Changes",
             spoken: "\(changes.insertions) lines added, \(changes.deletions) removed")
+    }
+
+    /// How big the changes are to the power of ten, for lists: "100K" from 100,000 lines up
+    /// to a million.
+    static func magnitude(of changes: ThreadFacts.Changes) -> Self? {
+        guard changes.files > 0 else { return nil }
+        let lines = changes.insertions + changes.deletions
+        var power = 1
+        while lines / power >= 10 { power *= 10 }
+        let isSmall = power == 1
+        return .init(
+            kind: .changes, symbol: "plusminus",
+            pieces: [
+                .init(text: isSmall ? "<10" : power.formatted(.number.notation(.compactName)))
+            ],
+            caption: "Changes",
+            spoken: isSmall
+                ? "Fewer than 10 lines changed" : "At least \(power.formatted()) lines changed")
     }
 
     static func memory(_ usage: ContextUsage) -> Self {

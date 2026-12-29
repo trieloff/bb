@@ -62,6 +62,18 @@ struct Attention: Equatable, Sendable {
             var id: String { value }
         }
 
+        /// A picture of what a question is about.
+        struct ContextImage: Hashable, Sendable, Decodable {
+            struct Size: Hashable, Sendable, Decodable {
+                let width, height: Double
+            }
+
+            /// An address, or a file on the thread's machine.
+            let image: String
+            /// In pixels; nil where the server doesn't know it.
+            var size: Size?
+        }
+
         struct Question: Equatable, Sendable, Decodable, Identifiable {
             let id: String
             let prompt: String
@@ -94,6 +106,8 @@ struct Attention: Equatable, Sendable {
         /// For small places; nil if there are no few words for it.
         var short: String?
         var detail: String?
+        /// To see before one answers. Their places in here are what the server knows them by.
+        var contextImages: [ContextImage] = []
         var options: [Option] = []
         var recommended: String?
         var multiSelect = false
@@ -292,7 +306,7 @@ extension Attention.HeldAnswer: Decodable {
 extension Attention.Entry: Decodable {
     private enum Key: CodingKey {
         case id, kind, threadId, projectId, projectName, title, coordinator, since, text, short
-        case detail, options, recommended, multiSelect, allowsText, waiting, questions, source
+        case detail, contextImages, options, recommended, multiSelect, allowsText, waiting, questions, source
     }
 
     init(from decoder: any Decoder) throws {
@@ -308,6 +322,8 @@ extension Attention.Entry: Decodable {
         text = try values.decode(String.self, forKey: .text)
         short = try values.decodeIfPresent(String.self, forKey: .short)
         detail = try values.decodeIfPresent(String.self, forKey: .detail)
+        // An older server has none.
+        contextImages = try values.decodeIfPresent([ContextImage].self, forKey: .contextImages) ?? []
         options = try values.decode([Option].self, forKey: .options)
         recommended = try values.decodeIfPresent(String.self, forKey: .recommended)
         multiSelect = try values.decode(Bool.self, forKey: .multiSelect)
@@ -318,6 +334,14 @@ extension Attention.Entry: Decodable {
         // Only what a plugin asked can be turned down.
         struct Way: Decodable { let via: String? }
         isDeclinable = try values.decode(Way.self, forKey: .source).via == "respond"
+    }
+}
+
+extension Attention.Entry.ContextImage {
+    /// How wide it is for its height, before it's here.
+    var shape: Double {
+        guard let size, size.width > 0, size.height > 0 else { return 4.0 / 3 }
+        return size.width / size.height
     }
 }
 

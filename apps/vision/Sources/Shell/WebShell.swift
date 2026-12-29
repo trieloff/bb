@@ -25,10 +25,14 @@ final class WebShell: NSObject {
         }
     }
 
-    /// The theme chosen in bb's settings, or nil while it follows the system.
-    private(set) var theme: ColorScheme?
+    /// The theme chosen in bb's settings, or nil while it follows the system. The page only
+    /// says so once it has loaded, so until then it's the one from last time.
+    private(set) var theme: ColorScheme? {
+        didSet { if theme != oldValue { model.keep(theme, of: profile.id) } }
+    }
     /// The buttons the page would have in a bar.
-    let toolbar = PageToolbar()
+    let toolbar: PageToolbar
+    @ObservationIgnored private var offering: Task<Void, Never>?
     /// Where the page can go besides its threads.
     let places = PagePlaces()
     /// What waits for the person, as far as they are with it.
@@ -106,6 +110,8 @@ final class WebShell: NSObject {
     @ObservationIgnored private var hasLargeTargets = true
     @ObservationIgnored private var departures = Departures()
     @ObservationIgnored private var hasStarted = false
+    /// Whether it couldn't start because bb connect was out of reach.
+    @ObservationIgnored private var lacksSignIn = false
     @ObservationIgnored private var observations: [NSKeyValueObservation] = []
     @ObservationIgnored private var downloads: [ObjectIdentifier: URL] = [:]
     /// What of the page's header the app shows in its place.
@@ -128,6 +134,8 @@ final class WebShell: NSObject {
         session = model.session(for: profile)
         server = PromptServer(session: session)
         conversation = PageConversation()
+        toolbar = PageToolbar(server: profile.id, memory: .standard)
+        theme = model.theme(of: profile.id)
 
         #if DEBUG
             webView = Rehearsal.shared.takeWebView() ?? Self.makeWebView()
@@ -166,6 +174,7 @@ final class WebShell: NSObject {
         }
         webView.configuration.userContentController.addScriptMessageHandler(
             PictureRelay(), contentWorld: .page, name: PictureRelay.name)
+        toolbar.onLatePress = { [weak self] in self?.tellToolbar("run", [$0.id, $0.choice ?? NSNull()]) }
         box.page = { [weak self] function, arguments in
             self?.tell("__bbVisionBox", function, arguments)
         }
@@ -294,6 +303,7 @@ final class WebShell: NSObject {
         if case .thread(let thread) = place {
             composer.conversation = { [weak self] in self?.conversation.known(thread.threadID) }
         }
+        composer.knownWords = { [weak self] in self?.model.board.words.known ?? KnownWords([]) }
         composer.onStart = { [weak self] thread, problem in
             guard let self else { return }
             open(thread.path)
@@ -348,6 +358,7 @@ final class WebShell: NSObject {
 
     func start() async {
         hasStarted = true
+        lacksSignIn = false
         phase = .connecting
         await session.prepare()
         switch session.state {
@@ -356,6 +367,7 @@ final class WebShell: NSObject {
         case .needsPairing:
             phase = .needsPairing
         case .failed(let detail):
+            lacksSignIn = true
             phase = .failed(detail)
         case .idle, .connecting:
             break
@@ -364,6 +376,15 @@ final class WebShell: NSObject {
 
     func reload() async { await start() }
 
+    /// Whether the page's server lets the app in.
+    var isSignedIn: Bool { session.state == .ready }
+
+    /// The page that couldn't load for want of a sign-in does now.
+    func signedIn() async {
+        guard isSignedIn, lacksSignIn else { return }
+        await start()
+    }
+
     private func load(_ path: String) {
         guard let url = ServerAddress.pageURL(server: profile.serverURL, path: path) else { return }
         self.path = path
@@ -371,6 +392,7 @@ final class WebShell: NSObject {
         pageNavigates = false
         voice.discard()
         choices = nil
+        offering?.cancel()
         toolbar.clear()
         places.leave()
         box.clear()
@@ -409,9 +431,11 @@ final class WebShell: NSObject {
     }
 
     func open(threadID id: String, message: Int? = nil) {
-        guard let thread = model.board.anyThread(id) else { return }
+        // The list may not be here yet, or leave it out. A thread has an address without its
+        // project as well.
+        let project = model.board.anyThread(id)?.projectID
         open(
-            ThreadReference(profileID: profile.id, threadID: id, projectID: thread.projectID).path,
+            ThreadReference(profileID: profile.id, threadID: id, projectID: project).path,
             message: message)
     }
 
@@ -552,6 +576,17 @@ final class WebShell: NSObject {
 
     // MARK: - Toolbar
 
+    /// How long plugins may take to offer their buttons once the page is there.
+    private static let pluginTime = Duration.seconds(10)
+
+    private func awaitPlugins() {
+        offering?.cancel()
+        offering = Task { [weak self] in
+            guard (try? await Task.sleep(for: Self.pluginTime)) != nil else { return }
+            self?.toolbar.giveUp()
+        }
+    }
+
     private func tellToolbar(_ function: String, _ arguments: [Any] = []) {
         tell("__bbVisionToolbar", function, arguments)
     }
@@ -573,7 +608,7 @@ final class WebShell: NSObject {
 
     /// Runs what a plugin offered, or one of the choices in its menu.
     func run(_ item: PageToolbar.Item, choice: PageToolbar.Item? = nil) {
-        guard !item.isDisabled else { return }
+        guard !item.isDisabled, !toolbar.waits(item, choice: choice) else { return }
         tellToolbar("run", [item.id, choice?.id ?? NSNull()])
     }
 
@@ -602,10 +637,17 @@ final class WebShell: NSObject {
     func scrollToTop() { tellToolbar("scrollToTop") }
 
     /// Opens the page's menu for its thread, with the app's own items above and
-    /// below. It waits for a page that's still on the thread before.
+    /// below. It waits for a page that's still on the thread before. Without a page, it's
+    /// the lists' menu for it.
     func openThreadMenu(
-        at frame: CGRect, after first: [UIMenuElement], adding additions: [UIMenuElement]
+        at frame: CGRect, after first: [UIMenuElement], adding additions: [UIMenuElement],
+        otherwise parts: [MenuPart]
     ) {
+        guard phase == .ready else {
+            let own = UIMenu(parts) { [weak self] _ in self?.shareLink(from: frame) }
+            menus.show(ours: first, own.children, at: frame)
+            return
+        }
         guard let thread else { return }
         menus.expect(from: .init(frame: frame, first: first, additions: additions))
         tellToolbar("openMenu", [thread.threadID])
@@ -658,6 +700,7 @@ final class WebShell: NSObject {
             if departures.isLate(path) { break }
             self.path = path
             phase = .ready
+            awaitPlugins()
             applyBar()
             box.introduce()
             conversation.introduce()
@@ -822,6 +865,7 @@ extension WebShell: WKNavigationDelegate {
         // A server too old to report itself ready still shows its page.
         if phase == .loading {
             phase = .ready
+            awaitPlugins()
             applyBar()
             box.introduce()
             conversation.introduce()

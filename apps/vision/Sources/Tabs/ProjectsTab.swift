@@ -308,6 +308,7 @@ private struct OrderMenu: View {
             HStack(spacing: 5) {
                 Text(order.title).font(.title3.bold())
                 Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                    .accessibilityHidden(true)
             }
             .foregroundStyle(Shade.words)
             .frame(minHeight: RowSize.least)
@@ -316,6 +317,8 @@ private struct OrderMenu: View {
         .buttonStyle(.plain)
         .textCase(nil)
         .padding(.vertical, -10)
+        // Apple Vision Pro takes no name from a menu's own label.
+        .accessibilityLabel("Sorted by \(order.title)")
         .accessibilityIdentifier("order")
     }
 }

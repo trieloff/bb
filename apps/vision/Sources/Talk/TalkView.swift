@@ -38,7 +38,7 @@ struct TalkView: View {
         .accessibilityIdentifier("talk")
     }
 
-    private func makeSmall() { withAnimation(.snappy) { talk.isFull = false } }
+    private func makeSmall() { withAnimation(.unlessStill(.snappy)) { talk.isFull = false } }
 
     // MARK: - Layouts
 
@@ -52,13 +52,19 @@ struct TalkView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
                             // The keyboard leaves room for the question only.
-                            TalkSubject(shell: shell, size: isTyping ? .compact : .regular)
+                            TalkSubject(
+                                shell: shell, size: isTyping ? .compact : .regular,
+                                picturesHeight: picturesHeight(in: proxy.size.height))
                             Spacer(minLength: 0)
                             words
                         }
                         .padding(.vertical, 14)
+                        .padding(.horizontal, 20)
                         .frame(minHeight: proxy.size.height)
                     }
+                    // Pictures go from edge to edge.
+                    .padding(.horizontal, -20)
+                    .environment(\.sideRoom, 20)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicators(.hidden)
                     .defaultScrollAnchor(.bottom, for: .sizeChanges)
@@ -81,12 +87,18 @@ struct TalkView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             TalkClock(talk: talk).frame(maxWidth: .infinity)
                             // The keyboard leaves room for the words only.
-                            if !isTyping { TalkSubject(shell: shell) }
+                            if !isTyping {
+                                TalkSubject(
+                                    shell: shell, picturesHeight: picturesHeight(in: proxy.size.height))
+                            }
                             Spacer(minLength: 0)
                             words
                         }
+                        .padding(.horizontal, 16)
                         .frame(minHeight: proxy.size.height)
                     }
+                    .padding(.horizontal, -16)
+                    .environment(\.sideRoom, 16)
                     .scrollBounceBehavior(.basedOnSize)
                     .scrollIndicators(.hidden)
                     .defaultScrollAnchor(.bottom, for: .sizeChanges)
@@ -142,6 +154,7 @@ struct TalkView: View {
             controls()
         }
         .padding(20)
+        .environment(\.sideRoom, 20)
     }
 
     private func panelContent(_ font: Font) -> some View {
@@ -160,7 +173,11 @@ struct TalkView: View {
                     TalkText(talk: talk).frame(maxWidth: 560)
                 } else {
                     HStack(alignment: .top, spacing: 22) {
-                        ScrollView { TalkSubject(shell: shell) }.scrollIndicators(.hidden)
+                        ScrollView {
+                            TalkSubject(shell: shell, picturesHeight: picturesHeight(in: fold.minY))
+                        }
+                        .environment(\.sideRoom, 0)
+                        .scrollIndicators(.hidden)
                             .scrollBounceBehavior(.basedOnSize)
                         ScrollView { captions(.title.bold()) }
                             .scrollIndicators(.hidden)
@@ -184,6 +201,9 @@ struct TalkView: View {
             .padding(.top, fold.height)
         }
     }
+
+    /// The question, its answers and what's said need the rest.
+    private func picturesHeight(in room: Double) -> Double { max(100, room * 0.27) }
 
     // MARK: - Parts
 

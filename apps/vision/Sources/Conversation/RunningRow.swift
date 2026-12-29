@@ -67,6 +67,10 @@ struct RunningRow: View {
         }
         .buttonStyle(.plain)
         .disabled(working.details == nil)
+        // A clock in it would have it talk on and on.
+        .accessibilityLabel(
+            [model?.board.told(working.words) ?? working.words, working.start.map { "since \($0.moment(from: .now))" }].compactMap(\.self)
+                .joined(separator: ", "))
         .learnsNames(in: working.words)
         .accessibilityHint(working.details == nil ? "" : "Shows what it thinks")
         .accessibilityIdentifier("working")

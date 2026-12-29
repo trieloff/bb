@@ -19,6 +19,16 @@ struct SideTabTests {
                 == #"{"depth":3,"id":"x:1:none","kind":"hologram","parts":[true,null],"tilt":0.5}"#)
     }
 
+    @Test(arguments: [
+        ("example.com/lamps?a=1", "https://example.com/lamps?a=1"),
+        (" http://example.com ", "http://example.com"), ("localhost:3000", "http://localhost:3000"),
+        ("192.168.0.7:80/a", "http://192.168.0.7:80/a"), ("lamps", nil), ("two lamps.com", nil),
+        ("file:///etc/hosts", nil), ("javascript://a.b", nil), ("", nil),
+    ])
+    func readsAnAddress(text: String, address: String?) {
+        #expect(SideTab.address(text)?.absoluteString == address)
+    }
+
     @Test func leavesTerminalsToRex() throws {
         let tab = try tab(#"{"id":"terminal:a:none","kind":"terminal","terminalId":"a"}"#)
         #expect(tab.content == .terminal && !tab.isListed)

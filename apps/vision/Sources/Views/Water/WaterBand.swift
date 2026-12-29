@@ -201,7 +201,7 @@ struct WaterStrip: View {
             .ignoresSafeArea(edges: .top)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(open) of \(all)")
+        .accessibilityLabel("\(open) of \(all) open, down to here")
         .accessibilityIdentifier("water-strip")
         .padding(.leading, -sides.leading)
         .padding(.trailing, -sides.trailing)

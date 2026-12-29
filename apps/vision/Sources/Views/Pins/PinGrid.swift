@@ -187,7 +187,9 @@ struct PinGrid: View {
         func move(to place: Int) {
             var order = ids.filter { $0 != id }
             order.insert(id, at: min(place, order.count))
-            withAnimation(.snappy) { model.board.pin(id, in: order) }
+            withAnimation(.unlessStill(.snappy)) { model.board.pin(id, in: order) }
+            guard let place = order.firstIndex(of: id) else { return }
+            AccessibilityNotification.Announcement("\(place + 1) of \(order.count)").post()
         }
         var moves: [Deed] = []
         if place > 0 {
@@ -222,9 +224,10 @@ private struct PinCards: View {
     var body: some View {
         let shown = shown
         layout {
-            ForEach(shown) { family in
+            ForEach(Array(shown.enumerated()), id: \.element.id) { index, family in
                 PinButtonCard(
-                    family: family, isSelected: opened == family.id, drag: drag, moves: moves)
+                    family: family, isSelected: opened == family.id, drag: drag,
+                    place: "\(index + 1) of \(shown.count)", moves: moves)
             }
         }
         .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
@@ -259,7 +262,7 @@ private struct PinDrop: DropDelegate {
     }
 
     func dropExited(info: DropInfo) {
-        withAnimation(.snappy) { drag.order = nil }
+        withAnimation(.unlessStill(.snappy)) { drag.order = nil }
     }
 
     func performDrop(info: DropInfo) -> Bool {
@@ -274,7 +277,7 @@ private struct PinDrop: DropDelegate {
         guard let id = drag.id,
             let order = PinOrder.shown(id, at: place, among: pinned, places: places)
         else { return }
-        if order != drag.order { withAnimation(.snappy) { drag.order = order } }
+        if order != drag.order { withAnimation(.unlessStill(.snappy)) { drag.order = order } }
     }
 }
 
@@ -286,6 +289,8 @@ private struct PinButtonCard: View {
     let family: ThreadFamily
     let isSelected: Bool
     let drag: PinDrag
+    /// Where it is among the cards.
+    let place: String
     let moves: (String) -> [Deed]
 
     private var thread: ThreadSummary { family.thread }
@@ -317,10 +322,12 @@ private struct PinButtonCard: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(thread.title)
         .accessibilityValue(
-            board.told(
-                board.decisions?.coordinators[thread.id]?.spoken(
-                    sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
-                    project: thread.projectName, water: water?.spoken) ?? ""))
+            [
+                board.told(
+                    board.decisions?.coordinators[thread.id]?.spoken(
+                        sign: mine.first?.kind, hasNews: hasNews, isWorking: family.isWorking,
+                        project: thread.projectName, water: water?.spoken) ?? ""), place,
+            ].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityIdentifier("pinned")
         .accessibilityAction { links?.open(thread) }
         .accessibilityActions {
