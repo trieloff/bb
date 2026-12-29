@@ -149,14 +149,14 @@ extension CallLook.Threads.Did {
 extension ThreadSummary {
     struct Standing {
         let label, symbol: String
-        let color: Color
+        let shade: Shade
     }
 
     /// How it stands, in a word.
     func standing(_ ending: Ending) -> Standing {
         archivedAt == nil || state == .running
-            ? .init(label: state.label, symbol: state.symbol, color: state.color)
-            : .init(label: ending.word, symbol: ending.symbol, color: .gray)
+            ? .init(label: state.label, symbol: state.symbol, shade: state.shade)
+            : .init(label: ending.word, symbol: ending.symbol, shade: .softWords)
     }
 }
 
@@ -171,7 +171,7 @@ struct ThreadStanding: View {
                 let standing = thread.standing(model.board.ending)
                 // The sign says the rest, unless there's nothing else to say.
                 let tells = thread.state.wantsWord || thread.projectName.isEmpty
-                Image(systemName: standing.symbol).foregroundStyle(standing.color).imageScale(.small)
+                Image(systemName: standing.symbol).signed(in: standing.shade).imageScale(.small)
                     .accessibilityHidden(true)
                 Text([tells ? standing.label : "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
                     .accessibilityLabel([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
