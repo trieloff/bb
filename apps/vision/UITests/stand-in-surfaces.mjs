@@ -45,7 +45,6 @@ export const surfaceAnswers = {
   options: `Both can do it. The difference is what you have to look after.\n\n${written(sample("options"))}`,
   form: `Three things on the start page are left to decide.\n\n${written(sample("form"))}`,
   measured: `The builds are faster since Tuesday.\n\n${written(sample("report"))}\n\nAll of it, step by step:\n\n::a2ui{file=reports/build-times.a2ui.json title="Build times"}`,
-  calculator: `Move the sliders to see what becomes of it.\n\n${written(sample("calculator"))}`,
   pages: `This is how the pages look now.\n\n${written(pages)}`,
 };
 
