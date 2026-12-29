@@ -85,7 +85,8 @@ struct ThreadScreen: View {
             let column = ThreadColumn(in: proxy.size.width, beside: floatingRoom)
             ZStack {
                 if let conversation {
-                    ThreadMessages(shell: shell, conversation: conversation)
+                    // As it opens there may be no room yet, and all would be laid out for that first.
+                    if proxy.size.width > 0 { ThreadMessages(shell: shell, conversation: conversation) }
                 } else {
                     Color.clear.allowsHitTesting(false)
                         .onGeometryChange(for: Double.self) { $0.safeAreaInsets.bottom } action: {
@@ -102,12 +103,24 @@ struct ThreadScreen: View {
             .modifier(SuggestionPlace(shell: shell, place: .thread(thread)))
             .modifier(ClosesShots(shell: shell, place: .thread(thread)))
             .environment(\.threadColumn, column)
+            .environment(\.threadHeight, proxy.size.height)
+            // Another thread or another width is there at once, whatever moves at the same time:
+            // in between, every line would break anew with each step.
+            .transaction(value: Setting(column: column, thread: thread.threadID, hue: cover?.hue)) {
+                $0.animation = nil
+            }
             .overlay { if isOnShow { status(conversation) } }
             .onChange(of: proxy.size.height, initial: true) { _, height in
                 if isOnShow { shell.room = height }
             }
         }
         .modifier(KeepsPlace(isWide: true))
+    }
+
+    private struct Setting: Equatable {
+        let column: ThreadColumn
+        let thread: String
+        let hue: Int?
     }
 
     /// Why there are no messages.

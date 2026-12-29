@@ -10,6 +10,7 @@ struct ThreadMessages: View {
     var body: some View {
         ConversationView(
             conversation: conversation, onActivity: shell.conversation.stir,
+            onScroll: { shell.conversation.isScrolling = $0 },
             keepsKeyboard: { shell.composer.hasMenu }
         )
         .id(ObjectIdentifier(conversation))
@@ -110,10 +111,12 @@ struct ConversationView: View {
     @Environment(\.messageActions) private var actions
     @Environment(\.threadColumn) private var column
     let conversation: Conversation
-    var onActivity: () -> Void = {}
+    var onActivity: () -> Void
+    /// Whether it moves now.
+    var onScroll: (Bool) -> Void
     /// Whether a touch means something else than being done with writing.
-    var keepsKeyboard: () -> Bool = { false }
-    @State private var keeper = ScrollKeeper()
+    var keepsKeyboard: () -> Bool
+    @State private var keeper: ScrollKeeper
     @State private var isAtEnd = true
     @State private var selected: Selected?
     @State private var edited: Edited?
@@ -121,6 +124,17 @@ struct ConversationView: View {
 
     /// Where the messages are, for the keeper.
     nonisolated static let space = "messages"
+
+    init(
+        conversation: Conversation, onActivity: @escaping () -> Void = {},
+        onScroll: @escaping (Bool) -> Void = { _ in }, keepsKeyboard: @escaping () -> Bool = { false }
+    ) {
+        self.conversation = conversation
+        self.onActivity = onActivity
+        self.onScroll = onScroll
+        self.keepsKeyboard = keepsKeyboard
+        _keeper = State(initialValue: ScrollKeeper(for: conversation))
+    }
 
     private struct Edited: Identifiable {
         let message: UserMessage
@@ -147,10 +161,10 @@ struct ConversationView: View {
                 if let echo = conversation.echo { EchoRow(echo: echo) }
             }
             .frame(width: column.width)
+            .background { ScrollKeeperPlace(keeper: keeper) }
             .padding(.leading, column.lead)
             .padding(.trailing, column.trail)
             .padding(.vertical, RowSight.edge)
-            .background { ScrollKeeperPlace(keeper: keeper) }
             .coordinateSpace(.named(Self.space))
         }
         .modifier(HandheldScrolling(keepsKeyboard: keepsKeyboard))
@@ -175,6 +189,7 @@ struct ConversationView: View {
         }
         .onScrollPhaseChange { _, phase in
             if phase.isScrolling { onActivity() }
+            onScroll(phase.isScrolling)
         }
         .onChange(of: conversation.phase, initial: true) { _, phase in
             if phase == .ready { onActivity() }
@@ -198,12 +213,13 @@ struct ConversationView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .padding(.bottom, 12 + lift)
                 .animation(.unlessStill(.snappy(duration: 0.2)), value: lift > 0)
+                // Not further out: the messages would move along, as they do while a thread opens.
+                .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
             }
         }
-        .animation(.unlessStill(.snappy(duration: 0.2)), value: isAtEnd)
         .overlay {
             switch conversation.phase {
-            case .loading: ProgressView()
+            case .loading: PatientProgress()
             case .gone:
                 ContentUnavailableView("Thread is gone", systemImage: "bubble.left.and.bubble.right")
             case .ready, .failed: EmptyView()
@@ -230,11 +246,6 @@ struct ConversationView: View {
             }
         }
         .task {
-            keeper.takeGrowth = conversation.takeGrowth
-            keeper.sight.conversation = conversation
-            let conversation = conversation
-            keeper.takeAim = { [weak conversation] in conversation?.aim }
-            keeper.isWorking = { [weak conversation] in conversation?.working != nil }
             await conversation.follow()
         }
         .accessibilityIdentifier("conversation")
@@ -247,7 +258,18 @@ struct ConversationView: View {
     }
 }
 
+/// Only shows once it takes long enough to wonder.
+private struct PatientProgress: View {
+    @State private var isLong = false
+
+    var body: some View {
+        ProgressView().opacity(isLong ? 1 : 0)
+            .task { if (try? await Task.sleep(for: .milliseconds(500))) != nil { isLong = true } }
+    }
+}
+
 private struct TimelineRows: View {
+    @Environment(\.threadHeight) private var height
     let conversation: Conversation
     let keeper: ScrollKeeper
     @AccessibilityFocusState private var focus: Conversation.Entry.ID?
@@ -255,10 +277,13 @@ private struct TimelineRows: View {
 
     var body: some View {
         let entries = conversation.entries
-        let known = entries.firstIndex(where: keeper.sight.knows) ?? 0
+        let known = entries.firstIndex(where: keeper.sight.knows)
+        let made =
+            known.map { $0..<entries.count }
+            ?? RowSight.first(of: entries, at: conversation.aim?.id, in: height)
         ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
             EntryPlace(
-                entry: entry, place: keeper.sight.place(of: entry, isOlder: index < known),
+                entry: entry, place: keeper.sight.place(of: entry, isGuess: !made.contains(index)),
                 gap: index > 0 ? entry.row.gap(after: entries[index - 1].row) : 0,
                 order: groups ? Double(entries.count - index) : 0, conversation: conversation,
                 keeper: keeper, focus: $focus)

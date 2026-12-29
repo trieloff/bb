@@ -23,7 +23,6 @@ struct RightSidebar: View {
             }
         }
         .coloursBesideBars(of: shell.sky)
-        .animation(.easeOut(duration: 0.3), value: shell.sky)
         .task(id: thread.threadID) { await room.load() }
         .onChange(of: places.showsDetails) { _, isShown in
             if !isShown { room.isMaximized = false }

@@ -1,6 +1,9 @@
 import SwiftUI
 
 extension Attention.Stop {
+    /// The one it's about; nil for things of several.
+    var threadID: String? { if case .one(let entry) = self { entry.threadID } else { nil } }
+
     /// Whose water belongs to it; nil for things of several.
     var paceID: String? {
         guard case .one(let entry) = self else { return nil }
@@ -178,6 +181,7 @@ struct PileList: View {
             }
             ForEach(focus.stops) { stop in
                 PileRow(stop: stop)
+                    .readiesThread(stop.threadID)
                     .holdsActions(of: stop, focus: focus, open: open)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { dismissal(of: stop) }
                     .listRowBackground(
@@ -201,6 +205,7 @@ struct PileList: View {
             .listRowSeparator(.hidden)
         }
         .listStyle(.sidebar)
+        .environment(\.threadsPlace, .list(.inbox))
         .accessibilityIdentifier("pile")
         .animation(.unlessStill(), value: focus.stops.map(\.id))
         .refreshedByPulling { await model.board.refreshAll() }

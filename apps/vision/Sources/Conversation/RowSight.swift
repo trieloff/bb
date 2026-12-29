@@ -52,6 +52,8 @@ final class RowSight {
     /// frame lasts, so most of them are made ahead, while nothing moves.
     private enum Reach {
         static let now = 0.5
+        /// Of a thread that opens, with room for what's less high than guessed.
+        static let first = 1.5
         static let moving = 1.0
         static let resting = 4.0
         static let far = 7.0
@@ -80,13 +82,40 @@ final class RowSight {
     private var lastMove = 0.0
     private var next: (time: Double, task: Task<Void, Never>)?
 
-    /// What came in as an older entry has a guess for its height, and what's new is made at
-    /// once.
-    func place(of entry: Conversation.Entry, isOlder: Bool = false) -> Place {
+    /// What came in as an older entry has a guess for its height, as has what's far from view
+    /// when the thread opens. What's new is made at once.
+    func place(of entry: Conversation.Entry, isGuess: Bool = false) -> Place {
         if let place = places[entry.id] { return place }
-        let place = Place(guess: isOlder ? entry.row.guessedHeight : nil)
+        let place = Place(guess: isGuess ? entry.row.guessedHeight : nil)
         places[entry.id] = place
         return place
+    }
+
+    /// The entries to make first in a thread that opens: those at its end, or around the one it
+    /// leads to. All of a long one would take a second.
+    static func first(
+        of entries: [Conversation.Entry], at aim: Conversation.Entry.ID?, in height: Double
+    ) -> Range<Int> {
+        guard !entries.isEmpty else { return 0..<0 }
+        let aimed = aim.flatMap { id in entries.firstIndex { $0.id == id } }
+        let most = height * Reach.first
+        var end = entries.count
+        var room = 0.0
+        if let aimed {
+            end = aimed
+            while end < entries.count, end == aimed || room < most {
+                room += entries[end].row.guessedHeight
+                end += 1
+            }
+            // A bit of what's above it shows, or more if it's near the end.
+            room = min(room, most - height / 2)
+        }
+        var start = aimed ?? entries.count
+        while start > 0, room < most {
+            start -= 1
+            room += entries[start].row.guessedHeight
+        }
+        return start..<end
     }
 
     func knows(_ entry: Conversation.Entry) -> Bool { places[entry.id] != nil }

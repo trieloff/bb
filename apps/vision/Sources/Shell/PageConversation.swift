@@ -41,6 +41,10 @@ final class PageConversation {
     @ObservationIgnored var make: ((ThreadReference) -> Conversation?)?
     /// The latest first. Going back to one shows it at once.
     @ObservationIgnored private var recent: [Conversation] = []
+    /// Those that were read before the person came to them.
+    @ObservationIgnored private var ahead: [Conversation] = []
+    /// Whether the messages on show move under the person's hand.
+    @ObservationIgnored var isScrolling = false
     /// A message a link leads to, in a thread that isn't here yet.
     @ObservationIgnored private var wanted: (threadID: String, message: Int)?
     @ObservationIgnored private var lastStir = ContinuousClock.now - .seconds(60)
@@ -61,7 +65,8 @@ final class PageConversation {
     func of(_ thread: ThreadReference) -> Conversation? {
         guard !givenUp.contains(thread.threadID) else { return nil }
         if let known = recent.first(where: { $0.threadID == thread.threadID }) { return known }
-        guard let conversation = make?(thread) else { return nil }
+        guard let conversation = readied(thread.threadID) ?? make?(thread) else { return nil }
+        ahead.removeAll { $0 === conversation }
         recent.insert(conversation, at: 0)
         while recent.count > Self.kept, let last = recent.lastIndex(where: { $0 !== current }) {
             recent.remove(at: last)
@@ -69,8 +74,38 @@ final class PageConversation {
         return conversation
     }
 
+    // MARK: - Ahead of the person
+
+    /// The thread's conversation, for somebody to read it before the person comes.
+    func ready(_ thread: ThreadReference) -> Conversation? {
+        guard !givenUp.contains(thread.threadID) else { return nil }
+        if let known = known(thread.threadID) ?? readied(thread.threadID) { return known }
+        guard let conversation = make?(thread) else { return nil }
+        ahead.append(conversation)
+        return conversation
+    }
+
+    func readied(_ threadID: String) -> Conversation? { ahead.first { $0.threadID == threadID } }
+
+    /// Lets go of what was read ahead of anything else.
+    func keepAhead(_ threadIDs: Set<String>) {
+        ahead.removeAll { !threadIDs.contains($0.threadID) }
+    }
+
+    /// Those the person was at, the last one first.
+    var visited: [String] { recent.map(\.threadID) }
+
+    /// Gives back all but the one on show, as the system needs the memory.
+    func letGo() {
+        ahead = []
+        recent.removeAll { $0 !== current && !$0.isFollowed }
+    }
+
+    // MARK: - On show
+
     /// The person is at this thread now.
     func show(_ thread: ThreadReference) {
+        isScrolling = false
         // It's another try every time.
         if current?.threadID != thread.threadID { givenUp.remove(thread.threadID) }
         let next = of(thread)

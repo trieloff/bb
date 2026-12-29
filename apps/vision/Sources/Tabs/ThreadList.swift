@@ -11,6 +11,7 @@ struct ThreadList<Content: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.threadsAhead) private var ahead
     let tab: AppTab
     /// All it lists, in order, folded away or not.
     let families: [ThreadFamily]
@@ -50,6 +51,7 @@ struct ThreadList<Content: View>: View {
             .environment(\.threadHand, hand)
             .environment(\.threadOrder, order)
             .environment(\.threadLinks, links)
+            .environment(\.threadsPlace, .list(tab))
             .environment(\.threadBeside, places.hasFloatingSidebars ? opened : nil)
             #if os(visionOS)
                 .scrollInputBehavior(.enabled, for: .look)
@@ -67,7 +69,9 @@ struct ThreadList<Content: View>: View {
             .modifier(ThreadActionPrompts(prompt: $prompt, onRemoval: leave))
             .accessibilityIdentifier("threads")
             // Those that are gone aren't meant any more.
-            .onChange(of: families) {
+            .onChange(of: families, initial: true) {
+                let (all, board) = (cards + families, model.board)
+                ahead?.order(.list(tab)) { ThreadOrder(families: all, open: board.openFamilies).ids }
                 guard !picked.isEmpty else { return }
                 picked = picked.filter { id in families.contains { $0.contains(id) } }
             }
@@ -260,6 +264,9 @@ struct ThreadOrder: Equatable {
     var families: [ThreadFamily] = []
     var open: Set<String> = []
 
+    /// All that have a row.
+    var ids: [String] { ThreadListRow.rows(of: families) { open.contains($0.id) }.map(\.id) }
+
     /// The thread to go on with when this one leaves with its family.
     func next(after id: String) -> String? {
         let rows = ThreadListRow.rows(of: families) { open.contains($0.id) }
@@ -308,6 +315,7 @@ struct RowPlace: ViewModifier {
         let isOpen = threadBeside == id
         content
             .accessibilityAddTraits(isOpen ? .isSelected : [])
+            .readiesThread(id)
             .listRowInsets(.vertical, 9)
             .listRowBackground(hasOwnGround || isOpen ? ground(isOpen) : nil)
     }

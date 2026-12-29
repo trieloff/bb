@@ -31,6 +31,7 @@ struct AppTabs: View {
         .modifier(SearchShortcuts())
         .modifier(InboxPlace(shell: shell))
         .modifier(ListsKeepUp(shell: shell))
+        .modifier(ReadsAhead(shell: shell))
         .onChange(of: isStacked, initial: true) {
             places.isStacked = isStacked
             if !isPad || isStacked { places.dockSidebars() }

@@ -126,6 +126,8 @@ struct PinGrid: View {
     @Environment(\.threadHand) private var hand
     @Environment(\.threadLinks) private var links
     @Environment(\.threadOrder) private var order
+    @Environment(\.threadsAhead) private var ahead
+    @Environment(\.threadsPlace) private var threadsPlace
     @Environment(\.openURL) private var openURL
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -152,6 +154,8 @@ struct PinGrid: View {
             .environment(model)
             .environment(\.threadHand, hand)
             .environment(\.threadLinks, links)
+            .environment(\.threadsAhead, ahead)
+            .environment(\.threadsPlace, threadsPlace)
         }
     }
 
@@ -318,6 +322,7 @@ private struct PinButtonCard: View {
             .hoverEffect(.highlight)
         #endif
         .onDrag { drag.begin(thread.id) }
+        .readiesThread(thread.id)
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityLabel(thread.title)

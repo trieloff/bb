@@ -48,7 +48,7 @@ struct CallCard: View {
     let call: AgentCall
     let scale: Double
     let open: () -> Void
-    @State private var content: CallContent?
+    @State private var latest: CallContent?
     @State private var isRead = false
 
     #if os(visionOS)
@@ -74,12 +74,14 @@ struct CallCard: View {
         .task(id: Need(version: call.version, card: cardOnShow)) {
             guard call.hasContent else { return }
             if let content = await conversation.content(of: call), !Task.isCancelled {
-                self.content = content
+                latest = content
             }
             isRead = true
         }
         .accessibilityIdentifier("call")
     }
+
+    private var content: CallContent? { latest ?? conversation.known(of: call) }
 
     /// To look at something of which only the number is known says less than the output.
     private var look: CallLook? {

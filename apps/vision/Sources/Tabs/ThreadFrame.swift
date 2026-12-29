@@ -22,6 +22,7 @@ struct ThreadFrame<Controls: ToolbarContent>: View {
         #endif
         .modifier(PageSheet(shell: shell))
         .modifier(PageFollower(shell: shell))
+        .modifier(ReadsAhead(shell: shell))
         .modifier(SaysAloud())
         .modifier(InboxSheets(focus: shell.inbox) { shell.open(threadID: $0.threadID) })
         .onAppear { places.isStacked = false }

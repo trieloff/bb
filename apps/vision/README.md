@@ -1151,6 +1151,23 @@ thread's events, so the app asks for those of the messages it shows (`src/origin
 plugins pass on what the person said or tapped, such as Audio and Decisions, and theirs stay
 the person's own. Of a script that runs `bb thread tell` bb notes nothing.
 
+A thread is ready before anyone goes to it (`Shell/ThreadsAhead.swift`): the one the pointer
+is on first, then those in sight that are pinned, where back and forward lead, the threads in
+the details, and the rest of the list from the top. That's ten on a Mac, six on an iPad and
+Apple Vision Pro, four on an iPhone, half as many on battery or an expensive network, and
+none with Low Power Mode, Low Data Mode or a hot device (`Model/ReadingRoom.swift`). It waits
+while the thread on show loads or scrolls, and gives everything back when the system is short
+of memory. What was read is read again once the board has news of the thread, one at work every
+half a minute at most. It only ever reads, so a thread stays unread and its "New since" line
+is where it was. Whatever leads to a thread has `readiesThread`.
+
+As a thread opens, only the entries that show are made (`RowSight.first`); the others are as
+much room as they're guessed to take until there's time for them. Its column has its width from
+the first frame: nothing around it may animate that, or every line breaks anew with each step.
+So an animation goes on what moves, not around the messages, and `ThreadScreen` takes any
+other from them while the thread or the width changes. A test keeps watch over the width of
+each frame (`Rehearsal.watch`).
+
 The page stays, for what plugins add to its message box, and its right
 panel shows as it is. `Resources/conversation.js` hides its messages and says
 where they would be, by `data-thread-window`, `data-page-scroll-viewport` and
