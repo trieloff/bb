@@ -203,6 +203,7 @@ final class PaletteSource {
         case .thread:
             if let thread = board.thread(hit.id) { return row(of: thread, title: hit.marked) }
             let name = hit.place ?? hit.title
+            if board.covers.covers[hit.id] == nil { board.covers.want(hit.id) }
             let cover =
                 board.covers.covers[hit.id]
                 ?? Cover(threadID: hit.id, name: name, isAlone: hit.place == nil)
