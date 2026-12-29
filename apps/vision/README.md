@@ -248,6 +248,11 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   The rest are signs before the arrow, with how many there are if there's room:
   background jobs, sub-agents, messages for later, and what else would have a line.
   Touch one for the details. While you write on an iPhone they make room.
+- **Background jobs** are little terminals with the last lines each printed, read anew
+  every two seconds while you look (`JobsPanel.swift`). bb doesn't pass on what a running
+  command prints. But Claude Code names the file it goes to as the command begins
+  (`outputs.ts` in `packages/vision-timeline`), and bb hands out files of the thread's
+  machine. A job without such a file, or that prints nothing, only has its title line.
 - **The title** says which thread this one belongs to, or else its project. Behind it
   is the thread's picture, or without one, a hill that is high where it worked much.
   The thread has its colour from there. Touch the title or pull it down for the rest:

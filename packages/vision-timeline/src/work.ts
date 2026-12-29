@@ -9,6 +9,7 @@ import type {
   TimelineWorkflowWorkRow,
 } from "@bb/server-contract";
 import { displayBodies } from "./activity.js";
+import type { JobStart, JobStarts } from "./outputs.js";
 import type {
   DisplayBody,
   DisplayStep,
@@ -67,6 +68,8 @@ function todos({ pendingTodos }: ThreadTimelineResponse): DisplayWork | null {
         notes: [],
         startedAt: null,
         stopId: null,
+        isCommand: false,
+        outputPath: null,
         bodies: [{ kind: "steps", detail: null, explanation: null, steps }],
       },
     ],
@@ -94,6 +97,8 @@ function workflows({
       notes: [],
       startedAt: row.startedAt,
       stopId: null,
+      isCommand: false,
+      outputPath: null,
       bodies: displayBodies(row),
     }));
   const [first, ...others] = items;
@@ -124,7 +129,10 @@ function scriptNotes({ script }: TimelineWorkflowWorkRow): string[] {
   return notes;
 }
 
-function backgroundItem(row: TimelineWorkflowWorkRow): DisplayWorkItem {
+function backgroundItem(
+  row: TimelineWorkflowWorkRow,
+  start: JobStart | null,
+): DisplayWorkItem {
   const output = row.script?.outputTail ?? null;
   const bodies: DisplayBody[] =
     output === null ? [] : [{ kind: "code", text: output }];
@@ -135,11 +143,16 @@ function backgroundItem(row: TimelineWorkflowWorkRow): DisplayWorkItem {
     notes: scriptNotes(row),
     startedAt: row.script?.startedAt ?? row.startedAt,
     stopId: row.stoppable ? row.itemId : null,
+    isCommand: start?.command.trim() === row.description.trim(),
+    outputPath: start?.outputPath ?? null,
     bodies,
   };
 }
 
-function background(rows: TimelineWorkflowWorkRow[]): DisplayWork | null {
+function background(
+  rows: TimelineWorkflowWorkRow[],
+  starts: Pick<JobStarts, "startOf">,
+): DisplayWork | null {
   const [kind, ...others] = new Set(rows.map(backgroundKind));
   if (kind === undefined) return null;
   const shared = others.length === 0 ? kind : "mixed";
@@ -148,18 +161,24 @@ function background(rows: TimelineWorkflowWorkRow[]): DisplayWork | null {
     title: TITLES[shared],
     label: counted(rows.length, NOUNS[shared]),
     progress: null,
-    items: rows.map(backgroundItem),
+    items: rows.map((row) => backgroundItem(row, starts.startOf(row.id))),
   };
 }
 
-export function describeWork(timeline: ThreadTimelineResponse): DisplayWork[] {
+export function describeWork(
+  timeline: ThreadTimelineResponse,
+  starts: Pick<JobStarts, "startOf">,
+): DisplayWork[] {
   const isAgent = (row: TimelineWorkflowWorkRow) =>
     backgroundKind(row) === "agent";
   const rows = timeline.activeBackgroundCommands;
   return [
     todos(timeline),
     workflows(timeline),
-    background(rows.filter((row) => !isAgent(row))),
-    background(rows.filter(isAgent)),
+    background(
+      rows.filter((row) => !isAgent(row)),
+      starts,
+    ),
+    background(rows.filter(isAgent), starts),
   ].filter((work) => work !== null);
 }
