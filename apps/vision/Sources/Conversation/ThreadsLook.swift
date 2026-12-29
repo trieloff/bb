@@ -52,7 +52,7 @@ struct ThreadsLook: View {
 
     private func spoken(_ subjects: [Subject]) -> String {
         let names = subjects.map { subject in
-            [subject.title ?? "a thread", subject.thread?.standing.label].compactMap(\.self).joined(separator: ", ")
+            [subject.title ?? "a thread", subject.thread?.standingLabel].compactMap(\.self).joined(separator: ", ")
         }
         return ([names.joined(separator: "; ")] + [look.text].compactMap(\.self)).joined(separator: ": ")
     }
@@ -148,28 +148,34 @@ extension CallLook.Threads.Did {
 extension ThreadSummary {
     struct Standing {
         let label, symbol: String
-        let color: Color
+        let shade: Shade
     }
 
-    /// How it stands, in a word.
-    var standing: Standing {
+    /// How it stands, in a word. The sign has the thread's colour, unless the person has to act.
+    func standing(in colours: SkyColours) -> Standing {
         archivedAt == nil || state == .running
-            ? .init(label: state.label, symbol: state.symbol, color: state.color)
-            : .init(label: "Archived", symbol: "archivebox", color: .gray)
+            ? .init(label: standingLabel, symbol: state.symbol, shade: state.shadeOnDisc ?? colours.ink)
+            : .init(label: standingLabel, symbol: "archivebox", shade: colours.ink)
     }
+}
+
+extension ThreadSummary {
+    /// The same for who can't see it.
+    var standingLabel: String { archivedAt == nil || state == .running ? state.label : "Archived" }
 }
 
 /// Whom a thread works for, and how it stands.
 struct ThreadStanding: View {
+    @Environment(AppModel.self) private var model
     let thread: ThreadSummary?
 
     var body: some View {
         HStack(spacing: 4) {
             if let thread {
-                let standing = thread.standing
+                let standing = thread.standing(in: model.board.colours(of: thread))
                 // The sign says the rest, unless there's nothing else to say.
                 let tells = thread.state.wantsWord || thread.projectName.isEmpty
-                Image(systemName: standing.symbol).foregroundStyle(standing.color).imageScale(.small)
+                Image(systemName: standing.symbol).foregroundStyle(standing.shade).imageScale(.small)
                     .accessibilityHidden(true)
                 Text([tells ? standing.label : "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
                     .accessibilityLabel([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
