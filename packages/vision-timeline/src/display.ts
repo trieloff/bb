@@ -274,6 +274,7 @@ export interface DisplayCall {
   hasContent: boolean;
   hasLook: boolean;
   threads: string[];
+  ports: number[];
   version: string;
 }
 

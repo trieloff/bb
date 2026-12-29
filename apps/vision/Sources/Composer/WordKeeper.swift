@@ -1,6 +1,7 @@
 import UIKit
 
-#if targetEnvironment(macCatalyst)
+// A debug build has it everywhere, as the tests run on a simulator.
+#if targetEnvironment(macCatalyst) || DEBUG
     /// Keeps the Mac from correcting known words in a text view. It mostly doesn't ask before it
     /// does, so the word is put back. Other devices do ask, but in the same way when the person
     /// taps a word above the keyboard, and that has to stay.
@@ -58,7 +59,16 @@ import UIKit
             if !isChoosing, words().refuses(replacement, for: range, in: now, selected: view.selectedRange),
                 !isOrdinary(now.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines))
             {
-                return false
+                // What was just typed may come with it, such as a space. That has to stay, so only
+                // the word is put back, as if the Mac hadn't asked.
+                guard KnownWords.word(in: replacement) != replacement,
+                    words().lost(
+                        from: now as String, to: now.replacingCharacters(in: range, with: replacement))
+                        != nil
+                else { return false }
+                text = now as String
+                expected = nil
+                return true
             }
             expected = NSMaxRange(range) <= now.length
                 ? now.replacingCharacters(in: range, with: replacement) : nil

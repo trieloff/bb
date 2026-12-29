@@ -48,7 +48,7 @@ struct KnownWords: Sendable {
     }
 
     /// A correction may bring the space or the full stop after the word.
-    private static func word(in text: String) -> String {
+    static func word(in text: String) -> String {
         text.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
     }
 }

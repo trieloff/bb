@@ -410,7 +410,7 @@ extension SmokeTests {
         let autos = app.descendants(matching: .any).matching(identifier: "up-next-automation")
         XCTAssertTrue(until { next("up-next-run").count > 2 }, "It doesn't say who's at work")
         XCTAssertTrue(
-            until(within: 10) { autos.count == 2 },
+            until(within: 10) { autos.count == 4 },
             "There are \(autos.count) automations")
         let waking = app.buttons["up-next-waking"].firstMatch
         XCTAssertTrue(waking.label.contains("wakes by"), waking.label)
@@ -420,6 +420,19 @@ extension SmokeTests {
         snoozed.tap()
         XCTAssertTrue(
             until { app.buttons["Snoozed"].firstMatch.isSelected }, "It doesn't lead to what's snoozed")
+    }
+
+    /// The list of threads has neither: one was archived, the other is gone.
+    func testOpensTheArchivedThreadOfAnAutomation() throws {
+        try begin(at: "Inbox", having: .calm)
+        let named = { (name: String) in NSPredicate(format: "label BEGINSWITH %@", name) }
+        let archived = app.buttons.matching(named("Measure again, Measure the contrast of all pages")).firstMatch
+        expect(archived, "It doesn't say in which thread", within: 10)
+        XCTAssertFalse(
+            app.buttons.matching(named("Water the plants")).firstMatch.exists,
+            "One without a thread looks like it leads there")
+        archived.tap()
+        XCTAssertTrue(archived.goes(), "It doesn't lead to the thread")
     }
 
     /// For someone to look at, if TEST_RUNNER_BB_PICTURES names a folder.

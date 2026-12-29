@@ -167,6 +167,20 @@ struct ThreadDaysTests {
         #expect(outline([], apart) == ["Yesterday: c p"])
     }
 
+    /// Its parent's row went from one thread to two while someone read, and so did today.
+    @Test func whatIsShownStaysAsOlderPagesCome() {
+        func days(_ archived: [ThreadSummary], horizon: Date?) -> [ThreadDays.Day] {
+            ThreadDays(
+                open: [], archived: archived, horizon: horizon, decisions: Decisions(), scope: .all,
+                sieve: ThreadSieve([], among: archived, at: now), at: now, calendar: calendar
+            ).days
+        }
+        let first = [thread("p", settledDaysAgo: 0), thread("s", settledDaysAgo: 2)]
+        let start = days(first, horizon: now - 2 * day)
+        let all = days(first + [thread("c", under: "p", settledDaysAgo: 7)], horizon: nil)
+        #expect(all.map(\.count) == [1, 1, 1] && Array(all.prefix(2)) == start)
+    }
+
     @Test func listsSnoozedOnesByTheDayTheyWake() {
         var decisions = Decisions()
         for (id, days) in [("b", 2.0), ("a", 1.0)] {

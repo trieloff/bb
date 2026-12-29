@@ -10,7 +10,7 @@ struct TerminalTextTests {
         AgentCall(
             id: "a", title: "ls", isCommand: true, detail: detail, glyph: "terminal", tint: nil,
             state: .done, note: nil, startedAt: 0, endedAt: nil, added: 0, removed: 0,
-            hasContent: true, version: "1")
+            hasContent: true, ports: [], version: "1")
     }
 
     private func content(_ body: CallBody?, thoughts: [String] = []) -> CallContent {
