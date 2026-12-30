@@ -49,7 +49,9 @@ struct TalkOrb: View {
             if room.size.height >= 1 {
                 VStack(spacing: TalkRoom.gap) {
                     GeometryReader { place in
-                        TalkSign(talk: talk, side: min(place.size.width, place.size.height))
+                        let side = min(place.size.width, place.size.height)
+                        TalkSign(talk: talk, side: side)
+                            .playsWithOrb(of: talk, side: side)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                     Text(OrbState(talk.staged).title)

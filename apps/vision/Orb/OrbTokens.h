@@ -9,6 +9,10 @@ using namespace metal;
 inline float3 pictureAt(Picture picture, float2 at) {
     return float3(picture.sample(sampler(filter::linear, address::clamp_to_edge), at).rgb);
 }
+#define Life device const float *
+inline float lifeAt(Life life, int i) { return life[i]; }
+#define VOICE_STEPS 64
+#define TOUCHES 4
 #define LOOP_CONNECTING 2.4
 #define GLOW_CONNECTING 0.55
 #define LOOP_LISTENING 2.0

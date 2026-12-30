@@ -482,7 +482,7 @@ struct OrbSky: View {
                 }
                 OrbPicture(
                     side: moment.side, step: step, time: time, mirror: talk.orb.mirror(talk.mirrored, at: time),
-                    arrival: arrival, way: way
+                    life: talk.orb.play.life(level: talk.level, at: time), arrival: arrival, way: way
                 )
                 .frame(width: moment.frame.width, height: moment.frame.height)
                 .opacity(moment.opacity)

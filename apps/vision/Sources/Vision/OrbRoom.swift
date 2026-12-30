@@ -100,7 +100,7 @@ struct OrbSpace: View {
 
 /// The same beside other apps: no glass, only a bar to move it by.
 struct OrbVolume: View {
-static let size = Size3D(width: 0.56, height: 0.42, depth: 0.42)
+    static let size = Size3D(width: 0.56, height: 0.42, depth: 0.42)
 
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss

@@ -25,6 +25,12 @@ struct OrbLook: Equatable {
     /// From the app's icon, 0, to the drop, 1, and whether it opens rather than meets.
     var way: Float = 1
     var opens: Float = 0
+    /// Whether it hears and feels: with `OrbLife`.
+    var alive: Float = 0
+    var spin = SIMD4<Float>(0, 0, 0, 1)
+    /// The shader's own.
+    var skin: Float = 0
+    var slope = SIMD2<Float>()
 
     /// What the metal mirrors, and what it did before; nil for the icon's light.
     mutating func mirror(_ subject: OrbSubject?, after before: OrbSubject? = nil, melt: Double = 1) {
