@@ -15,6 +15,8 @@ struct TimeLine: View {
     let now: Date
     let size: Size
     let tone: Tone
+    /// How many threads it may show, if that's settled.
+    var most: Int?
 
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var bar = 15
@@ -29,6 +31,7 @@ struct TimeLine: View {
     }
 
     private var rooms: [Int] {
+        if let most { return [most] }
         let most = min(next.runs.count, size == .large ? 8 : 4)
         return Array((min(1, most)...most).reversed())
     }
@@ -228,7 +231,7 @@ private struct MarkRow: View {
     }
 
     private func name(_ mark: OneCardMark) -> some View {
-        Text(mark.name).font(.caption.weight(.medium)).foregroundStyle(tone.words).lineLimit(1)
+        Text(mark.name).font(.caption2.weight(.medium)).foregroundStyle(tone.words).lineLimit(1)
             .privacySensitive()
     }
 }

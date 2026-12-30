@@ -101,7 +101,7 @@ struct NumberMark: View {
     let tone: Tone
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3) {
             NumberSign(kind: kind, tone: tone, isQuiet: count == 0)
             Text(count, format: .number).monospacedDigit()
                 .foregroundStyle(words).fixedSize(horizontal: false, vertical: true)
@@ -163,7 +163,7 @@ struct NumberSign: View {
     private func checked(_ checks: ChecksSign) -> some View {
         let badge = size * 0.6
         return gitHub(.pull)
-            .padding(.trailing, badge * 0.7)
+            .padding(.trailing, badge * 0.4)
             .overlay(alignment: .bottomTrailing) {
                 Circle().frame(width: badge + 2, height: badge + 2)
                     .offset(x: 1, y: badge * 0.3 + 1)
