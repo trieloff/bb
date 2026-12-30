@@ -984,9 +984,10 @@ room in its metal. `Sources/Vision` has it, and [Orb](Orb/README.md) how it gets
   the last one was. The talk goes on in the volume if the space can't open or the system closes it,
   as with the Digital Crown. `OrbHousing` decides, `OrbHost` opens and closes.
 - **Its place** (`OrbPlace.start`) is beside the window the talk begins in, so that the thread stays
-  readable. The person can take it and make it larger or smaller with both hands. From then on
-  that's its place, also for the next talk if it's at hand: `OrbWorld` keeps an anchor there, for
-  which visionOS asks no permission. Holding the Digital Crown brings it back beside the window.
+  readable. A bar below moves it, as under any window, and with both hands on the orb it gets
+  larger or smaller. From then on that's its place, also for the next talk if it's at hand:
+  `OrbWorld` keeps an anchor there, for which visionOS asks no permission. Holding the Digital
+  Crown brings it back beside the window.
 - **There and back** (`OrbJourney`): the icon's two drops come out of the bar with the button, and
   meet where it hangs. Only RealityKit says where a window is in the room, and only while the space
   is open, so `OrbWindow` has an empty scene in it.

@@ -34,6 +34,10 @@ extension SmokeTests {
         try begin(in: .toggle, having: waiting, talks: true)
         expect(talkButton, "The page's button to talk isn't in the bar")
         talkButton.tap()
+        #if os(visionOS)
+            // Whoever looks into the room while it opens never finds the orb's buttons in it.
+            RunLoop.current.run(until: .now.addingTimeInterval(6))
+        #endif
         XCTAssertTrue(talkButton.goes(), "The button stays during the talk")
         expect(whole, "The talk doesn't open")
     }

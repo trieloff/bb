@@ -42,8 +42,12 @@ struct OrbWindow: View {
 final class OrbStage {
     /// What it stands on. In a volume that's the volume's middle.
     let root = Entity()
-    /// What the person takes, moves and makes larger. The orb is in it.
+    /// The orb is in it. With both hands on it, the person makes it larger or smaller.
     private let seat = Entity()
+    /// The bar they move all of it by, as under a window. A volume has the system's.
+    private let bar = OrbStage.makeBar()
+    /// From the bar to the seat, while they have it.
+    private var reach: SIMD3<Float>?
     /// What's to be read and touched, of its own size.
     private let stand = Entity()
     private let lamp = Entity()
@@ -76,8 +80,8 @@ final class OrbStage {
 
     var isCalm = false
     var isAway = false
-    /// The orb went home.
-    var onEnd: (() -> Void)?
+    /// What stands around it can be read, and the orb went home. Each once.
+    var onRead, onEnd: (() -> Void)?
 
     /// Its radius with all that swings, in its own measure.
     private static let round: Float = 0.76
@@ -96,19 +100,44 @@ final class OrbStage {
             ManipulationComponent.configureEntity(
                 seat, hoverEffect: .highlight(.init(strength: 0.25)),
                 collisionShapes: [.generateSphere(radius: OrbFigure.unit * 0.66)])
-            var taking = ManipulationComponent()
-            taking.releaseBehavior = .stay
-            // It has one side for the person, whom it turns to by itself.
-            taking.dynamics.primaryRotationBehavior = .none
-            taking.dynamics.secondaryRotationBehavior = .none
-            taking.audioConfiguration = .none
-            seat.components.set(taking)
+            var growing = Self.taking
+            growing.dynamics.translationBehavior = .none
+            seat.components.set(growing)
+            var moving = Self.taking
+            moving.dynamics.scalingBehavior = .none
+            bar.components.set(moving)
+            root.addChild(bar)
         }
         // One that goes on already has no way to go, and only grows where it is.
         isNew = OrbState(talk.call) == .connecting
         if isNew { talk.orb.stand(isHere: false) }
         seat.isEnabled = false
         stand.components.set(OpacityComponent(opacity: 0))
+    }
+
+    /// It has one side for the person, whom it turns to by itself.
+    private static var taking: ManipulationComponent {
+        var taking = ManipulationComponent()
+        taking.releaseBehavior = .stay
+        taking.dynamics.primaryRotationBehavior = .none
+        taking.dynamics.secondaryRotationBehavior = .none
+        taking.audioConfiguration = .none
+        return taking
+    }
+
+    private static func makeBar() -> Entity {
+        var white = UnlitMaterial(color: .white)
+        white.blending = .transparent(opacity: 0.6)
+        let bar = ModelEntity(
+            mesh: .generateBox(size: [0.11, 0.007, 0.002], cornerRadius: 0.0035), materials: [white])
+        // As high as a button is, to be looked at with ease.
+        ManipulationComponent.configureEntity(
+            bar, hoverEffect: .highlight(.default), collisionShapes: [.generateBox(size: [0.16, 0.044, 0.02])])
+        var words = AccessibilityComponent()
+        words.isAccessibilityElement = true
+        words.label = "Move"
+        bar.components.set(words)
+        return bar
     }
 
     /// Finds its place, and begins.
@@ -157,10 +186,13 @@ final class OrbStage {
 
     func end() { world?.end() }
 
-    func take() { isTaken = true }
+    func take(_ entity: Entity) {
+        isTaken = true
+        if entity === bar { reach = seat.position - bar.position }
+    }
 
     func letGo() {
-        isTaken = false
+        (isTaken, reach) = (false, nil)
         let size = min(Self.sizes.upperBound, max(Self.sizes.lowerBound, seat.scale.x))
         if size != seat.scale.x { seat.scale = .init(repeating: size) }
         keep()
@@ -186,7 +218,14 @@ final class OrbStage {
         stand.scale = .init(repeating: scale)
         let radius = Self.round * OrbFigure.unit * seat.scale.x / scale
         func size(_ entity: Entity) -> SIMD3<Float> { entity.attachment?.bounds.extents ?? .zero }
-        if let below { below.position = [0, -radius - Self.gap * 0.4 - size(below).y / 2, 0.02] }
+        if let below {
+            below.position = [0, -radius - Self.gap * 0.4 - size(below).y / 2, 0.02]
+            if reach == nil, home == .room {
+                let under = SIMD3<Float>(0, below.position.y - size(below).y / 2 - 0.022, 0.02)
+                bar.transform = Transform(
+                    scale: stand.scale, rotation: stand.orientation, translation: stand.convert(position: under, to: root))
+            }
+        }
         if let beside {
             let (width, height) = (size(beside).x, size(beside).y)
             // Past the orb, and past what's below it.
@@ -234,8 +273,14 @@ final class OrbStage {
             shine(state, level: step.levels[1], opacity: way)
         }
         seat.isEnabled = true
+        if let reach { seat.position = bar.position + reach }
+        bar.components.set(OpacityComponent(opacity: stand.opacity))
         turn(Float(past))
         arrange(at: eyes.map { distance($0, seat.position) } ?? OrbPlace.distance)
+        if stand.opacity == 1 {
+            onRead?()
+            onRead = nil
+        }
         if isCalm ? isGone : journey.isOver {
             onEnd?()
             onEnd = nil

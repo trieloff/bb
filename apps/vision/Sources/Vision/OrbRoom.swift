@@ -10,6 +10,7 @@ struct OrbRoom: View {
     let home: OrbHome
     @State private var stage: OrbStage?
     @State private var watches: [EventSubscription] = []
+    @State private var isThere = false
 
     private enum Part { case below, beside }
 
@@ -25,10 +26,15 @@ struct OrbRoom: View {
             stage.isCalm = isCalm
             stage.stand(below: attachments.entity(for: Part.below), beside: attachments.entity(for: Part.beside))
             stage.say(state)
+            stage.onRead = {
+                isThere = true
+                // VoiceOver may have looked before, and isn't told of what RealityKit adds.
+                UIAccessibility.post(notification: .screenChanged, argument: nil)
+            }
             stage.onEnd = { [host] in host.end() }
             watches = [
                 content.subscribe(to: SceneEvents.Update.self) { [weak stage] in stage?.tick($0.deltaTime) },
-                content.subscribe(to: ManipulationEvents.WillBegin.self) { [weak stage] _ in stage?.take() },
+                content.subscribe(to: ManipulationEvents.WillBegin.self) { [weak stage] in stage?.take($0.entity) },
                 content.subscribe(to: ManipulationEvents.WillEnd.self) { [weak stage] _ in stage?.letGo() },
             ]
             self.stage = stage
@@ -50,9 +56,8 @@ struct OrbRoom: View {
         .onDisappear { stage?.end() }
         .modifier(OrbTurns(home: home, stage: stage))
         .environment(\.colorScheme, .dark)
+        .accessibilityHidden(!isThere)
         .accessibilityAction(.escape) { host.move(to: .volume) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("talk")
     }
 }
 
