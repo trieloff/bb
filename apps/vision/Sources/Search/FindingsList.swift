@@ -67,7 +67,9 @@ struct FindingsList: View {
         let found = part.found
         let items = found?.items ?? []
         let isWhole = whole.contains(kind)
-        if part.isLooking || !items.isEmpty || found == nil || found?.remark != nil {
+        // Whether there are any projects is known at once.
+        let isHidden = kind == .projects && items.isEmpty
+        if !isHidden, part.isLooking || !items.isEmpty || found == nil || found?.remark != nil {
             Section {
                 switch part {
                 case .failed(let reason):
@@ -76,7 +78,7 @@ struct FindingsList: View {
                     placeholders
                 case .looking, .found:
                     ForEach(isWhole ? items : Array(items.prefix(Self.few))) { item in
-                        FindingRow(finding: item).tag(item.id)
+                        FindingRow(finding: item, shell: shell).tag(item.id)
                     }
                     if let remark = found?.remark {
                         Remark(text: remark, isAsking: part.isLooking, onAgain: again)
@@ -144,6 +146,8 @@ struct FindingsList: View {
     private func open(_ finding: Finding) {
         onOpen()
         switch finding {
+        case .project(let id, _, _):
+            places.enter(project: id, with: shell) { open($0.id, of: $0.projectID, as: finding) }
         case .thread(let thread, _): open(thread.id, of: thread.projectID, as: finding)
         case .message(let thread, let hit):
             open(thread.id, of: thread.projectID, as: finding, at: hit.seq)
@@ -262,7 +266,10 @@ extension Finding {
     var thread: ThreadSummary? {
         switch self {
         case .thread(let thread, _), .message(let thread, _): thread
-        case .work, .file: nil
+        case .project, .work, .file: nil
         }
     }
+
+    /// Of a project that has one.
+    var coordinatorID: String? { if case .project(_, _, let id) = self { id } else { nil } }
 }

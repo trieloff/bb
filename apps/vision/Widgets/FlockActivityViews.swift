@@ -340,22 +340,22 @@
 
         private struct Count: Identifiable {
             let id: String
-            let symbol: String
+            let image: Image
             let value: Int
             var shade: Shade?
         }
 
         private var counts: [Count] {
             let state = news.state
-            let known: [(String, String, Int?, Shade?)] = [
-                ("waiting", AttentionSymbol.queue, state.waiting, nil),
-                ("failing", ChecksSign.failed.symbol, state.failing, ChecksSign.failed.shade),
-                ("open", GitHubSign.pull.symbol, state.open, nil),
-                ("in draft", GitHubSign.pullDraft.symbol, state.draft, nil),
-                ("issues", GitHubSign.issue.symbol, state.issues, nil),
+            let known: [(String, Image, Int?, Shade?)] = [
+                ("waiting", Image(systemName: AttentionSymbol.queue), state.waiting, nil),
+                ("failing", Image(systemName: ChecksSign.failed.symbol), state.failing, ChecksSign.failed.shade),
+                ("open", Image(GitHubSign.pull), state.open, nil),
+                ("in draft", Image(GitHubSign.pullDraft), state.draft, nil),
+                ("issues", Image(GitHubSign.issue), state.issues, nil),
             ]
-            return known.compactMap { id, symbol, value, shade in
-                value.map { Count(id: id, symbol: symbol, value: $0, shade: $0 == 0 ? nil : shade) }
+            return known.compactMap { id, image, value, shade in
+                value.map { Count(id: id, image: image, value: $0, shade: $0 == 0 ? nil : shade) }
             }
         }
 
@@ -364,7 +364,7 @@
                 ForEach(counts) { count in
                     if count.id != counts.first?.id { Spacer(minLength: 4) }
                     HStack(spacing: 4) {
-                        Image(sign: count.symbol)
+                        count.image
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(count.shade ?? .softWords)
                         Text(count.value, format: .number)

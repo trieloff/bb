@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import BBVision
@@ -230,6 +231,25 @@ struct WaterMeasuresTests {
             let height = now.water + now.bars + WaterMeasures.gap * (1 - now.share)
             #expect(abs(height - (measures.whole - past)) < 0.001)
         }
+    }
+
+    /// The last rows never get up to the strip, and count all the same.
+    @Test func fillsTheStripOnTheWayDown() {
+        let ends = ListRuler.Ends(band: 200, rows: (1...40).map { 200 + Double($0) * 80 })
+        let (length, height, strip) = (3400.0, 800.0, 40.0)
+        func progress(_ offset: Double) -> ListProgress {
+            WaterProgress.progress(
+                ScrollGeometry(
+                    contentOffset: CGPoint(x: 0, y: offset), contentSize: CGSize(width: 400, height: length),
+                    contentInsets: EdgeInsets(), containerSize: CGSize(width: 400, height: height)),
+                ends, strip: strip)
+        }
+        #expect(progress(0) == ListProgress())
+        let way = stride(from: 200.0, through: length - height, by: 20).map { progress($0) }
+        #expect(way.allSatisfy { $0.isPast })
+        #expect(zip(way, way.dropFirst()).allSatisfy { $0.count <= $1.count })
+        #expect(way[0].passed(of: 40) < 3)
+        #expect(way.last?.passed(of: 40) == 41, "It isn't full at the end")
     }
 
     @MainActor

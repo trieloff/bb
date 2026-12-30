@@ -13,6 +13,8 @@ struct ThreadDetails: View {
     @State private var showsAllDecisions = false
     @State private var showsAllForYou = false
     @State private var showsAllThreads = false
+    @State private var showsAllForks = false
+    @State private var showsCommits = false
     /// What `SideRoom.seeksPages` goes to.
     static let pages = "pages"
 
@@ -37,7 +39,7 @@ struct ThreadDetails: View {
             let servers = traces.servers(among: facts.servers, on: room.place.hostID)
             if !servers.isEmpty { DetailsServers(servers: servers) }
             changes
-            SideTabRows(room: room)
+            SideTabRows(room: room, pane: .details)
             header
             about
             if let failure = facts.failure {
@@ -124,10 +126,15 @@ struct ThreadDetails: View {
 
     @ViewBuilder
     private func family(of thread: ThreadSummary) -> some View {
-        let threads = board.descendants(of: thread.id)
+        members("Threads", board.descendants(of: thread.id), isOpen: $showsAllThreads)
+        members("Forks", facts.forks.compactMap(board.thread), isOpen: $showsAllForks)
+    }
+
+    @ViewBuilder
+    private func members(_ title: String, _ threads: [ThreadSummary], isOpen: Binding<Bool>) -> some View {
         if !threads.isEmpty {
-            DetailsGroup(title: "Threads", count: threads.count) {
-                ForEach(showsAllThreads ? threads : Array(threads.prefix(Self.most))) { member in
+            DetailsGroup(title: title, count: threads.count) {
+                ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(Self.most))) { member in
                     TimelineView(.everyMinute) { time in
                         let how = board.standing(of: member)
                         let age = how.isWorking ? nil : member.updatedAt.age(at: time.date)
@@ -143,7 +150,7 @@ struct ThreadDetails: View {
                     .readiesThread(member.id)
                 }
                 if threads.count > Self.most {
-                    DetailsMore(count: threads.count - Self.most, isOpen: $showsAllThreads)
+                    DetailsMore(count: threads.count - Self.most, isOpen: isOpen)
                 }
             }
         }
@@ -163,7 +170,7 @@ struct ThreadDetails: View {
     private var changes: some View {
         let pages = shell.conversation.current?.showpieces ?? []
         let changes = facts.changes.flatMap { $0.files > 0 ? $0 : nil }
-        if changes != nil || !pages.isEmpty {
+        if changes != nil || !facts.commits.isEmpty || !pages.isEmpty {
             DetailsGroup(title: "Changes") {
                 if let changes {
                     DetailsRow(
@@ -183,6 +190,7 @@ struct ThreadDetails: View {
                             "\(changes.insertions) lines added, \(changes.deletions) removed")
                     }
                 }
+                if !facts.commits.isEmpty { commits(facts.commits) }
                 if !pages.isEmpty {
                     DetailsRow(
                         symbol: "photo.on.rectangle.angled", title: "Pages and pictures",
@@ -203,6 +211,36 @@ struct ThreadDetails: View {
                                 shell.conversation.current?.look(at: page.entryID, isMessage: true)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func commits(_ commits: [ThreadFacts.Commit]) -> some View {
+        DetailsRow(
+            symbol: "point.3.connected.trianglepath.dotted", title: "Commits",
+            action: { withAnimation { showsCommits.toggle() } }
+        ) {
+            HStack(spacing: 8) {
+                Text(commits.count, format: .number).monospacedDigit().foregroundStyle(Shade.softWords)
+                DetailsChevron().rotationEffect(.degrees(showsCommits ? 90 : 0))
+            }
+        }
+        .accessibilityValue(showsCommits ? "Expanded" : "Collapsed")
+        if showsCommits {
+            ForEach(commits) { commit in
+                TimelineView(.everyMinute) { time in
+                    let age = Date(milliseconds: commit.authoredAt).age(at: time.date)
+                    DetailsRow(
+                        symbol: "circle", title: commit.subject, detail: "\(commit.shortSha), \(age)",
+                        action: nil
+                    ) { EmptyView() }
+                }
+                .contextMenu {
+                    Button("Copy SHA", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = commit.sha
                     }
                 }
             }
@@ -236,7 +274,9 @@ struct ThreadDetails: View {
     private var about: some View {
         let context = shell.conversation.current?.context
         let modelName = shell.composer.options?.modelTitle
-        if facts.machine != nil || context != nil || modelName != nil || facts.loudness != nil {
+        if facts.machine != nil || context != nil || modelName != nil || facts.loudness != nil
+            || facts.parentNews != nil
+        {
             DetailsGroup {
                 if let machine = facts.machine {
                     DetailsRow(
@@ -257,8 +297,15 @@ struct ThreadDetails: View {
                         symbol: loudness == .muted ? "bell.slash" : "bell", title: "Notifications",
                         action: nil
                     ) {
-                        LoudnessMenu(loudness: loudness) { loudness in
+                        ChoiceMenu(name: "Notifications", choice: loudness, title: \.title) { loudness in
                             Task { await facts.set(loudness) }
+                        }
+                    }
+                }
+                if let news = facts.parentNews {
+                    DetailsRow(symbol: "megaphone", title: "Notify parent", action: nil) {
+                        ChoiceMenu(name: "Notify parent", choice: news, title: \.title) { news in
+                            Task { await facts.set(news) }
                         }
                     }
                 }
@@ -284,10 +331,14 @@ struct ThreadDetails: View {
     }
 }
 
-/// How much a thread may be heard of.
-private struct LoudnessMenu: View {
-    let loudness: ThreadFacts.Loudness
-    let choose: (ThreadFacts.Loudness) -> Void
+/// One of a few, at the end of a row.
+private struct ChoiceMenu<Choice: CaseIterable & Hashable & Identifiable>: View
+where Choice.AllCases: RandomAccessCollection {
+    /// What the row calls it.
+    let name: String
+    let choice: Choice
+    let title: (Choice) -> String
+    let choose: (Choice) -> Void
 
     var body: some View {
         #if targetEnvironment(macCatalyst)
@@ -296,7 +347,7 @@ private struct LoudnessMenu: View {
                 picker.pickerStyle(.inline)
             } label: {
                 HStack(spacing: 4) {
-                    Text(loudness.title).lineLimit(1)
+                    Text(title(choice)).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                         .accessibilityHidden(true)
                 }
@@ -304,16 +355,16 @@ private struct LoudnessMenu: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Notifications")
-            .accessibilityValue(loudness.title)
+            .accessibilityLabel(name)
+            .accessibilityValue(title(choice))
         #else
             picker.tint(Shade.link)
         #endif
     }
 
     private var picker: some View {
-        Picker("Notifications", selection: Binding { loudness } set: { choose($0) }) {
-            ForEach(ThreadFacts.Loudness.allCases) { Text($0.title).tag($0) }
+        Picker(name, selection: Binding { choice } set: { choose($0) }) {
+            ForEach(Choice.allCases) { Text(title($0)).tag($0) }
         }
         .labelsHidden()
     }

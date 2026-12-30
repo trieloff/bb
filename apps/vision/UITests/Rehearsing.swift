@@ -35,35 +35,42 @@ private struct Beginning: Encodable {
     var server: String?
     var path = "/"
     var links = ""
-    var fold = 0.0
+    var card: Card?
     /// Only for a test of what comes once something can't be taken back any more.
     var undoTime: Double?
     var pending: [String: Pending] = [:]
     var leftOut: [String] = []
     /// Whether the server has as many threads as someone who has used bb for long.
     var crowded = false
-    /// Whether the server says nothing of what was open.
-    var dry = false
     /// Threads that are pinned, in their order.
     var pinned: [String] = []
     var waiting: Waiting
     var talks = false
-    var hasLiveActivity = false
     var losesPage = false
     var looks: [String] = []
     var failing: [Failure] = []
+}
+
+/// What's in front in the Inbox of `Waiting.queue`.
+enum Card: String, Encodable {
+    case harbor, cedar, fern, quill, lantern, falcon
+    /// The small things, which belong to several threads.
+    case you
+
+    private enum Keys: CodingKey { case thread, entry }
+
+    func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: Keys.self)
+        try values.encode("thr_flock_\(self == .you ? Card.harbor.rawValue : rawValue)", forKey: .thread)
+        if self == .you { try values.encode("loose:labels", forKey: .entry) }
+    }
 }
 
 /// Requests the server doesn't answer as it should, in the order of asking.
 struct Failure: Encodable {
     /// A regular expression for the address.
     let path: String
-    /// Without one, the connection breaks off.
-    var status: Int?
-    /// Without a number, all of them.
-    var times: Int?
-    /// Whether that's what bb's page asks for, and not the app.
-    var isForPage = false
+    let status: Int
 }
 
 /// What the server's Decisions plugin has, by the names stand-in-queue.mjs gives.
@@ -75,12 +82,8 @@ enum Waiting: String, Encodable {
     /// Questions with pictures of what they're about: one, three, one that's lost,
     /// and one above answers with pictures of their own.
     case pictures
-    /// Only small things to tick off.
-    case things
     /// Nothing at all.
     case calm
-    /// The server doesn't have the plugin.
-    case none
 }
 
 /// How many times longer all waits are: more than once on a slow Mac.
@@ -104,13 +107,24 @@ func until(atMost seconds: Double, _ isSo: () throws -> Bool) rethrows -> Bool {
     return try isSo()
 }
 
+/// Takes a step so many times at most, and none once it's so.
+@MainActor
+func step(atMost times: Int, until isSo: () -> Bool, _ step: () -> Void) {
+    for _ in 0..<times {
+        if isSo() { return }
+        step()
+    }
+}
+
 extension XCUIElement {
     func comes(within seconds: Double = 5) -> Bool { until(within: seconds) { exists } }
     func goes(within seconds: Double = 5) -> Bool { until(within: seconds) { !exists } }
 
     /// Nil if it's gone, for which `frame` would fail the test. A list may take a
-    /// row away and bring it back at any time.
-    var place: CGRect? { (try? snapshot())?.frame }
+    /// row away and bring it back at any time. XCTest looks for more than two seconds for one
+    /// that isn't there, so this asks first.
+    var seen: (any XCUIElementSnapshot)? { exists ? try? snapshot() : nil }
+    var place: CGRect? { seen?.frame }
 
     /// Until it has kept its place for a moment.
     func rest() {
@@ -128,20 +142,16 @@ extension XCUIElement {
 /// app that remembers nothing.
 extension SmokeTests {
     private static var isLaunched = false
-    /// Whether the app was quit in this run, for which the server's address stands: Xcode starts
-    /// the tests anew after one that failed. An iPad's simulator keeps the first keys from an app
-    /// begun after that, also from Apple's own.
-    var hasQuit: Bool { UserDefaults.standard.string(forKey: "quitWith") == (try? address("BB_SERVER")) }
 
-    /// Begins with the thread in front, or else with a tab: without one named, the
-    /// one that lists all threads.
+    /// Begins with the thread or the card in front, or else with a tab: without one named,
+    /// the one that lists all threads.
     func begin(
-        in thread: DemoThread? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
+        in thread: DemoThread? = nil, on card: Card? = nil, at tab: String = "Search", waitingWith pending: Pending? = nil,
         leavingItsCardOut isLeftOut: Bool = false, isConnected: Bool = true, links: String = "",
-        fold: Double = 0, undoTime: Double? = nil, inACrowd isCrowded: Bool = false, isDry: Bool = false,
+        undoTime: Double? = nil, inACrowd isCrowded: Bool = false,
         pinning pinned: [String] = [],
         having waiting: Waiting = .lists, talks: Bool = false,
-        hasLiveActivity: Bool = false, losingItsPage losesPage: Bool = false,
+        losingItsPage losesPage: Bool = false,
         looking looks: [String] = [], failing: [Failure] = []
     ) throws {
         let server = try address("BB_SERVER")
@@ -152,18 +162,18 @@ extension SmokeTests {
         }
         let id = thread?.id
         let beginning = Beginning(
-            server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, fold: fold,
+            server: isConnected ? server : nil, path: thread?.path ?? "/", links: links, card: card,
             undoTime: undoTime.map { $0 * patience }, pending: id.flatMap { id in pending.map { [id: $0] } } ?? [:],
-            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded, dry: isDry,
+            leftOut: isLeftOut ? id.map { [$0] } ?? [] : [], crowded: isCrowded,
             pinned: pinned,
-            waiting: waiting, talks: talks, hasLiveActivity: hasLiveActivity, losesPage: losesPage, looks: looks,
+            waiting: card == nil ? waiting : .queue, talks: talks, losesPage: losesPage, looks: looks,
             failing: failing)
         struct Answer: Decodable { let hasBegun: Bool }
         let answer = try JSONDecoder().decode(
             Answer.self, from: try ask("start-over", JSONEncoder().encode(beginning)))
         XCTAssertTrue(answer.hasBegun, "The app doesn't begin anew")
         isListAtTop = true
-        if thread == nil, isConnected { choose(tab: tab) }
+        if thread == nil, card == nil, isConnected { choose(tab: tab) }
     }
 
     /// Until the keyboard is in the window, with what's above it moved up. XCTest finds it before
@@ -262,7 +272,6 @@ extension SmokeTests {
     func quit() {
         app.terminate()
         Self.isLaunched = false
-        UserDefaults.standard.set(try? address("BB_SERVER"), forKey: "quitWith")
     }
 
     /// Asks the stand-in server for something only tests do.
@@ -288,9 +297,7 @@ extension SmokeTests {
         try ask("pending/\(thread.id)", JSONEncoder().encode(pending))
     }
 
-    /// Has the server fail from now on, until `recover`.
-    func fail(_ failure: Failure) throws { try ask("fail", JSONEncoder().encode(failure)) }
-
+    /// Ends what the test began with as `failing`.
     func recover() throws { try ask("recover", Data()) }
 
     /// The bodies of the requests the server got about what waits, as text.
