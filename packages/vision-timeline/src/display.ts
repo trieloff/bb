@@ -196,7 +196,12 @@ export type DisplayLook =
     }
   | {
       kind: "changes";
-      files: { path: string; added: number; removed: number }[];
+      files: {
+        path: string;
+        added: number;
+        removed: number;
+        isRough: boolean;
+      }[];
       count: number;
       added: number;
       removed: number;

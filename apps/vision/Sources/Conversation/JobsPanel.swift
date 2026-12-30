@@ -55,6 +55,7 @@ private struct JobTerminal: View {
     @Environment(Conversation.self) private var conversation
     @Environment(AppModel.self) private var model
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.sendingShell) private var shell
     let job: ActiveWork.Item
     /// How many of its last lines are shown.
     let lines: Int
@@ -73,6 +74,12 @@ private struct JobTerminal: View {
         .clipShape(GalleryCard.shape)
         .overlay { GalleryCard.shape.strokeBorder(TerminalText.Paper.edge, lineWidth: 0.5) }
         .environment(\.colorScheme, .dark)
+        .contentShape(.contextMenuPreview, GalleryCard.shape)
+        .contextMenu {
+            PassingItems(parcel: Parcel("\(title)\n\n\(end)", in: conversation), shell: shell) {
+                shell?.openPill = nil
+            }
+        }
         .task(id: job.outputPath) {
             guard let path = job.outputPath else { return }
             while !Task.isCancelled {
@@ -85,10 +92,16 @@ private struct JobTerminal: View {
         }
     }
 
-    /// The last lines that say something. A script comes with its own.
+    /// What to pass on of it.
+    private var end: String { TerminalText((all?.lines ?? []).suffix(40)).plain }
+
+    /// A script comes with its own.
+    private var all: TerminalText? {
+        if case .code(let text)? = job.bodies.first { TerminalText(output: text) } else { read }
+    }
+
+    /// The last lines that say something.
     private var output: TerminalText? {
-        var all = read
-        if case .code(let text)? = job.bodies.first { all = TerminalText(output: text) }
         guard let all else { return nil }
         return TerminalText(
             all.lines.filter { line in

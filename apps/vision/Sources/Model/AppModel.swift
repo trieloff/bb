@@ -87,6 +87,15 @@ final class AppModel {
         board.attach(session(for: profile))
     }
 
+    /// Has the main window show a thread, whichever server it was at.
+    func request(_ threadID: String, at profileID: String, showsCard: Bool = false) {
+        activate(profileID)
+        // The list may leave it out. A thread has an address without its project as well.
+        let thread = ThreadReference(
+            profileID: profileID, threadID: threadID, projectID: board.anyThread(threadID)?.projectID)
+        requestedPage = .init(path: thread.path, showsCard: showsCard)
+    }
+
     /// The theme chosen in this server's bb, as far as it's known; nil if none is.
     func theme(of id: String) -> ColorScheme? {
         switch themes[id] {

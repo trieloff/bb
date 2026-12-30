@@ -25,7 +25,7 @@ struct CallLookTests {
         #"{"kind":"page","did":"read","pages":[{"url":"https://example.com","title":null}],"asked":"a"}"#,
         #"{"kind":"commits","items":[{"subject":"a","at":null}],"count":2}"#,
         #"{"kind":"copy","branch":null,"ahead":1,"behind":0,"changed":2,"added":0,"deleted":0,"conflicts":0,"folder":"a"}"#,
-        #"{"kind":"changes","files":[{"path":"a/b.ts","added":1,"removed":2}],"count":1,"added":1,"removed":2}"#,
+        #"{"kind":"changes","files":[{"path":"a/b.ts","added":1,"removed":2,"isRough":false}],"count":1,"added":1,"removed":2}"#,
         #"{"kind":"build","of":"types","isFailed":true,"errors":1,"warnings":0,"problems":[{"place":"a.ts:1","text":"b"}]}"#,
         #"{"kind":"file","path":"a/b.ts","skill":null,"about":null,"from":4,"others":[],"lines":["a"]}"#,
         #"{"kind":"tickets","items":[{"title":"a","customer":null,"channel":null,"platform":"slack","isResolved":null,"isUrgent":false,"url":null}],"count":1}"#,

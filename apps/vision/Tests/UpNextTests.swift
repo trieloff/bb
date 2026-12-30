@@ -20,7 +20,7 @@ struct UpNextTests {
 
     private func next(
         _ threads: [ThreadSummary], snoozed: [String: Double] = [:], due: [(String, String?, Double)] = [],
-        limit: Int = 12
+        later: [Attention.PutOff] = [], limit: Int = 12
     ) -> UpNext {
         var decisions = Decisions()
         decisions.snoozes = snoozed.mapValues {
@@ -30,7 +30,7 @@ struct UpNextTests {
             threads: threads, decisions: decisions,
             agenda: due.map {
                 Agenda.Item(id: $0.0, name: $0.0, date: Self.now + $0.2 * 3600, threadID: $0.1)
-            }, at: Self.now, limit: limit)
+            }, later: later, at: Self.now, limit: limit)
     }
 
     private func names(_ next: UpNext) -> [String] {
@@ -38,6 +38,7 @@ struct UpNextTests {
             switch mark.kind {
             case .automation(let item): item.name
             case .waking(let sleepers): sleepers.map(\.name).joined(separator: "+")
+            case .returning(let things): things.map(\.entry.text).joined(separator: "&")
             }
         }
     }
@@ -78,6 +79,32 @@ struct UpNextTests {
 
     @Test func endsAfterSoMany() {
         #expect(names(next([], due: [("a", nil, 1), ("b", nil, 2), ("c", nil, 3)], limit: 2)) == ["a", "b"])
+    }
+
+    private func putOff(
+        _ text: String, _ kind: Attention.Entry.Kind = .loose, for hours: Double
+    ) -> Attention.PutOff {
+        .init(
+            entry: .init(
+                id: text, kind: kind, threadID: "t", projectID: "a", title: "T", since: Self.now - 60, text: text),
+            until: Self.now + hours * 3600)
+    }
+
+    @Test func saysWhenSingleThingsComeBack() {
+        let next = next(
+            [thread("a"), thread("b")], snoozed: ["a": 1, "b": 1.5], due: [("run", nil, 3)],
+            later: [
+                putOff("tick", for: 2), putOff("ask", .question, for: 2.001), putOff("other", for: 4),
+                putOff("back", for: -1),
+            ])
+        // Together if it's the same time, with what's asked first. Snoozes of threads are lines of their own.
+        #expect(names(next) == ["a+b", "ask&tick", "run", "other"])
+    }
+
+    /// Nothing else on the page has the time they come back at.
+    @Test func leavesNoSingleThingOut() {
+        let due: [(String, String?, Double)] = [("a", nil, 1), ("b", nil, 2), ("c", nil, 3)]
+        #expect(names(next([], due: due, later: [putOff("late", for: 9)], limit: 2)) == ["a", "b", "late"])
     }
 
     @Test func expectsAsLongAgain() {
@@ -168,6 +195,7 @@ struct UpNextTests {
                     snoozes += sleepers.map {
                         ["threadId": $0.id, "until": minutes(decisions.snoozes[$0.id]?.until)]
                     }
+                case .returning: Issue.record("Nothing was put off alone")
                 }
             }
             let said: Object = [

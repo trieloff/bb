@@ -6,13 +6,15 @@ struct SnoozedLine: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
+    /// Whether what comes is right above, with the single things at their times.
+    var hasTimeline = false
 
     var body: some View {
-        let things = model.board.desk.attention?.later ?? []
+        let things = hasTimeline ? [] : model.board.desk.attention?.later ?? []
         VStack(spacing: 0) {
             if let next = things.first {
                 line(
-                    Image(systemName: "moon.zzz"), "\(things.count == 1 ? "1 decision" : "\(things.count) decisions") snoozed",
+                    Image(systemName: "moon.zzz"), Self.decisions(things.count),
                     next: next.until) { focus.sheet = .later }
                     .accessibilityIdentifier("put-off")
             }
@@ -24,6 +26,11 @@ struct SnoozedLine: View {
                     .accessibilityIdentifier("snoozed")
             }
         }
+    }
+
+    /// "2 decisions snoozed"
+    static func decisions(_ count: Int) -> String {
+        "\(count == 1 ? "1 decision" : "\(count) decisions") snoozed"
     }
 
     private func line(
@@ -66,6 +73,7 @@ struct SnoozedLine: View {
 struct PutOffList: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places: AppPlaces?
     let focus: InboxFocus
 
     var body: some View {
@@ -83,13 +91,24 @@ struct PutOffList: View {
                             .foregroundStyle(Shade.softWords)
                     }
                     Spacer(minLength: 0)
-                    Button("Wake") { Task { await focus.bringBack(thing.entry, on: model.board) } }
+                    Button("Wake") { wake(thing.entry) }
                         .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
                         .disabled(model.board.deciding[thing.entry.threadID] != nil)
                         .accessibilityLabel("Wake \(thing.entry.text)")
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("put-off-thing")
+                .contentShape(.rect)
+                .contextMenu {
+                    Button("Wake", systemImage: "alarm") { wake(thing.entry) }
+                        .disabled(model.board.deciding[thing.entry.threadID] != nil)
+                    PassingItems(parcel: Parcel(thing.entry, on: model.board), shell: focus.shell) {
+                        open(thing.entry)
+                    }
+                    Section {
+                        Button("Open thread", systemImage: "arrow.up.right") { open(thing.entry) }
+                    }
+                }
             }
             .navigationTitle("Snoozed")
             .navigationBarTitleDisplayMode(.inline)
@@ -103,5 +122,15 @@ struct PutOffList: View {
             .presentationDetents([.medium, .large])
         #endif
         .onChange(of: things.isEmpty) { _, isEmpty in if isEmpty { dismiss() } }
+    }
+
+    private func wake(_ entry: Attention.Entry) {
+        Task { await focus.bringBack(entry, on: model.board) }
+    }
+
+    private func open(_ entry: Attention.Entry) {
+        dismiss()
+        guard let shell = focus.shell else { return }
+        if let places { places.open(entry, in: shell) } else { shell.open(threadID: entry.threadID) }
     }
 }

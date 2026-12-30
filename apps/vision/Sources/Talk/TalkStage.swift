@@ -11,8 +11,6 @@ struct TalkStage: ViewModifier {
     var isInSheet = false
 
     #if os(visionOS)
-        static let staysOpen = true
-
         @Environment(AppModel.self) private var model
         @Environment(\.openWindow) private var openWindow
 

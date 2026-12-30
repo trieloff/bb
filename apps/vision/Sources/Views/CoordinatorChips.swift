@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The coordinators that need nobody now, as names one after the other. Those whose projects
-/// have something open say so in GitHub's signs.
+/// have something open say so in GitHub's signs. While the person selects several, each has a
+/// row of its own, with the list's tick.
 struct CoordinatorChips: View {
     @Environment(AppModel.self) private var model
     @Environment(\.editMode) private var editMode
@@ -28,17 +29,24 @@ struct CoordinatorChips: View {
     }
 
     var body: some View {
-        // Selecting several goes through the rows.
-        let isPicking = editMode?.wrappedValue.isEditing ?? false
+        if editMode?.wrappedValue.isEditing == true {
+            ForEach(families) { family in
+                NameRow(family: family, coordinator: coordinators[family.id], isQuiet: isQuiet)
+                    .tag(family.id)
+            }
+        } else {
+            names
+        }
+    }
+
+    private var names: some View {
         OwnHost { place, _ in
-            isPicking ? nil : held(at: place)
+            held(at: place)
         } content: {
             Chips(
                 families: families, coordinators: coordinators, isQuiet: isQuiet, opened: opened(),
                 frames: frames
             )
-            .disabled(isPicking)
-            .opacity(isPicking ? 0.4 : 1)
             .environment(model)
             .environment(\.threadLinks, links)
             .environment(\.threadsAhead, ahead)
@@ -115,21 +123,14 @@ private struct Chip: View {
     let isSelected: Bool
 
     var body: some View {
-        let board = model.board
         let thread = family.thread
-        let hasNews = board.decisions?.hasNews(thread, at: board.time) ?? false
         Button {
             links?.open(thread)
         } label: {
-            HStack(spacing: 6) {
-                if hasNews { NewsDot() }
-                CoordinatorName(name: thread.title.withoutCoordinator)
-                    .font(.subheadline.weight(.semibold))
-                    .opacity(isQuiet && !hasNews && !isSelected ? 0.78 : 1)
-                if !isQuiet, let coordinator {
-                    ForEach(CoordinatorFigures(coordinator: coordinator).brief) { CountLabel(count: $0) }
-                }
-            }
+            NameWords(
+                thread: thread, coordinator: coordinator, isQuiet: isQuiet, isSelected: isSelected,
+                hasNews: model.board.hasNews(thread)
+            )
             .padding(.horizontal, 11)
             .frame(minHeight: RowSize.least - 2 * ChipLook.margin)
             .background(isSelected ? Shade.linkGround : isQuiet ? .hollow : .paper, in: .capsule)
@@ -143,15 +144,71 @@ private struct Chip: View {
         #endif
         .modifier(PinDraggable(id: thread.id))
         .readiesThread(thread.id)
-        .accessibilityElement(children: .ignore)
+        .modifier(SpokenName(thread: thread, coordinator: coordinator))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-        .accessibilityLabel(thread.title)
-        .accessibilityValue(
-            board.told(
-                coordinator?.spoken(
-                    sign: nil, hasNews: hasNews, isWorking: false, project: thread.projectName, water: nil)
-                    ?? ""))
-        .accessibilityIdentifier("coordinator-name")
         .accessibilityAction { links?.open(thread) }
     }
+}
+
+/// The same name where it can be selected.
+private struct NameRow: View {
+    @Environment(AppModel.self) private var model
+    let family: ThreadFamily
+    let coordinator: Coordinator?
+    let isQuiet: Bool
+
+    var body: some View {
+        NameWords(
+            thread: family.thread, coordinator: coordinator, isQuiet: isQuiet, isSelected: false,
+            hasNews: model.board.hasNews(family.thread)
+        )
+        .frame(maxWidth: .infinity, minHeight: RowSize.least, alignment: .leading)
+        .modifier(SpokenName(thread: family.thread, coordinator: coordinator))
+        .accessibilityAddTraits(.isStaticText)
+        .listRowInsets(.vertical, 0)
+        .listRowInsets(.horizontal, 20)
+    }
+}
+
+private struct NameWords: View {
+    let thread: ThreadSummary
+    let coordinator: Coordinator?
+    let isQuiet: Bool
+    let isSelected: Bool
+    let hasNews: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if hasNews { NewsDot() }
+            CoordinatorName(name: thread.title.withoutCoordinator)
+                .font(.subheadline.weight(.semibold))
+                .opacity(isQuiet && !hasNews && !isSelected ? 0.78 : 1)
+            if !isQuiet, let coordinator {
+                ForEach(CoordinatorFigures(coordinator: coordinator).brief) { CountLabel(count: $0) }
+            }
+        }
+    }
+}
+
+private struct SpokenName: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+    let coordinator: Coordinator?
+
+    func body(content: Content) -> some View {
+        let board = model.board
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(thread.title)
+            .accessibilityValue(
+                board.told(
+                    coordinator?.spoken(
+                        sign: nil, hasNews: board.hasNews(thread), isWorking: false,
+                        project: thread.projectName, water: nil) ?? ""))
+            .accessibilityIdentifier("coordinator-name")
+    }
+}
+
+extension ThreadBoard {
+    fileprivate func hasNews(_ thread: ThreadSummary) -> Bool { decisions?.hasNews(thread, at: time) ?? false }
 }

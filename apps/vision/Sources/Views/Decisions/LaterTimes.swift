@@ -82,6 +82,8 @@ struct EntryActions: View {
     let entry: Attention.Entry
     /// Nil where the thread is on show.
     let open: ((Attention.Entry) -> Void)?
+    /// Whether the field for words is on show with it.
+    var hasField = false
 
     var body: some View {
         // Several questions are answered on the card.
@@ -100,6 +102,9 @@ struct EntryActions: View {
         if !entry.isOnCard || model.board.desk.canPutOff {
             Menu("Snooze", systemImage: "moon.zzz") { LaterItems(focus: focus, entry: entry) }
         }
+        PassingItems(parcel: Parcel(entry, on: model.board), shell: focus.shell, hasReply: !hasField) {
+            open?(entry)
+        }
         Section {
             if let open {
                 Button("Open thread", systemImage: "arrow.up.right") { open(entry) }
@@ -113,10 +118,15 @@ extension View {
     /// What can be done about what waits, where it's held.
     @ViewBuilder
     func holdsActions(
-        of stop: Attention.Stop, focus: InboxFocus, open: @escaping (Attention.Entry) -> Void
+        of stop: Attention.Stop, focus: InboxFocus, besideField: Bool = false,
+        open: @escaping (Attention.Entry) -> Void
     ) -> some View {
         if case .one(let entry) = stop {
-            contextMenu { EntryActions(focus: focus, entry: entry, open: open) }
+            contextMenu {
+                EntryActions(
+                    focus: focus, entry: entry, open: open,
+                    hasField: besideField && (entry.replyAction != nil || entry.form != nil))
+            }
         } else {
             self
         }
