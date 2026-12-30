@@ -914,6 +914,11 @@ describe("runs on GitHub", () => {
       items: [{ number: 12 }, { number: 13 }],
     });
     expect(ran("for n in $(cat list); do gh pr view $n; done")).toBeNull();
+    expect(
+      ran(
+        "for n in 12 13; do gh pr view $n; done; for n in 14 15; do gh pr merge $n; done",
+      ),
+    ).toBeNull();
   });
 });
 
@@ -954,6 +959,7 @@ describe("files", () => {
 
   it.each([
     "cat .env",
+    "cat src/a.ts; cat .env",
     "cat ~/.ssh/id_ed25519",
     "cat logo.png",
     "sed -n 1,9p a.ts; grep -n blue b.ts",

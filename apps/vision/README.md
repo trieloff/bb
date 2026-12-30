@@ -1154,10 +1154,10 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    BB_VISION_SHARE_PROFILE = bb Vision Share App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
-   BB_VISION_MAC_PROFILE = bb Vision Mac App Store
-   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    // Until Apple allows this App ID in CarPlay.
    BB_VISION_IPHONE_ENTITLEMENTS = App
+   BB_VISION_MAC_PROFILE = bb Vision Mac App Store
+   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    ```
 
    The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac
