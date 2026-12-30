@@ -365,7 +365,7 @@ With the [Decisions](#plugins) plugin on the server:
   picture of its README, or its owner's icon, in the project's own colour where
   several share it. The Decisions plugin finds them
   (`listProjectPictures`), and `ProjectPictures` keeps small ones on the device.
-  Without one, or with an older plugin, a project has its letters as a thread does.
+  Without one, or with an older plugin, a project has its letters.
 - **Pinned coordinators** are cards above the others, two a row, each in the
   colour its thread has, with its water at the foot and its name riding on that. The water is in
   the card's colour too, light where work is new and deep where it's old (`WaterTint.own`), and so
@@ -1356,8 +1356,11 @@ the a2ui plugin's, in its `spec/README.md`.
   stays the same everywhere.
 - Where threads come together, `ThreadTile` stands for each: in the lists, ⌘K, suggestions,
   letters, the Inbox, Up next, the details and the box. What goes on in it is a sign in a
-  circle at its corner, amber or red if the person has to act. What's of several threads has
-  only the circle (`EventDisc`).
+  circle at its corner, amber or red if the person has to act.
+- The shape says what something is. A rounded rectangle is a thread, coordinators included. A
+  circle is a project (`ProjectDisc`), a trigger or an event (`EventDisc`). In Projects a row
+  stands for the project, and a pinned card for the coordinator. All of them are in
+  `TileAndDisc.swift`. Rings are for progress alone (`ProgressRing`).
 - The suggested answer to a question is in the colours of the thread that asks, everywhere it
   can be given (`Entry.asker`).
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue

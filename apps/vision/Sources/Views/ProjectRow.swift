@@ -28,7 +28,7 @@ struct ProjectRow: View {
                 .lineLimit(1, reservesSpace: true)
                 .truncationMode(.middle)
         }
-        .modifier(BesideProjectTile(id: project.id, name: project.name, colours: colours))
+        .modifier(BesideProjectDisc(id: project.id, name: project.name, colours: colours))
         .frame(minHeight: RowSize.least - 8)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)

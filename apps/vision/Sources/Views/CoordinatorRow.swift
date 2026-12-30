@@ -49,7 +49,7 @@ struct CoordinatorRow: View {
                 .learnsNames(in: coordinator.headline)
         }
         .modifier(
-            BesideProjectTile(
+            BesideProjectDisc(
                 id: coordinator.projectID(of: row.family.thread), name: name,
                 colours: model.board.colours(of: row.family.thread))
         )

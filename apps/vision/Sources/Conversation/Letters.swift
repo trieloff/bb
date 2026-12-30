@@ -76,7 +76,7 @@ struct LetterName: View {
         if letter.sort == .snooze {
             ProgressRing(sign: .snooze(since: .distantPast, until: .now))
         } else {
-            Image(sign: letter.symbol)
+            EventDisc(sign: .init(symbol: letter.symbol), side: 24)
         }
     }
 

@@ -374,7 +374,7 @@ private struct PaletteRow: View {
     private var sign: some View {
         switch row.sign {
         case .thread(let id, let name): ThreadTile(id: id, name: name, side: 26)
-        case .project(let id, let name): ProjectTile(id: id, name: name, side: 26)
+        case .project(let id, let name): ProjectDisc(id: id, name: name, side: 26)
         case .symbol(let name): Image(sign: name).foregroundStyle(Shade.softWords)
         }
     }
