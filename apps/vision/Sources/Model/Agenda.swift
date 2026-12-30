@@ -30,7 +30,11 @@ final class Agenda {
     /// How often the server said that something of a project's changed.
     private(set) var news: [String: Int] = [:]
     /// Those the server is at work on.
-    private(set) var busy: Set<String> = []
+    var busy: Set<String> { Set(waiting.keys) }
+    /// How much each of them is still to do.
+    private var waiting: [String: Int] = [:]
+    /// How often what the server said may have been missed.
+    private(set) var gaps = 0
     /// Those that were told to run, by when they last changed: the plugin says so only of a run
     /// that's due.
     private var started: [String: Date] = [:]
@@ -57,7 +61,7 @@ final class Agenda {
     func attach(sending send: ((ThreadBoard.Request) async throws -> Data)?) {
         self.send = send
         visit += 1
-        (all, names, news, busy, started) = ([], [:], [:], [], [:])
+        (all, names, news, waiting, started) = ([], [:], [:], [:], [:])
         nextRead = .now
         last = nil
     }
@@ -148,13 +152,17 @@ final class Agenda {
         news[signal.payload.projectId, default: 0] += 1
     }
 
+    /// The connection is there, perhaps again.
+    func reconnect() { gaps += 1 }
+
     func isRunning(_ one: Automation) -> Bool { one.isRunning || started[one.id] == one.changedAt }
 
     // MARK: - Changing them
 
-    /// Why it didn't work, if it didn't.
+    /// Why it didn't work, if it didn't. What's asked of one meanwhile comes after that.
     func perform(_ deed: AutomationDeed, on one: Automation) async -> String? {
-        guard send != nil, busy.insert(one.id).inserted else { return nil }
+        guard send != nil else { return "Can't reach bb." }
+        waiting[one.id, default: 0] += 1
         let visit = visit
         var failure: String?
         await inTurn { [self] in
@@ -170,7 +178,7 @@ final class Agenda {
         guard visit == self.visit else { return nil }
         // If it failed, someone else may have been faster.
         await merge(AutomationCall.list(in: one.projectID)) { $0.projectID == one.projectID }
-        if visit == self.visit { busy.remove(one.id) }
+        if visit == self.visit { waiting[one.id] = waiting[one.id].flatMap { $0 > 1 ? $0 - 1 : nil } }
         return failure
     }
 

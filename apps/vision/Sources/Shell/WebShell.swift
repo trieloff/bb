@@ -208,7 +208,7 @@ final class WebShell: NSObject {
             let server = self.profile.id
             conversation.onSignal = { [weak board] signal in
                 guard let board, board.session?.profile.id == server else { return }
-                if let signal { board.agenda.hear(signal) } else { board.agenda.readSoon() }
+                if let signal { board.agenda.hear(signal) } else { board.agenda.reconnect() }
             }
             conversation.onLeave = { [weak self] in self?.ahead.lookSoon() }
             return conversation

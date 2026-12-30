@@ -103,11 +103,11 @@ struct AutomationTests {
 
     @Test(arguments: [
         ("*/10 * * * *", "Every 10 minutes"), ("* * * * *", "Every minute"), ("0 * * * *", "Every hour"),
-        ("13 * * * *", "Every hour, :13"), ("20 */2 * * *", "Every 2 hours, :20"), ("30 4 * * *", "Daily, 04:30"),
-        ("15 8 * * 1-5", "Weekdays, 08:15"), ("0 9 * * 0", "Sunday, 09:00"),
+        ("13 * * * *", "Every hour, :13"), ("20 */2 * * *", "Every 2 hours, :20"), ("30 14 * * *", "Daily, 14:30"),
+        ("15 18 * * 1-5", "Weekdays, 18:15"), ("0 19 * * 0", "Sonntag, 19:00"),
     ])
     func saysAndKeepsAUsualSchedule(cron: String, words: String) {
-        #expect(Cadence(cron: cron).words(Locale(identifier: "en_GB")) == words)
+        #expect(Cadence(cron: cron).words(Locale(identifier: "de_DE")) == words)
         #expect(Cadence(cron: cron).cron == cron)
         #expect(CadenceDraft(cron: cron).cadence.cron == cron)
     }
@@ -169,6 +169,19 @@ struct AgendaTests {
         #expect(await agenda.perform(.turn(true), on: one) == plugin.refusal)
         #expect(agenda.busy.isEmpty)
         #expect(plugin.calls == ["overview", "pause", "list", "resume", "list"])
+    }
+
+    /// A second one was dropped, and the sheet closed as if it had been saved.
+    @Test func doesOneAfterTheOther() async throws {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        agenda.attach(sending: plugin.answer)
+        let one = Automation(id: "a", projectID: "p", name: "Look")
+        async let first = agenda.perform(.turn(false), on: one)
+        async let second = agenda.perform(.change(.init(name: "See")), on: one)
+        #expect(await (first, second) == (nil, nil))
+        #expect(Set(plugin.calls).isSuperset(of: ["pause", "update"]) && agenda.busy.isEmpty)
+        agenda.attach(sending: nil)
+        #expect(await agenda.perform(.run, on: one) != nil)
     }
 
     /// The plugin only says how a run ended that a person began.

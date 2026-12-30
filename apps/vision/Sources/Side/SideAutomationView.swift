@@ -25,6 +25,7 @@ struct SideAutomationView: View {
         let one: Automation?
         let isRunning: Bool
         let news: Int?
+        let gaps: Int
     }
 
     var body: some View {
@@ -34,7 +35,8 @@ struct SideAutomationView: View {
         .task(
             id: Need(
                 one: one, isRunning: one.map(board.agenda.isRunning) ?? false,
-                news: one.flatMap { board.agenda.news[$0.projectID] })
+                news: one.flatMap { board.agenda.news[$0.projectID] },
+                gaps: board.agenda.gaps)
         ) {
             guard let one else { return }
             last = one

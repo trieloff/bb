@@ -13,7 +13,7 @@ struct DetailsAutomations: View {
             DetailsGroup {
                 DetailsRow(
                     symbol: Agenda.symbol, title: "Automations",
-                    detail: list.next.map { "Next \($0.wakeTime(from: board.time))" } ?? "Paused",
+                    detail: list.next.map { "Next \($0.wakeTime(from: board.time))" } ?? (list.broken.isEmpty ? "Paused" : "Failed"),
                     action: { room.stops = [.automations] }
                 ) {
                     HStack(spacing: 8) {
@@ -47,10 +47,10 @@ private struct FollowsAutomations: ViewModifier {
     let thread: ThreadSummary?
     @State private var heard: [String: Int]?
 
-    private struct Need: Equatable {
+    private struct Visit: Equatable {
         let threadID: String?
-        /// Only a coordinator's are looked for among all there are, which takes longer.
-        let time: Date?
+        let isCoordinator: Bool
+        let gaps: Int
     }
 
     func body(content: Content) -> some View {
@@ -58,10 +58,14 @@ private struct FollowsAutomations: ViewModifier {
         let isCoordinator = thread.map { board.decisions?.coordinators[$0.id] != nil } ?? false
         let news = thread.map { news(of: $0) } ?? [:]
         content
-            .task(id: Need(threadID: thread?.id, time: isCoordinator ? board.time : nil)) {
+            .task(id: isCoordinator ? board.time : nil) {
+                // Those of its workers may be in any project, and take longer to find.
+                if isCoordinator { await board.agenda.read() }
+            }
+            .task(id: Visit(threadID: thread?.id, isCoordinator: isCoordinator, gaps: board.agenda.gaps)) {
                 guard let thread else { return }
                 if isCoordinator {
-                    await board.agenda.read()
+                    await board.agenda.read(projects: board.automationScope(of: thread).projectIDs ?? [])
                 } else {
                     await board.agenda.read(writingTo: thread.id)
                 }

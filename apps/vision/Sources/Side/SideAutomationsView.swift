@@ -74,7 +74,6 @@ struct SideAutomationsView: View {
 private struct AutomationRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .subheadline) private var side = 30.0
     let one: Automation
 
     var body: some View {
@@ -82,12 +81,7 @@ private struct AutomationRow: View {
         let name = board.told(one.name)
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                Image(systemName: Agenda.symbol)
-                    .font(.subheadline)
-                    .foregroundStyle(Shade.softWords)
-                    .frame(width: side, height: side)
-                    .background(Shade.hollow, in: .circle)
-                    .accessibilityHidden(true)
+                EventDisc(sign: .init(symbol: Agenda.symbol))
             }
             VStack(alignment: .leading, spacing: 1) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
