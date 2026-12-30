@@ -23,6 +23,7 @@ struct MainWindow: View {
         }
         .modifier(TalkStage(shell: shell))
         .modifier(GrantsTalks(shell: shell))
+        .keepsKeysOut()
         .modifier(AnswersCalls(shell: shell, awaited: awaited, open: follow))
         .environment(places)
         .environment(\.barSpace, barSpace)
@@ -36,6 +37,7 @@ struct MainWindow: View {
         #endif
         .readsBarDirection()
         .presentsSheet(isPresented: $model.isShowingServers) { ServersView().grownFromBar(places, in: barSpace) }
+        .presentsSheet(isPresented: $model.isShowingLinkKey) { LinkKeyView().grownFromBar(places, in: barSpace) }
         .presentsSheet(isPresented: $model.isShowingOpenSource) { OpenSourceView().grownFromBar(places, in: barSpace) }
         .onOpenURL { follow($0) }
         #if DEBUG

@@ -13,6 +13,16 @@ enum AppGroup {
     /// keychain's, so there it's another.
     static let keychain = Bundle.main.object(forInfoDictionaryKey: "BBKeychainGroup") as? String ?? id
 
+    /// Where only the app itself gets at them. Nil where that's what the system takes by itself.
+    /// On a Mac it takes the first of the app's groups, which is the one it shares.
+    static let ownKeychain = keychain.flatMap(own)
+
+    /// Every app has one with its own identifier, whatever its entitlements say.
+    static func own(beside shared: String) -> String? {
+        let suffix = ".shared"
+        return shared.hasSuffix(suffix) && !shared.hasPrefix("group.") ? String(shared.dropLast(suffix.count)) : nil
+    }
+
     /// The app has just left its server here, or paired with it anew.
     static let serverWasLeft = Notification.Name("bbvision.serverWasLeft")
 

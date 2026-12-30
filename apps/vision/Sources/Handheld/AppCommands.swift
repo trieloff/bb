@@ -85,7 +85,8 @@ struct AppCommands: Commands {
 
     private func openPalette() {
         // These lie over the window, and would lie over the palette.
-        guard let places, !model.isShowingServers, !model.isShowingOpenSource, !places.isAddingProject
+        guard let places, !model.isShowingServers, !model.isShowingOpenSource, !model.isShowingLinkKey,
+            !places.isAddingProject
         else { return }
         places.pressPalette()
     }

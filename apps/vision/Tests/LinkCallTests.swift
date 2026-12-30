@@ -61,6 +61,12 @@ struct LinkCallTests {
         #expect(!LinkCall.asks(before: app, hasActed: false, onMac: false))
     }
 
+    @Test func knowsWhatTheBoxHasAlready() {
+        #expect("Look\nDeploy".hasLines("Deploy") && "Deploy".hasLines("Deploy"))
+        #expect("a\nb\nc".hasLines("b\nc"))
+        #expect(!"Do not deploy".hasLines("deploy") && !"".hasLines("deploy"))
+    }
+
     @Test func goesNowhereElse() throws {
         for address in ["javascript:alert(1)", "file:///etc/passwd", "bb://work", "bbvision://work", "BB://work"] {
             let encoded = try #require(address.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
