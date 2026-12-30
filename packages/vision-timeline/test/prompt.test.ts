@@ -182,6 +182,13 @@ describe("options", () => {
     });
   });
 
+  it("has the project's usual model where the chosen one isn't", () => {
+    const described = options({
+      chosen: { model: "elsewhere", reasoningLevel: "low" },
+    });
+    expect(described).toMatchObject({ model: "gpt-large", effort: "low" });
+  });
+
   it("keeps the model while the list can't be loaded", () => {
     const shown = options({
       options: {
@@ -523,6 +530,25 @@ describe("places", () => {
     expect(shown.environment).toMatchObject({
       machine: { hostId: "h2" },
       inputs: { branch: { kind: "named", name: "next" } },
+    });
+  });
+
+  it("has the usual place where the chosen one can't be", () => {
+    const unavailable = { status: "unavailable", message: "No git branch" };
+    const shown = places({
+      chosen: { place: "git-worktree" },
+      providers: [
+        place("project-checkout", { projectCheckout: true }),
+        place(
+          "git-worktree",
+          { gitCheckout: true },
+          { machineAvailability: { h1: unavailable, h2: unavailable } },
+        ),
+      ],
+    });
+    expect(shown).toMatchObject({
+      place: "project-checkout",
+      environment: { environmentProviderId: "project-checkout" },
     });
   });
 

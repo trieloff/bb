@@ -147,6 +147,7 @@
             let defaults = UserDefaults.standard
             defaults.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
             Bundle.main.bundleIdentifier.map(defaults.removePersistentDomain)
+            NewThreadChoices.forget()
             RecentSearches.shared.clear()
             ThreadCovers.forget("test")
             ThreadWater.forget("test")

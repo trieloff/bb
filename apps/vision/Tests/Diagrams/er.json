@@ -1,0 +1,795 @@
+{
+  "ok": true,
+  "result": {
+    "diagram": {
+      "title": "Tours",
+      "box": [-10, -10, 655.5, 408.8],
+      "shapes": [
+        {
+          "kind": "rect",
+          "x": 155.7,
+          "y": 8,
+          "w": 320,
+          "h": 82.4,
+          "r": 28,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 0
+        },
+        {
+          "kind": "text",
+          "x": 315.7,
+          "y": 23.4,
+          "size": 12,
+          "weight": 600,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Passenger", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 0
+        },
+        {
+          "kind": "path",
+          "d": "M233.7,90.4 L233.7,140.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 1
+        },
+        {
+          "kind": "path",
+          "d": "M221.7,158.4 L221.7,167.4 Q221.7,184.4 204.7,184.4 L84.7,184.4 Q69.7,184.4 69.7,199.4 L69.7,208.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 2
+        },
+        {
+          "kind": "path",
+          "d": "M233.7,158.4 L233.7,208.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 3
+        },
+        {
+          "kind": "path",
+          "d": "M397.7,90.4 L397.7,138.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 4
+        },
+        {
+          "kind": "path",
+          "d": "M397.7,160.4 L397.7,208.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 5
+        },
+        {
+          "kind": "path",
+          "d": "M406.7,160.4 L406.7,169.4 Q406.7,184.4 421.7,184.4 L546.7,184.4 Q561.7,184.4 561.7,199.4 L561.7,208.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 6
+        },
+        {
+          "kind": "path",
+          "d": "M418.7,252.4 L418.7,277.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 7
+        },
+        {
+          "kind": "path",
+          "d": "M418.7,297.4 L418.7,303.7 Q418.7,309.9 425,309.9 L478.2,309.9 Q484.5,309.9 484.5,316.2 L484.5,322.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 8
+        },
+        {
+          "kind": "path",
+          "d": "M561.7,252.4 L561.7,277.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 9
+        },
+        {
+          "kind": "path",
+          "d": "M561.7,297.4 L561.7,322.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 10
+        },
+        {
+          "kind": "path",
+          "d": "M374.5,252.4 L374.5,258.7 Q374.5,264.9 368.2,264.9 L296,264.9 Q289.7,264.9 289.7,271.2 L289.7,277.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 11
+        },
+        {
+          "kind": "path",
+          "d": "M289.7,297.4 L289.7,322.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 12
+        },
+        {
+          "kind": "rect",
+          "x": 164,
+          "y": 38.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 13
+        },
+        {
+          "kind": "text",
+          "x": 233.7,
+          "y": 57.3,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.6,
+          "lines": [
+            [{ "text": "First-time", "code": false }],
+            [{ "text": "customer", "code": false }]
+          ],
+          "fill": "ink",
+          "halo": null,
+          "part": 13
+        },
+        {
+          "kind": "rect",
+          "x": 328,
+          "y": 38.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 14
+        },
+        {
+          "kind": "text",
+          "x": 397.7,
+          "y": 64.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Regular customer", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 14
+        },
+        {
+          "kind": "path",
+          "d": "M233.7,140.4 L269.7,158.4 L197.7,158.4 Z",
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 15
+        },
+        {
+          "kind": "rect",
+          "x": 0,
+          "y": 208.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 16
+        },
+        {
+          "kind": "text",
+          "x": 69.7,
+          "y": 234.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Business customer", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 16
+        },
+        {
+          "kind": "rect",
+          "x": 164,
+          "y": 208.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 17
+        },
+        {
+          "kind": "text",
+          "x": 233.7,
+          "y": 234.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Private customer", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 17
+        },
+        {
+          "kind": "rect",
+          "x": 328,
+          "y": 208.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 18
+        },
+        {
+          "kind": "text",
+          "x": 397.7,
+          "y": 234.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Tour", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 18
+        },
+        {
+          "kind": "rect",
+          "x": 438,
+          "y": 322.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 19
+        },
+        {
+          "kind": "text",
+          "x": 507.7,
+          "y": 348.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Vehicle", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 19
+        },
+        {
+          "kind": "rect",
+          "x": 492,
+          "y": 208.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 20
+        },
+        {
+          "kind": "text",
+          "x": 561.7,
+          "y": 234.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Seat", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 20
+        },
+        {
+          "kind": "rect",
+          "x": 220,
+          "y": 322.4,
+          "w": 139.4,
+          "h": 44,
+          "r": 22,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 21
+        },
+        {
+          "kind": "text",
+          "x": 289.7,
+          "y": 348.6,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Route", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 21
+        },
+        {
+          "kind": "rect",
+          "x": 373.7,
+          "y": 138.4,
+          "w": 48,
+          "h": 22,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 22
+        },
+        {
+          "kind": "text",
+          "x": 427.7,
+          "y": 153.3,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "Reservation", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": 22
+        },
+        {
+          "kind": "rect",
+          "x": 405.7,
+          "y": 277.4,
+          "w": 26,
+          "h": 20,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 23
+        },
+        {
+          "kind": "path",
+          "d": "M418.7,280.4 L418.7,294.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 23
+        },
+        {
+          "kind": "path",
+          "d": "M418.7,294.4 L415.2,287.4 L422.2,287.4 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": 23
+        },
+        {
+          "kind": "text",
+          "x": 437.7,
+          "y": 284.3,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "uses", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": 23
+        },
+        {
+          "kind": "rect",
+          "x": 548.7,
+          "y": 277.4,
+          "w": 26,
+          "h": 20,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 24
+        },
+        {
+          "kind": "path",
+          "d": "M561.7,280.4 L561.7,294.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 24
+        },
+        {
+          "kind": "path",
+          "d": "M561.7,294.4 L558.2,287.4 L565.2,287.4 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": 24
+        },
+        {
+          "kind": "text",
+          "x": 580.7,
+          "y": 284.3,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "belongs to", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": 24
+        },
+        {
+          "kind": "rect",
+          "x": 276.7,
+          "y": 277.4,
+          "w": 26,
+          "h": 20,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 25
+        },
+        {
+          "kind": "path",
+          "d": "M289.7,280.4 L289.7,294.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 25
+        },
+        {
+          "kind": "path",
+          "d": "M289.7,294.4 L286.2,287.4 L293.2,287.4 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": 25
+        },
+        {
+          "kind": "text",
+          "x": 308.7,
+          "y": 284.3,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "follows", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": 25
+        },
+        {
+          "kind": "text",
+          "x": 402.7,
+          "y": 125.8,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "0..n", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": null
+        },
+        {
+          "kind": "text",
+          "x": 411.7,
+          "y": 176.3,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "0..1", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": null
+        }
+      ],
+      "parts": [
+        {
+          "kind": "frame",
+          "on": "entity “Passenger”",
+          "id": "cluster_passenger",
+          "box": [155.7, 8, 320, 82.38999999999999],
+          "points": null
+        },
+        {
+          "kind": "line",
+          "on": "line from “Passenger” to “split”",
+          "id": null,
+          "box": [233.7, 90.38999999999999, 0, 50.01600000000002],
+          "points": [
+            [233.7, 90.38999999999999],
+            [233.7, 140.406]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “split” to “Business customer”",
+          "id": null,
+          "box": [69.696, 158.406, 152.004, 50.01599999999996],
+          "points": [
+            [221.7, 158.406],
+            [221.7, 184.42199999999997],
+            [69.696, 184.42199999999997],
+            [69.696, 208.42199999999997]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “split” to “Private customer”",
+          "id": null,
+          "box": [233.7, 158.406, 0, 50.01599999999996],
+          "points": [
+            [233.7, 158.406],
+            [233.7, 208.42199999999997]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Passenger” to “Reservation”",
+          "id": null,
+          "box": [397.7, 90.38999999999999, 0, 48.01600000000002],
+          "points": [
+            [397.7, 90.38999999999999],
+            [397.7, 138.406]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Reservation” to “Tour”",
+          "id": null,
+          "box": [397.7, 160.406, 0, 48.01599999999996],
+          "points": [
+            [397.7, 160.406],
+            [397.7, 208.42199999999997]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Reservation” to “Seat”",
+          "id": null,
+          "box": [406.7, 160.406, 155.00000000000006, 48.01599999999996],
+          "points": [
+            [406.7, 160.406],
+            [406.7, 184.42199999999997],
+            [561.7, 184.42199999999997],
+            [561.7, 208.42199999999997]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Tour” to “uses”",
+          "id": null,
+          "box": [418.7, 252.414, 0, 25.00400000000002],
+          "points": [
+            [418.7, 252.414],
+            [418.7, 277.418]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “uses” to “Vehicle”",
+          "id": null,
+          "box": [418.7, 297.418, 65.76800000000003, 25.00799999999998],
+          "points": [
+            [418.7, 297.418],
+            [418.7, 309.926],
+            [484.468, 309.926],
+            [484.468, 322.426]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Seat” to “belongs to”",
+          "id": null,
+          "box": [561.7, 252.414, 0, 25.00400000000002],
+          "points": [
+            [561.7, 252.414],
+            [561.7, 277.418]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “belongs to” to “Vehicle”",
+          "id": null,
+          "box": [561.7, 297.418, 0, 25.00799999999998],
+          "points": [
+            [561.7, 297.418],
+            [561.7, 322.426]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Tour” to “follows”",
+          "id": null,
+          "box": [289.7, 252.414, 84.76800000000003, 25.00400000000002],
+          "points": [
+            [374.468, 252.414],
+            [374.468, 264.912],
+            [289.7, 264.912],
+            [289.7, 277.418]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “follows” to “Route”",
+          "id": null,
+          "box": [289.7, 297.418, 0, 25.00799999999998],
+          "points": [
+            [289.7, 297.418],
+            [289.7, 322.426]
+          ]
+        },
+        {
+          "kind": "node",
+          "on": "entity “First-time customer”",
+          "id": "first",
+          "box": [164.004, 38.39399999999999, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Regular customer”",
+          "id": "regular",
+          "box": [328.004, 38.39399999999999, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "partition “split”",
+          "id": "split",
+          "box": [197.7, 140.406, 72, 18],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Business customer”",
+          "id": "business",
+          "box": [0, 208.422, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Private customer”",
+          "id": "private",
+          "box": [164.004, 208.422, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Tour”",
+          "id": "tour",
+          "box": [328.004, 208.422, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Vehicle”",
+          "id": "vehicle",
+          "box": [438.004, 322.426, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Seat”",
+          "id": "seat",
+          "box": [492.004, 208.422, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "entity “Route”",
+          "id": "route",
+          "box": [220.004, 322.426, 139.392, 43.992],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "relation “Reservation”",
+          "id": "reserves",
+          "box": [373.7, 138.406, 48, 22],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "relation “uses”",
+          "id": "uses",
+          "box": [405.7, 277.418, 26, 20],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "relation “belongs to”",
+          "id": "belongs",
+          "box": [548.7, 277.418, 26, 20],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "relation “follows”",
+          "id": "follows",
+          "box": [276.7, 277.418, 26, 20],
+          "points": null
+        }
+      ],
+      "whole": "the whole diagram",
+      "problems": []
+    },
+    "why": ""
+  }
+}

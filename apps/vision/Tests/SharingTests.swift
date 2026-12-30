@@ -13,6 +13,8 @@ struct SharingTests {
         var posts: [(path: String, body: [String: Any])] = []
         var uploads: [(name: String, project: String)] = []
         var fails = false
+        /// What it says besides the threads there are.
+        var answers: [String: String] = [:]
 
         nonisolated static let threads = """
             {"personalProject":{"id":"proj_personal","name":"Personal","threads":[]},"projects":[
@@ -41,7 +43,8 @@ struct SharingTests {
 
         var server: SharingServer {
             SharingServer(
-                get: { _ in Data(Self.threads.utf8) }, post: { try await self.post($0, $1) },
+                get: { path, _ in Data(await self.answers[path, default: Self.threads].utf8) },
+                post: { try await self.post($0, $1) },
                 upload: { await self.keep($0, $1) })
         }
     }
@@ -144,6 +147,61 @@ struct SharingTests {
         let sent = try #require(stub.posts.last)
         #expect(sent.path == "threads" && sent.body["projectId"] as? String == "proj_attic")
         #expect(sent.body["environment"] as? [String: String] == ["type": "project-default"])
+    }
+
+    private static let offers = """
+        {"providers":[{"id":"demo","available":true,"capabilities":{"permissionModes":["accept-edits","full"]}}],
+         "models":[{"model":"large","supportedReasoningEfforts":[{"reasoningEffort":"low"},
+          {"reasoningEffort":"high"}],"defaultReasoningEffort":"low"}],"selectedOnlyModels":[],"modelLoadError":null}
+        """
+
+    @Test func beginsAThreadWithTheAgentChosenLast() async throws {
+        let name = "SharingTests-\(UUID().uuidString)"
+        let (old, settings) = (UserDefaults(suiteName: name)!, UserDefaults(suiteName: "\(name)-shared")!)
+        defer {
+            old.removePersistentDomain(forName: name)
+            settings.removePersistentDomain(forName: "\(name)-shared")
+        }
+        // As the app had it before the share sheet could read it.
+        var choices = NewThreadChoices(in: old)
+        choices.choose("demo", as: .provider, of: nil)
+        choices.choose("large", as: .model, of: "demo")
+        choices.choose("high", as: .effort, of: "demo")
+        choices.keep(in: old)
+        NewThreadChoices.move(from: old, to: settings)
+        #expect(NewThreadChoices(in: settings) == choices && NewThreadChoices(in: old).provider == nil)
+
+        let stub = Stub()
+        let usual = "projects/proj_attic/default-execution-options"
+        func send() async throws -> [String: Any] {
+            let desk = SharingDesk(SharedMatter(text: "Look"), server: stub.server, settings: settings)
+            await desk.load()
+            desk.choose(project: "proj_attic")
+            #expect(await desk.send() != nil)
+            return try #require(stub.posts.last).body
+        }
+        stub.answers = [
+            "system/execution-options": Self.offers,
+            usual: #"{"providerId":"other","permissionMode":"accept-edits"}"#,
+        ]
+        let body = try await send()
+        #expect(body["providerId"] as? String == "demo" && body["model"] as? String == "large")
+        #expect(body["reasoningLevel"] as? String == "high")
+        #expect(body["permissionMode"] as? String == "accept-edits")
+        let sources = try #require(body["executionInputSources"] as? [String: String])
+        #expect(Set(sources.keys) == ["providerId", "model", "reasoningLevel", "permissionMode"])
+        #expect(body["environment"] as? [String: String] == ["type": "project-default"])
+
+        // An agent that can't keep to the project's permission, and a model that's gone.
+        stub.answers[usual] = #"{"providerId":"other","permissionMode":"auto"}"#
+        #expect(try await send()["providerId"] == nil)
+        stub.answers[usual] = "null"
+        #expect(try await send()["providerId"] as? String == "demo")
+        stub.answers["system/execution-options"] = Self.offers.replacing("large", with: "small")
+        #expect(try await send()["providerId"] == nil)
+        // Without an answer.
+        stub.answers["system/execution-options"] = nil
+        #expect(try await send()["providerId"] == nil)
     }
 
     @Test func writesTheSameFormToAFile() throws {

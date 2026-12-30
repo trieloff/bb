@@ -29,6 +29,7 @@ want on the server, and the app finds them by itself:
 | [Audio](https://github.com/ai-ecoverse/bb-audio)         | [Talking with DoubbleV](#talking-with-doubblev)                                                     | No Talk button                                                             |
 | [Unfurl](https://github.com/ai-ecoverse/bb-unfurl)       | Cards for the links in a message, and Merge and Close on those of pull requests                     | Links are only in the text                                                 |
 | [A2UI](https://github.com/ai-ecoverse/bb-a2ui)           | Agents answer with [surfaces](#whats-native-everywhere): cards, charts, forms                       | Agents make none, and buttons in older ones send nothing                   |
+| [FMC](https://github.com/ai-ecoverse/bb-fmc)             | [Diagrams](#diagrams) of systems in messages and files, with notes on their parts                   | They're shown as code                                                      |
 | [Rex](https://github.com/ai-ecoverse/bb-rex)             | A thread's terminal opens in the [Rex](https://www.superlogical.com/rex) app                        | No terminal                                                                |
 
 ```sh
@@ -37,6 +38,7 @@ bb plugin install git:github.com/ai-ecoverse/bb-audio
 bb plugin install git:github.com/ai-ecoverse/bb-unfurl
 bb plugin install git:github.com/ai-ecoverse/bb-a2ui
 bb plugin install git:github.com/ai-ecoverse/bb-rex
+bb plugin install git:github.com/ai-ecoverse/bb-fmc
 ```
 
 Decisions needs bb 0.51, the others 0.52. Take Decisions and Audio from their
@@ -157,7 +159,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a keyboard, the shift key and ⌘A work as well.
 - **A new thread** has the projects used last at hand, all others from A to Z in a
   menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
-  other pages do, so you're back where you were once you close it.
+  other pages do, so you're back where you were once you close it. The place, agent, model,
+  reasoning and speed you chose last are there again in every project, also after a new start,
+  on that device (`Sources/Shared/NewThreadChoices.swift`). Permissions go by project.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On a Mac it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
@@ -525,6 +529,9 @@ Settings → Mobile, or `bb connect machine-code`.
 - With the toolbar there, a thread has no bar at the top. Its title, which opens
   its header, floats over the messages instead (`SideTitle` in
   `Sources/Tabs/ThreadPane.swift`).
+- Closed, a thread's arrow, or the sign to stop the agent, is in that column too, at the
+  height of the message box (`OutsideArrow` in `Sources/Composer/MessageBox.swift`). With the
+  keyboard up there's room for one more button above it: a plugin's, or else the details.
 - A thread's details open over it, and it keeps its place. As a column they would
   take the toolbar beside the camera from the thread.
 - Folded like a book, the list and the page keep to a half each.
@@ -546,7 +553,9 @@ folded across at that height.
 Text, links, pictures, recordings and files of other apps go to a thread or begin one from
 the system's share sheet, on iPhone, iPad, Mac and Apple Vision Pro (`Share`, the target
 `BBVisionShare`). It's the same screen as for a message in the app, `Sources/Sharing`. A new
-thread gets the agent, model and place its project usually has.
+thread gets the agent, model and reasoning chosen last for one, if the server has them and the
+agent can keep to the project's permission. Otherwise, and for the place, it's what its project
+usually has. The same goes for a link with a key (`NewThreadTerms.swift`).
 
 - It signs in as the widgets do, so the app has to be paired first. A direct server that asks
   for a sign-in on its page can't be reached from there.
@@ -960,6 +969,8 @@ the talk goes on whatever the app shows.
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
   visionOS forgets that place once the talk is over and the window is gone. What's on its card
   opens in the main window.
+- Each talk says which device it's on (`Device.current`, and the car in CarPlay), and the voice
+  leaves out what can only be done on others. An older plugin leaves nothing out.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 
@@ -1498,6 +1509,28 @@ apart, by the ending, the type or the `kind` the Decisions plugin gives.
   SceneKit draws them, off the main thread and one at a time (`ModelStudio`).
 
 Where nothing can move, as in the car, there's a film's still or the sign of what it is.
+
+## Diagrams
+
+Agents write [FMC](http://www.fmc-modeling.org) diagrams in Graphviz's language, in a code block
+of the language `fmc` or a file that ends in `.fmc.dot`. The plugin lays one out (`draw`), and
+says what to paint where in numbers and in names of colours. The app has the colours and the
+fonts, and tells the plugin how wide each sign is that occurs, so that all words fit
+(`DiagramWidths`). No web view, script or SVG is part of it.
+
+- In a thread it's a picture, painted once off the main thread, no higher than others are.
+  `DiagramStore` keeps the answers for a week and the sizes, so that a thread that opens again
+  doesn't move. While the agent still writes there's only its place. If it can't be drawn, there's
+  the code with the reason above it, and without the plugin only the code.
+- `DiagramBoard` is the canvas that a tap opens, and that a file has beside the thread. What's in
+  view is painted anew for each size once a finger rests, over a rough one of all. A
+  `CATiledLayer` did that at first, but its thread commits what else has changed in the app, and
+  UIKit ended the app as the keyboard came.
+- A tap finds the smallest node there, else the nearest line within a finger's reach, else the
+  frame around it (`Diagram.part`). What's written on it is kept until it's sent, across launches
+  too (`DiagramNotes`), and goes out as one message through the plugin (`annotate`).
+
+`Tests/Diagrams` has the plugin's answers to its own examples.
 
 ## Surfaces that calculate
 
