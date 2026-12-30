@@ -16,7 +16,8 @@ struct DiagramCanvas: View {
     /// Whether a move is for looking around in it, or somebody writes.
     var onHold: (Bool) -> Void = { _ in }
     @State private var notes = DiagramNotes.shared
-    @State private var pick: DiagramPick?
+    /// What's picked, by its name: in the next diagram it may be another part's place, or gone.
+    @State private var picked: DiagramNotes.Note.ID?
     @State private var hand = DiagramHand()
     @State private var isClose = false
     @State private var isSending = false
@@ -28,6 +29,7 @@ struct DiagramCanvas: View {
     @FocusState private var isWriting: Bool
 
     private var look: DiagramLook { .init(ink: .init(isDark: colorScheme.isDarkHere), fonts: .current) }
+    private var pick: DiagramPick? { picked.flatMap(diagram.pick(of:)) }
     private var written: [DiagramNotes.Note] { notes[place].filter(\.isWritten) }
 
     var body: some View {
@@ -49,28 +51,18 @@ struct DiagramCanvas: View {
         .background { keys }
         .toolbar { buttons }
         .onChange(of: isClose || pick != nil) { onHold($1) }
-        // Its parts are others, then.
-        .onChange(of: diagram) { pick = nil }
+        .onChange(of: diagram) { if pick == nil { picked = nil } }
         .onDisappear { notes.tidy(place) }
         .sensoryFeedback(.success, trigger: outcome) { $1 == .sent }
     }
 
     // MARK: - Notes
 
-    private func id(of pick: DiagramPick) -> DiagramNotes.Note.ID {
-        switch pick {
-        case .whole: .init(on: diagram.whole, name: nil)
-        case .part(let index): .init(on: diagram.parts[index].on, name: diagram.parts[index].id)
-        }
-    }
-
     /// Those whose part is still there.
     private var marks: [DiagramMark] {
         notes[place].enumerated().compactMap { index, note in
             guard note.isWritten else { return nil }
-            if note.id.on == diagram.whole { return .init(number: index + 1, pick: .whole) }
-            return diagram.parts.firstIndex { $0.on == note.id.on && $0.id == note.id.name }
-                .map { .init(number: index + 1, pick: .part($0)) }
+            return diagram.pick(of: note.id).map { .init(number: index + 1, pick: $0) }
         }
     }
 
@@ -78,7 +70,7 @@ struct DiagramCanvas: View {
         guard !isSending else { return }
         notes.tidy(place)
         outcome = nil
-        withAnimation(.unlessStill(.snappy(duration: 0.2))) { pick = next }
+        withAnimation(.unlessStill(.snappy(duration: 0.2))) { picked = next.map(diagram.id(of:)) }
         isWriting = next != nil
     }
 
@@ -104,8 +96,8 @@ struct DiagramCanvas: View {
 
     private var row: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let pick {
-                note(on: id(of: pick))
+            if pick != nil, let picked {
+                note(on: picked)
             } else {
                 if showsProblems {
                     ForEach(diagram.problems.prefix(8), id: \.self) { problem in
@@ -226,6 +218,21 @@ extension ColorScheme {
 extension UIEdgeInsets {
     fileprivate init(_ edges: EdgeInsets) {
         self.init(top: edges.top, left: edges.leading, bottom: edges.bottom, right: edges.trailing)
+    }
+}
+
+extension Diagram {
+    func id(of pick: DiagramPick) -> DiagramNotes.Note.ID {
+        switch pick {
+        case .whole: .init(on: whole, name: nil)
+        case .part(let index): .init(on: parts[index].on, name: parts[index].id)
+        }
+    }
+
+    /// Nil if there's no such part.
+    func pick(of id: DiagramNotes.Note.ID) -> DiagramPick? {
+        if id.on == whole { return .whole }
+        return parts.firstIndex { $0.on == id.on && $0.id == id.name }.map(DiagramPick.part)
     }
 }
 

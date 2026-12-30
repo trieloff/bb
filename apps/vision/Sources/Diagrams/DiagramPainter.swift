@@ -193,7 +193,7 @@ extension Diagram {
     /// To copy or to share: its own size, sharp enough to go closer, but not without end.
     func copy(_ look: DiagramLook) async -> UIImage {
         let longest = max(box.width, box.height)
-        return await picture(in: box.size, scale: min(3, max(1, 6000 / longest)), look)
+        return await picture(in: box.size, scale: min(3, 6000 / longest), look)
     }
 }
 
