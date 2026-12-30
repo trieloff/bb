@@ -49,6 +49,51 @@ struct AttentionTests {
         #expect(older.asker.hue == ThreadLook.hue(ThreadLook.hue(of: "Garden"), within: "thr_a"))
     }
 
+    /// What's for the watch or the car goes with the iPhone. An iPhone Duo is one, too.
+    @Test(arguments: [
+        (.iphone, ["any", "iphone", "watch", "car", "several"]), (.ipad, ["any", "ipad", "several"]),
+        (.mac, ["any", "mac"]), (.vision, ["any", "vision"]), (.watch, ["any", "watch"]), (.car, ["any", "car"]),
+    ] as [(Device, [String])])
+    func showsWhatIsForTheDevice(device: Device, shown: [String]) {
+        var all = Attention()
+        let kinds: [(String, [Device])] =
+            [("any", []), ("several", [.iphone, .ipad]), ("new", [.other])]
+            + Device.allCases.filter { $0 != .other }.map { ($0.rawValue, [$0]) }
+        all.entries = kinds.map { id, devices in
+            var one = entry(id, .loose)
+            one.devices = devices
+            return one
+        }
+        all.later = all.entries.map { .init(entry: $0, until: .now) }
+        let own = all.meant(for: device)
+        #expect(Set(own.entries.map(\.id)) == Set(shown))
+        #expect(own.elsewhere.count == kinds.count - shown.count)
+        #expect(own.later?.count == shown.count)
+        // All numbers are of the same list: the card, the Live Activity and the summary.
+        #expect(own.stops.flatMap(\.entries).count == shown.count)
+        #expect(FlockState(own, at: .now).card?.things ?? 1 == shown.count)
+        // The car has it from the iPhone.
+        #expect(own.meant(for: .car).entries.count == all.meant(for: .car).entries.count)
+    }
+
+    @Test func readsWhatADeviceIsFor() throws {
+        func thing(_ id: String, _ devices: String) -> String {
+            """
+            {"id":"\(id)","kind":"loose","threadId":"t","projectId":"p","title":"T","since":1000,"text":"\(id)",
+             "options":[],"multiSelect":false,"allowsText":false,"waiting":0,"source":{"type":"card","itemId":"\(id)"}\(devices)}
+            """
+        }
+        let things = [thing("a", ""), thing("b", #","devices":[]"#), thing("c", #","devices":["ring"]"#)]
+        let answer = #"{"entries":[\#(things.joined(separator: ","))],"held":[],"coordinators":{"total":1,"working":0}}"#
+        let attention = try JSONDecoder().decode(Attention.self, from: Data(answer.utf8))
+        #expect(attention.entries.map(\.id) == ["a", "b"])
+        #expect(attention.elsewhere.map(\.id) == ["c"] && attention.elsewhere[0].devices == [.other])
+        // One that's ticked off there leaves, and comes back to where it was.
+        let without = attention.settling(["c"])
+        #expect(without.elsewhere.isEmpty)
+        #expect(without.bringingBack(attention.elsewhere[0]) == attention)
+    }
+
     @Test func readsTheQueueAndSkipsWhatItDoesNotKnow() throws {
         let answer = """
             {"entries":[

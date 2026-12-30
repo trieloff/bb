@@ -25,9 +25,7 @@ extension SmokeTests {
         expect(talkButton, "The page's button to talk isn't in the bar")
         talkButton.tap()
         XCTAssertTrue(talkButton.goes(), "The button stays during the talk")
-        #if !os(visionOS)
-            expect(openTalk, "There's no bar for the talk")
-        #endif
+        expect(smaller, "The talk doesn't open")
     }
 
     private func openAll() {

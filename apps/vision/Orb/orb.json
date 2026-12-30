@@ -21,7 +21,7 @@
       "index": 2,
       "title": "Working",
       "loop": 2.4,
-      "still": 0.12,
+      "still": 0,
       "glow": 0.6,
       "carPlayFPS": 12.5
     },
@@ -79,6 +79,14 @@
     "about": "Live, one state melts into the next. CarPlay cuts.",
     "seconds": 0.45,
     "curve": "smoothstep"
+  },
+  "ways": {
+    "about": "From the app's icon to the orb and back, in seconds. Where the talk is there sooner, the first gives way.",
+    "meets": { "index": 0, "there": 0.9, "back": 0.6 },
+    "opens": { "index": 1, "there": 0.6, "back": 0.5 },
+    "opensInBrowser": { "index": 1, "there": 0.45, "back": 0.4 },
+    "givesWay": 0.12,
+    "calmFade": 0.25
   },
   "sizes": {
     "full": { "from": 96, "zoom": 1.0, "small": 0, "leavesOut": "nothing" },

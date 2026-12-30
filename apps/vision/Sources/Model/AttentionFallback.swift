@@ -42,6 +42,7 @@ extension Attention {
                 failing: metrics.map(\.failing).reduce(0, +))
             issues = metrics.map(\.issues).reduce(0, +)
         }
+        self = meant(for: .current)
     }
 
     /// The coordinators that work, or whose workers do.
@@ -134,6 +135,7 @@ extension DecisionInbox.Card {
             since: subject.date, text: item.text)
         open.source = .card(itemID: item.id)
         open.detail = summary
+        open.devices = item.devices ?? []
         open.contextImages = item.contextImages ?? []
         open.recommended = item.recommended
         open.allowsText = item.kind == .question

@@ -25,9 +25,21 @@ struct OrbSpec: Decodable {
         /// How far it leans to day, from 0 to 1.
         let value: Double
     }
+    /// From the app's icon to the orb and back.
+    struct Ways: Decodable {
+        struct Way: Decodable {
+            let there: Double
+            let back: Double
+        }
+        let meets: Way
+        let opens: Way
+        let givesWay: Double
+        let calmFade: Double
+    }
     let states: [String: State]
     let colors: [String: String]
     let carPlayGround: Ground
+    let ways: Ways
 
     init(_ file: URL) throws {
         self = try JSONDecoder().decode(OrbSpec.self, from: Data(contentsOf: file))
@@ -87,6 +99,23 @@ struct OrbSpec: Decodable {
                 }
             }
 
+            /// How the app's icon becomes the orb, and the orb the icon again.
+            enum OrbWay: Int, Sendable {
+                /// Its two circles meet.
+                case meets
+                /// Its eye opens.
+                case opens
+
+                /// In seconds.
+                var there: Double { self == .meets ? \(ways.meets.there) : \(ways.opens.there) }
+                var back: Double { self == .meets ? \(ways.meets.back) : \(ways.opens.back) }
+
+                /// How long the rest of the first takes once the talk is there.
+                static let givesWay = \(ways.givesWay)
+                /// How long the fade takes in its place, with Reduce Motion.
+                static let calmFade = \(ways.calmFade)
+            }
+
             """
     }
 }
@@ -107,6 +136,9 @@ struct OrbLook {
     var aboveBefore = SIMD4<Float>()
     var belowBefore = SIMD4<Float>()
     var melt: Float = 1
+    /// From the app's icon, 0, to the drop, 1, and whether it opens rather than meets.
+    var way: Float = 1
+    var opens: Float = 0
 
     /// What the metal mirrors, and what it did before; nil for the icon's light.
     mutating func mirror(_ subject: OrbSubject?, after before: OrbSubject? = nil, melt: Double = 1) {

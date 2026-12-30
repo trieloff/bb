@@ -43,10 +43,33 @@ struct OrbTests {
         let memory = OrbMemory()
         #expect(memory.step(to: .speaking, level: 0, at: 0).blend == 0, "It came from another state")
         #expect(memory.step(to: .muted, level: 0, at: 1).from == .speaking)
-        let half = memory.step(to: .muted, level: 0, at: 1.225)
-        #expect(half.from == .speaking && abs(half.blend - 0.5) < 0.01)
-        let whole = memory.step(to: .muted, level: 0, at: 1.5)
-        #expect(whole.from == .muted && whole.blend == 0)
+        let half = steps(memory, to: .muted, from: 1, until: 1.225).last
+        #expect(half?.from == .speaking && abs((half?.blend ?? 0) - 0.5) < 0.02)
+        let whole = steps(memory, to: .muted, from: 1.225, until: 1.5).last
+        #expect(whole?.from == .muted && whole?.blend == 0)
+    }
+
+    private func steps(_ memory: OrbMemory, to state: OrbState, from start: Double, until end: Double) -> [OrbMemory.Step] {
+        stride(from: start, through: end + 0.001, by: 0.005).map { memory.step(to: state, level: 0, at: $0) }
+    }
+
+    /// How much of each state is on the screen.
+    private func mixture(_ step: OrbMemory.Step) -> [OrbState: Double] {
+        [step.from: 1 - step.blend].merging([step.to: step.blend], uniquingKeysWith: +)
+    }
+
+    @Test(arguments: [OrbState.speaking, .working]) func meltsOnFromWhatIsOnTheScreen(_ last: OrbState) {
+        let memory = OrbMemory()
+        _ = memory.step(to: .speaking, level: 0, at: 0)
+        // Another one after a fifth of a second: back to the first, or on to a third.
+        let all =
+            steps(memory, to: .listening, from: 1, until: 1.2) + steps(memory, to: last, from: 1.205, until: 2)
+        for (one, next) in zip(all.map(mixture), all.dropFirst().map(mixture)) {
+            for state in OrbState.allCases {
+                #expect(abs(one[state, default: 0] - next[state, default: 0]) < 0.06, "It jumps to \(state)")
+            }
+        }
+        #expect(all.last.map(mixture)?[last] == 1)
     }
 
     @Test func givesTheOrbOnlyWhatTheRestLeaves() {
@@ -131,6 +154,84 @@ struct OrbTests {
         // What it was about before is gone once the icon's light has poured in.
         plain.mirror(nil, after: subject)
         #expect(try bytes(renderer.picture(plain, side: 60)) == before)
+    }
+
+    @Test func comesOutOfTheIconAndTurnsRoundAnywhere() {
+        let memory = OrbMemory()
+        var arrival = OrbArrival(kind: .meets, isHere: true, from: 120)
+        #expect(memory.way(nil, .listening, at: 0) == 1)
+        #expect(memory.way(arrival, .connecting, at: 1) == 0)
+        let turned = 1 + OrbWay.meets.there / 2
+        #expect(abs(way(memory, arrival, .connecting, from: 1, until: turned) - 0.5) < 0.01)
+        arrival.isHere = false
+        let soon = turned + OrbWay.meets.back / 4
+        #expect(abs(way(memory, arrival, .over, from: turned, until: soon) - 0.25) < 0.01)
+        #expect(way(memory, arrival, .over, from: soon, until: turned + OrbWay.meets.back) == 0)
+    }
+
+    private func way(
+        _ memory: OrbMemory, _ arrival: OrbArrival, _ state: OrbState, from start: Double, until end: Double
+    ) -> Double {
+        var way = 0.0
+        for index in 0...100 { way = memory.way(arrival, state, at: start + (end - start) * Double(index) / 100) }
+        return way
+    }
+
+    @Test func goesBackFromWhereItRested() {
+        let memory = OrbMemory()
+        var arrival = OrbArrival(kind: .opens, isHere: true, from: 28)
+        _ = memory.way(arrival, .connecting, at: 0)
+        #expect(way(memory, arrival, .muted, from: 0, until: 1) == 1)
+        // Muted for a minute, in which nobody asked.
+        arrival.isHere = false
+        #expect(memory.way(arrival, .over, at: 61) > 0.7, "It's gone at once")
+    }
+
+    @Test func givesWayOnceTheTalkIsThere() {
+        let arrival = OrbArrival(kind: .meets, isHere: true, from: 120)
+        #expect(OrbMemory().way(arrival, .listening, at: 5) == 1, "It hides a talk that's there")
+        let memory = OrbMemory()
+        #expect(memory.way(arrival, .connecting, at: 5) == 0)
+        #expect(way(memory, arrival, .listening, from: 5, until: 5.001 + OrbWay.givesWay) == 1)
+        // The eye opens from a tap, and always from the start.
+        #expect(OrbMemory().way(.init(kind: .opens, isHere: true, from: 28), .listening, at: 5) == 0)
+    }
+
+    @Test func staysWhatItWasOnItsWayBack() {
+        let memory = OrbMemory()
+        var arrival = OrbArrival(kind: .opens, isHere: true, from: 28)
+        #expect(memory.shown(.speaking, arrival) == .speaking)
+        arrival.isHere = false
+        #expect(memory.shown(.over, arrival) == .speaking)
+        #expect(memory.shown(.over, nil) == .over)
+        arrival.isHere = true
+        #expect(OrbMemory().shown(.over, arrival) == .connecting, "It's over before it began")
+        // It rested where it's shown, and only its way back is a trip.
+        let resting = OrbMemory()
+        #expect(resting.shown(.muted, nil) == .muted)
+        resting.stand(isHere: true)
+        arrival.isHere = false
+        #expect(resting.shown(.over, arrival) == .muted)
+    }
+
+    @Test func isTheDropAtTheEndOfEitherWay() throws {
+        let folder = AppFiles.folder.appending(path: "Orb")
+        let renderer = try OrbRenderer(
+            spec: OrbSpec(folder.appending(path: "orb.json")),
+            shader: String(contentsOf: folder.appending(path: "orb.shader"), encoding: .utf8))
+        for state in OrbState.allCases {
+            var look = OrbLook()
+            (look.from, look.to, look.time) = (Float(state.rawValue), Float(state.rawValue), 0.7)
+            let drop = try bytes(renderer.picture(look, side: 60))
+            for opens in [Float(0), 1] {
+                (look.opens, look.way) = (opens, 1)
+                #expect(try bytes(renderer.picture(look, side: 60)) == drop, "\(state)")
+                look.way = 0.999
+                let almost = try bytes(renderer.picture(look, side: 60))
+                let most = zip(almost, drop).map { abs(Int($0) - Int($1)) }.max() ?? 0
+                #expect(most < 24, "\(state) jumps by \(most) at the end")
+            }
+        }
     }
 
     @Test func poursEachSubjectInAfterTheOther() {

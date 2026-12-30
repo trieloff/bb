@@ -218,6 +218,7 @@ private struct StepInSmall: View {
             Text(item.text)
                 .foregroundStyle(item.state == .open ? Shade.words : .softWords)
                 .lineLimit(2)
+            DeviceSigns(devices: item.devices)
         }
         .font(.footnote)
     }

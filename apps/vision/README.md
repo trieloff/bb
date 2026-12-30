@@ -68,6 +68,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   Mac its card, and you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
+- **For another device**: some small things can only be done on one, such as an update of the
+  Mac's app. They're only for you on that device, and what's for the watch or the car is so on
+  the iPhone, too. Elsewhere no list or number has them. A quiet row at the end of For you says
+  how many there are, and unfolds to tick them off. In its thread a card has all of them, with
+  the sign of the device. Needs bb-decisions with `devices`. `Attention/Device.swift` decides
+  what's for which, as the queue is read, so whatever shows or counts it agrees.
 - **The sliders** over a list have bb's other pages, the servers, Reload, and the open
   source software in the app. Add what you build in to `OpenSourceView.swift`.
 - **Search** starts with every thread by day, archived ones too, which load as you
@@ -465,8 +471,9 @@ And with any server:
 
 - **Plugins' buttons**: a plugin can put a button in the app's toolbar; see
   [below](#buttons-from-plugins).
-- **Talking with DoubbleV**, through the Audio plugin: a bar above the tabs, or the head of the message box,
-  shows who speaks and what was said last. A tap opens all of it, with the card
+- **Talking with DoubbleV**, through the Audio plugin: its button, with the app's icon, opens all of it. Made
+  small, it's a bar above the tabs, or the head of the message box, that shows who speaks and
+  what was said last. A tap opens all of it again, with the card
   the talk is about, the text of both sides, time and price. The microphone turns
   off with a tap, and holding it hangs up. What the voice answered can be taken
   back for a few seconds. It never takes keys and passwords: the card opens the
@@ -713,6 +720,10 @@ The app hands its tokens to the plugin when it opens, when one changes, and once
 nothing else changes. Switching the Live Activity off, or leaving the server, takes them
 back. `push/samples` is what both sides read in their tests.
 
+The app also says whether it's an iPhone, an iPad or an Apple Vision Pro (`kind`), so that the
+plugin counts only what's for that one. An older plugin refuses that, and gets the same without
+it. For a device that didn't say, everything counts.
+
 While a device is registered, the plugin looks at the Decisions plugin every 30 seconds,
 and sends only what would look different:
 
@@ -931,6 +942,17 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
+- The button to talk has the app's icon as its sign (`TalkSign`, a picture from `orb sign`). A tap
+  opens the full view: the talk's ground grows out of the button, with the orb that opens in it,
+  and hanging up there shrinks it again. `OrbFlight` has the way. Bars, sheets and covers can't
+  grow into each other, so ground and orb go over all of them (`OrbSky`), and the full view comes
+  and goes behind the ground (`PageTalk.showsFull`). From the bar the orb goes back alone. The
+  orb's places are free meanwhile. It turns round wherever it is, and is gone after 2.5 s whatever
+  happens. The system says where the button is (`frame(ofBarButton:)`), and on a Mac the click.
+  With Reduce Motion, and on Apple Vision Pro, it becomes the orb where it's shown.
+- Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
+  (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
+  as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.
 - `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.

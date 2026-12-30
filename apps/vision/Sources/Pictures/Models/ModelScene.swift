@@ -145,7 +145,6 @@ struct ModelScene: @unchecked Sendable {
         if let bumps = part.bumps { put(bumps, on: material.normal) }
         if let glowing = part.glowing {
             put(glowing, on: material.emission)
-            material.emission.intensity = Double(part.glow.max())
         } else {
             material.emission.contents = Self.colour(SIMD4(part.glow, 1))
         }
@@ -157,8 +156,19 @@ struct ModelScene: @unchecked Sendable {
             material.blendMode = .replace
         }
         // A picture may have holes that aren't meant.
-        let hole = part.cutoff.map { "if (_surface.diffuse.a < \($0)) { discard_fragment(); }\n" } ?? ""
-        if !part.isClear { material.shaderModifiers = [.fragment: hole + "_output.color.a = 1.0;"] }
+        var modifiers: [SCNShaderModifierEntryPoint: String] = [:]
+        if !part.isClear {
+            // The colour's own part of it isn't in the picture's.
+            let hole = part.cutoff.map {
+                "if (_surface.diffuse.a * \(part.colour.w) < \($0)) { discard_fragment(); }\n"
+            }
+            modifiers[.fragment] = (hole ?? "") + "_output.color.a = 1.0;"
+        }
+        if part.glowing != nil {
+            let glow = part.glow
+            modifiers[.surface] = "_surface.emission.rgb *= float3(\(glow.x), \(glow.y), \(glow.z));"
+        }
+        material.shaderModifiers = modifiers
         return material
     }
 

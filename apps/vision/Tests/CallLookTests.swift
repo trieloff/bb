@@ -82,7 +82,7 @@ struct CallLookTests {
             summary: "Two things",
             items: states.enumerated().map { index, item in
                 .init(
-                    kind: item.0, text: "Item \(index)", options: ["A", "B"], recommended: nil, images: [], context: [],
+                    kind: item.0, text: "Item \(index)", options: ["A", "B"], recommended: nil, images: [], context: [], devices: [],
                     state: item.1, answer: nil)
             }, isReplaced: isReplaced)
     }

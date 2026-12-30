@@ -3,6 +3,7 @@ import type { Device, Devices } from "./devices.js";
 import {
   flockState,
   inOrder,
+  meantFor,
   type CoordinatorLine,
   type FlockState,
   type Queue,
@@ -228,10 +229,17 @@ export function createSender({
       if (held.length > 0)
         return Math.min(PACE.look, Math.max(...held) + SECOND);
 
-      const news = newsOf(seen, lookedAt);
+      const known = new Map<Device["kind"], News>();
+      const newsFor = ({ kind }: Device) => {
+        const queue = meantFor(seen.queue, kind);
+        const news = known.get(kind) ?? newsOf({ ...seen, queue }, lookedAt!);
+        known.set(kind, news);
+        return news;
+      };
       problem = null;
       const plans: Plan[] = [];
       for (const device of everyone) {
+        const news = newsFor(device);
         const activity = planActivity(device, news);
         const widgets = planWidgets(device, news);
         if (activity) plans.push(activity);

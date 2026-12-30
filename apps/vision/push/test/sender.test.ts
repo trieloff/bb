@@ -96,6 +96,37 @@ describe("when the sender sends", () => {
     expect(aloud()).toEqual([]);
   });
 
+  it("counts for each device only what's for it", async () => {
+    const small = (id: string, devices?: string[]) =>
+      entry(id, { kind: "loose", devices: devices ?? null });
+    waits = queue([
+      small("any"),
+      small("none", []),
+      small("mac", ["mac"]),
+      small("watch", ["watch"]),
+      small("ipad", ["ipad", "mac"]),
+      small("new", ["ring"]),
+    ]);
+    const kinds = ["iphone", "ipad", "vision", undefined] as const;
+    for (const [index, kind] of kinds.entries())
+      await register({
+        device: `device-${String(index)}`,
+        activity: tokenOf(String(index)),
+        ...(kind && { kind }),
+      });
+    await sender.round();
+    const things = pushes.map(({ token, body }) => [
+      token[0],
+      JSON.parse(body).aps["content-state"].card.things,
+    ]);
+    expect(things).toEqual([
+      ["0", 3],
+      ["1", 3],
+      ["2", 2],
+      ["3", 6],
+    ]);
+  });
+
   it("sends the water along, but not for its own sake", async () => {
     const opened = (at: number) => ({
       start: NOW - 90 * MINUTE,

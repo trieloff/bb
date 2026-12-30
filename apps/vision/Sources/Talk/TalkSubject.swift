@@ -24,7 +24,7 @@ struct TalkSubject: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let entry = talk.call?.entry(in: attention) {
+            if let entry = talk.staged?.entry(in: attention) {
                 AttentionCard(
                     stop: .one(entry), water: board.water(of: .one(entry)), size: size,
                     open: { open(entry.threadID) })
@@ -35,7 +35,7 @@ struct TalkSubject: View {
                     }
                     TalkChoices(entry: entry, board: board) { act($0, on: entry) }.colours(of: entry)
                 }
-            } else if let id = talk.call?.subject?.threadId, let thread = board.thread(id) {
+            } else if let id = talk.staged?.subject?.threadId, let thread = board.thread(id) {
                 Button {
                     open(id)
                 } label: {
