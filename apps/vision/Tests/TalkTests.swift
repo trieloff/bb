@@ -194,3 +194,25 @@ struct TalkCallTests {
         #expect(talk.shown == nil)
     }
 }
+
+/// What's on the talk's card opens in the main window, which may be at another server or closed.
+@MainActor
+struct TalkCardTests {
+    @Test func asksTheMainWindowForTheThreadAtItsOwnServer() throws {
+        let suite = "TalkCardTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let servers = ["here", "there"].map {
+            ServerProfile(
+                id: $0, label: $0, serverURL: URL(string: "http://\($0).example.test")!, mode: .direct)
+        }
+        defaults.set(try JSONEncoder().encode(servers), forKey: "servers")
+        let model = AppModel(defaults: defaults, credentials: CredentialStore(service: suite))
+        #expect(model.activeProfileID == "here")
+        model.request("thr_boat", at: "there", showsCard: true)
+        #expect(model.activeProfileID == "there")
+        let page = try #require(model.requestedPage)
+        #expect(ThreadReference(profileID: "there", path: page.path)?.threadID == "thr_boat")
+        #expect(page.showsCard)
+    }
+}

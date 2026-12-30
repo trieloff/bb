@@ -7,6 +7,17 @@ struct UpNextView: View {
     @Environment(AppPlaces.self) private var places
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .subheadline) private var clock = 58.0
+    let focus: InboxFocus
+    var place = Place.alone
+
+    enum Place {
+        /// Nothing else is on the page, or next to nothing.
+        case alone
+        /// Below what waits, which comes first and needs the room.
+        case below
+        /// The same in the list, which is no wider than a phone.
+        case list
+    }
 
     private var board: ThreadBoard { model.board }
 
@@ -14,7 +25,7 @@ struct UpNextView: View {
         TimelineView(.everyMinute) { time in
             let next = UpNext(
                 threads: board.threads, decisions: board.decisions, agenda: board.agenda.items,
-                at: time.date)
+                later: board.desk.attention?.later ?? [], at: time.date)
             if !next.isEmpty { page(next, at: time.date) }
         }
         .task(id: Moment(time: board.time, changes: board.agenda.changes)) { await board.agenda.read() }
@@ -28,9 +39,13 @@ struct UpNextView: View {
 
     // MARK: - Its measures
 
-    private var isNarrow: Bool { places.isStacked }
+    private var isNarrow: Bool { places.isStacked || place == .list }
     /// How many threads at work have a row; a phone has room for fewer strips.
-    private var limit: Int { typeSize.isAccessibilitySize ? 3 : isNarrow ? 4 : 6 }
+    private var limit: Int {
+        let isShort = place != .alone
+        if typeSize.isAccessibilitySize { return isShort ? 2 : 3 }
+        return isNarrow ? (isShort ? 3 : 4) : (isShort ? 4 : 6)
+    }
     private var pitch: Double { isNarrow ? 9 : 13 }
     private var strip: Double { isNarrow ? 6 : 8 }
     private var margin: Double { isNarrow ? 10 : 14 }
@@ -42,7 +57,7 @@ struct UpNextView: View {
 
     private func page(_ next: UpNext, at now: Date) -> some View {
         let runs = Array(next.runs.prefix(limit))
-        let others = next.runs.count - runs.count
+        let others = Array(next.runs.dropFirst(limit))
         return VStack(alignment: .leading, spacing: 10) {
             Text(runs.isEmpty ? "Up next" : Word.atWork)
                 .font(.title3.bold())
@@ -54,9 +69,9 @@ struct UpNextView: View {
                     VStack(spacing: 0) {
                         ForEach(runs) { run in
                             row(run, lane: lane(runs.count), at: now)
-                            if run.id != runs.last?.id || others > 0 { line(lane(runs.count)) }
+                            if run.id != runs.last?.id || !others.isEmpty { line(lane(runs.count)) }
                         }
-                        if others > 0 { more(others, lane: lane(runs.count)) }
+                        if !others.isEmpty { more(others, lane: lane(runs.count)) }
                     }
                     .background(Shade.paper, in: .rect(cornerRadius: 18, style: .continuous))
                     .transformAnchorPreference(key: Spots.self, value: .bounds) { $0[.now] = $1 }
@@ -137,17 +152,19 @@ struct UpNextView: View {
         .readiesThread(run.id)
     }
 
-    private func more(_ count: Int, lane: Double) -> some View {
+    private func more(_ others: [UpNext.Run], lane: Double) -> some View {
         Button { places.choose(.work) } label: {
-            Text(count == 1 ? "1 other" : "\(count) others")
-                .foregroundStyle(Shade.softWords)
+            TileLine(threads: others.map { .init(id: $0.id, name: $0.name) })
                 .padding(.leading, margin + clockWidth + 14 + lane)
+                .padding(.trailing, 16)
                 .frame(maxWidth: .infinity, minHeight: InboxSize.target, alignment: .leading)
                 .contentShape(.rect)
                 .lightsUp(in: .rect(cornerRadius: 18))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(others.count == 1 ? "1 other" : "\(others.count) others")
         .accessibilityHint("Shows them in Work")
+        .accessibilityIdentifier("up-next-others")
     }
 
     @ViewBuilder
@@ -163,6 +180,10 @@ struct UpNextView: View {
                 time(Text(clock)).padding(.leading, margin)
                 Color.clear.frame(width: lane + 14, height: 1)
                 waking(sleepers, by: clock)
+            case .returning(let things):
+                time(Text(clock).bold().foregroundStyle(Shade.words)).padding(.leading, margin)
+                Color.clear.frame(width: lane + 14, height: 1)
+                returning(things, at: mark.date)
             }
         }
     }
@@ -211,8 +232,15 @@ struct UpNextView: View {
             if sleepers.count == 1, let one = sleepers.first { open(one.id) } else { places.search(.snoozed) }
         } label: {
             HStack(spacing: 10) {
-                Names(names: sleepers.map(\.name))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if sleepers.count > 1 {
+                    TileLine(threads: sleepers)
+                } else if let one = sleepers.first {
+                    // Large words need all the room.
+                    if !typeSize.isAccessibilitySize {
+                        ThreadTile(id: one.id, name: one.name, side: TileLine.side)
+                    }
+                    Text(one.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                }
                 if let snooze = sleepers.first.flatMap({ board.decisions?.snoozes[$0.id] }) {
                     ProgressRing(sign: .snooze(since: snooze.since, until: snooze.until))
                 }
@@ -228,6 +256,61 @@ struct UpNextView: View {
         .accessibilityLabel(
             "\(sleepers.map(\.name).formatted()) \(sleepers.count == 1 ? "wakes" : "wake") by \(clock)")
         .accessibilityIdentifier("up-next-waking")
+    }
+
+    /// What the person put off alone. It leads to all of it, where one has it back sooner.
+    private func returning(_ things: [Attention.PutOff], at date: Date) -> some View {
+        Button { focus.sheet = .later } label: {
+            HStack(spacing: 12) {
+                if things.count > 1 {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Text(Self.parts(of: things)).bold().foregroundStyle(Shade.words)
+                        TileLine(threads: Self.threads(of: things))
+                    }
+                    .padding(.vertical, 3)
+                } else if let entry = things.first?.entry {
+                    // Large words need all the room.
+                    if !typeSize.isAccessibilitySize {
+                        ThreadTile(
+                            id: entry.paceID, name: entry.name, side: 30,
+                            sign: TileSign(symbol: entry.kind.symbol, shade: entry.kind.shade))
+                    }
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(entry.text).foregroundStyle(Shade.words)
+                        Text(entry.name).font(.subheadline).foregroundStyle(Shade.softWords)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Image(systemName: "moon.zzz").foregroundStyle(Shade.softWords)
+            }
+            .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: InboxSize.target + 8, alignment: .leading)
+            .background(Shade.paper, in: .rect(cornerRadius: 16, style: .continuous))
+            .contentShape(.rect(cornerRadius: 16))
+            .lightsUp(in: .rect(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(
+            "\(SnoozedLine.decisions(things.count)) until \(date.when(from: .now, in: .sentence)): "
+                + things.map(\.entry.text).formatted())
+        .accessibilityIdentifier("up-next-returning")
+    }
+
+    /// "1 question, For you 3"
+    private static func parts(of things: [Attention.PutOff]) -> String {
+        let ranks = things.map(\.entry.rank)
+        let (questions, steps) = (ranks.count { $0 < 3 }, ranks.count { $0 == 3 })
+        return Word.parts(questions: questions, steps: steps, loose: ranks.count - questions - steps)
+            .joined(separator: ", ")
+    }
+
+    /// Each once, the one with the most urgent first.
+    private static func threads(of things: [Attention.PutOff]) -> [UpNext.Sleeper] {
+        var seen: Set<String> = []
+        return things.map(\.entry).filter { seen.insert($0.paceID).inserted }
+            .map { .init(id: $0.paceID, name: $0.name) }
     }
 
     private func time(_ text: Text) -> some View {
@@ -322,22 +405,59 @@ private struct Strip: View {
     }
 }
 
-/// As many names as fit, and how many more there are.
-private struct Names: View {
-    let names: [String]
+/// The pictures of as many threads as fit, and how many more there are in a box of the same size.
+private struct TileLine: View {
+    static let side = 24.0
+    private static let gap = 7.0
+    private static let most = 12
+
+    /// As a tile has it.
+    @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
+    let threads: [UpNext.Sleeper]
 
     var body: some View {
+        let side = (Self.side * min(scale, 1.6)).rounded()
+        // Only as wide as they'd be: those that don't fit draw no pictures.
         ViewThatFits(in: .horizontal) {
-            ForEach((1...max(1, min(3, names.count))).reversed(), id: \.self) { count in
-                Text(words(count)).lineLimit(1)
+            ForEach((1...max(1, min(Self.most, threads.count))).reversed(), id: \.self) { places in
+                Color.clear
+                    .frame(width: Double(places) * (side + Self.gap) - Self.gap, height: side)
+                    .overlay(alignment: .leading) { line(places, side) }
             }
-            Text(words(1)).lineLimit(1).truncationMode(.middle)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func words(_ count: Int) -> String {
-        let shown = names.prefix(count).joined(separator: ", ")
-        return names.count > count ? "\(shown) and \(names.count - count) more" : shown
+    private func line(_ places: Int, _ side: Double) -> some View {
+        let shown = threads.count > places ? places - 1 : threads.count
+        return HStack(spacing: Self.gap) {
+            ForEach(threads.prefix(shown)) { ThreadTile(id: $0.id, name: $0.name, side: Self.side) }
+            if shown < threads.count {
+                Text("+\(threads.count - shown)")
+                    .font(.system(size: side * 0.46, weight: .semibold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(Shade.softWords)
+                    .frame(width: side, height: side)
+                    .background(Shade.hollow, in: .rect(cornerRadius: side * TileSign.corner, style: .continuous))
+            }
+        }
+        .lineLimit(1)
+    }
+}
+
+/// What goes on and what comes, below what waits.
+struct AheadBelow: View {
+    @Environment(AppPlaces.self) private var places
+    let focus: InboxFocus
+    var place = UpNextView.Place.below
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            UpNextView(focus: focus, place: place)
+            // Beside a list, that has it.
+            if places.isStacked || place == .alone { SnoozedLine(focus: focus, hasTimeline: true) }
+        }
     }
 }
 

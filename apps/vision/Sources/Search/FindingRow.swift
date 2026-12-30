@@ -16,7 +16,7 @@ struct FindingRow: View {
             FoundMessage(thread: thread, hit: hit)
                 .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
-        case .work(let item, let title): FoundWork(item: item, title: title)
+        case .work(let item, let title): FoundWork(item: item, title: title, shell: shell)
         case .file(let hit): FoundFile(hit: hit)
         }
     }
@@ -168,6 +168,7 @@ private struct FoundWork: View {
     @Environment(\.openURL) private var openURL
     let item: WorkHit
     let title: MarkedText
+    let shell: WebShell
 
     private var thread: ThreadSummary? { item.threadId.flatMap(model.board.thread) }
 
@@ -189,7 +190,10 @@ private struct FoundWork: View {
         .contextMenu {
             Button("Open on GitHub", systemImage: "arrow.up.right.square") { openURL(item.url) }
             Button("Copy link", systemImage: "link") { UIPasteboard.general.url = item.url }
-            ShareLink(item: item.url)
+            PassingItems(
+                parcel: Parcel(
+                    "#\(item.number) \(item.title)", page: item.url, threadID: nil, projectID: thread?.projectID),
+                shell: shell)
         }
     }
 }

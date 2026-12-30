@@ -112,6 +112,13 @@ private struct StopView: View {
                     .colours(of: entry)
                     .environment(\.sideRoom, 16 + max(0, size.width - InboxSize.measure) / 2)
                     .environment(\.designHeight, designHeight(entry))
+                    if part != .answers {
+                        AheadBelow(focus: focus)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .frame(maxWidth: InboxSize.measure)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
                 .coordinateSpace(.named(FittedQuestionGallery.space))
             }
@@ -192,9 +199,7 @@ private struct StopView: View {
 
     @ViewBuilder
     private var after: some View {
-        if places.isStacked {
-            SnoozedLine(focus: focus)
-        } else if case .one(let entry) = stop {
+        if !places.isStacked, case .one(let entry) = stop {
             let others = focus.others(of: stop)
             if !others.isEmpty {
                 MoreFrom(focus: focus, name: entry.name, others: others, open: open)
@@ -246,7 +251,7 @@ struct CardView: View {
             open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
-        .holdsActions(of: stop, focus: focus, open: open)
+        .holdsActions(of: stop, focus: focus, besideField: true, open: open)
         .accessibilityElement(children: .combine)
         .accessibilityValue(place ?? "")
         .accessibilityIdentifier("card")
@@ -473,8 +478,7 @@ struct CalmView: View {
                     .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("nothing-waits")
-                UpNextView()
-                SnoozedLine(focus: focus)
+                AheadBelow(focus: focus, place: .alone)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)

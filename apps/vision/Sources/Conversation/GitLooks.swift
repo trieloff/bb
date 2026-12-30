@@ -168,8 +168,12 @@ struct ChangesLook: View {
                     Text(file.name).truncationMode(.middle)
                     Spacer(minLength: 0)
                     HStack(spacing: 8) {
-                        Text(verbatim: "+\(file.added)").foregroundStyle(Shade.pullOpen)
-                        Text(verbatim: "−\(file.removed)").foregroundStyle(Shade.alarming)
+                        if file.isRough {
+                            Text(verbatim: "\(file.added + file.removed)").foregroundStyle(Shade.softWords)
+                        } else {
+                            Text(verbatim: "+\(file.added)").foregroundStyle(Shade.pullOpen)
+                            Text(verbatim: "−\(file.removed)").foregroundStyle(Shade.alarming)
+                        }
                         SizeBlocks(added: file.added, removed: file.removed, side: 7)
                     }
                     .font(.caption)

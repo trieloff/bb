@@ -109,7 +109,7 @@ final class WebShell: NSObject {
     @ObservationIgnored private let session: ServerSession
     /// What's being written, by place.
     @ObservationIgnored private var composers: [String: Composer] = [:]
-    @ObservationIgnored private let server: PromptServer
+    @ObservationIgnored let server: PromptServer
     /// Looks for what the search didn't find.
     @ObservationIgnored let agentSearch: AgentSearch
     @ObservationIgnored private let voice = VoiceRecorder()
@@ -240,6 +240,7 @@ final class WebShell: NSObject {
         webView.onInsetsChange = { [weak self] insets in self?.sendInsets(insets) }
         webView.keyboardTaken = { [weak self] in self?.composer.editingSince }
         side.attach(to: self)
+        inbox.shell = self
         installScripts()
     }
 
@@ -804,9 +805,9 @@ final class WebShell: NSObject {
     // MARK: - Presenting
 
     /// `frame` is what a popover points at in the window; nil for the page.
-    private func present(_ controller: UIViewController, from frame: CGRect? = nil) -> Bool {
+    func present(_ controller: UIViewController, from frame: CGRect? = nil) -> Bool {
         guard var presenter = webView.window?.rootViewController else { return false }
-        while let next = presenter.presentedViewController { presenter = next }
+        while let next = presenter.presentedViewController, !next.isBeingDismissed { presenter = next }
         controller.popoverPresentationController?.sourceView = webView
         controller.popoverPresentationController?.sourceRect =
             frame.map { webView.convert($0, from: nil) }

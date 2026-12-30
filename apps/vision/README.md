@@ -375,7 +375,8 @@ With the [Decisions](#plugins) plugin on the server:
   for something, with what that is in two lines and its sign. **At work** has one line of what it
   says itself, and a gear with the number of its workers. **Waiting** and **Quiet** are only
   names (`CoordinatorChips`), as nothing is up to anyone there: what waits has what fails, the
-  open pull requests and the issues beside its name, with GitHub's signs. What many names begin
+  open pull requests and the issues beside its name, with GitHub's signs. While you select
+  several, each name has a row to tick. What many names begin
   with is paler than the rest of them. In a group they come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. Sort, in the menu on
   top, has their name, last activity or open pull requests instead. A
@@ -421,7 +422,12 @@ With the [Decisions](#plugins) plugin on the server:
   What could start has Run and Dismiss below its card. On the page of a card, the field for
   your own words floats at the bottom, over the keyboard. Each of several questions has its
   field right below it, and the page scrolls along as that grows.
-  "Snooze" puts off the one thing alone, which then waits behind a line below the
+  Hold any of it to pass it on, which doesn't settle it: Reply quotes it in its thread, "Send to
+  thread…" gives it to another one, and "Share…" to somebody without bb, with its answers as a
+  list, its pictures and its project. What looks like a password, key or token is taken out
+  first (`Veil.swift`), and a request for one can't be shared at all. Pull requests, commits,
+  servers, links, errors and jobs have the same three (`Passing.swift`).
+  "Snooze" puts off the one thing alone, which then waits in Up next, or behind a line below the
   list; what concerns all of its thread is under "Whole thread". On an iPad and
   Apple Vision Pro the pile is a list, and the whole thread is beside it, with the
   question and its answers unfolded in the message box.
@@ -429,14 +435,16 @@ With the [Decisions](#plugins) plugin on the server:
   and ⌘Z takes back. With a bb-decisions that has no queue yet,
   the app makes the same Inbox from its lists; without any, it has the threads that
   ask or failed.
-- **Up next** fills the Inbox when nothing waits, or no more than three small things: the
-  threads at work, and below them on one line of time the automations that start an
-  agent and the snoozes that end. Each thread at work has a strip in its colour that goes
+- **Up next** is always in the Inbox: below the card and its answers, or in the list where a
+  thread has the page. It has more rows when nothing waits, or no more than three small things.
+  It has the threads at work, and below them on one line of time the automations that start an
+  agent, the snoozes that end, and the single things you put off, at the time they come back.
+  Threads there's no row for are their pictures, with "+3" in a box for those that don't fit. Each thread at work has a strip in its colour that goes
   down the page and fades as it gets less likely to be still at it. The guess is Lindy's: what
   has gone on for an hour goes on for about another, "~17:30". On two weeks of turns, trained
   models did no better, and a guess is off by more than half or double most of the
   time. A moon marks the snoozes, whose time is the latest: most threads are back sooner, and
-  VoiceOver says "by". Those that wake around the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
+  VoiceOver says "by". Those that wake around the same time are one line of pictures. `UpNext.swift` puts it together, `Agenda.swift` reads the
   automations from bb-decisions' `listUpNext`, every five minutes at most and only while the page
   shows. Without that, or if it doesn't say their projects, bb answers with every one there ever
   was.
@@ -832,6 +840,8 @@ the talk goes on whatever the app shows.
   above the box. It's empty while there's nothing to show.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
+  visionOS forgets that place once the talk is over and the window is gone. What's on its card
+  opens in the main window.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 
@@ -1151,10 +1161,10 @@ requests from forks don't get it, and no review. A draft is reviewed once it's r
    BB_VISION_SHARE_PROFILE = bb Vision Share App Store
    BB_VISION_WATCH_PROFILE = bb Vision Watch App Store
    BB_VISION_WATCH_WIDGETS_PROFILE = bb Vision Watch Widgets App Store
-   BB_VISION_MAC_PROFILE = bb Vision Mac App Store
-   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    // Until Apple allows this App ID in CarPlay.
    BB_VISION_IPHONE_ENTITLEMENTS = App
+   BB_VISION_MAC_PROFILE = bb Vision Mac App Store
+   BB_VISION_MAC_SHARE_PROFILE = bb Vision Mac Share App Store
    ```
 
    The last two are of the type Mac Catalyst App Store. The Mac's package also needs a Mac

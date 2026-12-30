@@ -167,10 +167,10 @@ final class HoldMenus: NSObject, UIContextMenuInteractionDelegate {
         return UITargetedPreview(view: view, parameters: parameters)
     }
 
-    private func share(_ link: URL, from view: UIView) {
+    private func share(_ shared: Shared, from view: UIView) {
         var presenter = view.window?.rootViewController
         while let next = presenter?.presentedViewController, !next.isBeingDismissed { presenter = next }
-        let sheet = UIActivityViewController(activityItems: [link], applicationActivities: nil)
+        let sheet = UIActivityViewController(activityItems: [shared.item], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = view
         sheet.popoverPresentationController?.sourceRect = outline.boundingRect
         presenter?.present(sheet, animated: true)

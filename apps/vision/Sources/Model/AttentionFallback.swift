@@ -110,28 +110,38 @@ extension DecisionInbox {
         }
         for card in cards {
             for item in card.items where item.state == .open {
-                let kind: Attention.Entry.Kind =
-                    switch item.kind {
-                    case .question: .question
-                    case .next: .ready
-                    case .loose: .loose
-                    }
-                var open = entry(card.subject, kind, item.id, item.text)
-                open.source = .card(itemID: item.id)
-                open.detail = card.summary
-                open.contextImages = item.contextImages ?? []
-                open.recommended = item.recommended
-                open.allowsText = item.kind == .question
-                open.options = (item.options ?? []).enumerated().map { index, option in
-                    let image = item.images.flatMap { $0.indices.contains(index) ? $0[index] : nil }
-                    return .init(
-                        value: option, label: option,
-                        image: image.flatMap { $0.isEmpty ? nil : $0 })
-                }
+                var open = card.entry(for: item)
+                open.coordinator = coordinator(card.subject.id)
                 entries.append(open)
             }
         }
         return entries
+    }
+}
+
+extension DecisionInbox.Card {
+    /// One of its things as the Inbox has it.
+    func entry(for item: Item) -> Attention.Entry {
+        let kind: Attention.Entry.Kind =
+            switch item.kind {
+            case .question: .question
+            case .next: .ready
+            case .loose: .loose
+            }
+        var open = Attention.Entry(
+            id: "\(kind.rawValue)/\(subject.id)/\(item.id)", kind: kind, threadID: subject.id,
+            projectID: subject.projectID, projectName: subject.projectName, title: subject.title,
+            since: subject.date, text: item.text)
+        open.source = .card(itemID: item.id)
+        open.detail = summary
+        open.contextImages = item.contextImages ?? []
+        open.recommended = item.recommended
+        open.allowsText = item.kind == .question
+        open.options = (item.options ?? []).enumerated().map { index, option in
+            let image = item.images.flatMap { $0.indices.contains(index) ? $0[index] : nil }
+            return .init(value: option, label: option, image: image.flatMap { $0.isEmpty ? nil : $0 })
+        }
+        return open
     }
 }
 
