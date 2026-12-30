@@ -5,6 +5,9 @@ import SwiftUI
 /// here counts as one there.
 struct TalkSubject: View {
     @Environment(AppModel.self) private var model
+    #if os(visionOS)
+        @Environment(\.openWindow) private var openWindow
+    #endif
     let shell: WebShell
     /// The compact one goes without the answers.
     var size = AttentionCard.Size.regular
@@ -52,9 +55,17 @@ struct TalkSubject: View {
         .background { Color.clear.presentsDecisions($request) }
     }
 
-    private func open(_ threadID: String) {
-        if !TalkStage.staysOpen { talk.isFull = false }
-        shell.open(threadID: threadID)
+    private func open(_ threadID: String, showsCard: Bool = false) {
+        #if os(visionOS)
+            // The window the talk began in may be closed, or be a thread's own.
+            model.request(
+                threadID, at: shell.profile.id, showsCard: showsCard && board.card(of: threadID)?.isOpen == true)
+            openWindow(id: WindowID.main)
+        #else
+            if !TalkStage.staysOpen { talk.isFull = false }
+            shell.open(threadID: threadID)
+            if showsCard { shell.isShowingCard = shell.hasOpenCard }
+        #endif
     }
 
     private func act(_ choice: AttentionChoice, on entry: Attention.Entry) {
@@ -75,8 +86,7 @@ struct TalkSubject: View {
             }
         case .readPlan, .answerQuestions, .write, .openThread:
             // The thread has the room for it.
-            open(entry.threadID)
-            shell.isShowingCard = shell.hasOpenCard
+            open(entry.threadID, showsCard: true)
         }
     }
 }

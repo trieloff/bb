@@ -822,6 +822,8 @@ the talk goes on whatever the app shows.
   above the box. It's empty while there's nothing to show.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
+  It keeps its place until the app is quit: visionOS forgets that of a dismissed window, so
+  between talks it stays there, empty. What's on its card opens in the main window.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 
