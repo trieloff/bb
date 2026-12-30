@@ -119,6 +119,12 @@ final class Conversation {
     struct Echo: Equatable, Identifiable {
         let id = UUID()
         let parts: [MessageDraft.Part]
+        private let time = ContinuousClock.now
+
+        init(parts: [MessageDraft.Part]) { self.parts = parts }
+
+        /// Its row may be made anew later, and then it isn't.
+        var isFresh: Bool { time.duration(to: .now) < .seconds(0.5) }
     }
 
     /// What's known of the pictures in it.
