@@ -45,7 +45,7 @@ extension Brush {
     func stones() -> Paint {
         let side = side(17, 10)
         let line = 0.6 * point / side
-        let pale = mix(tone(isDark ? 0.95 : 0.02), white, isDark ? 0.14 : 0.55)
+        let pale = mix(tone(isDark ? 0.95 : 0.02), white, isDark ? 0.08 : 0.55)
         return { x, y in
             let (column, row) = (Self.floor(x / side), Self.floor(y / side))
             let (across, down) = (x / side - Float(column) - 0.5, y / side - Float(row) - 0.5)
@@ -61,7 +61,7 @@ extension Brush {
             if edge > 0.47 { return board * (far(0.05, 0.08) < 0.47 ? 0.82 : 1) }
             let isPale = chance(column, row, 102) < 0.36
             let stone = isPale ? pale : tone(depth * 0.5 + 0.55) * (isDark ? 0.8 : 0.92)
-            let shine = smooth(0.5, 0, far(-0.15, -0.17)) * (isPale ? 0.4 : 0.30)
+            let shine = smooth(0.5, 0, far(-0.15, -0.17)) * (isPale && !isDark ? 0.4 : 0.26)
             return mix(stone * (1 - 0.16 * smooth(0.25, 0.47, edge)), white, shine)
         }
     }

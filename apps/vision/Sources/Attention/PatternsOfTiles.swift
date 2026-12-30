@@ -65,33 +65,29 @@ extension Brush {
         }
         let over = 4 * point
         split(Box(from: shift - over, size: size + 2 * over, level: 0, id: 0))
-        let drawn = boxes.map { box in
-            let middle = box.from + box.size / 2
-            let depth = depth(middle.x, middle.y)
-            let more: Float = box.level.isMultiple(of: 2) ? 0.16 : -0.07
-            return (
-                box: box,
-                colour: tone(
-                    depth * 0.88 + more * smooth(-0.15, 0.3, depth) + 0.10 * (chance(box.id, 3 + seed % 97, 132) - 0.5))
-            )
-        }
+        let all = boxes
+        let depths = all.map { depth($0.from.x + $0.size.x / 2, $0.from.y + $0.size.y / 2) }
         return { x, y in
             // The last one is the innermost.
-            var colour = drawn[0].colour
-            var index = 0
-            while index < drawn.count {
-                let (box, own) = drawn[index]
+            var (inner, index) = (0, 0)
+            while index < all.count {
+                let box = all[index]
                 let place = SIMD2(x, y) - box.from
                 let edge = pointwiseMin(place, box.size - place)
                 guard edge.min() >= 0 else {
                     index = box.next
                     continue
                 }
-                index += 1
                 let corner = pointwiseMax(round - edge, .zero)
-                if (corner * corner).sum() <= round * round { colour = own }
+                if (corner * corner).sum() <= round * round { inner = index }
+                index += 1
             }
-            return colour
+            // There are too few for the outline to be told by them alone.
+            let depth = mix(depths[inner], self.depth(x, y), 0.6)
+            let more: Float = all[inner].level.isMultiple(of: 2) ? 0.16 : -0.07
+            return tone(
+                depth * 0.88 + more * smooth(-0.15, 0.3, depth)
+                    + 0.10 * (chance(all[inner].id, 3 + seed % 97, 132) - 0.5))
         }
     }
 
