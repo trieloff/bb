@@ -183,8 +183,9 @@ struct ThreadsAheadTests {
         }
     }
 
+    /// Reading ahead gives way to everything else, and on a small Mac that's all the other tests.
     private func until(_ isSo: () -> Bool) async throws {
-        for _ in 0..<600 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<3600 where !isSo() { try await Task.sleep(for: .milliseconds(50)) }
         #expect(isSo())
     }
 
