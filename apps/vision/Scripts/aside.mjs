@@ -23,15 +23,30 @@ export function canStepAside(run, jobs) {
 export const comesBack = (run, heads) =>
   run.conclusion === "cancelled" && heads.includes(run.head_sha);
 
-export async function stepAside(api, note) {
+async function underWay(workflow, event, api) {
   const runs = new Map();
   for (const status of WAITING) {
-    const query = `event=pull_request&status=${status}&per_page=100`;
-    const found = await api(`actions/workflows/fork-ci.yml/runs?${query}`);
+    const query = `event=${event}&status=${status}&per_page=100`;
+    const found = await api(`actions/workflows/${workflow}/runs?${query}`);
     for (const run of found.workflow_runs) runs.set(run.id, run);
   }
+  return [...runs.values()];
+}
+
+export async function endTheNight(api) {
+  try {
+    for (const run of await underWay("fork-nightly.yml", "schedule", api)) {
+      await api(`actions/runs/${run.id}/cancel`, "POST");
+      console.log(`Ended until the next night: ${run.html_url}`);
+    }
+  } catch (error) {
+    console.log(`::warning::The nightly run stays: ${error.message}`);
+  }
+}
+
+export async function stepAside(api, note) {
   const aside = [];
-  for (const run of runs.values()) {
+  for (const run of await underWay("fork-ci.yml", "pull_request", api)) {
     try {
       const { jobs } = await api(`actions/runs/${run.id}/jobs?per_page=100`);
       if (!canStepAside(run, jobs)) continue;
@@ -91,6 +106,7 @@ if (import.meta.main) {
     const lost = await bringBack(JSON.parse(process.env.ASIDE), github);
     if (lost.length > 0) process.exitCode = 1;
   } else {
+    await endTheNight(github);
     await stepAside(github, (ids) =>
       appendFileSync(
         process.env.GITHUB_OUTPUT,

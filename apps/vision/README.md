@@ -1169,6 +1169,7 @@ for each platform.
 GitHub gives its Macs out in no order. So the first job cancels the pull request runs none of
 whose Macs has begun, and the last one starts them again, however the uploads ended
 (`Scripts/aside.mjs`). It leaves out those that were pushed to, joined or closed meanwhile.
+The first job also ends a nightly run that's under way, which only comes back the next night.
 
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
