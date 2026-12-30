@@ -74,9 +74,9 @@ struct LookTile: View {
         #else
             let isDark = scheme == .dark
         #endif
-        let texture = contrast == .increased ? nil : look.texture
         let art = TextureArt.tile(
-            of: look.threadID, texture, hue: look.hue, isDark: isDark, side: side, scale: scale)
+            look.drawing, isPlain: contrast == .increased, hue: look.hue, isDark: isDark, side: side,
+            scale: scale)
         if let known = Self.drawn.object(forKey: art.name as NSString) { return known }
         let image = art.image()
         if let image { Self.drawn.setObject(image, forKey: art.name as NSString) }

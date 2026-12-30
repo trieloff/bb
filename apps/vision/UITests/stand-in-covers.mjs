@@ -76,6 +76,11 @@ const known = [
     hueFrom: "name",
     pictures: [],
     total: 0,
+    languages: [
+      { name: "swift", share: 0.6 },
+      { name: "typescript", share: 0.3 },
+      { name: "shell", share: 0.1 },
+    ],
   },
   {
     threadId: "thr_coordinator_0",

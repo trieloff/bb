@@ -36,7 +36,7 @@ struct ThreadHeader: View {
     private var board: ThreadBoard { model.board }
     private var cover: Cover { opened ?? board.covers.covers[thread.threadID] ?? held }
     private var colours: SkyColours { SkyColours(hue: held.hue) }
-    private var texture: Texture { board.texture(of: thread.threadID) }
+    private var drawing: ThreadDrawing { board.drawing(of: thread.threadID) }
     /// Beside each other, as on a phone on its side.
     private var isWide: Bool { verticalSizeClass == .compact }
     /// What the sidebars keep free, where it hangs between them.
@@ -176,9 +176,9 @@ struct ThreadHeader: View {
                 if SkyBand.strip == 0 {
                     upperEdge(width: width, height: height)
                 }
-                if !isWide, let texture = texture.shown(contrast), texture != .ribs {
+                if !isWide, let texture = drawing.texture.shown(contrast), texture != .ribs {
                     Textured(
-                        texture: texture, place: .foot, colours: colours,
+                        drawing: drawing, place: .foot, colours: colours,
                         size: CGSize(width: width, height: TextureArt.footHeight)
                     ) {
                     }
@@ -197,7 +197,7 @@ struct ThreadHeader: View {
         let frames = Tiles.frames(cover.own.count, in: CGSize(width: width, height: height))
         let tiles = zip(cover.own, frames).filter { $1.minY < size.height }
             .map { SkyArt.Tile(hash: $0.hash, frame: $1) }
-        return Textured(texture: texture, place: .top, colours: colours, size: size, tiles: tiles) {
+        return Textured(drawing: drawing, place: .top, colours: colours, size: size, tiles: tiles) {
             LinearGradient(
                 stops: [
                     .init(color: .black.opacity(0.58), location: 0.1),
@@ -206,7 +206,7 @@ struct ThreadHeader: View {
                 ], startPoint: .top, endPoint: .bottom)
         }
         .overlay(alignment: .bottom) {
-            if texture.shown(contrast) == .ribs {
+            if drawing.texture.shown(contrast) == .ribs {
                 Rectangle().fill(.white.opacity(0.35)).frame(height: 0.75)
             }
         }

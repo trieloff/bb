@@ -119,7 +119,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   Archived and deleted threads are passed over until that's taken back. What was ahead goes
   once something else opens (`Views/Journey.swift`).
 - **Work** is a wall of tiles: what's pinned, then Unread, At work and Snoozed. A thread is only
-  in the first of them that fits. A tile has the last picture in the thread (or its texture)
+  in the first of them that fits. A tile has the last picture in the thread (or its drawing)
   and its title; the newest unread one goes across, with what it says. A dot is news, and
   an orange or red sign means that it waits for you. At work, the more a thread did since you
   read it, the larger its tile: with lines changed, commits, calls of tools, and a bar for
@@ -1396,11 +1396,17 @@ the a2ui plugin's, in its `spec/README.md`.
   the same in all its threads. When a thread has answered, its cover is read again 12 and 72
   seconds later, for the plugin copies a picture only then. A server without covers has the app look
   for the last picture itself (`PictureFinder`).
-- A thread without a picture of its own has a drawing: its texture in one of eight outlines
-  (`Outline`), both by its ID. The thumbnail is the same drawing, made for its size
-  (`TextureArt.tile`). As threads of one project have neighbouring colours, it's the outline and
-  the texture that tell them apart, so the outlines are few and unlike each other. Letters are
-  only there if it can't be drawn, which the log has under "thumbnails".
+- A thread without a picture of its own has a drawing (`ThreadDrawing`), by what it's written in.
+  Each of up to three languages has as much of it as its share, along one of 14 outlines
+  (`Outline`). A language has a pattern that only it has, such as feathers for Swift
+  (`Language.pattern`), and some have textures that suit it besides. The thread's ID says which it
+  is, the outline, and where the pieces lie. bb-decisions counts the languages: those of the
+  files the thread changed, or its project's until it changed five. An older one says none, and
+  then the ID picks one of nine textures: of the first three in threads from before 31 December 2026.
+- The thumbnail is the same drawing, made for its size (`TextureArt.tile`). As threads of one
+  project have neighbouring colours and the same languages, it's the outline that tells them
+  apart, so the outlines are few and unlike each other. Letters are only there if it can't be
+  drawn, which the log has under "thumbnails".
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
 - `SkyColours` makes all colours from the hue, for the widgets and the watch as well.
   Lightness and strength are fixed, and `Tests/SkyTests.swift` measures the contrast for all
@@ -1422,22 +1428,24 @@ the a2ui plugin's, in its `spec/README.md`.
 - The suggested answer to a question is in the colours of the thread that asks, everywhere it
   can be given (`Entry.asker`).
 - Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue
-  has the hue, the thumbnail and the creation date of each thread in it, `ThreadLook`, and
-  `LookTile` draws that. `Thumbnails` keeps small copies where the app and its widgets find
+  has the hue, the thumbnail, the languages and the creation date of each thread in it,
+  `ThreadLook`, and `LookTile` draws that. `Thumbnails` keeps small copies where the app and its widgets find
   them, as a widget can't load one while it's drawn. They're loaded side by side, and nothing
   waits for them longer than three seconds: what comes later shows the next time. For the Lock
   Screen the app or the widget brings it. Without one, or with an older bb-decisions, they have
   the drawing.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
-- A thread has one of nine textures by its ID, whatever its pictures are: grain, print, ribbed
-  glass, paper, wash, chalk, mosaic, facets or knit (`Texture`). Threads from before 31 December
-  2026 keep the one they had of the first three. When a thread was created is in its cover, so ask
-  `ThreadBoard.texture(of:)`, or `ThreadLook.texture` outside of the app. It's in the band, the
-  open header and, ever weaker, in the first 150 points behind the messages (`ThreadGround`).
-  `TextureArt` draws each once at whole pixels, off the main thread, and `Textured` shows it; until then there's the plain colour.
-  Nothing is drawn again while one scrolls. The last six are in `TextureStuff.swift`. They leave a
-  picture as it is and only make its lower edge, as in pieces it couldn't be told any more.
+- A drawing's largest texture is also at the edge of the thread's pictures and, ever weaker, in
+  the first 150 points behind the messages (`ThreadGround`). Ask `ThreadBoard.drawing(of:)`, or
+  `ThreadLook.drawing` outside of the app. `TextureArt` draws each once at whole pixels, off the
+  main thread, and `Textured` shows it; until then there's the plain colour. Nothing is drawn
+  again while one scrolls. All but the first three leave a picture as it is and only make its lower
+  edge, as in pieces it couldn't be told any more.
+- A pattern is a function from a place to its colour (`Paint`). `Brush` has what they're painted
+  with, `PatternsOfPieces.swift`, `PatternsOfTiles.swift` and `PatternsOfLines.swift` have the
+  patterns, and `Mixture.swift` puts them together. Take the tones from the brush, also the
+  light ones: they stay dark enough for white signs. `Tests/TextureTests.swift` measures that.
 - A picture is darker behind the bar only where it's light, so that white is legible on it
   (`TextureArt.most`). Print has it in the thread's colour, light in the light, so the signs
   on it are dark there. With Increase Contrast there's no texture, with Reduce Transparency
