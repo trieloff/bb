@@ -14,9 +14,9 @@ struct DiagramTests {
         return diagram
     }
 
-    private static func read(_ shapes: String, parts: String = "[]", more: String = "") throws -> Diagram {
+    private static func read(_ shapes: String, parts: String = "[]", box: String = "[0,0,100,100]", more: String = "") throws -> Diagram {
         let answer = """
-            {"ok":true,"result":{"diagram":{"title":"T","box":[0,0,100,100],"shapes":[\(shapes)],"parts":\(parts),
+            {"ok":true,"result":{"diagram":{"title":"T","box":\(box),"shapes":[\(shapes)],"parts":\(parts),
              "whole":"the whole diagram","problems":[]\(more)},"why":""}}
             """
         guard case .drawn(let diagram) = try DiagramStore.read(Data(answer.utf8)) else { throw CocoaError(.coderInvalidValue) }
@@ -140,6 +140,23 @@ struct DiagramTests {
     }
 
     // MARK: - Widths
+
+    /// An agent may take parts out of a file while somebody writes at one of them.
+    @Test func findsAPartAgainInTheNextDiagram() throws {
+        func part(_ id: String) -> String { #"{"kind":"box","on":"box “\#(id)”","id":"\#(id)","box":[1,2,30,20],"points":null}"# }
+        let diagram = try Self.read("", parts: "[\(part("a")),\(part("b")),\(part("c"))]")
+        let (last, all) = (diagram.id(of: .part(2)), diagram.id(of: .whole))
+        #expect(diagram.pick(of: last) == .part(2) && diagram.pick(of: all) == .whole)
+        let next = try Self.read("", parts: "[\(part("c"))]")
+        #expect(next.pick(of: last) == .part(0) && next.pick(of: all) == .whole)
+        #expect(next.pick(of: diagram.id(of: .part(1))) == nil)
+    }
+
+    @Test func copiesALargeOneSmaller() async throws {
+        let diagram = try Self.read("", box: "[0,0,24000,40]")
+        let picture = await diagram.copy(DiagramLook(ink: .init(isDark: false), fonts: .current))
+        #expect(picture.size.width * picture.scale == 6000 && picture.size.height * picture.scale == 10)
+    }
 
     @Test func measuresTheSignsThatOccur() throws {
         let widths = DiagramWidths(of: "digraph { a [label=\"Käse `x`\n👩‍👩‍👧\"] }", in: .init(isBold: false))
