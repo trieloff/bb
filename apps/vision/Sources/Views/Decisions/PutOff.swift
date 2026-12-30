@@ -6,13 +6,15 @@ struct SnoozedLine: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let focus: InboxFocus
+    /// Whether what comes is right above, with the single things at their times.
+    var hasTimeline = false
 
     var body: some View {
-        let things = model.board.desk.attention?.later ?? []
+        let things = hasTimeline ? [] : model.board.desk.attention?.later ?? []
         VStack(spacing: 0) {
             if let next = things.first {
                 line(
-                    Image(systemName: "moon.zzz"), "\(things.count == 1 ? "1 decision" : "\(things.count) decisions") snoozed",
+                    Image(systemName: "moon.zzz"), Self.decisions(things.count),
                     next: next.until) { focus.sheet = .later }
                     .accessibilityIdentifier("put-off")
             }
@@ -24,6 +26,11 @@ struct SnoozedLine: View {
                     .accessibilityIdentifier("snoozed")
             }
         }
+    }
+
+    /// "2 decisions snoozed"
+    static func decisions(_ count: Int) -> String {
+        "\(count == 1 ? "1 decision" : "\(count) decisions") snoozed"
     }
 
     private func line(

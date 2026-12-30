@@ -36,8 +36,11 @@ struct LooseEnds<Card: View>: View {
                 }
                 .modifier(dimming)
             }
-            if isNearlyEmpty { UpNextView().padding(.top, 8).modifier(BareRow()) }
-            if part == .all, places.isStacked || isNearlyEmpty { SnoozedLine(focus: focus).modifier(BareRow()) }
+            if part != .answers {
+                AheadBelow(focus: focus, place: isNearlyEmpty ? .alone : .below)
+                    .padding(.top, 8)
+                    .modifier(BareRow())
+            }
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(InboxSize.gap)
@@ -166,7 +169,7 @@ struct LooseEnds<Card: View>: View {
 }
 
 /// Something in the list that's no row of it.
-private struct BareRow: ViewModifier {
+struct BareRow: ViewModifier {
     func body(content: Content) -> some View {
         content
             .listRowInsets(EdgeInsets())

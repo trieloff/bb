@@ -60,9 +60,19 @@ extension SmokeTests {
         inPile.tap()
     }
 
+    /// Also while something waits: below the card, or in the list beside a thread.
+    private func expectWhatComes() {
+        #if os(iOS)
+            if hasPanel { showList() }
+            XCTAssertTrue(until(within: 10) { any("up-next").exists }, "It doesn't say what comes")
+            if hasPanel { uncover() }
+        #endif
+    }
+
     func testAnswersCardAfterCard() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails, 4 workers have stopped", "What stands still isn't first")
+        expectWhatComes()
         if !hasPanel { XCTAssertTrue(card.value as? String == "1 of 9", "\(card.value ?? "")") }
 
         press(answer("ask"), "There's no way to ask")
@@ -329,6 +339,8 @@ extension SmokeTests {
         let next = { self.app.buttons.matching(identifier: $0) }
         let autos = app.descendants(matching: .any).matching(identifier: "up-next-automation")
         XCTAssertTrue(until { next("up-next-run").count > 2 }, "It doesn't say who's at work")
+        let others = app.buttons["up-next-others"].firstMatch
+        if others.exists { XCTAssertTrue(others.label.contains("other"), others.label) }
         XCTAssertTrue(
             until(within: 10) { autos.count == 4 },
             "There are \(autos.count) automations")
