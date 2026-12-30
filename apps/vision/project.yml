@@ -71,7 +71,15 @@ targets:
         destinationFilters: [iOS]
       # The sign of a talk. OrbTokens.h and orb.shader are part of Orb.metal.
       - path: Orb
-        includes: [Orb.metal, OrbState.swift, OrbOrder.swift, OrbSubject.swift, OrbPlay.swift, OrbSound.swift]
+        includes:
+          [
+            Orb.metal,
+            OrbState.swift,
+            OrbOrder.swift,
+            OrbSubject.swift,
+            OrbPlay.swift,
+            OrbSound.swift,
+          ]
       # And as a thing in the room.
       - path: Orb
         includes: [OrbBody.metal, OrbBody.swift, OrbLook.swift]
