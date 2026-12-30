@@ -963,6 +963,13 @@ the talk goes on whatever the app shows.
 - Opened for a talk by Siri, Shortcuts or the Action button, the app shows the talk right away
   (`PageTalk.expect`), with the icon over it that becomes the orb. The page starts the call as soon
   as it can. If it can't within 20 seconds, or you hang up before, the talk is gone again.
+- The orb in the full view shows the person's voice as ripples from the edge to the middle. For that
+  the plugin's `setLevels` may have a `wave`: 32 numbers from -1 to 1, each the strongest of its part
+  of what the microphone heard since the last call, the oldest first. Without it the level has to do.
+- One can touch and spin that orb (`OrbTouch`, `OrbPlay`): what begins on it is the orb's, and beside
+  it the view scrolls. It draws more often only while it moves. The sound is in the app's own session,
+  which mixes and keeps still with the phone on silent, and isn't played in the Simulator. With Reduce
+  Motion a touch only changes its light.
 - `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
   for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
   thread, or one of another server than the one in view, it has the icon's light.

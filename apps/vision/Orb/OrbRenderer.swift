@@ -36,10 +36,28 @@ struct OrbSpec: Decodable {
         let givesWay: Double
         let calmFade: Double
     }
+    /// What it does with a voice and with fingers.
+    struct Play: Decodable {
+        struct Ripple: Decodable { let ring, height: Double }
+        struct Voice: Decodable {
+            let steps: Int
+            let travel, delay: Double
+            let low, high: Ripple
+        }
+        struct Touch: Decodable {
+            let most: Int
+            let reach, depth, swing, damping, wave, speed, fades: Double
+        }
+        struct Spin: Decodable { let runsOn, most, home: Double }
+        let voice: Voice
+        let touch: Touch
+        let spin: Spin
+    }
     let states: [String: State]
     let colors: [String: String]
     let carPlayGround: Ground
     let ways: Ways
+    let play: Play
 
     init(_ file: URL) throws {
         self = try JSONDecoder().decode(OrbSpec.self, from: Data(contentsOf: file))
@@ -52,6 +70,8 @@ struct OrbSpec: Decodable {
             "#define vec4 float4", "#define Picture texture2d<half>",
             "inline float3 pictureAt(Picture picture, float2 at) {",
             "    return float3(picture.sample(sampler(filter::linear, address::clamp_to_edge), at).rgb);", "}",
+            "#define Life device const float *", "inline float lifeAt(Life life, int i) { return life[i]; }",
+            "#define VOICE_STEPS \(play.voice.steps)", "#define TOUCHES \(play.touch.most)",
         ]
         for (name, state) in states.sorted(by: { $0.key < $1.key }) {
             lines.append("#define LOOP_\(name.uppercased()) \(max(state.loop, 1))")
@@ -116,6 +136,26 @@ struct OrbSpec: Decodable {
                 static let calmFade = \(ways.calmFade)
             }
 
+            /// How it shows a voice, and how it gives way under a finger and spins; see `orb.json`.
+            enum OrbTimes {
+                static let voiceSteps = \(play.voice.steps)
+                static let voiceTravel = \(play.voice.travel)
+                static let voiceDelay = \(play.voice.delay)
+                /// How many steps a ring of a low voice and of a whistle has, and how high they are.
+                static let lowRing = \(play.voice.low.ring), lowHeight = \(play.voice.low.height)
+                static let highRing = \(play.voice.high.ring), highHeight = \(play.voice.high.height)
+
+                static let touches = \(play.touch.most)
+                static let reach = \(play.touch.reach)
+                static let depth = \(play.touch.depth)
+                static let swing = \(play.touch.swing), damping = \(play.touch.damping)
+                static let wave = \(play.touch.wave), waveSpeed = \(play.touch.speed), waveFades = \(play.touch.fades)
+
+                static let runsOn = \(play.spin.runsOn)
+                static let mostSpin = \(play.spin.most)
+                static let home = \(play.spin.home)
+            }
+
             """
     }
 }
@@ -139,6 +179,12 @@ struct OrbLook {
     /// From the app's icon, 0, to the drop, 1, and whether it opens rather than meets.
     var way: Float = 1
     var opens: Float = 0
+    /// Whether it hears and feels: with `OrbLife`.
+    var alive: Float = 0
+    var spin = SIMD4<Float>(0, 0, 0, 1)
+    /// The shader's own.
+    var skin: Float = 0
+    var slope = SIMD2<Float>()
 
     /// What the metal mirrors, and what it did before; nil for the icon's light.
     mutating func mirror(_ subject: OrbSubject?, after before: OrbSubject? = nil, melt: Double = 1) {
@@ -185,10 +231,10 @@ final class OrbRenderer {
 
             kernel void draw(constant Orb &o [[buffer(0)]], constant float &zoom [[buffer(1)]],
                              device uchar4 *out [[buffer(2)]], constant uint &side [[buffer(3)]],
-                             Picture about [[texture(0)]],
+                             Life life [[buffer(4)]], Picture about [[texture(0)]],
                              uint2 at [[thread_position_in_grid]]) {
                 float2 p = (float2(at) + 0.5) / float(side) * 2.0 - 1.0;
-                float4 c = saturate(orb(o, float2(p.x, -p.y) / zoom, about));
+                float4 c = saturate(orb(o, float2(p.x, -p.y) / zoom, about, life));
                 out[at.y * side + at.x] = uchar4(round(c * 255.0));
             }
             """
@@ -217,7 +263,8 @@ final class OrbRenderer {
             region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: width * 4)
     }
 
-    func picture(_ look: OrbLook, side: Int, zoom: Double = 1) -> CGImage? {
+    /// - Parameter life: as from `OrbLife`, if it's alive.
+    func picture(_ look: OrbLook, side: Int, zoom: Double = 1, life: [Float] = [0]) -> CGImage? {
         if about == nil { hang(nil) }
         var look = look
         var zoom = Float(zoom)
@@ -231,6 +278,7 @@ final class OrbRenderer {
         encoder.setBytes(&zoom, length: 4, index: 1)
         encoder.setBuffer(out, offset: 0, index: 2)
         encoder.setBytes(&pixels, length: 4, index: 3)
+        encoder.setBytes(life, length: life.count * 4, index: 4)
         encoder.setTexture(about, index: 0)
         encoder.dispatchThreads(
             MTLSize(width: side, height: side, depth: 1),

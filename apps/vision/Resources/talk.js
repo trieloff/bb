@@ -49,6 +49,15 @@ function installTalk() {
     return Math.round(Math.min(1, Math.max(0, Number(value) || 0)) * 10) / 10;
   };
 
+  var isSilent = true;
+  var waveOf = function (wave) {
+    return Array.prototype.slice.call(wave, 0, 64).map(function (value) {
+      return (
+        Math.round(Math.min(1, Math.max(-1, Number(value) || 0)) * 100) / 100
+      );
+    });
+  };
+
   native.voice = {
     attach: function (offered) {
       controls = offered;
@@ -67,6 +76,18 @@ function installTalk() {
       var now = performance.now();
       var input = level(next.input);
       var output = level(next.output);
+      if (next.wave && next.wave.length) {
+        var wave = waveOf(next.wave);
+        var wasSilent = isSilent;
+        isSilent = wave.every(function (value) {
+          return Math.abs(value) < 0.02;
+        });
+        var isSame = input === levels.input && output === levels.output;
+        if (isSilent && wasSilent && isSame) return;
+        levels = { at: now, input: input, output: output };
+        post({ type: "talkLevels", input: input, output: output, wave: wave });
+        return;
+      }
       if (input === levels.input && output === levels.output) return;
       if (now - levels.at < LEVEL_INTERVAL) return;
       levels = { at: now, input: input, output: output };

@@ -112,6 +112,21 @@ struct TalkScriptTests {
         #expect(talk.shown == nil)
     }
 
+    @Test func passesEachWaveOnUntilItsSilent() async throws {
+        let (page, _) = try await page()
+        try await page.run(
+            """
+            bb.native.voice.setLevels({ input: 0.3, output: 0, wave: [0.5, -0.254, 7] });
+            bb.native.voice.setLevels({ input: 0.3, output: 0, wave: new Float32Array([0, 0.25]) });
+            for (var i = 0; i < 5; i += 1) bb.native.voice.setLevels({ input: 0, output: 0, wave: [0, 0] });
+            """)
+        func waves() -> [[Double]] {
+            page.messages.compactMap { if case .talkLevels(let levels) = $0 { levels.wave } else { nil } }
+        }
+        try await page.wait { waves().count >= 3 }
+        #expect(waves() == [[0.5, -0.25, 1], [0, 0.25], [0, 0]])
+    }
+
     @Test func reportsLevelsNowAndThen() async throws {
         let (page, _) = try await page()
         try await page.run(
