@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The rows of a section in Work.
+/// The rows of a section in Work while several are selected.
 struct WorkRows: View {
     @Environment(\.threadHand) private var hand
     @Environment(\.threadOrder) private var order
@@ -21,7 +21,7 @@ struct WorkRows: View {
                 .listRowInsets(.leading, 30)
                 .listRowInsets(.trailing, 16)
             #endif
-            .modifier(RowPlace(id: family.id, isOnGround: true))
+            .modifier(RowPlace(id: family.id))
             .modifier(ThreadSwipeActions(family: family, hand: hand) { order.next(after: family.id) })
         }
     }
@@ -43,7 +43,10 @@ private struct WorkRow: View {
 
     var body: some View {
         let figures = board.figures(of: thread)
-        let words = state
+        let stands = WorkState(board: board, family: family, opened: opened)
+        let subject = stands.subject
+        let tellsStep = stands.tellsStep
+        let words = stands.words
         let state = words.map(board.told)
         HStack(alignment: .top, spacing: 12) {
             // Large words need all the room.
@@ -52,7 +55,7 @@ private struct WorkRow: View {
                 .padding(.top, 2)
             }
             VStack(alignment: .leading, spacing: 1) {
-                heading
+                heading(stands.time)
                 FittingFigures(place: place, figures: figures)
                     .font(.subheadline)
                 Text(state?.nonEmpty ?? " ")
@@ -67,7 +70,7 @@ private struct WorkRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel(thread.title)
-        .accessibilityValue(spoken(state, figures))
+        .accessibilityValue(stands.spoken(state, at: place, figures.map(\.spoken)))
         .task(id: Need(id: subject.id, date: subject.attentionAt, isOn: !tellsStep)) {
             if !tellsStep { await board.news.readAnswer(of: subject) }
         }
@@ -96,7 +99,7 @@ private struct WorkRow: View {
 
     // MARK: - What it's called and when
 
-    private var heading: some View {
+    private func heading(_ time: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(thread.title).font(.headline).foregroundStyle(Shade.words.inRow).lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -106,45 +109,6 @@ private struct WorkRow: View {
                 .foregroundStyle(family.isWorking ? AnyShapeStyle(Shade.going.inRow) : AnyShapeStyle(.secondary))
                 .fixedSize()
         }
-    }
-
-    /// For how long it has worked or waits, or when it last had news.
-    private var time: String {
-        let now = board.time
-        return family.isWorking
-            ? family.worker.since.howLong(until: max(now, .now))
-            : stop?.time(at: now) ?? subject.time(at: now)
-    }
-
-    // MARK: - How it stands
-
-    /// Whether its answer is what the person came for.
-    private var tellsAnswer: Bool { family.isUnread || !opened.isEmpty }
-    private var tellsStep: Bool { family.isWorking && !tellsAnswer && stop == nil }
-
-    /// The one of the family the row tells of.
-    private var subject: ThreadSummary {
-        if tellsAnswer { return family.speaker(insteadOf: opened) }
-        return family.isWorking ? family.worker : thread
-    }
-
-    /// What it can't go on without.
-    private var stop: Attention.Entry? {
-        board.waiting(in: thread.id).first { $0.kind != .loose && $0.kind != .ready }
-    }
-
-    /// Nil while that isn't known.
-    private var state: String? {
-        if let stop { return stop.text }
-        guard tellsStep else { return board.news.answer(of: subject) }
-        return subject.id == thread.id
-            ? board.news.steps[thread.id] : subject.title
-    }
-
-    private func spoken(_ state: String?, _ figures: [ThreadFigure]) -> String {
-        ([family.isUnread ? Word.unread : nil, family.isWorking ? Word.working : nil, state?.nonEmpty, place, time]
-            + figures.map(\.spoken))
-            .compactMap(\.self).joined(separator: ", ")
     }
 }
 

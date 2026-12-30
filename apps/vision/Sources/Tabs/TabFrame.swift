@@ -65,7 +65,7 @@ struct TabFrame<Items: View, Front: View>: View {
 
     private func pane(_ thread: ThreadReference) -> some View {
         ThreadPane(shell: shell, tab: tab, thread: thread)
-            .grownFromCard(tab == .projects && places.card == thread.threadID, thread, in: cardSpace)
+            .grownFromCard((tab == .projects || tab == .work) && places.card == thread.threadID, thread, in: cardSpace)
     }
 
     /// The part of the way that isn't the pane's own content.

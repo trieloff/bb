@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What's pinned, what's unread and what's at work.
+/// What's pinned, what's unread and what's at work, as a wall of tiles, and what's snoozed.
 struct WorkTab: View {
     let shell: WebShell
 
@@ -13,38 +13,56 @@ private struct WorkList: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
+    @State private var width = 0.0
     /// Unread threads the person opened. As in Mail, they stay where they were until the
     /// person leaves the list, for it to be the same when they come back from one.
     @State private var opened: Set<String> = []
+    /// Where the tiles are while the person looks at them.
+    @State private var placed = Placed()
+    @State private var showsAllSnoozed = false
+
+    private struct Placed: Equatable {
+        var unread: [String] = []
+        /// Empty until it's known how much each did.
+        var working: [String] = []
+        var isCounted = false
+    }
 
     var body: some View {
         let board = model.board
         let lists = ThreadLists(
             threads: board.threads, decisions: board.decisions, attention: board.desk.attention,
             opened: opened, at: board.time)
-        let families = lists.pinned + lists.unread + lists.working
-        ThreadList(tab: .work, families: families) {
-            section("Pinned", lists.pinned, lists.places)
-            let news = lists.unread.filter(\.isUnread)
-            section(Word.unread, lists.unread, lists.places, count: news.count) {
+        let shown = arranged(lists, after: placed)
+        let unread = lists.unread.arranged(shown.unread)
+        let working = lists.working.arranged(shown.working)
+        let families = lists.pinned + unread + working
+        let room = WallPlan.Room(width: width, scale: scale, isSingle: typeSize.isAccessibilitySize)
+        let isLooking = isLooking
+        let busy = Busy(
+            ids: (lists.pinned + lists.working).filter(\.isWorking).map(\.worker.id), isInSight: isInSight)
+        ThreadList(tab: .work, families: families, others: lists.snoozed) {
+            // The pins say what these are.
+            if !lists.pinned.isEmpty {
+                Section { wall(lists.pinned, .pinned, lists.places, room) }.listSectionMargins(.top, 0)
+            }
+            let news = unread.filter(\.isUnread)
+            section(Word.unread, unread, .unread, lists.places, room, count: news.count) {
                 if !news.isEmpty { ReadUnreadButton(families: news) { opened = [] } }
             }
-            section(Word.atWork, lists.working, lists.places)
+            section(Word.atWork, working, .working, lists.places, room)
+            if !lists.snoozed.isEmpty { snoozed(lists.snoozed, room) }
         }
-        #if os(visionOS)
-            // On glass, the headings of a plain list have grounds of their own.
-            .listStyle(.insetGrouped)
+        #if targetEnvironment(macCatalyst)
+            .listStyle(.sidebar)
         #else
-            #if targetEnvironment(macCatalyst)
-                .listStyle(.sidebar)
-            #else
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
-                .background(Shade.ground)
-            #endif
+            .listStyle(.insetGrouped)
         #endif
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .overlay {
-            if families.isEmpty {
+            if families.isEmpty, lists.snoozed.isEmpty {
                 ListStatus {
                     ContentUnavailableView("All quiet", systemImage: AppTab.work.symbol)
                 }
@@ -62,6 +80,33 @@ private struct WorkList: View {
             if phase == .background, places.threads[.work] == nil { opened = [] }
         }
         .onChange(of: busyAgain(in: families)) { _, busy in opened.subtract(busy) }
+        .onChange(of: isLooking, initial: true) { placed = isLooking ? shown : Placed() }
+        .onChange(of: shown) { if isLooking { placed = shown } }
+        .task(id: busy) { if busy.isInSight { await board.news.followSinceRead(of: busy.ids) } }
+    }
+
+    /// Whose work to keep up with.
+    private struct Busy: Equatable {
+        let ids: [String]
+        let isInSight: Bool
+    }
+
+    /// Whether a thread covers the list.
+    private var isCovered: Bool { places.isStacked && places.threads[.work] != nil }
+    private var isInSight: Bool { places.tab == .work && phase == .active && !isCovered }
+    /// Whether the person sees the list, or will find it as it was. When the app isn't in
+    /// front, it may change.
+    private var isLooking: Bool { places.tab == .work && (phase == .active || isCovered) }
+
+    /// No tile moves for what's new while the person looks.
+    private func arranged(_ lists: ThreadLists, after placed: Placed) -> Placed {
+        let news = model.board.news
+        let calls = lists.working.reduce(into: [:]) { $0[$1.id] = news.sinceRead[$1.worker.id]?.calls }
+        return Placed(
+            unread: WallPlan.order(lists.unread.map(\.id), after: placed.unread, calls: [:]),
+            working: WallPlan.order(
+                lists.working.map(\.id), after: placed.isCounted ? placed.working : [], calls: calls),
+            isCounted: news.countsSinceRead != nil)
     }
 
     /// Those the person gave something to do, while a thread covers the list.
@@ -72,16 +117,46 @@ private struct WorkList: View {
 
     @ViewBuilder
     private func section(
-        _ title: String, _ families: [ThreadFamily], _ places: ThreadLists.Places,
-        count: Int? = nil, @ViewBuilder trailing: () -> some View = { EmptyView() }
+        _ title: String, _ families: [ThreadFamily], _ kind: WorkWall.Kind, _ places: ThreadLists.Places,
+        _ room: WallPlan.Room, count: Int? = nil, @ViewBuilder trailing: () -> some View = { EmptyView() }
     ) -> some View {
         if !families.isEmpty {
             Section {
-                WorkRows(families: families, places: places, opened: opened)
+                wall(families, kind, places, room)
             } header: {
                 ListHeading(title: title, count: count ?? families.count, trailing: trailing)
             }
         }
+    }
+
+    private func wall(
+        _ families: [ThreadFamily], _ kind: WorkWall.Kind, _ places: ThreadLists.Places, _ room: WallPlan.Room
+    ) -> some View {
+        WorkWall(kind: kind, families: families, places: places, opened: opened, room: room, width: width)
+    }
+
+    private func snoozed(_ families: [ThreadFamily], _ room: WallPlan.Room) -> some View {
+        let few = 2 * room.small
+        return Section {
+            SnoozedTiles(families: showsAllSnoozed ? families : Array(families.prefix(few)), room: room)
+        } header: {
+            ListHeading(title: "Snoozed", count: families.count) {
+                if families.count > few {
+                    Button(showsAllSnoozed ? "Fewer" : "All") {
+                        withAnimation(.unlessStill()) { showsAllSnoozed.toggle() }
+                    }
+                    .buttonStyle(RoomyButtonStyle(height: RowSize.least))
+                    .padding(.vertical, -10)
+                }
+            }
+        }
+    }
+}
+
+extension [ThreadFamily] {
+    fileprivate func arranged(_ ids: [String]) -> [ThreadFamily] {
+        let families = Dictionary(map { ($0.id, $0) }) { first, _ in first }
+        return ids.compactMap { families[$0] }
     }
 }
 

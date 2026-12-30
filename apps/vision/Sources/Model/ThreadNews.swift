@@ -20,6 +20,10 @@ final class ThreadNews {
     /// Empty for a server without the plugin that notifies.
     private(set) var levels: [String: Loudness] = [:]
     private(set) var canSetLevels = false
+    /// How much the threads at work did since the person read them.
+    private(set) var sinceRead: [String: SinceRead] = [:]
+    /// Whether the server counts that; nil until it was asked.
+    private(set) var countsSinceRead: Bool?
     private var answers: [String: Answer] = [:]
 
     /// The next time an automation writes to a thread.
@@ -49,6 +53,8 @@ final class ThreadNews {
         automations = [:]
         levels = [:]
         canSetLevels = false
+        sinceRead = [:]
+        countsSinceRead = nil
         answers = [:]
     }
 
@@ -113,6 +119,39 @@ final class ThreadNews {
             session === self.session, !Task.isCancelled
         else { return }
         if queues[threadID] != queue.count { queues[threadID] = queue.count }
+    }
+
+    // MARK: - How much it did
+
+    /// Keeps up with how much these did for as long as the task lasts.
+    func followSinceRead(of threadIDs: [String]) async {
+        while !Task.isCancelled, !threadIDs.isEmpty, countsSinceRead != false {
+            await readSinceRead(of: threadIDs)
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
+    private struct Threads: Encodable { let threadIds: [String] }
+    private struct Counted: Decodable { let threads: [SinceRead] }
+    /// How many the plugin takes at a time.
+    private static let mostCounted = 60
+
+    private func readSinceRead(of threadIDs: [String]) async {
+        guard let session else { return }
+        let ids = Threads(threadIds: Array(threadIDs.prefix(Self.mostCounted)))
+        do {
+            let data = try await ThreadBoard.send(ThreadBoard.rpc("listSinceRead", ids), session)
+            let read = try PluginAnswer.result(Counted.self, data).threads
+            guard session === self.session, !Task.isCancelled else { return }
+            countsSinceRead = true
+            let all = sinceRead.merging(read.map { ($0.threadId, $0) }) { _, new in new }
+            if all != sinceRead { sinceRead = all }
+        } catch {
+            guard session === self.session, (error as? ThreadBoard.RequestFailure)?.isMissing == true
+            else { return }
+            // An older plugin, or none.
+            countsSinceRead = false
+        }
     }
 
     // MARK: - What it changed
@@ -227,6 +266,10 @@ final class ThreadNews {
         }
         for id in rows.map(\.id) where appointments[id] == nil {
             reads.append { await self.readAppointments(of: id) }
+        }
+        let workers = (lists.pinned + lists.working).filter(\.isWorking).map(\.worker.id)
+        if countsSinceRead != false, workers.contains(where: { sinceRead[$0] == nil }) {
+            reads.append { await self.readSinceRead(of: workers) }
         }
         await withTaskGroup(of: Void.self) { group in
             var next = reads.makeIterator()
