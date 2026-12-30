@@ -92,6 +92,8 @@ final class AppPlaces {
     }
     /// Whether a folder is being chosen for a new project.
     var isAddingProject = false
+    /// The button in a bar that was pressed last, for a sheet to grow out of.
+    @ObservationIgnored var pressed: BarPress?
     private var isSheetOpen = false
     /// The sheet keeps the page until it's out of view.
     private(set) var isSheetClosing = false

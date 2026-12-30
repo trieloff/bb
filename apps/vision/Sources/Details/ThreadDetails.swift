@@ -193,7 +193,7 @@ struct ThreadDetails: View {
                 if !pages.isEmpty {
                     DetailsRow(
                         symbol: "photo.on.rectangle.angled", title: "Pages and pictures",
-                        action: { withAnimation { room.showsPages.toggle() } }
+                        action: { withAnimation(.unlessStill()) { room.showsPages.toggle() } }
                     ) {
                         HStack(spacing: 8) {
                             Text(pages.count, format: .number).monospacedDigit()
@@ -220,7 +220,7 @@ struct ThreadDetails: View {
     private func commits(_ commits: [ThreadFacts.Commit]) -> some View {
         DetailsRow(
             symbol: "point.3.connected.trianglepath.dotted", title: "Commits",
-            action: { withAnimation { showsCommits.toggle() } }
+            action: { withAnimation(.unlessStill()) { showsCommits.toggle() } }
         ) {
             HStack(spacing: 8) {
                 Text(commits.count, format: .number).monospacedDigit().foregroundStyle(Shade.softWords)

@@ -93,7 +93,7 @@ struct FindingsList: View {
                     }
                     if items.count > Self.few {
                         AllButton(kind: kind, count: found?.count ?? "", isWhole: isWhole) {
-                            withAnimation { whole.formSymmetricDifference([kind]) }
+                            withAnimation(.unlessStill()) { whole.formSymmetricDifference([kind]) }
                         }
                     }
                 }
