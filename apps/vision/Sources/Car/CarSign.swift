@@ -7,9 +7,11 @@ enum CarSign {
     /// Stands for a film or a model there's no still of.
     static func sign(of showing: Showing) -> UIImage {
         let size = CGSize(width: 480, height: 300)
-        let sign = draw(showing.symbol, size: 90, side: 160, .white)
+        let look = UIImage.SymbolConfiguration(pointSize: 90, weight: .semibold)
+        let sign = UIImage(systemName: showing.symbol, withConfiguration: look)?.withTintColor(.white)
         return UIGraphicsImageRenderer(size: size).image { _ in
-            sign.draw(in: CGRect(x: (size.width - 160) / 2, y: (size.height - 160) / 2, width: 160, height: 160))
+            guard let sign else { return }
+            sign.draw(at: CGPoint(x: (size.width - sign.size.width) / 2, y: (size.height - sign.size.height) / 2))
         }
     }
 
