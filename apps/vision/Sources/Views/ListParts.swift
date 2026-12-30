@@ -71,3 +71,11 @@ struct RowShade: ShapeStyle {
 extension Shade {
     var inRow: RowShade { RowShade(shade: self) }
 }
+
+extension View {
+    /// `signed(in:)` for a row that may be selected. A sign with a ground of its own stays as it is.
+    @ViewBuilder
+    func signedInRow(_ shade: Shade) -> some View {
+        if shade.ink != nil { signed(in: shade) } else { foregroundStyle(shade.inRow) }
+    }
+}

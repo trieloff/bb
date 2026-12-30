@@ -84,9 +84,24 @@ private struct PinLayout: Layout {
 @MainActor
 @Observable
 final class PinDrag {
-    @ObservationIgnored fileprivate var id: String?
+    @ObservationIgnored fileprivate(set) var id: String?
     /// The cards as they'd be if it were let go now.
     fileprivate(set) var order: [String]?
+
+    func move(to place: CGPoint, among pinned: [String], places: (Int) -> PinPlaces) {
+        guard let id, let next = PinOrder.shown(id, at: place, among: pinned, places: places) else { return }
+        if next != order { order = next }
+    }
+
+    func leave() { order = nil }
+
+    /// Ends it.
+    /// - Returns: what to save: the cards as they're shown, unless it was let go elsewhere.
+    func drop() -> (id: String, order: [String])? {
+        defer { (id, order) = (nil, nil) }
+        guard let id, let order else { return nil }
+        return (id, order)
+    }
 
     func begin(_ id: String) -> NSItemProvider {
         self.id = id
@@ -144,7 +159,7 @@ struct PinGrid: View {
         // Selecting several goes through the rows.
         let isPicking = editMode?.wrappedValue.isEditing ?? false
         let layout = PinLayout(scale: scale, isSingle: typeSize.isAccessibilitySize)
-        OwnHost { place, size in
+        OwnHost(carried: isPicking ? nil : carried(in: layout)) { place, size in
             isPicking ? nil : held(at: place, in: layout.places(families.count, size.width))
         } content: {
             PinCards(
@@ -158,6 +173,26 @@ struct PinGrid: View {
             .environment(\.threadsAhead, ahead)
             .environment(\.threadsPlace, threadsPlace)
         }
+    }
+
+    // MARK: - Dropping one
+
+    /// What was let go here is saved as it's shown, whatever a busy app hears of it, or how late.
+    private func carried(in layout: PinLayout) -> Carried? {
+        #if os(visionOS)
+            nil
+        #else
+            Carried(type: .pinnedCoordinator) { place, size in
+                withAnimation(.unlessStill(.snappy)) {
+                    drag.move(to: place, among: families.map(\.id)) { layout.places($0, size.width) }
+                }
+            } leave: {
+                withAnimation(.unlessStill(.snappy)) { drag.leave() }
+            } drop: {
+                guard let (id, order) = drag.drop() else { return }
+                model.board.pin(id, in: order)
+            }
+        #endif
     }
 
     // MARK: - Holding one
@@ -217,7 +252,9 @@ struct PinGrid: View {
 
 private struct PinCards: View {
     @Environment(AppModel.self) private var model
-    @State private var width = 0.0
+    #if os(visionOS)
+        @State private var width = 0.0
+    #endif
 
     let families: [ThreadFamily]
     let all: [ThreadFamily]
@@ -235,12 +272,16 @@ private struct PinCards: View {
                     place: "\(index + 1) of \(shown.count)", moves: moves)
             }
         }
-        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
-        .onDrop(
-            of: [.pinnedCoordinator],
-            delegate: PinDrop(
-                drag: drag, board: model.board, pinned: families.map(\.id),
-                places: { layout.places($0, width) }))
+        // Between two cards it's over them as well.
+        .contentShape(.rect)
+        #if os(visionOS)
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
+            .onDrop(
+                of: [.pinnedCoordinator],
+                delegate: PinDrop(
+                    drag: drag, board: model.board, pinned: families.map(\.id),
+                    places: { layout.places($0, width) }))
+        #endif
     }
 
     private var shown: [ThreadFamily] {
@@ -249,42 +290,44 @@ private struct PinCards: View {
     }
 }
 
-private struct PinDrop: DropDelegate {
-    let drag: PinDrag
-    let board: ThreadBoard
-    let pinned: [String]
-    let places: (Int) -> PinPlaces
+#if os(visionOS)
+    private struct PinDrop: DropDelegate {
+        let drag: PinDrag
+        let board: ThreadBoard
+        let pinned: [String]
+        let places: (Int) -> PinPlaces
 
-    func validateDrop(info: DropInfo) -> Bool {
-        drag.id != nil && info.hasItemsConforming(to: [.pinnedCoordinator])
+        func validateDrop(info: DropInfo) -> Bool {
+            drag.id != nil && info.hasItemsConforming(to: [.pinnedCoordinator])
+        }
+
+        func dropEntered(info: DropInfo) { move(to: info.location) }
+
+        func dropUpdated(info: DropInfo) -> DropProposal? {
+            move(to: info.location)
+            return DropProposal(operation: .move)
+        }
+
+        func dropExited(info: DropInfo) {
+            withAnimation(.unlessStill(.snappy)) { drag.order = nil }
+        }
+
+        func performDrop(info: DropInfo) -> Bool {
+            guard let id = drag.id, let order = drag.order else { return false }
+            board.pin(id, in: order)
+            drag.order = nil
+            drag.id = nil
+            return true
+        }
+
+        private func move(to place: CGPoint) {
+            guard let id = drag.id,
+                let order = PinOrder.shown(id, at: place, among: pinned, places: places)
+            else { return }
+            if order != drag.order { withAnimation(.unlessStill(.snappy)) { drag.order = order } }
+        }
     }
-
-    func dropEntered(info: DropInfo) { move(to: info.location) }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        move(to: info.location)
-        return DropProposal(operation: .move)
-    }
-
-    func dropExited(info: DropInfo) {
-        withAnimation(.unlessStill(.snappy)) { drag.order = nil }
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        guard let id = drag.id, let order = drag.order else { return false }
-        board.pin(id, in: order)
-        drag.order = nil
-        drag.id = nil
-        return true
-    }
-
-    private func move(to place: CGPoint) {
-        guard let id = drag.id,
-            let order = PinOrder.shown(id, at: place, among: pinned, places: places)
-        else { return }
-        if order != drag.order { withAnimation(.unlessStill(.snappy)) { drag.order = order } }
-    }
-}
+#endif
 
 /// A card to open and drag. Its menu is the grid's.
 private struct PinButtonCard: View {

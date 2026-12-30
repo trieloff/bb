@@ -105,14 +105,23 @@ extension Shade {
             .white, dark: Color(hex: 0x1C1C1E), glass: .white.opacity(0.085))
     #endif
 
-    static let asking = Shade(
+    /// Only for what asks, and only as a ground: `signed(in:)` puts its sign on it.
+    static let asking = Shade(Color(hex: 0xFFB02E))
+    /// What could start and nobody waits for, also a ground.
+    static let ready = Shade(
+        Color(hex: 0xFFE6B8), dark: Color(hex: 0x3B2A0C), glass: Color(hex: 0x4A3817))
+    /// Checks that still run, in GitHub's dark orange.
+    static let checksRunning = Shade(
+        Color(hex: 0xA04800), dark: Color(hex: 0xE8782E), glass: Color(hex: 0xFFB27A))
+    /// Something didn't work or is nearly full, but nothing is broken.
+    static let warning = Shade(
         Color(hex: 0xA04800), dark: Color(hex: 0xFFB340), glass: Color(hex: 0xFFC970))
     static let alarming = Shade(
         Color(hex: 0xB81A14), dark: Color(hex: 0xFF7B73), glass: Color(hex: 0xFFB3AE))
     static let going = Shade(
         Color(hex: 0x006B52), dark: Color(hex: 0x5AD8B4), glass: Color(hex: 0x7DEBCD))
 
-    /// On one of the three as a ground.
+    /// On `alarming` and `going` as a ground.
     static let onSign = Shade(.white, dark: Color(hex: 0x1D1200))
 
     // The app's own colour is the blue of its icon. `AccentColor`, for what the system
@@ -175,9 +184,8 @@ enum Tone: Sendable {
     var ground: Shade {
         switch self {
         case .plain: .paper
-        case .orange: Shade(Color(hex: 0xFFB02E))
-        case .pale:
-            Shade(Color(hex: 0xFFE6B8), dark: Color(hex: 0x3B2A0C), glass: Color(hex: 0x4A3817))
+        case .orange: .asking
+        case .pale: .ready
         case .red: Shade(Color(hex: 0xB3142A))
         case .tinted: Shade(.white.opacity(0.16))
         }
@@ -230,11 +238,23 @@ extension Attention.Entry.Kind {
         switch self {
         case .stuck, .failed: "exclamationmark.triangle.fill"
         case .question: "questionmark.circle.fill"
+        case .secret: "key.circle.fill"
+        case .approval: "hand.raised.circle.fill"
+        case .plan: "list.bullet.circle.fill"
+        case .ready: "play.circle.fill"
+        case .loose: "checklist"
+        }
+    }
+
+    /// Without a circle of its own, for inside of one.
+    var bareSymbol: String {
+        switch self {
+        case .question: "questionmark"
         case .secret: "key.fill"
         case .approval: "hand.raised.fill"
-        case .plan: "list.clipboard.fill"
-        case .ready: "play.circle.fill"
-        case .loose: "circle"
+        case .plan: "list.bullet"
+        case .ready: "play.fill"
+        case .stuck, .failed, .loose: symbol
         }
     }
 
@@ -248,7 +268,13 @@ extension Attention.Entry.Kind {
     }
 
     /// Its colour where it isn't on a card of its own.
-    var shade: Shade { tone == .red ? .alarming : .asking }
+    var shade: Shade {
+        switch tone {
+        case .red: .alarming
+        case .orange, .pale: tone.ground
+        case .plain, .tinted: .softWords
+        }
+    }
 
     /// What the sign says, for who can't see it.
     var spoken: String {
@@ -261,6 +287,32 @@ extension Attention.Entry.Kind {
         case .plan: "Plan"
         case .ready: "Next step"
         case .loose: Word.forYou
+        }
+    }
+}
+
+extension Shade {
+    /// What stands on it, if it's a ground and no colour for words and signs.
+    var ink: Shade? {
+        [Tone.orange, .pale].first { $0.ground == self }?.words
+    }
+
+    /// The same for words, and for signs without a ground: light yellow can only be read on
+    /// something dark.
+    var inWriting: Shade {
+        ink == nil ? self : Shade(.black, dark: Color(hex: 0xFFB02E), glass: Color(hex: 0xFFC970))
+    }
+}
+
+extension View {
+    /// Gives a sign its colour. One for which that's a ground is dark on it, whatever is behind;
+    /// it has to be one with a circle.
+    @ViewBuilder
+    func signed(in shade: Shade) -> some View {
+        if let ink = shade.ink {
+            symbolRenderingMode(.palette).foregroundStyle(ink, shade)
+        } else {
+            foregroundStyle(shade)
         }
     }
 }

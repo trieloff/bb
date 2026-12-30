@@ -16,6 +16,8 @@ struct OpenSource: Identifiable, Hashable {
         Self(name: "JSON Schema", file: "license-json-schema"),
         // GitHub's signs for pull requests and issues.
         Self(name: "Octicons", file: "license-octicons"),
+        // Runs what a surface calculates.
+        Self(name: "QuickJS-NG", file: "license-quickjs-ng"),
         Self(name: "swift-collections", file: "license-swift-collections"),
         Self(name: "swift-json-schema", file: "license-swift-json-schema"),
         Self(name: "zod", file: "license-zod"),

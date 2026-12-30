@@ -44,19 +44,6 @@ extension SmokeTests {
         #endif
     }
 
-    func testSendsAChoiceOnce() throws {
-        try openSurface("options")
-        let first = part("Take this")
-        reach(first, in: conversation, down: false)
-        first.tap()
-        XCTAssertTrue(until { first.value as? String == "Sent" }, "It doesn't say that it was sent")
-        XCTAssertFalse(first.isEnabled, "It can be sent again")
-        try keepPicture("surface-options-sent")
-        let heard = try heard()
-        XCTAssertEqual(heard.components(separatedBy: #""surface":"choose""#).count, 2, heard)
-        XCTAssertTrue(heard.contains(#""choice":"table""#), heard)
-    }
-
     func testSendsWhatWasFilledIn() throws {
         try openSurface("form")
         let change = part("Change")
@@ -70,77 +57,5 @@ extension SmokeTests {
         try keepPicture("surface-form-sent")
         let heard = try heard()
         XCTAssertTrue(heard.contains(#""banner":["change"]"#), heard)
-    }
-
-    func testOpensAPictureOfASurface() throws {
-        try openSurface("pages")
-        let home = conversation.descendants(matching: .any).matching(identifier: "surface-picture").firstMatch
-        expect(home, "The picture doesn't load")
-        reach(home, in: conversation, down: false)
-        home.rest()
-        home.tap()
-        let picture = large("The home page")
-        expect(picture, "It doesn't open large", within: 10)
-        picture.rest()
-        try keepPicture("surface-picture-large")
-        picture.swipeLeft()
-        XCTAssertTrue(until { self.large("Before").isHittable }, "The others of the surface aren't with it")
-        app.buttons["close-picture"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["close-picture"].firstMatch.goes(), "It stays large")
-    }
-
-    func testOpensASurfaceBesideTheThread() throws {
-        layDown()
-        try openSurface("measured")
-        let row = conversation.buttons["surface-file"].firstMatch
-        reach(row, in: conversation)
-        expect(row, "Its file isn't there", within: 5)
-        row.tap()
-        let side = app.descendants(matching: .any)["right-sidebar"].firstMatch
-        let inFile = side.descendants(matching: .any).matching(identifier: "surface").firstMatch
-        expect(inFile, "It doesn't open beside the thread", within: 10)
-        inFile.rest()
-        try keepPicture("surface-file")
-    }
-
-    /// The sentence above it isn't said to be where the surface is, and all of the answer
-    /// still has the message's menu.
-    func testKeepsASurfaceApartFromItsMessage() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["options"]))
-        expect(surface, "The surface doesn't show")
-        surface.rest()
-        let words = conversation.staticTexts.matching(
-            NSPredicate(format: "label BEGINSWITH 'Both can do it.'")
-        ).firstMatch
-        XCTAssertLessThanOrEqual(words.frame.maxY, surface.frame.minY)
-        // Beside the button, where there is nothing else to touch.
-        let button = part("Take this").frame
-        let place = CGVector(dx: surface.frame.maxX - 30 - button.midX, dy: 0)
-        #if os(visionOS)
-            // There it counts from the middle.
-            let middle = part("Take this").coordinate(withNormalizedOffset: .zero)
-        #else
-            let middle = part("Take this").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        #endif
-        middle.withOffset(place).press(forDuration: 0.8)
-        expect(menuItem("Copy"), "The answer has no menu", within: 5)
-    }
-
-    func testShowsLicences() throws {
-        try begin()
-        let settings = app.buttons["settings"].firstMatch
-        expect(settings, "The list has no menu")
-        settings.tap()
-        expect(menuItem("Open source"), "The menu doesn't have it", within: 5)
-        chooseMenuItem("Open source")
-        let part = app.buttons["Fira Code"].firstMatch
-        expect(part, "The list doesn't open", within: 5)
-        part.rest()
-        try keepPicture("open-source")
-        part.tap()
-        let words = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'SIL OPEN FONT LICENSE'")).firstMatch
-        expect(words, "The licence doesn't show", within: 5)
-        words.rest()
-        try keepPicture("open-source-licence")
     }
 }

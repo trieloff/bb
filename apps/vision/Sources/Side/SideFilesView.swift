@@ -19,16 +19,8 @@ struct SideFilesView: View {
         var id: String { path }
     }
 
-    #if os(visionOS)
-        /// The end of the bar has the plus.
-        private static let searchPlace = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
-    #else
-        private static let searchPlace = SearchFieldPlacement.automatic
-    #endif
-
     var body: some View {
         content
-            .modifier(SideBar(room: room, title: folder.map { ($0 as NSString).lastPathComponent } ?? "Files"))
             .task(id: room.place) { await load() }
     }
 
@@ -36,10 +28,9 @@ struct SideFilesView: View {
     private var content: some View {
         if folder == nil {
             list
-                .searchable(text: $words, placement: Self.searchPlace, prompt: "Name or path")
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
+                .modifier(FileSearch(words: $words))
                 .task(id: words) { await search() }
+                .safeAreaBar(edge: .bottom, spacing: 0) { if room.hasRex { terminal } }
         } else {
             list
         }
@@ -50,6 +41,13 @@ struct SideFilesView: View {
             if let found {
                 ForEach(found) { row($0, isFound: true) }
             } else {
+                if folder == nil {
+                    // It has a ground and a margin of its own.
+                    SideTabRows(room: room, pane: .files)
+                        .listRowInsets(.init(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
                 if folder == nil, !stored.isEmpty {
                     Section("Saved by the agent") {
                         ForEach(stored, id: \.self) { path in
@@ -82,10 +80,28 @@ struct SideFilesView: View {
         }
     }
 
+    /// The thread's session in Rex, in the same folder.
+    private var terminal: some View {
+        Button { Task { await room.openRex() } } label: {
+            HStack(spacing: 8) {
+                if room.isOpening {
+                    ProgressView()
+                } else {
+                    Image(systemName: "apple.terminal").accessibilityHidden(true)
+                }
+                Text("Open in Terminal")
+            }
+        }
+        .buttonStyle(.onDetailsRow)
+        .disabled(room.isOpening)
+        .padding(.vertical, 8)
+        .accessibilityIdentifier("side-terminal")
+    }
+
     @ViewBuilder
     private func row(_ entry: Entry, isFound: Bool = false) -> some View {
         if entry.kind == .directory {
-            NavigationLink(value: SideRoom.Stop.files(in: entry.path)) {
+            NavigationLink(value: SideRoom.Stop.folder(entry.path)) {
                 Label(entry.name, systemImage: "folder").foregroundStyle(Shade.words)
             }
             .listRowBackground(Color.clear)
@@ -180,4 +196,32 @@ struct SideFilesView: View {
         else { return }
         found = answer.paths
     }
+}
+
+/// Where the folder is searched from. On a Mac there's no bar for the system's field.
+private struct FileSearch: ViewModifier {
+    @Binding var words: String
+    private static let prompt = "Name or path"
+
+    func body(content: Content) -> some View {
+        #if targetEnvironment(macCatalyst)
+            content.safeAreaBar(edge: .top, spacing: 0) {
+                SideField(symbol: "magnifyingglass", prompt: Self.prompt, text: $words)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+            }
+        #else
+            content
+                .searchable(text: $words, placement: Self.place, prompt: Self.prompt)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+        #endif
+    }
+
+    #if os(visionOS)
+        /// The bar has the panes.
+        private static let place = SearchFieldPlacement.navigationBarDrawer(displayMode: .always)
+    #elseif !targetEnvironment(macCatalyst)
+        private static let place = SearchFieldPlacement.automatic
+    #endif
 }

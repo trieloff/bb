@@ -16,7 +16,7 @@ struct AllThreadsList: View {
             top
             ForEach(days.days) { day in
                 Section {
-                    ThreadRows(families: day.families, places: rowPlaces, haveDiscs: true)
+                    ThreadRows(families: day.families, places: rowPlaces, haveTiles: true)
                 } header: {
                     let count = days.count(of: day, isGrowing: hasArchive && hasMore)
                     SearchHeading(

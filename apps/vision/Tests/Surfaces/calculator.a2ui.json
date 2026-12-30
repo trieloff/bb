@@ -1,0 +1,79 @@
+{
+ "createSurface": {
+  "surfaceId": "savings",
+  "dataModel": {
+   "plan": {
+    "rate": 4,
+    "years": 3
+   }
+  },
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "rate",
+     "years",
+     "end",
+     "chart"
+    ]
+   },
+   {
+    "id": "rate",
+    "component": "Slider",
+    "label": "Interest in %",
+    "min": 0,
+    "max": 10,
+    "value": {
+     "@path": "/plan/rate"
+    }
+   },
+   {
+    "id": "years",
+    "component": "Slider",
+    "label": "Years",
+    "min": 1,
+    "max": 40,
+    "value": {
+     "@path": "/plan/years"
+    }
+   },
+   {
+    "id": "end",
+    "component": "Text",
+    "text": {
+     "@call": "js",
+     "args": {
+      "code": "({rate, years}) => `€1,000 become **€${Math.round(1000 * (1 + rate / 100) ** years)}**`",
+      "input": {
+       "@path": "/plan"
+      }
+     }
+    }
+   },
+   {
+    "id": "chart",
+    "component": "Chart",
+    "kind": "area",
+    "title": "Savings",
+    "unit": "€",
+    "x": "year",
+    "y": "amount",
+    "data": {
+     "@call": "js",
+     "args": {
+      "code": "({rate, years}) => {\n  const rows = [];\n  for (let year = 0; year <= years; year++) rows.push({ year, amount: Math.round(1000 * (1 + rate / 100) ** year) });\n  return rows;\n}",
+      "input": {
+       "rate": {
+        "@path": "/plan/rate"
+       },
+       "years": {
+        "@path": "/plan/years"
+       }
+      }
+     }
+    }
+   }
+  ]
+ }
+}

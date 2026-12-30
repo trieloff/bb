@@ -59,20 +59,25 @@ extension PullRequest {
     var canMerge: Bool { state == .open && !isQueued && mergeability?.state == "mergeable" }
 
     /// How it stands, in words.
-    var standing: String {
+    var standing: String { told(with: checksWords) }
+
+    /// The same where its checks have their sign beside it.
+    var standingBesideChecks: String { told(with: nil) }
+
+    private func told(with checksWords: String?) -> String {
         switch state {
         case .merged: return "Merged"
         case .closed: return "Closed"
         case .draft: return checksWords.map { "Draft, \($0.lowercasedFirst)" } ?? "Draft"
         case .open: break
         }
-        let words = openWords
+        let words = openWords(with: checksWords)
         return isQueued && attention != "queued" ? "\(Self.queued), \(words.lowercasedFirst)" : words
     }
 
     private static let queued = "Queued"
 
-    private var openWords: String {
+    private func openWords(with checksWords: String?) -> String {
         switch attention {
         case "changes_requested": "Changes requested"
         case "conflicts": "Conflicts"
@@ -80,15 +85,6 @@ extension PullRequest {
         case "review_requested": "Needs review"
         case "queued": Self.queued
         default: checksWords ?? (canMerge ? "Ready" : "Open")
-        }
-    }
-
-    private var checksWords: String? {
-        switch checks.state {
-        case "failing": "\(max(1, checks.failedCount)) failing"
-        case "pending": "\(max(1, checks.pendingCount)) running"
-        case "passing": "Passing"
-        default: nil
         }
     }
 }

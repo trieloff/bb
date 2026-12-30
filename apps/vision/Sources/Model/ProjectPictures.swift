@@ -193,6 +193,22 @@ final class ProjectPictures {
             tile: square(picture, side: 48, scale: 3), sign: square(picture, side: 24, scale: 3, radius: 5.5))
     }
 
+    /// The middle of a picture alone.
+    nonisolated static func square(_ data: Data, side: Double, scale: Double) -> UIImage? {
+        // The short side has to be that long.
+        CGImageSourceCreateWithData(data as CFData, nil)
+            .flatMap {
+                CGImageSourceCreateThumbnailAtIndex(
+                    $0, 0,
+                    [
+                        kCGImageSourceCreateThumbnailFromImageAlways: true,
+                        kCGImageSourceCreateThumbnailWithTransform: true,
+                        kCGImageSourceThumbnailMaxPixelSize: side * scale * 3,
+                    ] as CFDictionary)
+            }
+            .map { square($0, side: side, scale: scale) }
+    }
+
     nonisolated private static func square(
         _ picture: CGImage, side: Double, scale: Double, radius: Double = 0
     ) -> UIImage {

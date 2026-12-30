@@ -2,7 +2,7 @@
  "$schema": "https://json-schema.org/draft/2020-12/schema",
  "$id": "https://getbb.app/a2ui/catalogs/bb/v1",
  "protocolVersion": "1.0",
- "title": "bb's components",
+ "title": "bb's components and functions",
  "description": "What bb adds to A2UI's basic catalog. A surface in this catalog may use every component and function of the basic catalog too.",
  "catalogId": "https://getbb.app/a2ui/catalogs/bb/v1",
  "components": {
@@ -240,6 +240,39 @@
     }
    ],
    "unevaluatedProperties": false
+  }
+ },
+ "functions": {
+  "js": {
+   "type": "object",
+   "description": "Calls a JavaScript function that stands in the surface, and gives back what it returns. It is called again when its input changes.",
+   "properties": {
+    "@call": {
+     "const": "js"
+    },
+    "args": {
+     "type": "object",
+     "properties": {
+      "code": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+       "description": "The text of one function, such as ({rate, years}) => 1000 * (1 + rate / 100) ** years. It runs by itself, without a page, network, files or timers."
+      },
+      "input": {
+       "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicValue",
+       "description": "The only argument of the function. Without it, that is null."
+      }
+     },
+     "required": [
+      "code"
+     ],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "@call",
+    "args"
+   ],
+   "returnType": "any"
   }
  }
 }

@@ -47,7 +47,7 @@ struct WaitingPile: View {
             }
             .lineLimit(4)
             HStack(spacing: 6) {
-                Image(systemName: "clock").accessibilityHidden(true)
+                Image(systemName: "text.append").accessibilityHidden(true)
                 Text(pending.failure ?? caption)
                     .lineLimit(2)
                     .foregroundStyle(pending.failure == nil ? Shade.softWords : .alarming)

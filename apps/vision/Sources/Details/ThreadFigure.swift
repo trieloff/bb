@@ -17,8 +17,10 @@ struct ThreadFigure: Identifiable, Equatable {
     /// What it's a number of.
     let caption: String
     var spoken: String
-    /// Whether something is wrong with one, which otherwise only its colour says.
-    var isBroken = false
+    /// How the checks of pull requests went.
+    var checks: ChecksSign?
+    /// Of the only one whose checks run, how far they are.
+    var progress: ProgressSign?
 
     var id: String { kind.rawValue }
 }
@@ -73,14 +75,17 @@ extension ThreadFigure {
         let open = pulls.filter { !$0.isDone }
         let shown = open.isEmpty ? pulls : open
         guard let first = shown.first else { return nil }
-        let isBroken = open.contains { $0.state == .open && $0.status?.tone == .problem }
         var figure = Self(
-            kind: .pulls, symbol: first.sign.symbol, shade: isBroken ? .alarming : first.sign.shade,
+            kind: .pulls, symbol: first.sign.symbol, shade: first.sign.shade,
             count: shown.count, (open.isEmpty ? "" : "open ") + "pull request",
             open.isEmpty ? "PR" : "Open PR")
-        if isBroken {
-            figure.isBroken = true
-            figure.spoken += shown.count == 1 ? " with a problem" : ", one with a problem"
+        if let checks = ChecksSign(shown.compactMap(\.checksSign)) {
+            figure.checks = checks
+            figure.spoken += ", \(checks.spoken)"
+            if shown.count == 1, let progress = first.checksProgress {
+                figure.progress = progress
+                figure.spoken += progress.spoken.map { ", \($0)" } ?? ""
+            }
         }
         return figure
     }
@@ -120,7 +125,7 @@ extension ThreadFigure {
     static func due(_ date: Date, from now: Date) -> Self {
         let text = date.appointment(from: now)
         return .init(
-            kind: .due, symbol: "clock", pieces: [.init(text: text)], caption: "Next run",
+            kind: .due, symbol: Agenda.symbol, pieces: [.init(text: text)], caption: "Next run",
             spoken: text)
     }
 

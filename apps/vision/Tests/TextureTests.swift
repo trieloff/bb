@@ -7,15 +7,13 @@ import Testing
 @Suite("What the colour in a thread's header is made of")
 struct TextureTests {
     private static let kinds: [Texture?] = [.grain, .print, .ribs, nil]
-    private static let turns: [Double] = [0, 2, 0, 5, 9, 3, 0, 1]
 
     private func art(
         _ texture: Texture?, _ place: TextureArt.Place, hue: Int = 225, isDark: Bool = false,
         _ size: CGSize = CGSize(width: 90, height: 60), scale: Double = 1
     ) -> TextureArt {
         TextureArt(
-            texture: texture, place: place, hue: hue, isDark: isDark, size: size, scale: scale,
-            turns: Self.turns)
+            texture: texture, place: place, hue: hue, isDark: isDark, size: size, scale: scale)
     }
 
     /// Red, green and blue of each pixel, from 0 to 1.
@@ -197,16 +195,43 @@ struct TextureTests {
         #expect(self.art(.grain, .top).image() == nil, "It needs a picture")
     }
 
-    @Test("The hill is high where the thread worked, and there without any news") func hasAHill() {
-        func highest(_ turns: [Double]) -> Float {
-            let ridge = TextureArt.ridge(turns)
-            let line = (0...100).map { TextureArt.height(ridge, at: Float($0) / 100) }
-            #expect(line.allSatisfy { $0.isFinite && (0...1).contains($0) })
-            return Float(line.firstIndex(of: line.max() ?? 0) ?? 0) / 100
+    @Test("A thread has the same outline for good, whatever its texture") func hasAnOutline() {
+        let known: [(String, Outline)] = [
+            ("thr_garden", .valley), ("thr_kitchen", .level), ("thr_lamps", .peakRight),
+        ]
+        for (thread, outline) in known { #expect(Outline(threadID: thread) == outline, "\(thread)") }
+        var looks: [String: Int] = [:]
+        for index in 0..<4800 {
+            let id = "thr_\(index)"
+            looks["\(Outline(threadID: id)) \(Texture(threadID: id))", default: 0] += 1
         }
-        #expect(highest([0, 0, 0, 0, 0, 0, 0, 0, 0, 9]) > 0.75)
-        #expect(highest([9, 0, 0, 0, 0, 0]) < 0.25)
-        for turns in [[], [0], [0, 0, 0], [4]] as [[Double]] { #expect(highest(turns) == 0.5) }
+        #expect(looks.count == Outline.allCases.count * Texture.allCases.count)
+        #expect(looks.values.allSatisfy { (120...280).contains($0) }, "\(looks)")
+    }
+
+    /// Threads of one project have neighbouring colours, so that has to do.
+    @Test("Outlines can be told apart where they're small", arguments: Texture.allCases, [false, true])
+    func tellsThreadsApart(texture: Texture, isDark: Bool) throws {
+        let seen = try Outline.allCases.map { outline in
+            var art = TextureArt.tile(
+                of: "thr_a", texture, hue: 225, isDark: isDark, side: 24, scale: 2)
+            art.outline = outline
+            let seen = try Seen(art)
+            #expect((seen.width, seen.height) == (48, 48))
+            return seen.parts.map(Self.light)
+        }
+        for one in seen.indices {
+            for other in seen.indices where other > one {
+                let apart = zip(seen[one], seen[other]).map { abs($0 - $1) }.reduce(0, +) / Double(48 * 48)
+                #expect(apart > (isDark ? 0.02 : 0.06), "\(Outline.allCases[one]), \(Outline.allCases[other])")
+            }
+        }
+    }
+
+    @Test("An outline stays within its place", arguments: Outline.allCases) func staysInside(outline: Outline) {
+        #expect(outline.heights.count == 9)
+        let line = (0...100).map { TextureArt.height(outline.heights, at: Float($0) / 100) }
+        #expect(line.allSatisfy { $0.isFinite && (0...1).contains($0) })
     }
 
     @Test("There's nothing to draw before the window is laid out") func needsRoom() {

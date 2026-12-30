@@ -1,0 +1,4 @@
+module ScriptEngine {
+    header "script.h"
+    export *
+}

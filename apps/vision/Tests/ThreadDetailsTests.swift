@@ -26,6 +26,8 @@ struct ThreadDetailsTests {
         #expect(try pull("draft", "checks_pending", "pending").standing == "Draft, 1 running")
         #expect(try pull("open", "conflicts", "passing").standing == "Conflicts")
         #expect(try pull("merged", "merged", "passing").standing == "Merged")
+        #expect(try pull("draft", "checks_pending", "pending").standingBesideChecks == "Draft")
+        #expect(try pull("open", "checks_failed", "failing", failed: 2).standingBesideChecks == "Open")
     }
 
     /// What bb's plugin says of the queue is newer than what waits first, and an older one
@@ -33,7 +35,7 @@ struct ThreadDetailsTests {
     @Test func knowsWhatIsInTheMergeQueue() throws {
         let queued = try pull("open", "queued", "passing", mergeability: "mergeable", inMergeQueue: "true")
         #expect(queued.sign == .pullQueued && queued.state == .open && !queued.isDone && !queued.canMerge)
-        #expect(queued.standing == "Queued" && queued.spoken == "Pull request 1, in the merge queue")
+        #expect(queued.standing == "Queued" && queued.spoken == "Pull request 1, in the merge queue, Passing")
         let older = try pull("open", "queued", "passing")
         #expect(older.sign == .pullQueued)
         #expect(try pull("open", "queued", "passing", inMergeQueue: "false").sign == .pull)
@@ -42,7 +44,22 @@ struct ThreadDetailsTests {
         let failing = try pull("open", "checks_failed", "failing", failed: 2, inMergeQueue: "true")
         #expect(failing.sign == .pullQueued && failing.status?.tone == .problem)
         #expect(failing.standing == "Queued, 2 failing")
-        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, one with a problem")
+        #expect(ThreadFigure.pulls([queued, failing])?.spoken == "2 open pull requests, checks failed")
+    }
+
+    @Test func saysHowFarItsChecksAre() throws {
+        let some = #""checks":{"state":"pending","totalCount":5,"passedCount":3,"failedCount":0,"pendingCount":1}"#
+        func progress(_ checks: String) throws -> ProgressSign? {
+            try JSONDecoder().decode(
+                PullRequest.self,
+                from: Data(
+                    #"{"number":1,"title":"T","url":"https://example.test/1","state":"open","attention":"none",\#(checks)}"#
+                        .utf8)
+            ).checksProgress
+        }
+        #expect(try progress(some) == .results(passed: 3, failed: 0, running: 1, skipped: 1))
+        #expect(try progress(#""checks":{"state":"pending","failedCount":0,"pendingCount":1}"#) == .running)
+        #expect(try progress(#""checks":{"state":"passing","failedCount":0,"pendingCount":0}"#) == nil)
     }
 
     @Test func offersToMergeOnlyWhatGitHubTakes() throws {
@@ -63,17 +80,39 @@ struct ThreadDetailsTests {
         #expect(try changes(#""c":{"outcome":"failed","message":"No"}"#) == nil)
     }
 
+    @Test func listsTheCommitsOfAllFolders() throws {
+        func commit(_ name: String, at time: Int) -> String {
+            #"{"sha":"\#(name)\#(name)","shortSha":"\#(name)","subject":"Say \#(name)","authorName":"A","authoredAt":\#(time)}"#
+        }
+        let rows = #"""
+            {"ok":true,"result":{
+              "a":{"workspace":{"allChanges":{"insertions":0,"deletions":0,"fileCount":0},"mergeBase":{"commits":[\#(commit("b", at: 2)),\#(commit("a", at: 1))]}}},
+              "b":{"workspace":{"allChanges":{"insertions":0,"deletions":0,"fileCount":0},"mergeBase":{"commits":[\#(commit("c", at: 3))]}}},
+              "c":{"workspace":{"allChanges":{"insertions":0,"deletions":0,"fileCount":0},"mergeBase":null}},
+              "d":{"outcome":"failed","message":"No"}}}
+            """#
+        #expect(try ThreadFacts.commits(Data(rows.utf8)).map(\.shortSha) == ["c", "b", "a"])
+    }
+
+    @Test func tellsWhenAParentHearsOfIt() {
+        func news(_ thread: String) -> ThreadFacts.ParentNews? { ThreadFacts.parentNews(Data(thread.utf8)) }
+        #expect(news(#"{"parentThreadId":"p","parentNotifications":"stuck"}"#) == .stuck)
+        #expect(news(#"{"parentThreadId":null,"parentNotifications":"auto"}"#) == nil)
+        // An older server doesn't say.
+        #expect(news(#"{"parentThreadId":"p"}"#) == nil)
+    }
+
     @Test func sumsUpPullRequests() throws {
         let merged = try pull("merged", "merged", "passing")
         let ready = try pull("open", "ready_to_merge", "passing")
         let broken = try pull("open", "checks_failed", "failing", failed: 2)
         func figure(_ pulls: PullRequest...) -> ThreadFigure? { .pulls(pulls) }
         #expect(figure() == nil)
-        #expect(figure(ready, merged)?.spoken == "1 open pull request")
-        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests, one with a problem")
-        #expect(figure(broken)?.spoken == "1 open pull request with a problem")
-        #expect(figure(ready, broken)?.shade == .alarming && figure(ready)?.shade == ready.sign.shade)
-        #expect(figure(merged)?.spoken == "1 pull request")
+        #expect(figure(ready, merged)?.spoken == "1 open pull request, checks passed")
+        #expect(figure(ready, broken, merged)?.spoken == "2 open pull requests, checks failed")
+        #expect(figure(broken)?.spoken == "1 open pull request, checks failed")
+        #expect(figure(ready, broken)?.shade == ready.sign.shade && figure(ready, broken)?.checks == .failed)
+        #expect(figure(merged)?.spoken == "1 pull request, checks passed")
     }
 
     @Test func sumsUpWorkersAndChanges() {

@@ -91,7 +91,7 @@ struct TalkCaption: View {
                 Text(line.text).fixedSize(horizontal: false, vertical: true)
             } icon: {
                 if line.ok == false {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Shade.asking)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Shade.warning)
                         .accessibilityLabel("Didn’t work")
                 } else {
                     Image(systemName: "checkmark").foregroundStyle(Shade.going)

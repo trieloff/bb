@@ -365,7 +365,7 @@ private struct SurfaceBadge: View {
     private var look: (Shade, String?) {
         switch node.string(for: "tone") {
         case "good": (.going, "checkmark")
-        case "warning": (.asking, "exclamationmark")
+        case "warning": (.warning, "exclamationmark")
         case "bad": (.alarming, "xmark")
         case "accent": (.link, nil)
         default: (.softWords, nil)
