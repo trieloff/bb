@@ -368,7 +368,8 @@ With the [Decisions](#plugins) plugin on the server:
   for something, with what that is in two lines and its sign. **At work** has one line of what it
   says itself, and a gear with the number of its workers. **Waiting** and **Quiet** are only
   names (`CoordinatorChips`), as nothing is up to anyone there: what waits has what fails, the
-  open pull requests and the issues beside its name, with GitHub's signs. What many names begin
+  open pull requests and the issues beside its name, with GitHub's signs. While you select
+  several, each name has a row to tick. What many names begin
   with is paler than the rest of them. In a group they come hardest first: what waits, in the
   order of the Inbox, then by the plugin's measure of backlog and pace. Sort, in the menu on
   top, has their name, last activity or open pull requests instead. A
