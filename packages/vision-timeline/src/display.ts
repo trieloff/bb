@@ -95,6 +95,7 @@ export interface DisplayCardItem {
   recommended: string | null;
   images: string[];
   context: string[];
+  devices: string[];
   state: "open" | "answered" | "sent" | "handedBack";
   answer: string | null;
 }

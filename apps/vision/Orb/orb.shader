@@ -24,6 +24,9 @@ struct Orb {
     vec4 above, below;
     vec4 aboveBefore, belowBefore; // and what it was about before
     float melt;      // how far it is from that one to this one
+    // From the app's icon to the drop and back: 0 is the icon's sign, 1 the drop as it is then.
+    float way;
+    float opens;     // 0 if the icon's two circles meet, 1 if its eye opens
 };
 
 #define TAU 6.2831853
@@ -93,6 +96,99 @@ vec4 glow(Orb o, vec2 p, float away, float strength) {
     return vec4(c, 1.0) * a * mix(0.75, 0.55, o.day);
 }
 
+// MARK: The app's icon: two round drops, and light in the lens where they overlap
+
+struct Mark {
+    float apart;   // from the middle, in radii: 0.45 in the icon, 0 when they're one
+    float radius;
+    float angle;   // 0 is upright, as in the icon
+    float light;   // its radius, in theirs
+    float drift;   // how far the light is on its way to be a lamp in the metal
+    float ball;    // how far the lens is metal rather than a hole
+    float single;  // how far that metal is the single drop's, before it's the next state's
+};
+
+/// From the icon at 0 to a single round drop at 1.
+Mark markAt(float x, float angle) {
+    Mark m;
+    m.apart = 0.45 * (1.0 - smoothstep(0.08, 0.80, x));
+    m.radius = mix(0.52, 0.60, smoothstep(0.10, 1.0, x));
+    m.angle = angle;
+    m.light = 0.336 * (1.0 - smoothstep(0.12, 0.72, x));
+    m.drift = smoothstep(0.12, 0.72, x);
+    m.ball = smoothstep(0.12, 0.58, x);
+    m.single = m.ball * (1.0 - smoothstep(0.60, 1.0, x));
+    return m;
+}
+
+/// Half a turn a loop, as both halves are alike. It lingers upright, where it's the icon.
+float turnOf(float time) {
+    float v = phaseOf(2.0, time);
+    return -0.5 * TAU * (v - 0.75 * sin(TAU * v) / TAU);
+}
+
+vec2 axisOf(Mark m) { return vec2(-sin(m.angle), cos(m.angle)) * m.apart * m.radius; }
+
+float markField(vec3 p, Mark m) {
+    vec3 a = vec3(axisOf(m), 0.0);
+    return min(length(p - a), length(p + a)) - m.radius;
+}
+
+/// How far two circles have become one while they meet, and how far that one is the drop.
+float meeting(Orb o) { return o.opens > 0.5 ? 1.0 : clamp((o.way - 0.12) / 0.88, 0.0, 1.0); }
+float becoming(Orb o) {
+    return o.way >= 1.0 ? 1.0 : o.opens > 0.5 ? smoothstep(0.30, 1.0, o.way) : smoothstep(0.55, 1.0, o.way);
+}
+
+bool isAtWork(float s) { return s > 1.5 && s < 2.5; }
+
+/// Working is the icon, turning. On the way to another state it closes to a single drop.
+Mark workOf(Orb o) {
+    float x = !isAtWork(o.from) ? 1.0 - o.blend : !isAtWork(o.to) ? o.blend : 0.0;
+    return markAt(max(x, 1.0 - becoming(o)), turnOf(o.time));
+}
+
+/// How much of a place is in the lens.
+float lensAt(vec2 p, Mark m, float w) {
+    vec2 a = axisOf(m);
+    return (1.0 - smoothstep(-w, w, length(p - a) - m.radius)) * (1.0 - smoothstep(-w, w, length(p + a) - m.radius));
+}
+
+/// Where the lens closes, the metal in it is that of the single drop to come.
+vec3 closing(vec3 n, vec2 p, Mark m, float w) {
+    vec2 q = p / m.radius;
+    vec3 ball = vec3(q, sqrt(max(1.0 - dot(q, q), 0.0004)));
+    return normalize(mix(n, normalize(ball), lensAt(p, m, w) * m.single));
+}
+
+/// The lens over the metal: dark, with the light in it, and a bright line along its edges.
+vec3 lensOver(vec3 c, Orb o, vec2 p, Mark m) {
+    float w = o.fine, isIn = lensAt(p, m, w);
+    vec3 white = vec3(1.0);
+    float had = o.aboveBefore.w, has = o.above.w;
+    vec3 dark = lightOf(o.aboveBefore * 0.25, had, o.above * 0.25, has, o.melt, mix(NAVY_DEEP, BLUE_DEEP * 0.55, 0.45));
+    vec3 pale = lightOf(
+        mix(o.belowBefore, vec4(1.0), 0.45), had, mix(o.below, vec4(1.0), 0.45), has, o.melt, GREEN_PALE);
+    float away = length(p / m.radius - m.drift * vec2(-0.20, 0.32)) - m.light;
+    float isLit = smoothstep(0.0, 0.10, m.light);
+    float open = 1.0 - m.ball;
+    c = mix(c, dark, isIn * open);
+    c = mix(c, pale, isIn * exp(-max(away, 0.0) * 4.2) * isLit * mix(0.2, 1.0, open));
+    c = mix(c, white, isIn * (1.0 - smoothstep(-w, 2.5 * w, away * m.radius)) * isLit);
+    vec2 a = axisOf(m);
+    float line = min(abs(length(p - a) - m.radius), abs(length(p + a) - m.radius));
+    return mix(c, white, 0.38 * open * mix(0.6, 1.0, isIn) * (1.0 - smoothstep(0.0, 2.2 * w + 0.012, line)));
+}
+
+/// The circles as the icon has them, lightest where they meet.
+vec3 painted(vec2 p, Mark m) {
+    float far = clamp((length(p) / m.radius - 0.35) / 1.1, 0.0, 1.0);
+    vec3 above = mix(mix(BLUE_LIGHT, BLUE, smoothstep(0.0, 0.35, far)), BLUE_RIM, smoothstep(0.3, 1.0, far));
+    vec3 below = mix(mix(GREEN_LIGHT, GREEN, smoothstep(0.0, 0.35, far)), GREEN_RIM, smoothstep(0.3, 1.0, far));
+    return mix(below, above, smoothstep(-0.01, 0.01, dot(p, axisOf(m))));
+}
+
+/// All states but working, which is `workOf`.
 float dropOf(float s, vec3 p, Orb o) {
     float t = TAU * phaseOf(s, o.time);
     if (s < 0.5) {
@@ -115,15 +211,6 @@ float dropOf(float s, vec3 p, Orb o) {
         float ring = sin(TAU * 1.45 * u * (0.72 + 0.28 * u) + t);
         float height = (0.010 + 0.046 * heard) * ring * smoothstep(0.05, 0.62, u) * (1.0 - 0.7 * smoothstep(0.8, 1.0, u));
         return length(p) - R - height * (1.0 - o.small);
-    }
-    if (s < 2.5) {
-        // It lets go of the middle and runs around as a ring, thick on one side.
-        float a = atan2(p.y, p.x) + t;
-        // The middle has no side, which matters while it closes into a ball.
-        float side = 0.5 + 0.5 * cos(a);
-        float thick = 0.105 + 0.075 * side * side * smoothstep(0.05, 0.30, length(p.xy)) + 0.02 * o.small;
-        vec2 q = vec2(length(p.xy) - 0.43, p.z);
-        return length(q) - thick;
     }
     if (s < 3.5) {
         // It swells, and its skin swings.
@@ -156,6 +243,20 @@ float drop(vec3 p, Orb o) {
     float a = dropOf(o.from, p, o);
     if (o.blend <= 0.0) { return a * scale; }
     float b = dropOf(o.to, p, o);
+    // On the way, both flow into each other instead of crossing over.
+    float m = o.blend;
+    return (mix(a, b, m) - 0.05 * m * (1.0 - m)) * scale;
+}
+
+/// The same where it's working, or comes from there or goes there. By itself, so that the others
+/// stay as they are to the pixel.
+float dropAtWork(vec3 p, Orb o) {
+    float scale = 1.1;
+    p /= scale;
+    float work = markField(p * scale, workOf(o)) / scale;
+    float a = isAtWork(o.from) ? work : dropOf(o.from, p, o);
+    if (o.blend <= 0.0) { return a * scale; }
+    float b = isAtWork(o.to) ? work : dropOf(o.to, p, o);
     // On the way, both flow into each other instead of crossing over.
     float m = o.blend;
     return (mix(a, b, m) - 0.05 * m * (1.0 - m)) * scale;
@@ -239,31 +340,51 @@ vec3 mirrored(vec3 r, Orb o, Picture about) {
     return mix(before, now, poured);
 }
 
-/// `about` has two pictures side by side: what it was about before, and what it is now. Any
-/// will do if there's none.
-vec4 orb(Orb o, vec2 p, Picture about) {
+/// The same in the icon's own colours, whatever it's about.
+Orb iconLit(Orb o) {
+    o.above = vec4(0.0); o.below = vec4(0.0); o.aboveBefore = vec4(0.0); o.belowBefore = vec4(0.0);
+    return o;
+}
+
+/// The same on the way from the icon, out of its two circles or out of its light.
+float arriving(vec3 p, Orb o, bool isOnWay, bool works) {
+    if (!isOnWay) { return (works ? dropAtWork(p, o) : drop(p, o)); }
+    float a = markField(p, markAt(meeting(o), 0.0)), m = becoming(o);
+    if (m <= 0.0) { return a; }
+    return mix(a, (works ? dropAtWork(p, o) : drop(p, o)), m) - 0.05 * m * (1.0 - m);
+}
+
+/// The drop as it is, or on its way. `around` is how much of its glow and shadow there is.
+vec4 dropSeen(Orb o, vec2 p, bool isOnWay, bool works, float around, float veil, Picture about) {
     float z = 0.80, nearest = 10.0, at = 0.0;
     for (int i = 0; i < 40; i++) {
-        float d = drop(vec3(p, z), o);
+        float d = arriving(vec3(p, z), o, isOnWay, works);
         if (d < nearest) { nearest = d; at = z; }
         if (d < 0.0015 || z < -0.3) { break; }
         z -= max(d * 0.72, 0.004);
     }
     float body = 1.0 - smoothstep(0.0, 1.6 * o.fine, nearest - 0.0015);
     float dull = mix(dullOf(o.from), dullOf(o.to), o.blend);
+    if (isOnWay) { dull *= becoming(o); }
     float loud = levelAt(o, 0.2);
     float shine = mix(glowOf(o.from), glowOf(o.to), o.blend) * (0.65 + 0.5 * loud);
+    float metal = o.opens > 0.5 ? 1.0 : smoothstep(0.0, 0.34, o.way);
+    if (isOnWay) { shine = mix(GLOW_WORKING, shine, becoming(o)); }
     vec4 light = glow(o, p, nearest, shine);
+    if (isOnWay && metal < 1.0) { light = mix(glow(iconLit(o), p, nearest, shine), light, metal); }
     // Something light needs a shadow by day.
     light = over(light, vec4(NAVY_DEEP, 1.0) * 0.16 * o.day * exp(-max(nearest, 0.0) * 22.0) * (1.0 - smoothstep(0.7, 0.95, length(p))) * (1.0 - o.small));
+    if (isOnWay) { light *= around; }
     if (body <= 0.0) { return light; }
 
     vec3 q = vec3(p, at);
     float e = 0.004;
-    float here = drop(q, o);
+    float here = arriving(q, o, isOnWay, works);
     vec3 n = normalize(vec3(
-        drop(q + vec3(e, 0.0, 0.0), o) - here, drop(q + vec3(0.0, e, 0.0), o) - here,
-        drop(q + vec3(0.0, 0.0, e), o) - here));
+        arriving(q + vec3(e, 0.0, 0.0), o, isOnWay, works) - here, arriving(q + vec3(0.0, e, 0.0), o, isOnWay, works) - here,
+        arriving(q + vec3(0.0, 0.0, e), o, isOnWay, works) - here));
+    if (works) { n = closing(n, p, workOf(o), o.fine); }
+    if (isOnWay) { n = normalize(mix(closing(n, p, markAt(meeting(o), 0.0), o.fine), n, becoming(o))); }
     vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
     vec3 c = mirrored(r, o, about);
 
@@ -271,10 +392,54 @@ vec4 orb(Orb o, vec2 p, Picture about) {
     float lit = 0.5 + 0.5 * dot(n, normalize(vec3(-0.35, 0.75, 0.55)));
     vec3 lead = mix(DULL_DEEP * mix(0.75, 0.95, o.day), DULL, lit * lit);
     c = mix(c, lead, dull);
+    if (works) { c = lensOver(c, o, p, workOf(o)); }
+    if (isOnWay && o.opens < 0.5) {
+        Mark m = markAt(meeting(o), 0.0);
+        c = mix(lensOver(painted(p, m), iconLit(o), p, m), lensOver(c, o, p, m), metal);
+    }
     float isMuted = (abs(o.from - 4.0) < 0.5 ? 1.0 - o.blend : 0.0) + (abs(o.to - 4.0) < 0.5 ? o.blend : 0.0);
+    if (isOnWay) { isMuted *= becoming(o); }
     if (isMuted > 0.0) {
         float sign = microphone((p + vec2(0.0, 0.03)) / 0.72).x * 0.72;
         c = mix(c, vec3(1.0), isMuted * (1.0 - smoothstep(-o.fine, o.fine, sign)));
     }
+    if (isOnWay) { c = mix(c, vec3(1.0), veil); }
     return over(vec4(c, 1.0) * body, light);
+}
+
+/// The icon's circles part behind its light, as lids do.
+vec4 lids(Orb o, vec2 p, float light, Picture about) {
+    float shown = 1.0 - smoothstep(0.40, 0.75, o.way);
+    if (shown <= 0.0) { return vec4(0.0); }
+    Mark m = markAt(0.0, 0.0);
+    m.apart = mix(0.45, mix(0.80, 0.52, o.small), smoothstep(0.0, 0.70, o.way));
+    m.radius = mix(0.52, 0.47, o.way);
+    m.light = light / m.radius;
+    float w = o.fine;
+    vec2 a = axisOf(m), q = dot(p, a) > 0.0 ? p - a : p + a;
+    float d = length(q) - m.radius;
+    q /= m.radius;
+    vec3 n = normalize(vec3(q, sqrt(max(1.0 - dot(q, q), 0.0004))));
+    vec3 c = mix(painted(p, m), mirrored(reflect(vec3(0.0, 0.0, -1.0), n), o, about), 0.6 * smoothstep(0.0, 0.5, o.way));
+    Orb icon = iconLit(o);
+    c = lensOver(c, icon, p, m);
+    return over(vec4(c, 1.0) * (1.0 - smoothstep(0.0, 1.6 * w, d)), glow(icon, p, d, GLOW_WORKING)) * shown;
+}
+
+/// `about` has two pictures side by side: what it was about before, and what it is now. Any
+/// will do if there's none.
+vec4 orb(Orb o, vec2 p, Picture about) {
+    bool works = isAtWork(o.from) || isAtWork(o.to);
+    // Each by itself, so that what's left out costs nothing and changes no pixel.
+    if (o.way >= 1.0) {
+        return works ? dropSeen(o, p, false, true, 1.0, 0.0, about) : dropSeen(o, p, false, false, 1.0, 0.0, about);
+    }
+    if (o.opens < 0.5) { return dropSeen(o, p, true, works, 1.0, 0.0, about); }
+    // The light swells until it's the drop.
+    float size = mix(0.336 * 0.52 / 0.60, 1.0, smoothstep(0.0, 0.62, o.way));
+    Orb inner = o;
+    inner.fine = o.fine / size;
+    vec4 swelling = dropSeen(
+        inner, p / size, true, works, smoothstep(0.05, 0.60, o.way), 1.0 - smoothstep(0.12, 0.55, o.way), about);
+    return over(swelling, lids(o, p, 0.60 * size, about));
 }

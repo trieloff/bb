@@ -77,7 +77,8 @@ extension SmokeTests {
                 until { messageBox.exists && messageBox.label.contains(DemoThread.search.title) },
                 "The thread without pictures didn't open")
             uncover()
-            let signs = ["thread-title", "details", "Show Sidebar", "New thread", "Talk to DoubbleV"]
+            // The button to talk has the app's icon, in its own colours.
+            let signs = ["thread-title", "details", "Show Sidebar", "New thread"]
                 .map { app.buttons[$0].firstMatch }.filter(\.isHittable)
             XCTAssertGreaterThan(signs.count, 1, "The bar is empty")
             for look in [XCUIDevice.Appearance.light, .dark, .light] {

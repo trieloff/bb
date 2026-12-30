@@ -17,6 +17,10 @@ final class InboxFocus {
     private(set) var arrival: Arrival?
     /// The one whose answer was taken back, or didn't go out.
     private(set) var returned: Stop.ID?
+    /// What's for other devices, with what was ticked off of it.
+    private(set) var elsewhere: [Entry] = []
+    /// Whether that's unfolded.
+    var showsElsewhere = false
     /// What was ticked off, and is still there to see.
     private(set) var ticks: [Tick] = []
     /// Answers begun, by entry: they wait while the person looks at others.
@@ -79,7 +83,7 @@ final class InboxFocus {
     func follow(_ attention: Attention?, first: String?) {
         self.attention = attention
         self.first = first
-        let waiting = Set((attention?.entries ?? []).map(\.id))
+        let waiting = Set(((attention?.entries ?? []) + (attention?.elsewhere ?? [])).map(\.id))
         // One that comes back was taken back.
         ticks.removeAll { $0.hasLeft && waiting.contains($0.id) }
         for index in ticks.indices where !waiting.contains(ticks[index].id) {
@@ -90,8 +94,11 @@ final class InboxFocus {
 
     private func arrange() {
         var all = attention ?? Attention()
-        let waiting = Set(all.entries.map(\.id))
+        let waiting = Set((all.entries + all.elsewhere).map(\.id))
         all.entries += ticks.map(\.entry).filter { !waiting.contains($0.id) }
+        all = all.meant(for: all.device)
+        elsewhere = all.elsewhere
+        if elsewhere.isEmpty { showsElsewhere = false }
         let before = stops.map(\.id)
         stops = first.map { all.stops(first: $0) } ?? all.stops
         if let back = stops.first(where: { answered.contains($0.id) && !before.contains($0.id) }) {
@@ -299,6 +306,8 @@ final class InboxFocus {
         give(entry.act(.done), to: entry, saying: "Done", on: board)
         fade()
     }
+
+    func isTicked(_ entry: Entry) -> Bool { ticks.contains { $0.id == entry.id } }
 
     /// Takes the tick off again, also once the answer has gone out.
     func untick(_ entry: Entry, on board: ThreadBoard) {

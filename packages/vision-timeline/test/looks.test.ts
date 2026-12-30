@@ -442,6 +442,27 @@ describe("decision cards", () => {
       : null;
   };
 
+  it("says where a small thing can be done", () => {
+    const some = tool(
+      "mcp__bb__post_decision_card",
+      {
+        summary: "Two things are left",
+        looseEnds: ["Update the app", "Buy brushes"],
+        looseEndDevices: [
+          { item: "Update the app", devices: ["mac"] },
+          { item: "Something else", devices: ["car"] },
+          "odd",
+        ],
+      },
+      "Posted. …",
+      10,
+    );
+    const look = lookOf(some, [some]);
+    expect(
+      look?.kind === "decision" && look.items.map(({ devices }) => devices),
+    ).toEqual([["mac"], []]);
+  });
+
   it("shows question, options and steps", () => {
     expect(lookOf(card, [card])).toMatchObject({
       kind: "decision",

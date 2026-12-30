@@ -2,6 +2,7 @@
 //   orb tokens .         writes OrbTokens.h and OrbState.swift from orb.json
 //   orb frames . <dir>   writes CarPlay's frames as HEIC with alpha, 300 px
 //   orb watch . <dir>    writes the watch's pictures (watch.swift)
+//   orb sign . <dir>     writes the sign of the button to talk (sign.swift)
 //   orb maps . <dir>     writes what OrbPaint needs to put a subject into those frames without the GPU
 //   orb check .          seams, steps, edges, sizes and times
 import CoreGraphics
@@ -23,6 +24,7 @@ struct Tool {
         let shader = try String(contentsOf: code.appending(path: "orb.shader"), encoding: .utf8)
         let renderer = try OrbRenderer(spec: spec, shader: shader)
         if words[1] == "watch" { return try watch(renderer, into: URL(fileURLWithPath: words[3])) }
+        if words[1] == "sign" { return try sign(renderer, into: URL(fileURLWithPath: words[3])) }
         let ground = spec.carPlayGround.value
         let states = spec.states.sorted { $0.value.index < $1.value.index }
         if words[1] == "frames" {

@@ -31,6 +31,7 @@ const queueSchema = z.object({
         .nullable(),
       since: z.number(),
       text: z.string(),
+      devices: z.array(z.string()).nullish(),
       short: z.string().nullish(),
       options: z.array(z.object({ value: z.string(), label: z.string() })),
       recommended: z.string().nullish(),

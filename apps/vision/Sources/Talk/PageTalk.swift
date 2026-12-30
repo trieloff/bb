@@ -25,12 +25,23 @@ final class PageTalk {
     }
 
     private(set) var call: TalkCall?
+    /// What the full view shows: the call, also while the view goes after its end.
+    var staged: TalkCall? { call?.isLive == true ? call : last }
+    private var last: TalkCall?
     /// Apart from the call: only what moves with the sound follows it.
     private(set) var levels = Levels()
     /// What it's about, for the orb's metal to mirror; see `OrbAbout`.
     var mirrored: OrbSubject?
+    /// What all orbs of the talk remember, and the way of one from the button and back.
+    @ObservationIgnored let orb = OrbMemory()
+    @ObservationIgnored private(set) lazy var flight = OrbFlight(orb)
     /// Whether the person wants all of it in view and not only the bar.
     var isFull = false
+    /// Whether that's in view. It comes and goes behind the ground that grows out of the button.
+    var showsFull: Bool {
+        guard let trip = flight.trip, trip.hasGround else { return isFull }
+        return trip.showsFull && (isFull || !trip.isHere)
+    }
     /// Whether the full view shows all that was said in place of the card.
     var showsText = false
     /// Nil until they were asked for, or if the server didn't say.
@@ -51,6 +62,9 @@ final class PageTalk {
 
     /// Whether the next call opens in full, as the person asked for it from outside.
     @ObservationIgnored private var wantsFull = false
+    /// The app was opened for a talk, and shows one that connects until the page has it.
+    @ObservationIgnored private(set) var isAwaited = false
+    @ObservationIgnored private var waiting: Task<Void, Never>?
     /// How long a page may take to have the Audio plugin ready.
     private static let patience = Duration.seconds(20)
 
@@ -58,6 +72,9 @@ final class PageTalk {
     var shown: TalkCall? { call?.state == .idle ? nil : call }
 
     func receive(_ report: TalkReport?) {
+        // A page says what it has once it's there, before it was told to start.
+        if isAwaited, report?.call.isLive != true, report?.call.state != .failed { return }
+        stopWaiting()
         let before = call
         guard let report else {
             clear()
@@ -65,13 +82,17 @@ final class PageTalk {
         }
         var next = report.call
         next.lines = report.lines.applied(to: call?.lines ?? [])
+        if before?.isLive == true, !next.isLive { last = before }
         if next != before { call = next }
         if before?.isLive != true, next.isLive {
-            isFull = Self.beginsFull || wantsFull
-            wantsFull = false
+            let isPressed = flight.takePress()
+            isFull = Self.beginsFull || wantsFull || isPressed
             showsText = false
+            flight.begin(isPressed: isPressed)
         }
+        if next.isLive { wantsFull = false }
         if !next.isLive {
+            if before?.isLive == true { flight.end(isGone: next.state == .idle, isFull: isFull) }
             isFull = false
             levels = Levels()
         }
@@ -84,6 +105,8 @@ final class PageTalk {
 
     /// The page went away, and the call with it.
     func clear() {
+        guard !isAwaited else { return }
+        flight.settle()
         call = nil
         levels = Levels()
         isFull = false
@@ -93,19 +116,57 @@ final class PageTalk {
 
     // MARK: - What the person does
 
+    /// Shows the talk the app was opened for right away, though the page may take a while.
+    func expect() {
+        guard call?.isLive != true else { return }
+        call = TalkCall(state: .connecting, muted: false, needsSettings: false, answers: [])
+        isAwaited = true
+        isFull = true
+        showsText = false
+        flight.arrive()
+        waiting = Task { [weak self] in
+            // For the page, and then for its call.
+            try? await Task.sleep(for: Self.patience * 2)
+            if !Task.isCancelled { self?.giveUp() }
+        }
+    }
+
+    private func stopWaiting() {
+        isAwaited = false
+        waiting?.cancel()
+        waiting = nil
+    }
+
+    /// It won't come any more.
+    private func giveUp() {
+        guard isAwaited else { return }
+        stopWaiting()
+        wantsFull = false
+        last = call
+        flight.end(isGone: true, isFull: isFull)
+        isFull = false
+        call = nil
+    }
+
     /// Starts a talk and opens all of it, as soon as the page can. False if it can't.
     @discardableResult
     func begin() async -> Bool {
-        if call?.isLive == true {
+        if call?.isLive == true, !isAwaited {
             isFull = true
             return true
         }
         let end = ContinuousClock.now + Self.patience
+        let wasAwaited = isAwaited
         while await ask?("isReady") as? Bool != true {
-            guard !Task.isCancelled, ContinuousClock.now < end else { return false }
+            guard !Task.isCancelled else { return false }
+            guard ContinuousClock.now < end else {
+                giveUp()
+                return false
+            }
             try? await Task.sleep(for: .milliseconds(200))
         }
-        guard !Task.isCancelled else { return false }
+        // The person may have hung up meanwhile.
+        guard !Task.isCancelled, isAwaited == wasAwaited else { return false }
         wantsFull = true
         page?("start", [])
         return true
@@ -116,7 +177,10 @@ final class PageTalk {
         page?("setMuted", [!call.muted])
     }
 
-    func hangUp() { page?("hangUp", []) }
+    func hangUp() {
+        page?("hangUp", [])
+        giveUp()
+    }
     func dismiss() { page?("dismiss", []) }
 
     func say(_ text: String) {
@@ -153,7 +217,7 @@ extension TalkCall {
     /// What waits that the talk is about, if it does.
     func entry(in attention: Attention?) -> Attention.Entry? {
         guard let subject, let attention else { return nil }
-        if let id = subject.entryId { return attention.entries.first { $0.id == id } }
+        if let id = subject.entryId { return (attention.entries + attention.elsewhere).first { $0.id == id } }
         return attention.stops(first: subject.threadId).first?.entries
             .first { $0.belongs(to: subject.threadId) }
     }

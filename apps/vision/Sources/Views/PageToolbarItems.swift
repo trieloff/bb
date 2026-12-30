@@ -64,11 +64,11 @@ private struct PluginToolbarButton: View {
                 } label: {
                     label
                 } primaryAction: {
-                    shell.run(item)
+                    press()
                 }
             } else {
                 Button(role: item.isDestructive ? .destructive : nil) {
-                    shell.run(item)
+                    press()
                 } label: {
                     label
                 }
@@ -81,12 +81,22 @@ private struct PluginToolbarButton: View {
         .help(item.title)
     }
 
+    private func press() {
+        if item.beginsTalk {
+            // What's written stays in the box, but the keyboard would lie over the talk.
+            shell.composer.requestFocus(false)
+            UIApplication.stopWriting()
+            shell.talk.flight.press()
+        }
+        shell.run(item)
+    }
+
     private var label: some View {
         Label {
             Text(item.title)
         } icon: {
             #if targetEnvironment(macCatalyst)
-                if item.isDisabled {
+                if item.isDisabled, !item.beginsTalk {
                     Image(uiImage: .inBar(item.image, isFaint: true, in: colorScheme))
                 } else {
                     sign
@@ -97,7 +107,17 @@ private struct PluginToolbarButton: View {
         }
     }
 
+    @ViewBuilder
     private var sign: some View {
+        if item.beginsTalk {
+            // The app's icon, which opens into the talk's orb.
+            Image("TalkSign").renderingMode(.original).opacity(item.isDisabled ? 0.4 : 1)
+        } else {
+            symbol
+        }
+    }
+
+    private var symbol: some View {
         Image(sign: item.image, variableValue: shell.toolbar.levels[item.id] ?? 1)
             .contentTransition(.symbolEffect(.replace))
     }

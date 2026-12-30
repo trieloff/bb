@@ -306,14 +306,17 @@ struct Folded<Content: View>: View {
 extension View {
     /// Shows that there's more below.
     func fadesOut(_ isCut: Bool = true) -> some View {
-        mask {
+        // What stands above its first line shows as well.
+        let above = 60.0
+        return mask {
             if isCut {
                 LinearGradient(
                     stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
-                    startPoint: .top, endPoint: .bottom)
+                    startPoint: .top, endPoint: .bottom
+                )
+                .overlay(alignment: .top) { Rectangle().frame(height: above).offset(y: -above) }
             } else {
-                // What stands above its first line shows as well.
-                Rectangle().padding(-60)
+                Rectangle().padding(-above)
             }
         }
     }

@@ -61,7 +61,7 @@ final class CarDesk {
         line.onAnswer = { [weak self] in Task { await self?.refresh() } }
         // That nothing waited says little about now.
         if let last = Self.last, last.server == link.profile, !last.attention.entries.isEmpty {
-            desk.receive(last.attention, asOf: .now)
+            desk.receive(last.attention.meant(for: .car), asOf: .now)
         }
     }
 
@@ -102,7 +102,7 @@ final class CarDesk {
             guard link === self.link else { return }
             problem = nil
             Self.last = (link.profile, attention)
-            desk.receive(attention, asOf: began)
+            desk.receive(attention.meant(for: .car), asOf: began)
             fetchPictures()
         } catch is CancellationError {
         } catch let error as URLError where error.code == .cancelled {

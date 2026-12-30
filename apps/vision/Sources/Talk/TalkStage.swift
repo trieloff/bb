@@ -13,7 +13,10 @@ struct TalkStage: ViewModifier {
     /// Once for a window, whose sheet has the same talk.
     @ViewBuilder
     private var about: some View {
-        if let shell, !isInSheet { OrbAbout(shell: shell).id(ObjectIdentifier(shell)) }
+        if let shell, !isInSheet {
+            OrbAbout(shell: shell).id(ObjectIdentifier(shell))
+            OrbSky(shell: shell)
+        }
     }
 
     #if os(visionOS)
@@ -44,7 +47,17 @@ struct TalkStage: ViewModifier {
 
         private var isPad: Bool { UIDevice.current.isRoomy }
         private var hasSheet: Bool { places.page != nil }
-        private var isFull: Bool { shell?.talk.isFull == true && hasSheet == isInSheet }
+        /// The sheet's own has it while there is one.
+        private var isInFront: Bool { hasSheet == isInSheet }
+        /// Whether it has its place. Beside the app it's laid out before it shows, for the
+        /// button's ground to know where to grow.
+        private var isFull: Bool {
+            isInFront && (shell?.talk.isFull == true || shell?.talk.flight.trip?.hasGround == true)
+        }
+        private var isShown: Bool { isInFront && shell?.talk.showsFull == true }
+        /// What the button's ground has to know, of the talk that's here now.
+        private var place: [AnyHashable] { [isInFront, coversAll, shell.map { ObjectIdentifier($0) }] }
+        private var isGrowing: Bool { shell?.talk.flight.trip != nil }
         private var isLaptop: Bool { fold?.direction == .across }
         /// Whether it takes the whole window.
         private var coversAll: Bool { isInSheet || sizeClass == .compact || isLaptop }
@@ -61,31 +74,50 @@ struct TalkStage: ViewModifier {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
                 .onFoldChange { fold = $0 }
-                .overlay { if let shell, isFull, !coversAll { beside(shell) } }
-                .animation(.unlessStill(.snappy), value: isFull)
+                .overlay {
+                    if let shell, isFull, !coversAll {
+                        beside(shell)
+                            .onDisappear { shell.talk.flight.panel = nil }
+                            .opacity(isShown ? 1 : 0)
+                            .allowsHitTesting(isShown)
+                            .accessibilityHidden(!isShown)
+                    }
+                }
+                .animation(isGrowing ? nil : .unlessStill(.snappy), value: isFull)
+                .onChange(of: place, initial: true) { if isInFront { shell?.talk.flight.isBeside = !coversAll } }
+                // What's open over the thread would keep it from coming, or lie over it.
+                .onChange(of: shell?.talk.isFull) {
+                    guard let shell, shell.talk.isFull, !isInSheet else { return }
+                    shell.closePanels()
+                    if !places.hasRoomForDetails { places.showsDetails = false }
+                }
                 .presentsCover(isPresented: covering) {
                     if let shell { TalkCover(shell: shell) }
                 }
                 // Whoever has the voice open a page or a thread wants to see it.
-                .onChange(of: hasSheet) { if hasSheet, !isInSheet { shell?.talk.isFull = false } }
+                .onChange(of: hasSheet) { if hasSheet, !isInSheet { makeSmall() } }
                 .onChange(of: shell?.thread?.threadID) {
-                    if coversAll { shell?.talk.isFull = false }
+                    if coversAll { makeSmall() }
                 }
         }
+
+        /// The window still opens the thread it had while the talk it was opened for is awaited.
+        private func makeSmall() { if shell?.talk.isAwaited == false { shell?.talk.isFull = false } }
 
         private var covering: Binding<Bool> {
             // The system also lets it go when an iPhone Duo opens, and the talk is
             // beside the app then. What makes it small does so itself.
-            Binding { isFull && coversAll } set: { _ in }
+            Binding { isShown && coversAll } set: { _ in }
         }
 
         @ViewBuilder
         private func beside(_ shell: WebShell) -> some View {
             if isPad {
-                let shape = RoundedRectangle(cornerRadius: 38, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: OrbFlight.panelCorner, style: .continuous)
                 TalkView(shell: shell, layout: .panel)
                     .frame(width: 440)
                     .background(Shade.talkGround, in: shape)
+                    .tellsPlace(to: shell.talk.flight)
                     .shadow(color: .black.opacity(0.4), radius: 35, y: 12)
                     // Below the bar, whose buttons stay in use.
                     .padding(.top, max(60, places.barEnd - frame.minY + 8))
@@ -95,7 +127,9 @@ struct TalkStage: ViewModifier {
             } else {
                 TalkView(shell: shell, layout: .screen)
                     .frame(width: fold?.frame.minX ?? frame.width / 2)
-                    .background { Rectangle().fill(Shade.talkGround).ignoresSafeArea() }
+                    .background {
+                        Rectangle().fill(Shade.talkGround).tellsPlace(to: shell.talk.flight).ignoresSafeArea()
+                    }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .transition(.move(edge: .leading))
             }
@@ -104,6 +138,12 @@ struct TalkStage: ViewModifier {
 }
 
 #if !os(visionOS)
+    extension View {
+        fileprivate func tellsPlace(to flight: OrbFlight) -> some View {
+            onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { flight.panel = $0 }
+        }
+    }
+
     /// The whole display for the talk.
     private struct TalkCover: View {
         let shell: WebShell

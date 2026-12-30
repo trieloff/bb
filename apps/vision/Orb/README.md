@@ -12,6 +12,8 @@ language that is both Metal and WebGL 2. All else only feeds them:
 | `tools/watch.swift`             | Writes the watch's pictures                                                                   |
 | `tools/orb.swift`               | Writes what's written from `orb.json` and the frames, and checks seams, edges and sizes       |
 
+`orb sign . ../Resources/Assets.xcassets/TalkSign.imageset` draws the sign of the button to talk.
+
 After a change to `orb.json`, build the tool as its first line says and run `orb tokens .`; a unit test
 fails until then. A change of the states, colours or times also needs CarPlay's frames and the watch's pictures
 anew.
@@ -24,7 +26,7 @@ anew.
 | ---------- | ----------------------------------------------------- | ----- | ------------------------------------ |
 | Connecting | six drops touch and part, never quite one             | 2.4 s | 30 (12.5 a second)                   |
 | Listening  | round; rings run from the edge to the middle          | 2.0 s | 24 (12)                              |
-| Working    | a ring with a thick side that runs around             | 2.4 s | 30 (12.5)                            |
+| Working    | the app's icon, turning half round a loop             | 2.4 s | 30 (12.5)                            |
 | Speaking   | large; the skin swings, from the middle out           | 2.4 s | 36 (15)                              |
 | Muted      | flat, dull and still, with the crossed-out microphone | –     | 1                                    |
 | Ended      | one small dull drop                                   | –     | not in CarPlay: its talk view closes |
@@ -61,7 +63,7 @@ After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
 
 ```sh
 tool=$(mktemp -d)/orb
-swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
+swiftc -O -parse-as-library OrbRenderer.swift OrbSubject.swift OrbPaint.swift tools/*.swift -o "$tool"
 "$tool" watch . ../Watch/Orb
 ```
 
@@ -90,3 +92,19 @@ side, as the shader takes one picture; `melt` goes from one to the other in 1.1 
 Where there's no shader, `orb maps . <dir>` writes for each of CarPlay's 120 moving frames how much of each colour
 and which place of the picture every pixel has. `OrbPaint.frame` puts a subject in, on any thread and without
 the GPU.
+
+## From the app's icon and back
+
+`way` goes from 0, the icon's sign without its tile, to 1, the drop as it then is, with its state and subject.
+`opens` picks how: 0, the two circles meet; 1, the light swells and the lids part behind it. Without them (`way` 1)
+nothing changes, to the pixel. It may turn round anywhere. `ways` in `orb.json` has the times.
+
+In the app `OrbView` takes an `OrbArrival`. With one it fills the room it's given, so animate that room.
+
+- It begins as the sign. `isHere` sends it to the orb, or back; `isHere: false` from the start is the button's sign.
+- `.meets` gives way once the state is more than connecting: at once if it was so from the start, else in 0.12 s.
+- Until there's a talk it's connecting, and on its way back it stays what it was. So end the talk and set `isHere`
+  to false together, and take the view away after `OrbWay.back`.
+- All orbs of a talk share an `OrbMemory`, so that one takes over from another unseen. `OrbFlight` moves the one
+  that goes from a button to its place and back.
+- With Reduce Motion the sign and the orb fade into each other.
