@@ -234,8 +234,8 @@ final class RowRuler {
                     begin(.other)
                     fence = line[0]
                     let language = line.dropFirst(3)
-                    // A page or a surface, of which nothing is known before it's drawn.
-                    isDrawn = language.starts(with: "a2ui".utf8) || language.starts(with: "inline-vis".utf8)
+                    // A page, a surface or a diagram, of which nothing is known before it's drawn.
+                    isDrawn = ["a2ui", "inline-vis", "fmc"].contains { language.starts(with: $0.utf8) }
                     height += isDrawn ? 224 : 24
                     close()
                 } else if line[0] == 35, let end = line.firstIndex(where: { $0 != 35 }), end <= 6, line[end] == 32 {
