@@ -2,9 +2,11 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// One card: who wants what, and the answers. A tap beside them leads to it in the app.
+/// One card: who wants what, and the answers, or if nothing waits who's at work and what comes.
+/// Beside it are the numbers. A tap leads to each in the app.
 struct OneCardView: View {
     let entry: OneCardEntry
+    var isWaterline = false
 
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
@@ -16,16 +18,27 @@ struct OneCardView: View {
     #endif
 
     var body: some View {
-        OneCardBody(
-            entry: entry, isSmall: family == .systemSmall, look: look, reach: reach,
-            margins: margins
-        )
+        Group {
+            if isWaterline {
+                WaterlineBody(entry: entry, size: size, look: look, reach: reach, margins: margins)
+            } else {
+                OneCardBody(entry: entry, size: size, look: look, reach: reach, margins: margins)
+            }
+        }
         // Each card takes the place of the last at once. Left to the system, the old
         // words stay on the new card's ground after a tap more often, in the Simulator.
         .id(entry.date)
         .transition(.identity)
         .containerBackground(for: .widget) { Rectangle().fill(OneCardFace.ground) }
-        .widgetURL(entry.face.link)
+        .widgetURL(isWaterline && !entry.face.isNotice ? AppLink.projects : entry.link)
+    }
+
+    private var size: OneCardBody.Size {
+        switch family {
+        case .systemSmall: .small
+        case .systemLarge: .large
+        default: .medium
+        }
     }
 
     private var look: OneCardBody.Look { mode == .fullColor ? .colored : .tinted }
@@ -43,6 +56,8 @@ struct OneCardView: View {
 
 /// The card without what only WidgetKit knows, so that tests can draw it.
 struct OneCardBody: View {
+    enum Size: CaseIterable { case small, medium, large }
+
     enum Look { case colored, tinted }
 
     enum Reach {
@@ -56,8 +71,9 @@ struct OneCardBody: View {
     static let margins = EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)
 
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let entry: OneCardEntry
-    var isSmall = true
+    var size = Size.small
     var look = Look.colored
     var reach = Reach.near
     var margins = Self.margins
@@ -70,6 +86,8 @@ struct OneCardBody: View {
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
+    private var isSmall: Bool { size == .small }
+
     private var tone: Tone { look == .tinted ? .tinted : .plain }
 
     private func shade(_ shade: Shade) -> Shade { look == .tinted ? tone.words : shade }
@@ -78,7 +96,85 @@ struct OneCardBody: View {
         switch reach {
         case .anyone: SignAndNumber(face: entry.face)
         case .afar: AfarCard(face: entry.face, isSmall: isSmall, shade: shade(entry.face.shade))
-        case .near:
+        case .near: page
+        }
+    }
+
+    // MARK: - The card and what's beside it
+
+    private var page: some View {
+        VStack(alignment: .leading, spacing: size == .large ? 12 : 8) {
+            if let next, case .calm = entry.face {
+                if isSmall {
+                    SmallNext(next: next, desk: entry.desk, now: entry.date, tone: tone)
+                        .padding(margins)
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if isLarge {
+                            VStack(alignment: .leading, spacing: 6) {
+                                NextTime(next: next, now: entry.date, tone: tone)
+                                Beyond(next: next, now: entry.date, tone: tone)
+                            }
+                            .layoutPriority(1)
+                        }
+                        timeLine(next, isAlone: true)
+                            .frame(maxHeight: .infinity, alignment: isLarge ? .bottom : .top)
+                    }
+                    .padding(cardMargins)
+                }
+            } else {
+                card.frame(maxHeight: .infinity, alignment: .top)
+                if isLarge, !entry.face.isNotice {
+                    if let next {
+                        timeLine(next, isAlone: false).padding([.leading, .trailing], margins.leading)
+                    } else if let water = entry.desk.water, !entry.face.isCalm {
+                        self.water(water, atMost: 110)
+                    }
+                }
+            }
+            if showsNumbers {
+                numbers.padding([.leading, .trailing], margins.leading).padding(.bottom, margins.bottom)
+            }
+        }
+    }
+
+    /// Nil if nobody works and nothing comes.
+    private var next: UpNext? {
+        entry.desk.next.map { $0.upNext(at: entry.date) }.flatMap { $0.isEmpty ? nil : $0 }
+    }
+
+    private func timeLine(_ next: UpNext, isAlone: Bool) -> some View {
+        TimeLine(
+            next: next, now: entry.date, size: size == .large && isAlone ? .large : .usual, tone: tone)
+    }
+
+    private var showsNumbers: Bool {
+        guard !isSmall, !entry.face.isNotice, !entry.desk.numbers.isEmpty else { return false }
+        // A question in large letters needs all the room there is.
+        return size == .large || typeSize < .xxLarge
+    }
+
+    private var cardMargins: EdgeInsets {
+        var margins = margins
+        if showsNumbers || size == .large { margins.bottom = 0 }
+        return margins
+    }
+
+    @ViewBuilder private var numbers: some View {
+        if size == .large {
+            VStack(spacing: 10) {
+                ForEach(OneCardNumber.rows.filter { $0.contains { entry.desk.numbers[$0] != nil } }, id: \.self) {
+                    NumberRow(
+                        kinds: $0, numbers: entry.desk.numbers, columns: OneCardNumber.rows[0].count,
+                        tone: tone, font: .title3)
+                }
+            }
+        } else {
+            NumberRow(kinds: OneCardNumber.few, numbers: entry.desk.numbers, tone: tone)
+        }
+    }
+
+    @ViewBuilder private var card: some View {
             switch entry.face {
             case .card(.loose(let entries), _, let asOf): things(OneCardThing.list(entries), asOf)
             case .card(.one(let one), let count, let asOf): question(one, count, asOf)
@@ -96,7 +192,6 @@ struct OneCardBody: View {
                 }
             case .needs(let need): notice(Word.app, need.words, need.way)
             }
-        }
     }
 
     // MARK: - What waits
@@ -114,7 +209,7 @@ struct OneCardBody: View {
             }
         } else {
             question(one, count, asOf, offers) {
-                Asked(entry: one, date: entry.date, tone: tone)
+                Asked(entry: one, standing: isSmall ? one.lastingStanding(at: entry.date) : one.whoWaits.map { Text($0) }, tone: tone)
             }
         }
     }
@@ -123,11 +218,13 @@ struct OneCardBody: View {
         _ one: Attention.Entry, _ count: Int, _ asOf: Date?, _ offers: [OneCardOffer],
         @ViewBuilder words: () -> some View
     ) -> some View {
-        Frame(margins: margins) {
+        Frame(margins: cardMargins, isAlone: !isLarge) {
             Header(
-                symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: true, look: one.shown, name: one.name,
-                headline: one.headline,
-                place: asOf?.when(from: entry.date, for: locale) ?? (count > 1 ? "1/\(count)" : nil), tone: tone)
+                symbol: one.kind.symbol, shade: shade(one.kind.shade), isLoud: one.kind.isAlarming,
+                look: one.shown, name: one.name,
+                // The sign says what it's about, but trouble gets a word, too.
+                headline: one.kind.isAlarming ? one.headline : one.name,
+                place: (asOf ?? (isSmall ? nil : one.since))?.when(from: entry.date, for: locale), tone: tone)
             words().invalidatableContent()
         } spoken: {
             [
@@ -153,7 +250,7 @@ struct OneCardBody: View {
             .accessibilityLabel(Word.forYou(left))
             Things(things: things, isSmall: isSmall, tone: tone)
         }
-        .padding(margins)
+        .padding(cardMargins)
     }
 
     private func sent(
@@ -161,7 +258,7 @@ struct OneCardBody: View {
     ) -> some View {
         var following: String?
         if case .one(let entry) = next { following = "\(entry.name) is next" }
-        return Frame(margins: margins) {
+        return Frame(margins: cardMargins, isAlone: !isLarge) {
             Header(
                 symbol: AttentionSymbol.calm, shade: shade(.going), name: given.name,
                 headline: given.name, place: left > 0 ? "\(left) left" : nil, tone: tone)
@@ -212,16 +309,18 @@ struct OneCardBody: View {
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
-            water(calm)
+            if let layers = calm.water {
+                water(layers, atMost: calm.name != nil && !isLarge ? 46 : isSmall ? 72 : isLarge ? 200 : 88)
+            }
         }
     }
 
+    private var isLarge: Bool { size == .large }
+
     /// From one edge to the other.
-    @ViewBuilder private func water(_ calm: OneCardFace.Calm) -> some View {
-        if let layers = calm.water {
-            LayeredWater(layers: layers, only: look == .tinted ? tone.words : nil)
-                .frame(minHeight: 26, maxHeight: calm.name != nil ? 46 : isSmall ? 72 : 88)
-        }
+    private func water(_ layers: WaterLayers, atMost height: Double) -> some View {
+        LayeredWater(layers: layers, only: look == .tinted ? tone.words : nil)
+            .frame(minHeight: 26, maxHeight: height)
     }
 
     // MARK: - No card to show
@@ -230,7 +329,7 @@ struct OneCardBody: View {
         _ name: String, _ words: String, _ more: String?,
         @ViewBuilder button: () -> some View = { EmptyView() }
     ) -> some View {
-        Frame(margins: margins) {
+        Frame(margins: cardMargins, isAlone: !isLarge) {
             Header(
                 symbol: entry.face.symbol, shade: shade(entry.face.shade), name: name,
                 headline: name, place: nil, tone: tone)
@@ -248,6 +347,8 @@ struct OneCardBody: View {
 /// Words on top, buttons below them.
 private struct Frame<Top: View, Buttons: View>: View {
     let margins: EdgeInsets
+    /// Whether the buttons are at the foot, or right below the words where more comes below.
+    var isAlone = true
     @ViewBuilder let top: Top
     /// One sentence for all of it.
     let spoken: () -> [String?]
@@ -261,7 +362,7 @@ private struct Frame<Top: View, Buttons: View>: View {
                 .accessibilityLabel(
                     spoken().compactMap(\.self).filter { !$0.isEmpty }.joined(separator: ". "))
                 .privacySensitive()
-            Spacer(minLength: 6)
+            if isAlone { Spacer(minLength: 6) } else { Color.clear.frame(height: 12) }
             buttons.layoutPriority(1)
         }
         .padding(margins)
@@ -461,11 +562,10 @@ private struct Command: View {
 /// What's asked, in as many words as there's room for.
 private struct Asked: View {
     let entry: Attention.Entry
-    let date: Date
+    let standing: Text?
     let tone: Tone
 
     var body: some View {
-        let standing = entry.lastingStanding(at: date)
         ViewThatFits(in: .vertical) {
             Words(title: entry.text, more: standing, moreLines: 2, lines: nil, tone: tone)
             Words(title: entry.text, more: nil, lines: nil, tone: tone)
@@ -631,6 +731,95 @@ private struct OneCardButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - What comes, in small
+
+/// When the next thing comes and what it is, above the threads at work.
+private struct SmallNext: View {
+    let next: UpNext
+    let desk: OneCardDesk
+    let now: Date
+    let tone: Tone
+
+    var body: some View {
+        // Large letters take the room of the bars.
+        ViewThatFits(in: .vertical) {
+            ForEach([true, false], id: \.self) { hasBars in
+                VStack(alignment: .leading, spacing: hasBars ? 8 : 2) {
+                    NextTime(next: next, now: now, tone: tone)
+                    if hasBars { TimeLine(next: next, now: now, size: .small, tone: tone) }
+                    Spacer(minLength: 0)
+                    NumberRow(kinds: OneCardNumber.ofThreads, numbers: desk.numbers, tone: tone)
+                }
+            }
+        }
+    }
+}
+
+/// When the next thing comes, and what it is. If nothing does, that some are at work.
+private struct NextTime: View {
+    let next: UpNext
+    let now: Date
+    let tone: Tone
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        Group {
+            if let mark = next.marks.first {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(time(mark.date)).font(.largeTitle.weight(.semibold)).monospacedDigit()
+                        .minimumScaleFactor(0.6)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .accessibilityHidden(true)
+                    Text(mark.names.joined(separator: ", ")).font(.footnote)
+                        .foregroundStyle(tone.softWords)
+                        .privacySensitive()
+                        .accessibilityLabel(mark.spoken(from: now))
+                }
+            } else {
+                Text(Word.atWork).font(.headline)
+            }
+        }
+        .lineLimit(1)
+    }
+
+    /// Within a day, the time alone says which one.
+    private func time(_ date: Date) -> String {
+        date.timeIntervalSince(now) < 86400
+            ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+            : date.when(from: now, for: locale)
+    }
+}
+
+/// The next things that the line of time doesn't reach, where few threads leave room for them.
+private struct Beyond: View {
+    let next: UpNext
+    let now: Date
+    let tone: Tone
+
+    @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let most = next.runs.count > 3 ? 0 : typeSize >= .xxLarge ? 1 : 3
+        let shown = OneCardAxis(next.marks, at: now).marks
+        let others = next.marks.dropFirst().filter { !shown.contains($0) }.prefix(most)
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 3) {
+            ForEach(others) { mark in
+                GridRow {
+                    Text(mark.date.when(from: now, for: locale)).monospacedDigit()
+                        .foregroundStyle(tone.softWords)
+                    Text(mark.names.joined(separator: ", ")).foregroundStyle(tone.words).privacySensitive()
+                }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(mark.spoken(from: now))
+            }
+        }
+        .font(.footnote)
+        .lineLimit(1)
+    }
+}
+
 // MARK: - Elsewhere
 
 private struct SignAndNumber: View {
@@ -723,6 +912,16 @@ extension OneCardFace {
         }
     }
 
+    /// Whether it only says that there's nothing to show.
+    var isNotice: Bool {
+        switch self {
+        case .silent, .needs: true
+        case .card, .sent, .ticked, .trouble, .calm: false
+        }
+    }
+
+    fileprivate var isCalm: Bool { if case .calm = self { true } else { false } }
+
     /// How many wait, if any do.
     fileprivate var count: Int? {
         switch self {
@@ -765,4 +964,22 @@ extension OneCardFace {
         case .needs(let need): need.words
         }
     }
+}
+
+extension OneCardEntry {
+    /// Where a tap beside all that has a place of its own leads.
+    fileprivate var link: URL {
+        // The empty Inbox has the same line of time.
+        if case .calm = face, desk.next?.upNext(at: date).isEmpty == false { return AppLink.inbox }
+        return face.link
+    }
+}
+
+extension Attention.Entry {
+    /// What's said beside the time.
+    fileprivate var whoWaits: String? { waiting > 0 ? Word.waiting(waiting) : isWorkers ? title : nil }
+}
+
+extension Attention.Entry.Kind {
+    fileprivate var isAlarming: Bool { tone == .red }
 }

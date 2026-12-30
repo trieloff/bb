@@ -243,12 +243,13 @@ final class AppModel {
     }
 
     /// Reads a `bbvision://` link: `pair?code=…`, `inbox`,
-    /// `projects`, `window/` and a thread's path for a window of its own, or a
+    /// `work`, `projects`, `window/` and a thread's path for a window of its own, or a
     /// page's path.
     static func link(_ url: URL, on profileID: String? = nil) -> Link? {
         guard url.scheme == AppLink.scheme, let host = url.host() else { return nil }
         switch host {
         case "pair": return .pair(ConnectPairing.parse(url.absoluteString))
+        case "work": return .visit(.tab(.work))
         case "projects": return .visit(.tab(.projects))
         case "inbox":
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

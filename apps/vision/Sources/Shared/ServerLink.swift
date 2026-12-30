@@ -63,8 +63,16 @@ actor ServerLink {
         var hours: [Double?] = []
         /// Whether it or one of its threads is at work.
         var isWorking: Bool?
+        /// Its projects' pull requests and issues; nil until GitHub was read.
+        var numbers: Numbers?
         /// Nil from a server that doesn't say.
         var look: ThreadLook?
+    }
+
+    struct Numbers: Equatable, Sendable, Decodable {
+        let prDraft, prFailing, issuesOpen: Int
+        /// Nil from a server that doesn't count them yet.
+        var prPassing, prDraftFailing, prMergedLastDay: Int?
     }
 
     func coordinators() async throws -> [Coordinator] {
@@ -184,6 +192,7 @@ extension ServerLink.Coordinator {
         title = try values.decodeIfPresent(String.self, forKey: .title)
         headline = try values.decodeIfPresent(String.self, forKey: .headline)
         isWorking = try values.decodeIfPresent(Bool.self, forKey: .isWorking)
+        numbers = try? values.decodeIfPresent(ServerLink.Numbers.self, forKey: .metrics)
         look = try values.decodeIfPresent(Cover.self, forKey: .cover).map {
             // Its project's would be the same for all threads there.
             let own = $0.pictures.first { $0.from != "readme" && $0.from != "repo" }

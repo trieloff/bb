@@ -579,9 +579,10 @@ talk.
 
 ### The widget
 
-`Widgets/OneCard*.swift` is the front of the queue as one card, small and medium. The
-app compiles these files, too: it compares what a widget shows with what it knows, and
-the tests draw it.
+`Widgets/OneCard*.swift` is Up next, in three sizes: the front of the queue as one card with
+its answers, who's at work and what comes on a line of time, and the numbers. Medium has the
+card or the line, small the card or the next time. The app compiles these files, too: it
+compares what a widget shows with what it knows, and the tests draw it.
 
 - `OneCardMemory.swift` keeps the server's last answer in the app group, and
   `OneCardReader` asks for a new one. A failed read keeps the card and says from when it
@@ -589,6 +590,14 @@ the tests draw it.
 - `OneCardPlan.swift` plans all that a widget shows until it asks again: Undo until the
   server sends the answer, then the next card, and "No news" once it's all too old. It
   asks every half hour, and every two hours at night.
+- `OneCardNext.swift` reads who's at work and what comes, and `OneCardTimeLine.swift` draws it.
+  The line has five columns of an hour, or of two or three if nothing comes before. What's
+  further off, as tomorrow or on Sunday, has the last column to itself, with its day. The plan
+  has the line go on every 15 minutes without asking the server. Colours tell the threads apart,
+  and where the system paints in one, their names do.
+- `OneCardNumbers.swift` has the numbers with their signs. One that isn't known isn't there: with
+  an older bb-decisions without `listUpNext` there are fewer, and the week's water has the place
+  of the line.
 - `OneCardOffer.swift` says what a card has buttons for: only answers given right there.
   For keys, plans, several questions, commands that don't fit on the card and next steps
   there's no button, as a tap anywhere on the widget opens them in the app. Loose ends
@@ -596,9 +605,14 @@ the tests draw it.
 - `OneCardView.swift` draws it. In StandBy, on the Lock Screen and on an Apple Home
   display there's only a sign and how many wait.
 - `Sources/Model/WidgetCalls.swift` has the widgets read anew when the queue changes in
-  the app, but only if there is one that would show something else.
+  the app, but only if there is one that would show something else. Who's at work changes too
+  often for that, so it's compared once, when one leaves the app.
 
-The widget's settings let one choose a single coordinator. To see all states as
+`Widgets/Waterline.swift` is the second widget. It has the same memory, plan and numbers, and
+asks for nothing more. In its bar each pull request is once: a draft whose checks failed is in
+the red part, while the numbers are those of all other places.
+
+The widgets' settings let one choose a single coordinator. To see all states as
 pictures, name a folder for them:
 
 ```sh
@@ -752,6 +766,7 @@ vision". Each phrase has to have the app's name in it.
 | `bbvision://threads/<id>`        | that thread in the main window; any other page's path works too |
 | `bbvision://window/threads/<id>` | that thread in a window of its own, if the device has windows   |
 | `bbvision://inbox`               | the Inbox; `?thread=`, `project=` and `entry=` put one in front |
+| `bbvision://work`                | what works, has news or is pinned                               |
 | `bbvision://projects`            | the projects and their coordinators                             |
 | `bbvision://pair?code=<code>`    | pairing, with the code filled in                                |
 

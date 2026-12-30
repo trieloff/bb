@@ -6,17 +6,10 @@ import Observation
 @MainActor
 @Observable
 final class Agenda {
-    /// The clock alone means later.
-    nonisolated static let symbol = "clock.arrow.trianglehead.2.counterclockwise.rotate.90"
+    typealias Item = UpNext.Automation
 
-    /// One that only runs a script wants nobody, and isn't here.
-    struct Item: Equatable, Identifiable, Sendable {
-        let id, name: String
-        let date: Date
-        /// Nil if it begins a thread of its own.
-        var threadID: String?
-        var projectName = ""
-    }
+    /// The clock alone means later.
+    nonisolated static let symbol = UpNext.Automation.symbol
 
     /// The next one first.
     private(set) var items: [Item] = []
