@@ -118,16 +118,19 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   along. A list with no thread open is no step, nor is a page in a sheet: ⌘[ closes it.
   Archived and deleted threads are passed over until that's taken back. What was ahead goes
   once something else opens (`Views/Journey.swift`).
-- **Work** has three sections: Pinned, Unread and At work. A thread is only in the
-  first of them that fits. As in Mail, all rows are as tall, whatever there's to say:
-  a dot for news, the last picture in the thread (or its drawing), its title and when it had news or for how long it has worked, whom it works
-  for with its key numbers, and two lines of what it asks, does or answered. The
-  numbers are open decisions, what's for you, pull requests, workers, queued messages,
-  jobs, the next run of an automation, and changed lines, as many as there's room
-  for. "Read all" asks first above ten and can be taken back. A thread is read once
-  you open it, but its row stays until you leave the list, so nothing moves when you
-  come back. Unread coordinators are in Projects only. The pictures
-  stay on the device, small, and never come from another server than bb's.
+- **Work** is a wall of tiles: what's pinned, then Unread, At work and Snoozed. A thread is only
+  in the first of them that fits. A tile has the last picture in the thread (or its texture)
+  and its title; the newest unread one goes across, with what it says. A dot is news, and
+  an orange or red sign means that it waits for you. At work, the more a thread did since you
+  read it, the larger its tile: with lines changed, commits, calls of tools, and a bar for
+  each stretch of that time, as high as it was busy. The numbers need bb-decisions with
+  `listSinceRead`; without it the tiles have only the time. The rows are full however many
+  tiles there are (`Model/WallPlan.swift`), and none moves while you look: they're arranged
+  anew when you come back to the tab or the app. Hold a tile for its menu; "Select" there turns
+  the wall into rows with all their words and numbers. "Read all" asks first above ten and
+  can be taken back. A thread is read once you open it, but its tile stays until you leave the
+  list. Unread coordinators are in Projects only. The pictures stay on the device, small,
+  and never come from another server than bb's.
 - **Projects** has a row for each: its picture, its name, its repository or folder,
   and how many threads are open, the one used last first. Tap it for a new thread
   there, or hold it to see its threads. The plus button adds a project: a repository

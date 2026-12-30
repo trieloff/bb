@@ -17,6 +17,8 @@ struct ThreadList<Content: View>: View {
     let families: [ThreadFamily]
     /// Those it has as cards above the rows.
     let cards: [ThreadFamily]
+    /// Those it has below them in another shape, which can't be selected.
+    let others: [ThreadFamily]
     /// Whether a family's threads can be listed below it.
     let folds: Bool
     /// Reads what it has besides the board's threads.
@@ -32,13 +34,15 @@ struct ThreadList<Content: View>: View {
     @State private var prompt: ThreadPrompt?
 
     init(
-        tab: AppTab, families: [ThreadFamily], cards: [ThreadFamily] = [], folds: Bool = true,
+        tab: AppTab, families: [ThreadFamily], cards: [ThreadFamily] = [], others: [ThreadFamily] = [],
+        folds: Bool = true,
         onRefresh: @escaping () async -> Void = {},
         onLeave: @escaping ([ThreadSummary]) -> Void = { _ in }, @ViewBuilder content: () -> Content
     ) {
         self.tab = tab
         self.families = families
         self.cards = cards
+        self.others = others
         self.folds = folds
         self.onRefresh = onRefresh
         self.onLeave = onLeave
@@ -75,24 +79,26 @@ struct ThreadList<Content: View>: View {
             .accessibilityIdentifier("threads")
             // Those that are gone aren't meant any more.
             .onChange(of: families, initial: true) {
-                let (all, board, folds) = (cards + families, model.board, folds)
+                let (all, board, folds) = (all, model.board, folds)
                 ahead?.order(.list(tab)) { ThreadOrder(families: all, open: folds ? board.openFamilies : []).ids }
                 guard !picked.isEmpty else { return }
                 picked = picked.filter { id in families.contains { $0.contains(id) } }
             }
-            .task(id: (cards + families).map(\.id)) {
-                await model.board.news.readLevels(of: (cards + families).flatMap(\.ids))
+            .task(id: all.map(\.id)) {
+                await model.board.news.readLevels(of: all.flatMap(\.ids))
             }
     }
 
+    private var all: [ThreadFamily] { cards + families + others }
+
     private var order: ThreadOrder {
-        ThreadOrder(families: cards + families, open: folds ? model.board.openFamilies : [])
+        ThreadOrder(families: all, open: folds ? model.board.openFamilies : [])
     }
 
     private var links: ThreadLinks {
         ThreadLinks(
             open: { thread in reference(to: thread).map { places.open($0) } },
-            openInWindow: openInWindow, link: link(to:))
+            openInWindow: openInWindow, link: link(to:), pick: { pick([$0.id]) })
     }
 
     private var hand: ThreadHand {
@@ -174,7 +180,7 @@ struct ThreadList<Content: View>: View {
     }
 
     private func family(_ id: String) -> ThreadFamily? {
-        for family in cards + families { if let found = family.family(of: id) { return found } }
+        for family in all { if let found = family.family(of: id) { return found } }
         return nil
     }
 
@@ -308,6 +314,8 @@ struct ThreadLinks {
     let open: (ThreadSummary) -> Void
     let openInWindow: (ThreadSummary) -> Void
     let link: (ThreadSummary) -> URL?
+    /// Begins selecting several, with this one. Nil where that can't be done.
+    var pick: ((ThreadSummary) -> Void)?
 }
 
 extension EnvironmentValues {
@@ -336,8 +344,6 @@ extension EnvironmentValues {
 struct RowPlace: ViewModifier {
     @Environment(\.threadBeside) private var threadBeside
     let id: String
-    /// Whether the rows have no cards below them.
-    var isOnGround = false
 
     func body(content: Content) -> some View {
         let isOpen = threadBeside == id
@@ -345,20 +351,10 @@ struct RowPlace: ViewModifier {
             .accessibilityAddTraits(isOpen ? .isSelected : [])
             .readiesThread(id)
             .listRowInsets(.vertical, 9)
-            .listRowBackground(hasOwnGround || isOpen ? ground(isOpen) : nil)
+            .listRowBackground(isOpen ? ground : nil)
     }
 
-    private var hasOwnGround: Bool {
-        #if os(visionOS) || targetEnvironment(macCatalyst)
-            // The window's glass, which the system lights up below the one that's open.
-            false
-        #else
-            isOnGround
-        #endif
-    }
-
-    private func ground(_ isOpen: Bool) -> some View {
-        Rectangle().fill(Shade.hollow).opacity(isOpen ? 1 : 0)
-            .background(isOnGround ? AnyShapeStyle(.clear) : AnyShapeStyle(Shade.paper))
+    private var ground: some View {
+        Rectangle().fill(Shade.hollow).background(Shade.paper)
     }
 }
