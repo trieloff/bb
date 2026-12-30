@@ -24,9 +24,14 @@ struct DecisionLook: View {
         ) {
             VStack(alignment: .leading, spacing: 7) {
                 if let question = decision.question {
-                    QuestionInSmall(item: question) { await picture($0, of: question, on: isCurrent ? card : nil) }
+                    let shown = isCurrent ? card : nil
+                    QuestionInSmall(item: question) {
+                        await picture($0, of: question, on: shown)
+                    } context: {
+                        await context(of: question, on: shown)
+                    }
                 } else if decision.items.isEmpty {
-                    Text(decision.summary).font(.subheadline).foregroundStyle(.secondary)
+                    Text(decision.summary).font(.subheadline).foregroundStyle(Shade.softWords)
                 } else {
                     ForEach(decision.items.prefix(4).indices, id: \.self) { StepInSmall(item: decision.items[$0]) }
                 }
@@ -46,6 +51,17 @@ struct DecisionLook: View {
             return file
         }
         return try? await conversation.fetchFile(question.images[index])
+    }
+
+    /// The first of what the question is about.
+    private func context(of question: Item, on card: DecisionInbox.Card?) async -> URL? {
+        if let card, let item = card.items.first(where: { $0.kind == .question && $0.text == question.text }),
+            let pictures = card.questionPictures(of: item), let file = await model.board.picture(0, of: pictures)
+        {
+            return file
+        }
+        guard let first = question.context.first else { return nil }
+        return try? await conversation.fetchFile(first)
     }
 
     /// "2 questions, For you 1"
@@ -78,6 +94,7 @@ struct DecisionLook: View {
 private struct QuestionInSmall: View {
     let item: CallLook.Decision.Item
     let picture: (Int) async -> URL?
+    let context: () async -> URL?
 
     /// As many as there's room for.
     private static let most = 3
@@ -88,6 +105,27 @@ private struct QuestionInSmall: View {
         Text(item.text)
             .font(.subheadline.bold())
             .lineLimit(item.options.isEmpty ? 4 : 2)
+        if item.images.isEmpty, !item.context.isEmpty {
+            HStack(alignment: .top, spacing: 10) {
+                VStack(alignment: .leading, spacing: 5) { choice }.frame(maxWidth: .infinity, alignment: .leading)
+                OptionPicture(option: "", isChosen: false, file: context)
+                    .frame(maxWidth: 110)
+                    .overlay(alignment: .bottomTrailing) {
+                        if item.context.count > 1 {
+                            Text(verbatim: "+\(item.context.count - 1)")
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 5)
+                                .background(.regularMaterial, in: .capsule)
+                                .padding(4)
+                        }
+                    }
+            }
+        } else {
+            choice
+        }
+    }
+
+    @ViewBuilder private var choice: some View {
         if let answer = item.answer, hasOwnAnswer {
             Label(answer, systemImage: "arrow.turn.down.right")
                 .font(.footnote)
@@ -109,7 +147,7 @@ private struct QuestionInSmall: View {
                         Image(systemName: isChosen(option) ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(isChosen(option) ? AnyShapeStyle(Shade.going) : AnyShapeStyle(.tertiary))
                         Text(option)
-                            .foregroundStyle(isChosen(option) || item.answer == nil ? .primary : .secondary)
+                            .foregroundStyle(isChosen(option) || item.answer == nil ? Shade.words : .softWords)
                         if option == item.recommended {
                             Image(systemName: "star.fill").imageScale(.small).foregroundStyle(.tertiary)
                         }
@@ -117,7 +155,7 @@ private struct QuestionInSmall: View {
                     .lineLimit(1)
                 }
                 if item.options.count > shown.count {
-                    Text("\(item.options.count - shown.count) more").foregroundStyle(.secondary)
+                    Text("\(item.options.count - shown.count) more").foregroundStyle(Shade.softWords)
                 }
             }
             .font(.footnote)
@@ -152,7 +190,7 @@ private struct OptionPicture: View {
                 if let image {
                     Image(uiImage: image).resizable().scaledToFill()
                 } else {
-                    Text(option).font(.caption).foregroundStyle(.secondary).padding(4)
+                    Text(option).font(.caption).foregroundStyle(Shade.softWords).padding(4)
                 }
             }
             .clipShape(Self.shape)
@@ -176,7 +214,7 @@ private struct StepInSmall: View {
             Image(systemName: symbol)
                 .foregroundStyle(item.state == .open ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Shade.going))
             Text(item.text)
-                .foregroundStyle(item.state == .open ? .primary : .secondary)
+                .foregroundStyle(item.state == .open ? Shade.words : .softWords)
                 .lineLimit(2)
         }
         .font(.footnote)

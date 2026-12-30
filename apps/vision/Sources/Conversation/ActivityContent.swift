@@ -25,7 +25,7 @@ private struct FailureText: View {
 private struct SmallNote: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(.footnote).foregroundStyle(.secondary) }
+    var body: some View { Text(text).font(.footnote).foregroundStyle(Shade.softWords) }
 }
 
 /// Lines of code or output. A long one starts out short.
@@ -109,7 +109,7 @@ private struct StepsContent: View {
                 Label {
                     Text(step.text)
                         .strikethrough(step.status == .completed, color: .secondary)
-                        .foregroundStyle(step.status == .active ? .primary : .secondary)
+                        .foregroundStyle(step.status == .active ? Shade.words : .softWords)
                 } icon: {
                     Image(systemName: symbol(step.status))
                         .foregroundStyle(step.status == .failed ? .red : .secondary)
@@ -137,9 +137,9 @@ private struct AnswersContent: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(answers.items, id: \.self) { item in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.question).foregroundStyle(.secondary)
+                    Text(item.question).foregroundStyle(Shade.softWords)
                     Text(item.answer ?? "Not answered")
-                        .foregroundStyle(item.answer == nil ? .tertiary : .primary)
+                        .foregroundStyle(item.answer == nil ? Shade.softWords : .words)
                 }
                 .font(.subheadline)
             }
@@ -159,9 +159,9 @@ private struct AgentsContent: View {
                     ForEach(phase.agents) { agent in
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text(agent.label)
-                            Text(agent.state.replacing("_", with: " ")).foregroundStyle(.secondary)
+                            Text(agent.state.replacing("_", with: " ")).foregroundStyle(Shade.softWords)
                             if let detail = agent.detail {
-                                Text(detail).foregroundStyle(.tertiary).lineLimit(1)
+                                Text(detail).foregroundStyle(Shade.softWords).lineLimit(1)
                             }
                         }
                         .font(.footnote)

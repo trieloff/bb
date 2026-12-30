@@ -60,7 +60,7 @@ private struct WorkRow: View {
                     .font(.subheadline)
                 Text(state?.nonEmpty ?? " ")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Shade.softWords.inRow)
                     .lineLimit(2, reservesSpace: true)
                     .learnsNames(in: words)
             }
@@ -106,7 +106,7 @@ private struct WorkRow: View {
             Text(time)
                 .font(.subheadline)
                 .monospacedDigit()
-                .foregroundStyle(family.isWorking ? AnyShapeStyle(Shade.going.inRow) : AnyShapeStyle(.secondary))
+                .foregroundStyle(family.isWorking ? AnyShapeStyle(Shade.going.inRow) : AnyShapeStyle(Shade.softWords.inRow))
                 .fixedSize()
         }
     }

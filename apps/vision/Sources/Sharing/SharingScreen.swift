@@ -95,7 +95,7 @@ struct SharingScreen: View {
                         Text(thread.title).lineLimit(1)
                         Text(thread.projectName)
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Shade.softWords)
                             .lineLimit(1)
                     }
                 }
@@ -169,7 +169,7 @@ private struct MatterPreview: View {
                 Label(file.name, systemImage: "document").lineLimit(1).truncationMode(.middle)
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Shade.softWords)
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }

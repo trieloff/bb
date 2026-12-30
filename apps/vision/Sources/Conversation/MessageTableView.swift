@@ -258,7 +258,7 @@ private struct TableRow: View, Equatable {
         .font(isName ? .footnote.weight(.semibold).monospacedDigit() : .subheadline.monospacedDigit())
         .environment(\.inlineCode, .init(style: isName ? .caption : .footnote, isStrong: isName))
         .environment(\.isSoft, false)
-        .ink(isName ? Aside() : nil)
+        .ink(isName ? Shade.softWords : nil)
         .accessibilityElement(children: .contain)
     }
 

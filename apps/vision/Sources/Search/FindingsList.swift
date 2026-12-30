@@ -224,7 +224,7 @@ private struct Remark: View {
                 Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
                 Text(text)
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             Button("Search again", action: onAgain)
                 #if os(iOS)
                     .buttonStyle(.borderless)

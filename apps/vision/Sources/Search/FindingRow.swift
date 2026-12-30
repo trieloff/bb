@@ -114,7 +114,7 @@ private struct FoundThread: View {
                 line(showsStatus: false)
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords.inRow)
         }
         .accessibilityElement(children: .combine)
     }
@@ -147,7 +147,7 @@ private struct FoundMessage: View {
             // Enough to see what it's about, with the words found among it.
             Text(hit.text.beginning(before: 30).attributed)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords.inRow)
                 .lineLimit(3)
                 .accessibilityLabel(Text("\(author): \(Text(hit.text.attributed))"))
         }
@@ -179,7 +179,7 @@ private struct FoundWork: View {
                 if let thread {
                     Text(thread.title).foregroundStyle(model.board.colours(of: thread).ink.inRow).lineLimit(1)
                 } else {
-                    Text(item.repo).foregroundStyle(.secondary).lineLimit(1)
+                    Text(item.repo).foregroundStyle(Shade.softWords.inRow).lineLimit(1)
                 }
             }
             .font(.subheadline)
@@ -232,7 +232,7 @@ private struct FoundFile: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords.inRow)
             }
         }
         .accessibilityElement(children: .combine)
@@ -261,7 +261,7 @@ private struct Dated<Title: View>: View {
                 Text(time)
                     .font(.subheadline)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Shade.softWords.inRow)
                     .fixedSize()
             }
         }

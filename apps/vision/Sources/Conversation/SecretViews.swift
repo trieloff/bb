@@ -10,7 +10,7 @@ struct SecretsContent: View {
                 VStack(alignment: .leading, spacing: 2) {
                     if let description = field.description {
                         Text(description).font(.headline)
-                        SecretName(field.name).foregroundStyle(.secondary)
+                        SecretName(field.name).foregroundStyle(Shade.softWords)
                     } else {
                         Text(field.name).font(.code(.headline, isStrong: true))
                     }
@@ -24,7 +24,7 @@ struct SecretsContent: View {
                 Image(systemName: "document.badge.arrow.up")
             }
             .font(.footnote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .accessibilityLabel("Goes to \(place)")
         }
         .fixedSize(horizontal: false, vertical: true)

@@ -72,7 +72,7 @@ struct ThreadsLook: View {
             // Its line is there from the start, for the text below it to stay.
             ThreadStanding(thread: subject.thread).font(.caption)
             if let text = look.text {
-                Text(text).font(.footnote).foregroundStyle(.secondary).padding(.top, 2)
+                Text(text).font(.footnote).foregroundStyle(Shade.softWords).padding(.top, 2)
             }
         }
     }
@@ -95,7 +95,7 @@ struct ThreadsLook: View {
                 Button(action: open) {
                     Text("\(subjects.count - shown.count) more")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Shade.softWords)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .padding(.horizontal, 10)
                         .contentShape(.rect)
@@ -171,7 +171,7 @@ struct ThreadStanding: View {
                 Text(verbatim: " ")
             }
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Shade.softWords)
         .lineLimit(1)
     }
 }

@@ -239,7 +239,7 @@
                     Text(tab.title)
                     Spacer(minLength: 0)
                     if count > 0 {
-                        Text(count, format: .number).monospacedDigit().foregroundStyle(.secondary)
+                        Text(count, format: .number).monospacedDigit().foregroundStyle(Shade.softWords)
                     }
                 }
                 .padding(.horizontal, 8)

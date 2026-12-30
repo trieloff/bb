@@ -207,7 +207,7 @@ private struct MissingPicture: View {
     var body: some View {
         Label(words.isEmpty ? "This picture can’t be shown." : words, systemImage: "photo.badge.exclamationmark")
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Shade.softWords)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

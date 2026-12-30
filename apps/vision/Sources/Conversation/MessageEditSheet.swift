@@ -33,7 +33,7 @@ struct MessageEditSheet: View {
                 if let line = edit.failure ?? note {
                     Text(line)
                         .font(.footnote)
-                        .foregroundStyle(edit.failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                        .foregroundStyle(edit.failure == nil ? AnyShapeStyle(Shade.softWords) : AnyShapeStyle(.red))
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
                 }

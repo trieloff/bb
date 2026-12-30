@@ -73,7 +73,7 @@ struct FaultRow: View {
                 HStack(spacing: 6) {
                     Text(fault.title).bold()
                     if fault.count > 1 {
-                        Text("\(fault.count) times").foregroundStyle(.secondary)
+                        Text("\(fault.count) times").foregroundStyle(Shade.softWords)
                     }
                 }
                 if let command = fault.command {

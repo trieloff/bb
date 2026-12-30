@@ -21,6 +21,37 @@ struct ToneTests {
         }
     }
 
+    /// In light, dark, and with Increase Contrast; on lists, on what floats over them, and on
+    /// all that's in the colour of a thread, whichever that is.
+    @Test("let soft words be read on every ground", arguments: [false, true])
+    func haveLegibleSoftWords(isIncreased: Bool) {
+        let soft = isIncreased ? Shade.softWords.increased : .softWords
+        let least = isIncreased ? 9 : 6.4
+        var grounds = [
+            Shade(Color(hex: 0xF2F2F7), dark: .black), Shade(.white, dark: Color(hex: 0x1C1C1E)),
+            Shade(.white, dark: Color(hex: 0x2C2C2E)),
+            // The system's own with Increase Contrast.
+            Shade(Color(hex: 0xEBEBF0), dark: Color(hex: 0x242426)), Shade(.white, dark: Color(hex: 0x363638)),
+        ]
+        for hue in stride(from: 0, to: 360, by: 5) {
+            let sky = SkyColours(hue: hue)
+            grounds += [sky.ground, sky.tint, sky.glow, sky.letter, sky.bubble]
+        }
+        for ground in grounds {
+            #expect(Self.contrast(soft.light, on: ground.light) >= least, "\(ground) in light")
+            #expect(Self.contrast(soft.dark, on: ground.dark) >= least, "\(ground) in dark")
+        }
+    }
+
+    @Test("make soft words stronger with Increase Contrast, also those paler than usual")
+    func areStrongerOnRequest() {
+        for soft in [Shade.softWords, .softWords.opacity(0.5)] {
+            #expect(Self.contrast(soft.increased.light, on: .white) > Self.contrast(soft.light, on: .white) + 0.5)
+            #expect(Self.contrast(soft.increased.dark, on: .black) > Self.contrast(soft.dark, on: .black) + 0.5)
+        }
+        #expect(Shade.words.increased == .words)
+    }
+
     @Test("have a dark sign on yellow, which is no colour for words")
     func standOnTheirGround() throws {
         let kinds: [Attention.Entry.Kind] = [.question, .secret, .approval, .plan, .ready]
@@ -57,6 +88,15 @@ struct ToneTests {
         }
         #expect(yellow > 50)
         #expect(Attention.Entry.Kind.stuck.drawn(for: .large, in: scheme) == nil)
+    }
+
+    /// Of words that let some of their ground through.
+    private static func contrast(_ words: Color, on ground: Color) -> Double {
+        let (top, below) = (words.resolve(in: EnvironmentValues()), ground.resolve(in: EnvironmentValues()))
+        func mix(_ part: KeyPath<Color.Resolved, Float>) -> Double {
+            Double(top[keyPath: part] * top.opacity + below[keyPath: part] * (1 - top.opacity))
+        }
+        return contrast(Color(.sRGB, red: mix(\.red), green: mix(\.green), blue: mix(\.blue)), ground)
     }
 
     static func contrast(_ one: Color, _ other: Color) -> Double {
