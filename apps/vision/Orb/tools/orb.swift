@@ -1,6 +1,7 @@
-// swiftc -O -parse-as-library OrbRenderer.swift tools/orb.swift -o /tmp/…/orb
+// swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o /tmp/…/orb
 //   orb tokens .                  writes OrbTokens.h from orb.json
 //   orb frames . <design> <dir>   writes CarPlay's frames as HEIC with alpha, 300 px
+//   orb watch . <dir>             writes the watch's pictures (watch.swift)
 //   orb check .                   seams, steps, edges, sizes and times
 import CoreGraphics
 import Foundation
@@ -18,6 +19,7 @@ struct Tool {
         }
         let shader = try String(contentsOf: code.appending(path: "orb.shader"), encoding: .utf8)
         let renderer = try OrbRenderer(spec: spec, shader: shader)
+        if words[1] == "watch" { return try watch(renderer, into: URL(fileURLWithPath: words[3])) }
         let grounds = [0.5, 0.5, 0.75]
         let states = spec.states.sorted { $0.value.index < $1.value.index }
         if words[1] == "frames" {

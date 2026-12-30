@@ -6,6 +6,7 @@ language that is both Metal and WebGL 2. All else only feeds them:
 | File                | For                                                                 |
 | ------------------- | ------------------------------------------------------------------- |
 | `OrbRenderer.swift` | Pictures: CarPlay's frames, the watch's sheet, stills               |
+| `tools/watch.swift` | Writes the watch's pictures                                         |
 | `tools/orb.swift`   | Writes the tokens and the frames, and checks seams, edges and sizes |
 
 `orb.json` and `orb.shader` are the one source for every surface. The browser's control in bb-audio has a copy of them.
@@ -33,17 +34,28 @@ Send the frames as files. Drawing them in the app needs the GPU, which iOS may r
 
 ## Apple Watch
 
-SwiftUI's shaders are unavailable on watchOS. Take a sheet instead: per state 10 phases a second, and for
-listening and speaking at 4 levels (0, 1/3, 2/3, 1), drawn with `OrbRenderer.picture` and the same level in all
-eight places. Show the nearest level, and fade between two phases. At 222 px and only the state in view decoded,
-that is at most 24 x 4 pictures, 19 MB. With the wrist down: the still at 45 %.
+SwiftUI's shaders are unavailable on watchOS, so the watch has pictures of 222 px with alpha, in `Watch/Orb`: ten
+phases a second, and for listening and speaking at four levels (0, 1/3, 2/3, 1). They're 225 in 3 MB. A state is
+one HEIC with many pictures in it. The watch decodes one when it's first shown and keeps those of the state in view,
+19 MB for speaking, the largest. `OrbReel.swift` picks two and fades between them. With the wrist down it's
+the still at 45 %.
+
+After a change to `orb.json` or `orb.shader`, make them anew, here in `Orb`:
+
+```sh
+tool=$(mktemp -d)/orb
+swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
+"$tool" watch . ../Watch/Orb
+```
+
+The number of phases and each `still` are also written in `OrbReel.swift`.
 
 ## Where the level comes from
 
 | Surface                    | Level                               | Working                                                     |
 | -------------------------- | ----------------------------------- | ----------------------------------------------------------- |
 | App (`PageTalk.levels`)    | input and output, about 15 a second | there, as `.thinking`; `TalkVoice` draws it like the person |
-| Watch (`OpenLine.level`)   | about 10 a second                   | missing: `OpenLine.receive` drops the server's `working`    |
+| Watch (`OpenLine.level`)   | about 10 a second                   | there, as `OpenLine.isWorking`                              |
 | CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | missing, the same place                                     |
 | Browser (`voice.levels()`) | at any time                         | `state.thinking` is there; `statusText` doesn't use it      |
 | Live Activity, widgets     | none needed                         | the app has none for the talk yet                           |

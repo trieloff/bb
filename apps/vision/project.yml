@@ -181,6 +181,8 @@ targets:
       - Watch/Views
       - Watch/Talk
       - Watch/Assets.xcassets
+      # Made by Orb/tools.
+      - Watch/Orb
       - Resources/AppIcon.icon
       - path: Sources/Shell/VoiceRecorder.swift
       - &watchCommon

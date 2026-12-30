@@ -78,27 +78,48 @@ private struct TalkStart: View {
     }
 }
 
-/// The talk: what was said last, or before that what it's about, over the voice. With the
-/// wrist down everything stays where it is, without the words.
+/// The talk: the orb, and over it what was said last. Before that what it's about stands above
+/// the orb and, where there's room, its state below. With the wrist down everything stays where
+/// it is, without the words.
 private struct LiveTalk: View {
     @Environment(OpenLine.self) private var line
     @Environment(WristDesk.self) private var desk
     @WristDown private var isDim
+    @ScaledMetric(relativeTo: .caption) private var wordHeight = 20.0
+    @State private var height = 0.0
+
+    /// Any smaller, and the orb can't be told from afar.
+    private static let leastOrb = 64.0
 
     var body: some View {
-        ZStack {
-            TalkPulse()
-            VStack(spacing: 6) {
-                // Words need the room, and lead there as well.
-                if line.lines.isEmpty { subject }
-                caption
-                receipts
+        VStack(spacing: 6) {
+            // Words need the room, and lead there as well.
+            if line.lines.isEmpty { subject.scenePadding(.horizontal) }
+            ZStack {
+                TalkOrb(isBehindWords: !line.lines.isEmpty)
+                    .padding(.bottom, line.lines.isEmpty && hasStatus ? wordHeight : 0)
+                    // The word below says the same.
+                    .accessibilityHidden(isBare && hasStatus && line.endsAt == nil)
+                VStack(spacing: 6) {
+                    caption
+                    receipts
+                }
+                .scenePadding(.horizontal)
             }
-            .scenePadding(.horizontal)
+            .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
         }
         .padding(.bottom, 12)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("talk")
+    }
+
+    /// Whether no words are over the orb.
+    private var isBare: Bool { line.lines.isEmpty || isDim }
+
+    /// Whether its state stands below the orb: where there's room, or if the orb can't say it.
+    private var hasStatus: Bool {
+        !line.lines.isEmpty || height - wordHeight >= Self.leastOrb || line.state == .broken
+            || line.endsAt != nil
     }
 
     private var stop: Attention.Stop? { desk.stop(about: line.subject) }
@@ -154,7 +175,7 @@ private struct LiveTalk: View {
     /// The end of it, if there isn't room for all. Leads to the card it's about.
     private var caption: some View {
         ViewThatFits(in: .vertical) {
-            words.frame(maxWidth: .infinity, maxHeight: .infinity)
+            words.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: isBare ? .bottom : .center)
             words.frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .bottom)
                 .mask {
                     // Older words go gently, rather than in the middle of a line.
@@ -171,6 +192,7 @@ private struct LiveTalk: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(stop == nil ? [] : .isButton)
         .accessibilityIdentifier("talk-words")
+        .accessibilityHidden(isBare && !hasStatus)
     }
 
     private var words: some View {
@@ -200,15 +222,23 @@ private struct LiveTalk: View {
             .accessibilityLabel("\(isTheirs ? Word.app : "You"): \(words.text)")
     }
 
+    /// Only what counts down needs a clock.
+    @ViewBuilder
     private var status: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { time in
-            if let words = words(at: time.date) {
-                Text(words).wristFont(.small).foregroundStyle(Shade.softWords)
-            }
+        if line.endsAt == nil {
+            soft(status: words(at: .now))
+        } else {
+            TimelineView(.periodic(from: .now, by: 1)) { soft(status: words(at: $0.date)) }
         }
     }
 
+    @ViewBuilder
+    private func soft(status: String?) -> some View {
+        if let status { Text(status).wristFont(.small).foregroundStyle(Shade.softWords) }
+    }
+
     private func words(at now: Date) -> String? {
+        if isBare, !hasStatus { return nil }
         switch line.state {
         case .connecting: return "Connecting"
         case .broken: return "Reconnecting"
@@ -218,33 +248,8 @@ private struct LiveTalk: View {
             let left = max(0, end.timeIntervalSince(now))
             return left > 60 ? "Hangs up in \(Int((left / 60).rounded(.up))) min" : "Hangs up in \(Int(left)) s"
         }
-        if line.isMuted { return "Muted" }
-        return line.line == nil ? "Listening" : nil
-    }
-}
-
-/// Whoever speaks: blue for bb, white for the person, and small while nobody does.
-private struct TalkPulse: View {
-    @Environment(OpenLine.self) private var line
-    @Environment(\.accessibilityReduceMotion) private var isStill
-    @WristDown private var isDim
-
-    var body: some View {
-        let isQuiet = line.voice == .nobody
-        let level = isQuiet ? 0.3 : isStill ? 0.8 : 0.55 + 0.45 * line.level
-        Pulse(
-            level: level, shade: line.voice == .person ? Shade(.white.opacity(0.8)) : .suggestion,
-            isOutline: isDim
-        )
-        .overlay {
-            if isDim {
-                Image(systemName: line.isMuted ? "microphone.slash.fill" : "waveform").font(.title3)
-                    .foregroundStyle(Shade.softWords)
-            }
-        }
-        .animation(isStill || isDim ? nil : .easeOut(duration: 0.15), value: level)
-        .animation(isStill || isDim ? nil : .default, value: line.voice)
-        .accessibilityHidden(true)
+        if isBare { return OrbState(line).word }
+        return line.isMuted ? "Muted" : nil
     }
 }
 

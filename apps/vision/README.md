@@ -582,6 +582,9 @@ reply begin with as much in hand, up to a second. `VoiceTape` puts them at their
 places and fades each edge, so what gaps remain don't crackle. The page of the Audio
 plugin does the same.
 
+The orb in the talk shows what goes on: connecting, listening, working, speaking or muted. The
+watch has it as pictures (`Watch/Orb`), which [`Orb`](Orb/README.md) makes.
+
 In a form, an answer can be said as well. It's recorded and written down by the server
 (`system/voice-transcription`), as in the iPhone's Inbox: watchOS recognizes no speech
 for apps. In the Simulator nothing is recorded, played or felt.
