@@ -71,9 +71,13 @@ final class Composer {
 
     // For Composer+Options.
     var options: PromptOptions?
+    /// What's only for the next message. For a new thread that's no more than how much the
+    /// agent may do; `ThreadStart.choices` has the rest.
     var chosen = PromptChoices()
     var settings: PromptServer.Settings?
     @ObservationIgnored var offered: String?
+    /// The agent that's about.
+    @ObservationIgnored var offeredProvider: String?
     @ObservationIgnored var defaults: String?
     @ObservationIgnored var optionReads = 0
 
@@ -144,6 +148,7 @@ final class Composer {
 
     init(
         place: MessageBox.Place, server: PromptServer, drafts: DraftStore, tray: ShotTray = ShotTray(),
+        settings: UserDefaults = .standard,
         page: @escaping DraftStore.Page = { _, _ in nil }
     ) {
         self.page = page
@@ -151,7 +156,7 @@ final class Composer {
         self.server = server
         self.drafts = drafts
         self.tray = tray
-        start = place == .newThread ? ThreadStart(server: server) : nil
+        start = place == .newThread ? ThreadStart(server: server, settings: settings) : nil
         wall = place == .newThread ? ThreadWall(server: server) : nil
         show(MessageDraft(stored: drafts.draft(at: place.id)))
         start?.onChange = { [weak self] in await self?.readOptions() }
@@ -565,6 +570,9 @@ final class Composer {
         let watch = watch
         let title = start.makesCoordinator ? start.setup?.title : nil
         let draft = opening.stored ?? ""
+        var chosen = choices(for: provider)
+        // For another agent than the project's usual one, the server would go by its own.
+        chosen.permissionMode = options.mode
         do {
             let body = try await TimelineEngine.forPrompts().createBody(
                 .init([
@@ -579,8 +587,8 @@ final class Composer {
             // The thread is there now, whatever becomes of the rest.
             let failure = title == nil ? nil : await server.startCoordinator(thread.id)
             clear()
-            chosen = PromptChoices()
-            start.forgetCoordinator()
+            self.chosen = PromptChoices()
+            start.forgetWhatWasForOne()
             let begun = ThreadReference(
                 profileID: server.id, threadID: thread.id, projectID: thread.projectId)
             onStart?(begun, failure)

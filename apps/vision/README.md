@@ -157,7 +157,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a keyboard, the shift key and ⌘A work as well.
 - **A new thread** has the projects used last at hand, all others from A to Z in a
   menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
-  other pages do, so you're back where you were once you close it.
+  other pages do, so you're back where you were once you close it. The place, agent, model,
+  reasoning and speed you chose last are there again in every project, also after a new start,
+  on that device (`Sources/Shared/NewThreadChoices.swift`). Permissions go by project.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On a Mac it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent
@@ -549,7 +551,9 @@ folded across at that height.
 Text, links, pictures, recordings and files of other apps go to a thread or begin one from
 the system's share sheet, on iPhone, iPad, Mac and Apple Vision Pro (`Share`, the target
 `BBVisionShare`). It's the same screen as for a message in the app, `Sources/Sharing`. A new
-thread gets the agent, model and place its project usually has.
+thread gets the agent, model and reasoning chosen last for one, if the server has them and the
+agent can keep to the project's permission. Otherwise, and for the place, it's what its project
+usually has. The same goes for a link with a key (`NewThreadTerms.swift`).
 
 - It signs in as the widgets do, so the app has to be paired first. A direct server that asks
   for a sign-in on its page can't be reached from there.

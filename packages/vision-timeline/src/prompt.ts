@@ -187,7 +187,10 @@ export function describeOptions(json: string): string {
     defaults?.providerId === undefined || defaults.providerId === provider?.id;
   const given = isDefaultsProvider ? defaults : null;
 
-  const wanted = chosen.model ?? given?.model;
+  const isMissing =
+    isVerified && findModel(options, chosen.model) === undefined;
+  const usual = isMissing ? given?.model : undefined;
+  const wanted = usual ?? chosen.model ?? given?.model;
   const found = findModel(options, wanted);
   const active =
     found ??

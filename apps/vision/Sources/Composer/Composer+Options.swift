@@ -19,18 +19,48 @@ extension Composer {
         let read = optionReads
         async let settings = server.settings()
         async let defaults = readDefaults()
-        let provider = chosen.providerId ?? conversation()?.about?.providerID
-        // A new thread goes to its project's usual agent, which has to be known first.
-        let usual = provider == nil ? await Self.provider(in: defaults) : provider
-        let offered = await server.perhaps(
-            "system/execution-options", optionQuery(provider: usual, model: chosen.model),
-            age: .seconds(60))
+        let preferred = start?.choices.provider
+        var provider = chosen.providerId ?? conversation()?.about?.providerID ?? preferred
+        // Who never chose gets the project's usual agent, which has to be known first.
+        if provider == nil { provider = await Self.provider(in: defaults) }
+        var offered = await readOffers(of: provider)
+        // Where the chosen one isn't offered, the usual one does this once.
+        if let preferred, let first = offered, !Self.offers(preferred, in: first) {
+            provider = await Self.provider(in: defaults)
+            if provider != preferred { offered = await readOffers(of: provider) }
+        }
         let latest = await (settings, defaults)
         guard read == optionReads else { return }
         self.settings = latest.0 ?? self.settings
         self.defaults = latest.1
-        if let offered { self.offered = offered }
+        if let offered {
+            self.offered = offered
+            offeredProvider = provider
+        }
         await describe()
+    }
+
+    private func readOffers(of provider: String?) async -> String? {
+        await server.perhaps(
+            "system/execution-options",
+            optionQuery(provider: provider, model: choices(for: provider).model), age: .seconds(60))
+    }
+
+    private nonisolated static func offers(_ provider: String, in offered: String) -> Bool {
+        struct Offers: Decodable {
+            struct Provider: Decodable { let id: String, available: Bool }
+            let providers: [Provider]
+        }
+        let offers = try? JSONDecoder().decode(Offers.self, from: Data(offered.utf8))
+        return offers?.providers.contains { $0.id == provider && $0.available } ?? false
+    }
+
+    /// What the person chose, as far as it's about that agent.
+    func choices(for provider: String?) -> PromptChoices {
+        guard let start else { return chosen }
+        var choices = start.choices.prompt(for: provider)
+        choices.permissionMode = chosen.permissionMode
+        return choices
     }
 
     private func readDefaults() async -> String? {
@@ -67,10 +97,12 @@ extension Composer {
     /// Puts the server's answers into words.
     private func describe() async {
         guard let offered, let engine = try? await TimelineEngine.forPrompts() else { return }
-        var own = chosen
-        own.providerId = nil
         let provider =
-            chosen.providerId ?? conversation()?.about?.providerID ?? Self.provider(in: defaults)
+            start != nil
+            ? offeredProvider
+            : chosen.providerId ?? conversation()?.about?.providerID ?? Self.provider(in: defaults)
+        var own = choices(for: provider)
+        own.providerId = nil
         let options = try? await engine.options(
             .init([
                 "options": .raw(offered), "providerId": .of(provider), "defaults": .raw(defaults),
@@ -79,12 +111,14 @@ extension Composer {
             ]))
         guard let options else { return }
         if options != self.options { self.options = options }
+        if projectID != nil { start?.choices.complete(with: options) }
         await start?.leavePlace(toAgent: options.choosesPlace)
     }
 
     enum Choice: Equatable { case provider, model, effort, mode, tier }
 
     func choose(_ id: String, as choice: Choice) {
+        if let start, choice != .mode { return choose(id, as: choice, for: start) }
         let before = chosen
         switch choice {
         case .provider: chosen = PromptChoices(providerId: id, permissionMode: chosen.permissionMode)
@@ -96,6 +130,18 @@ extension Composer {
         guard chosen != before else { return }
         Task {
             if choice == .provider { return await readOptions() }
+            await describe()
+            if options?.needsDetail == true, choice == .model { await readOptions() }
+        }
+    }
+
+    private func choose(_ id: String, as choice: Choice, for start: ThreadStart) {
+        let before = start.choices
+        start.choices.choose(id, as: choice, of: options?.providerId)
+        guard start.choices != before else { return }
+        let isAnother = start.choices.provider != before.provider
+        Task {
+            if isAnother { return await readOptions() }
             await describe()
             if options?.needsDetail == true, choice == .model { await readOptions() }
         }
