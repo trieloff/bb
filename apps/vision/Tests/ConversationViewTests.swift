@@ -337,19 +337,21 @@ struct ConversationViewTests {
         #expect(!sight.hasWriting)
     }
 
-    /// Where words on the screen begin and end there, by the layer they're drawn in.
+    /// Where words on the screen begin and end there, by the layer they're drawn in. What's
+    /// folded is there as well, but nobody sees it.
     private func words() throws -> [ObjectIdentifier: (layer: CALayer, place: ClosedRange<Double>)] {
         let scroll = try scroll
         let seen = CGRect(x: 0, y: scroll.bounds.minY, width: scroll.bounds.width, height: scroll.bounds.height - 80)
         var words: [ObjectIdentifier: (layer: CALayer, place: ClosedRange<Double>)] = [:]
-        func look(at layer: CALayer) {
+        func look(at layer: CALayer, in part: CGRect) {
             let frame = layer.convert(layer.bounds, to: scroll.layer)
-            if layer.contents != nil, frame.width > 40, frame.height > 8, frame.intersects(seen) {
+            let part = layer.mask == nil ? part : part.intersection(frame)
+            if layer.contents != nil, frame.width > 40, frame.height > 8, frame.intersects(part) {
                 words[ObjectIdentifier(layer)] = (layer, frame.minY - seen.minY...frame.maxY - seen.minY)
             }
-            (layer.sublayers ?? []).forEach(look)
+            for inner in layer.sublayers ?? [] { look(at: inner, in: part) }
         }
-        look(at: scroll.layer)
+        look(at: scroll.layer, in: seen)
         return words
     }
 
