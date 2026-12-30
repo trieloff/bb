@@ -48,7 +48,7 @@ struct RoomScenes: Scene {
         }
         // It has the talk's own ground.
         .windowStyle(.plain)
-        .defaultSize(width: 430, height: 660)
+        .defaultSize(width: 430, height: 820)
         .windowResizability(.contentSize)
         .restorationBehavior(.disabled)
         .opensBesideTheMainWindow()
