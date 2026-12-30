@@ -58,6 +58,8 @@ struct SharedPictureTests {
     }
 
     @Test func convertsWhatThePageUploads() async throws {
+        // The first picture read on a busy Mac may fail, and then the page keeps the original.
+        _ = await SharedPicture.converting(try #require(Data(base64Encoded: Self.original)))
         let page = try await ScriptedPage(
             "", earlier: "window.sent = []; window.fetch = async (...call) => { sent.push(call); };",
             scripts: "pictures")

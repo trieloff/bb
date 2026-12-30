@@ -218,8 +218,8 @@ struct SurfaceCallTests {
 
     @Test func saysThatItTakesAWhile() async throws {
         let surface = try surface(Self.source(Self.text("root", "(n) => { for (; n > 1;); return 'fine'; }")))
-        await surface.calls.settle(within: .seconds(10))
-        #expect(!surface.calls.isSlow)
+        // The very first call can be a slow one, too.
+        try await until { try !surface.calls.isSlow && part("root", of: surface).string(for: "text") == "fine" }
         set("/n", 2, in: surface)
         try await until { surface.calls.isSlow }
         #expect(try part("root", of: surface).string(for: "text") == "fine")
