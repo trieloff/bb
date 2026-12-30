@@ -154,7 +154,8 @@ extension SmokeTests {
     }
 
     func testListsCoordinatorsWithTheirProjects() throws {
-        try begin(at: "Projects", inACrowd: true)
+        // The offer to unpin has the place of the Inbox's title.
+        try begin(at: "Projects", undoTime: 2, inACrowd: true)
         expect(openThisWeek, "It isn't said how much is open")
         XCTAssertTrue(says("Question, Working", "Harbor Coordinator"))
         XCTAssertTrue(says("Web shop, 5 open pull requests", "Harbor Coordinator"))

@@ -99,6 +99,8 @@ private struct Chips: View {
                 }
             }
         }
+        // Clear of the section's round corners, which would cut into those of the names.
+        .padding(.vertical, 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .coordinateSpace(.named(Self.space))
     }
