@@ -51,7 +51,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
 | `inline-vis`           | Pages in messages                                           |
 | `side-chat`            | Side chats                                                  |
 | `secrets`              | The form for keys and passwords                             |
-| `automations`          | When a thread's automation runs next                        |
+| `automations`          | A thread's automations, and when they run next              |
 | `push-notifications`   | How loud a thread is                                        |
 | `ask-user-question`    | Questions an agent asks                                     |
 | `connect`              | Pairing, reaching bb from elsewhere, and a thread's servers |
@@ -293,6 +293,16 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   its forks, the servers it shares, its changes and commits, the pages and pictures in it, its
   machine, model, memory and notifications, and what its parent hears of it. Merging asks first. On an iPhone they're a sheet, on an iPad a sidebar, and on Apple Vision Pro
   a column beside the thread. Beside it they stay open or closed as you left them.
+- **Automations** have a row in the details of each thread that has any, with how many there are
+  and when the next one runs. For a coordinator they're those that write to it or its workers and
+  those of its projects, but for another coordinator's; for any other thread those that write to
+  it. On their page what doesn't work comes first, then what's next, then what's paused. Swipe or
+  hold one to run, pause or delete it. Open it for its message, its times and its last runs, each
+  of which leads to its thread. What has stood still for a week is folded, as agents leave
+  hundreds, and what had its one time isn't listed. An agent makes new ones. `Agenda.swift` asks the
+  plugin for all of them every five minutes at most, and for one project's as a thread
+  opens and once the server says that something changed there. Usual schedules are in words (`Cadence.swift`), others as cron has
+  them.
 - **Servers** a thread shares through bb connect are in its details, each with its port and
   address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
   thread shared one, so the app takes those the loaded messages link to or have a
