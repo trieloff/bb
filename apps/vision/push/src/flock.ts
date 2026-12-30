@@ -145,6 +145,7 @@ const seconds = (milliseconds: number) => Math.floor(milliseconds / 1000);
 const SHOWN_ON: Readonly<Record<DeviceKind, readonly string[]>> = {
   iphone: ["iphone", "watch", "car"],
   ipad: ["ipad"],
+  mac: ["mac"],
   vision: ["vision"],
 };
 

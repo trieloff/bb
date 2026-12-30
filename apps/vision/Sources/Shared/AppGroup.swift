@@ -5,7 +5,7 @@ import Foundation
 enum AppGroup {
     static let id = Bundle.main.object(forInfoDictionaryKey: "BBAppGroup") as? String
 
-    private static var defaults: UserDefaults? { id.flatMap(UserDefaults.init(suiteName:)) }
+    static var defaults: UserDefaults? { id.flatMap(UserDefaults.init(suiteName:)) }
     private static let serverKey = "server"
     private static let projectKey = "sharingProject"
 

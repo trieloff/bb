@@ -136,12 +136,24 @@ struct LinkActTests {
     }
 
     @Test func sendsAndBegins() async throws {
+        let name = "LinkActTests-\(UUID().uuidString)"
+        let settings = UserDefaults(suiteName: name)!
+        defer { settings.removePersistentDomain(forName: name) }
         let stub = Stub(["POST threads/thr_a/send": "{}", "POST threads": #"{"id":"thr_b"}"#])
         #expect(values(try await LinkAct.send("Go", threadID: "thr_a").perform(stub.send)) == ["thread": "thr_a"])
         #expect(stub.asked[0].body["mode"] as? String == "queue-if-active")
-        #expect(values(try await LinkAct.begin("Go", projectID: "proj_a").perform(stub.send)) == ["thread": "thr_b"])
+        #expect(values(try await LinkAct.begin("Go", projectID: "proj_a").perform(stub.send, settings: settings)) == ["thread": "thr_b"])
         #expect(stub.asked[1].body["projectId"] as? String == "proj_a")
         #expect((stub.asked[1].body["input"] as? [[String: String]])?.first?["text"] == "Go")
+        // With the agent chosen last, once there is one.
+        var choices = NewThreadChoices(in: settings)
+        choices.choose("demo", as: .provider, of: nil)
+        choices.keep(in: settings)
+        stub.answers["GET system/execution-options"] =
+            #"{"providers":[{"id":"demo","available":true}],"models":[],"modelLoadError":null}"#
+        stub.answers["GET projects/proj_a/default-execution-options"] = "null"
+        _ = try await LinkAct.begin("Go", projectID: "proj_a").perform(stub.send, settings: settings)
+        #expect(stub.asked.last?.body["providerId"] as? String == "demo")
         await #expect(throws: (any Error).self) { try await LinkAct.settle(threadID: "x").perform(stub.send) }
     }
 

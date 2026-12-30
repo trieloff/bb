@@ -74,6 +74,8 @@ struct SideFile: Hashable, Sendable {
         case markdown, page, picture, code
         /// An interface an agent described in A2UI.
         case surface
+        /// A diagram for bb's plugin fmc.
+        case diagram
         /// One the system can show, such as a PDF.
         case document
 
@@ -82,6 +84,7 @@ struct SideFile: Hashable, Sendable {
             case .markdown: "text.document"
             case .page, .surface: "macwindow"
             case .picture: "photo"
+            case .diagram: "flowchart"
             case .code: "chevron.left.forwardslash.chevron.right"
             case .document: "document"
             }
@@ -90,12 +93,16 @@ struct SideFile: Hashable, Sendable {
 
     var kind: Kind {
         if SurfaceText.fileEndings.contains(where: path.lowercased().hasSuffix) { return .surface }
+        // The system would take it for one of Word's.
+        if path.lowercased().hasSuffix(".fmc.dot") { return .diagram }
         let suffix = (path as NSString).pathExtension.lowercased()
         switch suffix {
         case "md", "markdown", "mdx": return .markdown
         case "html", "htm": return .page
         // Taken for a film.
         case "ts", "mts": return .code
+        // Graphviz, and not Word.
+        case "dot", "gv": return .code
         default: break
         }
         guard let type = UTType(filenameExtension: suffix) else { return .code }

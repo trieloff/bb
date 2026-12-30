@@ -11,6 +11,22 @@ extension EnvironmentValues {
     @Entry var titleHeight = 0.0
 }
 
+/// The room beside a page where the system's bar runs down the side. The bar has its buttons
+/// at the top of it; the end is free.
+struct BarColumn: Equatable, Sendable {
+    /// How large the system makes its buttons there, and how far from the page.
+    static let button = 48.0
+    static let gap = 12.0
+
+    let edge: HorizontalEdge
+
+    /// Nil without room for a button.
+    init?(insets: EdgeInsets) {
+        guard max(insets.leading, insets.trailing) >= Self.gap + Self.button else { return nil }
+        edge = insets.trailing >= insets.leading ? .trailing : .leading
+    }
+}
+
 extension View {
     /// Tells the views in it where the system lays bars.
     func readsBarDirection() -> some View { modifier(BarDirection()) }

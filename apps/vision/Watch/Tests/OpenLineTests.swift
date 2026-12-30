@@ -52,6 +52,16 @@ struct OpenLineTests {
         for _ in 0..<4000 where !isSo() { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
+    /// The voice leaves out what can't be done there.
+    @Test func saysWhatItIsOn() async {
+        let line = line()
+        await line.start(about: .init(threadID: "thr_a"))
+        #expect(line.opening["type"] as? String == "start" && line.opening["device"] as? String == "watch")
+        #expect((line.opening["view"] as? [String: Any])?["threadId"] as? String == "thr_a")
+        #expect(OpenLine(on: .car).opening["device"] as? String == "car")
+        line.hangUp()
+    }
+
     @Test func putsTheirWordsTogether() async {
         let line = line()
         await line.start()

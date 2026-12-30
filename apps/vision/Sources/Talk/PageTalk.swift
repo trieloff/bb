@@ -168,7 +168,8 @@ final class PageTalk {
         // The person may have hung up meanwhile.
         guard !Task.isCancelled, isAwaited == wasAwaited else { return false }
         wantsFull = true
-        page?("start", [])
+        // The voice goes through what can be done here, as the lists do.
+        page?("start", [["device": Device.current.rawValue]])
         return true
     }
 

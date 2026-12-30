@@ -39,14 +39,19 @@ enum LinkAct: Equatable, Sendable {
 
     /// Does it, and answers what the other app is told.
     @MainActor
-    func perform(_ send: Send) async throws -> [URLQueryItem] {
+    func perform(
+        _ send: Send, settings: UserDefaults = NewThreadChoices.home()
+    ) async throws -> [URLQueryItem] {
         switch self {
         case .send(let text, let id):
             _ = try await send(ThreadBoard.request(.send(text), threadID: id))
             return Self.thread(id)
         case .begin(let text, let project):
             struct Begun: Decodable { let id: String }
-            let body = SharingDesk.opening([["type": "text", "text": text]], in: project)
+            let terms = await NewThreadChoices(in: settings).terms(in: project) {
+                try await send(.init(method: "GET", path: $0, query: $1))
+            }
+            let body = SharingDesk.opening([["type": "text", "text": text]], in: project, on: terms)
             let answer = try await send(
                 .init(method: "POST", path: "threads", body: try JSONSerialization.data(withJSONObject: body)))
             return Self.thread(try JSONDecoder().decode(Begun.self, from: answer).id)

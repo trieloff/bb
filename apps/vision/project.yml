@@ -178,7 +178,13 @@ targets:
           - ThreadSummary.swift
       - *attention
       - path: Sources/Shared
-        includes: [AppGroup.swift, PluginAnswer.swift, ServerLink.swift]
+        includes:
+          [
+            AppGroup.swift,
+            NewThreadChoices.swift,
+            PluginAnswer.swift,
+            ServerLink.swift,
+          ]
       - *serverFiles
       - *privacy
     settings:

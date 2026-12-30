@@ -117,7 +117,9 @@ struct ComposerServerTests {
         at place: MessageBox.Place = .thread(
             ThreadReference(profileID: "p", threadID: "thr_1", projectID: "proj_1"))
     ) -> Composer {
-        Composer(place: place, server: server, drafts: DraftStore(server: "p", settings: settings))
+        Composer(
+            place: place, server: server, drafts: DraftStore(server: "p", settings: settings),
+            settings: settings)
     }
 
     private func write(_ text: String, in composer: Composer) {
@@ -478,7 +480,8 @@ struct ComposerServerTests {
         #expect(!composer.hasMessage && !composer.isStarting)
     }
 
-    @Test func remembersThePlace() async throws {
+    /// Two projects, the first with a thread, and all there is to run one in.
+    private func answerWithPlaces() {
         PromptStub.answers.merge(Self.toBegin) { $1 }
         PromptStub.answers["GET sidebar-bootstrap"] = """
             {"projects":[{"id":"proj_1","name":"Shop","kind":"standard","gitRemoteUrl":null,
@@ -500,6 +503,10 @@ struct ComposerServerTests {
             {"providers":[\(provider("project-checkout", "checkout")),\(provider("git-worktree", "git")),
              \(provider("personal-workspace", "none"))]}
             """
+    }
+
+    @Test func remembersThePlace() async throws {
+        answerWithPlaces()
         /// As after the app was started again.
         func begin(_ project: String) async -> ThreadStart {
             let start = ThreadStart(server: server, settings: settings)
@@ -527,6 +534,148 @@ struct ComposerServerTests {
         #expect(third.places?.place == "personal-workspace")
         third.choose(place: "personal-workspace")
         #expect(await begin("proj_1").places?.place == "git-worktree")
+    }
+
+    @Test func usesAnotherThreadsPlaceOnlyOnce() async throws {
+        answerWithPlaces()
+        // The window's own, which is there as long as the window.
+        let composer = composer(at: .newThread)
+        let start = try #require(composer.start)
+        var begun = 0
+        composer.onStart = { _, _ in begun += 1 }
+        await start.open("proj_1")
+        start.choose(place: "git-worktree")
+        try await until { start.places?.place == "git-worktree" }
+        start.choose(place: "reuse")
+        try await until { start.places?.place == "reuse" }
+        try await until { composer.options?.selection != nil }
+        write("One", in: composer)
+        composer.submit()
+        try await until { begun == 1 }
+        let environment = try PromptStub.sent("POST threads")["environment"] as? [String: Any]
+        #expect(environment?["type"] as? String == "reuse")
+        await start.open("proj_1")
+        try await until { start.places?.place == "git-worktree" }
+
+        // Nor is it there again after the page was closed without sending.
+        start.choose(place: "reuse")
+        try await until { start.places?.place == "reuse" }
+        start.forgetWhatWasForOne()
+        await start.open("proj_1")
+        try await until { start.places?.place == "git-worktree" }
+    }
+
+    // MARK: - Who answers a new thread
+
+    /// Two agents with the same models. The first project usually has one, the second the other.
+    private func answerWithAgents() {
+        answerWithPlaces()
+        let demo = Self.agent("demo")
+        let other = Self.agent("other")
+        PromptStub.answers["GET system/execution-options"] = Self.options
+            .replacing(demo, with: "\(demo),\(other)")
+        PromptStub.answers["GET projects/proj_2/default-execution-options"] = """
+            {"providerId":"other","model":"small","permissionMode":"full","reasoningLevel":"low",
+             "serviceTier":"default","source":"client/turn/requested"}
+            """
+        PromptStub.answers["GET projects/proj_personal/default-execution-options"] = "null"
+    }
+
+    private static func agent(_ id: String) -> String {
+        """
+        {"id":"\(id)","pluginId":"demo","displayName":"Demo","logoUrl":null,"available":true,
+          "capabilities":{"supportsServiceTier":false,"permissionModes":["accept-edits","full"]},
+          "composerActions":[{"kind":"skills","trigger":"/"}]}
+        """
+    }
+
+    /// The page for a new thread as after the app was started again.
+    private func begin(_ project: String) async -> Composer {
+        let composer = composer(at: .newThread)
+        await composer.start?.open(project)
+        return composer
+    }
+
+    private func answers(_ composer: Composer) -> [String?] {
+        [composer.options?.providerId, composer.options?.model, composer.options?.effort]
+    }
+
+    @Test func beginsWithTheAgentChosenLastInEveryProject() async throws {
+        answerWithAgents()
+        #expect(await answers(begin("proj_1")) == ["demo", "large", "medium"])
+        #expect(await answers(begin("proj_2")) == ["other", "small", "low"])
+
+        let first = await begin("proj_1")
+        first.choose("low", as: .effort)
+        first.choose("full", as: .mode)
+        try await until { first.options?.effort == "low" && first.options?.mode == "full" }
+        // The agent and model beside it as well, but no permission.
+        #expect(await answers(begin("proj_1")) == ["demo", "large", "low"])
+        #expect(await begin("proj_1").options?.mode == "accept-edits")
+        #expect(await answers(begin("proj_personal")) == ["demo", "large", "low"])
+        let second = await begin("proj_2")
+        #expect(answers(second) == ["demo", "large", "low"] && second.options?.mode == "full")
+
+        // The server would take its project's own for what isn't said to be chosen.
+        write("One", in: second)
+        second.submit()
+        try await until { hasAsked("POST threads") }
+        let body = try PromptStub.sent("POST threads")
+        #expect(body["providerId"] as? String == "demo" && body["model"] as? String == "large")
+        #expect(body["reasoningLevel"] as? String == "low")
+        let sources = try #require(body["executionInputSources"] as? [String: String])
+        #expect(Set(sources.keys) == ["providerId", "model", "reasoningLevel", "permissionMode"])
+        // As shown. The project's usual agent is another, and "auto" may do more than some allow.
+        #expect(body["permissionMode"] as? String == "full")
+    }
+
+    @Test func remembersEachAgentsModel() async throws {
+        answerWithAgents()
+        let composer = await begin("proj_1")
+        composer.choose("small", as: .model)
+        try await until { composer.options?.model == "small" }
+        composer.choose("other", as: .provider)
+        try await until { composer.options?.providerId == "other" }
+        // Its usual model came along, which isn't the one that project has for it.
+        #expect(await answers(begin("proj_2")).prefix(2) == ["other", "large"])
+        composer.choose("demo", as: .provider)
+        try await until { composer.options?.providerId == "demo" }
+        #expect(await answers(begin("proj_2")).prefix(2) == ["demo", "small"])
+    }
+
+    @Test func hasTheUsualAgentWhereTheChosenOneIsNot() async throws {
+        answerWithAgents()
+        let composer = await begin("proj_1")
+        composer.choose("low", as: .effort)
+        try await until { composer.options?.effort == "low" }
+        let all = PromptStub.answers["GET system/execution-options"]
+        PromptStub.answers["GET system/execution-options"] = Self.options
+            .replacing(#""id":"demo""#, with: #""id":"other""#)
+        #expect(await answers(begin("proj_2")) == ["other", "small", "low"])
+        PromptStub.answers["GET system/execution-options"] = all
+        #expect(await answers(begin("proj_personal")) == ["demo", "large", "low"])
+    }
+
+    @Test func leavesNewThreadsAloneInAThreadAndForACoordinator() async throws {
+        answerWithAgents()
+        let thread = composer()
+        await thread.readOptions()
+        thread.choose("small", as: .model)
+        try await until { thread.options?.model == "small" }
+        #expect(await answers(begin("proj_2")) == ["other", "small", "low"])
+
+        PromptStub.answers["POST plugins/decisions/rpc/coordinatorSetup"] =
+            #"{"ok":true,"result":{"title":"A","brief":"B","coordinators":[]}}"#
+        let composer = await begin("proj_1")
+        let start = try #require(composer.start)
+        start.wantsCoordinator = true
+        composer.choose("small", as: .model)
+        start.choose(place: "git-worktree")
+        try await until { composer.options?.model == "small" && start.places?.place == "git-worktree" }
+        #expect(await answers(begin("proj_2")) == ["other", "small", "low"])
+        // Once it isn't to be one, it's as before.
+        start.wantsCoordinator = false
+        try await until { composer.options?.model == "large" && start.places?.place == "project-checkout" }
     }
 
     /// A new thread for a project whose plugin has this ready for a coordinator.

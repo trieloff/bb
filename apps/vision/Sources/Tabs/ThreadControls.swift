@@ -17,19 +17,25 @@ struct ThreadControls: ToolbarContent {
                     shell: shell, placement: .topBarTrailing,
                     showsOnlyActive: places.isStacked && !barsRunDownSide
                         && Said(model.board) != nil,
-                    isOnPicture: isOnPicture)
+                    isOnPicture: isOnPicture, showsOne: isShort)
             }
             #if !targetEnvironment(macCatalyst)
-                ToolbarItem(placement: .topBarTrailing) {
-                    DetailsButton(shell: shell, tab: tab)
-                        .signInBar { [shell] in shell.isBarOnPicture }
+                if !isShort || shell.toolbar.items.isEmpty {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        DetailsButton(shell: shell, tab: tab)
+                            .signInBar { [shell] in shell.isBarOnPicture }
+                    }
+                    .runningDownSide()
                 }
-                .runningDownSide()
             #endif
         #else
             ToolbarItem(placement: .bottomOrnament) { DetailsButton(shell: shell, tab: tab) }
         #endif
     }
+
+    /// Between the camera and the arrow, which the keyboard pushes up on a closed iPhone
+    /// Duo, there's only room for one button besides the one back.
+    private var isShort: Bool { barsRunDownSide && places.isStacked && shell.room < 400 }
 
     /// The Mac's bar sees to its signs itself.
     private var isOnPicture: (() -> Bool)? {

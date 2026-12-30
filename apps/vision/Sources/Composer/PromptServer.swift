@@ -199,7 +199,7 @@ extension SharingServer {
     init(_ server: PromptServer) {
         let session = server.session
         self.init(
-            get: { try await ThreadBoard.send(.init(method: "GET", path: $0), session) },
+            get: { try await ThreadBoard.send(.init(method: "GET", path: $0, query: $1), session) },
             post: { try await ThreadBoard.send(.init(method: "POST", path: $0, body: $1), session) },
             upload: { Data(try await server.upload($0, to: $1) { _ in }.json.utf8) })
     }

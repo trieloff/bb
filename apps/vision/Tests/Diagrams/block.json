@@ -1,0 +1,579 @@
+{
+  "ok": true,
+  "result": {
+    "diagram": {
+      "title": "Travel agency",
+      "box": [-10, -10, 346.8, 307.9],
+      "shapes": [
+        {
+          "kind": "rect",
+          "x": 9.6,
+          "y": 118,
+          "w": 296,
+          "h": 139.4,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 0
+        },
+        {
+          "kind": "text",
+          "x": 157.6,
+          "y": 133.4,
+          "size": 12,
+          "weight": 600,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Travel agency", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 0
+        },
+        {
+          "kind": "path",
+          "d": "M145.5,56 L145.5,62.3 Q145.5,68.5 139.3,68.5 L76.3,68.5 Q69.6,68.5 69.6,75.3 L69.6,82",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 1
+        },
+        {
+          "kind": "path",
+          "d": "M69.6,93 L69.6,148.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 2
+        },
+        {
+          "kind": "path",
+          "d": "M169.6,56 L169.6,62.3 Q169.6,68.5 175.8,68.5 L238.8,68.5 Q245.6,68.5 245.6,75.3 L245.6,82",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 3
+        },
+        {
+          "kind": "path",
+          "d": "M245.6,93 L245.6,148.4",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 4
+        },
+        {
+          "kind": "path",
+          "d": "M76.6,186.5 C69.9,194 69.9,204 76.6,211.5",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 5
+        },
+        {
+          "kind": "path",
+          "d": "M86.6,186.5 C93.2,194 93.2,204 86.6,211.5",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 6
+        },
+        {
+          "kind": "path",
+          "d": "M113.3,186.5 L113.3,192.7 Q113.3,199 119.6,199 L227.3,199 Q233.6,199 233.6,205.2 L233.6,211.5",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 7
+        },
+        {
+          "kind": "path",
+          "d": "M233.6,186.5 L233.6,211.5",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 8
+        },
+        {
+          "kind": "path",
+          "d": "M76.6,211.5 L69.3,208.5 L74.5,203.9 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M86.6,186.5 L93.8,189.4 L88.6,194 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M113.3,186.5 L116.8,193.5 L109.8,193.5 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "path",
+          "d": "M233.6,186.5 L237.1,193.5 L230.1,193.5 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": null
+        },
+        {
+          "kind": "rect",
+          "x": 121.5,
+          "y": 0,
+          "w": 72.1,
+          "h": 56,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 9
+        },
+        {
+          "kind": "circle",
+          "x": 157.6,
+          "y": 9.2,
+          "r": 4.2,
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 9
+        },
+        {
+          "kind": "path",
+          "d": "M157.6,13.4 V23.6 M150.1,16.4 H165.1 M151,35 L157.6,23.6 L164.2,35",
+          "fill": null,
+          "stroke": "ink",
+          "width": 1,
+          "dash": null,
+          "part": 9
+        },
+        {
+          "kind": "text",
+          "x": 157.6,
+          "y": 50.2,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Customer", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 9
+        },
+        {
+          "kind": "circle",
+          "x": 69.6,
+          "y": 87.5,
+          "r": 5.5,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 10
+        },
+        {
+          "kind": "text",
+          "x": 78.1,
+          "y": 91.5,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "R", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 10
+        },
+        {
+          "kind": "path",
+          "d": "M87.9,84.8 L94.3,84.8 L91.1,91.2 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": 10
+        },
+        {
+          "kind": "text",
+          "x": 95.1,
+          "y": 91.4,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "booking", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": 10
+        },
+        {
+          "kind": "rect",
+          "x": 18,
+          "y": 148.4,
+          "w": 127,
+          "h": 38,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 11
+        },
+        {
+          "kind": "text",
+          "x": 81.6,
+          "y": 171.7,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Reservation desk", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 11
+        },
+        {
+          "kind": "rect",
+          "x": 170,
+          "y": 148.4,
+          "w": 127,
+          "h": 38,
+          "r": 0,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 12
+        },
+        {
+          "kind": "text",
+          "x": 233.6,
+          "y": 171.7,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Information desk", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 12
+        },
+        {
+          "kind": "rect",
+          "x": 170,
+          "y": 211.5,
+          "w": 127,
+          "h": 38,
+          "r": 16,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 13
+        },
+        {
+          "kind": "text",
+          "x": 233.6,
+          "y": 234.7,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Offers", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 13
+        },
+        {
+          "kind": "rect",
+          "x": 18,
+          "y": 211.5,
+          "w": 127,
+          "h": 38,
+          "r": 16,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 14
+        },
+        {
+          "kind": "text",
+          "x": 81.6,
+          "y": 234.7,
+          "size": 12,
+          "weight": 400,
+          "anchor": "middle",
+          "turn": 0,
+          "lead": 14.64,
+          "lines": [[{ "text": "Reservations", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 14
+        },
+        {
+          "kind": "circle",
+          "x": 245.6,
+          "y": 87.5,
+          "r": 5.5,
+          "fill": "paper",
+          "stroke": "ink",
+          "width": 2,
+          "dash": null,
+          "part": 15
+        },
+        {
+          "kind": "text",
+          "x": 254.1,
+          "y": 91.5,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "R", "code": false }]],
+          "fill": "ink",
+          "halo": null,
+          "part": 15
+        },
+        {
+          "kind": "path",
+          "d": "M263.9,84.8 L270.3,84.8 L267.1,91.2 Z",
+          "fill": "ink",
+          "stroke": null,
+          "width": 0,
+          "dash": null,
+          "part": 15
+        },
+        {
+          "kind": "text",
+          "x": 271.1,
+          "y": 91.4,
+          "size": 11,
+          "weight": 400,
+          "anchor": "start",
+          "turn": 0,
+          "lead": 13.42,
+          "lines": [[{ "text": "questions", "code": false }]],
+          "fill": "ink",
+          "halo": "paper",
+          "part": 15
+        }
+      ],
+      "parts": [
+        {
+          "kind": "frame",
+          "on": "agent “Travel agency”",
+          "id": "cluster_agency",
+          "box": [9.552, 118.046, 295.998, 139.43],
+          "points": null
+        },
+        {
+          "kind": "line",
+          "on": "line from “Customer” to “booking”",
+          "id": null,
+          "box": [69.552, 56.017999999999994, 75.974, 26.012000000000008],
+          "points": [
+            [145.526, 56.017999999999994],
+            [145.526, 68.51599999999999],
+            [69.552, 68.51599999999999],
+            [69.552, 82.03]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “booking” to “Reservation desk”",
+          "id": null,
+          "box": [69.552, 93.03, 0, 55.41799999999998],
+          "points": [
+            [69.552, 93.03],
+            [69.552, 148.44799999999998]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Customer” to “questions”",
+          "id": null,
+          "box": [169.574, 56.017999999999994, 75.976, 26.012000000000008],
+          "points": [
+            [169.574, 56.017999999999994],
+            [169.574, 68.51599999999999],
+            [245.55, 68.51599999999999],
+            [245.55, 82.03]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “questions” to “Information desk”",
+          "id": null,
+          "box": [245.55, 93.03, 0, 55.41799999999998],
+          "points": [
+            [245.55, 93.03],
+            [245.55, 148.44799999999998]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Reservation desk” to “Reservations”",
+          "id": null,
+          "box": [
+            71.56529800000001, 186.464, 4.986701999999994, 24.99599999999998
+          ],
+          "points": [
+            [76.552, 186.464],
+            [75.38324171875001, 187.89809667968748],
+            [74.37031787500001, 189.3834546875],
+            [73.51322846875001, 190.91275097656248],
+            [72.81197350000001, 192.47866249999998],
+            [72.26655296875, 194.0738662109375],
+            [71.87696687500001, 195.6910390625],
+            [71.64321521875002, 197.3228580078125],
+            [71.56529800000001, 198.962],
+            [71.64321521875002, 200.6011419921875],
+            [71.87696687500001, 202.2329609375],
+            [72.26655296875, 203.8501337890625],
+            [72.81197350000001, 205.4453375],
+            [73.51322846875001, 207.01124902343747],
+            [74.37031787500001, 208.5405453125],
+            [75.38324171875001, 210.02590332031247],
+            [76.552, 211.45999999999998]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Reservation desk” to “Reservations”",
+          "id": null,
+          "box": [86.552, 186.464, 4.986701999999994, 24.99599999999998],
+          "points": [
+            [86.552, 186.464],
+            [87.72075828125, 187.89809667968748],
+            [88.73368212500002, 189.3834546875],
+            [89.59077153125, 190.91275097656248],
+            [90.29202649999999, 192.47866249999998],
+            [90.83744703125001, 194.0738662109375],
+            [91.227033125, 195.6910390625],
+            [91.46078478125, 197.3228580078125],
+            [91.538702, 198.962],
+            [91.46078478125, 200.6011419921875],
+            [91.22703312499999, 202.2329609375],
+            [90.83744703125, 203.8501337890625],
+            [90.29202649999999, 205.4453375],
+            [89.59077153125, 207.01124902343747],
+            [88.733682125, 208.5405453125],
+            [87.72075828125, 210.02590332031247],
+            [86.552, 211.45999999999998]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Reservation desk” to “Offers”",
+          "id": null,
+          "box": [113.304, 186.464, 120.24600000000001, 24.99599999999998],
+          "points": [
+            [113.304, 186.464],
+            [113.304, 198.962],
+            [233.55, 198.962],
+            [233.55, 211.45999999999998]
+          ]
+        },
+        {
+          "kind": "line",
+          "on": "line from “Information desk” to “Offers”",
+          "id": null,
+          "box": [233.55, 186.464, 0, 24.99599999999998],
+          "points": [
+            [233.55, 186.464],
+            [233.55, 211.45999999999998]
+          ]
+        },
+        {
+          "kind": "node",
+          "on": "person “Customer”",
+          "id": "customer",
+          "box": [
+            121.47800000000001, 0.0019999999999882334, 72.144,
+            56.016000000000005
+          ],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "channel “booking”",
+          "id": "booking",
+          "box": [64.052, 82.03, 11, 11],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "agent “Reservation desk”",
+          "id": "desk",
+          "box": [18.04800000000001, 148.448, 127.008, 38.016000000000005],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "agent “Information desk”",
+          "id": "info",
+          "box": [170.04600000000002, 148.448, 127.008, 38.016000000000005],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "storage “Offers”",
+          "id": "offers",
+          "box": [170.04600000000002, 211.46, 127.008, 38.016000000000005],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "storage “Reservations”",
+          "id": "reservations",
+          "box": [18.04800000000001, 211.46, 127.008, 38.016000000000005],
+          "points": null
+        },
+        {
+          "kind": "node",
+          "on": "channel “questions”",
+          "id": "question",
+          "box": [240.05, 82.03, 11, 11],
+          "points": null
+        }
+      ],
+      "whole": "the whole diagram",
+      "problems": []
+    },
+    "why": ""
+  }
+}
