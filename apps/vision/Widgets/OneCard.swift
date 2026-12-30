@@ -11,10 +11,10 @@ struct OneCard: Widget {
         ) { entry in
             OneCardView(entry: entry)
         }
-        .configurationDisplayName("Next up")
-        .description("What waits for you.")
-        .supportedFamilies([.systemSmall, .systemMedium])
-        // The line at the bottom goes from edge to edge.
+        .configurationDisplayName("Up next")
+        .description("What waits for you, who’s at work, and what comes.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        // The water at the bottom goes from edge to edge.
         .contentMarginsDisabled()
         .pushHandler(OneCardPush.self)
     }
@@ -26,13 +26,14 @@ struct OneCardTimeline: AppIntentTimelineProvider {
     func snapshot(for choice: OneCardChoice, in context: Context) async -> OneCardEntry {
         // The gallery shows what it can be, and at once.
         if context.isPreview { return .sample }
-        let memory = await OneCardReader.shared.read(watching: choice.coordinatorID != nil)
+        let memory = await OneCardReader.shared.read(for: choice.coordinatorID)
         return OneCardPlan(memory, only: choice.coordinatorID, at: .now).entries.first ?? .sample
     }
 
     func timeline(for choice: OneCardChoice, in context: Context) async -> Timeline<OneCardEntry> {
-        let memory = await OneCardReader.shared.read(watching: choice.coordinatorID != nil)
-        let plan = OneCardPlan(memory, only: choice.coordinatorID, at: .now)
+        let memory = await OneCardReader.shared.read(for: choice.coordinatorID)
+        let plan = OneCardPlan(
+            memory, only: choice.coordinatorID, at: .now, isLarge: context.family == .systemLarge)
         await OneCardReader.shared.shows(plan, for: choice.coordinatorID)
         return Timeline(entries: plan.entries, policy: .after(plan.asksAgain))
     }

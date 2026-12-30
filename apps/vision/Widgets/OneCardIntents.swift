@@ -74,7 +74,7 @@ private func tellOtherCards() async {
 
 /// Whose things a widget has.
 struct OneCardChoice: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Next up"
+    static let title: LocalizedStringResource = "Up next"
 
     @Parameter(title: "Coordinator") var coordinator: ChosenCoordinator?
 

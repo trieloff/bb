@@ -10,6 +10,8 @@ struct OneCardStage {
 
     var entries: [String] = []
     var held: [String] = []
+    /// More of the queue's answer, as an older plugin has less.
+    var numbers = ""
     var memory = OneCardMemory()
 
     static func at(_ minutes: Double) -> Date { now + minutes * 60 }
@@ -48,7 +50,34 @@ struct OneCardStage {
             """
             {"result":{"entries":[\(entries.joined(separator: ","))],
              "held":[\(held.joined(separator: ","))],
-             "coordinators":{"total":45,"working":9}}}
+             "coordinators":{"total":45,"working":9}\(numbers)}}
+            """.utf8)
+    }
+
+    static let allNumbers =
+        #","pulls":{"open":20,"draft":26,"failing":4,"passing":12},"issues":138,"mergedLastDay":9"#
+
+    /// Four threads at work, and two automations, the first in so many minutes.
+    static func next(in minutes: Double = 100, runs: Int = 4) -> Data {
+        func time(_ minutes: Double) -> String {
+            at(minutes).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        }
+        let running = [("Anchor", -130, 142), ("Move the invoices", -62, 176), ("Webshop", -38, 66), ("Fern", -26, 264)]
+            .prefix(runs).map { name, since, hue in
+                """
+                {"threadId":"\(name.lowercased().replacing(" ", with: "-"))","title":"\(name)",
+                 "since":"\(time(Double(since)))","expectedEnd":null,"hue":\(hue)}
+                """
+            }
+        let automations = [("Nightly", minutes), ("Measure", minutes + 58)].map { name, at in
+            #"{"id":"\#(name.lowercased())","name":"\#(name)","at":"\#(time(at))","threadId":null}"#
+        }
+        return Data(
+            """
+            {"result":{"running":[\(running.joined(separator: ","))],
+             "automations":[\(automations.joined(separator: ","))],"snoozes":[],
+             "omitted":{"running":2,"automations":0,"snoozes":0},"active":6,"unread":4,
+             "generatedAt":"\(time(0))"}}
             """.utf8)
     }
 
@@ -88,12 +117,13 @@ struct OneCardStage {
     }
 
     /// Read at this many minutes from now.
-    func read(_ minutes: Double = 0, hasWork: Bool = true) -> OneCardMemory {
+    func read(_ minutes: Double = 0, hasWork: Bool = true, next: Data? = nil) -> OneCardMemory {
         var memory = memory
         memory.receive(queue, at: Self.at(minutes))
         memory.flock = Self.flock
         memory.flockReadAt = Self.at(minutes)
         if hasWork { memory.work = Self.work }
+        memory.next[OneCardPlan.key(nil)] = next.map { .init(answer: $0, readAt: Self.at(minutes)) }
         return memory
     }
 }
@@ -318,6 +348,89 @@ struct OneCardPlanTests {
         #expect(gist([question]) != gist([]))
         let attention = try PluginAnswer.result(Attention.self, Stage(entries: [question]).queue)
         #expect(OneCardPlan.gist(of: attention, only: nil) == gist([question]))
+    }
+}
+
+struct OneCardDeskTests {
+    private typealias Stage = OneCardStage
+    private let now = OneCardStage.now
+
+    private func desk(_ stage: Stage, next: Data? = nil, only id: String? = nil) -> OneCardDesk {
+        OneCardPlan(stage.read(next: next), only: id, at: now).entries[0].desk
+    }
+
+    @Test func leavesOutWhatIsNotKnown() {
+        let entries = [
+            Stage.entry("q", "question"), Stage.entry("s", "stuck", of: "Orchard"),
+            Stage.entry("l1", "loose"), Stage.entry("l2", "loose"),
+        ]
+        let older = desk(Stage(entries: entries))
+        #expect(older.numbers == [.forYou: 3, .failing: 1])
+        #expect(older.next == nil)
+        let all = desk(Stage(entries: entries, numbers: Stage.allNumbers), next: Stage.next())
+        #expect(
+            all.numbers == [
+                .forYou: 3, .failing: 1, .active: 6, .unread: 4, .issues: 138, .passing: 12, .red: 4,
+                .draft: 26, .merged: 9,
+            ])
+        #expect(all.next?.running.map(\.hue) == [142, 176, 66, 264])
+    }
+
+    /// Of all of them it would only be a wrong number.
+    @Test func countsNothingOfOthersForOneCoordinator() {
+        let stage = Stage(entries: [Stage.entry("q", "question")], numbers: Stage.allNumbers)
+        #expect(desk(stage, next: Stage.next(), only: "fern").numbers == [.forYou: 0, .failing: 0])
+    }
+
+    @Test func movesTheLineOfTimeOnlyWhereItShows() {
+        let asking = Stage(entries: [Stage.entry("q", "question")]).read(next: Stage.next())
+        func times(_ memory: OneCardMemory, isLarge: Bool) -> [Date] {
+            OneCardPlan(memory, only: nil, at: now, isLarge: isLarge).entries.map(\.date)
+        }
+        let all = [0.0, 15, 30, 45, 60].map(Stage.at)
+        #expect(times(asking, isLarge: false) == [all[0], all[4]])
+        #expect(times(asking, isLarge: true) == all)
+        #expect(times(Stage().read(next: Stage.next()), isLarge: false) == all)
+        #expect(times(Stage().read(), isLarge: true) == [all[0], all[4]])
+    }
+}
+
+struct OneCardAxisTests {
+    /// 14:32
+    private let now = OneCardStage.now
+
+    private func axis(_ minutes: Double...) -> OneCardAxis {
+        OneCardAxis(
+            minutes.map {
+                .init(date: OneCardStage.at($0), kind: .automation(.init(id: "\($0)", name: "\($0)", date: OneCardStage.at($0))))
+            }, at: now)
+    }
+
+    private func hour(_ hour: Int) -> Date { Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: now)! }
+
+    @Test func reachesToWhatComesNext() {
+        #expect(axis().start == hour(13) && axis().step == 3600)
+        let soon = axis(60, 200, 400)
+        #expect(soon.step == 3600 && soon.marks.count == 1, "15:32 is there, 17:52 has no room for its name")
+        #expect(axis(150).step == 3600 && axis(150, 155).marks.count == 2)
+        #expect(axis(300).step == 7200 && axis(300).start == hour(12))
+        #expect(axis(500).step == 10800 && axis(500).start == hour(12))
+        for axis in [axis(), soon, axis(300), axis(500)] {
+            #expect(!axis.hasGap && axis.end == 1)
+            #expect((0.14...0.36).contains(axis.place(now)), "There's a past, but more of what's ahead")
+        }
+    }
+
+    @Test func putsWhatIsFarOffInTheLastColumn() {
+        let sunday = axis(4 * 24 * 60, 5 * 24 * 60)
+        #expect(sunday.hasGap && sunday.marks.count == 1 && sunday.step == 3600)
+        #expect(sunday.place(of: sunday.marks[0]) == 0.8)
+        #expect(sunday.place(OneCardStage.at(600)) == sunday.end, "A bar ends before the gap")
+    }
+
+    @Test func gathersMarksWithoutRoomForTheirNames() {
+        let marks = OneCardMark.gathered(axis(20, 40, 140))
+        #expect(marks.map(\.name) == ["20.0, 40.0", "140.0"])
     }
 }
 

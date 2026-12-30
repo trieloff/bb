@@ -63,30 +63,35 @@ final class WidgetCalls {
 
     /// The Home Screen comes next.
     private func checkWhileLeaving() async {
-        guard pending != nil else { return }
         pending?.cancel()
-        await UIApplication.finish { await self.check() }
+        await UIApplication.finish { await self.check(isLeaving: true) }
     }
 
-    func check(_ attention: Attention?, at now: Date = .now) async {
+    /// - Parameter running: who's at work, if that matters now.
+    func check(_ attention: Attention?, running: [String]? = nil, at now: Date = .now) async {
         guard let attention else { return }
         let widgets = Set(await world.widgets())
         guard !widgets.isEmpty else { return }
         let memory = world.memory()
         let isOld = memory.readAt.map { now.timeIntervalSince($0) > OneCardPlan.patience } ?? true
         let gists = widgets.map { ($0, OneCardPlan.gist(of: attention, only: $0)) }
-        let isSo = gists.allSatisfy { memory.shown[OneCardPlan.key($0.0)] == $0.1 }
+        let shown = memory.next(for: nil, at: now)?.running.map(\.threadId)
+        let hasOthers = widgets.contains(nil) && running != nil && shown != nil && running != shown
+        let isSo = !hasOthers && gists.allSatisfy { memory.shown[OneCardPlan.key($0.0)] == $0.1 }
         guard isOld || !isSo else { return }
-        let news = gists.map { "\(OneCardPlan.key($0.0)) \($0.1)" }.sorted()
+        let news = gists.map { "\(OneCardPlan.key($0.0)) \($0.1)" }.sorted() + (hasOthers ? running ?? [] : [])
         if let told, told.gists == news, now.timeIntervalSince(told.at) < Self.pause { return }
         told = (news, now)
         world.call()
     }
 
-    private func check() async {
+    private func check(isLeaving: Bool = false) async {
         pending = nil
         // A server without the queue has nothing for widgets.
         guard board.hasQueue else { return }
-        await check(board.desk.attention)
+        // While the app is in front, threads begin and end too often to tell of each.
+        let running = UpNext(threads: board.threads, decisions: board.decisions, agenda: [], at: .now)
+            .runs.prefix(OneCardNext.most).map(\.id)
+        await check(board.desk.attention, running: isLeaving ? running : nil)
     }
 }

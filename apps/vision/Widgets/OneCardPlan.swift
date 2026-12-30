@@ -33,6 +33,7 @@ enum OneCardFace: Equatable, Sendable {
 struct OneCardEntry: TimelineEntry, Equatable {
     let date: Date
     let face: OneCardFace
+    var desk = OneCardDesk()
 }
 
 /// What a widget shows from now on. All that can be known ahead is in there: how long
@@ -50,10 +51,12 @@ struct OneCardPlan {
     static let retryWait: TimeInterval = 15 * 60
     static let patience: TimeInterval = 60 * 60
     static let troubleTime: TimeInterval = 8
+    /// How often the line of time goes on.
+    static let pace: TimeInterval = 15 * 60
 
     init(
         _ memory: OneCardMemory, only coordinatorID: String?, at now: Date,
-        calendar: Calendar = .current
+        isLarge: Bool = false, calendar: Calendar = .current
     ) {
         let hour = calendar.component(.hour, from: now)
         let usual = hour >= 23 || hour < 6 ? Self.nightWait : Self.dayWait
@@ -100,15 +103,22 @@ struct OneCardPlan {
             faces = [.init(date: now, face: resting)]
         }
         if oldAt > now {
+            let desk = view.desk(isLarge: isLarge)
+            let settled = faces[faces.count - 1].date
+            var times: Set<Date> = []
             // "Yesterday" is another day by then.
             if case .card = resting,
                 let midnight = calendar.nextDate(
                     after: now, matching: DateComponents(hour: 0, minute: 0),
-                    matchingPolicy: .nextTime),
-                midnight < oldAt, midnight > faces[faces.count - 1].date
+                    matchingPolicy: .nextTime)
             {
-                faces.append(.init(date: midnight, face: resting))
+                times.insert(midnight)
             }
+            if desk.next?.upNext(at: now).isEmpty == false, isLarge || view.stops.isEmpty {
+                times.formUnion(stride(from: settled + Self.pace, to: oldAt, by: Self.pace))
+            }
+            faces += times.filter { settled < $0 && $0 < oldAt }.sorted().map { .init(date: $0, face: resting) }
+            faces = faces.map { .init(date: $0.date, face: $0.face, desk: desk) }
             faces.append(.init(date: oldAt, face: .silent(since: readAt)))
         }
         entries = faces
@@ -196,6 +206,19 @@ private struct OneCardLook {
         }
     }
 
+    func desk(isLarge: Bool) -> OneCardDesk {
+        let next = memory.next(for: coordinatorID, at: now)
+        var desk = OneCardDesk(
+            attention, stops: stops, next: next, isForOne: coordinatorID != nil,
+            one: coordinators.first { $0.id == coordinatorID })
+        if isLarge, next?.upNext(at: now).isEmpty != false { desk.water = water }
+        return desk
+    }
+
+    private var water: WaterLayers? {
+        memory.water.flatMap { WaterLayers($0, of: coordinatorID, at: now) }
+    }
+
     var resting: OneCardFace {
         let asOf = memory.hasFailed ? memory.readAt : nil
         if let stop = stops.first {
@@ -208,7 +231,7 @@ private struct OneCardLook {
                 name: one?.title?.withoutCoordinator, headline: isFresh ? one?.headline : nil,
                 coordinators: attention.coordinators.total,
                 caption: one.flatMap { Pace(id: $0.id, hours: $0.hours).caption },
-                water: memory.water.flatMap { WaterLayers($0, of: coordinatorID, at: now) }, at: memory.readAt ?? now))
+                water: water, at: memory.readAt ?? now))
     }
 }
 
@@ -268,6 +291,24 @@ extension OneCardEntry {
         ]
         entry.recommended = "teal"
         entry.waiting = 3
-        return Self(date: .now, face: .card(.one(entry), count: 4, asOf: nil))
+        let now = Date.now
+        let next = OneCardNext(
+            running: [
+                .init(threadId: "invoices", title: "Move the invoices", since: now - 60 * 60, hue: 176),
+                .init(threadId: "webshop", title: "Webshop", since: now - 40 * 60, hue: 66),
+                .init(threadId: "anchor", title: "Anchor", since: now - 105 * 60, hue: 142),
+                .init(threadId: "fern", title: "Fern", since: now - 25 * 60, hue: 264),
+            ],
+            automations: [
+                .init(id: "nightly", name: "Nightly", at: now + 100 * 60, threadId: nil),
+                .init(id: "measure", name: "Measure", at: now + 165 * 60, threadId: nil),
+            ])
+        return Self(
+            date: now, face: .card(.one(entry), count: 4, asOf: nil),
+            desk: .init(
+                numbers: [
+                    .forYou: 3, .failing: 1, .active: 6, .unread: 4, .issues: 138, .passing: 12, .red: 4,
+                    .draft: 26, .merged: 9,
+                ], next: next))
     }()
 }

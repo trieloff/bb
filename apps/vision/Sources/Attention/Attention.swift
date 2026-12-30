@@ -15,6 +15,7 @@ struct Attention: Equatable, Sendable {
     var pulls: Pulls?
     var issues: Int?
     var mergedLastHour: Int?
+    var mergedLastDay: Int?
 
     struct Coordinators: Equatable, Sendable, Decodable {
         var total = 0
@@ -25,6 +26,8 @@ struct Attention: Equatable, Sendable {
         let open: Int
         let draft: Int
         let failing: Int
+        /// Open ones whose checks passed; nil where the server doesn't say.
+        var passing: Int?
     }
 
     struct HeldAnswer: Equatable, Sendable, Identifiable {
@@ -281,7 +284,7 @@ extension KnownElements: Sendable where Element: Sendable {}
 
 extension Attention: Decodable {
     private enum Key: CodingKey {
-        case entries, later, covers, held, coordinators, pulls, issues, mergedLastHour
+        case entries, later, covers, held, coordinators, pulls, issues, mergedLastHour, mergedLastDay
     }
 
     init(from decoder: any Decoder) throws {
@@ -297,6 +300,7 @@ extension Attention: Decodable {
         pulls = try values.decodeIfPresent(Pulls.self, forKey: .pulls)
         issues = try values.decodeIfPresent(Int.self, forKey: .issues)
         mergedLastHour = try values.decodeIfPresent(Int.self, forKey: .mergedLastHour)
+        mergedLastDay = try values.decodeIfPresent(Int.self, forKey: .mergedLastDay)
     }
 }
 

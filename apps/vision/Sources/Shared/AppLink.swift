@@ -5,6 +5,7 @@ enum AppLink {
     static let scheme = "bbvision"
 
     static let inbox = URL(string: "\(scheme)://inbox")!
+    static let work = URL(string: "\(scheme)://work")!
     static let projects = URL(string: "\(scheme)://projects")!
 
     /// The Inbox with this in front.

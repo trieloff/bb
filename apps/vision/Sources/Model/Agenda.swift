@@ -5,14 +5,7 @@ import Observation
 @MainActor
 @Observable
 final class Agenda {
-    /// One that only runs a script wants nobody, and isn't here.
-    struct Item: Equatable, Identifiable, Sendable {
-        let id, name: String
-        let date: Date
-        /// Nil if it begins a thread of its own.
-        var threadID: String?
-        var projectName = ""
-    }
+    typealias Item = UpNext.Automation
 
     /// The next one first.
     private(set) var items: [Item] = []

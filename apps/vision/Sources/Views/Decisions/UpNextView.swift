@@ -347,14 +347,4 @@ extension Date {
         default: "\(minutes / 60) h"
         }
     }
-
-    /// A time that's only a guess: "17:30", "Tue 09:00", or the day alone if it's far off.
-    func guess(from now: Date, _ calendar: Calendar = .current) -> String {
-        if calendar.isDate(self, inSameDayAs: now) {
-            return formatted(date: .omitted, time: .shortened)
-        }
-        let day = formatted(.dateTime.weekday(.abbreviated))
-        return timeIntervalSince(now) < 86400
-            ? "\(day) \(formatted(date: .omitted, time: .shortened))" : day
-    }
 }

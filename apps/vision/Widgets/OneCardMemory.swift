@@ -48,6 +48,11 @@ struct OneCardMemory: Codable, Sendable {
         let at: Date
     }
 
+    struct Kept: Codable, Sendable {
+        let answer: Data
+        let readAt: Date
+    }
+
     var server: ServerProfile?
     var need: Need?
     /// The server's answer, as it came.
@@ -61,6 +66,9 @@ struct OneCardMemory: Codable, Sendable {
     /// The answer about the week's work, as it came. A server may have none.
     var work: Data?
     var workReadAt: Date?
+    /// The answers about who's at work and what comes, as they came, by whose they are. A
+    /// server may have none.
+    var next: [String: Kept] = [:]
     var given: [Given] = []
     var trouble: Trouble?
     /// What a widget shows now, by whose things it has; see `OneCardPlan.gist`.
@@ -72,6 +80,14 @@ struct OneCardMemory: Codable, Sendable {
 
     var coordinators: [ServerLink.Coordinator] {
         flock.flatMap { try? ServerLink.coordinators(in: $0) } ?? []
+    }
+
+    /// Nil if it wasn't read within the hour before `now`.
+    func next(for coordinatorID: String?, at now: Date) -> OneCardNext? {
+        next[OneCardPlan.key(coordinatorID)].flatMap { kept in
+            now.timeIntervalSince(kept.readAt) < OneCardPlan.patience
+                ? try? PluginAnswer.result(OneCardNext.self, kept.answer) : nil
+        }
     }
 
     var water: Water? { work.flatMap { try? ServerLink.water(in: $0) } }
@@ -111,18 +127,52 @@ actor OneCardReader {
     private static let flockAge: TimeInterval = 3 * 60 * 60
     private static let headlineAge: TimeInterval = 10 * 60
     private static let workAge: TimeInterval = 60 * 60
+    /// Answering several things one after the other changes little of it.
+    private static let nextAge: TimeInterval = 60
 
     private var underWay: Task<OneCardMemory, Never>?
     /// Stays signed in for as long as the system lets the widgets run.
     private var link: ServerLink?
 
-    /// `watching` is for a widget with one coordinator.
-    func read(watching: Bool = false) async -> OneCardMemory {
+    /// For a widget with all, or with one coordinator.
+    func read(for coordinatorID: String? = nil) async -> OneCardMemory {
+        async let next: Void = readNext(for: coordinatorID)
+        _ = await readQueue(isForOne: coordinatorID != nil)
+        await next
+        return OneCardMemory.load()
+    }
+
+    private func readQueue(isForOne: Bool) async -> OneCardMemory {
         if let underWay { return await underWay.value }
-        let task = Task { await ask(flockAge: watching ? Self.headlineAge : Self.flockAge) }
+        let task = Task { await ask(flockAge: isForOne ? Self.headlineAge : Self.flockAge) }
         underWay = task
         defer { underWay = nil }
         return await task.value
+    }
+
+    private func readNext(for coordinatorID: String?) async {
+        let key = OneCardPlan.key(coordinatorID)
+        let (server, before) = (AppGroup.server, OneCardMemory.load())
+        if before.server == server, let kept = before.next[key],
+            Date.now.timeIntervalSince(kept.readAt) < Self.nextAge
+        {
+            return
+        }
+        do {
+            if link == nil || link?.profile != server { link = try ServerLink.current() }
+            guard let link else { return }
+            let answer = try await link.call(
+                "listUpNext", coordinatorID.map { ["coordinatorId": $0] } ?? [:])
+            _ = try PluginAnswer.result(OneCardNext.self, answer)
+            _ = change {
+                // Another server has other threads.
+                if $0.server == server { $0.next[key] = .init(answer: answer, readAt: .now) }
+            }
+        } catch ServerLink.Failure.status(404) {
+            _ = change { $0.next[key] = nil }
+        } catch {
+            // What was read last stays for an hour.
+        }
     }
 
     private func change(_ edit: (inout OneCardMemory) -> Void) -> OneCardMemory {
