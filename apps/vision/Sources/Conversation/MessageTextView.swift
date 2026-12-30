@@ -196,14 +196,12 @@ struct InlineText: View {
 
     var body: some View {
         let pieces = text.codePieces
+        let drawn = drawn(pieces)
+        let words = Text(drawn).tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil)
         Group {
-            if isSelectable { words(pieces).textSelection(.enabled) } else { words(pieces) }
+            if isSelectable { words.textSelection(.enabled) } else { words }
         }
-        .modifier(CodeTouches(pieces: pieces, hasMenu: isSelectable, copied: $copied))
-    }
-
-    private func words(_ pieces: [CodePiece]) -> some View {
-        drawn(pieces).marked.tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil)
+        .modifier(CodeTouches(pieces: pieces, drawn: drawn, hasMenu: isSelectable, copied: $copied))
     }
 
     private func drawn(_ pieces: [CodePiece]) -> AttributedString {

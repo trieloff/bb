@@ -1,11 +1,6 @@
 import SwiftUI
 
-/// Which of the pieces of code in a text a part of it belongs to, to find where it's drawn.
-struct CodeMark: TextAttribute {
-    let index: Int
-}
-
-/// The same in the text itself, before it's drawn.
+/// Which piece of the code in a text this is.
 enum CodeIndex: AttributedStringKey {
     typealias Value = Int
     static let name = "codeIndex"
@@ -27,24 +22,13 @@ extension AttributedString {
             return text.trimmed == nil ? nil : CodePiece(range: range, text: text)
         }
     }
-
-    /// As a `Text` that tells where each piece with a `CodeIndex` is drawn.
-    var marked: Text {
-        let parts = runs[CodeIndex.self]
-        guard parts.contains(where: { $0.0 != nil }) else { return Text(self) }
-        var words = LocalizedStringKey.StringInterpolation(literalCapacity: 0, interpolationCount: 0)
-        for (index, range) in parts {
-            let part = Text(AttributedString(self[range]))
-            words.appendInterpolation(index.map { part.customAttribute(CodeMark(index: $0)) } ?? part)
-        }
-        return Text(LocalizedStringKey(stringInterpolation: words))
-    }
 }
 
 /// Takes the touches of the code in a text: a tap copies it, and holding it opens a menu.
 struct CodeTouches: ViewModifier {
-    @Environment(\.sky) private var sky
     let pieces: [CodePiece]
+    /// The text as it's drawn, with a `CodeIndex` on each of them.
+    let drawn: AttributedString
     /// Not where holding it does something else.
     let hasMenu: Bool
     /// The one that was just copied.
@@ -59,12 +43,8 @@ struct CodeTouches: ViewModifier {
             content
                 .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
                     GeometryReader { proxy in
-                        let places = CodePlace.all(in: layouts, proxy)
-                        ForEach(places) { place in
-                            if pieces.indices.contains(place.piece) { touch(place) }
-                        }
-                        if let first = places.first(where: { $0.piece == copied }) {
-                            CopiedSign(place: first.frame, width: proxy.size.width)
+                        CodeLayer(pieces: pieces, hasMenu: hasMenu, copied: copied, width: proxy.size.width, copy: copy) {
+                            CodePlace.all(of: drawn, in: layouts, proxy)
                         }
                     }
                     // The text has them as actions.
@@ -85,12 +65,53 @@ struct CodeTouches: ViewModifier {
         }
     }
 
+    private func copy(_ index: Int) {
+        UIPasteboard.general.string = pieces[index].text
+        count += 1
+        copied = index
+        AccessibilityNotification.Announcement("Copied").post()
+    }
+}
+
+/// One for all the code in a text, as a thread has hundreds of pieces. Only the one under the
+/// finger or the pointer gets a view of its own, with its menu.
+private struct CodeLayer: View {
+    @Environment(\.sky) private var sky
+    let pieces: [CodePiece]
+    let hasMenu: Bool
+    let copied: Int?
+    let width: Double
+    let copy: (Int) -> Void
+    let places: () -> [CodePlace]
+    @State private var near: CodePlace.ID?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            #if os(visionOS)
+                // Nobody tells an app where someone looks, so what lights up has to be there.
+                ForEach(places()) { touch($0) }
+            #else
+                Color.clear
+                    .contentShape(.interaction, CodeOutline(places: places))
+                    .onTapGesture { point in place(at: point).map { copy($0.piece) } }
+                    .gesture(TouchDown { near = place(at: $0)?.id })
+                    .onContinuousHover { phase in
+                        if case .active(let point) = phase { near = place(at: point)?.id }
+                    }
+                if let near, let place = places().first(where: { $0.id == near }) { touch(place) }
+            #endif
+            if let copied, let first = places().first(where: { $0.piece == copied }) {
+                CopiedSign(place: first.frame, width: width)
+            }
+        }
+    }
+
+    private func place(at point: CGPoint) -> CodePlace? { places().first { $0.area.contains(point) } }
+
     @ViewBuilder
     private func touch(_ place: CodePlace) -> some View {
-        let area = place.frame.insetBy(dx: -CodePlace.reach, dy: 0)
         let spot = Color.clear
             .contentShape([.interaction, .hoverEffect], .rect(cornerRadius: 4))
-            // For eyes and a pointer.
             .hoverEffect()
             .onTapGesture { copy(place.piece) }
         Group {
@@ -104,17 +125,45 @@ struct CodeTouches: ViewModifier {
                 spot
             }
         }
-        .frame(width: area.width, height: area.height)
-        .offset(x: area.minX, y: area.minY)
-    }
-
-    private func copy(_ index: Int) {
-        UIPasteboard.general.string = pieces[index].text
-        count += 1
-        copied = index
-        AccessibilityNotification.Announcement("Copied").post()
+        .frame(width: place.area.width, height: place.area.height)
+        .offset(x: place.area.minX, y: place.area.minY)
+        .id(place.id)
     }
 }
+
+/// Where the code is, which is only asked for once something touches the text.
+private struct CodeOutline: Shape {
+    nonisolated(unsafe) let places: () -> [CodePlace]
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        places().reduce(into: Path()) { $0.addRect($1.area) }
+    }
+}
+
+#if !os(visionOS)
+/// Says where a finger comes down, and leaves the touch to others.
+private struct TouchDown: UIGestureRecognizerRepresentable {
+    let act: (CGPoint) -> Void
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> CoordinateSpaceConverter { converter }
+
+    func makeUIGestureRecognizer(context: Context) -> Recognizer { Recognizer() }
+
+    func updateUIGestureRecognizer(_ recognizer: Recognizer, context: Context) {
+        let converter = context.coordinator
+        recognizer.act = { act(converter.localLocation) }
+    }
+
+    final class Recognizer: UIGestureRecognizer {
+        var act: (() -> Void)?
+
+        override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+            act?()
+            state = .failed
+        }
+    }
+}
+#endif
 
 /// Where a piece of code stands in one line. One that goes on in the next has several.
 struct CodePlace: Identifiable, Equatable {
@@ -122,30 +171,67 @@ struct CodePlace: Identifiable, Equatable {
     let piece: Int
     let frame: CGRect
 
-    /// How far beside it a finger still finds it: some are only a letter.
-    static let reach = 4.0
+    /// A finger finds it a little beside it too: some are only a letter.
+    var area: CGRect { frame.insetBy(dx: -4, dy: 0) }
 
-    static func all(in layouts: Text.LayoutKey.Value, _ proxy: GeometryProxy) -> [Self] {
+    static func all(of text: AttributedString, in layouts: Text.LayoutKey.Value, _ proxy: GeometryProxy) -> [Self] {
+        guard let layout = layouts.first else { return [] }
+        let origin = proxy[layout.origin]
+        let code = CodeLetters(text)
         var places: [Self] = []
-        for layout in layouts {
-            let origin = proxy[layout.origin]
-            for line in layout.layout {
-                let height = line.typographicBounds.rect
-                for run in line {
-                    guard let piece = run[CodeMark.self]?.index else { continue }
-                    let run = run.typographicBounds.rect
-                    let frame = CGRect(x: run.minX, y: height.minY, width: run.width, height: height.height)
-                        .offsetBy(dx: origin.x, dy: origin.y)
-                    // Signs from another font are a run of their own.
-                    if let last = places.last, last.piece == piece, last.frame.minY == frame.minY {
-                        places[places.count - 1] = .init(id: last.id, piece: piece, frame: last.frame.union(frame))
-                    } else {
-                        places.append(.init(id: places.count, piece: piece, frame: frame))
-                    }
+        var paragraph = 0
+        var zero: Text.Layout.CharacterIndex?
+        for line in layout.layout {
+            // The letters are counted anew in each paragraph, and one without any draws nothing.
+            guard let first = line.lazy.compactMap({ $0.characterIndices.min() }).min() else { continue }
+            if zero == nil { zero = first } else if first == zero { paragraph += 1 }
+            guard let zero else { continue }
+            let height = line.typographicBounds.rect
+            for run in line {
+                guard let letter = run.characterIndices.first,
+                    let piece = code.piece(at: zero.distance(to: letter), in: paragraph)
+                else { continue }
+                let bounds = run.typographicBounds.rect
+                let frame = CGRect(x: bounds.minX, y: height.minY, width: bounds.width, height: height.height)
+                    .offsetBy(dx: origin.x, dy: origin.y)
+                // Signs from another font are a run of their own.
+                if let last = places.last, last.piece == piece, last.frame.minY == frame.minY {
+                    places[places.count - 1] = .init(id: last.id, piece: piece, frame: last.frame.union(frame))
+                } else {
+                    places.append(.init(id: places.count, piece: piece, frame: frame))
                 }
             }
         }
         return places
+    }
+}
+
+/// Which letters of a text are code, by paragraph as a layout counts them, in UTF-16.
+struct CodeLetters {
+    private let starts: [Int]
+    private let code: [(range: Range<Int>, piece: Int)]
+
+    init(_ text: AttributedString) {
+        var length = 0
+        code = text.runs[CodeIndex.self].compactMap { piece, range in
+            let start = length
+            length += text[range].characters.reduce(0) { $0 + $1.utf16.count }
+            return piece.map { (start..<length, $0) }
+        }
+        var starts: [Int] = []
+        let words = String(text.characters) as NSString
+        words.enumerateSubstrings(
+            in: NSRange(location: 0, length: words.length), options: [.byParagraphs, .substringNotRequired]
+        ) { _, range, _, _ in
+            if range.length > 0 { starts.append(range.location) }
+        }
+        self.starts = starts
+    }
+
+    func piece(at letter: Int, in paragraph: Int) -> Int? {
+        guard starts.indices.contains(paragraph) else { return nil }
+        let place = starts[paragraph] + letter
+        return code.first { $0.range.contains(place) }?.piece
     }
 }
 
@@ -197,15 +283,26 @@ private struct CodePreview: View {
     let sky: SkyColours?
 
     var body: some View {
-        Text(code)
-            .font(.code(.body))
-            .foregroundStyle(Shade.inWords)
-            .lineLimit(6)
+        NoWider(than: 300) { Text(code).font(.code(.body)).foregroundStyle(Shade.inWords).lineLimit(6) }
             .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .frame(maxWidth: 360)
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 12)
             .background(Shade.linkGround)
             .background { Rectangle().fill(sky.map { AnyShapeStyle($0.ground) } ?? AnyShapeStyle(.background)) }
+    }
+}
+
+/// As wide as what's in it, up to a limit. A menu asks what it lifts for its size without saying
+/// how much room there is, and a long text would answer as if it had one line.
+private struct NoWider: Layout {
+    let than: Double
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let words = subviews.first else { return .zero }
+        let whole = words.sizeThatFits(.unspecified)
+        return whole.width <= than ? whole : words.sizeThatFits(.init(width: than, height: nil))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: .init(bounds.size))
     }
 }
