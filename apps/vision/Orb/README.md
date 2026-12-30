@@ -37,6 +37,9 @@ When several are true: connecting, speaking, working, muted, listening.
 `UIImageAsset`: the one set works on both grounds. Five states are the most CarPlay takes, and these are five.
 Order them connecting first. With Reduce Motion, give it the frame at `still * frames` alone.
 
+The frames lie in `../Sources/Car/Orb`. After a change to `orb.json` or `orb.shader`, make them anew there with
+`orb frames`; the top of `tools/orb.swift` says how.
+
 Send the frames as files. Drawing them in the app needs the GPU, which iOS may refuse while the phone is locked.
 
 ## Apple Watch
@@ -61,7 +64,7 @@ swiftc -O -parse-as-library OrbRenderer.swift tools/*.swift -o "$tool"
 | -------------------------- | ----------------------------------- | ------------------------------------------------------ |
 | App (`PageTalk.levels`)    | input and output, about 15 a second | there, as `.thinking`                                  |
 | Watch (`OpenLine.level`)   | about 10 a second                   | there, as `OpenLine.isWorking`                         |
-| CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | missing, the same place                                |
+| CarPlay (`OpenLine`)       | known, but CarPlay can't show it    | the same                                               |
 | Browser (`voice.levels()`) | at any time                         | `state.thinking` is there; `statusText` doesn't use it |
 | Live Activity, widgets     | none needed                         | the app has none for the talk yet                      |
 

@@ -55,14 +55,16 @@ enum CarPlan {
 
     /// How the talk looks. CarPlay takes no more than five.
     enum Voice: String, CaseIterable {
-        case connecting, listening, speaking, muted
+        case connecting, listening, working, speaking, muted
 
-        var words: String {
+        /// The same as elsewhere, with its words and times.
+        var orb: OrbState {
             switch self {
-            case .connecting: "Connecting"
-            case .listening: "Listening"
-            case .speaking: "Speaking"
-            case .muted: "Muted"
+            case .connecting: .connecting
+            case .listening: .listening
+            case .working: .working
+            case .speaking: .speaking
+            case .muted: .muted
             }
         }
 
@@ -72,7 +74,9 @@ enum CarPlan {
             switch line.state {
             case .idle, .over: return nil
             case .connecting, .broken: self = .connecting
-            case .open: self = line.voice == .doubbleV ? .speaking : line.isMuted ? .muted : .listening
+            case .open:
+                self =
+                    line.voice == .doubbleV ? .speaking : line.isWorking ? .working : line.isMuted ? .muted : .listening
             }
         }
     }
