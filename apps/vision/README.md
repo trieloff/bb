@@ -1515,6 +1515,21 @@ apart, by the ending, the type or the `kind` the Decisions plugin gives.
 
 Where nothing can move, as in the car, there's a film's still or the sign of what it is.
 
+## Recordings
+
+A link to a wav, mp3, m4a, aac, caf, aiff or flac file that stands alone in its paragraph or list
+item is a player (`Sources/Recordings`). One among other words or in a table stays a link, with its
+player below the answer. A message's attachments have the same row. On cards and in surfaces it's
+a link.
+
+- `RecordingPlayer` belongs to no view, so it goes on while its row is let go of. It stops when the
+  person leaves the thread, the app goes to the background or somebody talks with bb.
+- `SoundTurn` has the device's sound: one recording or film at a time. Whatever else is to be heard
+  takes its turn there.
+- They load as films do. `Wave` measures one once, off the main thread, and `Stills` keeps that.
+- `RecordingRow.height` is what `RowRuler` goes by: change a row's paddings only there.
+- In a simulator they play without a sound.
+
 ## Diagrams
 
 Agents write [FMC](http://www.fmc-modeling.org) diagrams in Graphviz's language, in a code block

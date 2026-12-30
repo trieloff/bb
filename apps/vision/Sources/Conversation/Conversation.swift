@@ -129,6 +129,8 @@ final class Conversation {
 
     /// What's known of the pictures in it.
     let pictures = PictureFates()
+    /// And of its recordings.
+    let recordings = Recordings()
     @ObservationIgnored let session: ServerSession
     @ObservationIgnored private var fetches: [String: Task<Bool, Never>] = [:]
     /// Up to when the person has read the thread, as the list of threads has it.

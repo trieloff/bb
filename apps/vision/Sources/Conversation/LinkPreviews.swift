@@ -386,7 +386,7 @@ extension MessageText {
         func add(_ text: AttributedString, inParagraph: Bool = false) {
             for run in text.runs {
                 guard let link = run.link, ["http", "https"].contains(link.scheme?.lowercased()),
-                    let url = withoutFragment(link)
+                    let url = withoutFragment(link), !Recording.isOne(url.absoluteString)
                 else { continue }
                 let isAlone = inParagraph && isAlone(run.range, in: text)
                 if let known = links.firstIndex(where: { $0.url == url }) {
@@ -404,7 +404,7 @@ extension MessageText {
                 case .quote(let blocks): walk(blocks, isInside: isInside)
                 case .list(let items): items.forEach { walk($0.blocks, isInside: true) }
                 case .table(let table): table.rows.joined().forEach { add($0) }
-                case .code, .pictures, .page, .unfinishedPage, .surface, .unfinishedSurface, .diagram,
+                case .code, .pictures, .recordings, .page, .unfinishedPage, .surface, .unfinishedSurface, .diagram,
                     .unfinishedDiagram, .rule:
                     break
                 }

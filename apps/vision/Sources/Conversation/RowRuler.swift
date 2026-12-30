@@ -48,6 +48,7 @@ final class RowRuler {
             return stack([
                 height(of: answer.text, in: setting.width, setting.isLoose ? fonts.loose : fonts.body),
                 isLive || answer.text.linkedTiles.isEmpty ? 0 : PictureStrip.height,
+                isLive ? 0 : players(answer.text.linkedRecordings),
                 attachments(answer.attachments),
                 answer.threads?.isEmpty == false ? 60 * fonts.cardScale : 0,
                 isLive ? 0 : cards(answer.text),
@@ -92,9 +93,14 @@ final class RowRuler {
     }
 
     private func attachments(_ all: TimelineAttachments) -> Double {
-        let files = all.files.count { !$0.isShown }
-        let hasPictures = !all.images.isEmpty || files < all.files.count
-        return stack([hasPictures ? PictureStrip.height : 0] + Array(repeating: 52, count: files), 8)
+        let hasPictures = !all.images.isEmpty || all.files.contains(where: \.isShown)
+        let recordings = players(all.files.compactMap(Recording.init))
+        let files = Array(repeating: 52.0, count: all.files.count(where: \.isPlain))
+        return stack([hasPictures ? PictureStrip.height : 0, recordings] + files, 8)
+    }
+
+    private func players(_ all: [Recording]) -> Double {
+        stack(all.map { Page.player($0.name, in: setting.width, fonts) }, RecordingRow.gap)
     }
 
     // MARK: - Words
@@ -154,6 +160,7 @@ final class RowRuler {
         let body, loose, small, caption, code, title, headline: Letters
         /// How much larger than usual the text is, and what grows along with it.
         let scale, smallScale, captionScale: Double
+        let size: DynamicTypeSize
         var cardScale: Double { min(max(smallScale, 0.9), 1.8) }
 
         private static var known: [DynamicTypeSize: Fonts] = [:]
@@ -166,6 +173,7 @@ final class RowRuler {
         }
 
         private init(_ size: DynamicTypeSize) {
+            self.size = size
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(size))
             func font(_ style: UIFont.TextStyle, _ look: UIFontDescriptor.SymbolicTraits = []) -> UIFont {
                 let font = UIFont.preferredFont(forTextStyle: style, compatibleWith: traits)
@@ -195,7 +203,7 @@ final class RowRuler {
         let keepsBreaks: Bool
         private(set) var height = 0.0
 
-        private enum Part { case text, heading, list, table, other }
+        private enum Part { case text, heading, list, table, player, other }
         private var last: Part?
         private var isOpen = false
         /// What the open paragraph is set in, and how wide it can be.
@@ -252,6 +260,10 @@ final class RowRuler {
                     begin(.other)
                     height += 9
                     close()
+                } else if let name = Self.recording(line[(Self.item(line) ?? 0)...]) {
+                    begin(.player)
+                    height += Self.player(name, in: width, fonts)
+                    close()
                 } else if let words = Self.item(line) {
                     begin(.list, room: width - indent - depth * 12)
                     feed(line[words...])
@@ -285,16 +297,33 @@ final class RowRuler {
             return end < line.count && line[end] == 32 ? end + 1 : nil
         }
 
+        /// What a line calls the recording it leads to, if there's nothing else in it.
+        private static func recording(_ line: Slice<UnsafeBufferPointer<UInt8>>) -> String? {
+            guard line.first == 91, line.last == 41 else { return nil }
+            let link = String(decoding: line, as: UTF8.self).wholeMatch(of: /\[([^\[\]]+)\]\(<?([^()<>]+)>?\)/)
+            return link.flatMap { Recording.isOne(String($0.2)) ? String($0.1) : nil }
+        }
+
+        static func player(_ name: String, in width: Double, _ fonts: Fonts) -> Double {
+            var page = Page(
+                width: max(RecordingRow.room(in: width), 40), indent: 0, body: fonts.small, fonts: fonts,
+                keepsBreaks: false)
+            var name = name
+            name.withUTF8 { page.read($0) }
+            let most = Double(RecordingRow.lines(fonts.size)) * fonts.small.line
+            return RecordingRow.height(name: min(page.height, most), line: fonts.caption.line, fonts.size)
+        }
+
         private mutating func begin(_ part: Part, _ letters: Letters? = nil, room: Double? = nil) {
             close()
             if let last {
-                height += fonts.scale
+                height += part == .player && last == .player ? RecordingRow.gap : fonts.scale
                     * (part == .heading ? 24 : last == .heading ? 4 : part == .list && last == .list ? 9 : 11)
             }
             last = part
             self.letters = letters ?? body
             self.room = max(room ?? width, 40)
-            if part != .other {
+            if part != .other, part != .player {
                 isOpen = true
                 height += self.letters.line
             }

@@ -291,6 +291,7 @@ struct ConversationView: View {
                 keeper.sight.wait($0)
             }
         }
+        .background { RecordingsRest(conversation: conversation) }
         .accessibilityIdentifier("conversation")
     }
 

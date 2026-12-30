@@ -8,6 +8,8 @@ struct SpokenCard {
     /// What a double tap does.
     var open: (() -> Void)?
     var others: [Other] = []
+    /// What a swipe up or down does, if it's no place among several.
+    var adjust: ((_ isOn: Bool) -> Void)?
 
     struct Other {
         let name: String
@@ -117,6 +119,8 @@ struct SpokenStop: View {
                 let next = place.index + (way == .increment ? 1 : -1)
                 if (0..<place.count).contains(next) { place.move(next - place.index) }
             }
+        } else if let adjust = card.adjust {
+            stop(nil).accessibilityAdjustableAction { adjust($0 == .increment) }
         } else {
             stop(nil)
         }
