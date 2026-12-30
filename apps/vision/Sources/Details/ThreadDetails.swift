@@ -13,6 +13,8 @@ struct ThreadDetails: View {
     @State private var showsAllDecisions = false
     @State private var showsAllForYou = false
     @State private var showsAllWorkers = false
+    @State private var showsAllForks = false
+    @State private var showsCommits = false
     /// What `SideRoom.seeksPages` goes to.
     static let pages = "pages"
 
@@ -37,7 +39,7 @@ struct ThreadDetails: View {
             let servers = traces.servers(among: facts.servers, on: room.place.hostID)
             if !servers.isEmpty { DetailsServers(servers: servers) }
             changes
-            SideTabRows(room: room)
+            SideTabRows(room: room, pane: .details)
             header
             about
             if let failure = facts.failure {
@@ -125,26 +127,34 @@ struct ThreadDetails: View {
     @ViewBuilder
     private func family(of thread: ThreadSummary) -> some View {
         let agents = shell.conversation.current?.work.part(.agents).flatMap(\.items) ?? []
-        let threads = board.descendants(of: thread.id)
+        members(Word.workers, board.descendants(of: thread.id), and: agents, isOpen: $showsAllWorkers)
+        members("Forks", facts.forks.compactMap(board.thread), isOpen: $showsAllForks)
+    }
+
+    /// - Parameter agents: those inside of the thread. They're at work, so they come first.
+    @ViewBuilder
+    private func members(
+        _ title: String, _ threads: [ThreadSummary], and agents: [ActiveWork.Item] = [],
+        isOpen: Binding<Bool>
+    ) -> some View {
         let count = agents.count + threads.count
         if count > 0 {
-            DetailsGroup(title: Word.workers, count: count) {
-                // Those inside of the thread are at work, so they come first.
-                ForEach(showsAllWorkers ? agents : Array(agents.prefix(Self.most))) { agent in
+            DetailsGroup(title: title, count: count) {
+                ForEach(isOpen.wrappedValue ? agents : Array(agents.prefix(Self.most))) { agent in
                     let title = agent.title.map(board.told) ?? "Worker"
                     DetailsRow(
                         symbol: AppTab.work.symbol, tint: .going, title: title,
                         spoken: "\(title), \(Word.working)", action: nil
                     ) { EmptyView() }
                 }
-                ForEach(showsAllWorkers ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
+                ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
                     TimelineView(.everyMinute) { time in
                         let age = member.time(at: time.date)
-                        let standing = "\(member.state.label), \(age)"
+                        let standing = [
+                            member.isUnread && member.state != .unread ? NewsSign.spoken : nil, member.state.label, age,
+                        ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
-                            symbol: member.state.symbolOnDisc,
-                            tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,
-                            disc: board.colours(of: member), title: member.title,
+                            thread: member, isNew: member.isUnread, title: member.title,
                             detail: member.state.wantsWord ? standing : age,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
@@ -152,7 +162,7 @@ struct ThreadDetails: View {
                     .readiesThread(member.id)
                 }
                 if count > Self.most {
-                    DetailsMore(count: count - Self.most, isOpen: $showsAllWorkers)
+                    DetailsMore(count: count - Self.most, isOpen: isOpen)
                 }
             }
         }
@@ -172,7 +182,7 @@ struct ThreadDetails: View {
     private var changes: some View {
         let pages = shell.conversation.current?.showpieces ?? []
         let changes = facts.changes.flatMap { $0.files > 0 ? $0 : nil }
-        if changes != nil || !pages.isEmpty {
+        if changes != nil || !facts.commits.isEmpty || !pages.isEmpty {
             DetailsGroup(title: "Changes") {
                 if let changes {
                     DetailsRow(
@@ -192,6 +202,7 @@ struct ThreadDetails: View {
                             "\(changes.insertions) lines added, \(changes.deletions) removed")
                     }
                 }
+                if !facts.commits.isEmpty { commits(facts.commits) }
                 if !pages.isEmpty {
                     DetailsRow(
                         symbol: "photo.on.rectangle.angled", title: "Pages and pictures",
@@ -212,6 +223,36 @@ struct ThreadDetails: View {
                                 shell.conversation.current?.look(at: page.entryID, isMessage: true)
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func commits(_ commits: [ThreadFacts.Commit]) -> some View {
+        DetailsRow(
+            symbol: "point.3.connected.trianglepath.dotted", title: "Commits",
+            action: { withAnimation { showsCommits.toggle() } }
+        ) {
+            HStack(spacing: 8) {
+                Text(commits.count, format: .number).monospacedDigit().foregroundStyle(Shade.softWords)
+                DetailsChevron().rotationEffect(.degrees(showsCommits ? 90 : 0))
+            }
+        }
+        .accessibilityValue(showsCommits ? "Expanded" : "Collapsed")
+        if showsCommits {
+            ForEach(commits) { commit in
+                TimelineView(.everyMinute) { time in
+                    let age = Date(milliseconds: commit.authoredAt).when(from: time.date)
+                    DetailsRow(
+                        symbol: "circle", title: commit.subject, detail: "\(commit.shortSha), \(age)",
+                        action: nil
+                    ) { EmptyView() }
+                }
+                .contextMenu {
+                    Button("Copy SHA", systemImage: "doc.on.doc") {
+                        UIPasteboard.general.string = commit.sha
                     }
                 }
             }
@@ -245,7 +286,9 @@ struct ThreadDetails: View {
     private var about: some View {
         let context = shell.conversation.current?.context
         let modelName = shell.composer.options?.modelTitle
-        if facts.machine != nil || context != nil || modelName != nil || facts.loudness != nil {
+        if facts.machine != nil || context != nil || modelName != nil || facts.loudness != nil
+            || facts.parentNews != nil
+        {
             DetailsGroup {
                 if let machine = facts.machine {
                     DetailsRow(
@@ -266,8 +309,15 @@ struct ThreadDetails: View {
                         symbol: loudness == .muted ? "bell.slash" : "bell", title: "Notifications",
                         action: nil
                     ) {
-                        LoudnessMenu(loudness: loudness) { loudness in
+                        ChoiceMenu(name: "Notifications", choice: loudness, title: \.title) { loudness in
                             Task { await facts.set(loudness) }
+                        }
+                    }
+                }
+                if let news = facts.parentNews {
+                    DetailsRow(symbol: "megaphone", title: "Notify parent", action: nil) {
+                        ChoiceMenu(name: "Notify parent", choice: news, title: \.title) { news in
+                            Task { await facts.set(news) }
                         }
                     }
                 }
@@ -294,12 +344,13 @@ struct ThreadDetails: View {
 }
 
 extension ThreadSummary.State {
-    var symbolOnDisc: String {
-        self == .idle ? AppTab.work.symbol : symbol
+    /// At the corner of its picture; nil if there's nothing to say. News is a dot beside the title.
+    var signOnTile: ThreadTile.Sign? {
+        self == .idle || self == .unread ? nil : .init(symbol: symbol, shade: shade)
     }
 
-    /// Nil if it waits for nobody, and the sign is in the thread's colour as well.
-    var shadeOnDisc: Shade? {
+    /// Its sign's, if the person has to act. Else that's in the thread's own colour.
+    var shade: Shade? {
         switch self {
         case .needsYou: .asking
         case .failed: .alarming
@@ -308,10 +359,14 @@ extension ThreadSummary.State {
     }
 }
 
-/// How much a thread may be heard of.
-private struct LoudnessMenu: View {
-    let loudness: ThreadFacts.Loudness
-    let choose: (ThreadFacts.Loudness) -> Void
+/// One of a few, at the end of a row.
+private struct ChoiceMenu<Choice: CaseIterable & Hashable & Identifiable>: View
+where Choice.AllCases: RandomAccessCollection {
+    /// What the row calls it.
+    let name: String
+    let choice: Choice
+    let title: (Choice) -> String
+    let choose: (Choice) -> Void
 
     var body: some View {
         #if targetEnvironment(macCatalyst)
@@ -320,7 +375,7 @@ private struct LoudnessMenu: View {
                 picker.pickerStyle(.inline)
             } label: {
                 HStack(spacing: 4) {
-                    Text(loudness.title).lineLimit(1)
+                    Text(title(choice)).lineLimit(1)
                     Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                         .accessibilityHidden(true)
                 }
@@ -328,16 +383,16 @@ private struct LoudnessMenu: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Notifications")
-            .accessibilityValue(loudness.title)
+            .accessibilityLabel(name)
+            .accessibilityValue(title(choice))
         #else
             picker.tint(Shade.link)
         #endif
     }
 
     private var picker: some View {
-        Picker("Notifications", selection: Binding { loudness } set: { choose($0) }) {
-            ForEach(ThreadFacts.Loudness.allCases) { Text($0.title).tag($0) }
+        Picker(name, selection: Binding { choice } set: { choose($0) }) {
+            ForEach(Choice.allCases) { Text(title($0)).tag($0) }
         }
         .labelsHidden()
     }

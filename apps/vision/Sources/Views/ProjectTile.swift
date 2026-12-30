@@ -19,13 +19,43 @@ struct ProjectTile: View {
     var body: some View {
         let colours = colours ?? SkyColours(hue: Cover.hue(of: name))
         let look = model.board.projectPictures.look(of: id, hue: colours.hue)
-        let tile = ThreadTile(image: look?.tile, place: name, colours: colours)
+        let tile = PictureTile(image: look?.tile, name: name, colours: colours)
             .animation(.easeOut(duration: 0.15), value: look == nil)
         if let side {
             tile.scaleEffect(side / Self.usual).frame(width: side * scale, height: side * scale)
         } else {
             tile
         }
+    }
+}
+
+/// A project's picture, or else its letters.
+private struct PictureTile: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var side = Self.usual
+    let image: UIImage?
+    let name: String
+    let colours: SkyColours
+
+    private static let usual = 44.0
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: side * ThreadTile.corner, style: .continuous)
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(ThreadTile.letters(of: name))
+                    .font(.growing(Self.usual * 0.4, .semibold, with: .headline, at: typeSize))
+                    .foregroundStyle(colours.onTile)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(colours.tile)
+            }
+        }
+        .frame(width: side, height: side)
+        .clipShape(shape)
+        .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
+        .accessibilityHidden(true)
     }
 }
 

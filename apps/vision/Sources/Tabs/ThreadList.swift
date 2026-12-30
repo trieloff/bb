@@ -255,8 +255,8 @@ struct ThreadRows: View {
     var titles: [String: AttributedString] = [:]
     /// The coordinators' water, where they show what their projects are at.
     var water: WaterPictures?
-    /// Whether each has a disc in its colour.
-    var haveDiscs = false
+    /// Whether each has its picture.
+    var haveTiles = false
     /// Whether the families show their threads, whatever the person folded.
     var opensAll = false
 
@@ -279,7 +279,7 @@ struct ThreadRows: View {
                         row: row, style: style,
                         // Under its family that goes without saying.
                         place: row.depth == 0 ? places.names[row.id] : nil,
-                        sign: places.signs[row.id], title: titles[row.id], hasDisc: haveDiscs,
+                        sign: places.signs[row.id], title: titles[row.id], hasTile: haveTiles,
                         onFold: { fold(row) })
                 }
             }

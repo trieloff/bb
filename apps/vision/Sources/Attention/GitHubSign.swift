@@ -58,37 +58,6 @@ enum GitHubSign: String, CaseIterable, Sendable {
 }
 
 extension Image {
-    /// One of the system's symbols, or one of GitHub's, which are the app's own. VoiceOver
-    /// has no name for those, so there are always words beside them.
-    init(sign name: String, variableValue: Double? = nil) {
-        if GitHubSign(rawValue: name) == nil {
-            self.init(systemName: name, variableValue: variableValue)
-        } else {
-            self.init(decorative: name, bundle: .main)
-        }
-    }
+    /// VoiceOver has no name for GitHub's signs, so there are always words beside them.
+    init(_ sign: GitHubSign) { self.init(decorative: sign.symbol, bundle: .main) }
 }
-
-extension Label where Title == Text, Icon == Image {
-    init(_ title: some StringProtocol, sign: String) {
-        self.init {
-            Text(title)
-        } icon: {
-            Image(sign: sign)
-        }
-    }
-}
-
-extension Button where Label == SwiftUI.Label<Text, Image> {
-    init(_ title: some StringProtocol, sign: String, action: @escaping @MainActor () -> Void) {
-        self.init(action: action) { Label(title, sign: sign) }
-    }
-}
-
-#if canImport(UIKit)
-    extension UIImage {
-        convenience init?(sign name: String) {
-            if GitHubSign(rawValue: name) == nil { self.init(systemName: name) } else { self.init(named: name) }
-        }
-    }
-#endif

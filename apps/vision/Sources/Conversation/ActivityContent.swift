@@ -122,10 +122,10 @@ private struct StepsContent: View {
 
     private func symbol(_ status: ActivityBody.Steps.Step.Status) -> String {
         switch status {
-        case .pending: "circle"
-        case .active: "circle.dotted"
-        case .completed: "checkmark.circle.fill"
-        case .failed: "xmark.circle.fill"
+        case .pending: "minus"
+        case .active: "gearshape"
+        case .completed: "checkmark"
+        case .failed: "xmark"
         }
     }
 }

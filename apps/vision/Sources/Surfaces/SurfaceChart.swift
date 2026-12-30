@@ -3,6 +3,7 @@ import Charts
 import SwiftUI
 
 struct SurfaceChart: View {
+    @Environment(SurfaceModel.self) private var surface
     let node: Node
 
     var body: some View {
@@ -13,7 +14,8 @@ struct SurfaceChart: View {
                 series: node.string(for: "series")),
             kind: kind, title: node.string(for: "title") ?? "", unit: node.string(for: "unit") ?? "",
             isHorizontal: kind == .bar && node.bool(for: "horizontal") == true,
-            height: min(480, max(120, node.double(for: "height") ?? 220)))
+            height: min(480, max(120, node.double(for: "height") ?? 220)),
+            isWaiting: surface.calls.isWaiting && node.json("data") == .null)
     }
 }
 
@@ -27,6 +29,8 @@ struct SurfaceChartView: View {
     let title, unit: String
     let isHorizontal: Bool
     let height: Double
+    /// Its rows are still being calculated.
+    var isWaiting = false
     @State private var width = 0.0
     @State private var chosen: String?
     @ScaledMetric(relativeTo: .footnote) private var letter = 7.5
@@ -71,7 +75,9 @@ struct SurfaceChartView: View {
             if !title.isEmpty {
                 Text(title).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
             }
-            if data.xs.isEmpty {
+            if data.xs.isEmpty, isWaiting {
+                Color.clear.frame(height: height)
+            } else if data.xs.isEmpty {
                 Text("No data").font(.subheadline).foregroundStyle(.secondary)
             } else {
                 chart
@@ -206,8 +212,12 @@ struct SurfaceChartView: View {
     }
 
     private var names: some AxisContent {
-        AxisMarks(values: shownNames) { _ in
-            AxisValueLabel(collisionResolution: .disabled).font(.footnote).foregroundStyle(Shade.softWords)
+        let shown = Set(shownNames)
+        // Of names it goes through all, whichever it's given.
+        return AxisMarks { mark in
+            if let name = mark.as(String.self), shown.contains(name) {
+                AxisValueLabel(collisionResolution: .disabled).font(.footnote).foregroundStyle(Shade.softWords)
+            }
         }
     }
 

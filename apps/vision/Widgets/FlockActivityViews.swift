@@ -169,7 +169,7 @@
 
         var body: some View {
             HStack(spacing: 6) {
-                Image(systemName: news.symbol).foregroundStyle(news.shade)
+                Image(systemName: news.symbol).signed(in: news.shade)
                     .accessibilityHidden(true)
                 Text(news.headline).accessibilityLabel("\(news.headline), \(news.work)")
                 Spacer(minLength: 8)
@@ -213,7 +213,7 @@
         private func headline(@ViewBuilder _ more: () -> some View) -> some View {
             HStack(spacing: 6) {
                 if hasSign {
-                    Image(systemName: news.symbol).font(.headline).foregroundStyle(news.shade)
+                    Image(systemName: news.symbol).font(.headline).signed(in: news.shade)
                         .accessibilityHidden(true)
                 }
                 // Only what fits is taken, so this shrinks the last one alone.
@@ -316,22 +316,22 @@
 
         private struct Count: Identifiable {
             let id: String
-            let symbol: String
+            let image: Image
             let value: Int
             var shade: Shade?
         }
 
         private var counts: [Count] {
             let state = news.state
-            let known: [(String, String, Int?, Shade?)] = [
-                ("waiting", AttentionSymbol.queue, state.waiting, .asking),
-                ("failing", "xmark", state.failing, .alarming),
-                ("open", GitHubSign.pull.symbol, state.open, nil),
-                ("in draft", GitHubSign.pullDraft.symbol, state.draft, nil),
-                ("issues", GitHubSign.issue.symbol, state.issues, nil),
+            let known: [(String, Image, Int?, Shade?)] = [
+                ("waiting", Image(systemName: AttentionSymbol.queue), state.waiting, nil),
+                ("failing", Image(systemName: ChecksSign.failed.symbol), state.failing, ChecksSign.failed.shade),
+                ("open", Image(GitHubSign.pull), state.open, nil),
+                ("in draft", Image(GitHubSign.pullDraft), state.draft, nil),
+                ("issues", Image(GitHubSign.issue), state.issues, nil),
             ]
-            return known.compactMap { id, symbol, value, shade in
-                value.map { Count(id: id, symbol: symbol, value: $0, shade: $0 == 0 ? nil : shade) }
+            return known.compactMap { id, image, value, shade in
+                value.map { Count(id: id, image: image, value: $0, shade: $0 == 0 ? nil : shade) }
             }
         }
 
@@ -340,7 +340,7 @@
                 ForEach(counts) { count in
                     if count.id != counts.first?.id { Spacer(minLength: 4) }
                     HStack(spacing: 4) {
-                        Image(sign: count.symbol)
+                        count.image
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(count.shade ?? .softWords)
                         Text(count.value, format: .number)
@@ -411,7 +411,7 @@
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
                         Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
-                            .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
+                            .signed(in: tone == .plain && !news.isOld ? news.shade : tone.words)
                             .accessibilityHidden(true)
                         if namesWho {
                             Text(title).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.8)
@@ -496,7 +496,8 @@
         var body: some View {
             Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
                 .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+                .signed(in: news.isOld ? .softWords : news.shade)
+                .environment(\.colorScheme, .dark)
                 .accessibilityHidden(true)
         }
     }
@@ -535,7 +536,7 @@
         private var color: Color {
             if news.isOld { return Shade.softWords.dark }
             return news.entry == nil && news.undo == nil && news.state.waiting > 0
-                ? Shade.asking.dark : news.shade.dark
+                ? Shade.asking.dark : news.shade.inWriting.dark
         }
     }
 
@@ -566,14 +567,18 @@
             VStack(spacing: -1) {
                 Image(systemName: isCalm ? "circle.fill" : number == nil ? news.symbol : AttentionSymbol.queue)
                     .font(.system(size: isCalm ? 7 : number == nil ? 17 : 11, weight: .bold))
+                    .signed(in: number == nil ? shade : shade.inWriting)
                 if let number {
                     Text(number, format: .number).font(.system(size: 13, weight: .bold))
                 }
             }
-            .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+            .foregroundStyle(shade.inWriting)
+            .environment(\.colorScheme, .dark)
             .accessibilityElement()
             .accessibilityLabel(isCalm ? news.work : "\(news.headline), \(Word.waiting(news.state.waiting))")
         }
+
+        private var shade: Shade { news.isOld ? .softWords : news.shade }
 
         private var isCalm: Bool { news.undo == nil && news.state.waiting == 0 }
 

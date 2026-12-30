@@ -15,6 +15,8 @@ struct InboxPage: View {
     @State private var place = PilePlace()
 
     private var board: ThreadBoard { model.board }
+    /// Beside a list, what's chosen there is there at once.
+    private var arrival: InboxFocus.Arrival? { places.isStacked ? focus.arrival : nil }
 
     var body: some View {
         let paces = board.paces
@@ -26,7 +28,7 @@ struct InboxPage: View {
                         ? PileStrip(focus: focus, paces: paces, place: place, open: open) : nil,
                     open: open)
             } else if board.desk.attention != nil {
-                if part != .answers { CalmView(focus: focus) }
+                if part != .answers { CalmView(focus: focus).modifier(Arrives(arrival)) }
             } else if part != .answers {
                 unread
             }
@@ -103,9 +105,11 @@ private struct StopView: View {
                         .frame(maxWidth: InboxSize.measure)
                         .frame(maxWidth: .infinity)
                     }
+                    .modifier(Arrives(places.isStacked ? focus.arrival : nil))
                     .id(stop.id)
                     .disabled(isDone)
                     .opacity(isDone ? 0.45 : 1)
+                    .colours(of: entry)
                     .environment(\.sideRoom, 16 + max(0, size.width - InboxSize.measure) / 2)
                     .environment(\.designHeight, designHeight(entry))
                 }
@@ -176,6 +180,7 @@ private struct StopView: View {
     private func bar(_ entry: Attention.Entry) -> some View {
         ReplyRow(focus: focus, entry: entry)
             .environment(\.isInBar, true)
+            .colours(of: entry)
             .id(entry.id)
             .disabled(isDone)
             .opacity(isDone ? 0.45 : 1)
@@ -201,6 +206,7 @@ private struct StopView: View {
 /// What a swipe to the side goes on from.
 private struct Swiped<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.layoutDirection) private var direction
     let focus: InboxFocus
     @ViewBuilder let content: Content
     @State private var offset = 0.0
@@ -211,16 +217,18 @@ private struct Swiped<Content: View>: View {
 
     private func drag(_ distance: Double) {
         // It gives way less where there's nothing on that side.
-        let hasNext = focus.neighbour(distance < 0 ? 1 : -1) != nil
+        let hasNext = focus.neighbour(steps(distance)) != nil
         offset = hasNext ? distance : distance / 4
     }
 
     private func letGo(_ distance: Double) {
-        let steps = distance < 0 ? 1 : -1
-        let next = abs(distance) > 90 ? focus.neighbour(steps) : nil
+        let next = abs(distance) > 90 ? focus.neighbour(steps(distance)) : nil
         withAnimation(reducesMotion ? nil : .snappy(duration: 0.25)) { offset = 0 }
         if let next { focus.go(to: next.id) }
     }
+
+    /// The next one is where the pile goes on, which depends on how one reads.
+    private func steps(_ distance: Double) -> Int { (distance < 0) == (direction == .leftToRight) ? 1 : -1 }
 }
 
 /// The card, read out as one with its answers as actions.
@@ -235,7 +243,7 @@ struct CardView: View {
         AttentionCard(
             stop: stop, water: model.board.water(of: stop),
             size: places.isStacked ? .regular : .large,
-            disc: model.board.colours(of: stop)?.tile, open: opening
+            open: opening
         )
         .contentShape(.contextMenuPreview, .rect(cornerRadius: 22, style: .continuous))
         .holdsActions(of: stop, focus: focus, open: open)
@@ -411,7 +419,7 @@ private struct MoreFrom: View {
                     Button { focus.go(to: stop.id) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: entry.kind.symbol)
-                                .foregroundStyle(entry.kind.shade)
+                                .signed(in: entry.kind.shade)
                                 .frame(width: 22)
                                 .accessibilityLabel(entry.kind.spoken)
                             VStack(alignment: .leading, spacing: 1) {

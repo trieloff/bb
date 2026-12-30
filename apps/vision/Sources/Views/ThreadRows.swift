@@ -52,12 +52,13 @@ struct ThreadRow: View {
     var sign: Attention.Entry.Kind?
     /// Instead of the thread's own, for one with the words searched for.
     var title: AttributedString?
-    /// Whether it has a disc in its colour before it.
-    var hasDisc = false
+    /// Whether it has its picture before it.
+    var hasTile = false
     /// Nil where its family isn't listed below it.
     let onFold: (() -> Void)?
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var indent = 12.0
 
     private var thread: ThreadSummary { row.family.thread }
@@ -74,11 +75,12 @@ struct ThreadRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if hasDisc, !typeSize.isAccessibilitySize {
-                ThreadDisc(place ?? thread.projectName, colours: model.board.colours(of: thread))
+            if hasTile, !typeSize.isAccessibilitySize {
+                ThreadTile(id: thread.id, name: thread.title, side: 30)
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
+        .marksNews(row.isUnread)
         .padding(.vertical, 2)
         .frame(minHeight: RowSize.least, alignment: .center)
         .accessibilityElement(children: .ignore)
@@ -147,7 +149,10 @@ struct ThreadRow: View {
     }
 
     private func text(of sign: Attention.Entry.Kind) -> Text {
-        Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow)
+        guard let sign = sign.drawn(for: typeSize, in: scheme) else {
+            return Text(Image(systemName: sign.symbol)).foregroundStyle(sign.shade.inRow)
+        }
+        return sign
     }
 
     @ViewBuilder
@@ -220,8 +225,10 @@ struct ThreadRow: View {
     private func lineParts(_ pulls: [PullRequest], showsStatus: Bool) -> some View {
         if let placeText, !tellsPlaceWithStep {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                if let symbol = placeSymbol {
-                    Image(systemName: symbol).imageScale(.small)
+                if let snooze {
+                    ProgressRing(sign: .snooze(since: snooze.since, until: snooze.until)).imageScale(.small)
+                } else if isCoordinator {
+                    Image(systemName: Coordinator.symbol).imageScale(.small)
                 }
                 Text(placeText).lineLimit(1)
             }
@@ -245,15 +252,11 @@ struct ThreadRow: View {
     }
 
     private var wakes: String? {
-        guard row.family.shelf == .snoozed,
-            let until = model.board.decisions?.snoozes[thread.id]?.until
-        else { return nil }
-        return until.when(from: model.board.time)
+        snooze.map { $0.until.when(from: model.board.time) }
     }
 
-    private var placeSymbol: String? {
-        if wakes != nil { return "moon.zzz" }
-        return isCoordinator ? Coordinator.symbol : nil
+    private var snooze: Decisions.Snooze? {
+        row.family.shelf == .snoozed ? model.board.decisions?.snoozes[thread.id] : nil
     }
 
     private var isCoordinator: Bool { model.board.decisions?.coordinators[thread.id] != nil }
@@ -285,6 +288,22 @@ struct ThreadRow: View {
             isWorking ? step?.nonEmpty : nil, state, place, wakes.map { "until \($0)" }, timeText,
         ].compactMap(\.self).joined(separator: ", ")
             + pulls.map { ", \($0.spoken)" }.joined()
+    }
+}
+
+extension Attention.Entry.Kind {
+    /// Its sign for among words, if it has a ground. There SwiftUI gives a symbol only one colour,
+    /// whatever its own are, so it comes as a drawing.
+    func drawn(for typeSize: DynamicTypeSize, in scheme: ColorScheme) -> Text? {
+        guard let ink = shade.ink else { return nil }
+        let traits = UITraitCollection(preferredContentSizeCategory: .init(typeSize))
+        let colours = [ink, shade].map { UIColor($0.color(in: scheme)) }
+        let look = UIImage.SymbolConfiguration(font: .preferredFont(forTextStyle: .body, compatibleWith: traits))
+            .applying(UIImage.SymbolConfiguration(paletteColors: colours))
+        guard let symbol = UIImage(systemName: symbol, withConfiguration: look) else { return nil }
+        let drawing = UIGraphicsImageRenderer(size: symbol.size).image { _ in symbol.draw(at: .zero) }
+        return Text(Image(uiImage: drawing).renderingMode(.original))
+            .baselineOffset(-(symbol.baselineOffsetFromBottom ?? 0))
     }
 }
 

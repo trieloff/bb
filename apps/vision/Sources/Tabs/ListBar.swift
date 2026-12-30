@@ -30,6 +30,7 @@ struct ListBar: ViewModifier {
                                 .fixedSize()
                                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                                 .foregroundStyle(Shade.words)
+                                .accessibilityShowsLargeContentViewer()
                                 .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("list-title")
                         }

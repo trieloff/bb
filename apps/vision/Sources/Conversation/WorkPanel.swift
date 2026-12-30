@@ -99,19 +99,14 @@ struct WorkItem: View {
 }
 
 private struct ChildRow: View {
-    @Environment(AppModel.self) private var model
     let thread: ThreadSummary
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                let colours = model.board.colours(of: thread)
-                ThreadDisc(colours: colours) {
-                    Image(systemName: thread.state.symbolOnDisc)
-                        .foregroundStyle(thread.state.shadeOnDisc ?? colours.onTile)
-                }
-                .accessibilityHidden(true)
+                ThreadTile(id: thread.id, name: thread.title, side: 30, sign: thread.state.signOnTile)
+                if thread.isUnread { NewsDot().accessibilityHidden(true) }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(thread.title).font(.subheadline).lineLimit(2)
                         .accessibilityLabel("\(thread.title), \(thread.state.label)")
@@ -120,7 +115,7 @@ private struct ChildRow: View {
                             .font(.footnote)
                             .foregroundStyle(
                                 thread.state == .needsYou
-                                    ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+                                    ? AnyShapeStyle(Shade.words) : AnyShapeStyle(.secondary))
                             .accessibilityHidden(true)
                     }
                 }

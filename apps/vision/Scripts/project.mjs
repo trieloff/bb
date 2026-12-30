@@ -8,6 +8,7 @@ const KNOWN = [
   "excludes",
   "destinationFilters",
   "buildPhase",
+  "compilerFlags",
   "type",
   "group",
   "name",
@@ -113,6 +114,9 @@ export function targetsFor(project, destination, known) {
         isTested: tested.includes(name),
         needs: isUnitTest(target) ? targetsUnder(target) : [],
         needsPackages: hasPackages(targets, target),
+        modules: [own.SWIFT_INCLUDE_PATHS ?? []]
+          .flat()
+          .map((folder) => folder.replace("$(SRCROOT)/", "")),
       };
     })
     .sort((a, b) => a.isTest - b.isTest || a.name.localeCompare(b.name));

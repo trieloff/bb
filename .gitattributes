@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# QuickJS-NG as it was released.
+apps/vision/Engine/quickjs* linguist-vendored -diff

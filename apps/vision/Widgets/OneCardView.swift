@@ -145,7 +145,7 @@ struct OneCardBody: View {
         let left = things.count { !$0.isTicked }
         return VStack(alignment: .leading, spacing: 5) {
             Header(
-                symbol: "checklist", shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
+                symbol: Attention.Entry.Kind.loose.symbol, shade: shade(Attention.Entry.Kind.loose.shade), isLoud: true,
                 name: Word.forYou(left), headline: Word.forYou(left),
                 place: asOf?.when(from: entry.date, for: locale), tone: tone
             )
@@ -297,9 +297,9 @@ private struct Header: View {
     private func row(_ name: String, isCut: Bool = false) -> some View {
         HStack(spacing: 5) {
             // The sign stays while the device is locked.
-            Image(systemName: symbol).foregroundStyle(shade).widgetAccentable()
+            Image(systemName: symbol).signed(in: shade).widgetAccentable()
                 .privacySensitive(false)
-            Text(name).foregroundStyle(isLoud ? shade : tone.words).widgetAccentable(isLoud)
+            Text(name).foregroundStyle(isLoud ? shade.inWriting : tone.words).widgetAccentable(isLoud)
                 .fixedSize(horizontal: !isCut, vertical: false)
             Spacer(minLength: 4)
             if let place {
@@ -652,7 +652,7 @@ private struct AfarCard: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: face.symbol).font(.system(size: isSmall ? 40 : 46, weight: .semibold))
-                    .foregroundStyle(shade)
+                    .signed(in: shade)
                 Spacer()
                 if let count = face.count, count > 1 {
                     Text("\(count)").font(.system(size: 40, weight: .bold)).monospacedDigit()

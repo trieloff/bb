@@ -70,6 +70,7 @@ struct BoxSigns: View {
 
     private func face(_ subject: BoxNews.Subject, hasLabel: Bool) -> some View {
         SignFace(
+            progress: news.progress(of: subject),
             symbol: needsMoreThanColour ? subject.plainSymbol : subject.symbol, shade: subject.shade, label: hasLabel ? subject.label : nil)
     }
 
@@ -100,13 +101,14 @@ struct BoxSigns: View {
 }
 
 private struct SignFace: View {
+    var progress: ProgressSign?
     let symbol: String
     let shade: Shade
     let label: String?
 
     var body: some View {
         HStack(spacing: 4) {
-            Image(sign: symbol).foregroundStyle(shade)
+            if let progress { ProgressRing(sign: progress) } else { Image(sign: symbol).signed(in: shade) }
             if let label { Text(AttributedString(changes: label)).monospacedDigit() }
         }
         .font(.subheadline.weight(.semibold))

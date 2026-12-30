@@ -53,7 +53,7 @@ struct CoordinatorRow: View {
                 id: coordinator.projectID(of: row.family.thread), name: name,
                 colours: model.board.colours(of: row.family.thread))
         )
-        .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
+        .marksNews(hasNews, y: 10.5)
         .modifier(WaterRow(row: water(), insets: Self.insets, corner: isLast ? Self.corner : 0))
         .listRowInsets(.horizontal, Self.insets.leading)
     }
@@ -94,7 +94,7 @@ struct CoordinatorRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(name).foregroundStyle(Shade.words.inRow).lineLimit(1)
             if let sign {
-                Image(systemName: sign.symbol).imageScale(.small).foregroundStyle(sign.shade.inRow)
+                Image(systemName: sign.symbol).imageScale(.small).signedInRow(sign.shade)
             }
         }
         .font(.headline)

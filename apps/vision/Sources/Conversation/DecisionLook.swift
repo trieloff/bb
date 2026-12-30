@@ -18,7 +18,7 @@ struct DecisionLook: View {
         let decision = isCurrent ? card.map(look.joined) ?? look : look
         let standing = decision.standing(isCurrent: isCurrent)
         LookFrame(
-            call: call, symbol: "checklist", title: standing == .nothing ? Word.nothing : title(decision),
+            call: call, symbol: "tray.full", title: standing == .nothing ? Word.nothing : title(decision),
             note: note(standing), spoken: spoken(decision),
             lead: standing == .open ? actions.card : nil, open: open
         ) {
@@ -182,9 +182,17 @@ private struct StepInSmall: View {
         .font(.footnote)
     }
 
+    private var kind: Attention.Entry.Kind {
+        switch item.kind {
+        case .question: .question
+        case .next: .ready
+        case .loose: .loose
+        }
+    }
+
     private var symbol: String {
         switch item.state {
-        case .open: "circle"
+        case .open: kind.bareSymbol
         case .handedBack: "arrow.uturn.backward.circle.fill"
         case .answered, .sent, .done: "checkmark.circle.fill"
         }
