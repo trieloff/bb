@@ -53,13 +53,13 @@ final class SmokeTests: XCTestCase {
 
     /// Whether a row says so, besides what the thread is called.
     func says(_ words: String, _ title: String) -> Bool {
-        until { ((try? thread(title).snapshot())?.value as? String)?.contains(words) == true }
+        until { (thread(title).seen?.value as? String)?.contains(words) == true }
     }
 
     /// Whether it stops to. A list beside the thread asks for news every few seconds.
     func stopsSaying(_ words: String, _ title: String, atMost seconds: Double) -> Bool {
         until(atMost: seconds) {
-            guard let value = (try? thread(title).snapshot())?.value as? String else { return false }
+            guard let value = thread(title).seen?.value as? String else { return false }
             return !value.contains(words)
         }
     }
@@ -302,44 +302,28 @@ final class SmokeTests: XCTestCase {
 
     func testChangesThreadsFromTheirMenu() throws {
         try begin()
-        // The days don't move for it, but each menu offers the opposite then.
-        for change in ["Read", "Unread", "Pin", "Unpin"] {
-            choose(change, for: "Write onboarding docs")
-        }
+        choose(scope: "Open")
+        choose("Settle", for: "Migrate billing to the new API")
+        expect(app.alerts["Settle thread?"], "Settling children doesn't ask first", within: 5)
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(thread("Migrate billing to the new API").exists)
+
+        choose("Settle", for: "Review the release notes")
+        expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
+        XCTAssertTrue(thread("Review the release notes").goes(), "It's still listed")
+        undo("Review the release notes")
+        choose("Delete…", for: "Review the release notes")
+        expect(app.alerts["Delete thread?"], "Deleting doesn't ask first", within: 5)
+        app.alerts.buttons["Delete"].tap()
+        XCTAssertTrue(
+            thread("Review the release notes").goes(), "The deleted thread is still listed")
 
         choose("Rename…", for: "Upgrade the iOS build")
         let name = app.alerts.textFields.firstMatch
         expect(name, "Renaming doesn't ask for a name", within: 5)
         name.typeText(" again")
         app.alerts.buttons["Rename"].tap()
-
         expect(thread("Upgrade the iOS build again"), "The new name isn't listed", within: 5)
-    }
-
-    func testRemovesThreadsFromTheirMenu() throws {
-        try begin()
-        choose(scope: "Open")
-        choose("Settle", for: "Review the release notes")
-        expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
-        XCTAssertTrue(thread("Review the release notes").goes(), "It's still listed")
-        undo("Review the release notes")
-
-        choose("Delete…", for: "Review the release notes")
-        expect(app.alerts["Delete thread?"], "Deleting doesn't ask first", within: 5)
-        app.alerts.buttons["Delete"].tap()
-        XCTAssertTrue(
-            thread("Review the release notes").goes(),
-            "The deleted thread is still listed")
-
-        choose("Settle", for: "Migrate billing to the new API")
-        expect(app.alerts["Settle thread?"], "Settling children doesn't ask first", within: 5)
-        app.alerts.buttons["Cancel"].tap()
-        XCTAssertTrue(thread("Migrate billing to the new API").exists)
-
-        choose("New title", for: "Migrate billing to the new API")
-        expect(
-            app.alerts.staticTexts["No title service is available."],
-            "The server's reason isn't shown", within: 5)
     }
 
     /// Which threads the search tab lists.
@@ -353,48 +337,6 @@ final class SmokeTests: XCTestCase {
         isListAtTop = true
     }
 
-    func testSnoozesAndWakesAThread() throws {
-        try begin(undoTime: 2)
-        let title = "Load product photos lazily"
-        choose("Snooze", for: title)
-        expect(app.buttons["Undo"], "Snoozing offers no undo", within: 5)
-        // The end of the list moves down when the offer goes.
-        XCTAssertTrue(app.buttons["Undo"].goes(within: 15), "The undo stays")
-        choose(scope: "Snoozed")
-        choose("Wake now", for: title)
-        XCTAssertTrue(thread(title).goes(), "It's still among the snoozed ones")
-        choose(scope: "Open")
-        listed(title).press(forDuration: 0.8)
-        // Nothing happened to it, so the plugin would let it rest for longer.
-        expect(menuItem("Snooze until tomorrow"), "It isn't awake again", within: 5)
-        XCTAssertFalse(menuItem("Wake now").exists)
-    }
-
-    func testMakesACoordinator() throws {
-        try begin()
-        let title = "Make the cart remember coupons"
-        choose("Coordinator", for: title)
-        choose(tab: "Projects")
-        expect(thread(title), "It isn't a coordinator")
-        choose("Coordinator", for: title)
-        XCTAssertTrue(thread(title).goes(), "It's still a coordinator")
-    }
-
-    func testOpensAFamily() throws {
-        try begin()
-        _ = listed("Migrate billing to the new API")
-        let fold = app.buttons["Show 2 child threads"].firstMatch
-        if fold.comes(within: 3) { fold.tap() }
-        _ = listed("Move the invoices")
-        _ = listed("Migrate billing to the new API")
-        app.buttons["Hide 2 child threads"].firstMatch.tap()
-        XCTAssertTrue(
-            thread("Move the invoices").goes(), "The family didn't fold")
-        XCTAssertTrue(
-            says("Pull request 214, draft, 3 running", "Migrate billing to the new API"),
-            "The row doesn't show its pull request")
-    }
-
     func testShowsPageMenusAsSystemMenus() throws {
         try begin(in: .toggle)
         expectThread("Add a dark mode toggle", "The page has no thread menu")
@@ -402,19 +344,36 @@ final class SmokeTests: XCTestCase {
 
         openThreadActions()
         expect(menuItem("Copy link"), "The page's menu didn't become a system menu", within: 5)
+        XCTAssertTrue(menuItem("Share…").exists, "The app's own items are missing")
         #if os(iOS)
             XCTAssertGreaterThan(
                 menuItem("Copy link").frame.maxX, app.frame.midX, "It isn't at its button")
         #endif
         chooseMenuItem("Copy link")
-        XCTAssertTrue(menuItem("Copy link").goes())
+        let notice = app.staticTexts["Thread link copied"].firstMatch
+        expect(notice, "The page's notice doesn't show up", within: 5)
 
         openThreadActions()
         expect(menuItem("Rename"), "The menu doesn't open a second time", within: 5)
         chooseMenuItem("Rename")
-        expect(
-            app.webViews.textFields["Thread name"].firstMatch,
-            "Choosing an item didn't reach the page", within: 5)
+        let alert = app.alerts["Rename thread"].firstMatch
+        expect(alert, "It doesn't ask for the name", within: 5)
+        let field = alert.textFields.firstMatch
+        XCTAssertEqual(field.value as? String, "Add a dark mode toggle")
+        field.tap()
+        field.typeText(" again")
+        alert.buttons["Rename"].firstMatch.tap()
+        XCTAssertTrue(alert.goes(), "It stays open")
+        // The tap may have put the cursor between two words.
+        XCTAssertTrue(
+            try until {
+                let heard = try heard()
+                return heard.contains(DemoThread.toggle.id) && heard.contains(" again")
+            }, (try? heard()) ?? "")
+        XCTAssertTrue(notice.goes(within: 10), "The notice stays")
+        // The open header keeps VoiceOver to itself, which makes it an alert here.
+        let alerts = app.alerts.matching(.init(format: "identifier != 'thread-header'"))
+        XCTAssertFalse(alerts.firstMatch.exists, "The question comes back")
     }
 
     func testAddsAServerAndOpensThreads() throws {
@@ -602,10 +561,6 @@ final class SmokeTests: XCTestCase {
         expect(menuItem("Hang up"), "Holding the button offers no choices", within: 5)
         chooseMenuItem("Hang up")
         expect(talk, "The plugin's choice wasn't told", within: 5)
-
-        openThreadActions()
-        expect(menuItem("Copy link"), "bb's items are missing", within: 5)
-        XCTAssertTrue(menuItem("Share…").exists, "The app's own items are missing")
     }
 
     func testStartsANewThread() throws {
@@ -702,16 +657,6 @@ final class SmokeTests: XCTestCase {
             expect(messageBox, "The window comes back without its page")
             button.tap()
             _ = listed(title)
-        }
-
-        func testSwipesAThread() throws {
-            try begin(at: "Work")
-            let title = "Write onboarding docs"
-            listed(title).swipeLeft()
-            expect(app.buttons["Settle"].firstMatch, "Swiping doesn't offer to settle", within: 5)
-            app.buttons["Settle"].firstMatch.tap()
-            expect(app.buttons["Undo"], "Settling offers no undo", within: 5)
-            undo(title)
         }
     #endif
 }

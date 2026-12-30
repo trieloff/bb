@@ -16,7 +16,7 @@ extension Fault.Sort {
     /// Some pass by themselves. The others need someone.
     var shade: Shade {
         switch self {
-        case .limit, .network, .provider: .asking
+        case .limit, .network, .provider: .warning
         case .access, .refused, .length, .other: .alarming
         }
     }

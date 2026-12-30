@@ -58,9 +58,7 @@ struct AppTabs: View {
     /// Whether a list and its thread come one after the other.
     private var isStacked: Bool { sizeClass == .compact }
 
-    private var isPad: Bool {
-        UIDevice.current.isRoomy && !Fold.isPretended
-    }
+    private var isPad: Bool { UIDevice.current.isRoomy }
 
     private var tabs: some View {
         TabView(selection: Binding { places.tab } set: { places.choose($0) }) {

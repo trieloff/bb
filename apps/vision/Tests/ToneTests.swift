@@ -8,7 +8,7 @@ struct ToneTests {
     @Test("are legible on both grounds of a list")
     func areLegible() {
         let shades: [(String, Shade)] = [
-            ("asking", .asking), ("alarming", .alarming), ("going", .going), ("link", .link),
+            ("checksRunning", .checksRunning), ("warning", .warning), ("alarming", .alarming), ("going", .going), ("link", .link),
             ("inWords", .inWords), ("pullOpen", .pullOpen), ("pullQueued", .pullQueued), ("pullDraft", .pullDraft),
         ]
         for (name, shade) in shades {
@@ -19,6 +19,44 @@ struct ToneTests {
                 #expect(Self.contrast(shade.dark, Color(hex: ground)) >= 5.4, "\(name) in dark")
             }
         }
+    }
+
+    @Test("have a dark sign on yellow, which is no colour for words")
+    func standOnTheirGround() throws {
+        let kinds: [Attention.Entry.Kind] = [.question, .secret, .approval, .plan, .ready]
+        for kind in kinds {
+            let ink = try #require(kind.shade.ink)
+            #expect(kind.symbol.hasSuffix(".circle.fill"), "\(kind) has no ground")
+            #expect(Self.contrast(ink.light, kind.shade.light) >= 4.5)
+            #expect(Self.contrast(ink.dark, kind.shade.dark) >= 4.5)
+            #expect(Self.contrast(ink.glass, kind.shade.glass) >= 4.5)
+            #expect(Self.contrast(kind.shade.inWriting.light, .white) >= 4.5)
+            #expect(Self.contrast(kind.shade.inWriting.dark, Color(hex: 0x1C1C1E)) >= 4.5)
+        }
+        #expect(kinds.dropLast().allSatisfy { $0.shade == .asking } && Attention.Entry.Kind.ready.shade != .asking)
+        for kind in [Attention.Entry.Kind.stuck, .failed, .loose] {
+            #expect(kind.shade.ink == nil && kind.shade.inWriting == kind.shade)
+        }
+    }
+
+    /// SwiftUI made it black once, which can't be seen in dark.
+    @Test("stay yellow among words", arguments: [ColorScheme.light, .dark])
+    @MainActor func stayYellowAmongWords(scheme: ColorScheme) throws {
+        let sign = try #require(Attention.Entry.Kind.question.drawn(for: .large, in: scheme))
+        let renderer = ImageRenderer(content: Text("Harbor \(sign)").environment(\.colorScheme, scheme))
+        let image = try #require(renderer.cgImage)
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        let context = try #require(
+            CGContext(
+                data: &pixels, width: image.width, height: image.height, bitsPerComponent: 8,
+                bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let yellow = stride(from: 0, to: pixels.count, by: 4).count {
+            pixels[$0] > 200 && (120..<220).contains(pixels[$0 + 1]) && pixels[$0 + 2] < 110
+        }
+        #expect(yellow > 50)
+        #expect(Attention.Entry.Kind.stuck.drawn(for: .large, in: scheme) == nil)
     }
 
     static func contrast(_ one: Color, _ other: Color) -> Double {

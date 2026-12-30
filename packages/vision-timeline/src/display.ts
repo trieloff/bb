@@ -348,9 +348,7 @@ export interface DisplayRequest {
 }
 
 export interface DisplayChoice {
-  id: string;
-  title: string;
-  role: "main" | "other" | "deny";
+  id: "allow_once" | "allow_for_session" | "deny";
   resolution: string;
 }
 

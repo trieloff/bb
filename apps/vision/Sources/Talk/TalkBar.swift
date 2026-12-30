@@ -94,7 +94,7 @@ struct TalkBar: View {
     private func ending(_ call: TalkCall) -> some View {
         HStack(spacing: 8) {
             Image(systemName: call.state == .failed ? "exclamationmark.triangle.fill" : "phone.down.fill")
-                .foregroundStyle(call.state == .failed ? Shade.asking : isInBox ? .words : Shade(.white))
+                .foregroundStyle(call.state == .failed ? Shade.warning : isInBox ? .words : Shade(.white))
                 .accessibilityHidden(true)
             Text(call.reason ?? "Ended")
                 .font(.subheadline.bold())

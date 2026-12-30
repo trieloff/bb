@@ -1,28 +1,43 @@
 import SwiftUI
 
-/// A project that no coordinator looks after: where its code is, and how many threads
-/// it has. All rows are as tall.
+/// A project: where its code is, and how many threads it has. All rows are as tall.
 struct ProjectRow: View {
     let project: ProjectSummary
+    /// With what was searched for in it.
+    var title: MarkedText?
+    var colours: SkyColours?
+    var pulls = 0
+    var isArchived = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                Text(project.name).font(.headline).foregroundStyle(Shade.words.inRow).lineLimit(1)
+                Text(title?.attributed ?? AttributedString(project.name)).font(.headline).foregroundStyle(Shade.words.inRow).lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let threads { CountLabel(count: threads) }
+                if pulls > 0 {
+                    CountLabel(
+                        count: .init(
+                            label: "open pull requests", symbol: GitHubSign.pull.symbol,
+                            shade: GitHubSign.pull.shade, value: pulls))
+                }
             }
-            Text(project.repository ?? project.folder ?? " ")
+            Text(place)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(1, reservesSpace: true)
                 .truncationMode(.middle)
         }
-        .modifier(BesideProjectTile(id: project.id, name: project.name))
+        .modifier(BesideProjectTile(id: project.id, name: project.name, colours: colours))
         .frame(minHeight: RowSize.least - 8)
         .contentShape(.rect)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-row")
+    }
+
+    private var place: String {
+        let place = project.repository ?? project.folder
+        return isArchived ? ["Archived", place].compactMap(\.self).joined(separator: ", ") : place ?? " "
     }
 
     private var threads: CoordinatorFigures.Count? {

@@ -2,12 +2,13 @@ import Foundation
 
 /// What a search can find, in the order it's listed.
 enum FindingKind: Int, CaseIterable, Identifiable, Sendable {
-    case threads, messages, work, files
+    case projects, threads, messages, work, files
 
     var id: Self { self }
 
     var title: String {
         switch self {
+        case .projects: "Projects"
         case .threads: "Threads"
         case .messages: "Messages"
         case .work: "PRs and issues"
@@ -18,12 +19,15 @@ enum FindingKind: Int, CaseIterable, Identifiable, Sendable {
 
 /// One of the things found.
 enum Finding: Identifiable, Equatable, Sendable {
+    /// With who looks after it, if someone does.
+    case project(String, title: MarkedText, coordinatorID: String?)
     case thread(ThreadSummary, title: MarkedText)
     case message(ThreadSummary, MessageHit)
     case work(WorkHit, title: MarkedText)
     case file(FileHit)
 
     enum ID: Hashable, Sendable {
+        case project(String)
         case thread(String)
         case message(String, Int?)
         case work(URL)
@@ -32,6 +36,7 @@ enum Finding: Identifiable, Equatable, Sendable {
 
     var id: ID {
         switch self {
+        case .project(let id, _, _): .project(id)
         case .thread(let thread, _): .thread(thread.id)
         case .message(let thread, let hit): .message(thread.id, hit.seq)
         case .work(let item, _): .work(item.url)
@@ -80,6 +85,8 @@ struct WorkHit: Decodable, Equatable, Sendable {
         case (.issue, _): .issue
         }
     }
+
+    var checksSign: ChecksSign? { .init(checks?.rawValue, isDone: sign.isDone) }
 
     var date: Date? { updatedAt.map(Date.init(milliseconds:)) }
 }

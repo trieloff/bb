@@ -132,7 +132,7 @@ struct NewThreadScreen: View {
             }
         }
         if let options = composer.options {
-            setting("Agent", "cpu", options.providers, options.providerId) {
+            setting("Agent", CallSign.ofAgent(options.providerId), options.providers, options.providerId) {
                 composer.choose($0, as: .provider)
             }
             setting(
@@ -316,7 +316,7 @@ private struct SignChip: View {
 
 extension Chip where Sign == Image {
     fileprivate init(title: String, symbol: String, isChosen: Bool = false) {
-        self.init(title: title, isChosen: isChosen) { Image(systemName: symbol) }
+        self.init(title: title, isChosen: isChosen) { Image(sign: symbol) }
     }
 }
 

@@ -22,17 +22,17 @@ final class PageNotices {
 
     struct Notice: Decodable, Equatable, Identifiable, Sendable {
         let id: String
-        let title: String
+        var title: String
         let message: String?
         /// The name of one of bb's icons, which also tells how serious it is.
-        let icon: String?
+        var icon: String?
         /// Whether something can't go on without the person.
         let isAlert: Bool?
         /// What opens the rest of it, if there is more.
         let toggle: String?
         let isOpen: Bool?
         let items: [Item]?
-        let actions: [Item]
+        var actions: [Item]
         let dismiss: String?
     }
 
@@ -53,6 +53,12 @@ final class PageNotices {
     }
 
     private(set) var state = State.nothing
+    /// What a thread that's done with is called here.
+    @ObservationIgnored var ending: () -> Ending = { .archived }
+
+    /// Those of the page in the app's words.
+    var cards: [Notice] { state.cards.map { $0.told(ending()) } }
+    var toasts: [Notice] { state.toasts.map { $0.told(ending()) } }
     /// Where in the window each chip is.
     var frames: [Chip.ID: CGRect] = [:]
 
@@ -67,7 +73,8 @@ final class PageNotices {
     var open: Chip? { state.chips.first { $0.isOpen == true && !$0.items.isEmpty } }
 
     func receive(_ next: State) {
-        for notice in next.toasts where !state.toasts.contains(where: { $0.id == notice.id }) {
+        for notice in next.toasts.map({ $0.told(ending()) })
+        where !state.toasts.contains(where: { $0.id == notice.id }) {
             AccessibilityNotification.Announcement(
                 [notice.title, notice.message].compactMap(\.self).joined(separator: ". ")
             ).post()

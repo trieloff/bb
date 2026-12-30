@@ -33,7 +33,7 @@ struct AnswerMenuItems: View {
             ReplyItem(text: answer.text.source)
             CopyItems(text: answer.text.source, message: answer.messageSeq)
         }
-        if !answer.isLive, actions.sideChat != nil || actions.fork != nil {
+        if !answer.isLive {
             Section {
                 if let sideChat = actions.sideChat {
                     Button("Side chat", systemImage: "bubble.left.and.text.bubble.right") {
@@ -45,9 +45,9 @@ struct AnswerMenuItems: View {
                         fork(answer)
                     }
                 }
+                PassOnItem(text: answer.text.source, message: answer.messageSeq)
             }
         }
-        if !answer.isLive { PassOnItem(text: answer.text.source, message: answer.messageSeq) }
         ShareLink(item: answer.text.source)
     }
 }

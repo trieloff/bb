@@ -107,6 +107,11 @@ struct FlockStateTests {
 
     @Test func keepsTheAppsWords() throws {
         #expect(try Samples.state("question").card?.entry?.headline == "Harbor asks")
+        #if os(iOS) && !targetEnvironment(macCatalyst)
+            let small = FlockNews(try Samples.state("small things"), isStale: false)
+            #expect(small.headline == Word.forYou(small.state.card?.things ?? 0))
+            #expect(small.what == small.entry?.text && small.next == "Next: \(small.headline)")
+        #endif
         #expect(try Samples.state("failed worker").card?.entry?.headline == "Fern’s worker failed")
         var newer = try Samples.state("question").card
         newer = try JSONDecoder().decode(

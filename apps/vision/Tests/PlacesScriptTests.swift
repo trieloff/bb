@@ -69,8 +69,12 @@ struct PlacesScriptTests {
                 document.body.append(document.createElement("i"));
                 """)
         }
+        /// Whether the app was last told that there are sections.
+        func hasSections() -> Bool? {
+            page.messages.lazy.compactMap { if case .sections(let isOffered) = $0 { isOffered } else { nil } }.last
+        }
         try await go(to: "/settings/appearance")
-        try await page.wait { page.messages.last == .sections(true) }
+        try await page.wait { hasSections() == true }
         #expect(try await page.run(seen) == "true,false,true,false")
 
         // The person may put them away, and gets them back.
@@ -80,7 +84,7 @@ struct PlacesScriptTests {
         try await page.run("__bbVisionPlaces.toggleSections();")
 
         try await go(to: "/")
-        try await page.wait { page.messages.last == .sections(false) }
+        try await page.wait { hasSections() == false }
         #expect(try await page.run(seen) == "false,false,false,false")
     }
 }

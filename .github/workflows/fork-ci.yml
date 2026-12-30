@@ -1,7 +1,7 @@
 name: DoubbleVision
 
 # Checks apps/vision in the fork trieloff/bb: builds it for all its platforms, and runs the
-# unit tests and a few UI tests. fork-nightly.yml runs every test on every device.
+# unit tests and a few UI tests. fork-nightly.yml runs every test on the iPhone.
 # apps/vision/README.md says more. The workflows that came from get-bb/bb stay as they are,
 # but those that need its runners are switched off here. Nothing here needs a secret.
 
@@ -14,7 +14,7 @@ on:
       - ".github/workflows/fork-ci.yml"
       - ".github/actions/*-vision/**"
   push:
-    branches: [merge/after, feat/mac]
+    branches: [merge/after]
     paths: *paths
   workflow_dispatch:
 
@@ -31,8 +31,7 @@ env:
   PNPM_VERSION: "12.26.0"
 
 # apps/vision/Scripts/scope.mjs says which Macs a change needs. GitHub gives five at once to
-# all of this repository, so a draft gets none, a change to the scripts one, and what was
-# just merged no more than two, for pull requests may be waiting.
+# all of this repository, so it's two at most, and none for a draft.
 jobs:
   scope:
     name: What to run
@@ -41,11 +40,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
+      tree: ${{ steps.scope.outputs.tree }}
+      isWhole: ${{ steps.scope.outputs.isWhole }}
       runs: ${{ steps.scope.outputs.runs }}
       macs: ${{ steps.scope.outputs.macs }}
-      builds: ${{ steps.scope.outputs.builds }}
-      tests: ${{ steps.scope.outputs.tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -66,11 +66,14 @@ jobs:
             gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/files?per_page=100" \
               --jq '.[] | .filename, .previous_filename // empty' > "$files" || : > "$files"
           fi
-          # The same commit on two branches is tested once.
-          merged="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/merge/after" --jq .object.sha || true)"
-          TWIN=false
-          if [[ "$GITHUB_REF_NAME" != merge/after && "$merged" == "$GITHUB_SHA" ]]; then TWIN=true; fi
-          export TWIN
+          # A pull request that was up to date has tested just what's there after its merge.
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          tested="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=tested-$tree&per_page=100" \
+            --jq '[.artifacts[].workflow_run | select(.head_repository_id == .repository_id)] | length' || echo 0)"
+          TESTED=false
+          if [[ "$tested" -gt 0 ]]; then TESTED=true; fi
+          export TESTED
           node apps/vision/Scripts/scope.mjs < "$files" > "$RUNNER_TEMP/scope.txt"
           tee -a "$GITHUB_OUTPUT" < "$RUNNER_TEMP/scope.txt"
 
@@ -101,52 +104,49 @@ jobs:
   demo-server:
     name: Demo server
     needs: scope
-    if: needs.scope.outputs.tests != '[]'
+    if: needs.scope.outputs.macs != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/demo-server-vision
 
-  build:
-    name: Build for ${{ matrix.name }}
-    needs: scope
-    if: needs.scope.outputs.builds != '[]'
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
-      matrix:
-        include: ${{ fromJSON(needs.scope.outputs.builds) }}
-    runs-on: xcode-27
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/build-vision
-        with:
-          device: ${{ matrix.device }}
-      # They try the queue with macOS's own lockf, so they can't run on Linux.
-      - name: Test the scripts
-        if: matrix.device == 'mac'
-        run: node --test apps/vision/Scripts/*.test.mjs
-
-  # Each builds and tests on the same Mac, which saves a second wait for one. With the two
-  # builds above, that makes five Macs, as many as GitHub gives at once.
-  test:
-    name: Build and test on ${{ matrix.name }}
+  # One Mac builds for the iPhone and tests, which saves a second build or a second wait.
+  macs:
+    name: ${{ matrix.name }}
     needs: [scope, demo-server]
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(needs.scope.outputs.macs) }}
       matrix:
-        include: ${{ fromJSON(needs.scope.outputs.tests) }}
+        include: ${{ fromJSON(needs.scope.outputs.macs) }}
     runs-on: xcode-27
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/build-vision
-        with:
-          device: ${{ matrix.device }}
       - uses: ./.github/actions/test-vision
         with:
-          tests: ${{ matrix.tests }} --retry ${{ matrix.device }}
-          name: tests-${{ strategy.job-index }}
+          builds: ${{ matrix.builds }}
+          tests: ${{ matrix.tests }}
+          name: ${{ strategy.job-index }}
+      # They try the queue with macOS's own lockf, so they can't run on Linux.
+      - name: Test the scripts
+        if: matrix.scripts
+        run: node --test apps/vision/Scripts/*.test.mjs
+
+  # Notes what passed, for the push that follows the merge.
+  tested:
+    name: Note what's tested
+    needs: [scope, checks, macs]
+    if: github.event_name == 'pull_request' && needs.scope.outputs.isWhole == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TREE: ${{ needs.scope.outputs.tree }}
+    steps:
+      - run: echo "$TREE" > "$RUNNER_TEMP/tested.txt"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: tested-${{ env.TREE }}
+          path: ${{ runner.temp }}/tested.txt
+          overwrite: true
+          retention-days: 30

@@ -7,7 +7,7 @@ extension Notice {
     var symbol: String {
         switch sort {
         case .letter: "envelope"
-        case .automation: "clock"
+        case .automation: Agenda.symbol
         case .pull: GitHubSign.pull.symbol
         case .sent: "paperplane"
         case .snooze: "moon.zzz"
@@ -71,6 +71,15 @@ struct LetterName: View {
     /// Its paper stands for the thread then, and the name is all it takes besides.
     var isOnItsPaper = false
 
+    /// A snooze that's over is a full ring.
+    @ViewBuilder private var sign: some View {
+        if letter.sort == .snooze {
+            ProgressRing(sign: .snooze(since: .distantPast, until: .now))
+        } else {
+            Image(sign: letter.symbol)
+        }
+    }
+
     var body: some View {
         let colours = letter.colours(on: model.board)
         let ink = isOnItsPaper ? colours?.ink : nil
@@ -82,7 +91,7 @@ struct LetterName: View {
                     )
                     .padding(.trailing, 2)
                 } else {
-                    Image(sign: letter.symbol).font(.footnote).foregroundStyle(.secondary)
+                    sign.font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .accessibilityHidden(true)

@@ -102,6 +102,8 @@ struct PileStrip: View {
                         }
                     }
                     .padding(.horizontal, Self.margin)
+                    // One that's back pushes the others aside.
+                    .animation(.unlessStill(.snappy(duration: 0.25)), value: focus.returned)
                 }
                 .scrollPosition($position)
                 .scrollIndicators(.hidden)
@@ -116,6 +118,10 @@ struct PileStrip: View {
                         strip.scrollTo(id, anchor: .center)
                     }
                     place.selection = id
+                }
+                .onChange(of: focus.returned) { _, id in
+                    guard let id else { return }
+                    withAnimation(.unlessStill(.smooth)) { strip.scrollTo(id, anchor: .center) }
                 }
             }
         }
@@ -141,7 +147,7 @@ struct FirstToken: View {
         if let first = places.inboxFirst {
             let name = (model.board.title(of: first) ?? "This thread").withoutCoordinator
             Button {
-                withAnimation { places.inboxFirst = nil }
+                withAnimation(.unlessStill()) { places.inboxFirst = nil }
             } label: {
                 HStack(spacing: 8) {
                     Text("\(name) first").lineLimit(1)
@@ -277,8 +283,10 @@ private struct PileRow: View {
             StopTile(stop: stop, side: 30)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(stop.kind.spoken)
+                // The name says the same.
+                .accessibilityHidden(stop.kind == .loose)
             VStack(alignment: .leading, spacing: 1) {
-                Text(stop.name).bold()
+                Text(stop.label).bold()
                 TimelineView(.everyMinute) { time in
                     Text(line(at: time.date))
                         .font(.subheadline)
@@ -308,7 +316,7 @@ private struct OthersRow: View {
             #if !targetEnvironment(macCatalyst)
                 HStack(spacing: 6) {
                     Text(paces.count == 1 ? "1 other" : "\(paces.count) others").bold()
-                    Text("\(paces.count { $0.state == .working }) at work").foregroundStyle(Shade.softWords)
+                    Text(Word.atWork(paces.count { $0.state == .working })).foregroundStyle(Shade.softWords)
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.forward").font(.caption.bold()).foregroundStyle(Shade.softWords)
                         .accessibilityHidden(true)

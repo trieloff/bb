@@ -44,7 +44,7 @@ struct TalkSubject: View {
                 TalkCalmCard(
                     title: attention.calm,
                     detail: attention.stops.isEmpty
-                        ? "Nothing for you"
+                        ? Word.nothing
                         : attention.stops.count == 1 ? "1 waits" : "\(attention.stops.count) wait",
                     water: board.water())
             }

@@ -17,7 +17,7 @@ enum SearchToken: Hashable, Identifiable, Sendable {
         case .project(_, let name): "In \(name)"
         case .coordinator(_, let name): "From \(name)"
         case .week: "This week"
-        case .unread: "Unread"
+        case .unread: Word.unread
         case .topic(_, let name, _): name
         }
     }
