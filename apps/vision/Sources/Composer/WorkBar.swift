@@ -1,19 +1,17 @@
 import SwiftUI
 
-/// What the page and its plugins have to say about a thread in a word or two,
-/// in one line where the page has its own message box.
+/// What the page has to say about a thread in a word or two, in one line where
+/// it has no message box.
 struct WorkBar: View {
     let notices: PageNotices
 
     var body: some View {
         let cards = notices.cards.filter(\.isShort)
-        // The title says which thread it belongs to.
-        let chips = notices.state.chips.filter { $0.brief == nil }
-        if !cards.isEmpty || !chips.isEmpty {
+        if !cards.isEmpty {
             ViewThatFits(in: .horizontal) {
-                ChipRow { pills(cards, chips) }
+                ChipRow { pills(cards) }
                 ScrollView(.horizontal) {
-                    HStack(spacing: ChipRow.spacing) { pills(cards, chips) }
+                    HStack(spacing: ChipRow.spacing) { pills(cards) }
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
@@ -23,11 +21,8 @@ struct WorkBar: View {
         }
     }
 
-    @ViewBuilder
-    private func pills(_ cards: [PageNotices.Notice], _ chips: [PageNotices.Chip]) -> some View {
-        // They say what's wrong, and are the last to be cut short.
-        ForEach(cards) { NoticePill(notices: notices, notice: $0).layoutPriority(1) }
-        ForEach(chips) { ChipButton(notices: notices, chip: $0) }
+    private func pills(_ cards: [PageNotices.Notice]) -> some View {
+        ForEach(cards) { NoticePill(notices: notices, notice: $0) }
     }
 }
 

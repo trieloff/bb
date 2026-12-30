@@ -63,7 +63,7 @@ struct NoticesScriptTests {
 
     @Test func readsAndPressesACard() async throws {
         let page = try await open(Self.archived)
-        var shown = try await page.report(state) { $0.hasCards }
+        var shown = try await page.report(state) { !$0.cards.isEmpty }
         let card = try #require(shown.cards.first)
         #expect(card.title == "Thread is archived" && card.icon == "Archive")
         #expect(card.actions.map(\.title) == ["Unarchive"])
@@ -72,19 +72,18 @@ struct NoticesScriptTests {
         #expect(settled.title == "Thread is settled" && settled.icon == "Check")
         #expect(settled.actions.map(\.title) == ["Un-settle"])
         #expect(shown.frame != nil)
-        let chip = try #require(shown.chips.first)
-        #expect(chip.label == "Parent Plan the release" && chip.icon == "UserRound")
-        #expect(chip.brief == "Plan the release")
-        #expect(chip.isOpen == false && chip.items.isEmpty)
+        let parent = try #require(shown.parent)
+        #expect(parent.title == "Parent Plan the release" && parent.name == "Plan the release")
+        #expect(!parent.isOpen && parent.items.isEmpty)
         let look = "getComputedStyle(document.querySelector('#stack > section'))"
         #expect(try await page.run("result = \(look).opacity + \(look).position") == "0absolute")
 
         try await page.run("__bbVisionNotices.press('\(card.actions[0].id)')")
-        try await page.run("__bbVisionNotices.press('\(chip.id)')")
+        try await page.run("__bbVisionNotices.press('\(parent.id)')")
         #expect(try await page.run(Self.log) == "Unarchive|Parent Plan the release")
-        shown = try await page.report(state) { $0.chips.first?.isOpen == true }
-        #expect(shown.chips.first?.items.map(\.kind) == [.words, .button])
-        #expect(shown.chips.first?.items.first?.title == "This thread is a child of Plan the release.")
+        shown = try await page.report(state) { $0.parent?.isOpen == true }
+        #expect(shown.parent?.items.map(\.kind) == [.words, .button])
+        #expect(shown.parent?.items.first?.title == "This thread is a child of Plan the release.")
         #expect(shown.cards.first?.title == "Thread is archived")
 
         try await page.run("__bbVisionNotices.setHeight(90)")
@@ -105,14 +104,16 @@ struct NoticesScriptTests {
                 <button style="display: none">Hidden anyway</button></div>
             </div></section>
             """)
-        let card = try #require(try await page.report(state) { $0.hasCards }.cards.first)
+        let card = try #require(try await page.report(state) { !$0.cards.isEmpty }.cards.first)
         #expect(card.title == "Thread is archived" && card.message == nil)
         #expect(card.actions.map(\.title) == ["Unarchive"])
         try await page.run("__bbVisionNotices.press('\(card.actions[0].id)')")
         #expect(try await page.run(Self.log) == "Unarchive")
     }
 
-    @Test func makesALineOfWhatThePageKnowsOfTheThread() async throws {
+    /// The app has the changes and pull requests in the header and the details. Merge would
+    /// merge at once here, unasked.
+    @Test func takesOnlyTheParentFromWhatThePageKnowsOfTheThread() async throws {
         let page = try await open(
             """
             <section aria-label="Thread context before sending"><div style="display: flex">
@@ -123,20 +124,17 @@ struct NoticesScriptTests {
                 <img alt=""><span>PR #12</span></a></div>
               <div><button>Merge</button><button aria-haspopup="menu" aria-label="Choose how">
                 <svg data-icon="ChevronDown"></svg></button></div>
+              <button aria-label="Parent Plan the release"><svg data-icon="UserRound"></svg></button>
             </div>
             <section role="region" id="files"><ul>
               <li><button aria-label="Open a.txt"><span>a.txt</span></button></li>
             </ul></section></section>
             """)
-        let shown = try await page.report(state) { $0.hasCards }
+        let shown = try await page.report(state) { $0.parent != nil }
+        #expect(shown.parent?.name == "Plan the release")
         #expect(shown.cards.isEmpty)
-        #expect(
-            shown.chips.map(\.label) == ["Uncommitted · +12 −3", "PR #12", "Merge", nil])
-        #expect(shown.chips.allSatisfy { $0.brief == nil })
-        #expect(shown.chips.map(\.isOpen) == [true, nil, nil, nil])
-        #expect(shown.chips.map(\.opensMenu) == [false, false, false, true])
-        #expect(shown.chips[0].items.map(\.kind) == [.row])
-        #expect(shown.chips[0].items.first?.value == "a.txt")
+        let look = "getComputedStyle(document.querySelector('#stack > section'))"
+        #expect(try await page.run("result = \(look).opacity") == "0")
     }
 
     @Test func leavesToThePageWhatItCantRead() async throws {
@@ -150,7 +148,7 @@ struct NoticesScriptTests {
               <button aria-label="Dismiss model fallback"><svg data-icon="X"></svg></button>
             </div></section>
             """)
-        let shown = try await page.report(state) { $0.hasCards }
+        let shown = try await page.report(state) { !$0.cards.isEmpty }
         #expect(shown.cards.map(\.title) == ["Model fallback"])
         #expect(shown.cards.first?.message == "Switched from A to B")
         #expect(shown.cards.first?.dismiss != nil && shown.cards.first?.actions.isEmpty == true)

@@ -94,9 +94,7 @@ struct BoxSigns: View {
 
     private func frame(of subjects: [BoxNews.Subject]) -> some ViewModifier {
         PillFrame(
-            composer: news.shell.composer, pills: subjects.compactMap(\.pill),
-            notices: news.shell.notices,
-            chips: subjects.compactMap { if case .chip(let chip) = $0 { chip.id } else { nil } })
+            composer: news.shell.composer, pills: subjects.compactMap(\.pill))
     }
 }
 
@@ -126,15 +124,12 @@ private struct SignFace: View {
 struct PillFrame: ViewModifier {
     let composer: Composer
     let pills: [Pill]
-    var notices: PageNotices?
-    var chips: [PageNotices.Chip.ID] = []
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
                 for pill in pills { composer.place(pill, at: frame, in: id) }
-                for chip in chips { notices?.frames[chip] = frame }
             }
             .onDisappear { for pill in pills { composer.remove(pill, of: id) } }
     }

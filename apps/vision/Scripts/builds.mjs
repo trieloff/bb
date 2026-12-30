@@ -27,8 +27,8 @@ const BUILDS = path.join(CACHE, "builds");
 const MODULES = path.join(CACHE, "modules");
 const NOTE = "build.json";
 const NOTE_OF_MODULES = "versions.json";
-const MOST_KEPT = 12;
-const LARGEST = 3 * 1024 ** 3;
+const MOST_KEPT = 2;
+const LARGEST = 1024 ** 3;
 const DAY = 24 * 60 * 60 * 1000;
 const MODULES_KEPT = 7 * DAY;
 const BUILT_FROM = ["apps/vision", "packages"];
@@ -188,11 +188,14 @@ const usersOf = (folder) =>
 
 function outdated(kept, now = Date.now()) {
   const covered = new Set();
-  return kept.filter(({ folder, checkout, built }, index) => {
+  let staying = 0;
+  return kept.filter(({ folder, checkout, built }) => {
     const own = sdksIn(folder).map((sdk) => `${sdk} ${checkout}`);
     const isLatest = own.some((name) => !covered.has(name));
     for (const name of own) covered.add(name);
-    return !isLatest || index >= MOST_KEPT || now - built > DAY;
+    if (!isLatest || now - built > DAY) return true;
+    staying += 1;
+    return staying > MOST_KEPT;
   });
 }
 

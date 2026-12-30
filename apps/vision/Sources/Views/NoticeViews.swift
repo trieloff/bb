@@ -376,66 +376,21 @@ private struct NoticeRow: View {
     }
 }
 
-/// Something the page has to say about the thread, in the line above the
-/// message box.
-struct ChipButton: View {
-    let notices: PageNotices
-    let chip: PageNotices.Chip
-
-    var body: some View {
-        Button {
-            notices.press(chip)
-        } label: {
-            HStack(spacing: 6) {
-                if let symbol = PageMenuIcon.symbol(for: chip.icon) {
-                    Image(sign: symbol).foregroundStyle(.secondary)
-                }
-                if let label = chip.label {
-                    ViewThatFits(in: .horizontal) {
-                        words(label).truncationMode(.middle)
-                        if let brief = chip.brief { words(brief) }
-                    }
-                } else {
-                    Image(systemName: "chevron.up.chevron.down").foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
-                }
-            }
-        }
-        .buttonStyle(ChipStyle())
-        .disabled(chip.isDisabled)
-        .opacity(chip.isDisabled ? 0.5 : 1)
-        .onGeometryChange(for: CGRect.self) {
-            $0.frame(in: .global)
-        } action: {
-            notices.frames[chip.id] = $0
-        }
-        .accessibilityLabel(chip.title)
-        .accessibilityIdentifier("chip")
-    }
-
-    private func words(_ label: String) -> some View {
-        Text(AttributedString(changes: label)).lineLimit(1).monospacedDigit()
-    }
-}
-
-/// Lies behind the page, as `WorkPlace` does, and tells more where the chip is.
-struct ChipPlace: View {
+/// Lies behind the page, as `WorkPlace` does, and tells more of the thread this one
+/// belongs to, under the title that names it.
+struct ParentPlace: View {
     let notices: PageNotices
     /// Stays for as long as the popover takes to leave.
-    @State private var shown: PageNotices.Chip?
+    @State private var shown: PageNotices.Parent?
 
     var body: some View {
-        GeometryReader { proxy in
-            let place = proxy.frame(in: .global)
-            let frame = shown.flatMap { notices.frames[$0.id] } ?? .zero
-            Color.clear.presentsPopover(
-                isPresented: Binding(get: { notices.open != nil }, set: { if !$0 { fold() } }),
-                attachmentAnchor: .rect(.rect(frame.offsetBy(dx: -place.minX, dy: -place.minY)))
-            ) {
-                if let shown {
-                    Panel(title: shown.label ?? shown.title, height: 320) {
-                        NoticeItems(notices: notices, items: shown.items, onPress: fold)
-                    }
+        Color.clear.presentsPopover(
+            isPresented: Binding(get: { notices.open != nil }, set: { if !$0 { fold() } }),
+            attachmentAnchor: .point(.top)
+        ) {
+            if let shown {
+                Panel(title: shown.title, height: 320) {
+                    NoticeItems(notices: notices, items: shown.items, onPress: fold)
                 }
             }
         }

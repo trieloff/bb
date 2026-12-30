@@ -15,7 +15,7 @@ const textsOf = (value: JsonValue | undefined) =>
   Array.isArray(value) ? value.flatMap((entry) => textOf(entry) ?? []) : [];
 
 export function ownName(toolName: string): string {
-  return toolName.split("__").at(-1) ?? toolName;
+  return toolName.split(/__|:/u).at(-1) ?? toolName;
 }
 
 function answered(
