@@ -259,6 +259,31 @@ export const looks = {
       `[dark-theme 1a2b3c4d5] Take the chart's colours from the theme\n 6 files changed, 142 insertions(+), 38 deletions(-)\nTo github.com:example/demo.git\n   0a1b2c3d4..1a2b3c4d5  dark-theme -> dark-theme`,
     ),
   ],
+  "looks-web": () => [
+    call("web-fetch", {
+      url: "https://example.com/guides/contrast",
+      prompt: "Which contrast do labels of a chart need?",
+      pattern: null,
+    }),
+    tool(
+      "web_extract",
+      {
+        urls: [
+          "https://example.org/palette",
+          "https://example.net/measurements",
+        ],
+      },
+      "### 1. https://example.org/palette\n\n# A palette\n\nTwelve colours.\n",
+    ),
+    command(
+      "curl -fsSL https://github.com/example/shop/pull/215 | head -40",
+      "Keep coupons when a guest signs in",
+    ),
+    command(
+      "playwright-cli goto https://example.net/measurements",
+      "Opened https://example.net/measurements",
+    ),
+  ],
   "looks-waiting": () => [
     command(
       `bb automation create --name "Look at the nightly run" --cron "30 8 * * 1-5" --timezone Europe/Berlin --json`,

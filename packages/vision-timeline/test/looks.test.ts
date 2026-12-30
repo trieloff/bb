@@ -11,6 +11,7 @@ const PULL = "https://github.com/demo/kiosk/pull/12";
 
 type CommandRow = Extract<TimelineRow, { workKind: "command" }>;
 type ToolRow = Extract<TimelineRow, { workKind: "tool" }>;
+type FetchRow = Extract<TimelineRow, { workKind: "web-fetch" }>;
 
 function base(seq: number) {
   return {
@@ -510,5 +511,99 @@ describe("other tools", () => {
     const other = tool("some_other_tool", {}, "Posted.");
     expect(lookOf(other, [other])).toBeNull();
     expect(ran("ls -la", "total 0")).toBeNull();
+  });
+});
+
+describe("web pages", () => {
+  const page = (
+    did: "read" | "opened",
+    url: string,
+    title: string | null = null,
+    asked: string | null = null,
+  ) => ({
+    kind: "page",
+    did,
+    pages: [{ url, title }],
+    asked,
+  });
+
+  it("shows what was fetched, with what was asked", () => {
+    const row = {
+      ...base(1),
+      kind: "work",
+      workKind: "web-fetch",
+      status: "pending",
+      callId: "call-1",
+      url: "https://example.com/paint#blue",
+      prompt: "Which blue is it?",
+      pattern: null,
+      completedAt: null,
+    } as FetchRow;
+    const look = page(
+      "read",
+      "https://example.com/paint",
+      null,
+      "Which blue is it?",
+    );
+    expect(lookOf(row, [row])).toEqual(look);
+    expect(lookOf({ ...row, status: "error" }, [row])).toBeNull();
+  });
+
+  it("takes the titles of extracted pages", () => {
+    const row = tool(
+      "kagi_extract",
+      { urls: ["https://example.com/a/", "https://example.org/b"] },
+      "## Extracted Pages\n\n### 1. https://example.com/a/\n\n# All *services* [online](https://x.test)\n\ntext\n\n### 2. https://example.org/b\n\nno title\n",
+    );
+    expect(lookOf(row, [row])).toMatchObject({
+      did: "read",
+      pages: [
+        { url: "https://example.com/a/", title: "All services online" },
+        { url: "https://example.org/b", title: null },
+      ],
+    });
+  });
+
+  it.each([
+    [
+      'playwright-cli goto --tab 3 "https://example.com/inbox" 2>&1 | tail -3',
+      "opened",
+    ],
+    ['open -g -a "Google Chrome" https://example.com/inbox', "opened"],
+    [
+      "cd /demo && curl -fsSL -m 20 https://example.com/inbox | sed 's/<[^>]*>//g' | head",
+      "read",
+    ],
+  ] as const)("sees the page in %s", (command, did) => {
+    expect(ran(command, "Inbox")).toEqual(
+      page(did, "https://example.com/inbox"),
+    );
+  });
+
+  it("leads from a raw file to its page on GitHub", () => {
+    expect(
+      ran(
+        "curl -s https://raw.githubusercontent.com/demo/kiosk/refs/heads/main/src/a.ts",
+        "x",
+      ),
+    ).toEqual(page("read", "https://github.com/demo/kiosk/blob/main/src/a.ts"));
+  });
+
+  it.each([
+    "playwright-cli goto http://localhost:8941/inbox",
+    "playwright-cli goto http://192.168.1.2/inbox",
+    "playwright-cli goto https://example.com/login?token=abc",
+    "playwright-cli goto https://me:pass@example.com/",
+    'playwright-cli goto "https://example.com/$id"',
+    "curl -s https://example.com/api/v1/things",
+    "curl -s https://api.example.com/things",
+    "curl -sL https://example.com/a.tar.gz | tar xz",
+    "curl -s -X POST https://example.com/things",
+    "curl -s -H 'Authorization: Bearer x' https://example.com/things",
+    "curl -sI https://example.com/",
+    "curl -s https://example.com/ ; python3 build.py",
+    "open -a Simulator",
+  ])("leaves %s to the terminal", (command) => {
+    expect(ran(command, "text")).toBeNull();
   });
 });

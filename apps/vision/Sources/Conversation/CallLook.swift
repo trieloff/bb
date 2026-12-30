@@ -90,6 +90,19 @@ enum CallLook: Equatable, Sendable {
         let pages: [Page]
     }
 
+    /// Pages of the web it read or opened.
+    struct Page: Decodable, Equatable, Sendable {
+        enum Did: String, Decodable, Sendable { case read, opened }
+        struct Address: Decodable, Equatable, Sendable {
+            let url: URL
+            let title: String?
+        }
+        let did: Did
+        let pages: [Address]
+        /// What the agent wanted to know of it.
+        let asked: String?
+    }
+
     case threads(Threads)
     case decision(Decision)
     case snooze(Snooze)
@@ -100,12 +113,13 @@ enum CallLook: Equatable, Sendable {
     /// The line a coordinator has for the person.
     case status(String)
     case search(Search)
+    case page(Page)
 }
 
 extension CallLook: Decodable {
     private enum Key: CodingKey { case kind, headline }
     private enum Kind: String, Decodable {
-        case threads, decision, snooze, github, results, commit, automation, status, search
+        case threads, decision, snooze, github, results, commit, automation, status, search, page
     }
 
     init(from decoder: any Decoder) throws {
@@ -121,6 +135,7 @@ extension CallLook: Decodable {
             case .automation: .automation(try .init(from: decoder))
             case .status: .status(try values.decode(String.self, forKey: .headline))
             case .search: .search(try .init(from: decoder))
+            case .page: .page(try .init(from: decoder))
             }
     }
 }

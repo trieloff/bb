@@ -163,6 +163,12 @@ export type DisplayLook =
       kind: "search";
       query: string;
       pages: { title: string; url: string }[];
+    }
+  | {
+      kind: "page";
+      did: "read" | "opened";
+      pages: { url: string; title: string | null }[];
+      asked: string | null;
     };
 
 export interface DisplayCallContent {

@@ -175,7 +175,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   call started, told or put away, a decision with its options or pictures and what
   you answered, a snooze and when it ends, pull requests and issues as they stand now,
   tests and checks with the names of what failed, a commit, an automation, a
-  coordinator's status and what a web search found. Touch such a card to go to the
+  coordinator's status, what a web search found, and a page that was read or opened, as a
+  link's card shows it. Touch such a card to go to the
   thread, the decision or the page. Its title line or a long press has the whole call.
 - **Threads an answer names** are small cards below it, with how they stand.
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of

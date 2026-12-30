@@ -21,7 +21,7 @@ import type {
   DisplayTitle,
   DisplayTool,
 } from "./display.js";
-import { type CallRow, plainThought, wholeCommand } from "./runs.js";
+import { type CallRow, linesOf, plainThought, wholeCommand } from "./runs.js";
 
 export type ActivityViewRow = Exclude<
   ThreadTimelineViewRow,
@@ -283,11 +283,15 @@ export function callBody(
       return steps(row);
     case "extension":
       return { kind: "text", text: row.presentation.detail ?? "" };
+    case "web-fetch":
+      return {
+        kind: "text",
+        text: linesOf(row.url, row.prompt, row.pattern) ?? "",
+      };
     case "file-read":
     case "image-generation":
     case "image-view":
     case "search":
-    case "web-fetch":
     case "web-search":
       return null;
   }

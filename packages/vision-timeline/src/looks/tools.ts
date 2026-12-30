@@ -2,6 +2,7 @@ import type { JsonValue } from "@bb/domain";
 import type { TimelineRow } from "@bb/server-contract";
 import type { DisplayCardItem, DisplayLook } from "../display.js";
 import { snooze, tidy } from "./bb.js";
+import { pagesOfTool } from "./pages.js";
 
 type Arguments = Record<string, JsonValue>;
 
@@ -120,7 +121,9 @@ export function lookOfTool(
         : null;
     }
   }
-  return /search/iu.test(name) ? search(args, output) : null;
+  if (/search/iu.test(name)) return search(args, output);
+  const addresses = [textOf(args.url) ?? [], textsOf(args.urls)].flat();
+  return pagesOfTool(name, addresses, output);
 }
 
 export interface Later {

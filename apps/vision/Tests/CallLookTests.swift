@@ -22,6 +22,7 @@ struct CallLookTests {
         #"{"kind":"automation","did":"changed","id":"auto_a","name":null,"schedule":null,"next":null}"#,
         #"{"kind":"status","headline":"a"}"#,
         #"{"kind":"search","query":"a","pages":[{"title":"b","url":"https://example.com"}]}"#,
+        #"{"kind":"page","did":"read","pages":[{"url":"https://example.com","title":null}],"asked":"a"}"#,
     ])
     func reads(_ look: String) throws {
         #expect(try content(look).look != nil)

@@ -133,7 +133,9 @@ export function stateOf(row: CallRow): Pick<DisplayCall, "state" | "note"> {
   }
 }
 
-function linesOf(...parts: (string | null | undefined)[]): string | null {
+export function linesOf(
+  ...parts: (string | null | undefined)[]
+): string | null {
   const lines = parts.filter((part) => part?.trim());
   return lines.length === 0 ? null : lines.join("\n");
 }
@@ -179,6 +181,7 @@ function hasContent(row: CallRow): boolean {
     case "command":
     case "file-change":
     case "tool":
+    case "web-fetch":
       return true;
     case "plan-steps":
       return row.steps.length > 0;
@@ -188,7 +191,6 @@ function hasContent(row: CallRow): boolean {
     case "image-generation":
     case "image-view":
     case "search":
-    case "web-fetch":
     case "web-search":
       return false;
   }

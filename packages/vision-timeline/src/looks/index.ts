@@ -6,13 +6,14 @@ import { doing } from "../signs.js";
 import { addressed, automation, snooze, started, visited } from "./bb.js";
 import { commit } from "./git.js";
 import { changedOnGitHub, checks, seenOnGitHub } from "./github.js";
+import { fetched, openedPages, readWithCurl } from "./pages.js";
 import { tests } from "./tests.js";
 import { lookOfTool, laterThan } from "./tools.js";
 
 type CommandRow = Extract<CallRow, { workKind: "command" }>;
 
 const HINT =
-  /\b(?:bb|gh|git)\b|BB_CLI|test|spec|jest|mocha|ava\b|e2e|coverage/iu;
+  /\b(?:bb|gh|git)\b|BB_CLI|test|spec|jest|mocha|ava\b|e2e|coverage|https?:/iu;
 
 function onlyLooks(shell: Shell): boolean {
   return shell.pipelines.flat().every((words) => {
@@ -46,7 +47,9 @@ function lookOfCommand(row: CommandRow): DisplayLook | null {
     (isWhole ? tests(shell, output) : null) ??
     snooze(output);
   const known = acted ?? (isWhole ? checks(shell, output) : null);
-  if (known !== null || !onlyLooks(shell)) return known;
+  if (known !== null) return known;
+  const page = openedPages(shell) ?? readWithCurl(shell);
+  if (page !== null || !onlyLooks(shell)) return page;
   return visited(shell) ?? seenOnGitHub(shell, output);
 }
 
@@ -55,6 +58,12 @@ export function lookOf(
   rows: readonly TimelineRow[],
 ): DisplayLook | null {
   if (row.workKind === "command") return lookOfCommand(row);
+  if (row.workKind === "web-fetch") {
+    const { state } = stateOf(row);
+    return state === "done" || state === "running"
+      ? fetched(row.url, row.prompt)
+      : null;
+  }
   if (row.workKind !== "tool" || stateOf(row).state !== "done") return null;
   return lookOfTool(row.toolName, row.toolArgs ?? {}, row.output, () =>
     laterThan(rows, row.sourceSeqStart),
