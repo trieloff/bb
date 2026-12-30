@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+  />
+  <meta name="robots" content="noindex" />
+  <title>DoubbleVision: concepts</title>
+  <link rel="stylesheet" href="canvas.css" />
+  <body>
+    <main id="stage" tabindex="0" aria-label="Canvas of concepts">
+      <div id="world"><svg id="edges" aria-hidden="true"></svg></div>
+    </main>
+    <header id="bar">
+      <button id="open" aria-expanded="false" aria-controls="side">
+        Findings <b id="count"></b>
+      </button>
+      <span class="gap"></span>
+      <div class="set areas" role="group" aria-label="Diagrams">
+        <button data-area="who" aria-pressed="false">Who does what</button>
+        <button data-area="when" aria-pressed="false">What happens</button>
+        <button data-area="what" aria-pressed="false">What there is</button>
+      </div>
+      <span class="gap"></span>
+      <div
+        class="set"
+        role="group"
+        aria-label="Show pictures from"
+        id="places"
+      ></div>
+    </header>
+    <div id="zoom" role="group" aria-label="Zoom">
+      <button data-z="out" aria-label="Zoom out">−</button>
+      <button data-z="fit" id="level" aria-label="Show everything">
+        100 %
+      </button>
+      <button data-z="in" aria-label="Zoom in">+</button>
+    </div>
+    <aside id="side" aria-label="Findings and concepts">
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="findings" aria-selected="true">
+          Findings
+        </button>
+        <button role="tab" data-tab="concepts" aria-selected="false">
+          Concepts
+        </button>
+        <button id="close" aria-label="Close">×</button>
+      </div>
+      <div id="list"></div>
+    </aside>
+    <script type="module" src="canvas.js"></script>
+  </body>
+</html>

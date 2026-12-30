@@ -287,6 +287,30 @@ struct PinOrderTests {
         #expect(PinOrder.shown("a", at: .zero, among: cards, places: places) == cards)
     }
 
+    @MainActor
+    @Test func savesWhatWasShownWhenItWasLetGo() throws {
+        let places = { PinPlaces($0, width: 262) }
+        let drag = PinDrag()
+        let last = places(3).frames[2]
+        func moveToTheEnd() {
+            drag.move(to: CGPoint(x: last.midX, y: last.midY), among: ["a", "b", "c"], places: places)
+        }
+        moveToTheEnd()
+        #expect(drag.order == nil && drag.drop() == nil, "Nothing is dragged")
+
+        _ = drag.begin("a")
+        moveToTheEnd()
+        #expect(drag.order == ["b", "c", "a"])
+        let made = try #require(drag.drop())
+        #expect(made.id == "a" && made.order == ["b", "c", "a"])
+        #expect(drag.order == nil && drag.drop() == nil, "It's saved once")
+
+        _ = drag.begin("a")
+        moveToTheEnd()
+        drag.leave()
+        #expect(drag.order == nil && drag.drop() == nil, "It was let go elsewhere")
+    }
+
     @Test func asksTheServerAsWorkDoes() throws {
         let request = ThreadBoard.request(.place(after: "a", before: nil), threadID: "b")
         #expect(request.method == "PATCH" && request.path == "threads/b/pin-order")
@@ -302,12 +326,12 @@ struct PinSignTests {
             text: "")
     }
 
-    @Test func putsQuestionsBeforeWhatStandsStill() {
+    @Test func hasTheSignOfWhatComesFirstInTheInbox() {
         let stuck = entry("s", .stuck)
-        #expect(PinFace.Sign([stuck], hasNews: true) == .alarming)
-        #expect(
-            PinFace.Sign([stuck, entry("q", .question), entry("k", .secret)], hasNews: true)
-                == .asking(.question, count: 2))
+        let asked = [entry("q", .question), entry("r", .ready), entry("a", .approval)]
+        #expect(PinFace.Sign(asked + [stuck], hasNews: true) == .alarming)
+        #expect(PinFace.Sign(asked, hasNews: true) == .asking(.approval, count: 2))
+        #expect(PinFace.Sign([entry("r", .ready), entry("l", .loose)], hasNews: true) == .asking(.ready, count: 1))
         #expect(PinFace.Sign([], hasNews: true) == .news)
         #expect(PinFace.Sign([entry("l", .loose)], hasNews: false) == nil)
     }

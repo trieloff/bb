@@ -54,8 +54,12 @@ struct DetailsRow<Trailing: View>: View {
     var thread: ThreadSummary?
     /// A site's own, in the place of the symbol.
     var icon: UIImage?
+    /// Whether there's something new in it.
+    var isNew = false
     let title: String
     var detail: String?
+    /// How the checks of a pull request went, after the detail.
+    var checks: ChecksBadge?
     /// All of it for VoiceOver, where the words leave something to the sign.
     var spoken: String?
     /// What tapping it does; nil if it only says something.
@@ -75,7 +79,7 @@ struct DetailsRow<Trailing: View>: View {
         }
     }
 
-    private var sign: some View { Image(sign: symbol).foregroundStyle(tint) }
+    private var sign: some View { Image(sign: symbol).signed(in: tint) }
 
     private var words: some View {
         HStack(spacing: 12) {
@@ -90,6 +94,7 @@ struct DetailsRow<Trailing: View>: View {
                 }
             }
             .accessibilityHidden(true)
+            if isNew { NewsDot().accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 1) {
                 #if targetEnvironment(macCatalyst)
                     // A word is sooner cut short than broken.
@@ -99,7 +104,11 @@ struct DetailsRow<Trailing: View>: View {
                     Text(title).lineLimit(2)
                 #endif
                 if let detail {
-                    Text(detail).font(.subheadline).foregroundStyle(Shade.softWords).lineLimit(2)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(detail).foregroundStyle(Shade.softWords).lineLimit(2)
+                        checks?.layoutPriority(1)
+                    }
+                    .font(.subheadline)
                 }
             }
             .multilineTextAlignment(.leading)
@@ -145,11 +154,12 @@ extension ButtonStyle where Self == AttentionButtonStyle {
 extension DetailsRow where Trailing == DetailsChevron {
     /// One that leads somewhere.
     init(
-        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil, title: String,
-        detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
+        symbol: String = "", tint: Shade = .softWords, thread: ThreadSummary? = nil, isNew: Bool = false,
+        title: String, detail: String? = nil, spoken: String? = nil, action: @escaping () -> Void
     ) {
         self.init(
-            symbol: symbol, tint: tint, thread: thread, title: title, detail: detail, spoken: spoken, action: action
+            symbol: symbol, tint: tint, thread: thread, isNew: isNew, title: title, detail: detail, spoken: spoken,
+            action: action
         ) {
             DetailsChevron()
         }

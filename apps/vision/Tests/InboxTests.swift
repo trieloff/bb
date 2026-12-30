@@ -49,6 +49,49 @@ struct InboxFocusTests {
         #expect(focus.shown == nil && focus.stops.isEmpty)
     }
 
+    @Test func saysFromWhichSideTheNextOneComes() async {
+        focus.follow(Attention(entries: all), first: nil)
+        #expect(focus.arrival == nil, "The first one is simply there")
+        focus.go(to: "c")
+        #expect(focus.arrival?.side == .after)
+        focus.go(to: "b")
+        #expect(focus.arrival?.side == .before)
+
+        // One that's answered leaves its place to the next.
+        focus.follow(Attention(entries: [all[0], all[2]]), first: nil)
+        await until { focus.shown?.id == "c" }
+        #expect(focus.arrival?.side == .after)
+        // After the last one it's the first again.
+        focus.follow(Attention(entries: [all[0]]), first: nil)
+        await until { focus.shown?.id == "a" }
+        #expect(focus.arrival?.side == .before)
+        focus.follow(Attention(), first: nil)
+        await until { focus.shown == nil }
+        #expect(focus.arrival != nil && focus.arrival?.side == nil)
+    }
+
+    @Test func isThereAtOnceForTheKeys() {
+        focus.follow(Attention(entries: all), first: nil)
+        focus.go(to: "b")
+        focus.move(by: 1, atOnce: true)
+        #expect(focus.shown?.id == "c" && focus.arrival == nil)
+    }
+
+    @Test func tellsWhichOneCameBack() async {
+        let board = ThreadBoard()
+        focus.follow(Attention(entries: all), first: nil)
+        for _ in 0..<2 {
+            focus.give(all[0].act(.done), to: all[0], saying: "Done", on: board)
+            #expect(focus.returned == nil)
+            focus.follow(Attention(entries: [all[1], all[2]]), first: nil)
+            focus.follow(Attention(entries: all), first: nil)
+            #expect(focus.returned == "a")
+        }
+        // Not what's new.
+        focus.follow(Attention(entries: all + [entry("d", since: 3)]), first: nil)
+        #expect(focus.returned == "a")
+    }
+
     @Test func goesBackToTheCardThatWasInFront() {
         let second = Attention.Entry(
             id: "second", kind: .question, threadID: "thread-a", projectID: "p", title: "Harbor",

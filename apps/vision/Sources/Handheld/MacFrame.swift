@@ -44,14 +44,12 @@
                 Group {
                     if let front {
                         front.modifier(TalkBelow(shell: shell))
-                            .safeAreaInset(edge: .bottom, spacing: 0) {
-                                if !places.hasInspector(in: .inbox) { StatusLine() }
-                            }
                             .navigationTitle(AppTab.inbox.title)
                     } else if let thread = places.path(in: places.tab).first {
                         pane(thread)
                     } else {
-                        NoThread().modifier(TalkBelow(shell: shell)).navigationTitle(places.tab.title)
+                        NoThread().modifier(TalkBelow(shell: shell)).modifier(ClearOfInspector())
+                            .navigationTitle(places.tab.title)
                     }
                 }
                 .showsOnlyBarButtons()
@@ -112,21 +110,25 @@
         @Environment(AppPlaces.self) private var places
         let shell: WebShell
         let tab: AppTab
+        @State private var room = InspectorRoom()
 
         func body(content: Content) -> some View {
+            let hasInspector = places.hasInspector(in: tab)
             content
-                .inspector(isPresented: .constant(places.hasInspector(in: tab))) {
-                    VStack(spacing: 0) {
+                .environment(\.inspectorRoom, hasInspector ? room : nil)
+                .inspector(isPresented: .constant(hasInspector)) {
+                    Group {
                         if places.isOnShow(in: tab), let thread = places.thread {
                             RightSidebar(shell: shell, thread: thread)
                         } else {
                             Color.clear
                         }
-                        StatusLine()
                     }
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { room.inspector = $0 }
                     // What's opened in it may need more room than the details do.
                     .inspectorColumnWidth(min: 270, ideal: 300, max: 900)
                 }
+                .onGeometryChange(for: Double.self) { $0.size.width } action: { room.window = $0 }
                 .onAppear {
                     places.dockSidebars()
                     places.hasRoomForDetails = true
@@ -140,7 +142,7 @@
         fileprivate func hasInspector(in tab: AppTab) -> Bool { tab != .inbox || thread != nil }
     }
 
-    /// What's open and who's at work, in the corner at the bottom of the right column.
+    /// What's open and who's at work, at the bottom of the sidebar.
     private struct StatusLine: View {
         @Environment(AppModel.self) private var model
 
@@ -152,8 +154,8 @@
                 HStack(spacing: 14) {
                     ForEach(status.counts) { CountLabel(count: $0).help($0.spoken) }
                 }
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
                 .frame(height: 28)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("status-line")
@@ -161,7 +163,7 @@
         }
     }
 
-    /// The four places, and below them what the chosen one lists.
+    /// The four places, below them what the chosen one lists, and last what's open in all.
     private struct MacSidebar: View {
         @Environment(AppModel.self) private var model
         @Environment(AppPlaces.self) private var places
@@ -184,11 +186,12 @@
                 .accessibilityIdentifier("places")
                 Divider().padding(.horizontal, 16)
                 list.frame(maxHeight: .infinity)
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if let said = Said(model.board) {
-                    SaidLabel(said: said).floatingGlass(in: .capsule).padding(8)
-                }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if let said = Said(model.board) {
+                            SaidLabel(said: said).floatingGlass(in: .capsule).padding(8)
+                        }
+                    }
+                StatusLine()
             }
             .modifier(SearchField(state: search, placement: .sidebar))
             .searchFocused($isSearching)

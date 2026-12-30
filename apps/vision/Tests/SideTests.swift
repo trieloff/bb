@@ -54,7 +54,6 @@ struct SideTabTests {
             place: .workspace(environmentID: "env_a", projectID: nil, .current), path: "src/a b.ts",
             lines: 3...5)
         #expect(file.tab?.id == "workspace-file-preview:src%2Fa%20b.ts:env_a")
-        #expect(SideTab.info?.id == "plugin-fixed:bb--core:info")
         let onMachine = SideFile(
             place: .machine(environmentID: "env_a", hostID: nil, threadID: "thr_b"), path: "/tmp/a.md")
         #expect(onMachine.tab?.id == "host-file-preview:%2Ftmp%2Fa.md:thread%3Athr_b%3Aenvironment%3Aenv_a")
@@ -302,13 +301,26 @@ struct SideRoomTests {
         #expect(room.file(.path("../secret")) == nil)
     }
 
+    @Test func listsEachTabWhereItBelongs() async throws {
+        let room = await room()
+        room.open(.path("src/a.ts"))
+        #expect(room.pane == .files && room.listed(in: .files).count == 1)
+        room.open(.page(try #require(URL(string: "https://example.com"))))
+        #expect(room.pane == .web && room.stops.count == 1)
+        #expect(room.listed(in: .web).count == 1 && room.listed(in: .details).isEmpty)
+        room.open(.changes)
+        #expect(room.pane == .details && room.stops == [.changes])
+        room.open(.files)
+        #expect(room.pane == .files && room.stops.isEmpty)
+    }
+
     @Test func goesBackOnceItsTabCloses() async throws {
         let room = await room()
         room.open(.path("src/a.ts"))
         let id = try #require(room.current?.id)
         #expect(room.stops == [.tab(id)] && room.tabs.listed.map(\.id) == [id])
         room.close([id])
-        #expect(room.stops.isEmpty && room.tabs.listed.isEmpty)
+        #expect(room.stops.isEmpty && room.tabs.listed.isEmpty && room.pane == .files)
     }
 }
 

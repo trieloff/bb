@@ -422,7 +422,7 @@ final class SmokeTests: XCTestCase {
         picture("stuck")
         for (number, words) in [
             "Which teal", "When does release", "Lets the shop", "Run this command",
-            "Split the editor", "Should the cart", "Publish the new guide", "3 things",
+            "Split the editor", "Should the cart", "Publish the new guide",
         ].enumerated() {
             reach(card(words), "\(words) isn't there")
             RunLoop.current.run(until: .now.addingTimeInterval(0.6))
@@ -431,5 +431,8 @@ final class SmokeTests: XCTestCase {
             reach(button("answer-Keep them for a day"), "A long suggestion isn't there")
             picture("card-\(number + 2)-answers")
         }
+        let small = app.buttons.matching(NSPredicate(format: "label CONTAINS 'chart labels'")).firstMatch
+        reach(small, "The small things aren't there")
+        picture("card-9")
     }
 }

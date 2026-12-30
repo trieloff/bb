@@ -34,7 +34,8 @@ struct CoordinatorFigures {
                 count("open pull requests", .pull, metrics.open),
                 count("draft pull requests", .pullDraft, metrics.draft),
                 Count(
-                    label: "failing pull requests", symbol: "xmark", shade: .alarming, value: metrics.failing),
+                    label: "failing pull requests", symbol: ChecksSign.failed.symbol,
+                    shade: ChecksSign.failed.shade, value: metrics.failing),
                 // Hundreds of them are nothing new, so they're without the colour.
                 Count(label: "open issues", symbol: GitHubSign.issue.symbol, value: metrics.issues),
             ]
@@ -48,7 +49,10 @@ struct CoordinatorFigures {
             ]
         }
         if let workers = coordinator.archivedWorkers {
-            counts.append(Count(label: "workers archived", symbol: "archivebox", value: workers))
+            // Only the plugin knows of coordinators, so it's there.
+            let ending = Ending.settled
+            counts.append(
+                Count(label: "workers \(ending.word.lowercased())", symbol: ending.symbol, value: workers))
         }
         return counts.filter { $0.value > 0 }
     }
@@ -64,11 +68,11 @@ struct CountLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(sign: count.symbol)
+            Image(sign: count.symbol).signedInRow(count.shade)
             Text(count.value, format: .number).monospacedDigit()
         }
         .font(.footnote)
-        .foregroundStyle(count.shade.inRow)
+        .foregroundStyle(count.shade.inWriting.inRow)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()

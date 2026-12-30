@@ -194,7 +194,7 @@ extension UpNext.Mark {
 
     var symbol: String {
         switch kind {
-        case .automation: "clock.arrow.trianglehead.2.counterclockwise.rotate.90"
+        case .automation: UpNext.Automation.symbol
         case .waking: "moon.zzz"
         }
     }

@@ -38,7 +38,9 @@ test("only a pull request none of whose Macs has begun steps aside", () => {
   assert.ok(canStepAside(pull, [linux, mac("queued"), mac("queued")]));
   assert.ok(!canStepAside(pull, [mac("queued"), mac("in_progress")]));
   assert.ok(!canStepAside(pull, [mac("queued"), mac("completed")]));
-  assert.ok(!canStepAside(pull, [linux]));
+  assert.ok(canStepAside(pull, [linux]), "its Macs aren't listed yet");
+  const none = { status: "completed", conclusion: "skipped", labels: [] };
+  assert.ok(!canStepAside(pull, [linux, none]));
   assert.ok(!canStepAside({ event: "push" }, [mac("queued")]));
 });
 

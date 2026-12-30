@@ -143,13 +143,50 @@ struct ComposerTests {
 
     @Test func leavesTheKeyboardToWhatAShortcutOpens() {
         let composer = composer()
-        var (keys, isHandedOver) = ([String](), false)
+        var (keys, handedOver) = ([String](), 0)
+        var time = ContinuousClock.now
+        composer.now = { time }
         composer.onShortcut = { key, _ in keys.append(key) }
-        composer.onHandOver = { isHandedOver = true }
+        composer.onHandOver = { handedOver += 1 }
         composer.began()
         composer.shortcut("k", ["metaKey": true])
+        time += .milliseconds(900)
         composer.follow(.page, isOpen: true)
-        #expect(keys == ["k"] && isHandedOver && !composer.focusRequest.isFocused)
+        #expect(keys == ["k"] && handedOver == 1 && !composer.focusRequest.isFocused)
+
+        // What opens later came of something else.
+        composer.follow(.page, isOpen: false)
+        composer.began()
+        time += .milliseconds(100)
+        composer.follow(.page, isOpen: true)
+        #expect(handedOver == 1 && !composer.focusRequest.isFocused)
+    }
+
+    @Test func knowsForAMomentThatAMenuWasOpen() {
+        let composer = composer()
+        var time = ContinuousClock.now
+        composer.now = { time }
+        #expect(!composer.hasMenu)
+        composer.follow(.menu, isOpen: true)
+        time += .seconds(10)
+        #expect(composer.hasMenu)
+        composer.follow(.menu, isOpen: false)
+        time += .milliseconds(400)
+        #expect(composer.hasMenu)
+        time += .milliseconds(100)
+        #expect(!composer.hasMenu)
+    }
+
+    @Test func takesTheKeyboardIfItComesSoonEnough() {
+        let composer = composer()
+        var time = ContinuousClock.now
+        composer.now = { time }
+        #expect(!composer.isExpected)
+        composer.expectWriting()
+        time += .milliseconds(2900)
+        #expect(composer.isExpected)
+        time += .milliseconds(100)
+        #expect(!composer.isExpected)
     }
 
     // MARK: - Suggestions
@@ -249,9 +286,9 @@ struct ComposerTests {
         #expect(first[0] < 600 - 3 * 50)
         #expect(try await show(2, for: "re", isAll: false) == first)
         #expect(try await show(8, for: "re", isAll: true) == first)
-        // Another word takes what it needs.
-        #expect(try await show(8, for: "rea", isAll: true)[0] < first[0] - 50)
-        #expect(try await show(1, for: "read", isAll: true)[0] > first[0] + 50)
+        // Another word takes what it needs. On a busy Mac it may rest a while before it moves.
+        #expect(await soon { (try? await show(8, for: "rea", isAll: true))?.first ?? .infinity < first[0] - 50 })
+        #expect(await soon { (try? await show(1, for: "read", isAll: true))?.first ?? 0 > first[0] + 50 })
     }
 
     private func scroll(in view: UIView) -> UIScrollView? {

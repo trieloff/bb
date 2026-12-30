@@ -27,10 +27,11 @@ struct DetailsPulls: View {
 
     private func row(_ entry: FamilyPull) -> some View {
         let pull = entry.pull
+        let standing = pull.standingBesideChecks
         return DetailsRow(
-            symbol: pull.sign.symbol,
-            tint: pull.state == .open && pull.status?.tone == .problem ? .alarming : pull.sign.shade, title: pull.title,
-            detail: "#\(pull.number), \(pull.standing.prefix(1).lowercased() + pull.standing.dropFirst())",
+            symbol: pull.sign.symbol, tint: pull.sign.shade, title: pull.title,
+            detail: "#\(pull.number), \(standing.prefix(1).lowercased() + standing.dropFirst())",
+            checks: pull.checksSign.map { ChecksBadge(sign: $0, words: pull.checksWords, progress: pull.checksProgress) },
             action: { openURL(pull.url) }
         ) {
             if facts.merging.contains(entry.environmentID) {
