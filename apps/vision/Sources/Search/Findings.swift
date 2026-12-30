@@ -178,6 +178,10 @@ struct ThreadHits: Decodable, Sendable {
             MarkedText(text, ranges: highlightRanges.filter { $0.start < $0.end }.map { $0.start..<$0.end })
         }
 
+        /// Whether the thread was started with it: it's what the thread is about, while long
+        /// ones mention nearly everything at some time.
+        var isBeginning: Bool { author == .person && sourceSeq == 1 }
+
         var author: MessageHit.Author? {
             switch sourceKind {
             case "user_message": .person
@@ -199,29 +203,41 @@ struct ThreadHits: Decodable, Sendable {
         words: [String], names: [String: String], at time: Date,
         leaving sieve: ([ThreadSummary]) -> (ThreadSummary) -> Bool
     ) -> (threads: Found, messages: Found) {
+        // Only the first few are on show at once, so the archived ones can't all come last.
         let rows = (active.results + archived.results).map {
             ($0.thread.summary(projectName: names[$0.thread.projectId] ?? "", at: time), $0.matches)
-        }
+        }.sorted { $0.0.attentionAt > $1.0.attentionAt }
         let isLeft = sieve(rows.map(\.0))
         var threads = Found(isCapped: isCapped)
         var messages = Found(isCapped: isCapped)
+        // Titles with only some of the words, and messages in the middle of a thread.
+        var others: (threads: [Finding], messages: [Finding]) = ([], [])
         for (thread, matches) in rows where isLeft(thread) {
             var isNamed = false
             for match in matches {
                 if let author = match.author {
-                    messages.items.append(
-                        .message(
-                            thread, MessageHit(author: author, text: match.marked, seq: match.sourceSeq)))
+                    let hit = MessageHit(author: author, text: match.marked, seq: match.sourceSeq)
+                    if match.isBeginning {
+                        messages.items.append(.message(thread, hit))
+                    } else {
+                        others.messages.append(.message(thread, hit))
+                    }
                 } else if !isNamed {
                     isNamed = true
                     // The server cuts long ones short.
                     let title = match.text == thread.title
                         ? match.marked
                         : MarkedText(thread.title, words: words)
-                    threads.items.append(.thread(thread, title: title))
+                    if words.allSatisfy({ thread.title.localizedStandardContains($0) }) {
+                        threads.items.append(.thread(thread, title: title))
+                    } else {
+                        others.threads.append(.thread(thread, title: title))
+                    }
                 }
             }
         }
+        threads.items += others.threads
+        messages.items += others.messages
         return (threads, messages)
     }
 }
