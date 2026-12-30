@@ -746,6 +746,10 @@ What a question is about is pictured above its answers, on its card. Meanwhile t
 goes on in a corner, and "Talk" gives it the whole screen again. It also goes on while the
 map is in front.
 
+The orb in the talk shows whether it's connecting, listening, working, speaking or muted, and
+moves. CarPlay takes five such states, each a picture of 150 points that goes around in at most
+five seconds. The frames are the files in `Sources/Car/Orb`, 300 pixels wide.
+
 Once the talk ends, the list is there. Without anything in it, it says that the talk ended,
 and whether it's still reading or there's nothing to decide. After five seconds without an
 answer it says that it can't reach bb, with "Try again".

@@ -54,6 +54,12 @@ targets:
       # CarPlay, with the watch's own way to talk: a page has no microphone while the
       # iPhone is locked.
       - path: Sources/Car
+        excludes: [Orb]
+        destinationFilters: [iOS]
+      # Its frames for CarPlay, which nothing else of the app needs.
+      - path: Sources/Car/Orb
+        type: folder
+        buildPhase: resources
         destinationFilters: [iOS]
       - path: Watch/Talk
         excludes: [Trial.swift]
