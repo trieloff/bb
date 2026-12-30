@@ -28,6 +28,8 @@ struct Attention: Equatable, Sendable {
         let failing: Int
         /// Open ones whose checks passed; nil where the server doesn't say.
         var passing: Int?
+        /// Those that are in `draft` and `failing`; nil where the server doesn't say.
+        var draftFailing: Int?
     }
 
     struct HeldAnswer: Equatable, Sendable, Identifiable {

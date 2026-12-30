@@ -6,6 +6,7 @@ import WidgetKit
 /// Beside it are the numbers. A tap leads to each in the app.
 struct OneCardView: View {
     let entry: OneCardEntry
+    var isWaterline = false
 
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
@@ -17,16 +18,19 @@ struct OneCardView: View {
     #endif
 
     var body: some View {
-        OneCardBody(
-            entry: entry, size: size, look: look, reach: reach,
-            margins: margins
-        )
+        Group {
+            if isWaterline {
+                WaterlineBody(entry: entry, size: size, look: look, reach: reach, margins: margins)
+            } else {
+                OneCardBody(entry: entry, size: size, look: look, reach: reach, margins: margins)
+            }
+        }
         // Each card takes the place of the last at once. Left to the system, the old
         // words stay on the new card's ground after a tap more often, in the Simulator.
         .id(entry.date)
         .transition(.identity)
         .containerBackground(for: .widget) { Rectangle().fill(OneCardFace.ground) }
-        .widgetURL(entry.link)
+        .widgetURL(isWaterline && !entry.face.isNotice ? AppLink.projects : entry.link)
     }
 
     private var size: OneCardBody.Size {
@@ -909,7 +913,7 @@ extension OneCardFace {
     }
 
     /// Whether it only says that there's nothing to show.
-    fileprivate var isNotice: Bool {
+    var isNotice: Bool {
         switch self {
         case .silent, .needs: true
         case .card, .sent, .ticked, .trouble, .calm: false

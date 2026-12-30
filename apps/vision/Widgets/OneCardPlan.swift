@@ -56,7 +56,7 @@ struct OneCardPlan {
 
     init(
         _ memory: OneCardMemory, only coordinatorID: String?, at now: Date,
-        isLarge: Bool = false, calendar: Calendar = .current
+        isLarge: Bool = false, isWaterline: Bool = false, calendar: Calendar = .current
     ) {
         let hour = calendar.component(.hour, from: now)
         let usual = hour >= 23 || hour < 6 ? Self.nightWait : Self.dayWait
@@ -103,7 +103,7 @@ struct OneCardPlan {
             faces = [.init(date: now, face: resting)]
         }
         if oldAt > now {
-            let desk = view.desk(isLarge: isLarge)
+            let desk = view.desk(isLarge: isLarge, isWaterline: isWaterline)
             let settled = faces[faces.count - 1].date
             var times: Set<Date> = []
             // "Yesterday" is another day by then.
@@ -206,12 +206,13 @@ private struct OneCardLook {
         }
     }
 
-    func desk(isLarge: Bool) -> OneCardDesk {
+    func desk(isLarge: Bool, isWaterline: Bool) -> OneCardDesk {
         let next = memory.next(for: coordinatorID, at: now)
         var desk = OneCardDesk(
             attention, stops: stops, next: next, isForOne: coordinatorID != nil,
             one: coordinators.first { $0.id == coordinatorID })
-        if isLarge, next?.upNext(at: now).isEmpty != false { desk.water = water }
+        if isWaterline || isLarge && next?.upNext(at: now).isEmpty != false { desk.water = water }
+        desk.asOf = memory.hasFailed ? memory.readAt : nil
         return desk
     }
 

@@ -4,6 +4,8 @@ import WidgetKit
 /// The next thing that waits for the person, on the Home Screen.
 struct OneCard: Widget {
     nonisolated static let kind = "OneCard"
+    /// Of all widgets that show what the server says.
+    nonisolated static let kinds = [kind, Waterline.kind]
 
     var body: some WidgetConfiguration {
         AppIntentConfiguration(

@@ -395,6 +395,31 @@ struct OneCardDeskTests {
     }
 }
 
+struct WaterlineTests {
+    private typealias Stage = OneCardStage
+
+    @Test func hasEachPullRequestOnceInItsBar() {
+        var desk = OneCardDesk(numbers: [.passing: 12, .red: 4, .draft: 26, .merged: 0], draftFailing: 3)
+        #expect(PullPart.all(desk).map(\.kind) == [.passing, .red, .draft])
+        #expect(PullPart.all(desk).map(\.count) == [12, 4, 26], "The numbers are those of all other places")
+        #expect(PullPart.all(desk).map(\.share) == [12, 4, 23])
+        desk.draftFailing = nil
+        #expect(PullPart.all(desk).last?.share == 26)
+        #expect(PullPart.all(OneCardDesk()).isEmpty)
+    }
+
+    /// Up next goes through Undo and the line of time meanwhile.
+    @Test func staysTheSameUntilItIsTooOld() {
+        var stage = Stage(entries: [Stage.entry("r", "ready")], numbers: Stage.allNumbers)
+        stage.held = [Stage.answer("h", to: "q", of: "Harbor", seconds: 4)]
+        let plan = OneCardPlan(stage.read(next: Stage.next()), only: nil, at: Stage.now, isWaterline: true)
+        let entries = WaterlineTimeline.entries(plan)
+        #expect(entries.map(\.date) == [Stage.now, Stage.at(60)])
+        #expect(entries[0].desk.water != nil && entries[0].desk.numbers[.forYou] == 1)
+        #expect(entries[1].face.isNotice)
+    }
+}
+
 struct OneCardAxisTests {
     /// 14:32
     private let now = OneCardStage.now

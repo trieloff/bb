@@ -11,11 +11,11 @@ final class WidgetCalls {
         /// Whose things each widget has; nil stands for all. Empty without a widget.
         var widgets: @MainActor () async -> [String?] = {
             let all = (try? await WidgetCenter.shared.currentConfigurations()) ?? []
-            return all.filter { $0.kind == OneCard.kind }
+            return all.filter { OneCard.kinds.contains($0.kind) }
                 .map { $0.widgetConfigurationIntent(of: OneCardChoice.self)?.coordinatorID }
         }
         var memory: @MainActor () -> OneCardMemory = OneCardMemory.load
-        var call: @MainActor () -> Void = { WidgetCenter.shared.reloadTimelines(ofKind: OneCard.kind) }
+        var call: @MainActor () -> Void = WidgetCalls.serverHasChanged
     }
 
     /// Several changes are often one, and an answer takes a moment to get to the server.
@@ -50,7 +50,7 @@ final class WidgetCalls {
         pending?.cancel()
     }
 
-    static func serverHasChanged() { WidgetCenter.shared.reloadTimelines(ofKind: OneCard.kind) }
+    static func serverHasChanged() { OneCard.kinds.forEach(WidgetCenter.shared.reloadTimelines) }
 
     private func checkSoon() {
         pending?.cancel()

@@ -13,7 +13,8 @@ struct OneCardPictureTests {
 
     private static var states: [(name: String, entry: OneCardEntry)] {
         func face(_ memory: OneCardMemory, only id: String? = nil) -> OneCardEntry {
-            OneCardPlan(memory, only: id, at: now, isLarge: true).entries[0]
+            // The water is there for Waterline; Up next has it only without a line of time.
+            OneCardPlan(memory, only: id, at: now, isWaterline: true).entries[0]
         }
         func bare(_ face: OneCardFace) -> OneCardEntry { .init(date: now, face: face) }
         let numbers = Stage.allNumbers
@@ -119,13 +120,16 @@ struct OneCardPictureTests {
     ]
 
     @Test func drawsEveryState() throws {
-        for (name, entry) in Self.states {
+        for (entryName, entry) in Self.states {
             for (sizeName, size, points) in Self.sizes {
-                let name = "\(name)-\(sizeName)"
+                let name = "\(entryName)-\(sizeName)"
                 for scheme in [ColorScheme.light, .dark] {
                     try draw(entry, size, points, scheme, "\(name)-\(scheme == .dark ? "dark" : "light")")
                 }
                 try draw(entry, size, points, .dark, "\(name)-tinted", look: .tinted)
+                if Self.waterStates.contains(entryName) {
+                    try drawWater(entry, size, points, "waterline-\(name)")
+                }
                 try draw(entry, size, points, .light, "\(name)-xxl", type: .xxLarge)
                 #if os(visionOS)
                     try draw(entry, size, points, .light, "\(name)-afar", reach: .afar)
@@ -172,7 +176,26 @@ struct OneCardPictureTests {
                 host.safeAreaRegions = []
                 let needed = host.sizeThatFits(in: CGSize(width: width, height: 1)).height
                 #expect(needed <= height, "\(name) needs \(needed) at \(width) in \(region)")
+                let water = UIHostingController(
+                    rootView: WaterlineBody(entry: entry, size: size).dynamicTypeSize(type)
+                        .environment(\.locale, Locale(identifier: region)))
+                water.safeAreaRegions = []
+                let waterNeeds = water.sizeThatFits(in: CGSize(width: width, height: 1)).height
+                #expect(waterNeeds <= height, "Waterline with \(name) needs \(waterNeeds) at \(width)")
             }
+        }
+    }
+
+    /// Where Waterline shows something else.
+    private static let waterStates = ["stuck", "next", "question-late", "question-older"]
+
+    private func drawWater(
+        _ entry: OneCardEntry, _ size: OneCardBody.Size, _ points: CGSize, _ name: String
+    ) throws {
+        for (scheme, look, end) in [
+            (ColorScheme.light, OneCardBody.Look.colored, "light"), (.dark, .colored, "dark"), (.dark, .tinted, "tinted"),
+        ] {
+            try save(WaterlineBody(entry: entry, size: size, look: look), points, scheme, "\(name)-\(end)", look: look)
         }
     }
 
@@ -181,7 +204,15 @@ struct OneCardPictureTests {
         look: OneCardBody.Look = .colored, reach: OneCardBody.Reach = .near,
         type: DynamicTypeSize = .large
     ) throws {
-        let card = OneCardBody(entry: entry, size: size, look: look, reach: reach)
+        try save(
+            OneCardBody(entry: entry, size: size, look: look, reach: reach), points, scheme, name, look: look,
+            reach: reach, type: type)
+    }
+
+    private func save(
+        _ card: some View, _ points: CGSize, _ scheme: ColorScheme, _ name: String, look: OneCardBody.Look,
+        reach: OneCardBody.Reach = .near, type: DynamicTypeSize = .large
+    ) throws {
         let view = ZStack {
             if look == .tinted {
                 // As the system does: only how opaque a thing is counts.

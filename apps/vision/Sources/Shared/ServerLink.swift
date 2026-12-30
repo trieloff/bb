@@ -72,7 +72,7 @@ actor ServerLink {
     struct Numbers: Equatable, Sendable, Decodable {
         let prDraft, prFailing, issuesOpen: Int
         /// Nil from a server that doesn't count them yet.
-        var prPassing, prMergedLastDay: Int?
+        var prPassing, prDraftFailing, prMergedLastDay: Int?
     }
 
     func coordinators() async throws -> [Coordinator] {

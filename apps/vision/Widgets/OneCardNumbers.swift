@@ -37,8 +37,12 @@ enum OneCardNumber: CaseIterable, Sendable {
 struct OneCardDesk: Equatable, Sendable {
     var numbers: [OneCardNumber: Int] = [:]
     var next: OneCardNext?
-    /// The week's, for where there's no line of time.
+    /// How many drafts have failing checks, and so are in both numbers.
+    var draftFailing: Int?
+    /// The week's, where it shows.
     var water: WaterLayers?
+    /// From when it all is, if the server didn't answer since.
+    var asOf: Date?
 }
 
 extension OneCardDesk {
@@ -48,6 +52,7 @@ extension OneCardDesk {
         one: ServerLink.Coordinator?
     ) {
         self.next = next
+        draftFailing = isForOne ? one?.numbers?.prDraftFailing : attention.pulls?.draftFailing
         let pulls = isForOne ? one?.numbers.map { ($0.prPassing, $0.prFailing, $0.prDraft) }
             : attention.pulls.map { ($0.passing, $0.failing, $0.draft) }
         let known: [OneCardNumber: Int?] = [

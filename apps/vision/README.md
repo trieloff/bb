@@ -586,7 +586,11 @@ compares what a widget shows with what it knows, and the tests draw it.
   the app, but only if there is one that would show something else. Who's at work changes too
   often for that, so it's compared once, when one leaves the app.
 
-The widget's settings let one choose a single coordinator. To see all states as
+`Widgets/Waterline.swift` is the second widget. It has the same memory, plan and numbers, and
+asks for nothing more. In its bar each pull request is once: a draft whose checks failed is in
+the red part, while the numbers are those of all other places.
+
+The widgets' settings let one choose a single coordinator. To see all states as
 pictures, name a folder for them:
 
 ```sh
