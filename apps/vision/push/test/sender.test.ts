@@ -107,7 +107,7 @@ describe("when the sender sends", () => {
       small("ipad", ["ipad", "mac"]),
       small("new", ["ring"]),
     ]);
-    const kinds = ["iphone", "ipad", "vision", undefined] as const;
+    const kinds = ["iphone", "ipad", "vision", undefined, "mac"] as const;
     for (const [index, kind] of kinds.entries())
       await register({
         device: `device-${String(index)}`,
@@ -124,6 +124,7 @@ describe("when the sender sends", () => {
       ["1", 3],
       ["2", 2],
       ["3", 6],
+      ["4", 4],
     ]);
   });
 
