@@ -337,20 +337,55 @@ struct ConversationViewTests {
         #expect(!sight.hasWriting)
     }
 
-    /// In another width everything has another height, also what's only room by now.
-    @Test(arguments: [false, true]) func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows(apart: Bool) async throws {
-        lay(footer: 80, apart: apart)
-        let order = (0..<40).map { "row-\($0)" }
-        try await show(order, order.map { Self.answer($0, lines: 3, words: 40) })
-        try await comes { try scroll.contentSize.height > 9000 && abs(below) < 2 && !draws(in: far) }
-        try await scrollUp(by: 4000)
-        window.frame.size.width = 700
-        try await settle()
-        let rest = try below
-        for _ in 0..<6 {
-            try await scrollUp(by: 500)
+    /// Where words on the screen begin and end there, by the layer they're drawn in.
+    private func words() throws -> [ObjectIdentifier: (layer: CALayer, place: ClosedRange<Double>)] {
+        let scroll = try scroll
+        let seen = CGRect(x: 0, y: scroll.bounds.minY, width: scroll.bounds.width, height: scroll.bounds.height - 80)
+        var words: [ObjectIdentifier: (layer: CALayer, place: ClosedRange<Double>)] = [:]
+        func look(at layer: CALayer) {
+            let frame = layer.convert(layer.bounds, to: scroll.layer)
+            if layer.contents != nil, frame.width > 40, frame.height > 8, frame.intersects(seen) {
+                words[ObjectIdentifier(layer)] = (layer, frame.minY - seen.minY...frame.maxY - seen.minY)
+            }
+            (layer.sublayers ?? []).forEach(look)
         }
-        #expect(try abs(below - rest - 3000) < 2)
+        look(at: scroll.layer)
+        return words
+    }
+
+    /// In another width everything has another height, also what's only room by now. That's
+    /// learned bit by bit, while the person already goes on, and in steps so large that what
+    /// comes into view isn't known yet.
+    @Test(arguments: [false, true]) func keepsWhatIsReadWhereItIsAsWhatIsAboveGrows(apart: Bool) async throws {
+        window.frame.size.width = 390
+        lay(footer: 80, apart: apart, column: ThreadColumn(in: 390))
+        // What one of the two learns, the other knows.
+        let rows = apart ? 407..<467 : 307..<367
+        try await show(rows.map { "row-\($0)" }, rows.map(Self.row))
+        try await comes { try abs(below) < 2 }
+        try scroll.contentOffset.y -= 1000
+        try await Task.sleep(for: .milliseconds(200))
+        window.frame.size.width = 700
+        lay(footer: 80, apart: apart, column: ThreadColumn(in: 700))
+        try await Task.sleep(for: .milliseconds(150))
+
+        let step = 400.0
+        var compared = 0
+        for index in 0..<15 {
+            let before = try words()
+            try scroll.contentOffset.y -= step
+            // As much as is learned meanwhile, however slow the Mac is.
+            try await Task.sleep(for: .milliseconds(index % 5 == 4 ? 2000 : 50))
+            for (id, word) in try words() {
+                guard let old = before[id]?.place else { continue }
+                compared += 1
+                let ways = (word.place.lowerBound - old.lowerBound, word.place.upperBound - old.upperBound)
+                #expect(
+                    abs(ways.0 - step) < 2 || abs(ways.1 - step) < 2,
+                    "Step \(index): from \(old) to \(word.place)")
+            }
+        }
+        #expect(compared > 5)
     }
 
     /// With every step SwiftUI goes through all that's in the window, so of the entries that
