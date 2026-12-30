@@ -25,6 +25,8 @@ final class CarScreen: NSObject {
     private struct Shown: Equatable {
         let rows: [CarPlan.Row]
         let pictures: [CarDesk.Picture: UIImage]
+        /// Nil with rows, which stay as they are through a tunnel.
+        let blank: CarPlan.Blank?
     }
 
     /// Somebody can see it, so it should be right.
@@ -38,11 +40,13 @@ final class CarScreen: NSObject {
 
     func open() {
         Self.isOpen = true
-        list.showsSpinnerWhileEmpty = desk.hasServer
+        showList()
         controller.delegate = self
         controller.setRootTemplate(list, animated: false, completion: nil)
         following = [
-            follow({ [desk] in (desk.stops, desk.problem, desk.pictures) }) { [weak self] in self?.showList() },
+            follow({ [desk] in (desk.stops, desk.problem, desk.pictures, desk.line.state == .over) }) { [weak self] in
+                self?.showList()
+            },
             follow({ [desk] in CarPlan.Voice(desk.line) }) { [weak self] in self?.showTalk() },
             follow({ [desk] in (desk.line.reason, desk.desk.failure?.reason) }) { [weak self] in self?.showTalk() },
             follow({ [desk] in (desk.desk.undoable?.text, desk.line.answers) }) { [weak self] in self?.showButtons() },
@@ -83,19 +87,22 @@ final class CarScreen: NSObject {
     // MARK: - What waits
 
     private func showList() {
-        if let stops = desk.stops {
-            let rows = CarPlan.rows(stops, most: Int(CPListTemplate.maximumItemCount))
-            let now = Shown(rows: rows, pictures: desk.pictures)
-            if now != shown {
-                shown = now
-                list.updateSections(rows.isEmpty ? [] : [CPListSection(items: rows.map(item))])
-                if let card { card.template.updateSections(sections(of: card.entry)) }
-            }
-            if let card, !rows.contains(where: { $0.id == card.entry.id }) { leave(card.template) }
+        let rows = CarPlan.rows(desk.stops ?? [], most: Int(CPListTemplate.maximumItemCount))
+        let blank =
+            rows.isEmpty
+            ? CarPlan.Blank(isRead: desk.stops != nil, problem: desk.problem, isTalkOver: desk.line.state == .over)
+            : nil
+        let now = Shown(rows: rows, pictures: desk.pictures, blank: blank)
+        if now != shown {
+            shown = now
+            // CarPlay draws these only along with the sections.
+            list.showsSpinnerWhileEmpty = blank?.isBusy ?? false
+            list.emptyViewTitleVariants = [blank?.title].compactMap(\.self)
+            list.emptyViewSubtitleVariants = [blank?.detail].compactMap(\.self)
+            list.updateSections(rows.isEmpty ? [] : [CPListSection(items: rows.map(item))])
+            if let card { card.template.updateSections(sections(of: card.entry)) }
         }
-        let words = desk.stops != nil ? Word.nothing : desk.problem?.words
-        list.showsSpinnerWhileEmpty = words == nil
-        list.emptyViewTitleVariants = words.map { [$0] } ?? []
+        if desk.stops != nil, let card, !rows.contains(where: { $0.id == card.entry.id }) { leave(card.template) }
         showButtons()
     }
 
@@ -228,6 +235,10 @@ final class CarScreen: NSObject {
             buttons.append(CPBarButton(title: "Talk") { [weak self] _ in self?.talk(about: nil) })
         }
         list.trailingNavigationBarButtons = buttons
+        list.leadingNavigationBarButtons =
+            shown?.blank?.canTryAgain == true
+            ? [CPBarButton(title: "Try again") { [desk] _ in desk.tryAgain() }]
+            : []
         showVoiceButtons()
     }
 
@@ -284,14 +295,14 @@ final class CarScreen: NSObject {
     private func showVoiceButtons() {
         guard #available(iOS 26.4, *), let voice, voice.isLarge else { return }
         voice.template.leadingNavigationBarButtons = [
-            CPBarButton(title: "End") { [desk] _ in desk.line.hangUp() }
+            CPBarButton(image: CarSign.bar("phone.down.fill")) { [desk] _ in desk.line.hangUp() }
         ]
         var buttons: [CPBarButton] = []
         let state = CarPlan.Voice(desk.line)
         if let state, state != .connecting {
             let isMuted = desk.line.isMuted
-            buttons.append(
-                CPBarButton(title: isMuted ? "Unmute" : "Mute") { [desk] _ in desk.line.setMuted(!isMuted) })
+            let sign = CarSign.bar(isMuted ? "mic.slash.fill" : "mic.fill")
+            buttons.append(CPBarButton(image: sign) { [desk] _ in desk.line.setMuted(!isMuted) })
         }
         if let count = shown?.rows.count, count > 0 {
             buttons.append(CPBarButton(title: Word.waiting(count)) { [weak self] _ in self?.goToList() })

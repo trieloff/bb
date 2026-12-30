@@ -55,6 +55,14 @@ enum CarSign {
         }
     }
 
+    // MARK: - On the bar
+
+    /// CarPlay gives it the size and colour of its bar, and reads out Apple's name for the
+    /// symbol, whatever label it has here.
+    static func bar(_ name: String) -> UIImage {
+        UIImage(systemName: name)?.withRenderingMode(.alwaysTemplate) ?? UIImage()
+    }
+
     // MARK: - Whose it is
 
     /// The thread's picture or drawing, with the sign of what it wants at the corner.

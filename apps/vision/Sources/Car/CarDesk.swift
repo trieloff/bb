@@ -37,10 +37,19 @@ final class CarDesk {
 
     /// How often it looks for news while someone does.
     private static let pause = Duration.seconds(10)
+    /// What waited last, for a car that comes back.
+    private static var last: (server: ServerProfile, attention: Attention)?
 
-    init(link: ServerLink? = try? ServerLink.current(), line: OpenLine = OpenLine()) {
+    /// How long it waits for the server before it says so. It goes on waiting then.
+    @ObservationIgnored private let patience: Duration
+
+    init(
+        link: ServerLink? = try? ServerLink.current(), line: OpenLine = OpenLine(),
+        patience: Duration = .seconds(5)
+    ) {
         self.link = link
         self.line = line
+        self.patience = patience
         guard let link else {
             problem = .needsPhone
             return
@@ -49,6 +58,10 @@ final class CarDesk {
             try await link.send(request.method, request.path, request.body, type: request.bodyType)
         }
         line.onAnswer = { [weak self] in Task { await self?.refresh() } }
+        // That nothing waited says little about now.
+        if let last = Self.last, last.server == link.profile, !last.attention.entries.isEmpty {
+            desk.receive(last.attention, asOf: .now)
+        }
     }
 
     var stops: [Attention.Stop]? { desk.attention?.stops }
@@ -67,15 +80,27 @@ final class CarDesk {
         }
     }
 
+    func tryAgain() {
+        problem = nil
+        follow(true)
+    }
+
     func refresh() async {
         guard let link else { return }
         let began = ContinuousClock.now
+        let late = Task { [weak self, patience] in
+            try await Task.sleep(for: patience)
+            if self?.problem == nil { self?.problem = .unreachable }
+        }
+        defer { late.cancel() }
         do {
             let attention = try await link.attention()
+            late.cancel()
             // For the rows to have them from the start.
             await Thumbnails.follow(attention) { try await link.picture($0) }
             guard link === self.link else { return }
             problem = nil
+            Self.last = (link.profile, attention)
             desk.receive(attention, asOf: began)
             fetchPictures()
         } catch is CancellationError {

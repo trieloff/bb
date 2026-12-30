@@ -746,6 +746,10 @@ What a question is about is pictured above its answers, on its card. Meanwhile t
 goes on in a corner, and "Talk" gives it the whole screen again. It also goes on while the
 map is in front.
 
+Once the talk ends, the list is there. Without anything in it, it says that the talk ended,
+and whether it's still reading or there's nothing to decide. After five seconds without an
+answer it says that it can't reach bb, with "Try again".
+
 - `Sources/Car/CarScene.swift` is the window CarPlay asks for, and `CarScreen` its
   templates: CarPlay draws them, the app only fills them in. Before iOS 27 there's no corner
   for the talk, so going to the list ends it.
