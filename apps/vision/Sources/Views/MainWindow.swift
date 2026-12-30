@@ -22,6 +22,7 @@ struct MainWindow: View {
         }
         .modifier(TalkStage(shell: shell))
         .modifier(GrantsTalks(shell: shell))
+        .modifier(AnswersCalls(shell: shell, open: follow))
         .environment(places)
         .environment(\.barSpace, barSpace)
         .focusedSceneValue(places)
@@ -65,16 +66,27 @@ struct MainWindow: View {
 
     private func go(to page: AppModel.PageRequest, in shell: WebShell) {
         guard let thread = ThreadReference(profileID: shell.profile.id, path: page.path) else {
-            places.page = page.path
+            // A project's own page is the one for a new thread there.
+            let parts = page.path.split(separator: "/")
+            if parts.count == 2, parts[0] == "projects", !parts[1].contains("?") {
+                places.begin(in: String(parts[1]), with: shell)
+            } else {
+                places.page = page.path
+            }
             return
         }
+        if let message = page.message { shell.conversation.find(message, in: thread.threadID) }
         places.reveal(
             thread, isCoordinator: model.board.decisions?.coordinators[thread.threadID] != nil)
         if page.showsCard { shell.open(page) }
     }
 
     private func follow(_ url: URL) {
-        switch AppModel.link(url, on: model.activeProfileID) {
+        if let link = AppModel.link(url, on: model.activeProfileID) { follow(link) }
+    }
+
+    private func follow(_ link: AppModel.Link) {
+        switch link {
         case .pair(let pairing):
             model.offeredPairing = pairing
             model.isShowingServers = true
@@ -89,10 +101,10 @@ struct MainWindow: View {
             } else {
                 model.requestedPage = .init(path: path)
             }
-        case .page(let path):
-            model.requestedPage = .init(path: path)
-        case nil:
-            break
+        case .page(let path, let message):
+            model.requestedPage = .init(path: path, message: message)
+        case .call(let call):
+            model.requestedCall = call
         }
     }
 

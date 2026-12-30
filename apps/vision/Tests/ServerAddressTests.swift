@@ -83,5 +83,17 @@ struct ServerAddressTests {
                 == .pair(ConnectPairing(code: "ABCD", base: ConnectPairing.defaultBase)))
         #expect(link("https://example.com/threads/a") == nil)
         #expect(link("bbvision://window//evil.com") == nil)
+
+        // As in the web app's addresses.
+        #expect(link("bb://threads/thr_a") == .page(path: "/threads/thr_a"))
+        #expect(link("BB://threads/thr_a#msg=42") == .page(path: "/threads/thr_a", message: 42))
+        #expect(
+            link("bb://projects/proj_a/threads/thr_b") == .page(path: "/projects/proj_a/threads/thr_b"))
+        #expect(link("bb://projects/") == .visit(.tab(.projects)))
+        #expect(link("bb://") == nil)
+        // As in the official app.
+        #expect(
+            link("bb://connect?code=abcd")
+                == .pair(ConnectPairing(code: "ABCD", base: ConnectPairing.defaultBase)))
     }
 }

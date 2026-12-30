@@ -423,6 +423,8 @@ struct ComposerServerTests {
         let composer = composer(at: .newThread)
         var begun: ThreadReference?
         composer.onStart = { thread, _ in begun = thread }
+        var sent: [String] = []
+        composer.onSent = { sent.append($0.threadID) }
         let start = try #require(composer.start)
         write("One", in: composer)
         #expect(!composer.isReady)
@@ -434,6 +436,7 @@ struct ComposerServerTests {
         composer.submit()
         try await until { begun != nil }
         #expect(begun?.threadID == "thr_2" && begun?.projectID == "proj_1")
+        #expect(sent == ["thr_2"] && composer.onSent == nil)
         let body = try PromptStub.sent("POST threads")
         #expect(body["projectId"] as? String == "proj_1" && body["providerId"] as? String == "demo")
         #expect(body["model"] as? String == "large")

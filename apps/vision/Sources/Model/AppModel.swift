@@ -17,12 +17,16 @@ final class AppModel {
         let path: String
         /// Whether to put the thread's card in front, to decide right away.
         var showsCard = false
+        /// The number of a message to go to there.
+        var message: Int?
     }
 
     /// What the main window should show next, asked for from elsewhere.
     var requestedPage: PageRequest?
     /// The same for one of its tabs.
     var requestedVisit: AppPlaces.Visit?
+    /// What another app asked for.
+    var requestedCall: LinkCall?
     /// A pairing link waiting for the person to confirm it.
     var offeredPairing: ConnectPairing?
     var isShowingServers = false
@@ -235,22 +239,26 @@ final class AppModel {
 
     // MARK: - Links
 
-    enum Link: Equatable {
+    indirect enum Link: Equatable {
         case pair(ConnectPairing?)
         case visit(AppPlaces.Visit)
         case thread(path: String)
-        case page(path: String)
+        case page(path: String, message: Int? = nil)
+        case call(LinkCall)
     }
 
-    /// Reads a `bbvision://` link: `pair?code=…`, `inbox`,
-    /// `work`, `projects`, `window/` and a thread's path for a window of its own, or a
-    /// page's path.
+    /// Reads a `bb://` or `bbvision://` link: `pair?code=…`, `inbox`,
+    /// `work`, `projects`, `window/` and a thread's path for a window of its own,
+    /// `x-callback-url/` and an action, or a page's path.
     static func link(_ url: URL, on profileID: String? = nil) -> Link? {
-        guard url.scheme == AppLink.scheme, let host = url.host() else { return nil }
+        guard AppLink.isOne(url), let host = url.host() else { return nil }
         switch host {
-        case "pair": return .pair(ConnectPairing.parse(url.absoluteString))
+        // The official app's word for it is the second.
+        case "pair", "connect": return .pair(ConnectPairing.parse(url.absoluteString))
+        case LinkCall.host: return .call(LinkCall(url, on: profileID))
         case "work": return .visit(.tab(.work))
-        case "projects": return .visit(.tab(.projects))
+        // What follows it is a page's path: "projects/proj_…/threads/thr_…".
+        case "projects" where url.pathComponents.allSatisfy { $0 == "/" }: return .visit(.tab(.projects))
         case "inbox":
             let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
             func value(_ name: String) -> String? { items.first { $0.name == name }?.value }
@@ -265,6 +273,7 @@ final class AppModel {
         let query = url.query().map { "?\($0)" } ?? ""
         let path = (host == "window" ? "" : "/" + host) + url.path() + query
         guard ServerAddress.isAppPath(path) else { return nil }
-        return host == "window" ? .thread(path: path) : .page(path: path)
+        return host == "window"
+            ? .thread(path: path) : .page(path: path, message: MessageLink.message(url.fragment()))
     }
 }

@@ -117,6 +117,8 @@ final class Composer {
     @ObservationIgnored private let page: DraftStore.Page
     /// Leads to a thread that has just begun, and says there if something went wrong.
     @ObservationIgnored var onStart: ((ThreadReference, _ problem: String?) -> Void)?
+    /// Called once, when the next message is out, with the thread it went to.
+    @ObservationIgnored var onSent: ((ThreadReference) -> Void)?
     /// Gives the page a key that isn't about writing.
     @ObservationIgnored var onShortcut: ((_ key: String, _ modifiers: [String: Bool]) -> Void)?
     /// Gives the page the keyboard, as for what a shortcut opened there.
@@ -511,6 +513,7 @@ final class Composer {
             // Not before the one that waits is there to take its place.
             if isQueued { conversation?.takeBack(echo) }
             if !isQueued { await settleOptions() }
+            noteSent()
         } catch {
             conversation?.takeBack(echo)
             await takeBack(message)
@@ -523,6 +526,7 @@ final class Composer {
             _ = try await post(message, steers: false, compacts: false, at: date)
             clear()
             await conversation()?.pending.reload?()
+            noteSent()
             return nil
         } catch {
             return error.localizedDescription
@@ -573,14 +577,21 @@ final class Composer {
             clear()
             chosen = PromptChoices()
             start.forgetCoordinator()
-            onStart?(
-                ThreadReference(
-                    profileID: server.id, threadID: thread.id, projectID: thread.projectId),
-                failure)
+            let begun = ThreadReference(
+                profileID: server.id, threadID: thread.id, projectID: thread.projectId)
+            onStart?(begun, failure)
+            noteSent(to: begun)
             return nil
         } catch {
             return error.localizedDescription
         }
+    }
+
+    private func noteSent(to begun: ThreadReference? = nil) {
+        let thread: ThreadReference? = if case .thread(let thread) = place { thread } else { begun }
+        guard let thread, let onSent else { return }
+        self.onSent = nil
+        onSent(thread)
     }
 
     /// Has bb not look for a name itself.
