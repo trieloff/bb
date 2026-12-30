@@ -10,8 +10,42 @@
             since: Date(timeIntervalSince1970: 0), text: "Text of \(id)")
     }
 
+    /// A server that takes a request and never answers it.
+    private final class SilentStub: URLProtocol, @unchecked Sendable {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {}
+        override func stopLoading() {}
+    }
+
     @MainActor
     struct CarTests {
+        /// After a talk there was only a spinner, also when nothing waited.
+        @Test func neverLeavesTheListWithoutWords() {
+            let empty = CarPlan.Blank(isRead: true, problem: nil, isTalkOver: true)
+            #expect(empty.title == "Talk ended" && empty.detail == "Nothing to decide" && !empty.isBusy)
+            let reading = CarPlan.Blank(isRead: false, problem: nil, isTalkOver: true)
+            #expect(reading.title == "Talk ended" && reading.detail == "Getting what’s for you" && reading.isBusy)
+            let away = CarPlan.Blank(isRead: false, problem: .unreachable, isTalkOver: true)
+            #expect(away.title == "Can’t reach bb" && away.canTryAgain && !away.isBusy)
+        }
+
+        @Test func saysSoWhenTheServerKeepsSilent() async throws {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [SilentStub.self]
+            let server = ServerProfile(
+                id: "silent", label: "Silent", serverURL: URL(string: "http://silent.example.test")!, mode: .direct)
+            let client = ConnectClient(session: URLSession(configuration: configuration))
+            let link = ServerLink(profile: server, credential: nil, client: client)
+            let desk = CarDesk(link: link, patience: .milliseconds(20))
+            desk.follow(true)
+            for await problem in Observations({ desk.problem }) where problem != nil { break }
+            #expect(desk.problem == .unreachable && desk.stops == nil)
+            desk.tryAgain()
+            #expect(desk.problem == nil)
+            desk.close()
+        }
+
         @Test func listsWhatCanBeDecidedThere() {
             var question = entry("a", .question)
             question.short = "Which teal?"

@@ -26,8 +26,30 @@ enum CarPlan {
             switch self {
             case .needsPhone: "Not connected to bb"
             case .noQueue: "Needs bb’s Decisions plugin"
-            case .unreachable: "No connection"
+            case .unreachable: "Can’t reach bb"
             }
+        }
+    }
+
+    /// What the list says while nothing is in it.
+    struct Blank: Equatable {
+        let title: String
+        var detail: String?
+        var isBusy = false
+        var canTryAgain = false
+
+        /// - Parameter isRead: whether the server has said what waits.
+        init(isRead: Bool, problem: Problem?, isTalkOver: Bool) {
+            if let problem {
+                title = problem.words
+                canTryAgain = problem == .unreachable
+                return
+            }
+            // Keys and small things may still wait, so it's not "Nothing for you".
+            let state = isRead ? "Nothing to decide" : "Getting what’s for you"
+            title = isTalkOver ? "Talk ended" : state
+            detail = isTalkOver ? state : nil
+            isBusy = !isRead
         }
     }
 
