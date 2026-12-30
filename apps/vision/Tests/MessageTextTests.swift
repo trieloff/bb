@@ -139,6 +139,17 @@ struct MessageTextTests {
         #expect(links(MessageText("`https://example.com` and my_thr_abcdefghjk")) == [])
     }
 
+    @Test func knowsWhichCodeCanBeCopied() throws {
+        let text = MessageText("Enter `FF04-3EF3` in **`gh auth`**, not `thr_abcdefghjk` or [`docs`](https://example.com).")
+        guard case .paragraph(let words)? = text.blocks.first else { return #expect(Bool(false)) }
+        #expect(words.codePieces.map(\.text) == ["FF04-3EF3", "gh auth"])
+        // In a table there are signs for it to break.
+        let path = MessageText("`Sources/Conversation/PictureStrip.swift`")
+        guard case .paragraph(let code)? = path.blocks.first else { return #expect(Bool(false)) }
+        #expect(code.breaking != code)
+        #expect(code.breaking.codePieces.map(\.text) == ["Sources/Conversation/PictureStrip.swift"])
+    }
+
     @Test func knowsWhichPagesItLeadsTo() throws {
         let text = MessageText(
             """

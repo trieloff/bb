@@ -159,8 +159,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
   once.
 - **Long answers** can be skimmed: what an agent says first, its headings and its bold
-  words are bright, and the rest is softer, unless Increase Contrast is on. Code in a
-  line has the colour of a link. A list's marks stand in the margin.
+  words are bright, and the rest is softer, unless Increase Contrast is on. A list's
+  marks stand in the margin.
+- **Code** in a line has the colour of a link and a band behind it as high as the line. A tap
+  copies it. Hold it, or a block of code, for a menu with Copy and Share, and with that of the
+  message in it (`CodeInWords.swift`). In a table that menu is the table's, and code that
+  names a thread or leads to a page is a link.
 - **Tables** have columns as wide as what's in them asks for: short ones never wrap, long
   ones share what's left, and numbers stand on the right. Two or three always fit a phone.
   If there are too many, the table is pushed aside, and what its rows are about stays. That

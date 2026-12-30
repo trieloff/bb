@@ -23,6 +23,12 @@ const page = `<main style="padding: 20px; display: grid; gap: 14px">
 </main>`;
 
 const answers = {
+  code: [
+    "`FF04-3EF3` is the code to enter at [GitHub](https://github.com/login/device). Once you approve it, `trieloff/kb` is next.",
+    "It writes to `~/Library/Logs/kb-sync/this-is-the-last-run.log`, and you can start it yourself:",
+    "```sh\ngh workflow run sync.yml --ref main --field reason='A line that is wider than any phone'\n```",
+    "| Job | Command |\n| --- | --- |\n| Sync | `pnpm run sync` |\n| Tests | `pnpm exec turbo run test` |",
+  ].join("\n\n"),
   ...surfaceAnswers,
   ...tableAnswers,
   news: `The dark theme is on every page now, and all the checks pass. I went through the pages one by one and compared the contrast before and after: links, chart labels and buttons are all above what the guidelines ask for.

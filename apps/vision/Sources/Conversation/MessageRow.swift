@@ -282,7 +282,6 @@ struct Folded<Content: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
                 .frame(maxHeight: isLong && !isOpen ? most : nil, alignment: .top)
-                .clipped()
                 .fadesOut(isLong && !isOpen)
             if isLong {
                 Button(isOpen ? "Less" : "More") {
@@ -309,7 +308,8 @@ extension View {
                     stops: [.init(color: .black, location: 0.8), .init(color: .clear, location: 1)],
                     startPoint: .top, endPoint: .bottom)
             } else {
-                Rectangle()
+                // What stands above its first line shows as well.
+                Rectangle().padding(-60)
             }
         }
     }
