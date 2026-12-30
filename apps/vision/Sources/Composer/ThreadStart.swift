@@ -52,6 +52,7 @@ final class ThreadStart {
     @ObservationIgnored var onChange: (() async -> Void)?
     @ObservationIgnored private let server: PromptServer
     @ObservationIgnored private let settings: UserDefaults
+    @ObservationIgnored private let home: UserDefaults
     @ObservationIgnored private var bootstrap: String?
     @ObservationIgnored private var reads = 0
 
@@ -62,6 +63,7 @@ final class ThreadStart {
     init(server: PromptServer, settings: UserDefaults = .standard) {
         self.server = server
         self.settings = settings
+        home = NewThreadChoices.home(of: settings)
     }
 
     var isReady: Bool { places?.environment != nil }
@@ -81,10 +83,10 @@ final class ThreadStart {
 
     /// What this one begins with, and unless it's a coordinator all others from now on.
     var choices: NewThreadChoices {
-        get { coordinatorChoices ?? NewThreadChoices(in: settings) }
+        get { coordinatorChoices ?? NewThreadChoices(in: home) }
         set {
             guard newValue != choices else { return }
-            if makesCoordinator { coordinatorChoices = newValue } else { newValue.keep(in: settings) }
+            if makesCoordinator { coordinatorChoices = newValue } else { newValue.keep(in: home) }
         }
     }
 
