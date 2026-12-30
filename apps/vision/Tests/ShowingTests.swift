@@ -44,7 +44,12 @@ struct ShowingTests {
         #expect(text.linkedTiles.map(\.source) == ["/a/tour.mp4", "/a/lamp.stl"])
         #expect(text.linkedTiles.map(\.alt) == ["the tour", "the lamp"])
         // All of them go one after the other once one is open.
-        #expect(text.pictures.map(\.source).contains("/a/light.png"))
+        let row = TimelineRow.answer(
+            Answer(
+                id: "a", startedAt: 0, messageSeq: 1, seqEnd: 1, text: text,
+                attachments: TimelineAttachments(images: [], files: []), isLive: false))
+        let shown = PictureShow.Slide.all([row], own: [.init(place: "a", source: "/a/shown.glb")])
+        #expect(shown.map(\.id.source) == ["/a/tour.mp4", "/a/lamp.stl", "/a/light.png", "/a/shown.glb"])
     }
 
     @Test func goesThroughWhatWasSent() {

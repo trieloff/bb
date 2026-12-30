@@ -371,16 +371,21 @@ struct SurfaceMoving: View {
             if fate == .gone {
                 MissingPicture(words: node.pictureWords)
             } else if let slide, let source {
-                Button {
-                    OpensSlide(conversation: conversation, surface: surface, show: show, place: place)(slide, look)
-                } label: {
-                    tile(slide.showing, conversation.pictures.stills[source], conversation.pictures.shape(of: source), fate)
+                VStack(alignment: .leading, spacing: 6) {
+                    Button {
+                        OpensSlide(conversation: conversation, surface: surface, show: show, place: place)(slide, look)
+                    } label: {
+                        tile(slide.showing, conversation.pictures.stills[source], conversation.pictures.shape(of: source), fate)
+                    }
+                    .buttonStyle(.plain)
+                    .grows(slide.id)
+                    .accessibilityIdentifier("surface-\(slide.showing.rawValue)")
+                    .accessibilityLabel(
+                        slide.showing.spoken(node.pictureWords, seconds: conversation.pictures.stills[source]?.seconds))
+                    if let caption = node.string(for: "description"), !caption.isEmpty {
+                        Text(caption).font(.footnote).foregroundStyle(Shade.softWords).accessibilityHidden(true)
+                    }
                 }
-                .buttonStyle(.plain)
-                .grows(slide.id)
-                .accessibilityIdentifier("surface-\(slide.showing.rawValue)")
-                .accessibilityLabel(
-                    slide.showing.spoken(node.pictureWords, seconds: conversation.pictures.stills[source]?.seconds))
             }
         }
         .modifier(LoadsPictures(sources: source.map { [$0] } ?? []))

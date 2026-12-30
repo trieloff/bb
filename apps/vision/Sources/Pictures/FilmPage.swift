@@ -78,7 +78,7 @@ struct FilmPage: View {
         func makeUIViewController(context: Context) -> AVPlayerViewController {
             let screen = AVPlayerViewController()
             screen.player = player
-            screen.view.backgroundColor = .clear
+            screen.view.backgroundColor = .black
             screen.updatesNowPlayingInfoCenter = false
             #if !os(visionOS)
                 screen.allowsPictureInPicturePlayback = false

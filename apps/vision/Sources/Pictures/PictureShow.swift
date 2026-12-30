@@ -221,6 +221,9 @@ extension Conversation {
 extension PictureShow.Slide {
     static func all(_ rows: [TimelineRow], own: [Self]) -> [Self] {
         guard let place = own.first?.id.place, rows.contains(where: { $0.id == place }) else { return own }
+        // What a message only links to is among what it shows.
+        let all = rows.first { $0.id == place }?.slides ?? []
+        let own = Set(all.map(\.id)).isSuperset(of: own.map(\.id)) ? all : own
         var known = Set(own.map(\.id.source))
         return rows.flatMap { row in
             row.id == place ? own : row.slides.filter { known.insert($0.id.source).inserted }

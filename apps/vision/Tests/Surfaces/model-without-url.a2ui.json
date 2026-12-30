@@ -1,0 +1,25 @@
+{
+ "createSurface": {
+  "surfaceId": "bracket",
+  "components": [
+   {
+    "id": "root",
+    "component": "Column",
+    "children": [
+     "title",
+     "model"
+    ]
+   },
+   {
+    "id": "title",
+    "component": "Text",
+    "text": "### The new bracket"
+   },
+   {
+    "id": "model",
+    "component": "Model",
+    "description": "A bracket with two holes"
+   }
+  ]
+ }
+}

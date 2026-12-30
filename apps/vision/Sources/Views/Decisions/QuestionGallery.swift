@@ -130,7 +130,8 @@ private struct QuestionPicture: View {
     private var label: String {
         if isMissing { return "Picture unavailable" }
         let name = showing.spoken("", seconds: still?.seconds)
-        return count > 1 ? "\(name), \(index + 1) of \(count)" : name
+        guard count > 1 else { return name }
+        return showing == .picture ? "Picture \(index + 1) of \(count)" : "\(name), \(index + 1) of \(count)"
     }
 }
 

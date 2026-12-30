@@ -160,6 +160,17 @@
    "hasActions": false
   },
   {
+   "file": "model.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Column",
+    "Model",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": false
+  },
+  {
    "file": "in-part.a2ui.json",
    "ok": true,
    "kinds": [
@@ -172,6 +183,20 @@
     "root",
     "fine",
     "extra"
+   ]
+  },
+  {
+   "file": "model-without-url.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Column",
+    "Text"
+   ],
+   "hasMissing": true,
+   "hasActions": false,
+   "ids": [
+    "root",
+    "title"
    ]
   },
   {
@@ -426,6 +451,35 @@
     "component": "Badge",
     "text": "Done",
     "tone": "green"
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Model",
+    "url": "thread-storage:parts/bracket.glb"
+   }
+  },
+  {
+   "valid": true,
+   "component": {
+    "id": "a",
+    "component": "Model",
+    "url": {
+     "@path": "/part"
+    },
+    "description": "The bracket",
+    "weight": 1
+   }
+  },
+  {
+   "valid": false,
+   "why": "no url",
+   "component": {
+    "id": "a",
+    "component": "Model",
+    "description": "The bracket"
    }
   }
  ],

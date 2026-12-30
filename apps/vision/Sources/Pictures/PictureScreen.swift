@@ -55,6 +55,7 @@ struct GrowsOut: ViewModifier {
 /// One picture, film or model as large as the window. A swipe goes to the next, two taps go closer, and a
 /// flick down puts it away.
 private struct PictureScreen: View {
+    @Environment(\.colorScheme) private var colorScheme
     let show: PictureShow
     let space: Namespace.ID
     /// Whether there's nothing but the picture.
@@ -92,10 +93,13 @@ private struct PictureScreen: View {
                 #if os(iOS)
                     .navigationSubtitle(show.count ?? "")
                     .toolbarVisibility(isBare ? .hidden : .automatic, for: .navigationBar, .bottomBar)
+                    .toolbarColorScheme(isFilm ? .dark : nil, for: .navigationBar)
                     .statusBarHidden(isBare)
                     .persistentSystemOverlays(isBare ? .hidden : .automatic)
                 #endif
         }
+        // The buttons in the bar have the colours for that, too.
+        .environment(\.colorScheme, isFilm ? .dark : colorScheme)
         .background { keys }
         .task(id: Need(id: show.current, isLast: show.left == 0)) { await show.prepare() }
         .onChange(of: show.current) { (readsWords, isClose) = (false, false) }
@@ -104,11 +108,14 @@ private struct PictureScreen: View {
         .accessibilityIdentifier("picture-screen")
     }
 
+    /// A film is in the dark, as the system's buttons for it are made for that.
+    private var isFilm: Bool { show.slide?.showing == .film }
+
     private var ground: some View {
         #if os(visionOS)
             Color.clear
         #else
-            ZStack { if isBare { Color.black } else { Rectangle().fill(Shade.ground) } }
+            ZStack { if isBare || isFilm { Color.black } else { Rectangle().fill(Shade.ground) } }
         #endif
     }
 
