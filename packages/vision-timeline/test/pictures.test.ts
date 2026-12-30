@@ -89,6 +89,16 @@ describe("describePictures", () => {
     expect(all).toHaveLength(5);
   });
 
+  it("leaves out films and models, as a cover can't show them", () => {
+    expect(
+      pictures(
+        picture("a", "/shop/one.png"),
+        message("assistant", "![Tour](/shop/tour.MP4) ![Lamp](/shop/lamp.glb)"),
+        picture("b", "/shop/lamp.stl"),
+      ),
+    ).toEqual(["/shop/one.png"]);
+  });
+
   it("leaves those of other servers alone", () => {
     expect(
       pictures(

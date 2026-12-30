@@ -4,6 +4,9 @@
 //
 // A drop of liquid metal whose skin carries the voice.
 //
+// The host also says what a `Picture` is, and has `vec3 pictureAt(Picture, vec2)` to look it up,
+// from 0 to 1 both ways and y down.
+//
 // `p` is the place in the picture: -1 to 1 both ways, y up. All motion comes from whole
 // cycles per loop, so every loop closes by itself.
 
@@ -15,6 +18,12 @@ struct Orb {
     float fine;      // one pixel, in units of p
     float small;     // 1 below 32 points
     vec4 early, late; // the level now, and at 7 moments before
+    // What the talk is about, which the metal mirrors: two colours, for what's above and
+    // below. The fourth of `above` is 1 if there is such a thing, the fourth of `below` if
+    // it has a picture. All 0, and the metal mirrors the icon's light as ever.
+    vec4 above, below;
+    vec4 aboveBefore, belowBefore; // and what it was about before
+    float melt;      // how far it is from that one to this one
 };
 
 #define TAU 6.2831853
@@ -67,12 +76,19 @@ vec2 microphone(vec2 p) {
 
 vec4 over(vec4 a, vec4 b) { return a + b * (1.0 - a.a); }
 
+/// A colour of what it's about, on the way from what it was about before. Without either
+/// it's the icon's.
+vec3 lightOf(vec4 before, float hadOne, vec4 now, float hasOne, float melt, vec3 icon) {
+    return mix(hadOne > 0.5 ? before.rgb : icon, hasOne > 0.5 ? now.rgb : icon, melt);
+}
+
 /// The light around it, gone before the edge of the picture.
 vec4 glow(Orb o, vec2 p, float away, float strength) {
     float r = length(p);
     float near = exp(-max(away, 0.0) * mix(6.5, 8.0, o.day));
     float a = near * (1.0 - smoothstep(0.70, 0.985, r)) * strength * (1.0 - o.small);
-    vec3 blue = mix(BLUE, BLUE_DEEP, o.day), green = mix(GREEN, GREEN_DEEP, o.day);
+    vec3 blue = lightOf(o.aboveBefore, o.aboveBefore.w, o.above, o.above.w, o.melt, mix(BLUE, BLUE_DEEP, o.day));
+    vec3 green = lightOf(o.belowBefore, o.aboveBefore.w, o.below, o.above.w, o.melt, mix(GREEN, GREEN_DEEP, o.day));
     vec3 c = mix(green, blue, smoothstep(-0.5, 0.5, p.y));
     return vec4(c, 1.0) * a * mix(0.75, 0.55, o.day);
 }
@@ -170,7 +186,62 @@ vec3 room(vec3 r, float day) {
     return mix(c, mix(mix(BLUE_LIGHT, GREEN_LIGHT, smoothstep(0.25, -0.25, r.y)), mix(BLUE_RIM, GREEN_RIM, smoothstep(0.25, -0.25, r.y)) * 0.55, day), rim * mix(0.6, 0.85, day));
 }
 
-vec4 orb(Orb o, vec2 p) {
+/// The same with what the talk is about: its colours in place of the icon's, and its picture
+/// hung up around the drop. Dark and light lie where they do in `room`, or it were glass.
+vec3 subject(vec3 r, vec2 m, Orb o, vec4 above, vec4 below, float place, Picture about) {
+    vec3 a = above.rgb, b = below.rgb, white = vec3(1.0);
+    float y = r.y + 0.10 * r.x;
+    vec3 sky = mix(mix(a, white, 0.85), mix(a, white, 0.50), smoothstep(0.00, 0.12, y));
+    sky = mix(sky, a, smoothstep(0.10, 0.34, y));
+    sky = mix(sky, a * 0.26, smoothstep(0.34, 0.72, y));
+    sky = mix(sky, mix(a, white, 0.25), smoothstep(0.80, 1.0, y));
+    vec3 ground = mix(b * 0.14, b * 0.50, smoothstep(0.12, 0.36, -y));
+    ground = mix(ground, b, smoothstep(0.34, 0.56, -y));
+    ground = mix(ground, mix(b, white, 0.50), 0.80 * smoothstep(0.60, 0.80, -y));
+    ground = mix(ground, b * 0.70, smoothstep(0.84, 1.0, -y));
+    float isUp = smoothstep(-0.03, 0.03, y);
+    vec3 c = mix(ground, sky, isUp);
+    if (below.w > 0.0) {
+        float high = mix(1.0, 0.94, smoothstep(0.10, 0.40, y));
+        high = mix(high, 0.56, smoothstep(0.40, 0.76, y));
+        high = mix(high, 1.0, smoothstep(0.80, 1.0, y));
+        float low = mix(0.12, 0.72, smoothstep(0.08, 0.30, -y));
+        low = mix(low, 1.0, smoothstep(0.34, 0.66, -y));
+        low = mix(low, 0.70, smoothstep(0.84, 1.0, -y));
+        // As in a mirror, left and right are the other way round.
+        vec2 at = vec2(0.5 - 0.44 * m.x, 0.5 - 0.44 * m.y);
+        vec3 seen = pictureAt(about, vec2((clamp(at.x, 0.02, 0.98) + place) * 0.5, clamp(at.y, 0.02, 0.98)));
+        c = mix(c, seen * mix(low, high, isUp), below.w * mix(0.86, 0.60, o.small));
+    }
+    c *= mix(1.0, 0.72, smoothstep(0.55, 1.0, r.z));
+    float lamp = smoothstep(0.30, 0.16, abs(r.x + 0.42)) * smoothstep(0.34, 0.16, abs(r.y - 0.60)) * smoothstep(-0.1, 0.2, r.z);
+    float strip = smoothstep(0.16, 0.05, abs(r.x - 0.78)) * smoothstep(0.75, 0.35, abs(r.y - 0.05)) * smoothstep(-0.5, 0.0, r.z);
+    c = mix(c, white, 0.96 * lamp);
+    c = mix(c, white, 0.70 * strip);
+    float rim = smoothstep(-0.35, -0.95, r.z);
+    vec3 far = mix(a, b, smoothstep(0.25, -0.25, r.y));
+    return mix(c, far * mix(1.0, 0.36, o.day), rim * mix(0.6, 0.85, o.day));
+}
+
+/// All that the metal mirrors. What it's about now pours over what it was about before.
+vec3 mirrored(vec3 r, Orb o, Picture about) {
+    bool isSettled = o.melt >= 1.0;
+    if (o.above.w < 0.5 && (isSettled || o.aboveBefore.w < 0.5)) { return room(r, o.day); }
+    // Where it is on a ball: 0 in the middle, 1 at the edge. Even everywhere but there.
+    vec2 m = r.xy / sqrt(max(2.0 + 2.0 * r.z, 0.02));
+    float poured = isSettled ? 1.0
+        : smoothstep(-0.24, 0.24, o.melt * 2.9 - 1.45 + m.y + 0.12 * sin(4.0 * m.x + 5.0 * o.melt));
+    vec3 now = vec3(0.0), before = vec3(0.0);
+    if (poured > 0.0) { now = o.above.w > 0.5 ? subject(r, m, o, o.above, o.below, 1.0, about) : room(r, o.day); }
+    if (poured < 1.0) {
+        before = o.aboveBefore.w > 0.5 ? subject(r, m, o, o.aboveBefore, o.belowBefore, 0.0, about) : room(r, o.day);
+    }
+    return mix(before, now, poured);
+}
+
+/// `about` has two pictures side by side: what it was about before, and what it is now. Any
+/// will do if there's none.
+vec4 orb(Orb o, vec2 p, Picture about) {
     float z = 0.80, nearest = 10.0, at = 0.0;
     for (int i = 0; i < 40; i++) {
         float d = drop(vec3(p, z), o);
@@ -194,7 +265,7 @@ vec4 orb(Orb o, vec2 p) {
         drop(q + vec3(e, 0.0, 0.0), o) - here, drop(q + vec3(0.0, e, 0.0), o) - here,
         drop(q + vec3(0.0, 0.0, e), o) - here));
     vec3 r = reflect(vec3(0.0, 0.0, -1.0), n);
-    vec3 c = room(r, o.day);
+    vec3 c = mirrored(r, o, about);
 
     // Dull: it mirrors nothing, and only has a light side.
     float lit = 0.5 + 0.5 * dot(n, normalize(vec3(-0.35, 0.75, 0.55)));

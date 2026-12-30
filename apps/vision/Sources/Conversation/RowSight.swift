@@ -321,7 +321,7 @@ extension TimelineRow {
         }
         return switch self {
         case .message(let message): min(words(message.text), 320) + 40
-        case .answer(let answer): words(answer.text)
+        case .answer(let answer): words(answer.text) + (answer.text.linkedTiles.isEmpty ? 0 : 230)
         case .notice(let notice): notice.isLetter ? min(words(notice.text), 170) + 80 : 30
         case .activity: 30
         case .run(let run):

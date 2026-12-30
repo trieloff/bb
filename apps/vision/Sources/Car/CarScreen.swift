@@ -53,6 +53,7 @@ final class CarScreen: NSObject {
                 self?.showList()
             },
             follow({ [desk] in CarPlan.Voice(desk.line) }) { [weak self] in self?.showTalk() },
+            follow({ [desk] in (desk.line.subject, desk.line.isLive) }) { [weak self] in self?.prepareOrb() },
             follow({ [desk] in (desk.line.reason, desk.desk.failure?.reason) }) { [weak self] in self?.showTalk() },
             follow({ [desk] in (desk.desk.undoable?.text, desk.line.answers) }) { [weak self] in self?.showButtons() },
         ]
@@ -107,6 +108,7 @@ final class CarScreen: NSObject {
             list.updateSections(rows.isEmpty ? [] : [CPListSection(items: rows.map(item))])
             if let card { card.template.updateSections(sections(of: card.entry)) }
         }
+        prepareOrb()
         if desk.stops != nil, let card, !rows.contains(where: { $0.id == card.entry.id }) { leave(card.template) }
         showButtons()
     }
@@ -134,6 +136,7 @@ final class CarScreen: NSObject {
         let template = CPListTemplate(
             title: isFull(entry) ? CarPlan.Row(entry).title : entry.name, sections: sections(of: entry))
         card = (entry, template)
+        prepareOrb()
         showButtons()
         controller.pushTemplate(template, animated: true, completion: nil)
         desk.line.look(at: OpenLine.Subject(threadID: entry.threadID, entryID: entry.id))
@@ -219,6 +222,7 @@ final class CarScreen: NSObject {
     /// It was answered, here or by voice.
     private func leave(_ template: CPListTemplate) {
         card = nil
+        prepareOrb()
         if controller.topTemplate === template {
             controller.popToRootTemplate(animated: true, completion: nil)
         }
@@ -248,6 +252,11 @@ final class CarScreen: NSObject {
     }
 
     // MARK: - The talk
+
+    /// Whose "Talk" is in reach, or whom the talk is about already.
+    private func prepareOrb() {
+        desk.mirror(card?.entry.threadID ?? (desk.line.isLive ? desk.line.subject?.threadID : nil))
+    }
 
     /// Has the talk where it belongs, or why it's over. One step at a time, and the next
     /// once CarPlay is done with it.
@@ -280,7 +289,21 @@ final class CarScreen: NSObject {
     }
 
     private func showVoice() {
-        let template = CPVoiceControlTemplate(voiceControlStates: CarPlan.Voice.allCases.map(picture))
+        isMoving = true
+        Task {
+            let plain = await desk.orb.plain.value
+            isMoving = false
+            guard Self.isOpen else { return }
+            // It may be over by now.
+            if CarPlan.Voice(desk.line) == nil { showTalk() } else { showVoice(plain) }
+        }
+    }
+
+    private func showVoice(_ plain: CarOrb.Frames) {
+        // CarPlay takes no other pictures once it has these.
+        let painted = desk.orb.frames(about: desk.line.subject?.threadID)
+        let states = CarPlan.Voice.allCases.map { picture(of: $0, painted?[$0] ?? plain[$0] ?? []) }
+        let template = CPVoiceControlTemplate(voiceControlStates: states)
         voice = (template, isLarge)
         look = nil
         isMoving = true
@@ -338,15 +361,16 @@ final class CarScreen: NSObject {
         if #available(iOS 27, *) { showTalk() } else { desk.line.hangUp() }
     }
 
-    private func picture(of state: CarPlan.Voice) -> CPVoiceControlState {
+    private func picture(of state: CarPlan.Voice, _ frames: [UIImage]) -> CPVoiceControlState {
+        let orb = CarSign.voice(state, frames)
         guard isLarge, #available(iOS 27, *) else {
             // In its corner it has CarPlay's own button to end it.
             return CPVoiceControlState(
-                identifier: state.rawValue, titleVariants: [state.orb.title], image: CarSign.voice(state),
+                identifier: state.rawValue, titleVariants: [state.orb.title], image: orb,
                 repeats: true)
         }
         return CPVoiceControlState(
-            identifier: state.rawValue, titleVariants: [state.orb.title], image: CarSign.voice(state),
+            identifier: state.rawValue, titleVariants: [state.orb.title], image: orb,
             backgroundImage: CarSign.backdrop, repeats: true)
     }
 
@@ -376,6 +400,12 @@ extension CarScreen: CPInterfaceControllerDelegate {
     /// Closed by hand, the talk is over. Behind the map it goes on.
     nonisolated func templateDidDisappear(_ template: CPTemplate, animated: Bool) {
         MainActor.assumeIsolated {
+            // Back in the list. Under the large talk it's still there.
+            if let old = card?.template, template === old, !controller.templates.contains(old) {
+                card = nil
+                prepareOrb()
+                showButtons()
+            }
             guard template === voice?.template, isSeen, !isMoving else { return }
             voice = nil
             desk.line.hangUp()

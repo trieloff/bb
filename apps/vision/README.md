@@ -159,8 +159,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   up, and a link to a message (`#msg=42`) leads right to it. What you send shows at
   once.
 - **Long answers** can be skimmed: what an agent says first, its headings and its bold
-  words are bright, and the rest is softer, unless Increase Contrast is on. Code in a
-  line has the colour of a link. A list's marks stand in the margin.
+  words are bright, and the rest is softer, unless Increase Contrast is on. A list's
+  marks stand in the margin.
+- **Code** in a line has the colour of a link and a band behind it as high as the line. A tap
+  copies it. Hold it, or a block of code, for a menu with Copy and Share, and with that of the
+  message in it (`CodeInWords.swift`). In a table that menu is the table's, and code that
+  names a thread or leads to a page is a link.
 - **Tables** have columns as wide as what's in them asks for: short ones never wrap, long
   ones share what's left, and numbers stand on the right. Two or three always fit a phone.
   If there are too many, the table is pushed aside, and what its rows are about stays. That
@@ -185,12 +189,13 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   these has a line for each. Touch such a card to go to the thread, the decision or the
   page. Its title line or a long press has the whole call.
 - **Threads an answer names** are small cards below it, with how they stand.
-- **Pictures** an agent looked at, made or shows, and those you sent, are strips of
+- **Pictures, films and 3D models** an agent looked at, made or shows, and those you sent, are strips of
   their own, in their own proportions. One opens as large as the window, and so does
   one that a message only links to. A swipe goes on to the next of the thread, two
   taps go closer, one leaves nothing but the picture, and a flick down puts it away.
   Words in it can be selected. Pictures in the message box, beside the thread, on
   decision cards and in surfaces open the same way. One whose file is gone is left out.
+  A [film or a 3D model](#films-and-3d-models) also has a tile if a message only links to it.
 - **Link cards**: with the Unfurl plugin, all pages a message leads to are cards
   below it. A post on X reads like one, with its name, words and photo; the device
   takes the photo from the page X has for showing posts elsewhere. Something on
@@ -753,6 +758,11 @@ The orb in the talk shows whether it's connecting, listening, working, speaking 
 moves. CarPlay takes five such states, each a picture of 150 points that goes around in at most
 five seconds. The frames are the files in `Sources/Car/Orb`, 300 pixels wide.
 
+Its metal mirrors the pictures and the colour of the thread it's about. `CarOrb` paints those
+frames ahead, from the maps in `Sources/Car/OrbMaps`: once a card is open, or the talk is
+about a thread that waits. The talk never waits for them. CarPlay fixes the pictures of a talk's
+screen when it's made, so one that isn't ready, or without a thread, has the icon's light.
+
 Once the talk ends, the list is there. Without anything in it, it says that the talk ended,
 and whether it's still reading or there's nothing to decide. After five seconds without an
 answer it says that it can't reach bb, with "Try again".
@@ -921,6 +931,9 @@ the talk goes on whatever the app shows.
   card and what's said get their room first (`TalkRoom`): the orb takes what they leave, and
   without enough for it, it's small beside the time. [Orb](Orb/README.md) has its shapes, times
   and colours for every surface.
+- `OrbAbout` reads what the talk is about, once for a window, and leaves it in `PageTalk.mirrored`
+  for every orb: the metal mirrors the thread's pictures, or its drawing, in its colours. About no
+  thread, or one of another server than the one in view, it has the icon's light.
 - `TalkStage` puts the full view, `TalkView`, where the device has room for it. On Apple
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
   visionOS forgets that place once the talk is over and the window is gone. What's on its card
@@ -1440,6 +1453,29 @@ for it with the page's box.
   when it passes or what to run. The provider's own words are one touch away. `faults.ts`
   in `packages/vision-timeline` tells them from an answer, as some providers send them as
   one, and has the kinds that are known.
+
+## Films and 3D models
+
+mp4, m4v and mov, and glb, stl and usdz, are shown wherever a picture is: in the same strips, on
+decision cards, in surfaces (`Video` and `Model`) and in the same large view. webm is one too if
+the system plays it. Others, such as step, stay links. `Attention/Showing.swift` tells the three
+apart, by the ending, the type or the `kind` the Decisions plugin gives.
+
+- A tile stands still: a film's picture with a play sign and its length, a model from a little
+  above and the side. `Stills` makes and keeps them, so that a thread one comes back to needn't
+  load a film again. For a card, the server draws a film's (`&still=1`).
+- They load as pictures do, straight into a file. Above 20 MB, or with Low Data Mode, only a tap
+  gets them (`LargeFile`), and the tile has the size: the download ends once its head has said it.
+- `FilmPage` has the system's player. One film plays at a time. While somebody talks with bb it
+  has no sound at all, as even a muted one would take it from the talk.
+- `ModelPage` turns a model that's touched in the middle. Beside it, a swipe goes on to the next
+  and a flick closes, as with pictures.
+- `ModelParts` reads stl and glb on its own, since the system does neither: shapes, colours,
+  pictures and a figure's bones, but no animation. Every number in a file is checked first. One
+  that's compressed (Draco, meshopt), or has files beside it, can't be shown. z is up in an stl.
+  SceneKit draws them, off the main thread and one at a time (`ModelStudio`).
+
+Where nothing can move, as in the car, there's a film's still or the sign of what it is.
 
 ## Surfaces that calculate
 

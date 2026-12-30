@@ -191,15 +191,22 @@ struct InlineText: View {
     let text: AttributedString
     /// Not where holding it does something else, as it takes a while to set up for each text.
     var isSelectable = true
+    /// Which of its code was just copied.
+    @State private var copied: Int?
 
     var body: some View {
-        if isSelectable { words.textSelection(.enabled) } else { words }
+        let pieces = text.codePieces
+        let drawn = drawn(pieces)
+        let words = Text(drawn).tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil)
+        Group {
+            if isSelectable { words.textSelection(.enabled) } else { words }
+        }
+        .modifier(CodeTouches(pieces: pieces, drawn: drawn, hasMenu: isSelectable, copied: $copied))
     }
 
-    private var words: some View { Text(drawn).tint(Shade.inWords).ink(isSoft ? Shade.softWords : nil) }
-
-    private var drawn: AttributedString {
+    private func drawn(_ pieces: [CodePiece]) -> AttributedString {
         var text = text
+        for (index, piece) in pieces.enumerated() { text[piece.range][CodeIndex.self] = index }
         for run in text.runs.reversed() {
             if let url = run.link, let link = MessageLink(url) {
                 // What the app can't open is no link either.
@@ -222,7 +229,12 @@ struct InlineText: View {
                     // With it, the system would set it in a font of its own.
                     text[run.range].inlinePresentationIntent = nil
                     text[run.range].font = .code(inlineCode.style, isStrong: isBold || inlineCode.isStrong)
-                    text[run.range].foregroundColor = Shade.inWords.color(in: colorScheme, accents)
+                    let ink = Shade.inWords.color(in: colorScheme, accents)
+                    let isCopied = copied != nil && run[CodeIndex.self] == copied
+                    text[run.range].foregroundColor = isCopied ? Shade.onWords.color(in: colorScheme) : ink
+                    // As high as the line.
+                    text[run.range].backgroundColor =
+                        isCopied ? ink : Shade.linkGround.color(in: colorScheme, accents)
                     // Its colour alone wouldn't tell it from other code.
                     if run.link != nil { text[run.range].underlineStyle = .single }
                 } else if isSoft, isBold, run.link == nil {
@@ -337,6 +349,8 @@ struct CodeBlock: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.fill.quaternary, in: GalleryCard.shape)
         .overlay(alignment: .topTrailing) { CopyButton(text: code).padding(4) }
+        .contentShape(.contextMenuPreview, GalleryCard.shape)
+        .contextMenu { CodeMenuItems(code: code) { UIPasteboard.general.string = code } }
         .isOneStop(
             SpokenCard(
                 label: name, value: code, traits: .isStaticText,

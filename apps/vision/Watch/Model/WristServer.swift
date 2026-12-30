@@ -6,6 +6,7 @@ protocol WristServer: AnyObject, Sendable {
     func queue() async throws -> Data
     func coordinatorList() async throws -> Data
     func workList() async throws -> Data
+    func cover(of threadID: String) async throws -> Data
     /// A thread's, by its hash.
     func picture(_ hash: String) async throws -> Data
     func answer(_ answer: AttentionAnswer) async throws -> AttentionReceipt
@@ -26,6 +27,10 @@ extension ServerLink: WristServer {
     }
 
     func workList() async throws -> Data { try await call("listWork", [String: String]()) }
+
+    func cover(of threadID: String) async throws -> Data {
+        try await call("listCovers", ["threadIds": [threadID]])
+    }
 
     func say(_ words: String, to threadID: String, at time: Date) async throws -> String? {
         struct Message: Encodable {

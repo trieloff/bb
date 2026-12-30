@@ -78,6 +78,8 @@ struct DecisionInbox: Equatable, Sendable {
             var recommended: String?
             /// One per option: addresses, or files on the thread's machine.
             var images: [String]?
+            /// What each of those is, as far as somebody said.
+            var kinds: [Showing?]?
             /// What a question is about.
             var contextImages: [Attention.Entry.ContextImage]?
             let state: State

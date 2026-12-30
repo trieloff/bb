@@ -4,11 +4,12 @@ import Testing
 @testable import BBVision
 
 enum SampleMovie {
-    /// Noise, which hardly gets any smaller.
+    /// Noise, which hardly gets any smaller. The picture is small, as GitHub's Macs take
+    /// minutes to write a large one anew.
     static func make(seconds: Double = 2) async throws -> URL {
         let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).mov")
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
-        let size = (width: 1280, height: 720)
+        let size = (width: 320, height: 180)
         let input = AVAssetWriterInput(
             mediaType: .video,
             outputSettings: [
@@ -48,7 +49,7 @@ struct SharedMovieTests {
     @Test func makesARecordingFitWithoutCuttingIt() async throws {
         let url = try await SampleMovie.make()
         defer { try? FileManager.default.removeItem(at: url) }
-        let limit = 1_000_000
+        let limit = 600_000
         #expect(try url.byteCount > limit)
         let small = try #require(try await SharedMovie.fitting(url, limit: limit))
         defer { try? FileManager.default.removeItem(at: small) }
@@ -65,7 +66,7 @@ struct SharedMovieTests {
         let whole = try await MessageFile.reading(url, of: .quickTimeMovie, named: "Recording 10.41.mov")
         #expect(whole.name == "Recording 10.41.mov" && whole.type == "video/quicktime")
         #expect(try whole.data.count == url.byteCount)
-        let limit = 1_000_000
+        let limit = 600_000
         let small = try await MessageFile.reading(
             url, of: .quickTimeMovie, named: "Recording 10.41.mov", limit: limit)
         #expect(small.name == "Recording 10.41.mp4" && small.type == "video/mp4")

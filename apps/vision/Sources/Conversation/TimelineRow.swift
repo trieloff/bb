@@ -54,6 +54,9 @@ struct TimelineAttachments: Decodable, Equatable, Sendable {
     struct File: Decodable, Hashable, Sendable {
         let path, name: String
         let sizeBytes: Int?
+
+        /// Whether it's a film or a model, which has a tile.
+        var isShown: Bool { Showing(path) != .picture }
     }
     /// Addresses, or paths on the server.
     let images: [String]

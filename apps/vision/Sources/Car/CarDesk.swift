@@ -9,6 +9,7 @@ import UIKit
 final class CarDesk {
     let line: OpenLine
     let desk = AttentionDesk()
+    let orb = CarOrb()
     private(set) var problem: CarPlan.Problem?
     @ObservationIgnored private let link: ServerLink?
     /// The designs and photos one can choose from, small enough for the car's screen.
@@ -111,6 +112,15 @@ final class CarDesk {
         }
     }
 
+    /// Has the orb ready for a talk about a thread, or lets go of it.
+    func mirror(_ threadID: String?) {
+        let entry = threadID.flatMap { id in stops?.flatMap(\.entries).first { $0.threadID == id } }
+        orb.mirror(entry.map { .init(threadID: $0.threadID, look: $0.look ?? $0.shown) }) { [link] hash in
+            if let picture = Thumbnails.image(hash) { return picture }
+            return (try? await link?.picture(hash)).flatMap(Thumbnails.square)
+        }
+    }
+
     /// Brings those that aren't here yet. One that didn't get through is tried again with
     /// the next news.
     private func fetchPictures() {
@@ -124,11 +134,24 @@ final class CarDesk {
             for source in sources {
                 guard let self, !Task.isCancelled else { return }
                 let key = source.picture
-                guard pictures[key] == nil, !useless.contains(key),
-                    let data = try? await Self.data(source, from: link)
-                else { continue }
+                guard pictures[key] == nil, !useless.contains(key) else { continue }
+                // Nothing moves here. A film has a still, if the server makes one.
+                guard source.showing != .model else {
+                    pictures[key] = CarSign.sign(of: .model)
+                    continue
+                }
+                let data: Data
+                do {
+                    data = try await Self.data(source, from: link)
+                } catch ServerLink.Failure.status(404) where source.showing == .film {
+                    data = Data()
+                } catch {
+                    continue
+                }
                 if let picture = await PictureReader.image(in: data, fitting: 900) {
                     pictures[key] = picture
+                } else if source.showing == .film {
+                    pictures[key] = CarSign.sign(of: .film)
                 } else {
                     useless.insert(key)
                 }
@@ -139,11 +162,14 @@ final class CarDesk {
 
     private static func data(_ source: CarPlan.PictureSource, from link: ServerLink) async throws -> Data {
         if let request = ThreadBoard.webRequest(for: source.address) {
+            // Nobody makes a still of one that's elsewhere.
+            guard source.showing == .picture else { return Data() }
             return try await URLSession.shared.data(for: request).0
         }
         let entry = source.entry
         let request = ThreadBoard.request(
-            for: source.place, of: source.itemID, in: entry.threadID, posted: entry.since)
+            for: source.place, of: source.itemID, in: entry.threadID, posted: entry.since,
+            isStill: source.showing == .film)
         return try await link.send(request.method, request.path, query: request.query, canRepeat: true)
     }
 
@@ -170,6 +196,7 @@ final class CarDesk {
     func close() {
         follow(false)
         line.hangUp()
+        mirror(nil)
         // An answer that's still held goes out.
         Task { [desk] in await desk.release() }
     }

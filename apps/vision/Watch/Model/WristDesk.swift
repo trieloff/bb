@@ -82,6 +82,9 @@ final class WristDesk {
     /// Without what was just answered. Nil until it was read.
     private(set) var attention: Attention?
     private(set) var coordinators: [ServerLink.Coordinator] = []
+    /// The threads' colours, as far as the server said them. They stay once a card is gone, as the
+    /// talk may go on about it.
+    private var hues: [String: Int] = [:]
     /// Nil for a server without it.
     private(set) var water: WristWater?
     /// When the server last said what waits.
@@ -158,6 +161,9 @@ final class WristDesk {
         readAt = latest == nil ? nil : kept.read(.queue)?.time
         coordinators = server == nil ? [] : kept.coordinators
         water = nil
+        hues = [:]
+        learn(latest)
+        learn(coordinators.compactMap(\.look))
         unsent = server == nil ? nil : kept.unsent
         if unsent != nil { failure = "Not sent." }
         if let server, let work = kept.read(.work)?.data { Task { await show(work, of: server) } }
@@ -204,6 +210,29 @@ final class WristDesk {
 
     func mate(about subject: OpenLine.Subject?) -> Mate? {
         subject.flatMap { subject in mates.first { $0.id == subject.threadID } }
+    }
+
+    /// The colour of what the talk is about, if it's known.
+    func hue(about subject: OpenLine.Subject?) -> Int? { subject.flatMap { hues[$0.threadID] } }
+
+    /// Asks for that of a thread that's neither a coordinator nor waits.
+    func learnHue(about subject: OpenLine.Subject?) async {
+        struct Covers: Decodable { let covers: KnownElements<ThreadLook> }
+        guard let server, let id = subject?.threadID, hues[id] == nil,
+            let data = try? await server.cover(of: id),
+            let read = try? PluginAnswer.result(Covers.self, data), isStill(server)
+        else { return }
+        learn(read.covers.elements)
+    }
+
+    private func learn(_ attention: Attention?) {
+        guard let attention else { return }
+        let entries = attention.entries + (attention.later ?? []).map(\.entry)
+        learn(entries.flatMap { [$0.look, $0.coordinator?.look] }.compactMap(\.self))
+    }
+
+    private func learn(_ looks: [ThreadLook]) {
+        for look in looks where hues[look.threadID] != look.hue { hues[look.threadID] = look.hue }
     }
 
     /// Goes there now, or once the server said what waits.
@@ -294,6 +323,7 @@ final class WristDesk {
         else { return }
         kept.write(data, as: .coordinators)
         coordinators = list
+        learn(list.compactMap(\.look))
     }
 
     private func refreshWater() async {
@@ -328,6 +358,7 @@ final class WristDesk {
         let known = seen
         seen = Set(next.entries.map(\.id))
         latest = next
+        learn(next)
         show()
         if let goal {
             self.goal = nil

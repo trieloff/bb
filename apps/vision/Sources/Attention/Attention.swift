@@ -66,7 +66,11 @@ struct Attention: Equatable, Sendable {
             var description: String?
             /// An address, or a file on the thread's machine.
             var image: String?
+            /// What that is. Nil from a server that only has pictures.
+            var kind: Showing?
             var id: String { value }
+
+            var showing: Showing { kind ?? image.map(Showing.init) ?? .picture }
         }
 
         /// A picture of what a question is about.
@@ -79,6 +83,10 @@ struct Attention: Equatable, Sendable {
             let image: String
             /// In pixels; nil where the server doesn't know it.
             var size: Size?
+            /// What it is. Nil from a server that only has pictures.
+            var kind: Showing?
+
+            var showing: Showing { kind ?? Showing(image) }
         }
 
         struct Question: Equatable, Sendable, Decodable, Identifiable {
@@ -377,7 +385,7 @@ extension Attention.Entry: Decodable {
 extension Attention.Entry.ContextImage {
     /// How wide it is for its height, before it's here.
     var shape: Double {
-        guard let size, size.width > 0, size.height > 0 else { return 4.0 / 3 }
+        guard let size, size.width > 0, size.height > 0 else { return showing.shape }
         return size.width / size.height
     }
 }

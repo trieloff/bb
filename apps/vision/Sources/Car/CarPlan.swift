@@ -117,6 +117,7 @@ enum CarPlan {
         let itemID: String
         let address: String
         let place: ThreadBoard.CardPicture
+        let showing: Showing
         let picture: CarDesk.Picture
     }
 
@@ -124,13 +125,13 @@ enum CarPlan {
         guard case .card(let itemID) = entry.source else { return [] }
         let about = questionPictures(of: entry).map { index, image in
             PictureSource(
-                entry: entry, itemID: itemID, address: image.image, place: .context(index),
+                entry: entry, itemID: itemID, address: image.image, place: .context(index), showing: image.showing,
                 picture: .init(.question(index), on: entry))
         }
         let options = entry.options.enumerated().compactMap { index, option in
             option.image.map {
                 PictureSource(
-                    entry: entry, itemID: itemID, address: $0, place: .option(index),
+                    entry: entry, itemID: itemID, address: $0, place: .option(index), showing: option.showing,
                     picture: .init(.choice(option.value), on: entry))
             }
         }

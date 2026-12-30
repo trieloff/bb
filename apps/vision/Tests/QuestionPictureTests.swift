@@ -44,6 +44,25 @@ struct QuestionPictureTests {
         #expect(fallback.entries.first?.questionPictures == pictures)
     }
 
+    /// Only the queue says what an address without an ending is. The card in the thread has the same.
+    @Test @MainActor func hasTheSameKindsInBothPlaces() throws {
+        let card = try #require(
+            try inbox(#""contextImages":[{"image":"/lamps/tour"}],"images":["/lamps/1"],"#).cards.first)
+        #expect(ThreadBoard.item(0, of: card.items[0], on: card)?.showing == .picture)
+        var entry = try #require(
+            try queue(#""contextImages":[{"image":"/lamps/tour","kind":"film"}],"#).entries.first)
+        entry.options = [.init(value: "Yes", label: "Yes", image: "/lamps/1", kind: .model)]
+        let told = card.telling([entry])
+        #expect(ThreadBoard.item(0, of: told.items[0], on: told) == ThreadBoard.item(0, of: entry))
+        #expect(ThreadBoard.item(0, of: entry)?.showing == .model)
+        #expect(told.questionPictures(of: told.items[0]) == entry.questionPictures)
+        // Its answers when there's no queue.
+        #expect(told.entry(for: told.items[0]).options.map(\.showing) == [.model])
+        // One that came before it, with the same ids.
+        entry.options[0].image = "/lamps/2"
+        #expect(card.telling([entry]).items[0].kinds == nil)
+    }
+
     @Test func readsAServerThatHasNone() throws {
         for images in ["", #""contextImages":[],"#] {
             #expect(try #require(try queue(images).entries.first).questionPictures == nil)
@@ -61,6 +80,8 @@ struct QuestionPictureTests {
         }
         #expect(query(.context(1)) == ["threadId=t", "itemId=q0", "contextIndex=1", "v=4000"])
         #expect(query(.option(1)) == ["threadId=t", "itemId=q0", "index=1", "v=4000"])
+        let still = ThreadBoard.request(for: .context(0), of: "q0", in: "t", posted: posted, isStill: true)
+        #expect(still.query.last == URLQueryItem(name: "still", value: "1"))
     }
 
     /// Also an icon that's as low as a badge.
