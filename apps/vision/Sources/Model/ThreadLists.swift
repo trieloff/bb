@@ -93,29 +93,27 @@ extension ThreadLists.Places {
             owner = owner ?? ofProjects[thread.projectID]
             names[thread.id] = owner?.title.withoutCoordinator ?? thread.projectName
         }
-        for entry in entries {
-            for id in [entry.threadID, entry.coordinator?.threadID].compactMap(\.self)
-            where signs[id] == nil {
-                signs[id] = entry.kind
-            }
-        }
+        signs = Attention.firstKinds(of: entries)
     }
 }
 
 extension ThreadSummary {
     /// Since when it has been working, or resting.
     var since: Date { statusChangedAt ?? updatedAt }
+
+    /// How long it has worked or waits for an answer, or when it last had news.
+    func time(at now: Date) -> String {
+        if let archivedAt { return archivedAt.when(from: now) }
+        return switch state {
+        case .running: since.howLong(until: now)
+        case .needsYou: attentionAt.howLong(until: now)
+        case .failed, .unread, .idle: attentionAt.when(from: now)
+        }
+    }
 }
 
 extension ThreadFamily {
     var isWorking: Bool { thread.state == .running || members.contains(where: \.isWorking) }
-
-    /// How it goes, for one that has `sign`. An agent can work on while its card
-    /// waits for the person, but not in the middle of a question.
-    func status(with sign: Attention.Entry.Kind?) -> String? {
-        if isWorking, thread.state != .needsYou { return Word.working }
-        return sign?.spoken ?? (thread.state == .failed ? thread.state.label : nil)
-    }
 
     /// The one to tell of while the family works.
     var worker: ThreadSummary {

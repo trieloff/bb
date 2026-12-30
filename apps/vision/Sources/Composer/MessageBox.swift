@@ -26,6 +26,20 @@ struct MessageBox: View {
     @State private var known = BoxNews.Known()
     /// What the person wants to read of what the page says.
     @State private var lifted: PageNotices.Notice.ID?
+    /// Where it was at the last update. Another thread has its box as it is, at once.
+    @State private var settled: Scene?
+
+    /// What has the box take another height by one step.
+    private struct Shape: Equatable {
+        let head: BoxNews.Subject.ID?
+        let ask: String?
+        let isWriting, hasAttached: Bool
+    }
+
+    private struct Scene: Equatable {
+        let place: Place
+        let isOnShow: Bool
+    }
 
     private var composer: Composer { shell.composer(at: place) }
 
@@ -44,6 +58,8 @@ struct MessageBox: View {
                 shell, at: place, isCrowded: isCrowded, hasWords: composer.hasText,
                 known: known.entries(at: place), lifted: lifted) : nil
         let content = content
+        let scene = Scene(place: place, isOnShow: isOnShow)
+        let isHere = scene == settled
         VStack(spacing: 8) {
             if news?.isEmpty == false || content.isThere {
                 VStack(spacing: 0) {
@@ -58,16 +74,20 @@ struct MessageBox: View {
                         AskCard(shell: shell, pending: conversation.pending, ask: ask)
                             .environment(shell.model)
                             .environment(conversation)
+                            .modifier(ComesIn(isNew: isHere))
+                            .transition(.identity)
                     case .writing:
                         // The place may change below it, as from one thread to the next. The
                         // system's views in it stay with the composer they were made for.
                         WritingBox(
-                            shell: shell, composer: composer, placeholder: placeholder, spoken: spoken,
+                            shell: shell, composer: composer, isHere: isHere, placeholder: placeholder, spoken: spoken,
                             signs: news.flatMap { news in
                                 news.signs.isEmpty ? nil : BoxSigns(news: news) { lifted = $0 }
                             }
                         )
+                        .modifier(ComesIn(isNew: isHere))
                         .id(ObjectIdentifier(composer))
+                        .transition(.identity)
                     }
                     if !content.isWriting, let news, !news.signs.isEmpty {
                         if content.isThere { hairline }
@@ -78,12 +98,17 @@ struct MessageBox: View {
                 }
                 .modifier(BoxGround(isSolid: news?.head?.isPanel == true || content.isAsk))
                 .background { BoxMark() }
-                .animation(reducesMotion ? nil : .snappy(duration: 0.25), value: news?.head?.id)
+                .animation(
+                    isHere && !reducesMotion ? .snappy(duration: 0.25) : nil,
+                    value: Shape(
+                        head: news?.head?.id, ask: content.askID, isWriting: content.isWriting,
+                        hasAttached: composer.showsAttached))
                 .modifier(HoldsSuggestions(composer: composer))
             }
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .onChange(of: scene, initial: true) { _, scene in settled = scene }
         .onChange(of: Waiting(place: place, entries: news?.entries ?? []), initial: true) { _, waiting in
             known.note(waiting.entries, at: waiting.place)
         }
@@ -137,7 +162,8 @@ struct MessageBox: View {
         case writing
 
         var isThere: Bool { if case .nothing = self { false } else { true } }
-        var isAsk: Bool { if case .ask = self { true } else { false } }
+        var isAsk: Bool { askID != nil }
+        var askID: String? { if case .ask(let ask, _) = self { ask.id } else { nil } }
         var isWriting: Bool { if case .writing = self { true } else { false } }
     }
 
@@ -189,10 +215,19 @@ private struct BoxGround: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: BoxSize.radius, style: .continuous)
         content
             .fixedSize(horizontal: false, vertical: true)
+            // While it still grows, what's new in it would stand out over its edge.
+            .clipShape(shape)
             #if !os(visionOS)
                 .background(isSolid ? Color.raised : .clear, in: shape)
             #endif
             .floats(in: shape)
+    }
+}
+
+extension Composer {
+    /// Whether the box has a row for what goes along.
+    fileprivate var showsAttached: Bool {
+        (!attachments.isEmpty || !uploads.isEmpty) && !(tray.isOpen && tray.hidesAttached)
     }
 }
 
@@ -221,6 +256,8 @@ extension WebShell {
 private struct WritingBox: View {
     let shell: WebShell
     let composer: Composer
+    /// Whether the person was here before, so that what's new comes in.
+    let isHere: Bool
     let placeholder: String
     /// What the box is called for VoiceOver.
     let spoken: String
@@ -241,10 +278,8 @@ private struct WritingBox: View {
         VStack(alignment: .leading, spacing: 0) {
             if let tokens = composer.tokensToCompact { CompactRow(composer: composer, tokens: tokens) }
             ForEach(composer.quotes) { QuoteRow(composer: composer, quote: $0) }
-            if !composer.attachments.isEmpty || !composer.uploads.isEmpty,
-                !(composer.tray.isOpen && composer.tray.hidesAttached)
-            {
-                AttachmentStrip(composer: composer)
+            if composer.showsAttached {
+                AttachmentStrip(composer: composer).modifier(ComesIn(isNew: isHere)).transition(.identity)
             }
             if let problem = composer.problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")

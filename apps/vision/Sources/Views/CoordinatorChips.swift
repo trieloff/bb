@@ -122,7 +122,7 @@ private struct Chip: View {
             links?.open(thread)
         } label: {
             HStack(spacing: 6) {
-                if hasNews { Circle().fill(Shade.news).frame(width: 8, height: 8) }
+                if hasNews { NewsDot() }
                 CoordinatorName(name: thread.title.withoutCoordinator)
                     .font(.subheadline.weight(.semibold))
                     .opacity(isQuiet && !hasNews && !isSelected ? 0.78 : 1)

@@ -86,7 +86,7 @@ struct InboxPanel: View {
             Button(action: fold) {
                 HStack(spacing: 9) {
                     Image(systemName: entry.kind.symbol).font(.title3)
-                        .foregroundStyle(entry.kind.shade)
+                        .signed(in: entry.kind.shade)
                         .accessibilityLabel(entry.kind.spoken)
                     TimelineView(.everyMinute) { time in
                         Text(entry.standing(at: time.date)).lineLimit(1)

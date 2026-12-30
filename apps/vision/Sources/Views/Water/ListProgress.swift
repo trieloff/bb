@@ -7,6 +7,9 @@ struct ListProgress: Equatable, Sendable {
     var isPast = false
     /// How many coordinators are above the strip's lower edge.
     var count = 0
+
+    /// At the end, those that belong to nobody are among them.
+    func passed(of rows: Int) -> Int { count + (rows > 0 && count == rows ? 1 : 0) }
 }
 
 /// Where the rows of a list end. It's asked once when that changes, so that scrolling
@@ -125,18 +128,14 @@ struct WaterProgress: ViewModifier {
             .animation(reducesMotion ? .default : nil, value: progress.isPast)
     }
 
-    /// At the end, those that belong to nobody are among them.
-    private var count: Int {
-        let isEnd = !ends.rows.isEmpty && progress.count == ends.rows.count
-        return above + progress.count + (isEnd ? 1 : 0)
-    }
+    private var count: Int { above + progress.passed(of: ends.rows.count) }
 
     private func measure() {
         guard let sections, let next = ruler.ends(of: sections), next != ends else { return }
         ends = next
     }
 
-    nonisolated private static func progress(
+    nonisolated static func progress(
         _ list: ScrollGeometry, _ ends: ListRuler.Ends, strip: Double
     ) -> ListProgress {
         let top = list.contentOffset.y + list.contentInsets.top

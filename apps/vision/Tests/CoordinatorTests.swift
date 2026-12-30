@@ -112,8 +112,8 @@ struct CoordinatorTests {
     }
 
     @Test func findsWhatManyNamesBeginWith() {
-        #expect(["slicc-a", "slicc-b", "slicc-c", "slicc-d", "pi-exit", "Kernel"].commonBeginning == "slicc-")
-        #expect(["pi-a", "pi-b", "pi-c", "Kernel"].commonBeginning.isEmpty)
+        #expect(["garden-a", "garden-b", "garden-c", "garden-d", "lamp-shop", "Attic"].commonBeginning == "garden-")
+        #expect(["lamp-a", "lamp-b", "lamp-c", "Attic"].commonBeginning.isEmpty)
         #expect([String]().commonBeginning.isEmpty)
     }
 }

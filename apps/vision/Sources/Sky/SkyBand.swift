@@ -121,8 +121,9 @@ struct SkyBand: View {
     @Environment(\.self) private var environment
     @Environment(\.colorSchemeContrast) private var contrast
 
-    /// Grain has no edge: it crumbles into what's below.
-    private var hasEdge: Bool { texture.shown(contrast) != .grain }
+    private var hasEdge: Bool {
+        texture.shown(contrast)?.isOpenBelow(!cover.own.isEmpty) != true
+    }
     private var mist: Color { (hasEdge ? colours.tint : colours.glow).resolve(in: environment) }
 
     @ViewBuilder
@@ -209,7 +210,7 @@ struct ThreadGround: View {
                         let sides = Self.sides(proxy.safeAreaInsets)
                         // As wide as the band, whose ribs go on in it.
                         Textured(
-                            texture: Texture(threadID: threadID), place: .ground, colours: sky,
+                            texture: model.board.texture(of: threadID), place: .ground, colours: sky,
                             size: CGSize(
                                 width: proxy.size.width + sides.leading + sides.trailing,
                                 height: TextureArt.groundHeight)
@@ -363,7 +364,7 @@ struct ThreadSky: View {
 
     private func skyBand(_ colours: SkyColours, top: Double, width: Double) -> SkyBand {
         SkyBand(
-            cover: cover, colours: colours, texture: Texture(threadID: thread.threadID), top: top,
+            cover: cover, colours: colours, texture: model.board.texture(of: thread.threadID), top: top,
             width: width,
             water: model.board.water(of: [thread.threadID]),
             isWorking: model.board.pace(of: thread.threadID)?.state == .working,

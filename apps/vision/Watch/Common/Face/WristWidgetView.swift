@@ -29,7 +29,7 @@ extension WristWidgetEntry {
     fileprivate var symbol: String {
         guard let attention else { return "iphone" }
         guard let first = attention.stops.first else { return AttentionSymbol.calm }
-        return first.kind == .loose ? AttentionSymbol.queue : first.kind.symbol
+        return first.kind.symbol
     }
 
     fileprivate var shade: Shade {
@@ -38,13 +38,13 @@ extension WristWidgetEntry {
     }
 
     fileprivate var spoken: String {
-        guard let attention else { return "Open bb on your iPhone" }
+        guard let attention else { return Word.openApp }
         guard let first = attention.stops.first else { return Word.nothing }
         return "\(Word.waiting(count)). \(first.headline)"
     }
 
     /// "14:10", or "Yesterday".
-    fileprivate var readWords: String? { readAt?.moment(from: date) }
+    fileprivate var readWords: String? { readAt?.when(from: date) }
 }
 
 /// The week's water once around, and in the middle the sign and number of what waits.
@@ -63,7 +63,7 @@ private struct SignedRing: View {
             VStack(spacing: -1) {
                 Image(systemName: entry.symbol)
                     .font(.system(size: entry.count > 0 ? 11 : 18, weight: .bold))
-                    .foregroundStyle(only ?? entry.shade)
+                    .signed(in: only ?? entry.shade)
                     .widgetAccentable()
                 if entry.count > 0 {
                     Text("\(entry.count)").font(.system(size: 17, weight: .bold)).monospacedDigit()
@@ -93,15 +93,16 @@ struct Round: View {
 }
 
 struct Corner: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let entry: WristWidgetEntry
 
     var body: some View {
         Image(systemName: entry.symbol)
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(entry.shade)
+            .signed(in: mode == .fullColor ? entry.shade : Shade(.white))
             .widgetAccentable()
             .opacity(entry.isOld ? 0.55 : 1)
-            .widgetLabel { Text(entry.count > 0 ? "\(entry.count)" : "bb") }
+            .widgetLabel { Text(entry.count > 0 ? "\(entry.count)" : Word.app) }
             .containerBackground(.clear, for: .widget)
             .accessibilityLabel(entry.spoken)
     }
@@ -111,7 +112,7 @@ struct OneLine: View {
     let entry: WristWidgetEntry
 
     var body: some View {
-        Label(entry.count > 0 ? "\(entry.count)" : "bb", systemImage: entry.symbol)
+        Label(entry.count > 0 ? "\(entry.count)" : Word.app, systemImage: entry.symbol)
             .accessibilityLabel(entry.spoken)
     }
 }
@@ -155,17 +156,22 @@ struct WideCard: View {
         if let stop {
             // "Harbor asks", or on a small watch only who.
             ViewThatFits(in: .horizontal) {
+                // The face's own colours leave no room for a thread's.
+                if case .one(let one) = stop, mode == .fullColor {
+                    HStack(spacing: 5) {
+                        LookTile(look: one.shown, side: 16)
+                        heading(stop.headline)
+                    }
+                }
                 heading(stop.headline)
                 heading(stop.name)
             }
             Text(stop.fewWords).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.85)
                 .privacySensitive()
             if !entry.isOld, stop.kind != .loose {
-                TimelineView(.everyMinute) { now in
-                    foot(stop.trailing(at: now.date), tone) {
-                        if let own = entry.own {
-                            small(own, only: tone == .plain ? nil : tone.words)
-                        }
+                foot(stop.trailing, since: stop.stuckSince, tone) {
+                    if let own = entry.own {
+                        small(own, only: tone == .plain ? nil : tone.words)
                     }
                 }
             }
@@ -181,13 +187,13 @@ struct WideCard: View {
             .monospacedDigit()
             .foregroundStyle(tone.softWords)
             if !entry.isOld {
-                foot(entry.readAt?.moment(from: entry.date), tone) {
+                foot(entry.readWords, tone) {
                     if let water = entry.water { small(water) }
                 }
             }
         } else {
-            heading("bb")
-            Text("Open bb on your iPhone").font(.system(size: 16)).lineLimit(2)
+            heading(Word.app)
+            Text(Word.openApp).font(.system(size: 16)).lineLimit(2)
         }
     }
 
@@ -203,11 +209,14 @@ struct WideCard: View {
 
     /// The water, and beside it who waits, for how long, or from when it is.
     private func foot(
-        _ words: String?, _ tone: Tone, @ViewBuilder water: () -> some View
+        _ words: String?, since start: Date? = nil, _ tone: Tone, @ViewBuilder water: () -> some View
     ) -> some View {
         HStack(spacing: 5) {
             water()
-            if let words {
+            if let start {
+                HowLong(since: start, alignment: .trailing).font(.system(size: 13))
+                    .foregroundStyle(tone.softWords)
+            } else if let words {
                 Text(words).font(.system(size: 13)).monospacedDigit().foregroundStyle(tone.softWords)
                     .fixedSize()
             }
@@ -218,10 +227,13 @@ struct WideCard: View {
 }
 
 extension Attention.Stop {
-    /// Who waits, or for how long, if that's known.
-    fileprivate func trailing(at now: Date) -> String? {
+    fileprivate var stuckSince: Date? {
+        if case .one(let entry) = self, entry.kind == .stuck { entry.since } else { nil }
+    }
+
+    /// How many wait.
+    fileprivate var trailing: String? {
         guard case .one(let entry) = self else { return nil }
-        if entry.kind == .stuck { return entry.since.span(until: now) }
         return entry.waiting > 0 ? (entry.waiting == 1 ? "1 waits" : "\(entry.waiting) wait") : nil
     }
 

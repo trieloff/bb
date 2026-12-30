@@ -229,7 +229,7 @@ private struct IssueWords: View {
                 Image(sign: issue.sign.symbol).foregroundStyle(issue.sign.shade)
                 Text(verbatim: "#\(issue.number)")
                 Spacer(minLength: 4)
-                if let date = issue.date { Text(Self.age(since: date)) }
+                if let date = issue.date { Text(date.when(from: .now)) }
             }
             .font(.footnote)
             .foregroundStyle(Shade.softWords)
@@ -244,16 +244,8 @@ private struct IssueWords: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
-    /// Only its largest unit, as in "2h".
-    static func age(since date: Date, now: Date = .now) -> String {
-        Duration.seconds(max(60, now.timeIntervalSince(date))).formatted(
-            .units(
-                allowed: [.weeks, .days, .hours, .minutes], width: .narrow, maximumUnitCount: 1,
-                fractionalPart: .hide(rounded: .down)))
-    }
-
     static func spoken(_ issue: WorkHit) -> String {
-        let date = issue.date.map { ", " + $0.formatted(.relative(presentation: .named)) } ?? ""
+        let date = issue.date.map { ", " + $0.when(from: .now, in: .sentence) } ?? ""
         return "Issue \(issue.number), \(issue.title)\(date)"
     }
 }

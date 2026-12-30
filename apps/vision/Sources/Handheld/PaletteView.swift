@@ -101,19 +101,9 @@ struct PalettePlace: ViewModifier {
         end(goesOn: command?.isAside == true || isApart)
         close()
         switch row.aim {
-        case .thread(let thread):
-            if isApart, supportsMultipleWindows {
-                return openWindow(id: WindowID.thread, value: thread)
-            }
-            let isHere = !isInSheet && places.thread?.threadID == thread.threadID
-            places.reveal(
-                thread, isCoordinator: model.board.decisions?.coordinators[thread.threadID] != nil)
-            if isHere {
-                writer?.goOn()
-            } else if writer?.isMessage == true {
-                shell.composer(at: .thread(thread)).expectWriting()
-            }
-        case .project(let id): places.begin(in: id, with: shell)
+        case .thread(let thread): open(thread, isApart: isApart, writer)
+        case .project(let id):
+            places.enter(project: id, with: shell) { open(reference(to: $0), isApart: isApart, writer) }
         case .command: command?.perform()
         case .search(let words):
             places.page = nil
@@ -124,6 +114,20 @@ struct PalettePlace: ViewModifier {
             places.looksFor?(words)
             RecentSearches.shared.add(words)
             Task { await shell.ask(for: Searcher.Query(words), in: places) }
+        }
+    }
+
+    private func open(_ thread: ThreadReference, isApart: Bool, _ writer: Writer?) {
+        if isApart, supportsMultipleWindows {
+            return openWindow(id: WindowID.thread, value: thread)
+        }
+        let isHere = !isInSheet && places.thread?.threadID == thread.threadID
+        places.reveal(
+            thread, isCoordinator: model.board.decisions?.coordinators[thread.threadID] != nil)
+        if isHere {
+            writer?.goOn()
+        } else if writer?.isMessage == true {
+            shell.composer(at: .thread(thread)).expectWriting()
         }
     }
 }
@@ -163,6 +167,8 @@ final class PaletteSource {
             + others.map { ThreadReference(profileID: server, threadID: $0.id, projectID: $0.projectID) }
     }()
 
+    private lazy var coordinators = board.decisions?.coordinators(of: board.projects) ?? [:]
+
     private(set) lazy var recents: [Palette.Row] = {
         visited.compactMap { board.anyThread($0.threadID) }.prefix(Palette.most).map {
             row(of: $0, title: MarkedText($0.title, ranges: []))
@@ -180,7 +186,7 @@ final class PaletteSource {
     /// Has bb's own code know what there is, and once that's asked for, the archived threads.
     func learn(then again: () -> Void) async {
         guard let engine = try? await TimelineEngine.forPrompts() else { return }
-        try? await engine.learnPlaces(of: server, PalettePlaces(board.projects))
+        try? await engine.learnPlaces(of: server, PalettePlaces(board.projects, board.decisions))
         again()
         await shell.learnArchived(with: engine)
         again()
@@ -202,20 +208,15 @@ final class PaletteSource {
         switch hit.kind {
         case .thread:
             if let thread = board.thread(hit.id) { return row(of: thread, title: hit.marked) }
-            let name = hit.place ?? hit.title
-            if board.covers.covers[hit.id] == nil { board.covers.want(hit.id) }
-            let cover =
-                board.covers.covers[hit.id]
-                ?? Cover(threadID: hit.id, name: name, isAlone: hit.place == nil)
             return Palette.Row(
                 aim: .thread(
                     ThreadReference(profileID: server, threadID: hit.id, projectID: hit.projectId)),
-                sign: .thread(letters: name, SkyColours(hue: cover.hue)), title: hit.marked,
+                sign: .thread(id: hit.id, name: hit.title), title: hit.marked,
                 place: hit.place, ending: hit.isArchived ? board.ending : nil)
         case .project:
             return Palette.Row(
                 aim: .project(hit.id), sign: .project(id: hit.id, name: hit.title), title: hit.marked,
-                note: "New thread")
+                note: hit.isArchived ? "Archived" : coordinators[hit.id] == nil ? "New thread" : nil)
         case .command:
             guard let command = commands.first(where: { $0.id == hit.id }) else { return nil }
             return Palette.Row(
@@ -227,9 +228,10 @@ final class PaletteSource {
         Palette.Row(
             aim: .thread(
                 ThreadReference(profileID: server, threadID: thread.id, projectID: thread.projectID)),
-            sign: .thread(letters: board.place(of: thread) ?? thread.title, board.colours(of: thread)),
-            title: title, place: thread.projectName.isEmpty ? nil : thread.projectName,
-            note: thread.archivedAt == nil ? thread.attentionAt.stamp(at: board.time) : nil,
+            sign: .thread(id: thread.id, name: thread.title),
+            title: title, isNew: thread.isUnread && thread.archivedAt == nil,
+            place: thread.projectName.isEmpty ? nil : thread.projectName,
+            note: thread.archivedAt == nil ? thread.time(at: board.time) : nil,
             ending: thread.archivedAt == nil ? nil : board.ending)
     }
 }
@@ -328,6 +330,7 @@ struct PaletteView: View {
 }
 
 private struct PaletteRow: View {
+    @Environment(AppModel.self) private var model
     @ScaledMetric(relativeTo: .subheadline) private var signs = 26.0
     let row: Palette.Row
     let isChosen: Bool
@@ -336,7 +339,11 @@ private struct PaletteRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                sign.frame(width: signs).accessibilityHidden(true)
+                sign.frame(width: signs)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(waiting ?? "")
+                    .accessibilityHidden(waiting == nil)
+                if row.isNew { NewsDot() }
                 Text(row.title.attributed).lineLimit(1).layoutPriority(1)
                 Spacer(minLength: 0)
                 if let place = row.place {
@@ -367,11 +374,21 @@ private struct PaletteRow: View {
         .accessibilityIdentifier("palette-row")
     }
 
+    private var waiting: String? {
+        guard case .thread(let id, _) = row.sign else { return nil }
+        return model.board.thread(id).flatMap { model.board.standing(of: $0).spokenWaiting }
+    }
+
     @ViewBuilder
     private var sign: some View {
         switch row.sign {
-        case .thread(let letters, let colours): ThreadDisc(letters, colours: colours)
-        case .project(let id, let name): ProjectTile(id: id, name: name, side: 26)
+        case .thread(let id, let name):
+            if let thread = model.board.thread(id) {
+                StandingTile(thread: thread, side: 26, isQuiet: true)
+            } else {
+                ThreadTile(id: id, name: name, side: 26)
+            }
+        case .project(let id, let name): ProjectDisc(id: id, name: name, side: 26)
         case .symbol(let name): Image(sign: name).foregroundStyle(Shade.softWords)
         }
     }

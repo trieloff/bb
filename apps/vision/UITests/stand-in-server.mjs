@@ -3,14 +3,14 @@ import net from "node:net";
 import { setTimeout } from "node:timers/promises";
 import {
   ARCHIVED,
-  loseEnvironment,
-  lostEnvironment,
-  MOVED,
   restoreArchive,
   setArchived,
-  setPlace,
   withArchived,
 } from "./stand-in-archive.mjs";
+import {
+  automationAnswers,
+  restoreAutomations,
+} from "./stand-in-automations.mjs";
 import {
   coverAnswers,
   coverPicture,
@@ -72,9 +72,7 @@ import {
   startOver,
 } from "./stand-in-rehearsal.mjs";
 import { linkAnswers, pageAt } from "./stand-in-links.mjs";
-import { GONE, PUT_AWAY } from "./stand-in-looks.mjs";
 import { pictureAt } from "./stand-in-pictures.mjs";
-import { takeShots } from "./stand-in-shots.mjs";
 import { restoreSurfaces, surfaceCalls } from "./stand-in-surfaces.mjs";
 import {
   isAboutProjects,
@@ -108,7 +106,7 @@ import {
   talkContextPath,
   talkPlugin,
 } from "./stand-in-talk.mjs";
-import { hasWater, restoreWater, setWater } from "./stand-in-water.mjs";
+import { restoreWater } from "./stand-in-water.mjs";
 import {
   aboutThread,
   archivedThreads,
@@ -127,7 +125,6 @@ import {
   shelfAnswers,
   shelfSettings,
   pin,
-  refusePins,
   threadRoutes,
   withChanges,
   withPlace,
@@ -157,6 +154,7 @@ function restoreAll() {
   widths.length = 0;
   DEMO["cf-connecting-ip"] = newVisitor();
   restoreArchive();
+  restoreAutomations();
   restoreCovers();
   restoreDecisions();
   restorePending();
@@ -193,25 +191,6 @@ const SESSION = "bbs=signed-in";
 const CONNECT_HOST = "localhost";
 const PAIRED_HOST = "bee.localhost";
 
-const automations_overview = () => ({
-  automations: [
-    ["Nightly look", "agent", 3, "thr_demo00000002"],
-    ["Measure again", "agent", 4, PUT_AWAY],
-    ["Water the plants", "agent", 5, GONE],
-    ["Collect the numbers", "agent", 26, undefined],
-    ["Tidy the caches", "script", 1, undefined],
-  ].map(([name, mode, hours, targetThreadId], index) => ({
-    automation: {
-      id: `auto_next${index}`,
-      name,
-      enabled: true,
-      nextRunAt: Date.now() + hours * 3600e3,
-      execution: { mode, targetThreadId },
-    },
-    project: { id: "proj_demo00000001", name: "Demo" },
-  })),
-});
-
 const listShares = () =>
   [4631, 5173].map((port) => ({
     hostId: "host_studio",
@@ -240,13 +219,7 @@ const pluginAnswers = {
     searchWork,
     listIssues,
   },
-  automations: {
-    automations_overview,
-    automations_list: ({ targetThreadId }) =>
-      targetThreadId === "thr_demo00000002"
-        ? [{ id: "auto_demo1", name: "Nightly look", enabled: false }]
-        : [],
-  },
+  automations: automationAnswers,
 };
 
 const threadLists = {
@@ -256,7 +229,6 @@ const threadLists = {
 let isCrowded = false;
 let patience = 0;
 const callOf = (plugin, method) => {
-  if (method === "listWork" && !hasWater()) return undefined;
   return (
     (isCrowded && crowdAnswers[plugin]?.[method]) ||
     pluginAnswers[plugin]?.[method]
@@ -271,7 +243,7 @@ const voicePlugin = `<script>
     var show = function () {
       var isLive = state !== "idle";
       toolbar.set("voice", {
-        title: { idle: "Talk to bb", live: "Mute", muted: "Unmute" }[state],
+        title: { idle: "Talk to DoubbleV", live: "Mute", muted: "Unmute" }[state],
         symbol: { idle: "waveform", live: "mic.fill", muted: "mic.slash.fill" }[state],
         isOn: isLive,
         menu: isLive ? [{ id: "stop", title: "Hang up", symbol: "phone.down", isDestructive: true }] : [],
@@ -398,7 +370,6 @@ function controlOf(request, response) {
         pending,
         leftOut,
         crowded,
-        dry,
         pinned = [],
         waiting,
         talks,
@@ -412,7 +383,6 @@ function controlOf(request, response) {
       setTalk(talks === true, waiting === "pictures");
       setWaiting(waiting ?? undefined);
       isCrowded = crowded;
-      setWater(dry !== true);
       if (isCrowded) beginCrowd();
       for (const [id, names] of Object.entries(pending)) {
         if (names.rows?.length > 0) leaveUnread(id);
@@ -433,18 +403,6 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
-  if (request.url === "/stand-in/refuse-pins" && request.method === "POST") {
-    return async () => {
-      refusePins();
-      answer(response, { ok: true });
-    };
-  }
-  if (request.url === "/stand-in/shots" && request.method === "POST") {
-    return async () => {
-      await takeShots(JSON.parse(await read(request)));
-      answer(response, { ok: true });
-    };
-  }
   if (request.url === "/stand-in/begun" && request.method === "POST") {
     return async () => {
       reportBegun();
@@ -459,21 +417,12 @@ function controlOf(request, response) {
       answer(response, { ok: true });
     };
   }
-  const archive = /^\/stand-in\/(archive|lose)\/(\w+)$/.exec(request.url);
+  const archive = /^\/stand-in\/archive\/(\w+)$/.exec(request.url);
   if (archive && request.method === "POST") {
     return async () => {
-      const [, change, id] = archive;
-      if (change === "lose") loseEnvironment(id);
-      else setArchived(id, true);
+      const [, id] = archive;
+      setArchived(id, true);
       announce(id, ARCHIVED);
-      answer(response, { ok: true });
-    };
-  }
-  const site = /^\/stand-in\/place\/(\w+)\/(gone|back)$/.exec(request.url);
-  if (site && request.method === "POST") {
-    return async () => {
-      setPlace(site[1], site[2] === "back");
-      announce(site[1], MOVED);
       answer(response, { ok: true });
     };
   }
@@ -534,12 +483,6 @@ function controlOf(request, response) {
     return async () => {
       const decide = queueAnswer(queue[1]);
       answer(response, decide(JSON.parse(await read(request))));
-    };
-  }
-  if (request.url === "/stand-in/opened" && request.method === "POST") {
-    return async () => {
-      hear({ opened: await read(request) });
-      answer(response, { ok: true });
     };
   }
   if (request.url === "/stand-in/widths") {
@@ -740,7 +683,7 @@ async function respond(request, response) {
     if (status === 200) announce(thread[1], ["tabs-changed"]);
     return;
   }
-  const about = lostEnvironment(path) ?? (isApp && aboutThread(path));
+  const about = isApp && aboutThread(path);
   if (about) {
     answer(response, about);
     return;

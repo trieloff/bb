@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Who is to be heard, which the ring and the waves show.
 enum TalkVoice: Equatable {
-    case bb, person, nobody
+    case doubbleV, person, nobody
 
     @MainActor
     init(_ talk: PageTalk) {
@@ -11,7 +11,7 @@ enum TalkVoice: Equatable {
             return
         }
         if call.state == .speaking {
-            self = .bb
+            self = .doubbleV
         } else if call.muted || call.hangsUpAt != nil {
             self = .nobody
         } else if call.state == .thinking || talk.levels.input > 0.15 {
@@ -91,7 +91,7 @@ struct TalkCaption: View {
                 Text(line.text).fixedSize(horizontal: false, vertical: true)
             } icon: {
                 if line.ok == false {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Shade.asking)
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Shade.warning)
                         .accessibilityLabel("Didn’t work")
                 } else {
                     Image(systemName: "checkmark").foregroundStyle(Shade.going)
@@ -103,7 +103,7 @@ struct TalkCaption: View {
         case .user, .agent:
             let isPerson = line.role == .user
             VStack(alignment: .leading, spacing: 3) {
-                Label(isPerson ? "You" : "bb", systemImage: "waveform")
+                Label(isPerson ? "You" : Word.app, systemImage: "waveform")
                     .labelIconToTitleSpacing(6)
                     .font(.subheadline.bold())
                     .foregroundStyle(isPerson ? Shade(.white) : .link)

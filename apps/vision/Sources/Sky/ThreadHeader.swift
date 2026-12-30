@@ -36,7 +36,7 @@ struct ThreadHeader: View {
     private var board: ThreadBoard { model.board }
     private var cover: Cover { opened ?? board.covers.covers[thread.threadID] ?? held }
     private var colours: SkyColours { SkyColours(hue: held.hue) }
-    private var texture: Texture { Texture(threadID: thread.threadID) }
+    private var texture: Texture { board.texture(of: thread.threadID) }
     /// Beside each other, as on a phone on its side.
     private var isWide: Bool { verticalSizeClass == .compact }
     /// What the sidebars keep free, where it hangs between them.

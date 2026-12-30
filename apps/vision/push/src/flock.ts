@@ -22,8 +22,16 @@ export interface QueueEntry {
   questions?: unknown[] | null;
 }
 
+export interface Cover {
+  threadId: string;
+  hue: number;
+  picture: string | null;
+  createdAt?: number;
+}
+
 export interface Queue {
   entries: QueueEntry[];
+  covers?: Cover[];
   held: { sendsAt: number }[];
   coordinators: { working: number };
   pulls?: { open: number; draft: number; failing: number } | null;
@@ -47,7 +55,15 @@ export interface Thing {
   what: string;
   waiting?: number;
   answer?: QueueOption;
+  cover?: ThingCover;
+  coordinatorCover?: ThingCover;
   things?: number;
+}
+
+export interface ThingCover {
+  hue: number;
+  picture?: string;
+  createdAt?: number;
 }
 
 export interface FlockState extends Partial<Water> {
@@ -155,8 +171,24 @@ function answerOf(entry: QueueEntry): QueueOption | undefined {
   return { value: suggested.value, label: suggested.label };
 }
 
-function thingOf(entry: QueueEntry, count: number): Thing {
+function thingOf(
+  entry: QueueEntry,
+  count: number,
+  covers: readonly Cover[],
+): Thing {
   const answer = answerOf(entry);
+  const coverOf = (id?: string): ThingCover | undefined => {
+    const cover = covers.find(({ threadId }) => threadId === id);
+    if (!cover) return undefined;
+    const { hue, picture, createdAt } = cover;
+    return {
+      hue,
+      ...(picture === null ? {} : { picture }),
+      ...(createdAt === undefined ? {} : { createdAt: seconds(createdAt) }),
+    };
+  };
+  const cover = coverOf(entry.threadId);
+  const coordinatorCover = coverOf(entry.coordinator?.threadId);
   return {
     id: entry.id,
     kind: entry.kind,
@@ -171,6 +203,8 @@ function thingOf(entry: QueueEntry, count: number): Thing {
     what: cut(inOneLine(entry.short ?? entry.text), LONGEST_TEXT),
     ...(entry.waiting > 0 ? { waiting: entry.waiting } : {}),
     ...(answer ? { answer } : {}),
+    ...(cover ? { cover } : {}),
+    ...(coordinatorCover ? { coordinatorCover } : {}),
     ...(count > 1 ? { things: count } : {}),
   };
 }
@@ -227,7 +261,15 @@ export function flockState(
   const { pulls, issues } = queue;
   return {
     asOf: seconds(now),
-    ...(first ? { card: thingOf(first, single[0] ? 1 : loose.length) } : {}),
+    ...(first
+      ? {
+          card: thingOf(
+            first,
+            single[0] ? 1 : loose.length,
+            queue.covers ?? [],
+          ),
+        }
+      : {}),
     waiting: single.length + (loose.length > 0 ? 1 : 0),
     working: queue.coordinators.working,
     ...(pulls

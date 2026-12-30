@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the app opens with: a button to talk with bb, and the talk.
+/// What the app opens with: a button to talk with DoubbleV, and the talk.
 struct TalkPage: View {
     @Environment(OpenLine.self) private var line
 
@@ -182,7 +182,7 @@ private struct LiveTalk: View {
                         deed.text, systemImage: deed.isDone ? "checkmark" : "exclamationmark.triangle.fill"
                     )
                     .wristFont(.small)
-                    .foregroundStyle(deed.isDone ? Shade.going : .asking)
+                    .foregroundStyle(deed.isDone ? Shade.going : .warning)
                     .lineLimit(1)
                 }
             }
@@ -193,11 +193,11 @@ private struct LiveTalk: View {
     }
 
     private func said(_ words: OpenLine.Line) -> some View {
-        let isTheirs = words.role == .bb
+        let isTheirs = words.role == .doubbleV
         return Text(words.text).wristFont(.body)
             .foregroundStyle(isTheirs ? .talkWords : Shade(.white))
             .privacySensitive()
-            .accessibilityLabel("\(isTheirs ? "bb" : "You"): \(words.text)")
+            .accessibilityLabel("\(isTheirs ? Word.app : "You"): \(words.text)")
     }
 
     private var status: some View {
@@ -284,7 +284,7 @@ struct StartBar: View {
                 withAnimation { desk.go(to: first) }
             } label: {
                 Text("\(desk.stops.count)").font(.headline).monospacedDigit()
-                    .foregroundStyle(first.kind.shade)
+                    .foregroundStyle(first.kind.shade.inWriting)
             }
             .accessibilityLabel(
                 desk.stops.count == 1 ? "1 thing waits" : "\(desk.stops.count) things wait")

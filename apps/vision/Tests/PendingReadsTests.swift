@@ -8,6 +8,8 @@ private final class QueueStub: URLProtocol, @unchecked Sendable {
     static let host = "queue.example.test"
     nonisolated(unsafe) static var answers: [String: String] = [:]
     nonisolated(unsafe) static var sent = 0
+    /// What was asked of it besides reading, in that order.
+    nonisolated(unsafe) static var acts: [String] = []
 
     override class func canInit(with request: URLRequest) -> Bool { request.url?.host() == host }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
@@ -17,6 +19,7 @@ private final class QueueStub: URLProtocol, @unchecked Sendable {
         let url = request.url!
         let answer = Self.answers[url.lastPathComponent]
         if url.lastPathComponent == "send" { Self.sent += 1 }
+        if request.httpMethod == "POST" { Self.acts.append(url.lastPathComponent) }
         client?.urlProtocol(
             self,
             didReceive: HTTPURLResponse(
@@ -82,6 +85,43 @@ struct PendingReadsTests {
         async let second: Void = pending.sendNow(message)
         _ = await (first, second)
         #expect(QueueStub.sent == 1 && pending.failure == nil)
+    }
+
+    private static let plan = """
+        [{"id":"i1","threadId":"thr_1","turnId":"t1","status":"pending","statusReason":null,
+          "origin":{"kind":"provider","providerId":"codex","providerThreadId":"p","providerRequestId":"r"},
+          "createdAt":1,"resolvedAt":null,"resolution":null,
+          "payload":{"kind":"approval","reason":null,"availableDecisions":["allow_once","deny"],
+            "subject":{"kind":"plan","itemId":"p","plan":"1. Paint the gate","planFilePath":null}}}]
+        """
+
+    /// The server takes no words with a decision, so they follow, but only once it has that.
+    @Test(arguments: [(true, ["resolve", "send"]), (false, ["resolve"])])
+    func sendsWhatShouldChangeAfterThePlanWentBack(isTaken: Bool, acts: [String]) async throws {
+        var answers = ["queued-messages": "[]", "interactions": Self.plan, "send": "{}"]
+        if isTaken { answers["resolve"] = "{}" }
+        await read(answers, with: try TimelineEngine())
+        let ask = try #require(pending.ask)
+        guard case .plan(let plan) = ask else {
+            Issue.record("\(ask)")
+            return
+        }
+        QueueStub.acts = []
+        let deny = try #require(plan.choices.first { $0.decision == .deny })
+        await pending.choose(deny, for: ask, saying: "Blue, please")
+        #expect(QueueStub.acts == acts)
+    }
+
+    @Test func hasAThreadsPlanAsTheInboxDoes() async throws {
+        await read(["queued-messages": "[]", "interactions": Self.plan], with: try TimelineEngine())
+        guard case .plan(let plan)? = pending.ask else {
+            Issue.record("No plan")
+            return
+        }
+        let thread = ThreadReference(profileID: "p", threadID: "thr_1", projectID: "proj_1")
+        let entry = ThreadAsk.entry(for: plan, in: thread, called: "Harbor")
+        #expect(entry.kind == .plan && entry.threadID == "thr_1" && entry.detail == "1. Paint the gate")
+        #expect(entry.choices.map(\.title) == ["Start", "Read", "Change…"])
     }
 
     /// Nothing is known then, and the page may have it.

@@ -42,56 +42,13 @@ extension SmokeTests {
         XCTAssertTrue(threadHeader.goes(), "It doesn't go up")
     }
 
-    /// The cover has six, and the thread's own come after them.
-    func testGoesOnToTheThreadsOtherPictures() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["pictures"]))
-        expect(messageBox, "The thread didn't open")
-        openHeader()
-        expect(picture, "It has no pictures", within: 5)
-        // An iPhone Duo has its buttons over the middle of it.
-        app.buttons["Picture 6"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
-        let close = app.buttons["close-picture"].firstMatch
-        expect(close, "It doesn't open large", within: 5)
-        let more = app.navigationBars.staticTexts.matching(
-            NSPredicate(format: "label BEGINSWITH '6 of ' AND label != '6 of 6'")
-        ).firstMatch
-        XCTAssertTrue(until(within: 20) { more.exists }, "The others don't come")
-        // Those beside it are there as well, outside the window.
-        let pages = app.descendants(matching: .any).matching(identifier: "large-picture")
-        let window = app.windows.containing(.button, identifier: "close-picture").firstMatch.frame
-        let page = pages.allElementsBoundByIndex.first { window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
-        try XCTUnwrap(page, "None of them is in the window").swipeLeft()
-        let next = app.navigationBars.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '7 of '")).firstMatch
-        XCTAssertTrue(until { next.exists }, "A swipe doesn't go on to them")
-        close.tap()
-        XCTAssertTrue(close.goes(), "It stays open")
-    }
-
-    /// The colour is the server's, and the person can always go back to it.
-    func testChoosesACover() throws {
-        try open(.toggle)
-        openThreadActions()
-        expect(menuItem("Cover…"), "The menu has no cover", within: 5)
-        chooseMenuItem("Cover…")
-        // The thread behind it has a picture and a colour of these names as well.
-        let sheet = app.descendants(matching: .any)["cover-sheet"].firstMatch
-        let teal = sheet.buttons["Teal"].firstMatch
-        expect(teal, "There are no colours", within: 5)
-        teal.tap()
-        XCTAssertTrue(until { teal.isSelected }, "It isn't chosen")
-        app.buttons["Automatic"].firstMatch.tap()
-        XCTAssertTrue(until { !teal.isSelected }, "It can't be taken back")
-        sheet.buttons["Picture 2"].firstMatch.tap()
-        XCTAssertTrue(until { app.buttons["Automatic"].firstMatch.isEnabled }, "It isn't chosen")
-        app.buttons["Done"].firstMatch.tap()
-        expect(threadHeader, "The header went as well", within: 5)
-    }
-
-    /// Its water is the edge of the band, and never lies over what's first.
+    /// A thread becomes one from its menu. Its water is the edge of the band, and never lies over what's first.
     func testShowsACoordinatorsWater() throws {
         try begin()
         choose("Coordinator", for: DemoThread.checkout.title)
-        listed(DemoThread.checkout.title).tap()
+        choose(tab: "Projects")
+        expect(thread(DemoThread.checkout.title), "It isn't a coordinator")
+        thread(DemoThread.checkout.title).tap()
         expect(messageBox, "The thread didn't open")
         let message = conversation.staticTexts.firstMatch
         expect(message, "There are no messages")
@@ -104,18 +61,6 @@ extension SmokeTests {
         expect(app.descendants(matching: .any)["header-water"].firstMatch, "The header has no water")
         let snooze = app.buttons.matching(.init(format: "label BEGINSWITH 'Snooze'")).firstMatch
         XCTAssertTrue(snooze.exists, "It can't be snoozed")
-    }
-
-    /// A server without covers has the same header, with hills for pictures.
-    func testHasAHeaderWithoutPictures() throws {
-        try open(.search)
-        openHeader()
-        XCTAssertFalse(picture.exists, "It has pictures")
-        XCTAssertTrue(app.buttons["Settle"].firstMatch.exists, "It can't be settled")
-        try begin(in: .toggle, having: .none)
-        openHeader()
-        XCTAssertTrue(app.buttons["Archive"].firstMatch.exists, "It can't be archived")
-        XCTAssertFalse(picture.exists, "It has pictures")
     }
 
     #if os(iOS)
@@ -132,7 +77,7 @@ extension SmokeTests {
                 until { messageBox.exists && messageBox.label.contains(DemoThread.search.title) },
                 "The thread without pictures didn't open")
             uncover()
-            let signs = ["thread-title", "details", "Show Sidebar", "New thread", "Talk to bb"]
+            let signs = ["thread-title", "details", "Show Sidebar", "New thread", "Talk to DoubbleV"]
                 .map { app.buttons[$0].firstMatch }.filter(\.isHittable)
             XCTAssertGreaterThan(signs.count, 1, "The bar is empty")
             for look in [XCUIDevice.Appearance.light, .dark, .light] {

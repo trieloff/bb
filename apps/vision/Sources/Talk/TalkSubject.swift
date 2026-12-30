@@ -30,14 +30,14 @@ struct TalkSubject: View {
                         WideQuestionGallery(board: board, question: question, most: picturesHeight)
                             .environment(\.soundingShell, shell)
                     }
-                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }
+                    TalkChoices(entry: entry, board: board) { act($0, on: entry) }.colours(of: entry)
                 }
             } else if let id = talk.call?.subject?.threadId, let thread = board.thread(id) {
                 Button {
                     open(id)
                 } label: {
                     TalkCalmCard(
-                        title: thread.title, detail: thread.state.label, isLink: true)
+                        title: thread.title, detail: board.standing(of: thread).spoken, isLink: true)
                 }
                 .buttonStyle(.plain)
             } else if let attention {

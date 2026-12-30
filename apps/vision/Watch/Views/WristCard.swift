@@ -87,11 +87,13 @@ struct PlaceSign: View {
 
     var body: some View {
         ZStack {
-            Circle().stroke(shade.opacity(0.32), lineWidth: 3)
+            Circle().stroke(shade.inWriting.opacity(0.32), lineWidth: 3)
             Circle().trim(from: 0, to: share)
-                .stroke(shade, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .stroke(shade.inWriting, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            if shade.ink != nil { Circle().fill(shade).padding(3) }
             Image(systemName: symbol).font(.system(size: 13, weight: .bold))
+                .foregroundStyle(shade.ink ?? .words)
         }
         .padding(1.5)
         .frame(width: 32, height: 32)
@@ -99,18 +101,6 @@ struct PlaceSign: View {
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("sign")
-    }
-}
-
-extension Attention.Entry.Kind {
-    /// Without a circle of its own, for inside of one.
-    var bareSymbol: String {
-        switch self {
-        case .question: "questionmark"
-        case .ready: "play.fill"
-        case .loose: "checklist"
-        default: symbol
-        }
     }
 }
 
@@ -140,12 +130,13 @@ struct Pulse: View {
 
 /// Buttons of the system, in the app's colours.
 struct WristButtonLook: ViewModifier {
+    @Environment(\.accents) private var accents
     var isMain = false
 
     func body(content: Content) -> some View {
         Group {
             if isMain {
-                content.buttonStyle(.borderedProminent).tint(Shade.suggestion.dark)
+                content.buttonStyle(.borderedProminent).tint((accents?.suggestion ?? .suggestion).dark)
             } else {
                 content.buttonStyle(.bordered)
             }
@@ -161,11 +152,23 @@ extension View {
     }
 
     /// The one in the middle of the bar at the bottom.
-    func mainBarButton(_ shade: Shade = .suggestion, isRound: Bool = true) -> some View {
-        controlSize(.large)
+    /// - Parameter shade: nil for a suggestion's, which has the colour of the thread that asks.
+    func mainBarButton(_ shade: Shade? = nil, isRound: Bool = true) -> some View {
+        modifier(MainBarButton(shade: shade, isRound: isRound))
+    }
+}
+
+private struct MainBarButton: ViewModifier {
+    @Environment(\.accents) private var accents
+    let shade: Shade?
+    let isRound: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .controlSize(.large)
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(isRound ? .circle : .capsule)
-            .tint(shade.dark)
+            .tint((shade ?? accents?.suggestion ?? .suggestion).dark)
             .foregroundStyle(.white)
     }
 }

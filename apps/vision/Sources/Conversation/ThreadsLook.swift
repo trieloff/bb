@@ -53,7 +53,7 @@ struct ThreadsLook: View {
 
     private func spoken(_ subjects: [Subject]) -> String {
         let names = subjects.map { subject in
-            [subject.title ?? "a thread", subject.thread?.standing(board.ending).label].compactMap(\.self).joined(separator: ", ")
+            [subject.title ?? "a thread", subject.thread.map(board.standing)?.spoken].compactMap(\.self).joined(separator: ", ")
         }
         return ([names.joined(separator: "; ")] + [look.text].compactMap(\.self)).joined(separator: ": ")
     }
@@ -146,20 +146,6 @@ extension CallLook.Threads.Did {
     }
 }
 
-extension ThreadSummary {
-    struct Standing {
-        let label, symbol: String
-        let color: Color
-    }
-
-    /// How it stands, in a word.
-    func standing(_ ending: Ending) -> Standing {
-        archivedAt == nil || state == .running
-            ? .init(label: state.label, symbol: state.symbol, color: state.color)
-            : .init(label: ending.word, symbol: ending.symbol, color: .gray)
-    }
-}
-
 /// Whom a thread works for, and how it stands.
 struct ThreadStanding: View {
     @Environment(AppModel.self) private var model
@@ -168,13 +154,19 @@ struct ThreadStanding: View {
     var body: some View {
         HStack(spacing: 4) {
             if let thread {
-                let standing = thread.standing(model.board.ending)
+                let standing = model.board.standing(of: thread)
                 // The sign says the rest, unless there's nothing else to say.
-                let tells = thread.state.wantsWord || thread.projectName.isEmpty
-                Image(systemName: standing.symbol).foregroundStyle(standing.color).imageScale(.small)
-                    .accessibilityHidden(true)
-                Text([tells ? standing.label : "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
-                    .accessibilityLabel([standing.label, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
+                let word = standing.word ?? (thread.projectName.isEmpty ? standing.spoken : nil)
+                if standing.isNews {
+                    NewsDot().accessibilityHidden(true)
+                } else if let sign = standing.sign {
+                    Image(systemName: sign.symbol)
+                        .signed(in: sign.shade ?? model.board.colours(of: thread).ink)
+                        .imageScale(.small)
+                        .accessibilityHidden(true)
+                }
+                Text([word ?? "", thread.projectName].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .accessibilityLabel([standing.spoken, thread.projectName].filter { !$0.isEmpty }.joined(separator: ", "))
             } else {
                 Text(verbatim: " ")
             }

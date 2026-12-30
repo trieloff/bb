@@ -12,8 +12,9 @@ struct PinFace: Hashable {
 
     let name: String
     let hue: Int
-    /// For what it has behind the water; without it that's only its colour.
-    var threadID: String?
+    /// What it has behind the water; without it that's only its colour.
+    var texture: Texture?
+    var outline = Outline.peak
     /// Its first own picture, by its hash.
     var picture: String?
     /// Nil if nothing was open, or a server doesn't say what was.
@@ -47,11 +48,7 @@ extension PinFace.Sign {
 
     fileprivate var symbol: String {
         switch self {
-        case .asking(.secret, _): "key.fill"
-        case .asking(.approval, _): "hand.raised.fill"
-        case .asking(.plan, _): "list.clipboard.fill"
-        case .asking(.ready, _): "play.fill"
-        case .asking: "questionmark"
+        case .asking(let kind, _): kind.bareSymbol
         case .alarming, .news: "exclamationmark"
         }
     }
@@ -74,15 +71,15 @@ struct PinCard: View {
 
     var body: some View {
         let isPlain = contrast == .increased
-        let threadID = isPlain || reducesTransparency ? nil : face.threadID
+        let texture = isPlain || reducesTransparency ? nil : face.texture
         let ground = CardGround(
-            hue: face.hue, isDarker: isPlain || reducesTransparency, hasArt: threadID != nil)
+            hue: face.hue, isDarker: isPlain || reducesTransparency, hasArt: texture != nil)
         GeometryReader { place in
             let size = place.size
             let name = RidingName.on(face.water, name: face.name, in: size, isLevel: isPlain)
             ZStack(alignment: .bottom) {
-                if let threadID {
-                    CardArt(threadID: threadID, face: face, plain: ground.shade, size: size)
+                if let texture {
+                    CardArt(texture: texture, face: face, plain: ground.shade, size: size)
                 } else {
                     Rectangle().fill(ground.shade)
                     Rectangle().fill(
@@ -111,14 +108,14 @@ struct PinCard: View {
 /// The thread's picture in its texture, or its drawing, as behind the bar over the thread. It's
 /// the dark one always, for white to be legible on it.
 private struct CardArt: View {
-    let threadID: String
+    let texture: Texture
     let face: PinFace
     let plain: Shade
     let size: CGSize
 
     var body: some View {
         Textured(
-            texture: Texture(threadID: threadID), outline: Outline(threadID: threadID),
+            texture: texture, outline: face.outline,
             // All of it has something lying on it.
             place: .sky(bar: size.height + 12), colours: SkyColours(hue: face.hue), size: size,
             tiles: face.picture.map { [.band($0, size)] } ?? []
@@ -195,7 +192,7 @@ private struct PlacedSign {
             let radius = size.height * 0.05
             box = CGRect(
                 x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
-            ground = .white
+            ground = NewsSign.onColour.color(in: scheme)
             parts = []
             return
         }

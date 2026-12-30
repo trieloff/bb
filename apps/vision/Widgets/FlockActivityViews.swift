@@ -22,8 +22,7 @@
         }
 
         var heard: String {
-            let time = Date(timeIntervalSince1970: Double(state.asOf))
-            return time.formatted(date: .omitted, time: .shortened)
+            Date(timeIntervalSince1970: Double(state.asOf)).when(from: .now)
         }
 
         var work: String { Word.atWork(state.working) }
@@ -64,6 +63,12 @@
                 ?? (state.waiting > 0 ? AttentionSymbol.queue : AttentionSymbol.calm)
         }
         var shade: Shade { undo == nil ? entry?.kind.shade ?? .going : .going }
+
+        /// The thread's whose name the card has; nil for small things of several.
+        var look: ThreadLook? {
+            guard undo == nil, let entry, state.card?.things == nil else { return nil }
+            return entry.shown
+        }
 
         var link: URL {
             if let entry { return AppLink.inbox(entry) }
@@ -170,7 +175,7 @@
 
         var body: some View {
             HStack(spacing: 6) {
-                Image(systemName: news.symbol).foregroundStyle(news.shade)
+                Image(systemName: news.symbol).signed(in: news.shade)
                     .accessibilityHidden(true)
                 Text(news.headline).accessibilityLabel("\(news.headline), \(news.work)")
                 Spacer(minLength: 8)
@@ -194,7 +199,7 @@
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
                     if news.undo == nil, let since = news.stuckSince {
-                        headline { SinceText(date: since).foregroundStyle(Shade.softWords) }
+                        headline { HowLong(since: since).foregroundStyle(Shade.softWords) }
                     } else {
                         ViewThatFits(in: .horizontal) {
                             headline { held.foregroundStyle(Shade.softWords) }
@@ -213,8 +218,12 @@
 
         private func headline(@ViewBuilder _ more: () -> some View) -> some View {
             HStack(spacing: 6) {
-                if hasSign {
-                    Image(systemName: news.symbol).font(.headline).foregroundStyle(news.shade)
+                if let look = news.look {
+                    LookTile(look: look, side: 24, sign: .init(symbol: news.symbol, shade: news.shade))
+                        .padding(.vertical, -2)
+                        .padding(.trailing, 3)
+                } else if hasSign {
+                    Image(systemName: news.symbol).font(.headline).signed(in: news.shade)
                         .accessibilityHidden(true)
                 }
                 // Only what fits is taken, so this shrinks the last one alone.
@@ -226,29 +235,6 @@
 
         @ViewBuilder private var held: some View {
             if news.undo == nil, let held = news.held { Text(held) }
-        }
-    }
-
-    /// "48 min", which iOS keeps right by itself.
-    ///
-    /// Such a text wants all the room there is. Were it to say how much it needs, by
-    /// `fixedSize`, iOS would draw nothing of the whole activity.
-    private struct SinceText: View {
-        let date: Date
-        var alignment = Alignment.leading
-        @ScaledMetric(relativeTo: .callout) private var width = 56.0
-
-        var body: some View {
-            Text(
-                .currentDate,
-                format: .offset(
-                    to: date, allowedFields: [.day, .hour, .minute], maxFieldCount: 1, sign: .never)
-            )
-            // "min" where "minutes" doesn't fit.
-            .textVariant(.sizeDependent)
-            .monospacedDigit()
-            .multilineTextAlignment(alignment == .leading ? .leading : .trailing)
-            .frame(width: width, alignment: alignment)
         }
     }
 
@@ -287,6 +273,7 @@
                         .buttonStyle(style(news.tone, isMain: true, height: 36))
                 }
             }
+            .colours(of: news.entry?.asker.colours)
             .frame(maxWidth: isSmall ? .infinity : 158, alignment: .trailing)
             .fixedSize(horizontal: !isSmall, vertical: false)
         }
@@ -297,7 +284,7 @@
                 ? AttentionButtonStyle(
                     tone: tone, isMain: isMain, height: Self.low, fillsWidth: true, reach: Self.low)
                 : AttentionButtonStyle(
-                    tone: tone, isMain: isMain, ground: isMain ? news.shade : nil, height: height)
+                    tone: .plain, isMain: isMain, height: height)
         }
 
         private func title(_ choice: AttentionChoice) -> some View {
@@ -340,22 +327,22 @@
 
         private struct Count: Identifiable {
             let id: String
-            let symbol: String
+            let image: Image
             let value: Int
             var shade: Shade?
         }
 
         private var counts: [Count] {
             let state = news.state
-            let known: [(String, String, Int?, Shade?)] = [
-                ("waiting", AttentionSymbol.queue, state.waiting, .asking),
-                ("failing", "xmark", state.failing, .alarming),
-                ("open", GitHubSign.pull.symbol, state.open, nil),
-                ("in draft", GitHubSign.pullDraft.symbol, state.draft, nil),
-                ("issues", GitHubSign.issue.symbol, state.issues, nil),
+            let known: [(String, Image, Int?, Shade?)] = [
+                ("waiting", Image(systemName: AttentionSymbol.queue), state.waiting, nil),
+                ("failing", Image(systemName: ChecksSign.failed.symbol), state.failing, ChecksSign.failed.shade),
+                ("open", Image(GitHubSign.pull), state.open, nil),
+                ("in draft", Image(GitHubSign.pullDraft), state.draft, nil),
+                ("issues", Image(GitHubSign.issue), state.issues, nil),
             ]
-            return known.compactMap { id, symbol, value, shade in
-                value.map { Count(id: id, symbol: symbol, value: $0, shade: $0 == 0 ? nil : shade) }
+            return known.compactMap { id, image, value, shade in
+                value.map { Count(id: id, image: image, value: $0, shade: $0 == 0 ? nil : shade) }
             }
         }
 
@@ -364,7 +351,7 @@
                 ForEach(counts) { count in
                     if count.id != counts.first?.id { Spacer(minLength: 4) }
                     HStack(spacing: 4) {
-                        Image(sign: count.symbol)
+                        count.image
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(count.shade ?? .softWords)
                         Text(count.value, format: .number)
@@ -434,9 +421,15 @@
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
-                            .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
-                            .accessibilityHidden(true)
+                        if !news.isOld, let look = news.look {
+                            LookTile(look: look, side: 18, sign: .init(symbol: news.symbol, shade: news.shade))
+                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                                .padding(.trailing, 4)
+                        } else {
+                            Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
+                                .signed(in: tone == .plain && !news.isOld ? news.shade : tone.words)
+                                .accessibilityHidden(true)
+                        }
                         if namesWho {
                             Text(title).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.8)
                             Spacer(minLength: 4)
@@ -470,7 +463,7 @@
             if news.isOld || news.undo != nil {
                 EmptyView()
             } else if let since = news.stuckSince {
-                SinceText(date: since, alignment: .trailing)
+                HowLong(since: since, alignment: .trailing)
             } else if let held = news.held {
                 Text(held).fixedSize()
             }
@@ -520,7 +513,8 @@
         var body: some View {
             Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
                 .font(.system(size: 19, weight: .semibold))
-                .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+                .signed(in: news.isOld ? .softWords : news.shade)
+                .environment(\.colorScheme, .dark)
                 .accessibilityHidden(true)
         }
     }
@@ -559,7 +553,7 @@
         private var color: Color {
             if news.isOld { return Shade.softWords.dark }
             return news.entry == nil && news.undo == nil && news.state.waiting > 0
-                ? Shade.asking.dark : news.shade.dark
+                ? Shade.asking.dark : news.shade.inWriting.dark
         }
     }
 
@@ -590,14 +584,18 @@
             VStack(spacing: -1) {
                 Image(systemName: isCalm ? "circle.fill" : number == nil ? news.symbol : AttentionSymbol.queue)
                     .font(.system(size: isCalm ? 7 : number == nil ? 17 : 11, weight: .bold))
+                    .signed(in: number == nil ? shade : shade.inWriting)
                 if let number {
                     Text(number, format: .number).font(.system(size: 13, weight: .bold))
                 }
             }
-            .foregroundStyle(news.isOld ? Shade.softWords.dark : news.shade.dark)
+            .foregroundStyle(shade.inWriting)
+            .environment(\.colorScheme, .dark)
             .accessibilityElement()
             .accessibilityLabel(isCalm ? news.work : "\(news.headline), \(Word.waiting(news.state.waiting))")
         }
+
+        private var shade: Shade { news.isOld ? .softWords : news.shade }
 
         private var isCalm: Bool { news.undo == nil && news.state.waiting == 0 }
 

@@ -64,11 +64,11 @@ struct CoordinatorRow: View {
         .accessibilityLabel(thread.title)
         .accessibilityValue(spoken)
         .modifier(
-            BesideProjectTile(
+            BesideProjectDisc(
                 id: coordinator?.projectID(of: thread) ?? thread.projectID, name: name,
                 colours: model.board.colours(of: thread))
         )
-        .overlay(alignment: .topLeading) { NewsDot(isOn: hasNews) }
+        .marksNews(hasNews, y: 10.5)
         .listRowInsets(.horizontal, 20)
     }
 
@@ -84,11 +84,11 @@ struct CoordinatorRow: View {
 
     private func label(_ symbol: String, _ count: Int?, _ shade: Shade) -> some View {
         HStack(spacing: 3) {
-            Image(sign: symbol)
+            Image(sign: symbol).signedInRow(shade)
             if let count { Text(count, format: .number).monospacedDigit() }
         }
         .font(.footnote)
-        .foregroundStyle(shade.inRow)
+        .foregroundStyle(shade.inWriting.inRow)
         .fixedSize()
     }
 
@@ -118,7 +118,7 @@ struct CoordinatorName: View {
 }
 
 extension EnvironmentValues {
-    /// With what many of the coordinators' names begin, such as "slicc-".
+    /// With what many of the coordinators' names begin, such as "garden-".
     @Entry var commonBeginning = ""
 }
 
@@ -142,7 +142,7 @@ extension Coordinator {
     ) -> String {
         ([
             sign?.spoken, hasNews ? Word.unread : nil, isWorking ? Word.working : nil, words ?? headline,
-            workers > 0 ? (workers == 1 ? "1 worker" : "\(workers) workers") : nil, project,
+            workers > 0 ? Word.workers(workers) : nil, project,
         ] + CoordinatorFigures(coordinator: self).others.map(\.spoken)
             + [water])
             .compactMap { $0 }.joined(separator: ", ")

@@ -6,6 +6,8 @@ protocol WristServer: AnyObject, Sendable {
     func queue() async throws -> Data
     func coordinatorList() async throws -> Data
     func workList() async throws -> Data
+    /// A thread's, by its hash.
+    func picture(_ hash: String) async throws -> Data
     func answer(_ answer: AttentionAnswer) async throws -> AttentionReceipt
     func takeBack(_ answerID: String) async throws -> AttentionReceipt
     /// Has the server send a message at that time, whatever becomes of the watch.

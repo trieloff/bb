@@ -132,7 +132,7 @@ struct NewThreadScreen: View {
             }
         }
         if let options = composer.options {
-            setting("Agent", "cpu", options.providers, options.providerId) {
+            setting("Agent", CallSign.ofAgent(options.providerId), options.providers, options.providerId) {
                 composer.choose($0, as: .provider)
             }
             setting(
@@ -220,7 +220,7 @@ struct ProjectChips: View {
                             if project == Self.none {
                                 Image(systemName: "folder.badge.minus")
                             } else {
-                                ProjectTile(id: project.id, name: project.name, side: 24)
+                                ProjectDisc(id: project.id, name: project.name, side: 24)
                             }
                         }
                     }
@@ -316,7 +316,7 @@ private struct SignChip: View {
 
 extension Chip where Sign == Image {
     fileprivate init(title: String, symbol: String, isChosen: Bool = false) {
-        self.init(title: title, isChosen: isChosen) { Image(systemName: symbol) }
+        self.init(title: title, isChosen: isChosen) { Image(sign: symbol) }
     }
 }
 
@@ -420,7 +420,7 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
     private func takeSigns() {
         let pictures = model.board.projectPictures
         signs = projects.reduce(into: [:]) { signs, project in
-            signs[project.id] = pictures.look(of: project.id, hue: Cover.hue(of: project.name))?.sign
+            signs[project.id] = pictures.look(of: project.id, hue: ThreadLook.hue(of: project.name))?.sign
         }
     }
 

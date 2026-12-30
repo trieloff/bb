@@ -65,7 +65,11 @@ struct ThreadShelvesTests {
             thread("asks", .needsYou, under: "t"), thread("done", .unread, under: "t"),
             thread("other", .running, under: "u"), fork,
         ]
-        #expect(threads.atWork(for: "t").map(\.id) == ["asks", "late", "early"])
+        func atWork(_ kinds: [String: Attention.Entry.Kind]) -> [String] {
+            threads.atWork(for: "t") { .init(of: $0, kinds, Decisions(), at: Self.now) }.map(\.id)
+        }
+        #expect(atWork([:]) == ["asks", "late", "early"])
+        #expect(atWork(["done": .question, "late": .loose]) == ["asks", "done", "late", "early"])
     }
 
     @Test func listsThreadsAsBeforeWithoutThePlugin() {

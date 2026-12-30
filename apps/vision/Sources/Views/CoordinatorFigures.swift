@@ -34,7 +34,8 @@ struct CoordinatorFigures {
                 count("open pull requests", .pull, metrics.open),
                 count("draft pull requests", .pullDraft, metrics.draft),
                 Count(
-                    label: "failing pull requests", symbol: "xmark", shade: .alarming, value: metrics.failing),
+                    label: "failing pull requests", symbol: ChecksSign.failed.symbol,
+                    shade: ChecksSign.failed.shade, value: metrics.failing),
                 // Hundreds of them are nothing new, so they're without the colour.
                 Count(label: "open issues", symbol: GitHubSign.issue.symbol, value: metrics.issues),
             ]
@@ -66,7 +67,9 @@ extension CoordinatorFigures {
     var brief: [Count] {
         guard let metrics = coordinator.metrics else { return [] }
         return [
-            Count(label: "failing pull requests", symbol: "xmark", shade: .alarming, value: metrics.failing),
+            Count(
+                label: "failing pull requests", symbol: ChecksSign.failed.symbol,
+                shade: ChecksSign.failed.shade, value: metrics.failing),
             Count(
                 label: "open pull requests", symbol: GitHubSign.pull.symbol, shade: GitHubSign.pull.shade,
                 value: metrics.open + metrics.draft - metrics.failing),
@@ -80,11 +83,11 @@ struct CountLabel: View {
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(sign: count.symbol)
+            Image(sign: count.symbol).signedInRow(count.shade)
             Text(count.value, format: .number).monospacedDigit()
         }
         .font(.footnote)
-        .foregroundStyle(count.shade.inRow)
+        .foregroundStyle(count.shade.inWriting.inRow)
         .lineLimit(1)
         .fixedSize()
         .accessibilityElement()

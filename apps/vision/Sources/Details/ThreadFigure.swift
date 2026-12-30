@@ -3,7 +3,7 @@ import SwiftUI
 /// A number that tells how a thread stands, for its row and its header.
 struct ThreadFigure: Identifiable, Equatable {
     /// The first matter most where there isn't room for all.
-    enum Kind: String { case decisions, forYou, pulls, threads, queue, jobs, due, changes, memory }
+    enum Kind: String { case decisions, forYou, pulls, workers, queue, jobs, due, changes, memory }
 
     struct Piece: Equatable {
         let text: String
@@ -17,8 +17,10 @@ struct ThreadFigure: Identifiable, Equatable {
     /// What it's a number of.
     let caption: String
     var spoken: String
-    /// Whether something is wrong with one, which otherwise only its colour says.
-    var isBroken = false
+    /// How the checks of pull requests went.
+    var checks: ChecksSign?
+    /// Of the only one whose checks run, how far they are.
+    var progress: ProgressSign?
 
     var id: String { kind.rawValue }
 }
@@ -41,9 +43,9 @@ extension ThreadBoard {
             .decisions(waiting.filter { $0.kind != .loose }),
             .forYou(waiting.count { $0.kind == .loose }),
             .pulls(familyPulls(of: thread).map(\.pull)),
-            .threads(descendants(of: thread.id).map(\.state)),
+            .workers(descendants(of: thread.id).map(standing), agents: thread.agentCount),
             .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
-            .jobs(thread.jobCount + thread.agentCount),
+            .jobs(thread.jobCount),
             news.appointments[thread.id]?.first.map { .due($0.date, from: time) },
             (changes ?? news.changes[thread.id]).flatMap { .magnitude(of: $0) },
             memory.map { .memory($0) },
@@ -73,36 +75,38 @@ extension ThreadFigure {
         let open = pulls.filter { !$0.isDone }
         let shown = open.isEmpty ? pulls : open
         guard let first = shown.first else { return nil }
-        let isBroken = open.contains { $0.state == .open && $0.status?.tone == .problem }
         var figure = Self(
-            kind: .pulls, symbol: first.sign.symbol, shade: isBroken ? .alarming : first.sign.shade,
+            kind: .pulls, symbol: first.sign.symbol, shade: first.sign.shade,
             count: shown.count, (open.isEmpty ? "" : "open ") + "pull request",
             open.isEmpty ? "PR" : "Open PR")
-        if isBroken {
-            figure.isBroken = true
-            figure.spoken += shown.count == 1 ? " with a problem" : ", one with a problem"
+        if let checks = ChecksSign(shown.compactMap(\.checksSign)) {
+            figure.checks = checks
+            figure.spoken += ", \(checks.spoken)"
+            if shown.count == 1, let progress = first.checksProgress {
+                figure.progress = progress
+                figure.spoken += progress.spoken.map { ", \($0)" } ?? ""
+            }
         }
         return figure
     }
 
     /// Those that need the person, or else those at work, or else all.
-    static func threads(_ states: [ThreadSummary.State]) -> Self? {
-        guard !states.isEmpty else { return nil }
-        let asking = states.count { $0 == .needsYou }
+    /// - Parameter agents: how many work inside of the thread itself.
+    static func workers(_ states: [ThreadSummary.Standing], agents: Int) -> Self? {
+        func figure(_ count: Int, _ symbol: String, _ shade: Shade, _ standing: String = "") -> Self {
+            .init(
+                kind: .workers, symbol: symbol, shade: shade, pieces: [.init(text: count.formatted())],
+                caption: Word.workers, spoken: Word.workers(count) + standing)
+        }
+        let asking = states.count(where: \.asks)
         if asking > 0 {
-            return .init(
-                kind: .threads, symbol: Attention.Entry.Kind.question.symbol, shade: .asking,
-                count: asking, "waiting thread", "Waiting", several: "Waiting")
+            let question = Attention.Entry.Kind.question
+            return figure(asking, question.symbol, question.shade, " waiting")
         }
-        let working = states.count { $0 == .running }
-        if working > 0 {
-            return .init(
-                kind: .threads, symbol: "circle.dotted", shade: .going, count: working,
-                "working thread", Word.working, several: Word.atWork)
-        }
-        return .init(
-            kind: .threads, symbol: "bubble.left.and.bubble.right", shade: .softWords,
-            count: states.count, "thread", "Thread")
+        let symbol = AppTab.work.symbol
+        let working = states.count(where: \.isWorking) + agents
+        if working > 0 { return figure(working, symbol, .going, " \(Word.atWork.lowercased())") }
+        return states.isEmpty ? nil : figure(states.count, symbol, .softWords)
     }
 
     static func queue(_ count: Int) -> Self? {
@@ -119,9 +123,9 @@ extension ThreadFigure {
     }
 
     static func due(_ date: Date, from now: Date) -> Self {
-        let text = date.appointment(from: now)
+        let text = date.when(from: now)
         return .init(
-            kind: .due, symbol: "clock", pieces: [.init(text: text)], caption: "Next run",
+            kind: .due, symbol: Agenda.symbol, pieces: [.init(text: text)], caption: "Next run",
             spoken: text)
     }
 

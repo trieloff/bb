@@ -13,6 +13,10 @@ final class InboxFocus {
     /// The one in front, which stays for a moment once it's answered.
     private(set) var shown: Stop?
     private(set) var selection: Stop.ID?
+    /// How it came there; nil if it's simply there.
+    private(set) var arrival: Arrival?
+    /// The one whose answer was taken back, or didn't go out.
+    private(set) var returned: Stop.ID?
     /// What was ticked off, and is still there to see.
     private(set) var ticks: [Tick] = []
     /// Answers begun, by entry: they wait while the person looks at others.
@@ -42,6 +46,10 @@ final class InboxFocus {
     private(set) var given: Set<String> = []
 
     @ObservationIgnored private var attention: Attention?
+    /// Where the one in front was in the pile when it was last there.
+    @ObservationIgnored private var lastPlace = 0
+    /// What was answered here, until it's back.
+    @ObservationIgnored private var answered: Set<Entry.ID> = []
     @ObservationIgnored private var first: String?
     @ObservationIgnored private var fading: Task<Void, Never>?
     /// How long what's done stays in view.
@@ -84,6 +92,10 @@ final class InboxFocus {
         all.entries += ticks.map(\.entry).filter { !waiting.contains($0.id) }
         let before = stops.map(\.id)
         stops = first.map { all.stops(first: $0) } ?? all.stops
+        if let back = stops.first(where: { answered.contains($0.id) && !before.contains($0.id) }) {
+            answered.remove(back.id)
+            returned = back.id
+        }
         let next = Attention.successor(of: selection, in: stops, before: before)
         guard let old = selection, shown != nil, next != old else {
             selection = next
@@ -98,11 +110,17 @@ final class InboxFocus {
         }
     }
 
-    private func show() {
+    private func show(atOnce isAtOnce: Bool = false) {
         let next = stops.first { $0.id == selection }
+        let place = stops.firstIndex { $0.id == selection }
+        defer { if let place { lastPlace = place } }
         // Without fading: one that stops halfway would leave the old card there.
         guard next != shown else { return }
         let isAnother = next?.id != shown?.id
+        // The place of one that was answered is that of the next by now.
+        if isAnother {
+            arrival = isAtOnce || shown == nil ? nil : Arrival(side: place.map { $0 < lastPlace ? .before : .after })
+        }
         shown = next
         if isAnother { unfoldShown() }
     }
@@ -111,12 +129,13 @@ final class InboxFocus {
 
     // MARK: - Going through it
 
-    func go(to id: Stop.ID?) {
+    /// - Parameter isAtOnce: for who goes through them with the keys.
+    func go(to id: Stop.ID?, atOnce isAtOnce: Bool = false) {
         guard let id, isWaiting(id) else { return }
         if id == selection { return unfoldShown() }
         selection = id
         isWriting = false
-        show()
+        show(atOnce: isAtOnce)
     }
 
     /// Where the one in front is, from 1.
@@ -129,7 +148,9 @@ final class InboxFocus {
         return stops[index + steps]
     }
 
-    func move(by steps: Int) { go(to: neighbour(steps)?.id) }
+    func move(by steps: Int, atOnce isAtOnce: Bool = false) {
+        go(to: neighbour(steps)?.id, atOnce: isAtOnce)
+    }
 
     /// Goes to what a thread waits with, or to one entry of it.
     func reveal(_ entry: Entry.ID?, of threadID: String) {
@@ -243,6 +264,8 @@ final class InboxFocus {
         _ answer: AttentionAnswer, to entry: Entry, saying receipt: String, on board: ThreadBoard
     ) {
         isWriting = false
+        answered.insert(entry.id)
+        if returned == entry.id { returned = nil }
         if case .interaction(let id) = entry.source { given.insert(id) }
         Task { await board.answer(answer, to: entry, saying: receipt) }
     }
@@ -254,7 +277,7 @@ final class InboxFocus {
     ) {
         if entry.isOnCard, !withThread {
             give(
-                entry.putOff(until: date), to: entry, saying: "Back \(date.comeback())", on: board)
+                entry.putOff(until: date), to: entry, saying: "Back \(date.when(from: .now, in: .sentence))", on: board)
         } else if let thread = board.thread(entry.threadID) {
             Task { await board.perform(.snooze(until: date), on: thread) }
         }

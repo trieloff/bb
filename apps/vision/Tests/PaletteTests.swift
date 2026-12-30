@@ -116,6 +116,39 @@
             #expect(hit.marked.marks.map { hit.title[$0] } == ["Water", "plants"])
         }
 
+        /// Of two, the one that looks after nothing else.
+        @Test func findsAProjectForItsCoordinator() async throws {
+            let threads = [("t1", "Kitchen Coordinator"), ("t2", "House")].map { id, title in
+                ThreadSummary(
+                    id: id, projectID: "p1", projectName: "Kitchen", title: title, state: .idle,
+                    isUnread: false, isPinned: false, updatedAt: .now)
+            }
+            let projects = [
+                ProjectSummary(id: "p1", name: "Kitchen", threads: threads),
+                ProjectSummary(id: "p2", name: "Attic", threads: []),
+                ProjectSummary(id: "p3", name: "Kitchen of old", threads: []),
+            ]
+            func coordinator(_ id: String, _ projects: [String]) -> Coordinator {
+                Coordinator(id: id, projectIDs: projects, headline: nil, openQuestions: 0, openThreads: 0)
+            }
+            var decisions = Decisions()
+            decisions.coordinators = [
+                "t1": coordinator("t1", ["p1"]), "t2": coordinator("t2", ["p1", "p2"]),
+            ]
+            decisions.projects = ["p3": ProjectState(isArchived: true)]
+            #expect(decisions.coordinators(of: projects).mapValues(\.id) == ["p1": "t1", "p2": "t2"])
+
+            let engine = try TimelineEngine()
+            try await engine.learnPlaces(of: "s", PalettePlaces(projects, decisions))
+            #expect(try await engine.projects("kithcen", of: "s").map(\.id) == ["p1", "p3"])
+            let hits = try await engine.palette(
+                PromptQuestion([
+                    "server": .of("s"), "query": .of("kitchen"), "threadId": .of(String?.none),
+                    "recents": .of([String]()), "commands": .of([PaletteCommand.Name]()), "most": .of(7),
+                ]))
+            #expect(hits.map(\.id) == ["p1", "p3"] && hits.last?.isArchived == true)
+        }
+
         // MARK: - Who had the keyboard
 
         /// Asking twice at every depth, it took seconds to open.

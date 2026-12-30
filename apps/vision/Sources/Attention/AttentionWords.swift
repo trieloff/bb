@@ -16,27 +16,28 @@ extension Attention.Entry {
         }
     }
 
-    /// What's at stake: who waits, and since when.
+    /// What's at stake: who waits, and for how long.
     func standing(at now: Date = .now) -> String {
-        let time = since.moment(from: now)
+        let time = time(at: now)
         if kind == .stuck { return time }
-        if waiting > 0 { return "\(waiting) waiting, \(time)" }
+        if waiting > 0 { return "\(Word.waiting(waiting)), \(time)" }
         // Which of its workers it's about.
         return isWorkers ? "\(title), \(time)" : time
     }
 
     /// The same for VoiceOver, where nothing beside the time says what it means.
     func spokenStanding(at now: Date = .now) -> String {
-        let time = since.moment(from: now)
-        if kind == .stuck { return "Silent since \(time)" }
-        if waiting > 0 { return "\(waiting) waiting since \(time)" }
-        return isWorkers ? "\(title), since \(time)" : "Since \(time)"
+        let time = time(at: now)
+        if kind == .failed { return standing(at: now) }
+        if kind == .stuck { return "Silent for \(time)" }
+        if waiting > 0 { return "\(Word.waiting(waiting)) for \(time)" }
+        return isWorkers ? "\(title), for \(time)" : "For \(time)"
     }
 
     /// The second line of a chip.
     func brief(at now: Date = .now) -> String {
         switch kind {
-        case .stuck: since.span(until: now)
+        case .stuck: time(at: now)
         case .failed: "Failed"
         case .question where (questions?.count ?? 0) > 1: "\(questions?.count ?? 0) questions"
         case .question where waiting > 0: waiting == 1 ? "1 waits" : "\(waiting) wait"
@@ -101,34 +102,4 @@ extension Attention {
 
     /// What landed within the last hour; nil if nothing did.
     var merged: String? { mergedLastHour.flatMap { $0 > 0 ? "\($0) merged" : nil } }
-}
-
-extension Date {
-    /// "14:29" today, "Monday" this week, and the day before that.
-    func moment(
-        from now: Date, in calendar: Calendar = .current, for locale: Locale = .autoupdatingCurrent
-    ) -> String {
-        if calendar.isDate(self, inSameDayAs: now) {
-            return formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
-        }
-        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
-            calendar.isDate(self, inSameDayAs: yesterday)
-        {
-            return "yesterday"
-        }
-        // The same weekday a week ago would sound like today.
-        if let days = calendar.dateComponents([.day], from: self, to: now).day, days < 6 {
-            return formatted(.dateTime.weekday(.wide).locale(locale))
-        }
-        return formatted(.dateTime.day().month(.abbreviated).locale(locale))
-    }
-
-    /// "48 min", "3 h" or "2 days".
-    func span(until now: Date) -> String {
-        let minutes = max(0, Int(now.timeIntervalSince(self) / 60))
-        if minutes < 90 { return "\(max(1, minutes)) min" }
-        let hours = Int((Double(minutes) / 60).rounded())
-        if hours < 36 { return "\(hours) h" }
-        return "\(Int((Double(hours) / 24).rounded())) days"
-    }
 }

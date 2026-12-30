@@ -338,6 +338,8 @@ export const crowdAnswers = {
             inMergeQueue: attention === "queued",
             checks: {
               state: checks,
+              totalCount: 8,
+              passedCount: { passing: 8, failing: 6 }[checks] ?? 5,
               failedCount: checks === "failing" ? 2 : 0,
               pendingCount: checks === "pending" ? 3 : 0,
             },

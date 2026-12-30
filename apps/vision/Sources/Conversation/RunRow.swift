@@ -207,7 +207,7 @@ struct CallTitle: View {
     private var sign: some View {
         switch call.state {
         case .running: ProgressView().controlSize(.mini)
-        case .waiting: Image(systemName: "hand.raised.fill").foregroundStyle(ink(.yellow))
+        case .waiting: Image(systemName: Attention.Entry.Kind.approval.symbol).signed(in: .asking)
         case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(ink(.red))
         case .stopped: Image(systemName: "stop.circle").foregroundStyle(.secondary)
         case .done:

@@ -90,14 +90,6 @@ struct UpNextTests {
         #expect(Lindy.end(since: now - 200 * 60, now: now) == now + 195 * 60)
     }
 
-    @Test func saysHowLongInFewLetters() {
-        let now = Self.now
-        #expect(now.stretch(until: now) == "now")
-        #expect((now - 25 * 60).stretch(until: now) == "25 min")
-        #expect((now - 202 * 60).stretch(until: now) == "3:22 h")
-        #expect((now - 27 * 3600).stretch(until: now) == "27 h")
-    }
-
     @Test func readsOnlyWhatStartsAnAgent() throws {
         let rows = """
             {"ok":true,"result":{"automations":[
@@ -116,5 +108,78 @@ struct UpNextTests {
         #expect(items.map(\.name) == ["Soon", "Late"])
         #expect(items.map(\.threadID) == [nil, "t"])
         #expect(items.first?.projectName == "Shop")
+    }
+
+    // MARK: - The plugin's cases
+
+    /// bb-decisions says the same for a widget, and is tested with the same file.
+    @Test func saysWhatThePluginSaysForAWidget() throws {
+        typealias Object = [String: Any]
+        let url = AppFiles.folder.appending(path: "Tests/up-next-cases.json")
+        let file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? Object)
+        let now = try Date(
+            #require(file["now"] as? String), strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+
+        /// With times where the file has minutes from now.
+        func timed(_ value: Any, _ key: String = "") -> Any {
+            if let object = value as? Object {
+                return Object(uniqueKeysWithValues: object.map { ($0, timed($1, $0)) })
+            }
+            if let list = value as? [Any] { return list.map { timed($0) } }
+            guard let minutes = value as? Double, key.hasSuffix("At") || key.hasSuffix("Until") else {
+                return value
+            }
+            return now.timeIntervalSince1970 * 1000 + minutes * 60_000
+        }
+        func answer(_ result: Object) throws -> Data {
+            try JSONSerialization.data(withJSONObject: ["ok": true, "result": result])
+        }
+        func minutes(_ date: Date?) -> Any {
+            date.map { ($0.timeIntervalSince(now) / 60).rounded() } ?? NSNull()
+        }
+
+        let cases = try #require(file["cases"] as? [Object])
+        #expect(!cases.isEmpty)
+        for one in cases {
+            let name = one["name"] as? String ?? ""
+            let usual = try #require(file["threadDefaults"] as? Object)
+            let threads = try #require(one["threads"] as? [Object]).map { given in
+                let row = timed(usual.merging(["title": given["id"] ?? ""]) { $1 }.merging(given) { $1 })
+                return try JSONDecoder().decode(
+                    SidebarBootstrap.Thread.self, from: JSONSerialization.data(withJSONObject: row)
+                ).summary(projectName: "Garden", at: now)
+            }
+            var decisions = Decisions()
+            decisions.snoozes = try DecisionsAnswer.snoozes(answer(["rows": timed(one["snoozes"] ?? [])]))
+            for id in one["coordinators"] as? [String] ?? [] {
+                decisions.coordinators[id] = Coordinator(id: id, headline: nil, openQuestions: 0, openThreads: 0)
+            }
+            let agenda = try Agenda.items(answer(["automations": timed(one["automations"] ?? [])]))
+            let next = UpNext(threads: threads, decisions: decisions, agenda: agenda, at: now)
+            let lists = ThreadLists(threads: threads, decisions: decisions, attention: nil, at: now)
+            var automations: [Object] = []
+            var snoozes: [Object] = []
+            for mark in next.marks {
+                switch mark.kind {
+                case .automation(let item):
+                    automations.append(
+                        ["id": item.id, "at": minutes(item.date), "threadId": item.threadID ?? NSNull()])
+                case .waking(let sleepers):
+                    snoozes += sleepers.map {
+                        ["threadId": $0.id, "until": minutes(decisions.snoozes[$0.id]?.until)]
+                    }
+                }
+            }
+            let said: Object = [
+                "running": next.runs.map {
+                    [
+                        "threadId": $0.id, "since": minutes($0.since),
+                        "expectedEnd": minutes(Lindy.end(since: $0.since, now: now)),
+                    ] as Object
+                },
+                "automations": automations, "snoozes": snoozes, "unread": lists.unread.count,
+            ]
+            #expect((said as NSDictionary).isEqual(one["expected"]), "\(name): \(said)")
+        }
     }
 }

@@ -19,7 +19,7 @@ struct ShotFile: Equatable, Identifiable, Sendable {
         let what = length.map {
             "Screen recording, " + $0.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .wide))
         }
-        return (what ?? "Screenshot") + ", " + made.formatted(.relative(presentation: .named))
+        return (what ?? "Screenshot") + ", " + made.when(from: .now, in: .sentence)
     }
 
     /// How Photos writes it on one.

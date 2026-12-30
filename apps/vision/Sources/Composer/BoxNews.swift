@@ -20,7 +20,7 @@ struct BoxNews {
         /// Messages that the conversation doesn't show.
         case queue([QueuedMessage])
         case jobs([ActiveWork.Item])
-        /// The agents that work for the thread's own.
+        /// Its workers: sub-agents, and threads it started.
         case agents(count: Int, title: String, needsYou: Bool)
         case chip(PageNotices.Chip)
 
@@ -185,7 +185,7 @@ extension BoxNews.Subject {
         case .notice(let notice): PageMenuIcon.symbol(for: notice.icon) ?? "exclamationmark.circle"
         case .queue: "text.append"
         case .jobs: "apple.terminal"
-        case .agents: "bubble.left.and.bubble.right"
+        case .agents: AppTab.work.symbol
         case .chip(let chip): PageMenuIcon.symbol(for: chip.icon) ?? "ellipsis.circle"
         }
     }
@@ -238,7 +238,7 @@ extension BoxNews.Subject {
         case .cutOff: "Connection lost, try again"
         case .entry(let entry, let count, let hasFailed):
             "\(hasFailed ? "Not sent" : "\(count) open"), \(entry.short ?? entry.text)"
-        case .asleep(_, let until): "Snoozed until \(until.wakeTime(from: .now))"
+        case .asleep(_, let until): "Snoozed until \(until.when(from: .now, in: .sentence))"
         case .card(let card): "\(card.items.count { $0.state == .open }) open, \(card.summary)"
         case .notice(let notice): notice.title
         case .queue(let messages):
@@ -246,7 +246,7 @@ extension BoxNews.Subject {
                 ? "\(Self.shown(messages).count) not sent" : "\(messages.count) queued"
         case .jobs(let items): items.count == 1 ? "1 job" : "\(items.count) jobs"
         case .agents(let count, let title, let needsYou):
-            "\(count == 1 ? "1 agent" : "\(count) agents")\(needsYou ? ", needs you" : ""), \(title)"
+            "\(Word.workers(count))\(needsYou ? ", needs you" : ""), \(title)"
         case .chip(let chip): chip.title
         }
     }
@@ -320,14 +320,14 @@ extension WebShell {
         guard conversation.phase == .ready else { return subjects }
         let jobs = conversation.work.part(.jobs).flatMap(\.items)
         if !jobs.isEmpty { subjects.append(.jobs(jobs)) }
-        let threads = board.threads.atWork(for: conversation.threadID)
+        let threads = board.atWork(for: conversation.threadID)
         let others = conversation.work.part(.agents).flatMap(\.items)
         if !threads.isEmpty || !others.isEmpty {
             subjects.append(
                 .agents(
                     count: threads.count + others.count,
-                    title: threads.first?.title ?? others.first?.title ?? "Sub-agent",
-                    needsYou: threads.contains { $0.state == .needsYou }))
+                    title: threads.first?.title ?? others.first?.title ?? "Worker",
+                    needsYou: threads.contains { board.standing(of: $0).asks }))
         }
         return subjects
     }
@@ -378,6 +378,13 @@ extension BoxNews {
     private func openTalk() {
         shell.composer.requestFocus(false)
         withAnimation(.unlessStill(.snappy)) { shell.talk.isFull = true }
+    }
+
+    /// How far a snooze is, for a ring in place of its sign.
+    func progress(of subject: Subject) -> ProgressSign? {
+        guard case .asleep(let thread, let until) = subject, let snooze = board.decisions?.snoozes[thread.id]
+        else { return nil }
+        return .snooze(since: snooze.since, until: until)
     }
 
     func undo() { Task { await board.desk.undo() } }
@@ -514,8 +521,8 @@ struct BoxHead: View {
     // MARK: - What stands in the way
 
     private func asleep(_ thread: ThreadSummary, until: Date) -> some View {
-        StripLine(symbol: "moon.zzz.fill", spoken: "Snoozed") {
-            Text("Until \(until.wakeTime(from: .now))").bold()
+        StripLine(symbol: "moon.zzz.fill", progress: news.progress(of: .asleep(thread, until: until)), spoken: "Snoozed") {
+            Text("Until \(until.when(from: .now, in: .sentence))").bold()
         } button: {
             Button("Wake") { news.wake(thread) }
                 .buttonStyle(AttentionButtonStyle(tone: .plain, height: 40))
@@ -578,6 +585,8 @@ extension WebShell {
 struct StripLine<Words: View, Trailing: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let symbol: String
+    /// In its place, how far something is.
+    let progress: ProgressSign?
     /// The sign's own colour. The line itself has none, or it would outdo the
     /// conversation.
     let shade: Shade
@@ -589,10 +598,12 @@ struct StripLine<Words: View, Trailing: View>: View {
     @ViewBuilder let button: Trailing
 
     init(
-        symbol: String, shade: Shade = .words, spoken: String, action: (() -> Void)? = nil,
+        symbol: String, progress: ProgressSign? = nil, shade: Shade = .words, spoken: String,
+        action: (() -> Void)? = nil,
         @ViewBuilder words: () -> Words, @ViewBuilder button: () -> Trailing
     ) {
         self.symbol = symbol
+        self.progress = progress
         self.shade = shade
         self.spoken = spoken
         self.action = action
@@ -622,7 +633,10 @@ struct StripLine<Words: View, Trailing: View>: View {
 
     private var label: some View {
         HStack(spacing: 11) {
-            Image(sign: symbol).font(.title3).foregroundStyle(shade)
+            Group {
+                if let progress { ProgressRing(sign: progress) } else { Image(sign: symbol).signed(in: shade) }
+            }
+                .font(.title3)
                 .accessibilityLabel(spoken)
                 .accessibilityHidden(spoken.isEmpty)
             VStack(alignment: .leading, spacing: 1) { words }
