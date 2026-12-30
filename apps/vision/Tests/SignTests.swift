@@ -106,7 +106,7 @@ struct SignTests {
 
     private static func signs(in folder: URL) throws -> [(name: String, file: String)] {
         guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil) else { return [] }
-        let naming = /(?:systemName|systemImage|[sS]ymbol|sign|image): (?:[^"\n]* [?:]{1,2} )?"([a-z0-9.]+)"/
+        let naming = /(?:systemName|systemImage|[sS]ymbol|sign|image): (?:[^"\n\[]* [?:]{1,2} )?"([a-z0-9.]+)"/
         let cases = /case \.[^"\n]*: "([a-z0-9]+(?:\.[a-z0-9]+)+)"/
         return try files.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }.flatMap { file in
             let code = try String(contentsOf: file, encoding: .utf8)
