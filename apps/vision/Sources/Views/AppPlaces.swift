@@ -65,9 +65,13 @@ final class AppPlaces {
     var threads: [AppTab: ThreadReference] = [:] {
         didSet {
             trails = trails.filter { threads[$0.key] != nil }
+            if let card, path(in: .projects).first?.threadID != card { self.card = nil }
             settle()
         }
     }
+    /// The coordinator whose thread grew out of its card, for as long as it's open or on the way
+    /// to the one that is.
+    private(set) var card: String?
     /// The threads that led to the one open, by links from one to the next.
     private var trails: [AppTab: [ThreadReference]] = [:]
     /// The coordinator or thread whose things come first in the Inbox. The
@@ -265,6 +269,11 @@ final class AppPlaces {
         trails[tab] = nil
         threads[tab] = thread
         uncoverThread()
+    }
+
+    /// Notes that what just opened came from its card. Beside the list, it doesn't grow.
+    func noteCard(_ id: String) {
+        card = isStacked && tab == .projects && path(in: .projects).first?.threadID == id ? id : nil
     }
 
     /// Has a thread beside the Inbox's list, or nothing, whichever tab shows.

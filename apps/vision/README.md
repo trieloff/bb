@@ -1527,6 +1527,7 @@ once large. The rest is the system's, and what's done all day has none.
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | A picture                                                            | `grows(_:)` in what `opensPictures` (`PictureScreen`)                             |
 | Something of a thread in large: output, a page, a table, a letter    | `grows(_:isOpen:in:)` and `grown(from:in:)` (`Growing`)                           |
+| A pinned coordinator's thread, on a phone                            | Grows out of its card (`growsToThread`, `grownFromCard`)                          |
 | A thread from a list, a step in the details                          | Slides, as in Reminders                                                           |
 | A sheet from a button in the bar over a list, on a phone             | Grows out of it (`isSpot`, `grownFromBar`); from below if anything else opened it |
 | A sheet with something to do, or half as high as the screen          | From below                                                                        |
@@ -1546,7 +1547,8 @@ once large. The rest is the system's, and what's done all day has none.
 - A thread only glides for a message just sent, and not far: the system's blur at its edges goes
   along. It's in its new place at once and only drawn on its way, so no line is broken anew.
 - A Mac and Apple Vision Pro keep their own ways: there `grows` and `grown` do nothing.
-- A page that grew closes when it's pulled down. So don't use it for what needs that pull.
+- A page that grew closes when it's pulled down at its top, also by a flick that ends there. What's
+  read by pulling needs `StaysWhenPulled`, as a thread has. The swipe back and the button stay.
 - A sheet that's always dark says so with `colorScheme` for what's in it and
   `toolbarColorScheme` for its bar. `preferredColorScheme` would darken the app behind it.
 
