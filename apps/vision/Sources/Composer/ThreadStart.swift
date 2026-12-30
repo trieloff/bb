@@ -15,7 +15,7 @@ struct CoordinatorSetup: Decodable, Equatable, Sendable {
 final class ThreadStart {
     struct Project: Equatable, Identifiable { let id, name: String }
 
-    /// What the person chose, as bb's code wants it.
+    /// What the person chose for this one alone, as bb's code wants it.
     private struct Chosen: Encodable, Equatable {
         var place, hostId, branch, environmentId: String?
     }
@@ -33,12 +33,20 @@ final class ThreadStart {
     private(set) var setup: CoordinatorSetup?
     private var setupProject: String?
     /// Whether the person wants the thread to be one.
-    var wantsCoordinator = false
+    var wantsCoordinator = false {
+        didSet {
+            guard !wantsCoordinator, coordinatorChoices != nil else { return }
+            coordinatorChoices = nil
+            change()
+        }
+    }
     /// What the person made of its brief.
     private var ownBrief: String?
     private var chosen = Chosen()
     /// Whether the agent chooses the place itself.
     @ObservationIgnored private var isWithoutPlace = false
+    /// What the person chose while it was to be a coordinator, which is only for that one.
+    @ObservationIgnored private var coordinatorChoices: NewThreadChoices?
 
     /// What else depends on it is to be asked for again.
     @ObservationIgnored var onChange: (() async -> Void)?
@@ -48,7 +56,6 @@ final class ThreadStart {
     @ObservationIgnored private var reads = 0
 
     private static let projectKey = "newThreadProject"
-    private static let placeKey = "newThreadPlace"
     /// Where another thread was, as packages/vision-timeline calls it.
     private static let reuse = "reuse"
 
@@ -72,10 +79,23 @@ final class ThreadStart {
     }
     var hasOwnBrief: Bool { ownBrief != nil }
 
-    /// The next one is a thread like any other, unless the person says so again.
-    func forgetCoordinator() {
+    /// What this one begins with, and unless it's a coordinator all others from now on.
+    var choices: NewThreadChoices {
+        get { coordinatorChoices ?? NewThreadChoices(in: settings) }
+        set {
+            guard newValue != choices else { return }
+            if makesCoordinator { coordinatorChoices = newValue } else { newValue.keep(in: settings) }
+        }
+    }
+
+    /// The next one is a thread like any other in a place of its own, unless the person
+    /// says so again.
+    func forgetWhatWasForOne() {
         wantsCoordinator = false
         ownBrief = nil
+        guard chosen.place == Self.reuse else { return }
+        chosen = Chosen(hostId: chosen.hostId)
+        change()
     }
 
     /// Begins anew: with that project, or the one used last. The server has to be
@@ -102,7 +122,7 @@ final class ThreadStart {
         projectID =
             [wanted, projectID, last].compactMap(\.self).first(where: known.contains)
             ?? projects.first?.id ?? ThreadReference.personalProjectID
-        if projectID != before { forgetCoordinator() }
+        if projectID != before { forgetWhatWasForOne() }
         await describe()
         await onChange?()
     }
@@ -117,17 +137,16 @@ final class ThreadStart {
         projectID = id
         settings.set(id, forKey: Self.projectKey)
         chosen = Chosen()
-        forgetCoordinator()
+        forgetWhatWasForOne()
         change()
     }
 
     func choose(place id: String) {
-        chosen = Chosen(place: id, hostId: chosen.hostId)
-        // It's for all projects from now on. Another thread's place is only for this
-        // one, and what there is without a project says nothing about the others.
-        if id != Self.reuse, projectID != ThreadReference.personalProjectID {
-            settings.set(id, forKey: Self.placeKey)
-        }
+        // Another thread's place is only for this one, and what there is without a project
+        // says nothing about the others.
+        let isForAll = id != Self.reuse && projectID != ThreadReference.personalProjectID
+        chosen = Chosen(place: isForAll ? nil : id, hostId: chosen.hostId)
+        if isForAll { choices.place = id }
         change()
     }
 
@@ -166,7 +185,7 @@ final class ThreadStart {
         reads += 1
         let read = reads
         var chosen = chosen
-        chosen.place = chosen.place ?? settings.string(forKey: Self.placeKey)
+        chosen.place = chosen.place ?? choices.place
         async let config = server.settings()
         async let hosts = server.perhaps("hosts", age: .seconds(10))
         async let providers = server.perhaps(

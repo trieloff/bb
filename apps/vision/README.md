@@ -157,7 +157,9 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   a keyboard, the shift key and ⌘A work as well.
 - **A new thread** has the projects used last at hand, all others from A to Z in a
   menu, and its machine, branch and permissions below. It opens in a sheet, as bb's
-  other pages do, so you're back where you were once you close it.
+  other pages do, so you're back where you were once you close it. The place, agent, model,
+  reasoning and speed you chose last are there again in every project, also after a new start,
+  on that device (`NewThreadChoices.swift`). Permissions go by project.
 - **Undo**: what you did stands in the title's place for as long as it can be
   taken back, and so does why an answer didn't go out. On a Mac it's below the list.
 - **Conversations**: a thread's messages are the app's own, live as the agent

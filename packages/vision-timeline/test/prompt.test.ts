@@ -182,6 +182,13 @@ describe("options", () => {
     });
   });
 
+  it("has the project's usual model where the chosen one isn't", () => {
+    const described = options({
+      chosen: { model: "elsewhere", reasoningLevel: "low" },
+    });
+    expect(described).toMatchObject({ model: "gpt-large", effort: "low" });
+  });
+
   it("keeps the model while the list can't be loaded", () => {
     const shown = options({
       options: {
