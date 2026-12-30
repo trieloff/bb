@@ -61,10 +61,11 @@ extension SmokeTests {
     }
 
     /// Also while something waits: below the card, or in the list beside a thread.
-    private func expectWhatComes() {
+    private func expectWhatComes() throws {
         #if os(iOS)
             if hasPanel { showList() }
             XCTAssertTrue(until(within: 10) { any("up-next").exists }, "It doesn't say what comes")
+            try keepPicture("up-next-below")
             if hasPanel { uncover() }
         #endif
     }
@@ -72,7 +73,7 @@ extension SmokeTests {
     func testAnswersCardAfterCard() throws {
         try begin(at: "Inbox", having: .queue)
         expectCard("Main fails, 4 workers have stopped", "What stands still isn't first")
-        expectWhatComes()
+        try expectWhatComes()
         if !hasPanel { XCTAssertTrue(card.value as? String == "1 of 9", "\(card.value ?? "")") }
 
         press(answer("ask"), "There's no way to ask")
@@ -294,6 +295,7 @@ extension SmokeTests {
                 if !hasPanel { for tab in ["Work", "Inbox"] { choose(tab: tab) } }
                 return false
             }, "It doesn't say what's snoozed")
+        try keepPicture("put-off")
         press(line, "It's out of reach")
         let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wake '"))
         XCTAssertTrue(until { back.count == 2 }, "They aren't listed")
