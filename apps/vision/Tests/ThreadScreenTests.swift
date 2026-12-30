@@ -95,9 +95,16 @@ struct ThreadScreenTests {
         let eye = Eye(staged.window)
         defer { eye.close() }
         for thread in threads {
-            withAnimation(.linear(duration: 0.4)) { way.thread = thread }
-            try await Task.sleep(for: .milliseconds(900))
+            await withCheckedContinuation { gone in
+                withAnimation(.linear(duration: 0.4), completionCriteria: .removed) {
+                    way.thread = thread
+                } completion: {
+                    gone.resume()
+                }
+            }
+            #expect(await soon { scrolls.count == 1 && inFront != nil })
         }
+        #expect(await soon { !eye.widths.isEmpty })
         #expect(eye.widths == [660])
     }
 
@@ -110,18 +117,19 @@ struct ThreadScreenTests {
         staged.window.rootViewController = UIHostingController(
             rootView: Stage(shell: shell, way: way).environment(model).environment(AppPlaces()))
         way.thread = a
-        try await Task.sleep(for: .milliseconds(900))
-        let scroll = try #require(scrolls.first { $0.alphaInWindow > 0.9 })
-        #expect(scrolls.count == 2, "The next one isn't laid out")
+        #expect(await soon { scrolls.count == 2 }, "The next one isn't laid out")
+        #expect(await soon { inFront.map(\.isAtEnd) == true }, "It doesn't begin at its end")
+        await rest()
+        let scroll = try #require(inFront)
         scroll.contentOffset.y -= 700
-        try await Task.sleep(for: .milliseconds(300))
+        await rest()
         let place = scroll.contentOffset.y
         for thread in [b, a] {
             conversations.show(thread)
             way.thread = thread
-            try await Task.sleep(for: .milliseconds(500))
+            #expect(await soon { inFront != nil && (inFront === scroll) == (thread == a) })
+            await rest()
         }
-        #expect(scrolls.first { $0.alphaInWindow > 0.9 } === scroll)
         #expect(abs(scroll.contentOffset.y - place) < 1)
     }
 
@@ -138,6 +146,24 @@ struct ThreadScreenTests {
         }
     }
 
+    /// The one that can be seen, once no other can.
+    private var inFront: UIScrollView? {
+        let seen = scrolls.filter { $0.alphaInWindow > 0 }
+        return seen.count == 1 && seen[0].alphaInWindow > 0.99 ? seen[0] : nil
+    }
+
+    /// Until nothing has moved for ten frames.
+    private func rest() async {
+        var last: [CGFloat] = []
+        var still = 0
+        _ = await soon {
+            let places = scrolls.flatMap { [$0.contentOffset.y, $0.contentSize.height] }
+            still = places == last ? still + 1 : 0
+            last = places
+            return still == 10
+        }
+    }
+
     private var scrolls: [UIScrollView] {
         var found: [UIScrollView] = []
         var views: [UIView] = [staged.window]
@@ -146,6 +172,12 @@ struct ThreadScreenTests {
             views += view.subviews
         }
         return found
+    }
+}
+
+extension UIScrollView {
+    fileprivate var isAtEnd: Bool {
+        contentOffset.y > 0 && contentOffset.y >= contentSize.height + adjustedContentInset.bottom - bounds.height - 1
     }
 }
 
