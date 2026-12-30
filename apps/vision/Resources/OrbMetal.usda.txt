@@ -22,6 +22,11 @@ def Xform "Root"
         # How bright what's around it is, and how much of the room it has.
         float inputs:own = 1.25
         float inputs:room = 0.7
+        # How it's spun: the axes of the room as it has them, and whether it's turned at all.
+        float3 inputs:alongX = (1, 0, 0)
+        float3 inputs:alongY = (0, 1, 0)
+        float3 inputs:alongZ = (0, 0, 1)
+        float inputs:turned = 0
         # Along its edge, where it mirrors what lies behind it.
         color3f inputs:farAbove = (0.107, 0.597, 0.955)
         color3f inputs:farBelow = (0.105, 0.871, 0.565)
@@ -77,11 +82,120 @@ def Xform "Root"
             float outputs:outz
         }
 
+        # The same as it stands by itself, once it's spun: what it mirrors turns along, and has a side
+        # for the front and for the back.
+        def Shader "OwnX"
+        {
+            uniform token info:id = "ND_dotproduct_vector3"
+            float3 inputs:in1.connect = </Root/Orb/Normal.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb.inputs:alongX>
+            float outputs:out
+        }
+        def Shader "OwnY"
+        {
+            uniform token info:id = "ND_dotproduct_vector3"
+            float3 inputs:in1.connect = </Root/Orb/Normal.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb.inputs:alongY>
+            float outputs:out
+        }
+        def Shader "OwnZ"
+        {
+            uniform token info:id = "ND_dotproduct_vector3"
+            float3 inputs:in1.connect = </Root/Orb/Normal.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb.inputs:alongZ>
+            float outputs:out
+        }
+        def Shader "OwnZSquare"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/Orb/OwnZ.outputs:out>
+            float inputs:in2.connect = </Root/Orb/OwnZ.outputs:out>
+            float outputs:out
+        }
+        def Shader "OwnZMore"
+        {
+            uniform token info:id = "ND_add_float"
+            float inputs:in1.connect = </Root/Orb/OwnZSquare.outputs:out>
+            float inputs:in2 = 0.03
+            float outputs:out
+        }
+        def Shader "OwnZSize"
+        {
+            uniform token info:id = "ND_sqrt_float"
+            float inputs:in.connect = </Root/Orb/OwnZMore.outputs:out>
+            float outputs:out
+        }
+        def Shader "OwnZFront"
+        {
+            uniform token info:id = "ND_add_float"
+            float inputs:in1.connect = </Root/Orb/OwnZSize.outputs:out>
+            float inputs:in2 = 0.6
+            float outputs:out
+        }
+        def Shader "OwnZSeen"
+        {
+            uniform token info:id = "ND_mix_float"
+            float inputs:fg.connect = </Root/Orb/OwnZFront.outputs:out>
+            float inputs:bg.connect = </Root/Orb/OwnZ.outputs:out>
+            float inputs:mix.connect = </Root/Orb.inputs:turned>
+            float outputs:out
+        }
+        def Shader "OwnLong"
+        {
+            uniform token info:id = "ND_combine3_vector3"
+            float inputs:in1.connect = </Root/Orb/OwnX.outputs:out>
+            float inputs:in2.connect = </Root/Orb/OwnY.outputs:out>
+            float inputs:in3.connect = </Root/Orb/OwnZSeen.outputs:out>
+            float3 outputs:out
+        }
+        def Shader "Own"
+        {
+            uniform token info:id = "ND_normalize_vector3"
+            float3 inputs:in.connect = </Root/Orb/OwnLong.outputs:out>
+            float3 outputs:out
+        }
+        def Shader "OwnFacing"
+        {
+            uniform token info:id = "ND_dotproduct_vector3"
+            float3 inputs:in1.connect = </Root/Orb/Own.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb/Eye.outputs:out>
+            float outputs:out
+        }
+        def Shader "OwnTwice"
+        {
+            uniform token info:id = "ND_multiply_float"
+            float inputs:in1.connect = </Root/Orb/OwnFacing.outputs:out>
+            float inputs:in2 = 2
+            float outputs:out
+        }
+        def Shader "OwnOut"
+        {
+            uniform token info:id = "ND_multiply_vector3FA"
+            float3 inputs:in1.connect = </Root/Orb/Own.outputs:out>
+            float inputs:in2.connect = </Root/Orb/OwnTwice.outputs:out>
+            float3 outputs:out
+        }
+        def Shader "OwnMirrored"
+        {
+            uniform token info:id = "ND_subtract_vector3"
+            float3 inputs:in1.connect = </Root/Orb/OwnOut.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb/Eye.outputs:out>
+            float3 outputs:out
+        }
+        def Shader "OwnParts"
+        {
+            uniform token info:id = "ND_separate3_vector3"
+            float3 inputs:in.connect = </Root/Orb/OwnMirrored.outputs:out>
+            float outputs:outx
+            float outputs:outy
+            float outputs:outz
+        }
+
         # Its place in `around`: in the middle what lies towards the person.
         def Shader "Behind"
         {
             uniform token info:id = "ND_multiply_float"
-            float inputs:in1.connect = </Root/Orb/Parts.outputs:outz>
+            float inputs:in1.connect = </Root/Orb/OwnParts.outputs:outz>
             float inputs:in2 = 2
             float outputs:out
         }
@@ -108,8 +222,8 @@ def Xform "Root"
         def Shader "Across"
         {
             uniform token info:id = "ND_combine2_vector2"
-            float inputs:in1.connect = </Root/Orb/Parts.outputs:outx>
-            float inputs:in2.connect = </Root/Orb/Parts.outputs:outy>
+            float inputs:in1.connect = </Root/Orb/OwnParts.outputs:outx>
+            float inputs:in2.connect = </Root/Orb/OwnParts.outputs:outy>
             float2 outputs:out
         }
         def Shader "OnBall"
@@ -238,26 +352,32 @@ def Xform "Root"
             color3f outputs:out
         }
 
-        # The sign, on its front alone.
+        # The sign, on both of its sides and not around the edge.
         def Shader "Place"
         {
             uniform token info:id = "ND_position_vector3"
             string inputs:space = "object"
             float3 outputs:out
         }
-        def Shader "PlaceParts"
+        def Shader "PlaceX"
         {
-            uniform token info:id = "ND_separate3_vector3"
-            float3 inputs:in.connect = </Root/Orb/Place.outputs:out>
-            float outputs:outx
-            float outputs:outy
-            float outputs:outz
+            uniform token info:id = "ND_dotproduct_vector3"
+            float3 inputs:in1.connect = </Root/Orb/Place.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb.inputs:alongX>
+            float outputs:out
+        }
+        def Shader "PlaceY"
+        {
+            uniform token info:id = "ND_dotproduct_vector3"
+            float3 inputs:in1.connect = </Root/Orb/Place.outputs:out>
+            float3 inputs:in2.connect = </Root/Orb.inputs:alongY>
+            float outputs:out
         }
         def Shader "Front"
         {
             uniform token info:id = "ND_combine2_vector2"
-            float inputs:in1.connect = </Root/Orb/PlaceParts.outputs:outx>
-            float inputs:in2.connect = </Root/Orb/PlaceParts.outputs:outy>
+            float inputs:in1.connect = </Root/Orb/PlaceX.outputs:out>
+            float inputs:in2.connect = </Root/Orb/PlaceY.outputs:out>
             float2 outputs:out
         }
         def Shader "FrontHalf"
@@ -291,12 +411,18 @@ def Xform "Root"
             float outputs:outz
             float outputs:outw
         }
+        def Shader "OwnZAway"
+        {
+            uniform token info:id = "ND_absval_float"
+            float inputs:in.connect = </Root/Orb/OwnZ.outputs:out>
+            float outputs:out
+        }
         def Shader "IsFront"
         {
             uniform token info:id = "ND_smoothstep_float"
-            float inputs:in.connect = </Root/Orb/PlaceParts.outputs:outz>
-            float inputs:low = 0
-            float inputs:high = 0.02
+            float inputs:in.connect = </Root/Orb/OwnZAway.outputs:out>
+            float inputs:low = 0.15
+            float inputs:high = 0.4
             float outputs:out
         }
         def Shader "SignInFront"

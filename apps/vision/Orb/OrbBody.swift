@@ -1,6 +1,11 @@
 import Metal
 import simd
 
+#if os(iOS) && canImport(BBVision)
+    // There only the tests have this file.
+    @testable import BBVision
+#endif
+
 /// Makes the orb a body: a closed mesh around its field, and the picture of what lies around it
 /// for its metal to mirror. All of it is the GPU's, in OrbBody.metal; this only says what and how fine.
 final class OrbBody {
@@ -21,8 +26,11 @@ final class OrbBody {
     /// As much as the largest needs, with half of that again. What's too much is left out.
     static let points = 36_000
     static let indices = 6 * points
-    /// How fine: near, and from far or while the device is hot.
-    static let fine = 88, coarse = 52
+    /// How fine: near, where a voice runs over it in small rings, and from far or while the device
+    /// is hot.
+    static let fine = 96, finest = 120, coarse = 56
+    /// How far it may go from its middle, each way.
+    static let reach: Float = 1.12
     /// How large the picture of what's around is.
     static let side = 256
     /// Of the sign for Muted.
@@ -45,22 +53,23 @@ final class OrbBody {
         faces = try pipeline("orbFaces")
         around = try pipeline("orbRoom")
         signs = try pipeline("orbSign")
-        let corners = Self.fine + 1
+        let corners = Self.finest + 1
         guard let queue = device.makeCommandQueue(),
             let values = device.makeBuffer(length: corners * corners * corners * 4, options: .storageModePrivate),
-            let cells = device.makeBuffer(length: Self.fine * Self.fine * Self.fine * 4, options: .storageModePrivate),
+            let cells = device.makeBuffer(length: Self.finest * Self.finest * Self.finest * 4, options: .storageModePrivate),
             let counts = device.makeBuffer(length: 8, options: .storageModeShared)
         else { throw CocoaError(.featureUnsupported) }
         (self.queue, self.values, self.cells, self.counts) = (queue, values, cells, counts)
     }
 
     /// - Parameters:
+    ///   - life: what the voice and the fingers do to it, if the look is alive.
     ///   - apart: how far the icon's drops are from meeting, 1 when each is by itself.
     ///   - lean: how much of the depth it uses, 0 for none.
     ///   - points: room for `points` of `Point.stride`.
     ///   - indices: room for `indices` of 32 bits. Those not needed are 0, and draw nothing.
     func make(
-        _ look: OrbLook, apart: Float = 0, lean: Float = 1, cells count: Int = fine, points: any MTLBuffer,
+        _ look: OrbLook, life: OrbLife = .none, apart: Float = 0, lean: Float = 1, cells count: Int = fine, points: any MTLBuffer,
         indices: any MTLBuffer, using buffer: any MTLCommandBuffer
     ) {
         guard let clearing = buffer.makeBlitCommandEncoder() else { return }
@@ -68,7 +77,7 @@ final class OrbBody {
         clearing.fill(buffer: indices, range: 0..<Self.indices * 4, value: 0)
         clearing.endEncoding()
         guard let encoder = buffer.makeComputeCommandEncoder() else { return }
-        let count = min(count, Self.fine)
+        let count = min(count, Self.finest)
         var look = look
         var room = Room(cells: UInt32(count), apart: apart, lean: lean)
         encoder.setBytes(&look, length: MemoryLayout<OrbLook>.stride, index: 0)
@@ -76,6 +85,8 @@ final class OrbBody {
         for (index, one) in [values, cells, counts, points, indices].enumerated() {
             encoder.setBuffer(one, offset: 0, index: index + 2)
         }
+        encoder.setBytes(life.values, length: life.values.count * 4, index: 7)
+        encoder.setThreadgroupMemoryLength(16, index: 0)
         for (step, side) in [(field, count + 1), (spots, count), (faces, count + 1)] {
             encoder.setComputePipelineState(step)
             encoder.dispatchThreads(

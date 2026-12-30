@@ -132,6 +132,10 @@ around it, anew for each frame: one point for each cell the skin goes through, m
 each edge between. So it's closed however the drops join and part, which `OrbBodyTests` checks. From the front it's the
 orb of all other surfaces. With depth, connecting leans and sways, and working is two lids with a light between them.
 
+The heights of the voice and the dents are the shader's own, all around the body (`skinAround`). They stay where they
+are while it's spun. The cells are finer while a voice runs over it, for its smallest rings. Most of the room is far from
+the skin, and there one place says enough for 64.
+
 Its metal is `../Resources/OrbMetal.usda.txt`, a material for RealityKit. The room comes into it by itself. What the talk
 is about is light of its own: `orbRoom` draws all that `mirrored` gives into one picture, and the material looks it up for each
 eye. It ends in `.txt` so that Xcode copies it as it is.

@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Metal
 import RealityKit
+import simd
 
 /// The orb as a thing in the room: its mesh and its metal, both made anew as it moves. `root` is
 /// its middle, faces the person along z, and has it as large as in life.
@@ -10,6 +11,8 @@ final class OrbFigure {
     /// All that makes one frame of it.
     struct Frame: Equatable {
         var look = OrbLook()
+        /// What the voice and the fingers do to it, if the look is alive.
+        var life = OrbLife.none
         /// How far the icon's two drops are from meeting.
         var apart: Float = 0
         /// How much it leans out of the plane.
@@ -60,7 +63,7 @@ final class OrbFigure {
                 vertexLayouts: [.init(bufferIndex: 0, bufferStride: OrbBody.Point.stride)],
                 indexCapacity: OrbBody.indices, indexType: .uint32))
         mesh.parts.replaceAll([
-            .init(indexCount: OrbBody.indices, topology: .triangle, bounds: .init(min: -.one, max: .one))
+            .init(indexCount: OrbBody.indices, topology: .triangle, bounds: .init(min: .init(repeating: -OrbBody.reach), max: .init(repeating: OrbBody.reach)))
         ])
         func texture(_ side: Int, _ format: MTLPixelFormat) throws -> LowLevelTexture {
             try LowLevelTexture(
@@ -93,7 +96,7 @@ final class OrbFigure {
         guard frame != last, let buffer = body.queue.makeCommandBuffer() else { return }
         let look = frame.look
         body.make(
-            look, apart: frame.apart, lean: frame.lean, cells: frame.cells,
+            look, life: frame.life, apart: frame.apart, lean: frame.lean, cells: frame.cells,
             points: mesh.replace(bufferIndex: 0, using: buffer), indices: mesh.replaceIndices(using: buffer),
             using: buffer)
         if last.map({ !$0.look.mirrorsTheSame(as: look) }) ?? true {
@@ -113,7 +116,7 @@ final class OrbFigure {
         let far = look.far
         let next = Metal(
             dull: share { $0 == .muted || $0 == .over }, muted: share { $0 == .muted }, own: 1.25 * light,
-            farAbove: far.above, farBelow: far.below)
+            farAbove: far.above, farBelow: far.below, spin: look.spin)
         guard next != shown else { return }
         shown = next
         // The names are all there, or it wouldn't have been made.
@@ -122,6 +125,13 @@ final class OrbFigure {
         try? material.setParameter(name: "own", value: .float(next.own))
         try? material.setParameter(name: "farAbove", value: .color(next.farAbove))
         try? material.setParameter(name: "farBelow", value: .color(next.farBelow))
+        // What it mirrors turns with it, as if it were painted on. Each of these is a row.
+        let turned = simd_float3x3(simd_quatf(vector: next.spin))
+        try? material.setParameter(name: "alongX", value: .simd3Float(turned.columns.0))
+        try? material.setParameter(name: "alongY", value: .simd3Float(turned.columns.1))
+        try? material.setParameter(name: "alongZ", value: .simd3Float(turned.columns.2))
+        let away = 1 - next.spin.w * next.spin.w, share = min(1, max(0, away / 0.12))
+        try? material.setParameter(name: "turned", value: .float(share * share * (3 - 2 * share)))
         root.components[ModelComponent.self]?.materials = [material]
     }
 
@@ -129,6 +139,7 @@ final class OrbFigure {
     private struct Metal: Equatable {
         let dull, muted, own: Float
         let farAbove, farBelow: CGColor
+        let spin: SIMD4<Float>
     }
 
     private static func texture(_ picture: CGImage?, on device: any MTLDevice) throws -> any MTLTexture {
