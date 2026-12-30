@@ -74,7 +74,7 @@ struct AttentionCard: View {
     private var header: some View {
         HStack(spacing: 10) {
             // The headline says the same.
-            StopTile(stop: stop, side: 27).padding(.vertical, -3)
+            StopTile(stop: stop, side: 27).padding(.top, -3)
             if let open {
                 Button(action: open) {
                     HStack(spacing: 5) {
@@ -126,17 +126,21 @@ struct AttentionChip: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(alignment: .leading, spacing: 1) {
-            HStack(spacing: 9) {
-                StopTile(stop: stop, side: 27).padding(.vertical, -3)
-                Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
-            }
-            TimelineView(.everyMinute) { time in
-                let brief = stop.brief(at: time.date)
-                Text(brief)
-                    .accessibilityLabel(brief == stop.kind.spoken ? brief : "\(stop.kind.spoken), \(brief)")
-                    .foregroundStyle(Shade.softWords)
-                    .frame(maxWidth: 170, alignment: .leading)
+        VStack(alignment: .leading, spacing: 0) {
+            // Beside both lines, for the sign at its corner to cover neither.
+            HStack(spacing: 11) {
+                StopTile(stop: stop, side: 32)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(stop.name).bold().frame(maxWidth: 150, alignment: .leading)
+                    TimelineView(.everyMinute) { time in
+                        let brief = stop.brief(at: time.date)
+                        Text(brief)
+                            .accessibilityLabel(
+                                brief == stop.kind.spoken ? brief : "\(stop.kind.spoken), \(brief)")
+                            .foregroundStyle(Shade.softWords)
+                            .frame(maxWidth: 170, alignment: .leading)
+                    }
+                }
             }
             Spacer(minLength: 0)
         }
