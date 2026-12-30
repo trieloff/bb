@@ -281,7 +281,8 @@ extension SmokeTests {
         press(app.buttons["Tomorrow"].firstMatch, "A swipe doesn't offer to put it off")
         XCTAssertTrue(until { ends.count == 2 }, "It's still there")
 
-        let line = app.buttons["put-off"].firstMatch
+        // Beside a list, that has a line for it as well, over the page.
+        let line = app.buttons[hasPanel ? "put-off" : "up-next-returning"].firstMatch
         showList()
         #if os(visionOS)
             // It's below the pile, where the list leaves it out until it's in view.
@@ -295,6 +296,7 @@ extension SmokeTests {
                 if !hasPanel { for tab in ["Work", "Inbox"] { choose(tab: tab) } }
                 return false
             }, "It doesn't say what's snoozed")
+        if !line.isHittable { reach(line, in: app.windows.firstMatch) }
         try keepPicture("put-off")
         press(line, "It's out of reach")
         let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wake '"))

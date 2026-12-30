@@ -295,7 +295,7 @@ struct UpNextView: View {
         .accessibilityLabel(
             "\(SnoozedLine.decisions(things.count)) until \(date.when(from: .now, in: .sentence)): "
                 + things.map(\.entry.text).formatted())
-        .accessibilityIdentifier("put-off")
+        .accessibilityIdentifier("up-next-returning")
     }
 
     /// "1 question, For you 3"
