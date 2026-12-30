@@ -43,7 +43,7 @@ extension ThreadBoard {
             .decisions(waiting.filter { $0.kind != .loose }),
             .forYou(waiting.count { $0.kind == .loose }),
             .pulls(familyPulls(of: thread).map(\.pull)),
-            .threads(descendants(of: thread.id).map(\.state)),
+            .threads(descendants(of: thread.id).map(standing)),
             .queue(queue ?? (thread.hasQueue ? news.queues[thread.id] ?? 0 : 0)),
             .jobs(thread.jobCount + thread.agentCount),
             news.appointments[thread.id]?.first.map { .due($0.date, from: time) },
@@ -91,15 +91,15 @@ extension ThreadFigure {
     }
 
     /// Those that need the person, or else those at work, or else all.
-    static func threads(_ states: [ThreadSummary.State]) -> Self? {
+    static func threads(_ states: [ThreadSummary.Standing]) -> Self? {
         guard !states.isEmpty else { return nil }
-        let asking = states.count { $0 == .needsYou }
+        let asking = states.count(where: \.asks)
         if asking > 0 {
             return .init(
                 kind: .threads, symbol: Attention.Entry.Kind.question.symbol, shade: .asking,
                 count: asking, "waiting thread", "Waiting", several: "Waiting")
         }
-        let working = states.count { $0 == .running }
+        let working = states.count(where: \.isWorking)
         if working > 0 {
             return .init(
                 kind: .threads, symbol: ThreadSummary.State.running.symbol, shade: .going, count: working,

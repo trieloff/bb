@@ -71,12 +71,3 @@ struct ActiveWork: Decodable, Equatable, Identifiable, Sendable {
 extension [ActiveWork] {
     func part(_ part: ActiveWork.Part) -> [ActiveWork] { filter { $0.part == part } }
 }
-
-extension [ThreadSummary] {
-    /// Those that a thread started and that are at work or wait for an answer,
-    /// the waiting ones first.
-    func atWork(for threadID: String) -> [ThreadSummary] {
-        filter { $0.familyID == threadID && [.needsYou, .running].contains($0.state) }
-            .sorted { ($0.state, $1.attentionAt) < ($1.state, $0.attentionAt) }
-    }
-}

@@ -94,11 +94,16 @@ struct ThreadDetailsTests {
     }
 
     @Test func sumsUpThreadsAndChanges() {
+        func standings(_ states: ThreadSummary.State...) -> [ThreadSummary.Standing] {
+            states.map { .init(state: $0) }
+        }
+        let asked = [ThreadSummary.Standing(kind: .approval, state: .running), .init(kind: .loose, state: .idle)]
+        #expect(ThreadFigure.threads(asked)?.spoken == "1 waiting thread")
         #expect(ThreadFigure.forYou(0) == nil && ThreadFigure.forYou(3)?.spoken == "For you 3")
         #expect(ThreadFigure.threads([]) == nil)
-        #expect(ThreadFigure.threads([.running, .idle, .running])?.spoken == "2 working threads")
-        #expect(ThreadFigure.threads([.running, .needsYou])?.spoken == "1 waiting thread")
-        #expect(ThreadFigure.threads([.unread, .idle])?.spoken == "2 threads")
+        #expect(ThreadFigure.threads(standings(.running, .idle, .running))?.spoken == "2 working threads")
+        #expect(ThreadFigure.threads(standings(.running, .needsYou))?.spoken == "1 waiting thread")
+        #expect(ThreadFigure.threads(standings(.unread, .idle))?.spoken == "2 threads")
         #expect(ThreadFigure.jobs(0) == nil && ThreadFigure.queue(1)?.spoken == "1 queued message")
         #expect(ThreadFigure.changes(.init()) == nil)
         #expect(

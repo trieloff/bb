@@ -243,11 +243,10 @@ struct ThreadRow: View {
 
     /// What neither the time nor a sign says.
     private var state: String? {
-        guard sign == nil, !isWorking else { return nil }
-        return switch row.state {
-        case .needsYou, .failed, .running: row.state.label
-        case .unread, .idle: nil
-        }
+        guard !isWorking else { return nil }
+        let standing = ThreadSummary.Standing(kind: sign, state: row.state)
+        if standing.isWorking { return Word.working }
+        return sign == nil ? standing.word : nil
     }
 
     private var wakes: String? {

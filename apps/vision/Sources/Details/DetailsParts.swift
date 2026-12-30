@@ -87,7 +87,7 @@ struct DetailsRow<Trailing: View>: View {
                 if let icon {
                     SiteIcon(image: icon).frame(width: 22)
                 } else if let thread {
-                    ThreadTile(id: thread.id, name: thread.title, side: 30, sign: thread.state.signOnTile)
+                    StandingTile(thread: thread)
                         .padding(.horizontal, -4)
                 } else {
                     sign.frame(width: 22)
