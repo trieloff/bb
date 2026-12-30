@@ -54,7 +54,7 @@ struct CoordinatorRow: View {
             }
             Text(words)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Shade.softWords.inRow)
                 .lineLimit(entries == nil ? 1 : 2, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .learnsNames(in: entries?.first?.text ?? coordinator?.headline)

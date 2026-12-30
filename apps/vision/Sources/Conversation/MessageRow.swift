@@ -80,7 +80,7 @@ private struct UserMessageRow: View {
             }
             LinkStrip(text: message.text, alignment: .trailing)
             if let label = message.label {
-                Text(label).font(.caption).foregroundStyle(.secondary).accessibilityHidden(groups)
+                Text(label).font(.caption).foregroundStyle(Shade.softWords).accessibilityHidden(groups)
             }
         }
         .opacity(message.isPending ? 0.6 : 1)
@@ -106,7 +106,7 @@ struct EchoRow: View {
                 .padding(.vertical, 11)
                 .background(sky?.bubble ?? .paper, in: .rect(cornerRadius: 20))
                 .opacity(0.7)
-            Text("Sending…").font(.subheadline).foregroundStyle(.secondary)
+            Text("Sending…").font(.subheadline).foregroundStyle(Shade.softWords)
         }
         // The end of a long thread glides up with it, but a short one has nowhere to go.
         .modifier(ComesIn(from: CGSize(width: 0, height: 24), isNew: echo.isFresh))

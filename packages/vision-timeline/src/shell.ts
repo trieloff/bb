@@ -3,6 +3,8 @@ const LONGEST_COMMAND = 4000;
 const HEREDOC =
   /<<-?\s*(['"]?)([A-Za-z_]\w*)\1([^\n]*)\n([\s\S]*?)(?:\n\s*\2(?=\s*(?:\n|$))|$)/gu;
 const REDIRECTION = /\d*[<>]&\d|&>>?/gu;
+const LOOP = /\bfor\s+(\w+)\s+in\s+([^;\n]+)/gu;
+const MOST_TURNS = 20;
 const PART =
   /(?<=^|\s)#[^\n]*|(?<word>(?:'[^']*'|"(?:\\[\s\S]|[^"\\])*"|\$\([^()]*\)|\\[\s\S]|[^\s'"\\;|&()])+)|(?<end>[\n;|&()])/gu;
 const ASSIGNMENT = /^\w+\+?=/u;
@@ -22,6 +24,7 @@ const WRAPPERS = new Set(
 export interface Shell {
   pipelines: string[][][];
   heredocs: string[];
+  loops: Map<string, string[]>;
 }
 
 export function readShell(command: string): Shell {
@@ -58,7 +61,31 @@ export function readShell(command: string): Shell {
     }
   }
   end(false);
-  return { pipelines, heredocs };
+  const loops = new Map(
+    [...text.matchAll(LOOP)].map(([, name = "", values = ""]) => [
+      name,
+      /[$`*{(]/u.test(values)
+        ? []
+        : values.trim().split(/\s+/u).slice(0, MOST_TURNS),
+    ]),
+  );
+  return { pipelines, heredocs, loops };
+}
+
+export function eachTurn(
+  words: readonly string[],
+  { loops }: Shell,
+): string[][] {
+  for (const [name, values] of loops) {
+    const variable = new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`, "gu");
+    if (values.length === 0 || !words.some((word) => variable.test(word))) {
+      continue;
+    }
+    return values.map((value) =>
+      words.map((word) => word.replace(variable, () => value)),
+    );
+  }
+  return [[...words]];
 }
 
 export function baseName(word: string): string {

@@ -78,7 +78,15 @@ extension SmokeTests {
             // A bar's title stops growing before it needs the bar's height for itself.
             let title = app.descendants(matching: .any)["list-title"].firstMatch
             return app.buttons.matching(isFlexible).allElementsBoundByIndex.compactMap(\.place)
-                + [title].compactMap(\.place)
+                + [title].compactMap(\.place) + [belowTiles].compactMap(\.self)
+        }
+
+        /// Work's tiles grow with the text and push what's below them off the screen, where the
+        /// system can't look at it. The headings are the same as in Projects.
+        private var belowTiles: CGRect? {
+            app.descendants(matching: .any)["work-tile"].firstMatch.place.map { tile in
+                CGRect(x: 0, y: tile.maxY, width: app.frame.width, height: app.frame.height)
+            }
         }
 
         private static let days = Set(Calendar.current.shortWeekdaySymbols)

@@ -175,7 +175,7 @@ private struct ChoicesPanel: View {
                     if let title = section.title, title != menu.title {
                         Text(title)
                             .font(section.items.isEmpty ? .footnote : .footnote.bold())
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Shade.softWords)
                             .padding(.horizontal, 20)
                             .padding(.top, 10)
                             .padding(.bottom, 4)
@@ -228,7 +228,7 @@ private struct ChoicesPanel: View {
             .frame(minHeight: Self.rowHeight)
         } else {
             if let title = section.title {
-                Text(title).font(.footnote).foregroundStyle(.secondary).padding(10)
+                Text(title).font(.footnote).foregroundStyle(Shade.softWords).padding(10)
             }
             ForEach(section.items, id: \.id) { item in
                 if item.isSwitch {
@@ -256,7 +256,7 @@ private struct ChoicesPanel: View {
                 Text(item.title)
                     .foregroundStyle(item.destructive ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                 if let subtitle = item.subtitle, !item.submenu {
-                    Text(subtitle).font(.footnote).foregroundStyle(.secondary)
+                    Text(subtitle).font(.footnote).foregroundStyle(Shade.softWords)
                 }
             }
             .multilineTextAlignment(.leading)
@@ -272,7 +272,7 @@ private struct ChoicesPanel: View {
                 words(item)
                 Spacer(minLength: 0)
                 if item.submenu {
-                    if let value = item.subtitle { Text(value).foregroundStyle(.secondary) }
+                    if let value = item.subtitle { Text(value).foregroundStyle(Shade.softWords) }
                     Image(systemName: "chevron.forward")
                         .font(.footnote.bold()).foregroundStyle(.tertiary)
                         .accessibilityHidden(true)

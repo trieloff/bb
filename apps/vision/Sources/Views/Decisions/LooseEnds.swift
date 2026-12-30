@@ -12,10 +12,17 @@ struct LooseEnds<Card: View>: View {
     let isDone: Bool
     let pile: PileStrip?
     @ViewBuilder let card: Card
+    @State private var width = 0.0
 
     /// So few of them, and nothing else, that there's room for what comes.
     private var isNearlyEmpty: Bool {
         part == .all && focus.stops.count == 1 && entries.count <= 3 && places.inboxFirst == nil
+    }
+
+    /// Beside the column that the Inbox's other cards have too; nil where there's no room for
+    /// more than that. The list itself is as wide as the screen, and its scroll bar at the edge.
+    private var margin: CGFloat? {
+        width > InboxSize.measure ? (width - InboxSize.measure) / 2 + 16 : nil
     }
 
     var body: some View {
@@ -27,26 +34,30 @@ struct LooseEnds<Card: View>: View {
                     .listSectionSpacing(6)
                     .modifier(BareRow())
             }
-            if part != .answers, !isNearlyEmpty { Section { card.modifier(arriving) }.modifier(BareRow()).modifier(dimming) }
-            if part != .card {
-                Section {
-                    ForEach(entries) { row($0).modifier(arriving) }
-                } footer: {
-                    if !focus.ticks.isEmpty { clear }
+            Group {
+                if part != .answers, !isNearlyEmpty {
+                    Section { card.modifier(arriving) }.modifier(BareRow()).modifier(dimming)
                 }
-                .modifier(dimming)
+                if part != .card {
+                    Section {
+                        ForEach(entries) { row($0).modifier(arriving) }
+                    } footer: {
+                        if !focus.ticks.isEmpty { clear }
+                    }
+                    .modifier(dimming)
+                }
+                if part != .answers {
+                    Section { AheadBelow(focus: focus, place: isNearlyEmpty ? .alone : .below).padding(.top, 8) }
+                        .modifier(BareRow())
+                }
             }
-            if part != .answers {
-                AheadBelow(focus: focus, place: isNearlyEmpty ? .alone : .below)
-                    .padding(.top, 8)
-                    .modifier(BareRow())
-            }
+            .listSectionMargins(.horizontal, margin)
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(InboxSize.gap)
         .contentMargins(.top, pile == nil ? 6 : 0, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .frame(maxWidth: InboxSize.measure + 40)
+        .onGeometryChange(for: Double.self) { $0.size.width } action: { width = $0 }
         .animation(.unlessStill(), value: entries.map(\.id))
         .accessibilityIdentifier("loose-ends")
     }

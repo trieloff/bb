@@ -83,7 +83,7 @@ struct DecisionCardItems: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.text).font(.subheadline).foregroundStyle(.secondary)
+                Text(item.text).font(.subheadline).foregroundStyle(Shade.softWords)
                 if let answer = item.answer { SettledLabel(answer) }
             }
         }
@@ -262,7 +262,7 @@ private struct PictureTile: View {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFit()
                 } else if isMissing {
-                    Text("Picture unavailable").font(.caption).foregroundStyle(.secondary)
+                    Text("Picture unavailable").font(.caption).foregroundStyle(Shade.softWords)
                 } else {
                     ProgressView()
                 }
@@ -338,7 +338,7 @@ private struct LooseEnd: View {
             VStack(alignment: .leading, spacing: 2) {
                 ItemText(item: item)
                 if item.state == .handedBack {
-                    Text("Handed back").font(.footnote).foregroundStyle(.secondary)
+                    Text("Handed back").font(.footnote).foregroundStyle(Shade.softWords)
                 }
             }
         }
@@ -384,7 +384,7 @@ private struct ItemText: View {
 
     var body: some View {
         Text(item.text)
-            .foregroundStyle(item.state == .open ? .primary : .secondary)
+            .foregroundStyle(item.state == .open ? Shade.words : .softWords)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

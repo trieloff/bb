@@ -20,10 +20,9 @@ struct MessageTextView: View {
         MessageBlocks(blocks: isBeingWritten ? text.written : text.blocks, lead: isReport && contrast != .increased ? text.lead : nil)
             .font(isSmall || isQuiet ? .subheadline : column.font)
             .environment(\.inlineCode, .init(style: isSmall || isQuiet ? .footnote : .subheadline))
-            .environment(\.isQuiet, isQuiet)
             .environment(\.isBubble, isBubble)
             .environment(\.threadColumn, column)
-            .foregroundStyle(isQuiet ? .secondary : .primary)
+            .foregroundStyle(isQuiet ? AnyShapeStyle(Shade.softWords) : AnyShapeStyle(.primary))
             .frame(maxWidth: isBubble ? nil : .infinity, alignment: .leading)
     }
 }
@@ -130,7 +129,7 @@ private struct MessageBlock: View {
         case .quote(let blocks):
             MessageBlocks(blocks: blocks)
                 .environment(\.isSoft, false)
-                .foregroundStyle(Aside())
+                .foregroundStyle(Shade.softWords)
                 .insetColumn(by: scale * Space.quote)
                 .overlay(alignment: .leading) {
                     Capsule().fill(.quaternary).frame(width: 3)
@@ -169,7 +168,6 @@ extension EnvironmentValues {
     @Entry var inlineCode = InlineCode()
     /// Whether only the bold words are bright.
     @Entry var isSoft = false
-    @Entry fileprivate var isQuiet = false
     /// Whether it's no wider than its words.
     @Entry var isBubble = false
 }
@@ -179,13 +177,6 @@ extension View {
     @ViewBuilder
     func ink(_ style: (some ShapeStyle)?) -> some View {
         if let style { foregroundStyle(style) } else { self }
-    }
-}
-
-/// The colour of what goes along with the words: marks, quotes, the names of columns.
-struct Aside: ShapeStyle {
-    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
-        environment.isQuiet ? AnyShapeStyle(.secondary) : AnyShapeStyle(Shade.softWords)
     }
 }
 
@@ -285,7 +276,7 @@ private struct MessageList: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 HStack(alignment: .firstTextBaseline, spacing: Self.gap) {
                     marker(item.marker, hangs: hangs)
-                        .foregroundStyle(Aside())
+                        .foregroundStyle(Shade.softWords)
                         .frame(minWidth: indent - Self.gap, alignment: .trailing)
                     MessageBlocks(blocks: item.blocks, spacing: Space.within)
                         .environment(\.threadColumn, column.inset(by: hangs ? 0 : indent))
