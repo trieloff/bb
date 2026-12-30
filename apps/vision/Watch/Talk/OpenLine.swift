@@ -57,6 +57,7 @@ final class OpenLine {
     /// Told when something was answered or taken back.
     @ObservationIgnored var onAnswer: () -> Void = {}
 
+    @ObservationIgnored private let device: Device
     @ObservationIgnored private let request: @MainActor () async throws -> URLRequest
     @ObservationIgnored private let makeSound: @MainActor (LineLog.Way) -> any LineSound
     @ObservationIgnored private let kept: UserDefaults
@@ -103,13 +104,16 @@ final class OpenLine {
     /// Nobody speaks without a breath.
     private static let breath: TimeInterval = 0.7
 
+    /// - Parameter device: what the person talks on. The voice only counts what can be done there.
     init(
+        on device: Device = .current,
         request: @escaping @MainActor () async throws -> URLRequest = {
             try await ServerLink.current().socket(OpenLine.path)
         },
         sound: @escaping @MainActor (LineLog.Way) -> any LineSound = OpenLine.sound,
         kept: UserDefaults = .standard
     ) {
+        self.device = device
         self.request = request
         self.kept = kept
         makeSound = sound
@@ -256,6 +260,11 @@ final class OpenLine {
         ["threadId": subject?.threadID as Any? ?? NSNull(), "projectId": NSNull()]
     }
 
+    /// Said first, and again whenever the connection is another.
+    var opening: [String: Any] {
+        ["type": "start", "showsCards": true, "view": view, "device": device.rawValue]
+    }
+
     private func connect() {
         reading?.cancel()
         reading = Task { [weak self] in
@@ -264,9 +273,7 @@ final class OpenLine {
                 let socket = URLSession.shared.webSocketTask(with: request)
                 self?.socket = socket
                 socket.resume()
-                if let view = self?.view {
-                    self?.tell(["type": "start", "showsCards": true, "view": view])
-                }
+                if let opening = self?.opening { self?.tell(opening) }
                 while !Task.isCancelled {
                     switch try await socket.receive() {
                     case .string(let text): self?.receive(text)

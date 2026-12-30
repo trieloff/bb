@@ -960,6 +960,8 @@ the talk goes on whatever the app shows.
   Vision Pro that's a window of its own (`TalkWindow.swift`), to put anywhere in the room.
   visionOS forgets that place once the talk is over and the window is gone. What's on its card
   opens in the main window.
+- Each talk says which device it's on (`Device.current`, and the car in CarPlay), and the voice
+  leaves out what can only be done on others. An older plugin leaves nothing out.
 - What's on the card comes from the Decisions plugin's queue, as in the inbox. An
   answer given there is sent as from the inbox, and the voice is told.
 
