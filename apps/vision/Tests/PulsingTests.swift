@@ -35,7 +35,7 @@ struct PulsingTests {
         let above = Above()
         staged.window.rootViewController = UIHostingController(rootView: Rows(above: above))
         staged.window.isHidden = false
-        #expect(await soon { Self.top(in: staged.window) == 40 })
+        #expect(await soon { Self.top(in: staged.window).map { Self.isNear($0, 40) } == true })
 
         above.height = 240
         var tops: [Int] = []
@@ -44,9 +44,12 @@ struct PulsingTests {
             try await Task.sleep(for: .milliseconds(30))
             if let top = Self.top(in: staged.window) { tops.append(top) }
         }
-        #expect(tops.last == 240)
-        #expect(tops.allSatisfy { $0 == 40 || $0 == 240 }, "It glides: \(tops)")
+        #expect(tops.last.map { Self.isNear($0, 240) } == true)
+        #expect(tops.allSatisfy { Self.isNear($0, 40) || Self.isNear($0, 240) }, "It glides: \(tops)")
     }
+
+    /// The edge may be drawn half a point off.
+    private static func isNear(_ top: Int, _ place: Int) -> Bool { abs(top - place) <= 1 }
 
     /// Where the red begins, as it's on the screen right now.
     private static func top(in window: UIWindow) -> Int? {
