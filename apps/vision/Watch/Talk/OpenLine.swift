@@ -46,6 +46,8 @@ final class OpenLine {
     private(set) var subject: Subject?
     private(set) var answers: [Answer] = []
     private(set) var isMuted = false
+    /// Whether it does something for the person, such as looking for an answer.
+    private(set) var isWorking = false
     /// When it ends by itself, as nobody has spoken for a while.
     private(set) var endsAt: Date?
     /// Why it's over, unless the person hung up.
@@ -287,7 +289,7 @@ final class OpenLine {
         log?.isConnected(false, code == .invalid ? "\(end.domain) \(end.code)" : "closed, \(code.rawValue)")
         asking?.cancel()
         if hasConnected { state = .broken }
-        (voice, level) = (.nobody, 0)
+        (voice, level, isWorking) = (.nobody, 0, false)
         guard tries < Self.mostTries else {
             return finish("it didn’t come back", saying: "Connection lost.")
         }
@@ -363,6 +365,7 @@ final class OpenLine {
         var undoMs: Double?
         var ok: Bool?
         var command: Command?
+        var isWorking: Bool?
     }
 
     func receive(_ text: String) {
@@ -376,7 +379,7 @@ final class OpenLine {
             call?.isConnected()
             keepAsking()
         case "reconnecting":
-            state = .broken
+            (state, isWorking) = (.broken, false)
             log?.note("bb lost the voice service")
         case "item":
             reportGaps()
@@ -385,6 +388,9 @@ final class OpenLine {
             guard let heard = sound?.hush() else { return }
             tell(["type": "heard", "itemId": heard.item, "heardMs": heard.seconds * 1000])
         case "transcript": say(message)
+        case "working":
+            isWorking = message.isWorking == true
+            if isWorking { endsAt = nil }
         case "quiet": endsAt = message.hangsUpInMs.map { .now.addingTimeInterval($0 / 1000) }
         case "subject":
             subject = message.subject.map { .init(threadID: $0.threadId, entryID: $0.entryId) }
@@ -483,7 +489,7 @@ final class OpenLine {
         guard isLive else { return }
         state = .over
         self.reason = reason
-        (voice, level, endsAt, answers) = (.nobody, 0, nil, [])
+        (voice, level, endsAt, answers, isWorking) = (.nobody, 0, nil, [], false)
         asking?.cancel()
         reading?.cancel()
         socket?.cancel(with: .normalClosure, reason: nil)

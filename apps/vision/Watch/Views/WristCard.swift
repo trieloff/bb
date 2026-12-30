@@ -109,18 +109,12 @@ struct Pulse: View {
     /// From 0 to 1.
     let level: Double
     let shade: Shade
-    /// With the wrist down there's only an outline.
-    var isOutline = false
 
     var body: some View {
         ZStack {
-            if isOutline {
-                Circle().stroke(Shade.softWords.opacity(0.5), lineWidth: 1.5).scaleEffect(0.5)
-            } else {
-                ForEach(0..<3, id: \.self) { ring in
-                    Circle().fill(shade.opacity(0.14 + Double(ring) * 0.09))
-                        .scaleEffect(0.4 + (0.6 - Double(ring) * 0.13) * level)
-                }
+            ForEach(0..<3, id: \.self) { ring in
+                Circle().fill(shade.opacity(0.14 + Double(ring) * 0.09))
+                    .scaleEffect(0.4 + (0.6 - Double(ring) * 0.13) * level)
             }
         }
         .aspectRatio(1, contentMode: .fit)

@@ -102,6 +102,25 @@ struct OpenLineTests {
         #expect(line.subject == .init(threadID: "thr_c"))
     }
 
+    @Test func knowsWhenItsAtWork() async {
+        let line = line()
+        await line.start()
+        line.receive(#"{"type":"ready"}"#)
+        #expect(!line.isWorking)
+        line.receive(#"{"type":"quiet","hangsUpInMs":15000}"#)
+        line.receive(#"{"type":"working","isWorking":true}"#)
+        #expect(line.isWorking && line.endsAt == nil)
+        line.receive(#"{"type":"working","isWorking":false}"#)
+        #expect(!line.isWorking)
+        // What it did is lost along with the voice service.
+        line.receive(#"{"type":"working","isWorking":true}"#)
+        line.receive(#"{"type":"reconnecting"}"#)
+        #expect(!line.isWorking)
+        line.receive(#"{"type":"working","isWorking":true}"#)
+        line.hangUp()
+        #expect(!line.isWorking)
+    }
+
     @Test func knowsWhoIsToBeHeard() async {
         let line = line()
         await line.start()
