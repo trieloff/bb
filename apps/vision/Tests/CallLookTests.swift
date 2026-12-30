@@ -14,7 +14,7 @@ struct CallLookTests {
 
     @Test(arguments: [
         #"{"kind":"threads","did":"told","threads":[{"id":"thr_a","title":null}],"text":"Hello"}"#,
-        #"{"kind":"decision","summary":"a","items":[{"kind":"loose","text":"b","options":[],"recommended":null,"images":[],"context":[],"state":"handedBack","answer":null}],"isReplaced":false}"#,
+        #"{"kind":"decision","summary":"a","items":[{"kind":"loose","text":"b","options":[],"recommended":null,"images":[],"context":[],"devices":["mac"],"state":"handedBack","answer":null}],"isReplaced":false}"#,
         #"{"kind":"snooze","until":1800000000000,"pull":"https://github.com/example/demo/pull/1","isAgain":true,"woke":{"at":1800000000000,"by":"pull","what":"New review"}}"#,
         #"{"kind":"github","did":"sent","items":[{"sort":"issue","number":1,"repo":null,"title":null}],"folder":"demo"}"#,
         #"{"kind":"results","of":"checks","passed":1,"failed":0,"running":2,"skipped":0,"failures":[]}"#,
