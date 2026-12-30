@@ -18,6 +18,8 @@ final class PictureFates {
     private var fates: [String: Fate] = [:]
     /// How films and models look.
     var stills: [String: Still] = [:]
+    /// Films and models that came without a still, as somebody only wanted to see them.
+    @ObservationIgnored var undrawn: [String: URL] = [:]
 
     /// How wide one is for its height.
     func shape(of source: String) -> Double {
@@ -54,7 +56,22 @@ extension Conversation {
             pictures.stills[source] = still
             return .waits(nil)
         }
-        return await fate(of: source)
+        let fate = await fate(of: source)
+        guard let file = pictures.undrawn.removeValue(forKey: source) else { return fate }
+        return .there(file, shape: await draw(file, of: source).shape)
+    }
+
+    /// Makes the stills that are missing, once nobody looks at a film or a model any more.
+    func drawStills() async {
+        while let (source, file) = pictures.undrawn.popFirst() { _ = await draw(file, of: source) }
+    }
+
+    private func draw(_ file: URL, of source: String) async -> Still {
+        let key = stillKey(source)
+        let kept = await Stills.kept(key)
+        let still = if let kept { kept } else { await Stills.make(of: file, Showing(source), as: key) }
+        pictures.stills[source] = still
+        return still
     }
 
     private func stillKey(_ source: String) -> Stills.Key {
@@ -64,14 +81,8 @@ extension Conversation {
     private func fate(of source: String, _ showing: Showing, _ isAsked: Bool) async -> PictureFates.Fate {
         do {
             let file = try await fetchLarge(source, isAsked: isAsked)
-            let drawing = Task {
-                let still = await Stills.make(of: file, showing, as: stillKey(source))
-                pictures.stills[source] = still
-                return still
-            }
-            // Whoever wants to see it needn't wait for the still.
-            let still = isAsked ? pictures.stills[source] : await drawing.value
-            return .there(file, shape: still?.shape ?? showing.shape)
+            if pictures.stills[source]?.file == nil { pictures.undrawn[source] = file }
+            return .there(file, shape: pictures.shape(of: source))
         } catch let large as LargeFile.Waits {
             return .waits(large.bytes)
         } catch let failure as ThreadBoard.RequestFailure where (400..<500).contains(failure.status) {

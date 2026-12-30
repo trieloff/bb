@@ -95,6 +95,32 @@ struct ModelPartsTests {
         }
     }
 
+    /// Parts may share all they're made of. The first one here can't even be read, and nobody gets
+    /// to it: what there is is added up before any of it is made.
+    @Test func countsBeforeItReads() throws {
+        let count = 30_000
+        let own = bytes([Float](repeating: 0, count: count * 3)) + bytes([UInt32(0), 1, 99_999])
+        func model(parts: Int, nodes: Int) -> Data {
+            let part = #"{"attributes":{"POSITION":0}}"#
+            let first = #"{"attributes":{"POSITION":0},"indices":1}"#
+            let node = [String](repeating: #"{"mesh":0}"#, count: nodes).joined(separator: ",")
+            return glb(
+                """
+                {"nodes":[\(node)],
+                 "meshes":[{"primitives":[\(([first] + [String](repeating: part, count: parts)).joined(separator: ","))]}],
+                 "buffers":[{"byteLength":\(own.count)}],"bufferViews":[{"buffer":0,"byteLength":\(own.count - 12)},
+                  {"buffer":0,"byteOffset":\(own.count - 12),"byteLength":12}],
+                 "accessors":[{"bufferView":0,"componentType":5126,"count":\(count),"type":"VEC3"},
+                  {"bufferView":1,"componentType":5125,"count":3,"type":"SCALAR"}]}
+                """, own)
+        }
+        #expect(throws: ModelParts.Failure.tooMuch) { try ModelParts(glb: model(parts: 400, nodes: 1)) }
+        #expect(throws: ModelParts.Failure.tooMuch) { try ModelParts(glb: model(parts: 1, nodes: 400)) }
+        // A few would do, but not where there's little memory.
+        #expect(throws: ModelParts.Failure.unreadable) { try ModelParts(glb: model(parts: 1, nodes: 1)) }
+        #expect(throws: ModelParts.Failure.tooMuch) { try ModelParts(glb: model(parts: 1, nodes: 1), room: 1_000_000) }
+    }
+
     /// A figure stands as its bones have it, whatever its own node says.
     @Test func posesAFigure() throws {
         let own = bytes(corners) + bytes([UInt8](repeating: 0, count: 12))

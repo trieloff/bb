@@ -37,7 +37,10 @@ final class PictureShow {
 
     private(set) var slides: [Slide] = []
     var current: Slide.ID?
-    var isOpen = false
+    var isOpen = false {
+        didSet { if oldValue, !isOpen { whenClosed() } }
+    }
+    @ObservationIgnored private var whenClosed: () -> Void = {}
     /// Those that are ready: the one in front and those next to it.
     private(set) var looks: [Slide.ID: UIImage] = [:]
     private(set) var files: [Slide.ID: URL] = [:]
@@ -56,8 +59,11 @@ final class PictureShow {
     private static let sharpSide = 6000.0
 
     /// - Parameter look: the small copy, to begin with.
-    func open(_ id: Slide.ID, among slides: [Slide], look: UIImage? = nil, fetch: @escaping Fetch) {
-        (self.slides, self.fetch) = (slides, fetch)
+    func open(
+        _ id: Slide.ID, among slides: [Slide], look: UIImage? = nil, fetch: @escaping Fetch,
+        whenClosed: @escaping () -> Void = {}
+    ) {
+        (self.slides, self.fetch, self.whenClosed) = (slides, fetch, whenClosed)
         (files, missing, sharp) = ([:], [], nil)
         (waiting, asked) = ([:], [id])
         looks = look.map { [id: $0] } ?? [:]
@@ -204,6 +210,8 @@ extension Conversation {
             .filter { $0.id == id || pictures[$0.id.source] != .gone }
         show.open(id, among: slides, look: look) { [weak self] source, isAsked in
             await self?.fate(of: source, isAsked: isAsked) ?? .gone
+        } whenClosed: { [weak self] in
+            Task { await self?.drawStills() }
         }
     }
 

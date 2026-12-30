@@ -1,4 +1,5 @@
 import SceneKit
+import Synchronization
 import UIKit
 
 /// A model with light and somebody who looks at it, a little from above and from the side.
@@ -18,16 +19,16 @@ struct ModelScene: @unchecked Sendable {
     /// Reads a file. It takes a while, so not on the main thread.
     init(file: URL) throws {
         let size = (try? file.byteCount) ?? 0
-        guard Self.hasRoom(for: size) else { throw ModelParts.Failure.tooMuch }
+        guard size <= Self.mostBytes, size <= Self.room / 5 else { throw ModelParts.Failure.tooMuch }
         let model: SCNNode
         switch Showing.ending(of: file.lastPathComponent) {
         case "stl": model = Self.node(of: try ModelParts(stl: Data(contentsOf: file, options: .mappedIfSafe)))
-        case "glb": model = Self.node(of: try ModelParts(glb: Data(contentsOf: file, options: .mappedIfSafe)))
+        case "glb": model = Self.node(of: try ModelParts(glb: Data(contentsOf: file, options: .mappedIfSafe), room: Self.room))
         default:
             guard let scene = try? SCNScene(url: file) else { throw ModelParts.Failure.unreadable }
             model = SCNNode()
             for node in scene.rootNode.childNodes { model.addChildNode(node) }
-            model.enumerateHierarchy { node, _ in 
+            model.enumerateHierarchy { node, _ in
                 (node.light, node.camera) = (nil, nil)
                 node.removeAllAnimations()
             }
@@ -74,13 +75,12 @@ struct ModelScene: @unchecked Sendable {
         eye.simdPosition = SIMD3(0, 0, Self.distance)
     }
 
-    /// Whether there's memory for all that becomes of a file.
-    private static func hasRoom(for bytes: Int) -> Bool {
-        guard bytes <= mostBytes else { return false }
+    /// How many bytes of memory the app may still take.
+    private static var room: Int {
         #if targetEnvironment(macCatalyst) || targetEnvironment(simulator)
-            return true
+            .max
         #else
-            return bytes * 5 < Int(os_proc_available_memory())
+            Int(os_proc_available_memory())
         #endif
     }
 
@@ -195,9 +195,14 @@ struct ModelScene: @unchecked Sendable {
 actor ModelStudio {
     static let shared = ModelStudio()
     private let device = MTLCreateSystemDefaultDevice()
+    /// How many wait to be looked at. No still begins before them.
+    private let opening = Mutex(0)
 
     /// A picture of it with nothing behind it; nil if it can't be read or drawn.
-    func still(of file: URL, side: Double) -> Data? {
+    func still(of file: URL, side: Double) async -> Data? {
+        while opening.withLock({ $0 > 0 }) {
+            guard (try? await Task.sleep(for: .milliseconds(50))) != nil else { return nil }
+        }
         guard let device, let model = try? scene(of: file) else { return nil }
         return autoreleasepool {
             let renderer = SCNRenderer(device: device)
@@ -212,5 +217,12 @@ actor ModelStudio {
         }
     }
 
-    func scene(of file: URL) throws -> ModelScene { try autoreleasepool { try ModelScene(file: file) } }
+    /// One that somebody opened.
+    nonisolated func open(_ file: URL) async throws -> ModelScene {
+        opening.withLock { $0 += 1 }
+        defer { opening.withLock { $0 -= 1 } }
+        return try await scene(of: file)
+    }
+
+    private func scene(of file: URL) throws -> ModelScene { try autoreleasepool { try ModelScene(file: file) } }
 }

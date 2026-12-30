@@ -36,6 +36,19 @@ struct ShowingTests {
         #expect(try image(#""image":"https://example.com/b.glb""#).showing == .model)
     }
 
+    /// An address needn't say what's there, but a file has to.
+    @Test func findsAnEnding() {
+        let (glb, nothing) = (Data("glTF".utf8), Data())
+        #expect(Showing.model.ending(of: "/a/lamp.stl", type: "model/gltf-binary", start: glb) == "stl")
+        #expect(Showing.model.ending(of: "https://example.com/7", type: "model/vnd.usdz+zip", start: nothing) == "usdz")
+        #expect(Showing.film.ending(of: "https://example.com/7.php", type: "video/quicktime", start: nothing) == "mov")
+        // Nobody says it, or something that can't be.
+        #expect(Showing.film.ending(of: "/a/b", type: "application/octet-stream", start: nothing) == "mp4")
+        #expect(Showing.model.ending(of: "/a/b", type: "video/mp4", start: glb) == "glb")
+        #expect(Showing.model.ending(of: "/a/b", type: nil, start: Data([0x50, 0x4B, 3, 4])) == "usdz")
+        #expect(Showing.model.ending(of: "/a/b", type: nil, start: Data("soli".utf8)) == "stl")
+    }
+
     /// A link to a film has a tile below the text; one to a picture, or one that shows already, has none.
     @Test func hasTilesForWhatIsLinked() {
         let text = MessageText(
@@ -64,6 +77,28 @@ struct ShowingTests {
                     ]), isLive: false))
         #expect(row.slides.map(\.showing) == [.picture, .film])
         #expect(row.slides.map(\.title) == ["one.png", "tour.mp4"])
+    }
+
+    /// Whoever opens one gets it at once. Its still is made afterwards, and only if there's none.
+    @Test @MainActor func opensBeforeItDraws() async throws {
+        let model = AppModel(
+            defaults: try #require(UserDefaults(suiteName: "ShowingTests")),
+            credentials: CredentialStore(service: "ShowingTests"))
+        let profile = ServerProfile(
+            id: "p", label: "P", serverURL: try #require(URL(string: "http://127.0.0.1:9")), mode: .direct)
+        let conversation = Conversation(
+            threadID: "thr_\(UUID().uuidString)", projectID: nil, session: model.session(for: profile))
+        let source = "data:model/stl;base64," + Data("solid lamp".utf8).base64EncodedString()
+        guard case .there(let file, _) = await conversation.fate(of: source, isAsked: true) else {
+            Issue.record("It isn't there")
+            return
+        }
+        #expect(file.pathExtension == "stl" && conversation.pictures.stills[source] == nil)
+        await conversation.drawStills()
+        #expect(conversation.pictures.stills[source] != nil && conversation.pictures.undrawn.isEmpty)
+        conversation.pictures.stills[source] = Still(file: file, shape: 1)
+        _ = await conversation.fate(of: source, isAsked: true)
+        #expect(conversation.pictures.undrawn.isEmpty)
     }
 
     /// A large one beside the one in front isn't fetched, and one in front waits for a tap.

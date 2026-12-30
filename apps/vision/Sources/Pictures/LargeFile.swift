@@ -13,7 +13,9 @@ enum LargeFile {
 
     /// - Parameter isAsked: whether the person wants it. Else a large one waits, and so does
     ///   any on a network where they save data.
-    static func fetch(_ request: URLRequest, isAsked: Bool) async throws -> URL {
+    static func fetch(
+        _ request: URLRequest, isAsked: Bool
+    ) async throws -> (file: URL, type: String?) {
         var request = request
         // The server has all of it before it sends the first of it.
         request.timeoutInterval = 120
@@ -28,7 +30,9 @@ enum LargeFile {
         }
     }
 
-    private static func load(_ request: URLRequest, most: Int?) async throws -> URL {
+    private static func load(
+        _ request: URLRequest, most: Int?
+    ) async throws -> (file: URL, type: String?) {
         let limit = most.map(Limit.init)
         do {
             let (file, response) = try await URLSession.shared.download(for: request, delegate: limit)
@@ -37,7 +41,7 @@ enum LargeFile {
                 try? FileManager.default.removeItem(at: file)
                 throw ThreadBoard.RequestFailure(status: status)
             }
-            return file
+            return (file, response.mimeType)
         } catch {
             guard let excess = limit?.excess else { throw error }
             throw excess
