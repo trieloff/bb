@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What lies behind the bar over a thread: its picture, or its hill, in its texture. What
+/// What lies behind the bar over a thread: its picture, or its drawing, in its texture. What
 /// scrolls goes away under it.
 struct SkyBand: View {
     @Environment(AppModel.self) private var model
@@ -129,7 +129,7 @@ struct SkyBand: View {
     private var art: some View {
         let bar = bar
         let place = water == nil ? TextureArt.Place.band(bar: bar) : .sky(bar: bar)
-        if let hash = cover.pictures.first?.hash {
+        if let hash = cover.own.first?.hash {
             Textured(
                 texture: texture, place: place, colours: colours, size: size,
                 tiles: [.band(hash, size)]
@@ -138,7 +138,10 @@ struct SkyBand: View {
                 Rectangle().fill(isPrinted ? colours.skyBelow.resolve(in: environment) : colours.hills[2].dark)
             }
         } else {
-            Textured(texture: texture, place: place, colours: colours, size: size, turns: cover.turns) {
+            Textured(
+                texture: texture, outline: Outline(threadID: cover.threadId), place: place, colours: colours,
+                size: size
+            ) {
                 PlainSky(colours: colours)
             }
         }

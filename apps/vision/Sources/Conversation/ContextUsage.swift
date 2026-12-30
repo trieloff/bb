@@ -58,6 +58,6 @@ struct ContextUsage: Decodable, Equatable, Sendable {
 
     /// How pressing it is. The ring and the words next to it say the same.
     static func shade(for share: Double) -> Shade {
-        share > 0.85 ? .alarming : share > 0.65 ? .asking : .link
+        share > 0.85 ? .alarming : share > 0.65 ? .warning : .link
     }
 }

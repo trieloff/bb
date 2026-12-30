@@ -143,13 +143,50 @@ struct ComposerTests {
 
     @Test func leavesTheKeyboardToWhatAShortcutOpens() {
         let composer = composer()
-        var (keys, isHandedOver) = ([String](), false)
+        var (keys, handedOver) = ([String](), 0)
+        var time = ContinuousClock.now
+        composer.now = { time }
         composer.onShortcut = { key, _ in keys.append(key) }
-        composer.onHandOver = { isHandedOver = true }
+        composer.onHandOver = { handedOver += 1 }
         composer.began()
         composer.shortcut("k", ["metaKey": true])
+        time += .milliseconds(900)
         composer.follow(.page, isOpen: true)
-        #expect(keys == ["k"] && isHandedOver && !composer.focusRequest.isFocused)
+        #expect(keys == ["k"] && handedOver == 1 && !composer.focusRequest.isFocused)
+
+        // What opens later came of something else.
+        composer.follow(.page, isOpen: false)
+        composer.began()
+        time += .milliseconds(100)
+        composer.follow(.page, isOpen: true)
+        #expect(handedOver == 1 && !composer.focusRequest.isFocused)
+    }
+
+    @Test func knowsForAMomentThatAMenuWasOpen() {
+        let composer = composer()
+        var time = ContinuousClock.now
+        composer.now = { time }
+        #expect(!composer.hasMenu)
+        composer.follow(.menu, isOpen: true)
+        time += .seconds(10)
+        #expect(composer.hasMenu)
+        composer.follow(.menu, isOpen: false)
+        time += .milliseconds(400)
+        #expect(composer.hasMenu)
+        time += .milliseconds(100)
+        #expect(!composer.hasMenu)
+    }
+
+    @Test func takesTheKeyboardIfItComesSoonEnough() {
+        let composer = composer()
+        var time = ContinuousClock.now
+        composer.now = { time }
+        #expect(!composer.isExpected)
+        composer.expectWriting()
+        time += .milliseconds(2900)
+        #expect(composer.isExpected)
+        time += .milliseconds(100)
+        #expect(!composer.isExpected)
     }
 
     // MARK: - Suggestions

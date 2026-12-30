@@ -327,6 +327,64 @@ struct SearcherTests {
         #expect(searcher.parts.isEmpty)
     }
 
+    // MARK: - Projects
+
+    private static func project(_ id: String, led coordinator: String? = nil) -> Finding {
+        .project(id, title: MarkedText(id, words: []), coordinatorID: coordinator)
+    }
+
+    private func look(for query: Searcher.Query, among projects: @escaping Searcher.FindProjects) async {
+        await searcher.search(for: query, known: known, projects: projects, send: server.send)
+    }
+
+    @Test func aProjectStandsForItsCoordinator() async {
+        await look(for: .init("dark"), among: { _ in [Self.project("a", led: "t1"), Self.project("b")] })
+        #expect(FindingKind.allCases.first == .projects)
+        #expect(ids(.projects) == [.project("a"), .project("b")])
+        #expect(ids(.threads) == [])
+        #expect(ids(.messages) == [.message("t1", 40), .message("t2", 3)])
+    }
+
+    @Test(arguments: [
+        (AppPlaces.Scope.all, [], true), (.open, [], true), (.snoozed, [], false), (.settled, [], false),
+        (.all, [SearchToken.project(id: "a", name: "A")], false),
+        (.all, [.coordinator(id: "t1", name: "T")], false), (.all, [.week], true),
+    ])
+    func aFilterMayLeaveTheProjectsOut(_ scope: AppPlaces.Scope, _ tokens: [SearchToken], _ hasThem: Bool) async {
+        await look(for: .init("dark", tokens: tokens, scope: scope), among: { _ in [Self.project("a", led: "t1")] })
+        #expect((searcher.parts[.projects] != nil) == hasThem)
+        if scope == .all, !hasThem { #expect(ids(.threads) == [.thread("t1")]) }
+    }
+
+    @Test func projectsAreThereEvenIfTheServerIsNot() async {
+        server.set("threads/search", .failure(URLError(.timedOut)))
+        await look(for: .init("dark"), among: { _ in [Self.project("b")] })
+        #expect(ids(.projects) == [.project("b")])
+        await look(for: .init("d"), among: { _ in [Self.project("a")] })
+        #expect(ids(.projects) == [.project("a")])
+    }
+
+    /// They're above all the rest, which would move away from under a finger.
+    @Test func newProjectsComeTogetherWithTheThreads() async throws {
+        await look(for: .init("dark"), among: { _ in [] })
+        let gate = Gate()
+        let send = server.send
+        let next = Task {
+            await searcher.search(
+                for: .init("mode"), known: known, projects: { _ in [Self.project("b")] },
+                send: { request in
+                    await gate.wait()
+                    return try await send(request)
+                })
+        }
+        while !gate.isAwaited { await Task.yield() }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(ids(.projects) == [] && ids(.threads) == [.thread("t1")])
+        gate.open()
+        await next.value
+        #expect(ids(.projects) == [.project("b")])
+    }
+
     // MARK: - Suggestions
 
     private static func words(_ text: String, _ topic: Topic? = nil) -> Suggestion {

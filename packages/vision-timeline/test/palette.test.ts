@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { learnArchived, learnPlaces, searchPalette } from "../src/index.js";
+import {
+  learnArchived,
+  learnPlaces,
+  searchPalette,
+  searchProjects,
+} from "../src/index.js";
 import type { DisplayPaletteRow } from "../src/palette.js";
 
 const COMMANDS = [
@@ -28,6 +33,24 @@ function threadOf({
   return { id, title, projectId: project, updatedAt: at };
 }
 
+const projectOf = (id: string, name: string, usedAt: number, rest = {}) => ({
+  id,
+  name,
+  usedAt,
+  isPersonal: false,
+  isArchived: false,
+  coordinatorId: null,
+  ...rest,
+});
+
+function projects(query: string): string[] {
+  const rows = JSON.parse(
+    searchProjects(JSON.stringify({ server: "demo", query })),
+  ) as DisplayPaletteRow[];
+  expect(rows.every(({ kind }) => kind === "project")).toBe(true);
+  return rows.map(({ id }) => id);
+}
+
 function search(query: string, rest = {}): DisplayPaletteRow[] {
   return JSON.parse(
     searchPalette(
@@ -53,10 +76,11 @@ beforeEach(() => {
     JSON.stringify({
       threads: THREADS.map(threadOf),
       projects: [
-        { id: "bakery", name: "Bakery", usedAt: 90, isPersonal: false },
-        { id: "ovens", name: "bb-ovens", usedAt: 40, isPersonal: false },
-        { id: "seeds", name: "seed-catalog", usedAt: 60, isPersonal: false },
-        { id: "own", name: "No project", usedAt: 0, isPersonal: true },
+        projectOf("bakery", "Bakery", 90),
+        projectOf("ovens", "bb-ovens", 40, { coordinatorId: "t-dough" }),
+        projectOf("seeds", "seed-catalog", 60),
+        projectOf("tins", "Baking tins", 95, { isArchived: true }),
+        projectOf("own", "No project", 0, { isPersonal: true }),
       ],
     }),
   );
@@ -165,5 +189,53 @@ describe("the palette", () => {
   it("finds nothing for an unknown server, and never the person's own project", () => {
     expect(ids("kettle", { server: "other" })).toEqual([]);
     expect(ids("no project")).toEqual([]);
+  });
+
+  it("has an archived project below commands", () => {
+    const commands = [{ id: "bake", title: "Bake", words: [] }];
+    expect(ids("bak", { commands })).toEqual(["bakery", "bake", "tins"]);
+  });
+
+  it("has a project instead of the thread of its coordinator", () => {
+    learnPlaces(
+      "demo",
+      JSON.stringify({
+        threads: [
+          threadOf({ id: "t-lead", title: "Oven Coordinator", at: 9 }),
+          threadOf({ id: "t-oven", title: "Oven doors", at: 5 }),
+        ],
+        projects: [
+          projectOf("oven", "Oven", 9, { coordinatorId: "t-lead" }),
+          projectOf("bakery", "Bakery", 90),
+        ],
+      }),
+    );
+    expect(ids("oven")).toEqual(["oven", "t-oven"]);
+    expect(ids("coordinator")).toEqual(["t-lead"]);
+  });
+});
+
+describe("the projects a search finds", () => {
+  it.each([
+    ["bak", ["bakery", "tins"]],
+    ["bakrey", ["bakery"]],
+    ["catalog seed", ["seeds"]],
+    ["ovens", ["ovens"]],
+    ["project", []],
+    ["kettle", []],
+  ])("are for %s: %j", (query, found) => {
+    expect(projects(query)).toEqual(found);
+  });
+
+  it("has no guess where a thread has the word itself", () => {
+    learnPlaces(
+      "demo",
+      JSON.stringify({
+        threads: [threadOf({ id: "t-1", title: "Garden", at: 1 })],
+        projects: [projectOf("p", "Gardne", 1)],
+      }),
+    );
+    expect(projects("garden")).toEqual([]);
+    expect(projects("gardan")).toEqual(["p"]);
   });
 });

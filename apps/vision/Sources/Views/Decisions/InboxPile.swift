@@ -22,17 +22,23 @@ extension [Pace] {
 extension ThreadBoard {
     func water(of stop: Attention.Stop) -> WaterPart? { stop.paceID.flatMap { water(of: [$0]) } }
 
-    /// Those of the thread whose name it has. What waits may be there before the threads are,
-    /// and then it's the colour that the name gives.
-    func colours(of stop: Attention.Stop) -> SkyColours? {
-        guard case .one(let entry) = stop, let id = stop.paceID else { return nil }
-        return colours(of: id)
-            ?? SkyColours(
-                hue: Cover(
-                    threadID: id, name: entry.projectName ?? entry.name,
-                    isAlone: entry.coordinator != nil || entry.projectName == nil
-                ).hue)
+    /// Those of the thread that asks, for what answers it. What waits may be there before the
+    /// threads are.
+    func colours(of entry: Attention.Entry) -> SkyColours {
+        SkyColours(hue: cover(of: entry.threadID, named: entry.projectName ?? entry.name).hue)
     }
+}
+
+extension View {
+    /// The suggested answer looks as it does in the thread that asks.
+    func colours(of entry: Attention.Entry) -> some View { modifier(EntryColours(entry: entry)) }
+}
+
+private struct EntryColours: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let entry: Attention.Entry
+
+    func body(content: Content) -> some View { content.colours(of: model.board.colours(of: entry)) }
 }
 
 /// How far a strip was moved sideways, for the next one to go on from there: small
@@ -76,7 +82,6 @@ struct PileStrip: View {
                             Button { focus.go(to: stop.id) } label: {
                                 AttentionChip(
                                     stop: stop, water: model.board.water(of: stop),
-                                    disc: model.board.colours(of: stop)?.tile,
                                     isSelected: stop.id == focus.selection)
                             }
                             .buttonStyle(.plain)
@@ -97,6 +102,8 @@ struct PileStrip: View {
                         }
                     }
                     .padding(.horizontal, Self.margin)
+                    // One that's back pushes the others aside.
+                    .animation(.unlessStill(.snappy(duration: 0.25)), value: focus.returned)
                 }
                 .scrollPosition($position)
                 .scrollIndicators(.hidden)
@@ -111,6 +118,10 @@ struct PileStrip: View {
                         strip.scrollTo(id, anchor: .center)
                     }
                     place.selection = id
+                }
+                .onChange(of: focus.returned) { _, id in
+                    guard let id else { return }
+                    withAnimation(.unlessStill(.smooth)) { strip.scrollTo(id, anchor: .center) }
                 }
             }
         }
@@ -136,7 +147,7 @@ struct FirstToken: View {
         if let first = places.inboxFirst {
             let name = (model.board.title(of: first) ?? "This thread").withoutCoordinator
             Button {
-                withAnimation { places.inboxFirst = nil }
+                withAnimation(.unlessStill()) { places.inboxFirst = nil }
             } label: {
                 HStack(spacing: 8) {
                     Text("\(name) first").lineLimit(1)
@@ -257,9 +268,8 @@ private struct PileRow: View {
     @Environment(AppModel.self) private var model
     let stop: Attention.Stop
 
-    /// Only read here: if the list did it for each row, and the row went as its colour
-    /// changed, SwiftUI would look for it past the end of the list and end the app.
-    private var colours: SkyColours? { model.board.colours(of: stop) }
+    /// Only read here: if the list did it for each row, and the row went as it changed, SwiftUI
+    /// would look for it past the end of the list and end the app.
     private var water: WaterPart? { model.board.water(of: stop) }
 
     /// What it's about: there's more room for it than in a chip.
@@ -270,13 +280,11 @@ private struct PileRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ThreadDisc(colours: colours) {
-                Image(systemName: stop.kind.symbol).foregroundStyle(stop.kind.shade)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(stop.kind.spoken)
-            // The name says the same.
-            .accessibilityHidden(stop.kind == .loose)
+            StopTile(stop: stop, side: 30)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(stop.kind.spoken)
+                // The name says the same.
+                .accessibilityHidden(stop.kind == .loose)
             VStack(alignment: .leading, spacing: 1) {
                 Text(stop.label).bold()
                 TimelineView(.everyMinute) { time in

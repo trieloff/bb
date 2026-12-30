@@ -4,7 +4,12 @@
   "fileBytes": 1048576,
   "messages": 200,
   "components": 400,
-  "depth": 24
+  "depth": 24,
+  "codeBytes": 32768,
+  "resultBytes": 262144,
+  "resultDepth": 256,
+  "callMemoryBytes": 67108864,
+  "callMilliseconds": 5000
  },
  "surfaces": [
   {
@@ -47,6 +52,39 @@
    ],
    "hasMissing": false,
    "hasActions": true
+  },
+  {
+   "file": "calculator.a2ui.json",
+   "ok": true,
+   "kinds": [
+    "Chart",
+    "Column",
+    "Slider",
+    "Text"
+   ],
+   "hasMissing": false,
+   "hasActions": false,
+   "results": {
+    "end.text": "€1,000 become **€1125**",
+    "chart.data": [
+     {
+      "year": 0,
+      "amount": 1000
+     },
+     {
+      "year": 1,
+      "amount": 1040
+     },
+     {
+      "year": 2,
+      "amount": 1082
+     },
+     {
+      "year": 3,
+      "amount": 1125
+     }
+    ]
+   }
   },
   {
    "file": "options.a2ui.json",
@@ -389,6 +427,182 @@
     "text": "Done",
     "tone": "green"
    }
+  }
+ ],
+ "calls": [
+  {
+   "why": "a sum",
+   "args": {
+    "code": "({a, b}) => a + b",
+    "input": {
+     "a": 1,
+     "b": 2
+    }
+   },
+   "value": 3
+  },
+  {
+   "why": "a function in its long form, with a semicolon",
+   "args": {
+    "code": "function (words) {\n  return words.length; // so many\n};\n",
+    "input": [
+     "a",
+     "b"
+    ]
+   },
+   "value": 2
+  },
+  {
+   "why": "without input it gets null",
+   "args": {
+    "code": "(input) => input"
+   },
+   "value": null
+  },
+  {
+   "why": "what comes back has been JSON",
+   "args": {
+    "code": "() => ({ a: NaN, b: undefined, c: new Date(0) })"
+   },
+   "value": {
+    "a": null,
+    "c": "1970-01-01T00:00:00.000Z"
+   }
+  },
+  {
+   "why": "the same random numbers every time",
+   "args": {
+    "code": "() => [Math.random(), Math.random(), Math.random()]"
+   },
+   "value": [
+    0.8618663498200476,
+    0.1067060767672956,
+    0.582279781345278
+   ]
+  },
+  {
+   "why": "nothing is left of the call before",
+   "args": {
+    "code": "() => (globalThis.calls = (globalThis.calls ?? 0) + 1)"
+   },
+   "value": 1
+  },
+  {
+   "why": "the language and nothing else",
+   "args": {
+    "code": "() => [typeof document, typeof fetch, typeof setTimeout, typeof process, typeof Intl]"
+   },
+   "value": [
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined",
+    "undefined"
+   ]
+  },
+  {
+   "why": "a hundred calls deep",
+   "args": {
+    "code": "function sum(n) { return n === 0 ? 0 : n + sum(n - 1); }",
+    "input": 100
+   },
+   "value": 5050
+  },
+  {
+   "why": "an unknown name",
+   "args": {
+    "code": "({years}) => yaers * 2",
+    "input": {
+     "years": 10
+    }
+   },
+   "fails": true
+  },
+  {
+   "why": "no JavaScript",
+   "args": {
+    "code": "({years}) => years *"
+   },
+   "fails": true
+  },
+  {
+   "why": "no function",
+   "args": {
+    "code": "1 + 1"
+   },
+   "fails": true
+  },
+  {
+   "why": "several statements",
+   "args": {
+    "code": "const a = 1; () => a"
+   },
+   "fails": true
+  },
+  {
+   "why": "no code",
+   "args": {
+    "input": 1
+   },
+   "fails": true
+  },
+  {
+   "why": "input beside input",
+   "args": {
+    "code": "({years}) => years",
+    "years": 10
+   },
+   "fails": true
+  },
+  {
+   "why": "nothing returned",
+   "args": {
+    "code": "() => { 1 + 1; }"
+   },
+   "fails": true
+  },
+  {
+   "why": "async",
+   "args": {
+    "code": "async () => 1"
+   },
+   "fails": true
+  },
+  {
+   "why": "without end",
+   "args": {
+    "code": "() => { for (;;); }"
+   },
+   "fails": true
+  },
+  {
+   "why": "too deep",
+   "args": {
+    "code": "function deeper() { return 1 + deeper(); }"
+   },
+   "fails": true
+  },
+  {
+   "why": "too much memory",
+   "args": {
+    "code": "() => { const all = []; for (;;) all.push(new Array(100000).fill(0)); }"
+   },
+   "fails": true
+  },
+  {
+   "why": "too long a result",
+   "args": {
+    "code": "() => 'x'.repeat(300000)"
+   },
+   "fails": true
+  },
+  {
+   "why": "a result nested too deeply",
+   "args": {
+    "code": "(depth) => { let list = []; while (depth > 1) { list = [list]; depth -= 1; } return list; }",
+    "input": 300
+   },
+   "fails": true
   }
  ],
  "charts": [

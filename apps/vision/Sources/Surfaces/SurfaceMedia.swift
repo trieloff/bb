@@ -6,7 +6,9 @@ extension SurfaceModel {
     /// Where the conversation finds what an address of the surface means. Nil for one that
     /// leads anywhere it shouldn't.
     func source(_ address: String?) -> String? {
-        switch address.flatMap(SurfaceAddress.init) {
+        // One that a function put together isn't the agent's to show in bb's web app either.
+        if let calls = text.calls, let address, !calls.addresses.contains(address) { return nil }
+        return switch address.flatMap(SurfaceAddress.init) {
         case .web(let url): url.absoluteString
         case .storage(let path): place.map { Self.server("threads/\($0.threadId)/thread-storage/files/", path) }
         case .workspace(let path): environmentID.map { Self.server("environments/\($0)/files/", path) }

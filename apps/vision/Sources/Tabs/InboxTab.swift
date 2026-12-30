@@ -168,12 +168,12 @@ struct InboxSheets: ViewModifier {
             .presentsSheet(item: sheet(isLarge: false)) { sheet in
                 switch sheet {
                 case .pictures: EmptyView()
-                case .plan(let entry): PlanSheet(focus: focus, entry: entry)
-                case .secret(let entry): SecretEntrySheet(entry: entry, open: open)
+                case .plan(let entry): PlanSheet(focus: focus, entry: entry).colours(of: entry)
+                case .secret(let entry): SecretEntrySheet(entry: entry, open: open).colours(of: entry)
                 case .time(let entry, let withThread):
-                    LaterSheet(focus: focus, entry: entry, withThread: withThread)
+                    LaterSheet(focus: focus, entry: entry, withThread: withThread).colours(of: entry)
                 case .later: PutOffList(focus: focus)
-                case .command(let entry): CommandSheet(entry: entry)
+                case .command(let entry): CommandSheet(entry: entry).colours(of: entry)
                 }
             }
             #if os(visionOS)
@@ -181,7 +181,7 @@ struct InboxSheets: ViewModifier {
             #else
                 .presentsCover(item: sheet(isLarge: true)) { sheet in
                     if case .pictures(let entry, let index) = sheet {
-                        DesignScreen(focus: focus, entry: entry, index: index, in: space)
+                        DesignScreen(focus: focus, entry: entry, index: index, in: space).colours(of: entry)
                     }
                 }
             #endif
@@ -230,10 +230,10 @@ private struct InboxKeys: ViewModifier {
 
     private var keys: some View {
         ZStack {
-            key("Next card", .downArrow) { focus.move(by: 1) }
-            key("Next card", .rightArrow) { focus.move(by: 1) }
-            key("Card before", .upArrow) { focus.move(by: -1) }
-            key("Card before", .leftArrow) { focus.move(by: -1) }
+            key("Next card", .downArrow) { focus.move(by: 1, atOnce: true) }
+            key("Next card", .rightArrow) { focus.move(by: 1, atOnce: true) }
+            key("Card before", .upArrow) { focus.move(by: -1, atOnce: true) }
+            key("Card before", .leftArrow) { focus.move(by: -1, atOnce: true) }
             Button("Undo") { Task { await model.board.desk.undo() } }
                 .keyboardShortcut("z", modifiers: .command)
                 .disabled(isWriting || model.board.desk.undoable == nil)

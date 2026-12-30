@@ -19,6 +19,8 @@ settings:
     # compiler checks stays.
     OTHER_SWIFT_FLAGS: $(inherited) -Xfrontend -disable-dynamic-actor-isolation
     DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+    # For `import ScriptEngine`, in the app and what tests it.
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/Engine
   # Which of Apple's push services sends to the app and its widgets.
   configs:
     Debug:
@@ -34,6 +36,9 @@ packages:
   JSONSchema:
     url: https://github.com/ajevans99/swift-json-schema
     exactVersion: 0.13.2
+  # The signs from SF Giant.
+  Signs:
+    path: Signs
 targets:
   BBVision:
     type: application
@@ -60,6 +65,11 @@ targets:
       # The app compares what the widget shows with what it knows, and tests draw it.
       - path: Widgets
         includes: ["OneCard*.swift"]
+      # Runs what a surface calculates. Quick in a debug build, too, and an engine that finds
+      # a mistake of its own mustn't end the app.
+      - path: Engine
+        includes: [script.c]
+        compilerFlags: [-Os, -DNDEBUG, -w]
       - Resources
       # bb's own code for conversations, built before the project is generated.
       - path: ../../packages/vision-timeline/dist/timeline.js
@@ -89,6 +99,7 @@ targets:
         products: [A2UISwiftCore, BasicCatalog]
       - package: JSONSchema
         products: [JSONSchema, OrderedJSON]
+      - package: Signs
       - target: BBVisionWidgets
         destinationFilters: [iOS, visionOS]
       - target: BBVisionShare

@@ -42,11 +42,7 @@ extension PinFace.Sign {
 
     fileprivate var symbol: String {
         switch self {
-        case .asking(.secret, _): "key.fill"
-        case .asking(.approval, _): "hand.raised.fill"
-        case .asking(.plan, _): "list.clipboard.fill"
-        case .asking(.ready, _): "play.fill"
-        case .asking: "questionmark"
+        case .asking(let kind, _): kind.bareSymbol
         case .alarming, .news: "exclamationmark"
         }
     }
@@ -163,7 +159,7 @@ private struct PlacedSign {
             let radius = size.height * 0.05
             box = CGRect(
                 x: center.x - radius, y: center.y - radius, width: 2 * radius, height: 2 * radius)
-            ground = .white
+            ground = NewsSign.onColour.color(in: scheme)
             parts = []
             return
         }

@@ -110,7 +110,13 @@ struct LookFrame<Content: View>: View {
             Text(title).fontWeight(.semibold)
             Spacer(minLength: 4)
             HStack(spacing: 6) {
-                if let note { Text(note.text).foregroundStyle(note.shade) }
+                if let note {
+                    let ink = note.shade.ink
+                    Text(note.text)
+                        .foregroundStyle(ink ?? note.shade)
+                        .padding(.horizontal, ink == nil ? 0 : 6)
+                        .background(ink == nil ? AnyShapeStyle(.clear) : AnyShapeStyle(note.shade), in: .capsule)
+                }
                 if call.state == .running {
                     Text(Date(milliseconds: call.startedAt), style: .timer).foregroundStyle(.secondary)
                 }
