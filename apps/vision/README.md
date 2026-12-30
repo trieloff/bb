@@ -301,7 +301,7 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   of which leads to its thread. What has stood still for a week is folded, as agents leave
   hundreds, and what had its one time isn't listed. An agent makes new ones. `Agenda.swift` asks the
   plugin for what a thread's page shows, project by project, and again once the server says that
-  something changed there. Only Up next asks for all of them, every five minutes at most. Usual schedules are in words (`Cadence.swift`), others as cron has
+  something changed there. Only Up next may ask for all of them. Usual schedules are in words (`Cadence.swift`), others as cron has
   them.
 - **Servers** a thread shares through bb connect are in its details, each with its port and
   address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
@@ -430,8 +430,9 @@ With the [Decisions](#plugins) plugin on the server:
   models did no better, and a guess is off by more than half or double most of the
   time. A moon marks the snoozes, whose time is the latest: most threads are back sooner, and
   VoiceOver says "by". Those that wake around the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
-  automations: bb answers with every one there ever was, so it's asked every five minutes at
-  most, and only while the page shows.
+  automations from bb-decisions' `listUpNext`, every five minutes at most and only while the page
+  shows. Without that, or if it doesn't say their projects, bb answers with every one there ever
+  was.
 - **What a thread waits for** is at the head of its message box, with the
   suggested answer on it if there's room. An answer can be taken back for five
   seconds in the same place. The rest of the line leads to all of the thread's questions: on an

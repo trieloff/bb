@@ -17,7 +17,13 @@ struct UpNextView: View {
                 at: time.date)
             if !next.isEmpty { page(next, at: time.date) }
         }
-        .task(id: board.time) { await board.agenda.read() }
+        .task(id: Moment(time: board.time, changes: board.agenda.changes)) { await board.agenda.read() }
+    }
+
+    /// When to see if there's something new.
+    private struct Moment: Equatable {
+        let time: Date
+        let changes: Int
     }
 
     // MARK: - Its measures
