@@ -368,10 +368,10 @@ extension SmokeTests {
             any("pile").swipeUp()
         #endif
         XCTAssertTrue(
-            until(within: 20) { line.exists && line.label.contains("2 later") },
-            "It doesn't say what's for later")
+            until(within: 20) { line.exists && line.label.contains("2 decisions snoozed") },
+            "It doesn't say what's snoozed")
         press(line, "It's out of reach")
-        let back = app.buttons.matching(NSPredicate(format: "label == 'Bring back now'"))
+        let back = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Wake '"))
         XCTAssertTrue(until { back.count == 2 }, "They aren't listed")
         back.firstMatch.tap()
         XCTAssertTrue(until { back.count == 1 }, "It stays put off")
