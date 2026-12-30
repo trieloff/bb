@@ -1,4 +1,5 @@
 import SwiftUI
+import Synchronization
 
 /// Time is told in two ways only: how long for what goes on now, and when for what's over or
 /// still to come.
@@ -37,11 +38,7 @@ extension Date {
             .init(date: date, time: time, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
         }
         func named(_ day: Int) -> String {
-            let names = RelativeDateTimeFormatter()
-            names.locale = locale
-            names.dateTimeStyle = .named
-            names.formattingContext = place == .sentence ? .middleOfSentence : .beginningOfSentence
-            return names.localizedString(from: DateComponents(day: day))
+            DayNames.name(of: day, inSentence: place == .sentence, for: locale)
         }
         let clock = formatted(style(.omitted, .shortened))
         let isHeading = place == .heading
@@ -57,6 +54,31 @@ extension Date {
             day = formatted(calendar.isDate(self, equalTo: now, toGranularity: .year) ? date : date.year())
         }
         return days > 0 && hasClock && !isHeading ? "\(day) \(clock)" : day
+    }
+}
+
+/// "Yesterday", "Today" and "Tomorrow". What says them is slow to make, and a list asks for
+/// each of its rows, so there's one for each language and place.
+private enum DayNames {
+    private struct Key: Hashable {
+        /// Not the locale itself: the one that follows the device is always the same.
+        let locale: String
+        let isInSentence: Bool
+    }
+
+    private static let known = Mutex<[Key: RelativeDateTimeFormatter]>([:])
+
+    static func name(of day: Int, inSentence isInSentence: Bool, for locale: Locale) -> String {
+        let key = Key(locale: locale.identifier, isInSentence: isInSentence)
+        return known.withLock { known in
+            if let names = known[key] { return names.localizedString(from: DateComponents(day: day)) }
+            let names = RelativeDateTimeFormatter()
+            names.locale = Locale(identifier: key.locale)
+            names.dateTimeStyle = .named
+            names.formattingContext = isInSentence ? .middleOfSentence : .beginningOfSentence
+            known[key] = names
+            return names.localizedString(from: DateComponents(day: day))
+        }
     }
 }
 
