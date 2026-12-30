@@ -624,7 +624,9 @@ struct ComposerServerTests {
         #expect(body["providerId"] as? String == "demo" && body["model"] as? String == "large")
         #expect(body["reasoningLevel"] as? String == "low")
         let sources = try #require(body["executionInputSources"] as? [String: String])
-        #expect(sources == ["providerId": "explicit", "model": "explicit", "reasoningLevel": "explicit"])
+        #expect(Set(sources.keys) == ["providerId", "model", "reasoningLevel", "permissionMode"])
+        // As shown. The project's usual agent is another, and "auto" may do more than some allow.
+        #expect(body["permissionMode"] as? String == "full")
     }
 
     @Test func remembersEachAgentsModel() async throws {

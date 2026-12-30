@@ -570,7 +570,9 @@ final class Composer {
         let watch = watch
         let title = start.makesCoordinator ? start.setup?.title : nil
         let draft = opening.stored ?? ""
-        let chosen = choices(for: provider)
+        var chosen = choices(for: provider)
+        // For another agent than the project's usual one, the server would go by its own.
+        chosen.permissionMode = options.mode
         do {
             let body = try await TimelineEngine.forPrompts().createBody(
                 .init([

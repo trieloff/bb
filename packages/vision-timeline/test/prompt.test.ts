@@ -533,6 +533,25 @@ describe("places", () => {
     });
   });
 
+  it("has the usual place where the chosen one can't be", () => {
+    const unavailable = { status: "unavailable", message: "No git branch" };
+    const shown = places({
+      chosen: { place: "git-worktree" },
+      providers: [
+        place("project-checkout", { projectCheckout: true }),
+        place(
+          "git-worktree",
+          { gitCheckout: true },
+          { machineAvailability: { h1: unavailable, h2: unavailable } },
+        ),
+      ],
+    });
+    expect(shown).toMatchObject({
+      place: "project-checkout",
+      environment: { environmentProviderId: "project-checkout" },
+    });
+  });
+
   it("goes on where a thread was", () => {
     expect(places({ chosen: { place: "reuse" } })).toMatchObject({
       worktree: "e2",
