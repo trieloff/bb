@@ -1,4 +1,7 @@
+import type { Registration } from "./contract.js";
 import { waterOf, type Water, type Work } from "./water.js";
+
+type DeviceKind = NonNullable<Registration["kind"]>;
 
 export interface QueueOption {
   value: string;
@@ -14,6 +17,7 @@ export interface QueueEntry {
   coordinator: { threadId: string; title: string } | null;
   since: number;
   text: string;
+  devices?: string[] | null;
   short?: string | null;
   options: QueueOption[];
   recommended?: string | null;
@@ -137,6 +141,20 @@ function withoutColorCode(label: string): string {
 }
 
 const seconds = (milliseconds: number) => Math.floor(milliseconds / 1000);
+
+const SHOWN_ON: Readonly<Record<DeviceKind, readonly string[]>> = {
+  iphone: ["iphone", "watch", "car"],
+  ipad: ["ipad"],
+  vision: ["vision"],
+};
+
+export function meantFor(queue: Queue, kind: DeviceKind | undefined): Queue {
+  if (kind === undefined) return queue;
+  const isMeant = ({ devices }: QueueEntry) =>
+    !devices?.length ||
+    devices.some((device) => SHOWN_ON[kind].includes(device));
+  return { ...queue, entries: queue.entries.filter(isMeant) };
+}
 
 export function inOrder(entries: readonly QueueEntry[]): QueueEntry[] {
   return entries

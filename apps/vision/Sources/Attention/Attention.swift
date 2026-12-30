@@ -4,7 +4,12 @@ import Foundation
 ///
 /// Nothing in this folder knows the rest of the app: widgets show the same.
 struct Attention: Equatable, Sendable {
+    /// What waits, but only what's for `device`. All numbers count these.
     var entries: [Entry] = []
+    /// What can only be done on others.
+    var elsewhere: [Entry] = []
+    /// Where it's shown.
+    var device = Device.current
     /// Answers given that can still be taken back.
     var held: [HeldAnswer] = []
     /// What the person put off, the next to come back first. Nil where the server
@@ -120,6 +125,8 @@ struct Attention: Equatable, Sendable {
         var coordinator: Coordinator?
         let since: Date
         let text: String
+        /// Where it can be done; anywhere if there are none.
+        var devices: [Device] = []
         /// For small places; nil if there are no few words for it.
         var short: String?
         var detail: String?
@@ -224,14 +231,19 @@ extension Attention {
     func settling(_ ids: Set<Entry.ID>) -> Self {
         var rest = self
         rest.entries.removeAll { ids.contains($0.id) }
+        rest.elsewhere.removeAll { ids.contains($0.id) }
         return rest
     }
 
     /// With one that waits again, where it belongs.
     func bringingBack(_ entry: Entry) -> Self {
-        guard !entries.contains(where: { $0.id == entry.id }) else { return self }
+        guard !(entries + elsewhere).contains(where: { $0.id == entry.id }) else { return self }
         var all = self
         all.later?.removeAll { $0.id == entry.id }
+        guard device.shows(entry.devices) else {
+            all.elsewhere = (elsewhere + [entry]).sorted(by: Entry.comesBefore)
+            return all
+        }
         let place = entries.firstIndex { Entry.comesBefore(entry, $0) }
         all.entries.insert(entry, at: place ?? entries.count)
         return all
@@ -313,6 +325,7 @@ extension Attention: Decodable {
         issues = try values.decodeIfPresent(Int.self, forKey: .issues)
         mergedLastHour = try values.decodeIfPresent(Int.self, forKey: .mergedLastHour)
         mergedLastDay = try values.decodeIfPresent(Int.self, forKey: .mergedLastDay)
+        self = meant(for: .current)
     }
 }
 
@@ -350,7 +363,7 @@ extension Attention.HeldAnswer: Decodable {
 
 extension Attention.Entry: Decodable {
     private enum Key: CodingKey {
-        case id, kind, threadId, projectId, projectName, title, coordinator, since, text, short
+        case id, kind, threadId, projectId, projectName, title, coordinator, since, text, short, devices
         case detail, contextImages, options, recommended, multiSelect, allowsText, waiting, questions, source
     }
 
@@ -366,6 +379,7 @@ extension Attention.Entry: Decodable {
         since = Date(timeIntervalSince1970: try values.decode(Double.self, forKey: .since) / 1000)
         text = try values.decode(String.self, forKey: .text)
         short = try values.decodeIfPresent(String.self, forKey: .short)
+        devices = try values.decodeIfPresent([Device].self, forKey: .devices) ?? []
         detail = try values.decodeIfPresent(String.self, forKey: .detail)
         // An older server has none.
         contextImages = try values.decodeIfPresent([ContextImage].self, forKey: .contextImages) ?? []

@@ -478,6 +478,7 @@ struct CalmView: View {
                     .padding(.horizontal, 4)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("nothing-waits")
+                ElsewhereBelow(focus: focus)
                 AheadBelow(focus: focus, place: .alone)
             }
             .padding(.horizontal, 16)
@@ -485,6 +486,7 @@ struct CalmView: View {
             .frame(maxWidth: InboxSize.measure)
             .frame(maxWidth: .infinity)
         }
+        .animation(.unlessStill(), value: focus.elsewhere.map(\.id))
         .refreshedByPulling { await model.board.refreshAll() }
     }
 }

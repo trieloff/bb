@@ -24,6 +24,18 @@ const MOST_PAGES = 8;
 const textsOf = (value: JsonValue | undefined) =>
   Array.isArray(value) ? value.flatMap((entry) => textOf(entry) ?? []) : [];
 
+function devicesOf(value: JsonValue | undefined, text: string): string[] {
+  const entries = Array.isArray(value) ? value : [];
+  const found = entries.find(
+    (entry) =>
+      entry !== null &&
+      typeof entry === "object" &&
+      !Array.isArray(entry) &&
+      textOf(entry.item) === text,
+  );
+  return textsOf((found as Arguments | undefined)?.devices);
+}
+
 function answered(
   item: DisplayCardItem,
   messages: readonly string[],
@@ -48,6 +60,7 @@ function itemsOf(args: Arguments): DisplayCardItem[] {
     recommended: null,
     images: [],
     context: [],
+    devices: [],
     state: "open" as const,
     answer: null,
   };
@@ -80,6 +93,7 @@ function itemsOf(args: Arguments): DisplayCardItem[] {
       ...blank,
       kind: "loose",
       text,
+      devices: devicesOf(args.looseEndDevices, text),
     })),
   ];
 }

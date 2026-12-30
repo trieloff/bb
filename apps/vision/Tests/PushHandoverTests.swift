@@ -11,13 +11,19 @@ final class PushHandoverTests {
         var id: String
         var heard: [String] = []
         var isAway = false
+        /// One that knows of no kinds.
+        var isOld = false
 
         init(_ id: String) { self.id = id }
 
         var desk: PushHandover.Desk {
             PushHandover.Desk(
                 server: id,
-                register: { try await self.hear("register \($0.start ?? "-") \($0.activity ?? "-")") },
+                register: { registration in
+                    if await self.isOld, registration.kind != nil { throw ServerLink.Failure.status(400) }
+                    let kind = registration.kind.map { " \($0)" } ?? ""
+                    try await self.hear("register \(registration.start ?? "-") \(registration.activity ?? "-")\(kind)")
+                },
                 forget: { try await self.hear("forget \($0)") })
         }
 
@@ -33,6 +39,7 @@ final class PushHandoverTests {
     private var server: Server? = Server("one")
     private var start: String? = "s1"
     private var activity: String?
+    private var kind: String?
 
     init() throws { defaults = try #require(UserDefaults(suiteName: name)) }
 
@@ -45,7 +52,7 @@ final class PushHandoverTests {
                 self.server.map {
                     PushRegistration(
                         device: "phone", app: "app.example.bbvision", environment: "production",
-                        server: $0.id, start: self.start, activity: self.activity)
+                        server: $0.id, kind: self.kind, start: self.start, activity: self.activity)
                 }
             })
     }
@@ -81,6 +88,23 @@ final class PushHandoverTests {
         server.isAway = false
         await handover().handOver(at: now + 1)
         #expect(server.heard == ["register s1 -"])
+    }
+
+    /// Pushes that stop would be worse than a number that's too high.
+    @Test func registersWithAnOlderPluginAsBefore() async throws {
+        let server = try #require(server)
+        kind = "ipad"
+        server.isOld = true
+        await handover().handOver(at: now)
+        await handover().handOver(at: now + 60)
+        #expect(server.heard == ["register s1 -"], "Once, and without what it doesn't know")
+        server.isOld = false
+        await handover().handOver(at: now + PushHandover.renewal)
+        #expect(server.heard.last == "register s1 - ipad")
+        // One that's away isn't asked twice.
+        server.isAway = true
+        await handover().handOver(at: now + 3 * PushHandover.renewal)
+        #expect(server.heard.count == 2)
     }
 
     @Test func isForgottenOnceNothingIsWanted() async throws {

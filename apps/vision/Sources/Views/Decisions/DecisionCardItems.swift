@@ -65,9 +65,12 @@ struct DecisionCardItems: View {
     private func question(_ item: DecisionInbox.Card.Item) -> some View {
         if item.state == .open {
             VStack(alignment: .leading, spacing: 10) {
-                Text(item.text)
-                    .font(.body.bold())
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(item.text)
+                        .font(.body.bold())
+                        .fixedSize(horizontal: false, vertical: true)
+                    DeviceSigns(devices: item.devices ?? [])
+                }
                 if let question = card.questionPictures(of: item) {
                     QuestionGallery(board: board, question: question, width: width, most: 220)
                 }
@@ -422,10 +425,13 @@ private struct ItemText: View {
     let item: DecisionInbox.Card.Item
 
     var body: some View {
-        Text(item.text)
-            .foregroundStyle(item.state == .open ? Shade.words : .softWords)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(item.text)
+                .foregroundStyle(item.state == .open ? Shade.words : .softWords)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            DeviceSigns(devices: item.devices ?? [])
+        }
     }
 }
 

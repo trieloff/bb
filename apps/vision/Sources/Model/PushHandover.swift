@@ -11,6 +11,9 @@ struct PushRegistration: Codable, Equatable, Sendable {
     let app: String
     let environment: String
     let server: String
+    /// What it is, for what's only counted on some. A server's older plugin takes none that
+    /// says so.
+    var kind: String?
     /// Begins a Live Activity.
     var start: String?
     /// The one that shows.
@@ -26,6 +29,7 @@ struct PushRegistration: Codable, Equatable, Sendable {
         try values.encode(app, forKey: .app)
         try values.encode(environment, forKey: .environment)
         try values.encode(server, forKey: .server)
+        try values.encodeIfPresent(kind, forKey: .kind)
         try values.encode(start, forKey: .start)
         try values.encode(activity, forKey: .activity)
         try values.encode(widgets, forKey: .widgets)
@@ -124,11 +128,22 @@ final class PushHandover {
                 try await desk.forget(registration.device)
                 said = nil
             } else {
-                try await desk.register(registration)
+                try await register(registration, at: desk)
                 said = Said(registration: registration, at: now)
             }
         } catch {
             // Tried again with the next token, or when the app is opened.
+        }
+    }
+
+    /// Pushes with a number that may be too high are better than none.
+    private func register(_ registration: PushRegistration, at desk: Desk) async throws {
+        do {
+            try await desk.register(registration)
+        } catch ServerLink.Failure.status(400) where registration.kind != nil {
+            var older = registration
+            older.kind = nil
+            try await desk.register(older)
         }
     }
 }
@@ -182,7 +197,7 @@ final class PushTokens {
             let device = UIDevice.current.identifierForVendor?.uuidString
         else { return nil }
         var registration = PushRegistration(
-            device: device, app: app, environment: environment, server: server.id,
+            device: device, app: app, environment: environment, server: server.id, kind: Device.current.rawValue,
             widgets: OneCardPushToken.current)
         #if os(iOS) && !targetEnvironment(macCatalyst)
             if isOn {

@@ -26,6 +26,8 @@ enum CallLook: Equatable, Sendable {
             let images: [String]
             /// What the question is about.
             let context: [String]
+            /// Where it can be done; anywhere if there are none.
+            let devices: [Device]
             var state: DecisionInbox.Card.Item.State
             var answer: String?
         }

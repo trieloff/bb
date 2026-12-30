@@ -82,6 +82,8 @@ struct DecisionInbox: Equatable, Sendable {
             var kinds: [Showing?]?
             /// What a question is about.
             var contextImages: [Attention.Entry.ContextImage]?
+            /// Where it can be done; anywhere if there are none.
+            var devices: [Device]?
             let state: State
             var answer: String?
             /// The person put it off until then, in milliseconds since 1970.

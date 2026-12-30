@@ -68,6 +68,12 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   Mac its card, and you find yours again after it. On an iPad the tabs are at the bottom of the
   list's sidebar. Hide it and they go with it; the button that brings it back then
   counts what waits.
+- **For another device**: some small things can only be done on one, such as an update of the
+  Mac's app. They're only for you on that device, and what's for the watch or the car is so on
+  the iPhone, too. Elsewhere no list or number has them. A quiet row at the end of For you says
+  how many there are, and unfolds to tick them off. In its thread a card has all of them, with
+  the sign of the device. Needs bb-decisions with `devices`. `Attention/Device.swift` decides
+  what's for which, as the queue is read, so whatever shows or counts it agrees.
 - **The sliders** over a list have bb's other pages, the servers, Reload, and the open
   source software in the app. Add what you build in to `OpenSourceView.swift`.
 - **Search** starts with every thread by day, archived ones too, which load as you
@@ -712,6 +718,10 @@ The app hands its tokens to the plugin when it opens, when one changes, and once
 (`Sources/Model/PushHandover.swift`). Without the plugin the server turns them down and
 nothing else changes. Switching the Live Activity off, or leaving the server, takes them
 back. `push/samples` is what both sides read in their tests.
+
+The app also says whether it's an iPhone, an iPad or an Apple Vision Pro (`kind`), so that the
+plugin counts only what's for that one. An older plugin refuses that, and gets the same without
+it. For a device that didn't say, everything counts.
 
 While a device is registered, the plugin looks at the Decisions plugin every 30 seconds,
 and sends only what would look different:
