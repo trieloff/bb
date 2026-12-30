@@ -61,14 +61,14 @@ export function readShell(command: string): Shell {
     }
   }
   end(false);
-  const loops = new Map(
-    [...text.matchAll(LOOP)].map(([, name = "", values = ""]) => [
+  const loops = new Map<string, string[]>();
+  for (const [, name = "", values = ""] of text.matchAll(LOOP)) {
+    const isUnsure = loops.has(name) || /[$`*{(]/u.test(values);
+    loops.set(
       name,
-      /[$`*{(]/u.test(values)
-        ? []
-        : values.trim().split(/\s+/u).slice(0, MOST_TURNS),
-    ]),
-  );
+      isUnsure ? [] : values.trim().split(/\s+/u).slice(0, MOST_TURNS),
+    );
+  }
   return { pipelines, heredocs, loops };
 }
 

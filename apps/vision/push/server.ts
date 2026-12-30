@@ -46,6 +46,9 @@ const queueSchema = z.object({
         hue: z.number(),
         picture: z.string().nullable(),
         createdAt: z.number().optional(),
+        languages: z
+          .array(z.object({ name: z.string(), share: z.number() }))
+          .optional(),
       }),
     )
     .optional(),

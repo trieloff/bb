@@ -27,6 +27,7 @@ export interface Cover {
   hue: number;
   picture: string | null;
   createdAt?: number;
+  languages?: { name: string; share: number }[];
 }
 
 export interface Queue {
@@ -64,6 +65,7 @@ export interface ThingCover {
   hue: number;
   picture?: string;
   createdAt?: number;
+  languages?: Record<string, number>;
 }
 
 export interface FlockState extends Partial<Water> {
@@ -180,11 +182,21 @@ function thingOf(
   const coverOf = (id?: string): ThingCover | undefined => {
     const cover = covers.find(({ threadId }) => threadId === id);
     if (!cover) return undefined;
-    const { hue, picture, createdAt } = cover;
+    const { hue, picture, createdAt, languages } = cover;
     return {
       hue,
       ...(picture === null ? {} : { picture }),
       ...(createdAt === undefined ? {} : { createdAt: seconds(createdAt) }),
+      ...(languages === undefined
+        ? {}
+        : {
+            languages: Object.fromEntries(
+              languages.map(({ name, share }) => [
+                name,
+                Math.round(share * 10),
+              ]),
+            ),
+          }),
     };
   };
   const cover = coverOf(entry.threadId);

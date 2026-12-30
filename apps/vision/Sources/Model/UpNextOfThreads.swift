@@ -2,8 +2,8 @@ import Foundation
 
 extension UpNext {
     init(
-        threads: [ThreadSummary], decisions: Decisions?, agenda: [Automation], at now: Date,
-        limit: Int = 12
+        threads: [ThreadSummary], decisions: Decisions?, agenda: [Automation],
+        later: [Attention.PutOff] = [], at now: Date, limit: Int = 12
     ) {
         let byID = Dictionary(threads.map { ($0.id, $0) }) { first, _ in first }
         let runs = threads.filter { $0.state == .running }
@@ -30,7 +30,8 @@ extension UpNext {
         }
 
         self.init(
-            runs: runs, automations: ahead, sleepers: Array(wakes.values), at: now, limit: limit)
+            runs: runs, automations: ahead, sleepers: Array(wakes.values),
+            later: later.filter { $0.until > now }, at: now, limit: limit)
     }
 
     private static func head(of thread: ThreadSummary, among all: [String: ThreadSummary]) -> String {

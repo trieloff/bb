@@ -183,7 +183,7 @@
             let commands = PaletteCommands.commands(of: [
                 .signs([deed("Unread"), deed("Snooze", isDisabled: true)]),
                 .section([
-                    .deed(deed("Pin")), .share(URL(string: "https://example.com")!),
+                    .deed(deed("Pin")), .share(.link(URL(string: "https://example.com")!)),
                     .deed(deed("Coordinator", isOn: true)),
                     .menu(
                         title: "Notifications", symbol: "bell",

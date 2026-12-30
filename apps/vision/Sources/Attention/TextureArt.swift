@@ -32,6 +32,12 @@ struct TextureArt: Hashable, Sendable {
     var scale: Double
     /// What it shows where there's no picture.
     var outline = Outline.peak
+    /// All textures it's made of there, the largest first. Empty if it's only one.
+    var parts: [ThreadDrawing.Part] = []
+    /// Where the pieces lie, so that no two threads have them at the same places.
+    var seed = 0
+    /// How deep the colour goes in a part of a mixture; nil if it isn't one.
+    var reach: SIMD2<Float>?
 
     /// How far the ground's texture goes, ever weaker.
     static let groundHeight = 150.0
@@ -39,12 +45,22 @@ struct TextureArt: Hashable, Sendable {
 
     /// A thread's drawing small. It's the same at every size, only finer or coarser.
     static func tile(
-        of threadID: String, _ texture: Texture?, hue: Int, isDark: Bool, side: Double, scale: Double
+        _ drawing: ThreadDrawing, isPlain: Bool = false, hue: Int, isDark: Bool, side: Double, scale: Double
     ) -> Self {
-        Self(
-            texture: texture, place: .tile, hue: hue, isDark: isDark,
-            size: CGSize(width: tileSide, height: tileSide), scale: side * scale / tileSide,
-            outline: Outline(threadID: threadID))
+        var art = Self(
+            texture: nil, place: .tile, hue: hue, isDark: isDark,
+            size: CGSize(width: tileSide, height: tileSide), scale: side * scale / tileSide)
+        art.take(drawing, isPlain: isPlain)
+        return art
+    }
+
+    /// - Parameter isPlain: whether there's only its colour and outline, for who wants more contrast.
+    mutating func take(_ drawing: ThreadDrawing, isPlain: Bool) {
+        outline = drawing.outline
+        guard !isPlain else { return }
+        texture = drawing.texture
+        parts = drawing.parts.count > 1 ? drawing.parts : []
+        seed = drawing.seed
     }
     private static let tileSide = 60.0
 
@@ -55,7 +71,9 @@ struct TextureArt: Hashable, Sendable {
         Int((points * scale - 0.001).rounded(.up))
     }
     var name: String {
-        "\(texture?.rawValue ?? -1) \(place) \(hue) \(isDark) \(isOnGlass) \(width)x\(height) \(scale) \(outline.rawValue)"
+        let mixture = parts.map { "\($0.texture.rawValue):\($0.tenths)" }.joined(separator: "+")
+        return "\(texture?.rawValue ?? -1) \(mixture) \(seed) \(place) \(hue) \(isDark) \(isOnGlass)"
+            + " \(width)x\(height) \(scale) \(outline.rawValue)"
     }
 
     /// - Parameter picture: what a band shows, as large as this.
@@ -73,22 +91,27 @@ struct TextureArt: Hashable, Sendable {
         return pixels?.image
     }
 
-    private func band(_ picture: Pixels?, bar: Double) -> Pixels {
-        switch texture {
-        case .print: return print(picture)
-        case .ribs: return ribs(picture.map { under($0, bar: bar) })
-        case .paper, .wash, .chalk, .mosaic, .facets, .knit:
+    func band(_ picture: Pixels?, bar: Double) -> Pixels {
+        if picture == nil, parts.count > 1 { return mixture() }
+        return switch texture {
+        case .print: print(picture)
+        case .ribs: ribs(picture.map { under($0, bar: bar) })
+        case .grain, nil: grain(picture.map { under($0, bar: bar) })
+        case let texture?:
             // In pieces, a picture couldn't be told any more.
-            if let picture { return framed(under(picture, bar: bar)) }
-            return switch texture {
-            case .paper: layers(isWash: false)
-            case .wash: layers(isWash: true)
-            case .chalk: chalk()
-            case .mosaic: mosaic()
-            case .facets: facets()
-            default: knit()
+            if let picture {
+                framed(under(picture, bar: bar))
+            } else {
+                switch texture {
+                case .paper: layers(isWash: false)
+                case .wash: layers(isWash: true)
+                case .chalk: chalk()
+                case .mosaic: mosaic()
+                case .facets: facets()
+                case .knit: knit()
+                default: painted(pattern())
+                }
             }
-        case .grain, nil: return grain(picture.map { under($0, bar: bar) })
         }
     }
 
@@ -128,7 +151,8 @@ struct TextureArt: Hashable, Sendable {
     var glow: SIMD3<Float> { isDark ? colour(0.278, 0.037) : colour(0.921, 0.027) }
 
     /// With fewer steps there'd be rings.
-    func ramp() -> [SIMD3<Float>] {
+    /// - Parameter turn: for another colour that's as light at each depth.
+    func ramp(_ turn: Double = 0) -> [SIMD3<Float>] {
         let tones = tones
         return (0..<Self.steps).map { step in
             let at = Float(step) / Float(Self.steps - 1)
@@ -138,7 +162,7 @@ struct TextureArt: Hashable, Sendable {
             func between(_ one: Double, _ other: Double) -> Double { one + (other - one) * share }
             return colour(
                 between(from.lightness, to.lightness), between(from.chroma, to.chroma),
-                between(from.turn, to.turn))
+                between(from.turn, to.turn) + turn)
         }
     }
     private static let steps = 2048
@@ -146,19 +170,28 @@ struct TextureArt: Hashable, Sendable {
     // MARK: - The hill
 
     /// How deep in the thread's outline a place is, from 0 to 1.
-    struct Hill {
+    struct Hill: Sendable {
+        let outline: Outline
         let isSky: Bool
-        let height: Float
-        /// Where it begins at each pixel from the left, as a share of the height.
+        let width, height: Float
+        /// Where a hill begins at each pixel from the left, as a share of the height.
         let edges: [Float]
         let soft: Float
+        let reach: SIMD2<Float>?
 
-        func depth(_ x: Int, _ y: Float) -> Float { clamp(slope(x, y)) }
+        func depth(_ x: Int, _ y: Float) -> Float {
+            let depth = clamp(slope(x, y))
+            return reach.map { mix($0.x, $0.y, depth) } ?? depth
+        }
 
         /// The same, going on above the outline and below its end.
         func slope(_ x: Int, _ y: Float) -> Float {
             let y = y / height
             if isSky { return smooth(0.10, 1.25, y) * 0.62 }
+            if edges.isEmpty {
+                // On a wide header a sun would become an egg.
+                return outline.slope(Float(x) / width, y, soft: soft, wide: min(1.6, width / height))
+            }
             return (y - edges[min(max(x, 0), edges.count - 1)]) / soft + 0.28
         }
     }
@@ -170,11 +203,13 @@ struct TextureArt: Hashable, Sendable {
         var isSky = false
         if case .sky = place { isSky = true }
         return Hill(
-            isSky: isSky, height: Float(height),
-            edges: (0..<width).map {
-                shape.top + shape.rise * (1 - Self.height(heights, at: Float($0) / Float(width)))
-            },
-            soft: shape.soft)
+            outline: outline, isSky: isSky, width: Float(width), height: Float(height),
+            edges: heights.map { heights in
+                (0..<width).map {
+                    shape.top + shape.rise * (1 - Self.height(heights, at: Float($0) / Float(width)))
+                }
+            } ?? [],
+            soft: shape.soft, reach: reach)
     }
 
     /// A smooth line through the points.
@@ -225,7 +260,7 @@ struct TextureArt: Hashable, Sendable {
         let (noise, hill, ramp, end) = (Noise(scale: scale, isOnGlass: isOnGlass), hill, ramp(), glow)
         let hasGrain = texture == .grain
         var crumbles = false
-        if hasGrain, case .band = place { crumbles = true }
+        if hasGrain, reach == nil, case .band = place { crumbles = true }
         let edge = 19 * Float(scale)
         return Pixels(width: width, height: height) { x, y in
             let n = hasGrain ? noise(x, y) : 0
@@ -434,9 +469,9 @@ struct TextureArt: Hashable, Sendable {
                     share * 0.62 + dots.ink(Float(x) + 0.5, Float(y) + 0.5) * strong.dots
                     * (0.35 + 0.65 * fade)
             case .ribs: share += shine[x] * strong.ribs * fade
-            case .chalk, .mosaic, .facets, .knit: share += trace(x, y) * traced * fade
             case .paper, .wash: share = (layers?(x, y) ?? 0) * traced
             case nil: break
+            default: share += trace(x, y) * traced * fade
             }
             if texture != .grain { share += (Noise.at(x, y, 5) - 0.5) * 0.02 * fade }
             if isOnGlass { return SIMD4(onGlass, clamp(share)) }
@@ -460,8 +495,8 @@ struct TextureArt: Hashable, Sendable {
                 case .grain:
                     smooth(0.12, 0.88, clamp(down * 1.25 - 0.12 + noise(x, y) * 0.34 * sin(.pi * down)))
                 case .print: dots.ink(Float(x) + 0.5, Float(y) + 0.5)
-                case .paper, .wash, .chalk, .mosaic, .facets, .knit: frayed(x, y).cover
                 case .ribs, nil: 0
+                default: frayed(x, y).cover
                 }
             return SIMD4(tint, cover)
         }

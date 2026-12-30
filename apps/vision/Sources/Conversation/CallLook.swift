@@ -137,6 +137,8 @@ enum CallLook: Equatable, Sendable {
         struct File: Decodable, Equatable, Sendable {
             let path: String
             let added, removed: Int
+            /// Only the two together are known, and about how they're divided.
+            let isRough: Bool
         }
         let files: [File]
         let count, added, removed: Int

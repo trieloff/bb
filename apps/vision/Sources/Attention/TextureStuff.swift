@@ -4,11 +4,14 @@ import Foundation
 /// in pixels from the top left, and each pattern is the same at a place whatever is around it.
 extension TextureArt {
     /// Large patterns shimmer less where a window is drawn anew at every angle.
-    private var grown: Float { Float(scale) * (isOnGlass ? 1.4 : 1) }
+    var grown: Float { Float(scale) * (isOnGlass ? 1.4 : 1) }
 
     /// How far the colour goes. In the dark the lightest one comes before the last, and small it has
     /// to do for the whole outline.
-    private var deepest: Float { place == .tile && isDark ? 0.76 : 1 }
+    var deepest: Float { place == .tile && isDark ? 0.76 : 1 }
+
+    /// Where the pieces of a texture without a grid begin.
+    private var start: Float { Float(seed % 97) }
 
     // MARK: - Noise
 
@@ -42,7 +45,7 @@ extension TextureArt {
     /// Sheets of paper, one on the other, or as many layers of thin paint.
     func layers(isWash: Bool) -> Pixels {
         let (hill, ramp) = (hill, ramp())
-        let points = Float(scale)
+        let (points, start) = (Float(scale), start)
         /// How much deeper a point further down is.
         let point = 1 / (hill.soft * Float(size.height))
         let starts: [Float] = [0.10, 0.30, 0.50, 0.70, 0.88]
@@ -51,7 +54,7 @@ extension TextureArt {
         let edges = starts.indices.map { layer in
             (0..<width).map { x in
                 let wave = Self.ragged(
-                    Float(x) / points / wide + Float(layer) * 7, 0.5, 50 + 10 * UInt32(layer))
+                    Float(x) / points / wide + Float(layer) * 7 + start, 0.5, 50 + 10 * UInt32(layer))
                 return ((wave - 0.5) * (isWash ? 0.20 : 0.16) - starts[layer]) / point
             }
         }
@@ -59,7 +62,7 @@ extension TextureArt {
         return Pixels(width: width, height: height) { x, y in
             var deep = hill.slope(x, Float(y)) / point
             let (across, down) = (Float(x) / points, Float(y) / points)
-            if isWash { deep += (Self.ragged(across / 40, down / 40, 90) - 0.5) * 0.22 / point }
+            if isWash { deep += (Self.ragged(across / 40 + start, down / 40, 90) - 0.5) * 0.22 / point }
             // How far below the last edge it is, and how far above the next one, in points.
             var (layer, past, next) = (0, Float(99), Float(99))
             for (index, edge) in edges.enumerated() {
@@ -75,7 +78,7 @@ extension TextureArt {
             if isWash {
                 // Paint gathers where it ends.
                 let pool = 0.10 * exp(-past / 1.5) + 0.05 * exp(-past / 7)
-                let clouds = (Self.waves(across / 24, down / 24, 70) - 0.5) * 0.14
+                let clouds = (Self.waves(across / 24 + start, down / 24, 70) - 0.5) * 0.14
                 let bare: Float = layer == 0 ? 0.3 : 1
                 return Self.tone(ramp, tones[layer] + pool + (clouds + fibre * 0.028) * bare)
             }
@@ -119,13 +122,13 @@ extension TextureArt {
         let columns, rows: Int
         let middles: [SIMD2<Float>]
 
-        init(side: Float, width: Int, height: Int) {
+        init(side: Float, width: Int, height: Int, seed: Int) {
             self.side = side
             columns = Int(Float(width) / side) + 6
             rows = Int(Float(height) / side) + 5
             middles = (0..<columns * rows).map { [columns] index in
                 let (column, row) = (index % columns - 3, index / columns - 2)
-                let shake = SIMD2(Noise.at(column, row, 21), Noise.at(column, row, 22)) - 0.5
+                let shake = SIMD2(Noise.at(column + seed, row, 21), Noise.at(column + seed, row, 22)) - 0.5
                 let start = SIMD2(Float(column) + 0.5 + (row.isMultiple(of: 2) ? 0 : 0.5), Float(row) + 0.5)
                 return (start + shake * 0.62) * side
             }
@@ -154,7 +157,9 @@ extension TextureArt {
         }
     }
 
-    private var stones: Stones { Stones(side: (place == .tile ? 10 : 8.5) * grown, width: width, height: height) }
+    private var stones: Stones {
+        Stones(side: (place == .tile ? 10 : 8.5) * grown, width: width, height: height, seed: seed % 97)
+    }
     /// How much of a pixel is stone rather than joint.
     private func isStone(_ edge: Float) -> Float {
         clamp((edge - (place == .tile ? 0.25 : 0.42) * grown) / 1.1 + 0.5)
@@ -165,7 +170,7 @@ extension TextureArt {
         let joint = isDark ? colour(0.17, 0.018, -8) : colour(0.945, 0.020, -10)
         let colours = stones.middles.enumerated().map { index, middle in
             let depth = hill.depth(Int(middle.x), middle.y)
-            let other = (Noise.at(index % stones.columns, index / stones.columns, 5) - 0.5) * 0.17
+            let other = (Noise.at(index % stones.columns + seed % 97, index / stones.columns, 5) - 0.5) * 0.17
             return Self.tone(ramp, (depth * 0.94 + other * smooth(-0.3, 0.25, depth) + 0.02) * deepest)
         }
         return Pixels(width: width, height: height) { x, y in
@@ -182,14 +187,14 @@ extension TextureArt {
         let corners: [SIMD2<Float>]
         let side, step: Float
 
-        init(side: Float, width: Int, height: Int) {
+        init(side: Float, width: Int, height: Int, seed: Int) {
             self.side = side
             step = side * 0.86
             columns = Int(Float(width) / side) + 7
             rows = Int(Float(height) / step) + 6
             corners = (0..<columns * rows).map { [columns, step] index in
                 let (column, row) = (index % columns - 3, index / columns - 2)
-                let shake = SIMD2(Noise.at(column, row, 31), Noise.at(column, row, 32)) - 0.5
+                let shake = SIMD2(Noise.at(column + seed, row, 31), Noise.at(column + seed, row, 32)) - 0.5
                 let start = SIMD2(Float(column) + (row.isMultiple(of: 2) ? 0 : 0.5), Float(row))
                 return (start + shake * 0.62) * SIMD2(side, step)
             }
@@ -232,7 +237,7 @@ extension TextureArt {
     }
 
     private func folds(_ side: Double) -> Folds {
-        Folds(side: Float(side * scale), width: width, height: height)
+        Folds(side: Float(side * scale), width: width, height: height, seed: seed % 97)
     }
     /// In a small picture there have to be a few.
     private var fold: Double { place == .tile ? 16 : 27 }
@@ -242,7 +247,7 @@ extension TextureArt {
         let colours = (0..<folds.count).map { index in
             let middle = folds.middle(index)
             let depth = hill.depth(Int(middle.x), middle.y)
-            let other = (Noise.at(index, 0, 7) - 0.5) * 0.24
+            let other = (Noise.at(index + seed % 97, 0, 7) - 0.5) * 0.24
             return Self.tone(ramp, (depth * 0.95 + other * smooth(-0.35, 0.3, depth) + 0.03) * deepest)
         }
         return Pixels(width: width, height: height) { x, y in colours[folds.at(x, y)] }
@@ -299,11 +304,12 @@ extension TextureArt {
     /// Paper and wash lie there in layers instead.
     func trace() -> (Int, Int) -> Float {
         switch texture {
+        case nil, .grain, .print, .ribs, .paper, .wash: return { _, _ in 0 }
         case .chalk: return { x, y in stroke(x, y) * 0.46 }
         case .mosaic:
             let stones = stones
             let tones = stones.middles.indices.map {
-                (Noise.at($0 % stones.columns, $0 / stones.columns, 5) - 0.5) * 0.42
+                (Noise.at($0 % stones.columns + seed % 97, $0 / stones.columns, 5) - 0.5) * 0.42
             }
             return { x, y in
                 let (stone, edge) = stones.at(x, y)
@@ -311,11 +317,15 @@ extension TextureArt {
             }
         case .facets:
             let folds = folds(fold)
-            return { x, y in (Noise.at(folds.at(x, y), 0, 7) - 0.5) * 0.55 }
+            return { x, y in (Noise.at(folds.at(x, y) + seed % 97, 0, 7) - 0.5) * 0.55 }
         case .knit:
             let stitches = stitches
             return { x, y in (stitches.at(x, y).yarn - 0.72) * 0.42 }
-        default: return { _, _ in 0 }
+        default:
+            // All of it as deep as the middle, for only the pattern to be left.
+            var flat = self
+            flat.reach = [0.5, 0.5]
+            return trace(of: flat.pattern())
         }
     }
 
@@ -406,6 +416,12 @@ extension TextureArt {
                 return (isGone ? 1 : max(gap, smooth(0.94, 1, down(Float(y) + 1))), 0)
             }
         case .grain, .print, .ribs, nil: return { _, _ in (0, 0) }
+        default:
+            let trace = trace()
+            return { x, y in
+                let down = down(Float(y) + 1)
+                return (smooth(-0.07, 0.07, down - 0.5 + trace(x, y) * 1.5 * sin(.pi * down)), 0)
+            }
         }
     }
 

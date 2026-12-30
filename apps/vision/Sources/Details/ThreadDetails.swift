@@ -38,7 +38,7 @@ struct ThreadDetails: View {
                 DetailsAutomations(thread: thread, room: room)
             }
             let servers = traces.servers(among: facts.servers, on: room.place.hostID)
-            if !servers.isEmpty { DetailsServers(servers: servers) }
+            if !servers.isEmpty { DetailsServers(servers: servers, shell: shell, onLeave: onLeave) }
             changes
             SideTabRows(room: room, pane: .details)
             header
@@ -121,7 +121,7 @@ struct ThreadDetails: View {
                         pull.attention == "conflicts" && pull.checks.state != "failing"
                             ? "Resolve the conflicts of pull request #\(pull.number)."
                             : "Fix the failing checks of pull request #\(pull.number).")
-                }, threadID: thread.id
+                }, threadID: thread.id, shell: shell, onLeave: onLeave
             )
         }
     }
@@ -257,6 +257,9 @@ struct ThreadDetails: View {
                     Button("Copy SHA", systemImage: "doc.on.doc") {
                         UIPasteboard.general.string = commit.sha
                     }
+                    PassingItems(
+                        parcel: Parcel("\(commit.shortSha) \(commit.subject)", in: shell.thread), shell: shell,
+                        open: onLeave)
                 }
             }
         }

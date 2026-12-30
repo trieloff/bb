@@ -7,6 +7,13 @@ import Testing
 @Suite("What the colour in a thread's header is made of")
 struct TextureTests {
     private static let kinds: [Texture?] = Texture.allCases + [nil]
+    private static let patterns = Texture.allCases.filter { !Texture.first.contains($0) }
+    /// Three at a time, each once in every place.
+    private static let mixtures: [[ThreadDrawing.Part]] = patterns.indices.map { index in
+        zip([0, 11, 5], [5, 3, 2]).map { step, tenths in
+            ThreadDrawing.Part(texture: patterns[(index + step) % patterns.count], tenths: tenths)
+        }
+    }
 
     private func art(
         _ texture: Texture?, _ place: TextureArt.Place, hue: Int = 225, isDark: Bool = false,
@@ -69,9 +76,51 @@ struct TextureTests {
         }
         let many = Dictionary(
             grouping: (0..<9000).map { Texture(threadID: "thr_\($0)", createdAt: .distantFuture) }) { $0 }
-        for texture in Texture.allCases {
+        for texture in Texture.first {
             #expect((880...1120).contains(many[texture]?.count ?? 0), "\(texture) isn't as frequent")
         }
+    }
+
+    @Test("A thread is drawn by what it's written in") func isMadeOfItsLanguages() {
+        func parts(_ thread: String, _ tenths: [String: Int]?) -> [ThreadDrawing.Part] {
+            ThreadDrawing(threadID: thread, createdAt: nil, languages: tenths.map(Languages.init(tenths:))).parts
+        }
+        #expect(
+            parts("thr_garden", ["shell": 1, "swift": 6, "typescript": 3]) == [
+                .init(texture: .feathers, tenths: 6), .init(texture: .quarters, tenths: 3),
+                .init(texture: .chalk, tenths: 1),
+            ])
+        // An older server says nothing, and then it's the thread's ID alone.
+        #expect(parts("thr_garden", nil) == [.init(texture: .print, tenths: 10)])
+        #expect(parts("thr_garden", [:]) == [.init(texture: .wash, tenths: 10)])
+        #expect(parts("thr_garden", ["cobol": 10]) == parts("thr_garden", [:]))
+        for index in 0..<500 {
+            // Both may have paper and wash.
+            let both = parts("thr_\(index)", ["text": 5, "swift": 5]).map(\.texture)
+            #expect(Set(both).count == 2, "\(both)")
+        }
+        #expect(Set(Language.allCases.map(\.pattern)) == Set(Self.patterns))
+    }
+
+    @Test("Each language has as much of the picture as its share", arguments: Outline.allCases)
+    func hasItsShare(outline: Outline) throws {
+        var art = art(.quarters, .open, hue: 40, CGSize(width: 120, height: 80))
+        art.outline = outline
+        let whole = try Seen(art)
+        art.parts = [.init(texture: .quarters, tenths: 7), .init(texture: .scallops, tenths: 3)]
+        let mixed = try Seen(art)
+        #expect(try Seen(art).parts == mixed.parts)
+        art.parts = art.parts.reversed()
+        #expect(try Seen(art).parts != mixed.parts && whole.parts != mixed.parts)
+        let slopes = (0..<80).flatMap { y in (0..<120).map { art.hill.slope($0, Float(y)) } }.sorted(by: >)
+        let end = slopes[slopes.count * 7 / 10]
+        // What's behind is lighter than all of what's in front.
+        let light = (0..<80).flatMap { y in
+            (0..<120).filter { art.hill.slope($0, Float(y)) < end }.map { Self.light(mixed.parts[y * 120 + $0]) }
+        }
+        #expect((0.24...0.36).contains(Double(light.count) / 9600), "\(light.count)")
+        let behind = light.reduce(0, +) / Double(light.count)
+        #expect(behind > mixed.parts.map(Self.light).reduce(0, +) / 9600 + 0.05)
     }
 
     @Test(
@@ -89,7 +138,8 @@ struct TextureTests {
 
     @Test("Words are legible on every spot of the ground", arguments: Texture.allCases, [false, true])
     func isLegible(texture: Texture, isDark: Bool) throws {
-        for hue in stride(from: 0, to: 360, by: 15) {
+        // The ground's own tones are the same for all patterns.
+        for hue in stride(from: 0, to: 360, by: Texture.first.contains(texture) ? 15 : 90) {
             let seen = try Seen(
                 art(texture, .ground, hue: hue, isDark: isDark, CGSize(width: 60, height: 150)))
             let sorted = seen.parts.sorted { Self.light($0) < Self.light($1) }
@@ -183,7 +233,7 @@ struct TextureTests {
 
     @Test(
         "A picture stays whole, and its lower edge is made of the texture",
-        arguments: [Texture.paper, .wash, .chalk, .mosaic, .facets, .knit], [false, true])
+        arguments: Texture.allCases.filter { ![.grain, .print, .ribs].contains($0) }, [false, true])
     func framesPictures(texture: Texture, isDark: Bool) throws {
         let art = art(texture, .band(bar: 0), hue: 67, isDark: isDark, CGSize(width: 120, height: 80))
         let picture = try #require(
@@ -227,7 +277,7 @@ struct TextureTests {
 
     @Test("A thread has the same outline for good, whatever its texture") func hasAnOutline() {
         let known: [(String, Outline)] = [
-            ("thr_garden", .valley), ("thr_kitchen", .level), ("thr_lamps", .peakRight),
+            ("thr_garden", .valley), ("thr_kitchen", .arch), ("thr_lamps", .falling),
         ]
         for (thread, outline) in known { #expect(Outline(threadID: thread) == outline, "\(thread)") }
         var looks: [String: Int] = [:]
@@ -235,16 +285,15 @@ struct TextureTests {
             let id = "thr_\(index)"
             looks["\(Outline(threadID: id)) \(Texture(threadID: id, createdAt: .distantFuture))", default: 0] += 1
         }
-        #expect(looks.count == Outline.allCases.count * Texture.allCases.count)
-        #expect(looks.values.allSatisfy { (120...280).contains($0) }, "\(looks)")
+        #expect(looks.count == Outline.allCases.count * Texture.first.count)
+        #expect(looks.values.allSatisfy { (80...150).contains($0) }, "\(looks)")
     }
 
     /// Threads of one project have neighbouring colours, so that has to do.
     @Test("Outlines can be told apart where they're small", arguments: Texture.allCases, [false, true])
     func tellsThreadsApart(texture: Texture, isDark: Bool) throws {
         let seen = try Outline.allCases.map { outline in
-            var art = TextureArt.tile(
-                of: "thr_a", texture, hue: 225, isDark: isDark, side: 24, scale: 2)
+            var art = art(texture, .tile, isDark: isDark, CGSize(width: 60, height: 60), scale: 0.8)
             art.outline = outline
             let seen = try Seen(art)
             #expect((seen.width, seen.height) == (48, 48))
@@ -253,15 +302,45 @@ struct TextureTests {
         for one in seen.indices {
             for other in seen.indices where other > one {
                 let apart = zip(seen[one], seen[other]).map { abs($0 - $1) }.reduce(0, +) / Double(48 * 48)
-                #expect(apart > (isDark ? 0.02 : 0.06), "\(Outline.allCases[one]), \(Outline.allCases[other])")
+                // A pattern has tones of its own besides.
+                let least = Texture.first.contains(texture) ? (isDark ? 0.02 : 0.06) : isDark ? 0.003 : 0.02
+                #expect(apart > least, "\(Outline.allCases[one]), \(Outline.allCases[other])")
             }
         }
     }
 
     @Test("An outline stays within its place", arguments: Outline.allCases) func staysInside(outline: Outline) {
-        #expect(outline.heights.count == 9)
-        let line = (0...100).map { TextureArt.height(outline.heights, at: Float($0) / 100) }
-        #expect(line.allSatisfy { $0.isFinite && (0...1).contains($0) })
+        if let heights = outline.heights {
+            #expect(heights.count == 9)
+            let line = (0...100).map { TextureArt.height(heights, at: Float($0) / 100) }
+            #expect(line.allSatisfy { $0.isFinite && (0...1).contains($0) })
+        }
+        for place in [TextureArt.Place.tile, .open, .band(bar: 0)] {
+            var art = art(nil, place, CGSize(width: 60, height: 60))
+            art.outline = outline
+            let depths = (0..<3600).map { art.hill.depth($0 % 60, Float($0 / 60)) }
+            #expect(depths.contains { $0 < 0.4 } && depths.contains { $0 > 0.6 }, "It's all the same at \(place)")
+        }
+    }
+
+    /// White on Work's tiles, where the veil begins to be thick.
+    @Test("Words are legible on Work's tiles", arguments: patterns.map { [.init(texture: $0, tenths: 10)] } + mixtures)
+    func isLegibleInWork(parts: [ThreadDrawing.Part]) throws {
+        for (hue, outline) in [(60, Outline.level), (120, .level), (180, .level), (240, .above)] {
+            var art = art(parts[0].texture, .open, hue: hue, isDark: true, CGSize(width: 120, height: 40))
+            (art.parts, art.outline) = (parts.count > 1 ? parts : [], outline)
+            let seen = try Seen(art)
+            let veil = SIMD3<Double>(Oklab.screen(0.17, 0.035, Double(hue))) / 255
+            for y in stride(from: 0, to: 40, by: 4) {
+                for x in stride(from: 0, to: 120, by: 4) {
+                    var sum = SIMD3<Double>.zero
+                    for row in y..<y + 4 { for column in x..<x + 4 { sum += seen.parts[row * 120 + column] } }
+                    let ground = sum / 16 * (1 - 0.32) + veil * 0.32
+                    let contrast = Self.contrast(.one, 1, on: ground)
+                    #expect(contrast >= 4.5, "\(contrast) at \(hue), \(x), \(y)")
+                }
+            }
+        }
     }
 
     @Test("There's nothing to draw before the window is laid out") func needsRoom() {

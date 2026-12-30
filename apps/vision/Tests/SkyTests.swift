@@ -271,14 +271,15 @@ struct SkyTests {
         let json = """
             {"covers":[{"threadId":"thr_a","hue":52,"hueFrom":"picture","total":14,
               "pictures":[{"hash":"ab12","width":900,"height":600,"from":"user"},
-                {"hash":"cd34","width":900,"height":600,"from":"readme"}],
+                {"hash":"cd34","width":900,"height":600,"from":"readme"}],"languages":[{"name":"swift","share":0.8},{"name":"text","share":0.2}],
               "turns":{"from":1,"step":2.5,"counts":[1,0,3]},"later":true},
              {"threadId":"thr_b","hue":7,"hueFrom":"name","pictures":[],"total":null,"turns":null}]}
             """
         let covers = try JSONDecoder().decode(Answer.self, from: Data(json.utf8)).covers
         #expect(covers[0].pictures.map(\.hash) == ["ab12", "cd34"])
         #expect(covers[0].own.map(\.hash) == ["ab12"], "A project's stands for all its threads")
-        #expect(covers[1].total == nil)
+        #expect(covers[1].total == nil && covers[1].languages == nil)
+        #expect(covers[0].languages?.shares.map(\.language) == [.swift, .text])
         #expect(try JSONDecoder().decode([Cover].self, from: JSONEncoder().encode(covers)) == covers)
     }
 }

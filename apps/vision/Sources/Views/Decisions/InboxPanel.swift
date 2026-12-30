@@ -57,7 +57,7 @@ struct InboxPanel: View {
         .environment(\.designHeight, designHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(.contextMenuPreview, shape)
-        .contextMenu { EntryActions(focus: focus, entry: entry, open: opening) }
+        .contextMenu { EntryActions(focus: focus, entry: entry, open: opening, hasField: hasField) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("panel")
     }

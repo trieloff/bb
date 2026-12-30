@@ -189,13 +189,14 @@ extension UpNext.Mark {
         switch kind {
         case .automation(let item): [item.name]
         case .waking(let sleepers): sleepers.map(\.name)
+        case .returning(let things): things.map(\.entry.text)
         }
     }
 
     var symbol: String {
         switch kind {
         case .automation: UpNext.Automation.symbol
-        case .waking: "moon.zzz"
+        case .waking, .returning: "moon.zzz"
         }
     }
 
@@ -203,6 +204,7 @@ extension UpNext.Mark {
         switch kind {
         case .automation(let item): item.threadID
         case .waking(let sleepers): sleepers.first?.id
+        case .returning(let things): things.first?.entry.threadID
         }
     }
 
@@ -210,7 +212,7 @@ extension UpNext.Mark {
     func spoken(from now: Date) -> String {
         let time = date.when(from: now, in: .sentence)
         switch kind {
-        case .automation: return "\(names.formatted()), \(time)"
+        case .automation, .returning: return "\(names.formatted()), \(time)"
         case .waking(let sleepers): return "\(names.formatted()) \(sleepers.count == 1 ? "wakes" : "wake") by \(time)"
         }
     }

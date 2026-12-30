@@ -85,8 +85,9 @@ export function readFile(shell: Shell, output: string): FileLook | null {
   const isFirst = !SAYS_NOTHING.test(calls[0]?.[0]?.[0] ?? "");
   if (!first || !isFirst || readings.includes(null)) return null;
   const text = output.split("\n").slice(0, first.most).join("\n");
-  const look = file(first.path, text, first.from);
   const paths = readings.flatMap((reading) => reading?.path ?? []);
+  if (paths.some((path) => SECRET.test(path))) return null;
+  const look = file(first.path, text, first.from);
   return look === null
     ? null
     : {
