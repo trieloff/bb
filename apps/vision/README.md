@@ -753,6 +753,11 @@ The orb in the talk shows whether it's connecting, listening, working, speaking 
 moves. CarPlay takes five such states, each a picture of 150 points that goes around in at most
 five seconds. The frames are the files in `Sources/Car/Orb`, 300 pixels wide.
 
+Its metal mirrors the pictures and the colour of the thread it's about. `CarOrb` paints those
+frames ahead, from the maps in `Sources/Car/OrbMaps`: once a card is open, or the talk is
+about a thread that waits. The talk never waits for them. CarPlay fixes the pictures of a talk's
+screen when it's made, so one that isn't ready, or without a thread, has the icon's light.
+
 Once the talk ends, the list is there. Without anything in it, it says that the talk ended,
 and whether it's still reading or there's nothing to decide. After five seconds without an
 answer it says that it can't reach bb, with "Try again".

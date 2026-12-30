@@ -6,22 +6,24 @@ import SwiftUI
 enum CarSign {
     // MARK: - The talk
 
-    /// The orb, by the states of the talk. The frames are files, as iOS may refuse to draw
-    /// them while the iPhone is locked. One set goes with light and dark.
-    static func voice(_ state: CarPlan.Voice) -> UIImage {
-        let frames = files(of: state).compactMap { file in
-            (try? Data(contentsOf: file)).flatMap { UIImage(data: $0, scale: 2) }
-        }
-        guard frames.count > 1, !UIAccessibility.isReduceMotionEnabled else {
-            return frames.isEmpty ? UIImage() : frames[Int(state.orb.still * Double(frames.count))]
-        }
+    static func voice(_ state: CarPlan.Voice, _ frames: [UIImage]) -> UIImage {
+        guard frames.count > 1 else { return frames.first ?? UIImage() }
         return UIImage.animatedImage(with: frames, duration: state.orb.loop) ?? frames[0]
     }
 
-    static func files(of state: CarPlan.Voice) -> [URL] {
-        (Bundle.main.urls(forResourcesWithExtension: "heic", subdirectory: "Orb") ?? [])
+    /// Its pixels are there only while somebody draws it.
+    nonisolated static func unpacked(_ data: Data) -> UIImage? {
+        CGImageSourceCreateWithData(data as CFData, nil)
+            .flatMap { CGImageSourceCreateImageAtIndex($0, 0, [kCGImageSourceShouldCache: false] as CFDictionary) }
+            .map { UIImage(cgImage: $0, scale: 2, orientation: .up) }
+    }
+
+    /// - Parameter isStill: for only the one in which it says most.
+    nonisolated static func files(of state: CarPlan.Voice, in folder: String, isStill: Bool) -> [URL] {
+        let all = (Bundle.main.urls(forResourcesWithExtension: "heic", subdirectory: folder) ?? [])
             .filter { $0.lastPathComponent.hasPrefix("\(state.rawValue)-") }
             .sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return isStill && !all.isEmpty ? [all[Int(state.orb.still * Double(all.count))]] : all
     }
 
     /// The icon's blue and green, softly behind the talk.

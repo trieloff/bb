@@ -117,9 +117,35 @@
         }
 
         /// CarPlay shows nothing for a picture that's missing, and takes no more than five states.
-        @Test func hasTheOrbForEveryState() {
-            #expect(CarPlan.Voice.allCases.map { CarSign.files(of: $0).count } == [30, 24, 30, 36, 1])
-            #expect(CarSign.voice(.muted).size == CGSize(width: 150, height: 150))
+        @Test func hasTheOrbForEveryState() async {
+            func counts(_ folder: String) -> [Int] {
+                CarPlan.Voice.allCases.map { CarSign.files(of: $0, in: folder, isStill: false).count }
+            }
+            #expect(counts("Orb") == [30, 24, 30, 36, 1])
+            #expect(counts("OrbMaps") == [30, 24, 30, 36, 0])
+            #expect(CarSign.files(of: .muted, in: "Orb", isStill: true).count == 1)
+            let plain = await CarOrb().plain.value
+            #expect(plain[.speaking]?.count ?? 0 > 0)
+            #expect(plain[.muted]?.first?.size == CGSize(width: 150, height: 150))
+        }
+
+        @Test func paintsWhatTheTalkIsAboutAndLetsGoOfIt() async {
+            let orb = CarOrb()
+            // With its coordinator's look.
+            orb.mirror(.init(threadID: "a", look: ThreadLook(threadID: "b", hue: 20)), isStill: true) { _ in nil }
+            // The talk doesn't wait for it.
+            #expect(orb.frames(about: "a") == nil)
+            await orb.painting?.value
+            #expect(orb.frames(about: "a")?.count == 4)
+            #expect(orb.frames(about: "a")?[.speaking]?.first?.size == CGSize(width: 150, height: 150))
+            #expect(orb.frames(about: "b") == nil && orb.frames(about: nil) == nil)
+            orb.mirror(nil) { _ in nil }
+            #expect(orb.frames(about: "a") == nil)
+            // With a picture that doesn't come, it stays as it is.
+            let look = ThreadLook(threadID: "a", hue: 20, picture: "cafe")
+            orb.mirror(.init(threadID: "a", look: look), isStill: true) { _ in nil }
+            await orb.painting?.value
+            #expect(orb.frames(about: "a") == nil)
         }
 
         @Test func saysWhatKeepsItFromTheServer() async {

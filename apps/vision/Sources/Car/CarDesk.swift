@@ -9,6 +9,7 @@ import UIKit
 final class CarDesk {
     let line: OpenLine
     let desk = AttentionDesk()
+    let orb = CarOrb()
     private(set) var problem: CarPlan.Problem?
     @ObservationIgnored private let link: ServerLink?
     /// The designs and photos one can choose from, small enough for the car's screen.
@@ -111,6 +112,15 @@ final class CarDesk {
         }
     }
 
+    /// Has the orb ready for a talk about a thread, or lets go of it.
+    func mirror(_ threadID: String?) {
+        let entry = threadID.flatMap { id in stops?.flatMap(\.entries).first { $0.threadID == id } }
+        orb.mirror(entry.map { .init(threadID: $0.threadID, look: $0.look ?? $0.shown) }) { [link] hash in
+            if let picture = Thumbnails.image(hash) { return picture }
+            return (try? await link?.picture(hash)).flatMap(Thumbnails.square)
+        }
+    }
+
     /// Brings those that aren't here yet. One that didn't get through is tried again with
     /// the next news.
     private func fetchPictures() {
@@ -170,6 +180,7 @@ final class CarDesk {
     func close() {
         follow(false)
         line.hangUp()
+        mirror(nil)
         // An answer that's still held goes out.
         Task { [desk] in await desk.release() }
     }

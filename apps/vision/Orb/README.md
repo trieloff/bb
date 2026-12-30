@@ -38,7 +38,9 @@ When several are true: connecting, speaking, working, muted, listening.
 Order them connecting first. With Reduce Motion, give it the frame at `still * frames` alone.
 
 The frames lie in `../Sources/Car/Orb`. After a change to `orb.json` or `orb.shader`, make them anew there with
-`orb frames`; the top of `tools/orb.swift` says how.
+`orb frames`; the top of `tools/orb.swift` says how. What `OrbPaint` needs for a thread's own is in
+`../Sources/Car/OrbMaps`, made by `orb maps`. It can't take the place of the frames: from the maps the icon's
+light comes out as one teal instead of blue above and green below, and painting takes longer than a talk may wait.
 
 Send the frames as files. Drawing them in the app needs the GPU, which iOS may refuse while the phone is locked.
 
