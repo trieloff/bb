@@ -4,11 +4,30 @@ import Foundation
 enum ThreadAsk: Identifiable, Equatable, Sendable {
     /// One way to answer.
     struct Choice: Decodable, Equatable, Identifiable, Sendable {
-        enum Role: String, Decodable, Sendable { case main, other, deny }
-        let id, title: String
-        let role: Role
+        enum Decision: String, Decodable, Sendable {
+            case once = "allow_once"
+            case always = "allow_for_session"
+            case deny
+        }
+        let decision: Decision
         /// What the server wants to hear, as JSON.
         let resolution: String
+
+        var id: String { decision.rawValue }
+
+        private enum CodingKeys: String, CodingKey {
+            case decision = "id"
+            case resolution
+        }
+
+        /// As in the Inbox.
+        func words(forPlan isPlan: Bool) -> AnswerWords {
+            switch decision {
+            case .once: isPlan ? .startPlan : .allowOnce
+            case .always: isPlan ? .startPlan : .allowAlways
+            case .deny: isPlan ? .changePlan : .deny
+            }
+        }
     }
 
     struct Inquiry: Decodable, Equatable, Sendable {

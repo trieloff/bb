@@ -17,7 +17,16 @@ struct SurfaceTests {
             let kinds, ids: [String]?
             let hasMissing, hasActions: Bool?
             let messages: Int?
+            /// What its calls give, by component and property.
+            let results: [String: JSONValue]?
             var testDescription: String { file }
+        }
+        struct Call: Decodable, CustomTestStringConvertible {
+            let why: String
+            let args: [String: JSONValue]
+            let value: JSONValue?
+            let fails: Bool?
+            var testDescription: String { why }
         }
         struct Component: Decodable {
             let valid: Bool
@@ -48,6 +57,7 @@ struct SurfaceTests {
         let numbers: [JSONValue]
         let addresses: [Address]
         let places: [Place]
+        let calls: [Call]
     }
 
     private final class Here {}
@@ -72,6 +82,10 @@ struct SurfaceTests {
         #expect(samples.limits["messages"] == SurfaceText.Limit.messages)
         #expect(samples.limits["components"] == SurfaceText.Limit.components)
         #expect(samples.limits["depth"] == SurfaceText.Limit.depth)
+        #expect(samples.limits["codeBytes"] == SurfaceText.Limit.code)
+        #expect(samples.limits["resultBytes"] == SurfaceText.Limit.result)
+        #expect(samples.limits["callMemoryBytes"] == SurfaceText.Limit.callMemory)
+        #expect(samples.limits["callMilliseconds"] == Int(SurfaceText.Limit.callSeconds * 1000))
     }
 
     @Test(arguments: surfaces) func readsASurface(sample: Samples.Surface) throws {
@@ -423,7 +437,7 @@ struct SurfaceHeightTests {
         #expect(height > 20)
     }
 
-    @Test(arguments: ["report", "form", "options", "compare", "template"], [390.0, 820.0])
+    @Test(arguments: ["report", "form", "options", "compare", "template", "calculator"], [390.0, 820.0])
     func comesToRest(sample: String, width: Double) async throws {
         let heights = try await heights(of: "\(sample).a2ui.json", width: width)
         #expect((1...4).contains(heights.count), "\(heights)")

@@ -17,7 +17,8 @@ final class Palette {
         }
 
         enum Sign: Equatable {
-            case thread(letters: String, SkyColours?)
+            /// Its picture and colour may come only later, so the row asks for them as it's drawn.
+            case thread(id: String, name: String)
             case project(id: String, name: String)
             case symbol(String)
         }
@@ -25,10 +26,14 @@ final class Palette {
         let aim: Aim
         let sign: Sign
         let title: MarkedText
+        /// Whether there's something new in the thread.
+        var isNew = false
         /// The project a thread belongs to.
         var place: String?
         /// At the end: how old it is, or its keys.
         var note: String?
+        /// In place of a note, that it's done with.
+        var ending: Ending?
 
         var id: String {
             switch aim {
@@ -149,60 +154,5 @@ final class Palette {
             if search == self.search { break }
         }
         return chosen
-    }
-}
-
-/// One line of what bb's own code found.
-struct PaletteHit: Decodable, Equatable, Sendable {
-    enum Kind: String, Decodable, Sendable { case thread, project, command }
-    let kind: Kind
-    let id, title: String
-    let marks: [[Int]]
-    let projectId, place: String?
-    let isArchived: Bool
-
-    var marked: MarkedText {
-        MarkedText(title, ranges: marks.compactMap { $0.count == 2 && $0[0] <= $0[1] ? $0[0]..<$0[1] : nil })
-    }
-}
-
-/// The threads and projects there are, as bb's own code learns them.
-struct PalettePlaces: Encodable, Sendable {
-    struct Thread: Encodable, Sendable {
-        let id, title, projectId: String
-        let updatedAt: Double
-    }
-
-    struct Project: Encodable, Sendable {
-        let id, name: String
-        let usedAt: Double
-        let isPersonal: Bool
-    }
-
-    let threads: [Thread]
-    let projects: [Project]
-
-    init(_ projects: [ProjectSummary]) {
-        threads = projects.flatMap(\.threads).map {
-            Thread(
-                id: $0.id, title: $0.title, projectId: $0.projectID,
-                updatedAt: $0.updatedAt.timeIntervalSince1970 * 1000)
-        }
-        self.projects = projects.map {
-            Project(
-                id: $0.id, name: $0.name, usedAt: $0.usedAt.timeIntervalSince1970 * 1000,
-                isPersonal: $0.isPersonal)
-        }
-    }
-}
-
-extension TimelineEngine {
-    func learnPlaces(of server: String, _ places: PalettePlaces) throws {
-        let json = String(decoding: try JSONEncoder().encode(places), as: UTF8.self)
-        _ = try call("learnPlaces", server, json, on: code)
-    }
-
-    func palette(_ question: PromptQuestion) throws -> [PaletteHit] {
-        try answer("searchPalette", question)
     }
 }

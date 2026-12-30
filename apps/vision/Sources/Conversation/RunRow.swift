@@ -9,6 +9,7 @@ struct RunRow: View {
     let run: AgentRun
     @State private var place = Nearness.far
     @State private var opened: Opened?
+    @Namespace private var space
 
     private struct Opened: Identifiable { let id: AgentCall.ID }
 
@@ -22,6 +23,7 @@ struct RunRow: View {
                         CallCard.width(call, scale, in: column)
                     } card: { call in
                         CallCard(call: call, scale: scale) { opened = Opened(id: call.id) }
+                            .grows(call.id, isOpen: opened?.id == call.id, in: space)
                     }
                 }
                 .accessibilityElement(children: .contain)
@@ -32,7 +34,7 @@ struct RunRow: View {
         }
         .presentsSheet(item: $opened) { opened in
             if let call = run.calls.first(where: { $0.id == opened.id }) {
-                CallSheet(call: call)
+                CallSheet(call: call).grown(from: call.id, in: space)
             }
         }
         .holdsRow(opened != nil)
@@ -205,7 +207,7 @@ struct CallTitle: View {
     private var sign: some View {
         switch call.state {
         case .running: ProgressView().controlSize(.mini)
-        case .waiting: Image(systemName: "hand.raised.fill").foregroundStyle(ink(.yellow))
+        case .waiting: Image(systemName: Attention.Entry.Kind.approval.symbol).signed(in: .asking)
         case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(ink(.red))
         case .stopped: Image(systemName: "stop.circle").foregroundStyle(.secondary)
         case .done:
@@ -257,6 +259,8 @@ struct CallSheet: View {
                 .background { TerminalText.Paper.color.ignoresSafeArea() }
                 .navigationTitle(call.title)
                 .navigationBarTitleDisplayMode(.inline)
+                // Its own alone: with a scheme for all of the sheet, what's behind it turns dark, too.
+                .toolbarColorScheme(.dark, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Close", systemImage: "xmark", role: .close) { dismiss() }
@@ -266,7 +270,6 @@ struct CallSheet: View {
                 }
         }
         .environment(\.colorScheme, .dark)
-        .preferredColorScheme(.dark)
         #if os(visionOS)
             .frame(minWidth: 900, minHeight: 680)
         #else

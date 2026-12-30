@@ -62,3 +62,36 @@ extension ProjectSummary {
         max(usedAt, state?.usedAt ?? .distantPast)
     }
 }
+
+extension Decisions {
+    /// Who looks after each project, if someone does: of several, who has the fewest others, and
+    /// then who did something last.
+    func coordinators(of projects: [ProjectSummary]) -> [String: ThreadSummary] {
+        let all = projects.flatMap(\.threads).compactMap { thread in
+            coordinators[thread.id].map { (thread: thread, projects: $0.projectIDs ?? [thread.projectID]) }
+        }
+        .sorted {
+            ($0.projects.count, $1.thread.updatedAt, $0.thread.id)
+                < ($1.projects.count, $0.thread.updatedAt, $1.thread.id)
+        }
+        return all.reduce(into: [:]) { found, one in
+            for project in one.projects where found[project] == nil { found[project] = one.thread }
+        }
+    }
+}
+
+extension ThreadBoard {
+    func coordinator(ofProject id: String) -> ThreadSummary? {
+        decisions?.coordinators(of: projects)[id]
+    }
+
+    /// The open pull requests of a project. A coordinator knows of all, if it has no other project.
+    func openPulls(in project: ProjectSummary) -> Int {
+        if let thread = coordinator(ofProject: project.id), let coordinator = decisions?.coordinators[thread.id],
+            (coordinator.projectIDs ?? [thread.projectID]).count == 1, let metrics = coordinator.metrics
+        {
+            return metrics.open
+        }
+        return Set(project.threads.flatMap(pullRequests).filter { $0.state == .open }.map(\.url)).count
+    }
+}

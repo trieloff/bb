@@ -1,35 +1,16 @@
 import SwiftUI
 
 extension ThreadSummary.State {
+    /// Nothing says of a thread that it rests, except where its sign has a place of its own.
+    static let resting = "bubble.left.and.bubble.right"
+
     var symbol: String {
         switch self {
-        case .needsYou: "questionmark.circle.fill"
-        case .failed: "exclamationmark.triangle.fill"
-        case .running: "circle.dotted"
-        case .unread: "inset.filled.circle"
-        case .idle: "circle"
+        case .needsYou: Attention.Entry.Kind.question.symbol
+        case .failed: Attention.Entry.Kind.failed.symbol
+        case .running: "gearshape"
+        case .unread: NewsSign.symbol
+        case .idle: Self.resting
         }
-    }
-
-    var color: Color {
-        switch self {
-        case .needsYou: .orange
-        case .failed: .red
-        case .running: .blue
-        case .unread: .green
-        case .idle: .gray
-        }
-    }
-}
-
-struct StateBadge: View {
-    @Environment(\.accessibilityReduceMotion) private var reducesMotion
-    let state: ThreadSummary.State
-
-    var body: some View {
-        Image(systemName: state.symbol)
-            .symbolEffect(.rotate, options: .repeat(.continuous), isActive: state == .running && !reducesMotion)
-            .foregroundStyle(state == .idle ? AnyShapeStyle(.tertiary) : AnyShapeStyle(state.color))
-            .accessibilityLabel(state.label)
     }
 }

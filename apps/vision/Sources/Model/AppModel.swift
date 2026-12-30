@@ -180,7 +180,7 @@ final class AppModel {
         if activeProfileID == profile.id { activeProfileID = profiles.first?.id }
         save()
         board.attach(activeProfile.map(session(for:)))
-        ThreadPictures.forget(profile.id)
+        PictureFinder.forget(profile.id)
         ThreadCovers.forget(profile.id)
         PageToolbar.forget(profile.id, in: .standard)
         ProjectPictures.forget(profile.id)

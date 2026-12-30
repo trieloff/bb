@@ -38,7 +38,7 @@ struct UpNextView: View {
         let runs = Array(next.runs.prefix(limit))
         let others = next.runs.count - runs.count
         return VStack(alignment: .leading, spacing: 10) {
-            Text(runs.isEmpty ? "Up next" : "At work")
+            Text(runs.isEmpty ? "Up next" : Word.atWork)
                 .font(.title3.bold())
                 .foregroundStyle(Shade.words)
                 .padding(.horizontal, 4)
@@ -100,6 +100,10 @@ struct UpNextView: View {
                 time(Text(run.since.stretch(until: now)))
                 Color.clear.frame(width: lane + 14, height: 1)
                     .anchorPreference(key: Spots.self, value: .bounds) { [.run(run.id): $0] }
+                // Large words need all the room.
+                if !typeSize.isAccessibilitySize {
+                    ThreadTile(id: run.id, name: run.name, side: 24).padding(.trailing, 10)
+                }
                 layout {
                     Text(run.name).foregroundStyle(Shade.words)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -121,7 +125,7 @@ struct UpNextView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(
-            "\(run.name), at work for \(run.since.span(until: now)), "
+            "\(run.name), \(Word.working.lowercased()) for \(run.since.span(until: now)), "
                 + (end.map { "maybe done around \($0.guess(from: now))" } ?? "just started"))
         .accessibilityIdentifier("up-next-run")
         .readiesThread(run.id)
@@ -192,7 +196,9 @@ struct UpNextView: View {
             HStack(spacing: 10) {
                 Names(names: sleepers.map(\.name))
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "moon.zzz")
+                if let snooze = sleepers.first.flatMap({ board.decisions?.snoozes[$0.id] }) {
+                    ProgressRing(sign: .snooze(since: snooze.since, until: snooze.until))
+                }
             }
             .font(.subheadline)
             .foregroundStyle(Shade.softWords)

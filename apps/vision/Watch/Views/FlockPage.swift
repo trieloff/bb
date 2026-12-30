@@ -15,7 +15,7 @@ struct FlockPage: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                [isCalm ? "Nothing for you" : nil, desk.attention?.calm, desk.water?.spoken]
+                [isCalm ? Word.nothing : nil, desk.attention?.calm, desk.water?.spoken]
                     .compactMap(\.self).joined(separator: ". ")
             )
             .accessibilityIdentifier(isCalm ? "nothing-waits" : "flock")
@@ -29,7 +29,7 @@ struct FlockPage: View {
             if working > 0 {
                 Text("\(working)").font(.system(.largeTitle, weight: .medium)).monospacedDigit()
                     .foregroundStyle(Shade.going)
-                Text("at work").wristFont(.small)
+                Text(Word.atWork.lowercased()).wristFont(.small)
             } else {
                 Image(systemName: "checkmark").font(.title2.weight(.semibold))
                     .foregroundStyle(Shade.going)
@@ -89,7 +89,7 @@ struct MatesPage: View {
     private func sign(_ pace: Pace) -> some View {
         switch pace.state {
         case .waiting(let kind):
-            Image(systemName: kind.symbol).font(.title3).foregroundStyle(kind.shade)
+            Image(systemName: kind.symbol).font(.title3).signed(in: kind.shade)
                 .accessibilityLabel(kind.spoken)
         case .working: Circle().fill(Shade.going).frame(width: 9)
         case .resting: Circle().fill(Shade.hollow).frame(width: 9)
@@ -130,7 +130,7 @@ struct MatePage: View {
                         Button {
                             desk.go(to: stop)
                         } label: {
-                            Image(systemName: stop.kind.bareSymbol).foregroundStyle(stop.kind.shade)
+                            Image(systemName: stop.kind.symbol).signed(in: stop.kind.shade)
                         }
                         .accessibilityLabel(stop.kind.spoken)
                     } else {

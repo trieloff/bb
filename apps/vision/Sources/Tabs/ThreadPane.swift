@@ -18,6 +18,9 @@ struct ThreadPane<Page: View>: View {
         layout(
             ThreadScreen(shell: shell, thread: thread, isOnShow: isOnShow, cover: cover, look: look)
         )
+        #if targetEnvironment(macCatalyst)
+            .modifier(ClearOfInspector())
+        #endif
         .colours(of: sky)
         .transaction(value: sky) { if look.fades { $0.animation = .easeOut(duration: 0.3) } }
         .onChange(of: Beside(isOnShow: isOnShow, sky: sky), initial: true) { _, beside in
@@ -28,12 +31,13 @@ struct ThreadPane<Page: View>: View {
         .modifier(
             ThreadBar(
                 shell: shell, tab: tab, thread: thread, isOnShow: isOnShow, look: look,
-                hasPicture: cover?.pictures.isEmpty == false)
+                hasPicture: cover?.own.isEmpty == false)
         )
         .onChange(of: thread) { look.isOpen = false }
         .onChange(of: look.isOpen) { _, isOpen in if isOpen { UIApplication.stopWriting() } }
         .task(id: Reading(threadID: thread.threadID, date: turnedAt)) {
             await model.board.covers.read(of: thread.threadID)
+            if let summary = model.board.thread(thread.threadID) { await model.board.findPicture(of: summary) }
             // What came with the turn is copied only after it.
             do { try await Task.sleep(for: .seconds(20)) } catch { return }
             await model.board.covers.read(of: thread.threadID)

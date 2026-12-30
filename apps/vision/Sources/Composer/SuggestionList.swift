@@ -239,12 +239,14 @@ struct SuggestionList: View {
                 MarkedTitle(item: item, name: place.name)
                     .font(.body)
                     .lineLimit(1)
-                if let detail = place.detail {
-                    Text(detail)
-                        .font(.footnote)
-                        .foregroundStyle(Shade.softWords)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
+                if place.detail != nil || item.isArchived {
+                    HStack(spacing: 6) {
+                        if let detail = place.detail { Text(detail).truncationMode(.middle) }
+                        if item.isArchived { EndingLabel(ending: model.board.ending).fixedSize() }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(Shade.softWords)
+                    .lineLimit(1)
                 }
             }
         }
@@ -267,27 +269,20 @@ struct SuggestedPlace {
             }
         } else {
             name = item.title
-            // An archived one says that instead.
+            // One that's done with says that instead.
             let thread = item.threadID.flatMap(board.thread).flatMap { $0.archivedAt == nil ? $0 : nil }
             detail = thread.flatMap(board.place)?.withoutCoordinator ?? item.detail
         }
     }
 }
 
-/// A coordinator has a disc, as a person has in Messages. A thread has only a sign in its
-/// colour, and a project its picture.
+/// What stands for a thread or a project everywhere, or the sign of what else there is.
 private struct SuggestionSign: View {
-    @Environment(AppModel.self) private var model
     let item: PromptSuggestions.Item
 
     var body: some View {
         if let id = item.threadID {
-            let colours = model.board.colours(of: id)
-            if item.isCoordinator {
-                ThreadDisc(colours: colours) { Image(systemName: Coordinator.symbol) }
-            } else {
-                Image(systemName: "bubble.left").foregroundStyle(colours?.ink ?? .softWords)
-            }
+            ThreadTile(id: id, name: item.title, side: 28)
         } else if let id = item.projectID {
             ProjectTile(id: id, name: item.title, side: 26)
         } else {

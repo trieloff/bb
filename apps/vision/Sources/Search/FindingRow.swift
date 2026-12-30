@@ -3,16 +3,18 @@ import SwiftUI
 /// One thing found, with the words that were looked for marked in it.
 struct FindingRow: View {
     let finding: Finding
+    let shell: WebShell
 
     var body: some View {
         switch finding {
+        case .project(let id, let title, _): FoundProject(id: id, title: title, shell: shell)
         case .thread(let thread, let title):
             FoundThread(thread: thread, title: title)
-                .modifier(WithDisc(thread: thread))
+                .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
         case .message(let thread, let hit):
             FoundMessage(thread: thread, hit: hit)
-                .modifier(WithDisc(thread: thread))
+                .modifier(WithTile(thread: thread))
                 .modifier(FoundThreadActions(thread: thread))
         case .work(let item, let title): FoundWork(item: item, title: title)
         case .file(let hit): FoundFile(hit: hit)
@@ -20,23 +22,43 @@ struct FindingRow: View {
     }
 }
 
-/// Has whom it works for before it, in the thread's colour.
-private struct WithDisc: ViewModifier {
+/// As it stands in Projects, with the menu it has there.
+private struct FoundProject: View {
     @Environment(AppModel.self) private var model
+    let id: String
+    let title: MarkedText
+    let shell: WebShell
+
+    var body: some View {
+        let board = model.board
+        if let project = board.projects.first(where: { $0.id == id }) {
+            let coordinator = board.coordinator(ofProject: id)
+            let row = ProjectRow(
+                project: project, title: title, colours: coordinator.map(board.colours),
+                pulls: board.openPulls(in: project),
+                isArchived: board.decisions?.projects[id]?.isArchived == true)
+            if let coordinator {
+                row.modifier(FoundThreadActions(thread: coordinator))
+            } else {
+                row.contextMenu { ProjectMenu(project: project, shell: shell) }
+            }
+        }
+    }
+}
+
+/// Has the thread's picture before it.
+private struct WithTile: ViewModifier {
     @Environment(\.dynamicTypeSize) private var typeSize
     let thread: ThreadSummary
 
     func body(content: Content) -> some View {
         HStack(spacing: 12) {
             if !typeSize.isAccessibilitySize {
-                ThreadDisc(
-                    model.board.place(of: thread) ?? thread.title,
-                    colours: model.board.colours(of: thread)
-                )
-                .accessibilityHidden(true)
+                ThreadTile(id: thread.id, name: thread.title, side: 30)
             }
             content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
+        .marksNews(thread.isUnread && thread.archivedAt == nil)
     }
 }
 
@@ -79,23 +101,33 @@ private struct FoundThread: View {
             Dated(date: thread.archivedAt ?? thread.attentionAt) {
                 Text(title.attributed)
                     .bold(thread.isUnread && thread.archivedAt == nil)
+                    .accessibilityLabel(
+                        (thread.isUnread && thread.archivedAt == nil ? "\(NewsSign.spoken), " : "")
+                            + String(title.attributed.characters))
                     .lineLimit(2)
             }
-            HStack(spacing: 8) {
-                if model.board.decisions?.coordinators[thread.id] != nil {
-                    Image(systemName: Coordinator.symbol)
-                        .imageScale(.small)
-                        .accessibilityLabel("Coordinator")
-                }
-                if let place = model.board.place(of: thread) { Text(place).lineLimit(1) }
-                ForEach(model.board.pullRequests(of: thread)) { pull in
-                    PullRequestBadge(pull: pull, showsStatus: false).layoutPriority(1)
-                }
+            ViewThatFits(in: .horizontal) {
+                line(showsStatus: true)
+                line(showsStatus: false)
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func line(showsStatus: Bool) -> some View {
+        HStack(spacing: 8) {
+            if model.board.decisions?.coordinators[thread.id] != nil {
+                Image(systemName: Coordinator.symbol)
+                    .imageScale(.small)
+                    .accessibilityLabel("Coordinator")
+            }
+            if let place = model.board.place(of: thread) { Text(place).lineLimit(1) }
+            ForEach(model.board.pullRequests(of: thread)) { pull in
+                PullRequestBadge(pull: pull, showsStatus: showsStatus).layoutPriority(1)
+            }
+        }
     }
 }
 
@@ -158,7 +190,7 @@ private struct FoundWork: View {
     }
 }
 
-/// The number and how it stands. The sign says it as well as the colour.
+/// The number, how it stands and how its checks went.
 private struct WorkBadge: View {
     let item: WorkHit
 
@@ -169,16 +201,14 @@ private struct WorkBadge: View {
                 Text(verbatim: "#\(item.number)").monospacedDigit()
             }
             .foregroundStyle(item.sign.shade.inRow)
-            if item.checks == .failing {
-                Text("Failing").foregroundStyle(Shade.alarming.inRow)
-            }
+            if let checks = item.checksSign { ChecksBadge(sign: checks) }
         }
         .lineLimit(1)
         .accessibilityElement()
         .accessibilityLabel(
             [
                 "\(item.kind == .pull ? "Pull request" : "Issue") \(item.number)",
-                item.sign.spoken, item.checks.map { "checks \($0.rawValue)" },
+                item.sign.spoken, item.checksSign?.spoken,
             ].compactMap(\.self).joined(separator: ", "))
     }
 }

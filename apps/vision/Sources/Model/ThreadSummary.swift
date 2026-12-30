@@ -17,8 +17,8 @@ struct ThreadSummary: Identifiable, Hashable, Sendable {
             switch self {
             case .needsYou: "Needs you"
             case .failed: "Failed"
-            case .running: "Running"
-            case .unread: "Finished"
+            case .running: Word.working
+            case .unread: Word.unread
             case .idle: "Idle"
             }
         }

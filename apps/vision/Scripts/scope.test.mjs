@@ -2,54 +2,76 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadedBy, scopeOf } from "./scope.mjs";
 
+const PHONE = "iPhone";
+const MACS = "Mac and Apple Vision Pro";
+const WITH_WATCH = "Mac, Apple Vision Pro and Apple Watch";
 const macsFor = (files, more) => {
   const event = "pull_request";
-  const { builds, tests } = scopeOf({ event, files, ...more });
-  return [...builds, ...tests].map(({ name }) => name);
+  return scopeOf({ event, files, ...more }).macs.map(({ name }) => name);
 };
-const ALL = [
-  "Apple Vision Pro",
-  "Mac",
-  "iPhone",
-  "Apple Watch",
-  "iPhone (screens)",
-];
 
-test("takes all Macs for the app, its tests and what runs them", () => {
+test("takes two Macs for the app, and leaves the watch out", () => {
   for (const file of [
-    "apps/vision/Sources/Shop.swift",
+    "apps/vision/Sources/App/Shop.swift",
+    "apps/vision/Sources/Model/Shop.swift",
+    "apps/vision/Widgets/Shop.swift",
     "apps/vision/UITests/stand-in-shop.mjs",
-    "apps/vision/Scripts/test.mjs",
-    "apps/vision/Scripts/parts.mjs",
-    "apps/vision/Scripts/queue.mjs",
     "apps/vision/push/samples/shop.json",
     "packages/vision-timeline/src/index.ts",
+  ])
+    assert.deepEqual(
+      macsFor(["apps/vision/README.md", file]),
+      [PHONE, MACS],
+      file,
+    );
+});
+
+test("tests the watch for its own files, those it shares and what runs it", () => {
+  for (const file of [
+    "apps/vision/Watch/App/Shop.swift",
+    "apps/vision/Watch/Tests/ShopTests.swift",
+    "apps/vision/Sources/Shared/Shop.swift",
+    "apps/vision/Sources/Attention/Shop.swift",
+    "apps/vision/Sources/Model/ConnectClient.swift",
+    "apps/vision/Sources/Shell/VoiceRecorder.swift",
+    "apps/vision/project.yml",
+    "apps/vision/Scripts/test.mjs",
+    "apps/vision/Scripts/parts.mjs",
     ".github/workflows/fork-ci.yml",
     ".github/actions/test-vision/action.yml",
   ])
-    assert.deepEqual(macsFor(["apps/vision/README.md", file]), ALL, file);
+    assert.deepEqual(macsFor([file]), [PHONE, WITH_WATCH], file);
 });
 
 test("takes one for scripts the tests go without, and none for what Linux checks", () => {
   const script = "apps/vision/Scripts/check.mjs";
-  assert.deepEqual(macsFor([script, "apps/vision/README.md"]), ["Mac"]);
+  assert.deepEqual(macsFor([script, "apps/vision/README.md"]), ["Scripts"]);
   assert.deepEqual(macsFor(["apps/vision/README.md"]), []);
+  assert.deepEqual(macsFor(["apps/vision/docs/concepts/canvas.js"]), []);
   assert.deepEqual(macsFor(["apps/vision/push/src/apns.ts"]), []);
   assert.deepEqual(macsFor([".github/workflows/fork-reviews.yml"]), []);
 });
 
 test("takes none for a draft, and all if it can't tell what changed", () => {
-  const files = ["apps/vision/Sources/Shop.swift"];
+  const files = ["apps/vision/Sources/App/Shop.swift"];
   assert.deepEqual(macsFor(files, { isDraft: true }), []);
-  assert.deepEqual(macsFor([]), ALL);
-  assert.deepEqual(macsFor([], { event: "workflow_dispatch" }), ALL);
+  assert.deepEqual(macsFor([], { isDraft: true }), []);
+  assert.deepEqual(macsFor([]), [PHONE, WITH_WATCH]);
+  const event = "workflow_dispatch";
+  assert.deepEqual(macsFor([], { event }), [PHONE, WITH_WATCH]);
 });
 
-test("goes without the screens after a merge, one of each at a time", () => {
-  const merged = scopeOf({ event: "push", files: [] });
-  assert.equal(merged.macs, 1);
-  assert.deepEqual(macsFor([], { event: "push" }), ALL.slice(0, -1));
-  assert.ok(!scopeOf({ event: "push", isTwin: true, files: [] }).runs);
+test("goes without the screens after a merge", () => {
+  const { macs } = scopeOf({ event: "push", files: [] });
+  assert.deepEqual(
+    macs.map(({ name, tests }) => [name, tests]),
+    [
+      [PHONE, "--only BBVisionTests phone"],
+      [MACS, ""],
+    ],
+  );
+  const tested = scopeOf({ event: "push", isTested: true, files: [] });
+  assert.deepEqual(tested, { runs: false, macs: [] });
 });
 
 test("knows what test.mjs loads, also by way of another script", () => {

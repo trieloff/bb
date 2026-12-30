@@ -145,12 +145,30 @@ struct ThreadMenuButton<Label: View>: View {
     private func open(at frame: CGRect) {
         let exits = ThreadExits(link: shell.link, openURL: { openURL($0) }, openInWindow: nil)
         var parts = family.map { hand.menu(for: $0, exits, select: nil) { nil } } ?? []
+        parts.append(.section(beside.map(MenuPart.deed)))
         #if !os(visionOS)
             parts.append(
                 .section([.deed(Deed(title: "Reload", symbol: "arrow.clockwise") { reload() })]))
         #endif
         shell.openThreadMenu(
-            at: frame, after: first, adding: additions(frame), otherwise: parts)
+            at: frame, after: first,
+            adding: UIMenu([.section(beside.map(MenuPart.deed))]) { _ in }.children + additions(frame),
+            otherwise: parts)
+    }
+
+    /// What opens beside the thread and has no place of its own there.
+    private var beside: [Deed] {
+        let side = shell.side
+        var deeds: [Deed] = []
+        if side.room(for: thread).plugins["side-chat"] != nil {
+            deeds.append(
+                Deed(title: "Side chat", symbol: "bubble.left.and.text.bubble.right") {
+                    side.open(.sideChat(about: nil), in: thread)
+                })
+        }
+        deeds.append(
+            Deed(title: "Open…", symbol: "square.grid.2x2") { side.open(.more, in: thread) })
+        return deeds
     }
 
     private func reload() { shell.reloadAll() }

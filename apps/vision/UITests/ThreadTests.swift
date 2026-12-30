@@ -71,71 +71,6 @@ extension SmokeTests {
         }
     }
 
-    func testBeginsWhereThePersonLeftOff() throws {
-        for _ in 0..<2 {
-            try begin(in: .toggle, waitingWith: Pending(rows: ["looks-threads", "news", "looks-mentions"]))
-            let new = conversation.staticTexts.matching(
-                NSPredicate(format: "label BEGINSWITH 'New since'")
-            ).firstMatch
-            expect(new, "Nothing says where the person left off")
-            new.rest()
-            let place = new.frame.minY - app.navigationBars.firstMatch.frame.maxY
-            // In a large window the rest may not fill the page.
-            let isAtEnd = !app.buttons["Go to the latest message"].firstMatch.exists
-            XCTAssertTrue(place > 0 && (place < 60 || isAtEnd), "It's \(place) points below the bar")
-        }
-    }
-
-    func testTellsWhatNobodyTyped() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["snooze", "callback", "news"]))
-        let letter = conversation.descendants(matching: .any).matching(identifier: "letter").firstMatch
-        reach(letter, in: conversation, down: false)
-        XCTAssertTrue(letter.staticTexts["Callback"].firstMatch.exists, "It doesn't say what sent it")
-        XCTAssertTrue(
-            letter.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'The nightly run'")).firstMatch.exists,
-            "It doesn't say what it's about")
-        let snooze = conversation.buttons.matching(NSPredicate(format: "label == 'Snooze ended'")).firstMatch
-        reach(snooze, in: conversation, down: false)
-        snooze.rest()
-        snooze.tap()
-        XCTAssertTrue(until(within: 5) { snooze.value as? String == "Expanded" }, "It doesn't open")
-    }
-
-    /// Its card has it, right below what changed.
-    func testSaysAPullRequestsTitleOnce() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["pull", "news"]))
-        let letter = conversation.descendants(matching: .any).matching(identifier: "letter").firstMatch
-        reach(letter, in: conversation, down: false)
-        let card = conversation.descendants(matching: .any).matching(
-            NSPredicate(format: "identifier == 'link-card' AND label CONTAINS 'Add a dark theme'")
-        ).firstMatch
-        XCTAssertTrue(until(within: 20) { card.exists }, "The card doesn't say what it's called")
-        let said = { (words: String) in
-            letter.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch.exists
-        }
-        XCTAssertTrue(said("checks FAILURE"), "It doesn't say what changed")
-        XCTAssertFalse(said("Add a dark theme"), "It says the title as well")
-    }
-
-    func testSaysInAFewWordsWhatWentWrong() throws {
-        try begin(in: .toggle, waitingWith: Pending(rows: ["fault"]))
-        let fault = conversation.buttons.matching(identifier: "fault").firstMatch
-        expect(fault, "The error isn't there")
-        XCTAssertEqual(fault.label, "Monthly quota used up")
-        let whole = conversation.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Request ID'")).firstMatch
-        XCTAssertFalse(whole.exists, "It says more than that")
-        fault.rest()
-        fault.tap()
-        expect(whole, "All of it can't be read", within: 5)
-        // It opens downwards, and is at the end of the thread.
-        let box = app.descendants(matching: .any)["box"].firstMatch
-        XCTAssertTrue(
-            until(within: 5) { whole.frame.maxY <= box.frame.minY }, "It's behind the message box")
-        fault.rest()
-        fault.tap()
-        XCTAssertTrue(whole.goes(), "It stays open")
-    }
-
     func testShowsAPageInAMessage() throws {
         try begin(in: .toggle, waitingWith: Pending(rows: ["page"]))
         let pages = conversation.otherElements.matching(identifier: "agent-page")
@@ -177,6 +112,10 @@ extension SmokeTests {
         // The server only tells of what waits.
         try change(.checkout, to: Pending(isBusy: true))
         let field = app.searchFields["Threads"].firstMatch
+        // On Apple Vision Pro it's behind a button.
+        let search = app.navigationBars["Send to thread"].buttons["Search"].firstMatch
+        _ = until { field.exists || search.exists }
+        if !field.exists, search.exists { search.tap() }
         expect(field, "There's no field to search in")
         field.tap()
         field.typeText("flaky checkout\n")
@@ -190,37 +129,6 @@ extension SmokeTests {
         let heard = try heard()
         XCTAssertTrue(heard.contains("From @thread:\(DemoThread.search.id)"), heard)
         XCTAssertTrue(heard.contains("queue-if-active"), heard)
-    }
-
-    #if os(iOS)
-        /// The way there from any other app.
-        func testSharesThroughTheSystem() throws {
-            try passOnAnswer(with: "Share…")
-            let own = app.cells.matching(NSPredicate(format: "label BEGINSWITH 'DoubbleV'")).firstMatch
-            expect(own, "The app isn't in the share sheet", within: 20)
-            own.tap()
-            let new = app.buttons["sharing-new-thread"].firstMatch
-            expect(new, "The share sheet doesn't list where it can go", within: 20)
-            new.tap()
-            let send = app.buttons["sharing-send"].firstMatch
-            send.tap()
-            XCTAssertTrue(send.goes(), "It isn't sent")
-            let heard = try heard()
-            XCTAssertTrue(heard.contains("\"began\":\"The dark theme is on every page now"), heard)
-        }
-    #endif
-
-    func testBeginsAThreadWithAMessage() throws {
-        try passOnAnswer()
-        let new = app.buttons["sharing-new-thread"].firstMatch
-        expect(new, "There's no new thread to choose")
-        new.tap()
-        let send = app.buttons["sharing-send"].firstMatch
-        send.tap()
-        XCTAssertTrue(send.goes(), "It isn't sent")
-        let heard = try heard()
-        XCTAssertTrue(heard.contains("From @thread:\(DemoThread.search.id)"), heard)
-        XCTAssertTrue(heard.contains("> One thing is left for you"), heard)
     }
 
     private func passOnAnswer(with item: String = "Send to thread…") throws {

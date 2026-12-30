@@ -29,7 +29,7 @@ extension WristWidgetEntry {
     fileprivate var symbol: String {
         guard let attention else { return "iphone" }
         guard let first = attention.stops.first else { return AttentionSymbol.calm }
-        return first.kind == .loose ? AttentionSymbol.queue : first.kind.symbol
+        return first.kind.symbol
     }
 
     fileprivate var shade: Shade {
@@ -39,8 +39,8 @@ extension WristWidgetEntry {
 
     fileprivate var spoken: String {
         guard let attention else { return "Open bb on your iPhone" }
-        guard let first = attention.stops.first else { return "Nothing for you" }
-        return "\(count) for you. \(first.headline)"
+        guard let first = attention.stops.first else { return Word.nothing }
+        return "\(Word.waiting(count)). \(first.headline)"
     }
 
     /// "14:10", or "Yesterday".
@@ -63,7 +63,7 @@ private struct SignedRing: View {
             VStack(spacing: -1) {
                 Image(systemName: entry.symbol)
                     .font(.system(size: entry.count > 0 ? 11 : 18, weight: .bold))
-                    .foregroundStyle(only ?? entry.shade)
+                    .signed(in: only ?? entry.shade)
                     .widgetAccentable()
                 if entry.count > 0 {
                     Text("\(entry.count)").font(.system(size: 17, weight: .bold)).monospacedDigit()
@@ -93,12 +93,13 @@ struct Round: View {
 }
 
 struct Corner: View {
+    @Environment(\.widgetRenderingMode) private var mode
     let entry: WristWidgetEntry
 
     var body: some View {
         Image(systemName: entry.symbol)
             .font(.system(size: 20, weight: .semibold))
-            .foregroundStyle(entry.shade)
+            .signed(in: mode == .fullColor ? entry.shade : Shade(.white))
             .widgetAccentable()
             .opacity(entry.isOld ? 0.55 : 1)
             .widgetLabel { Text(entry.count > 0 ? "\(entry.count)" : "bb") }
@@ -227,6 +228,6 @@ extension Attention.Stop {
 
     /// "Which teal?"
     fileprivate var fewWords: String {
-        if case .one(let entry) = self { entry.short ?? entry.text } else { title }
+        entries.first.map { $0.short ?? $0.text } ?? ""
     }
 }

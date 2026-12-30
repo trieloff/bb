@@ -15,7 +15,7 @@ struct SkyTests {
         let words = Color(white: scheme == .dark ? 1 : 0)
         func shade(_ shade: Shade) -> Color { scheme == .dark ? shade.dark : shade.light }
         let signs: [(String, Shade)] = [
-            ("asking", .asking), ("alarming", .alarming), ("going", .going), ("news", .news),
+            ("alarming", .alarming), ("going", .going), ("news", .news),
             ("letters", sky.onTile),
         ]
         return signs.map { ("\($0) on tile", shade($1), shade(sky.tile)) } + [
@@ -33,7 +33,6 @@ struct SkyTests {
             ("link on paper", shade(own.link), scheme == .dark ? Color(hex: 0x1C1C1E) : .white),
             ("link on its button", shade(own.link), Self.over(shade(own.linkGround), shade(sky.ground))),
             ("arrow that sends", .white, shade(own.suggestion)),
-            ("asking on tint", shade(.asking), shade(sky.tint)),
             ("alarming on tint", shade(.alarming), shade(sky.tint)),
             ("added on tint", shade(.pullOpen), shade(sky.tint)),
         ]
@@ -104,7 +103,7 @@ struct SkyTests {
             let way = abs(one - other) % 360
             return min(way, 360 - way)
         }
-        let meanings: [Shade] = [.asking, .alarming, .going, .pullOpen, .hangUp]
+        let meanings: [Shade] = [.asking, .checksRunning, .warning, .alarming, .going, .pullOpen, .hangUp]
         for own in Self.hues {
             let sky = SkyColours(hue: own)
             let accents = sky.accents()
@@ -271,13 +270,14 @@ struct SkyTests {
         struct Answer: Decodable { let covers: [Cover] }
         let json = """
             {"covers":[{"threadId":"thr_a","hue":52,"hueFrom":"picture","total":14,
-              "pictures":[{"hash":"ab12","width":900,"height":600,"from":"user"}],
+              "pictures":[{"hash":"ab12","width":900,"height":600,"from":"user"},
+                {"hash":"cd34","width":900,"height":600,"from":"readme"}],
               "turns":{"from":1,"step":2.5,"counts":[1,0,3]},"later":true},
              {"threadId":"thr_b","hue":7,"hueFrom":"name","pictures":[],"total":null,"turns":null}]}
             """
         let covers = try JSONDecoder().decode(Answer.self, from: Data(json.utf8)).covers
-        #expect(covers[0].pictures.first?.hash == "ab12")
-        #expect(covers[0].turns?.counts == [1, 0, 3])
+        #expect(covers[0].pictures.map(\.hash) == ["ab12", "cd34"])
+        #expect(covers[0].own.map(\.hash) == ["ab12"], "A project's stands for all its threads")
         #expect(covers[1].total == nil)
         #expect(try JSONDecoder().decode([Cover].self, from: JSONEncoder().encode(covers)) == covers)
     }

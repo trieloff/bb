@@ -32,7 +32,7 @@ struct EyeVolume: View {
         }
         .gesture(TapGesture().targetedToAnyEntity().onEnded { _ in open() })
         .accessibilityElement()
-        .accessibilityLabel(waiting > 0 ? "\(waiting) waiting for you" : "Nothing for you")
+        .accessibilityLabel(waiting > 0 ? Word.waiting(waiting) : Word.nothing)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { open() }
         .task { await model.board.watch() }

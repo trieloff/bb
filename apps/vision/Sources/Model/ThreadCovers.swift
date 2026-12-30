@@ -1,3 +1,4 @@
+import CryptoKit
 import Observation
 import UIKit
 
@@ -9,11 +10,19 @@ final class ThreadCovers {
     private(set) var covers: [String: Cover] = [:]
     /// Whether the server lets the person choose.
     private(set) var canChoose = false
+    /// Whether the server has none, as without the plugin.
+    private(set) var isMissing = false
 
     @ObservationIgnored private var session: ServerSession?
     @ObservationIgnored private var folder: URL?
     @ObservationIgnored private var nextRead = ContinuousClock.now
+    /// Those on show without one, until they're asked for, and those that were.
+    @ObservationIgnored private var wanted: Set<String> = []
+    @ObservationIgnored private var asked: Set<String> = []
+    /// When each thread last had news.
+    @ObservationIgnored private var attention: [String: Date] = [:]
     @ObservationIgnored private let images = NSCache<NSString, UIImage>()
+    @ObservationIgnored private let thumbnails = NSCache<NSString, UIImage>()
     @ObservationIgnored private let textures = NSCache<NSString, UIImage>()
     /// One of a kind at a time, whoever asks.
     @ObservationIgnored private var reading: [String: Task<UIImage?, Never>] = [:]
@@ -25,10 +34,16 @@ final class ThreadCovers {
     private static let pause: Duration = .seconds(3600)
     /// How many pictures the device keeps.
     nonisolated private static let most = 400
+    /// How many covers it keeps besides those of open threads.
+    private static let mostSettled = 2000
+    /// How many the plugin takes at a time.
+    private static let mostAsked = 500
     nonisolated private static let list = "covers.json"
 
     init() {
         images.countLimit = 40
+        // Some hundred on the sharpest screen.
+        thumbnails.totalCostLimit = 24_000_000
         // What a few threads on a large screen need.
         textures.totalCostLimit = 48_000_000
     }
@@ -37,8 +52,13 @@ final class ThreadCovers {
         self.session = session
         covers = [:]
         canChoose = false
+        isMissing = false
+        attention = [:]
         nextRead = .now
+        wanted = []
+        asked = []
         images.removeAllObjects()
+        thumbnails.removeAllObjects()
         textures.removeAllObjects()
         reading.values.forEach { $0.cancel() }
         reading = [:]
@@ -65,7 +85,24 @@ final class ThreadCovers {
     func readAll() async {
         guard ContinuousClock.now >= nextRead else { return }
         nextRead = .now + Self.interval
+        asked = []
         await read(nil)
+    }
+
+    /// Asks for the cover of a thread that's on show without one: a new one, or one that's
+    /// settled, as the list of all has only the open ones. All of a screen are asked for at once.
+    func want(_ threadID: String) {
+        guard session != nil, canChoose, asked.insert(threadID).inserted else { return }
+        wanted.insert(threadID)
+        guard wanted.count == 1 else { return }
+        Task {
+            try? await Task.sleep(for: .milliseconds(100))
+            let all = Array(wanted)
+            wanted = []
+            for start in stride(from: 0, to: all.count, by: Self.mostAsked) {
+                await read(Array(all[start..<min(start + Self.mostAsked, all.count)]))
+            }
+        }
     }
 
     /// Reads a thread's, as when it's opened.
@@ -82,12 +119,44 @@ final class ThreadCovers {
             let read = try await Self.decoded(data)
             guard session === self.session else { return }
             canChoose = true
+            isMissing = false
             take(read, isAll: threadIDs == nil)
         } catch {
             guard session === self.session, (error as? ThreadBoard.RequestFailure)?.isMissing == true
             else { return }
+            isMissing = true
             nextRead = .now + Self.pause
         }
+    }
+
+    /// Reads those of threads that have answered since, for a new picture to be everywhere. The
+    /// plugin copies it only after that.
+    func follow(_ threads: [ThreadSummary]) {
+        let before = attention
+        attention = Dictionary(threads.map { ($0.id, $0.attentionAt) }) { first, _ in first }
+        guard canChoose, !before.isEmpty else { return }
+        let news = threads.filter { before[$0.id] != $0.attentionAt }.map(\.id)
+        guard !news.isEmpty, let session else { return }
+        Task {
+            for wait in Self.copying {
+                try? await Task.sleep(for: wait)
+                guard session === self.session else { return }
+                await read(news)
+            }
+        }
+    }
+    /// How long that takes, mostly and at worst.
+    private static let copying: [Duration] = [.seconds(12), .seconds(60)]
+
+    /// Keeps a picture that the app found itself.
+    func learn(_ picture: Data, width: Double, height: Double, of cover: Cover) async {
+        guard let folder else { return }
+        let hash = SHA256.hash(data: picture).prefix(12).map { String(format: "%02x", $0) }.joined()
+        await Self.write(picture, to: Self.file(of: hash, in: folder))
+        guard folder == self.folder, isMissing else { return }
+        var cover = cover
+        cover.pictures = [.init(hash: hash, width: width, height: height, from: "shown")]
+        take([cover], isAll: false)
     }
 
     @concurrent
@@ -96,7 +165,12 @@ final class ThreadCovers {
     }
 
     private func take(_ read: [Cover], isAll: Bool) {
-        var covers = isAll ? [:] : covers
+        var covers = covers
+        // A settled thread keeps its colour, though the list of all no longer has it.
+        if isAll, covers.count > read.count + Self.mostSettled {
+            let settled = Set(covers.keys).subtracting(read.map(\.threadId))
+            for id in settled.prefix(settled.count - Self.mostSettled) { covers[id] = nil }
+        }
         for cover in read { covers[cover.threadId] = cover }
         guard covers != self.covers else { return }
         self.covers = covers
@@ -159,6 +233,20 @@ final class ThreadCovers {
             return await PictureReader.image(in: data, fitting: side)?.preparedForDisplay()
         }
     }
+
+    /// What stands for a thread among others: the picture, or else the drawing.
+    func thumbnail(_ need: ThreadTile.Need) async -> UIImage? {
+        switch need.look {
+        case .picture(let hash):
+            await made(need.name, in: thumbnails, of: [hash]) { files in
+                files.first.flatMap { ProjectPictures.square($0, side: need.side, scale: need.scale) }
+            }
+        case .drawing(let art): await made(need.name, in: thumbnails, of: []) { _ in await SkyArt.image(art) }
+        }
+    }
+
+    /// The same if it's there already, to show it at once.
+    func known(_ need: ThreadTile.Need) -> UIImage? { thumbnails.object(forKey: need.name as NSString) }
 
     /// A picture's file here, to look at closely.
     func file(of hash: String) async -> URL? {
@@ -229,9 +317,15 @@ final class ThreadCovers {
             method: "GET", path: "plugins/decisions/http/cover-picture",
             query: [URLQueryItem(name: "hash", value: hash)])
         guard let data = try? await ThreadBoard.send(call, session) else { return nil }
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        try? data.write(to: file, options: .atomic)
+        await write(data, to: file)
         return data
+    }
+
+    @concurrent
+    nonisolated private static func write(_ data: Data, to file: URL) async {
+        try? FileManager.default.createDirectory(
+            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: .atomic)
     }
 
     /// Lets go of the pictures that came first when there are too many.

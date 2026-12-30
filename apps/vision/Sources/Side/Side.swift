@@ -4,7 +4,7 @@ import UIKit
 
 /// What opens beside a thread.
 enum SideItem: Equatable {
-    case details, changes, files, info
+    case details, changes, files
     /// A chat on the side, about an answer if there is one.
     case sideChat(about: Answer?)
     case file(SideFile)
@@ -95,12 +95,35 @@ final class Side {
 @MainActor
 @Observable
 final class SideRoom {
+    /// What it has side by side, each with a way of its own from there.
+    enum Pane: String, CaseIterable, Identifiable {
+        case details, files, web
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .details: "Details"
+            case .files: "Files"
+            case .web: "Web"
+            }
+        }
+
+        /// Where a tab is listed.
+        init(of tab: SideTab) {
+            switch tab.content {
+            case .file: self = .files
+            case .page: self = .web
+            default: self = .details
+            }
+        }
+    }
+
     enum Stop: Hashable {
         case tab(SideTab.ID)
         case changes
         case change(ChangedFile.ID)
-        /// The thread's files, or a folder of its machine.
-        case files(in: String?)
+        /// A folder of the thread's machine.
+        case folder(String)
         /// The tabs themselves, to put in order.
         case order
         case more
@@ -118,7 +141,8 @@ final class SideRoom {
     let thread: ThreadReference
     let tabs: SideTabs
     let changes: SideChanges
-    /// The way from the details to what shows.
+    var pane = Pane.details
+    /// The way from there to what shows.
     var stops: [Stop] = [] { didSet { if stops.isEmpty { isMaximized = false } } }
     /// Whether what shows has all of the window rather than its side.
     var isMaximized = false
@@ -130,8 +154,6 @@ final class SideRoom {
     /// The names of the plugins the server has, by id.
     private(set) var plugins: [String: String] = [:]
     var failure: String?
-    /// Whether the person is to say which web page to open.
-    var asksForAddress = false
 
     @ObservationIgnored let send: (ThreadBoard.Request) async throws -> Data
     /// The same for a part of a file; nil if the server gives none.
@@ -202,8 +224,10 @@ final class SideRoom {
 
     var current: SideTab? {
         guard case .tab(let id)? = stops.first else { return nil }
-        return tabs[id] ?? (id == SideTab.info?.id ? SideTab.info : nil)
+        return tabs[id]
     }
+
+    func listed(in pane: Pane) -> [SideTab] { tabs.listed.filter { Pane(of: $0) == pane } }
 
     func close(_ ids: Set<SideTab.ID>) {
         tabs.close(ids)
@@ -214,12 +238,14 @@ final class SideRoom {
     /// A page's tab went on to be another.
     func follow(_ id: SideTab.ID) async {
         await tabs.load()
+        if let tab = tabs[id] { pane = Pane(of: tab) }
         stops = [.tab(id)]
     }
 
     // MARK: - Opening
 
     func open(_ tab: SideTab) {
+        pane = Pane(of: tab)
         switch tab.content {
         case .changes: stops = [.changes]
         case .info: stops = []
@@ -230,11 +256,10 @@ final class SideRoom {
 
     func open(_ item: SideItem) {
         switch item {
-        case .details: stops = []
-        case .changes: stops = [.changes]
-        case .files: stops = [.files(in: nil)]
-        case .more: stops = [.more]
-        case .info: SideTab.info.map { stops = [.tab($0.id)] }
+        case .details: (pane, stops) = (.details, [])
+        case .changes: (pane, stops) = (.details, [.changes])
+        case .files: (pane, stops) = (.files, [])
+        case .more: (pane, stops) = (.details, [.more])
         case .tab(let id): if let tab = tabs[id] { open(tab) }
         case .file(let file): add(file.tab)
         case .page(let url): add(.page(url))
@@ -254,6 +279,7 @@ final class SideRoom {
     func add(_ tab: SideTab?) {
         guard let tab else { return failure = "bb can’t show this file." }
         tabs.open(tab)
+        pane = Pane(of: tab)
         stops = [.tab(tab.id)]
     }
 

@@ -144,7 +144,12 @@ struct SearchTab: View {
         state.writeOn()
         let suggest: Searcher.Suggest = { await board.topics.suggestions(for: $0) }
         await state.searcher.search(
-            for: query, known: known, suggest: state.isWriting ? suggest : nil, send: board.sending)
+            for: query, known: known, suggest: state.isWriting ? suggest : nil,
+            projects: { [shell] words in
+                await shell.findProjects(words).map {
+                    .project($0.id, title: $0.marked, coordinatorID: board.coordinator(ofProject: $0.id)?.id)
+                }
+            }, send: board.sending)
     }
 
     // MARK: - Narrowing it down
@@ -236,7 +241,7 @@ private struct ScopePicker: View {
     @Environment(AppPlaces.self) private var places
 
     private static let scopes: [(AppPlaces.Scope, String)] = [
-        (.all, "All"), (.open, "Open"), (.snoozed, "Snoozed"), (.settled, "Settled"),
+        (.all, "All"), (.open, "Open"), (.snoozed, "Snoozed"), (.settled, Ending.settled.word),
     ]
 
     #if os(visionOS)

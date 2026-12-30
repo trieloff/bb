@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What a thread is known by: its colour, a few pictures and when it worked, as the
-/// Decisions plugin keeps it.
+/// What a thread is known by: its colour and a few pictures, as the Decisions plugin keeps
+/// them.
 struct Cover: Codable, Equatable, Sendable {
     struct Picture: Codable, Hashable, Identifiable, Sendable {
         /// Of what's in it, so it never changes.
@@ -12,31 +12,27 @@ struct Cover: Codable, Equatable, Sendable {
         var id: String { hash }
     }
 
-    /// How often it was asked something, in steps of equal length.
-    struct Turns: Codable, Equatable, Sendable {
-        /// In milliseconds since 1970.
-        let from: Double
-        let step: Double
-        let counts: [Double]
-    }
-
     let threadId: String
+    /// The thread's from its creation on. Only the person changes it.
     var hue: Int
-    /// "hand", "pinned", "picture", "project" or "name".
+    /// "hand", or where bb once had it from: "name", "pinned", "picture" or "project".
     var hueFrom: String
-    /// The best first, six at most.
+    /// The best first, six at most. A project's are among them.
     var pictures: [Picture] = []
     /// How many the thread has in all; nil while that isn't known.
     var total: Int?
-    var turns: Turns?
+
+    /// The thread's own, with its thumbnail and what's behind its bar first. A project's would be
+    /// the same in all its threads, so a thread has a drawing of its own instead.
+    var own: [Picture] { pictures.filter { $0.from != "readme" && $0.from != "repo" } }
 
     /// Whether the person chose it rather than bb.
     var isByHand: Bool { hueFrom == "hand" || pictures.first?.from == "hand" }
 }
 
 extension Cover {
-    /// For a thread bb has no cover of: no pictures, and the colour its name has
-    /// everywhere, as the plugin works it out. One that's alone needn't be told from
+    /// For a thread bb has no cover of, or not yet: no pictures, and the colour its name has
+    /// everywhere, as the plugin works it out for a new one. One that's alone needn't be told from
     /// others with that name.
     init(threadID: String, name: String, isAlone: Bool) {
         let hue = Self.hue(of: name)

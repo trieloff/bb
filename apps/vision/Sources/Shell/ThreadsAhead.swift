@@ -99,16 +99,17 @@ final class ThreadsAhead {
 
     init(
         conversations: PageConversation, board: ThreadBoard, profileID: String,
-        supply: @escaping () -> ReadingRoom.Supply = { Supplies.shared.now }
+        supply: @escaping () -> ReadingRoom.Supply = { Supplies.shared.now },
+        pressure: (any DispatchSourceMemoryPressure)? = DispatchSource.makeMemoryPressureSource(
+            eventMask: [.warning, .critical], queue: .main)
     ) {
         self.conversations = conversations
         self.board = board
         self.profileID = profileID
         self.supply = supply
-        let pressure = DispatchSource.makeMemoryPressureSource(eventMask: [.warning, .critical], queue: .main)
-        pressure.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.letGo() } }
-        pressure.activate()
         self.pressure = pressure
+        pressure?.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.letGo() } }
+        pressure?.activate()
         typing = NotificationCenter.default.addObserver(
             forName: UITextView.textDidChangeNotification, object: nil, queue: .main
         ) { [weak conversations] _ in MainActor.assumeIsolated { conversations?.typedAt = .now } }

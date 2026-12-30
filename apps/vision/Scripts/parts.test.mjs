@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import os from "node:os";
+import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { readPart, screenTestsIn, selectionOf } from "./parts.mjs";
+import { makeFolder } from "./temporary.mjs";
 
 const unitTests = "ShopTests";
 const all = ["Adds", "Buys", "Pays", "Ships", "Wraps"].map(
@@ -56,6 +56,18 @@ test("leaves out only what it's told to", () => {
   });
 });
 
+test("has the same tests in a part, whatever is left out", () => {
+  const leftOut = [all[1]];
+  const without = (tests) => tests.filter((one) => one !== all[1]);
+  const [here, there] = [partsOf(2), partsOf(2, { leftOut })];
+  assert.deepEqual(there.map(ranBy), here.map(ranBy).map(without));
+  const named = all.slice(0, 4);
+  assert.deepEqual(
+    partsOf(2, { named, leftOut }).map(({ only }) => only),
+    partsOf(2, { named }).map(({ only }) => without(only)),
+  );
+});
+
 test("names no unit test where all are skipped, or Xcode would run the rest", () => {
   const unit = "CartTests/adds()";
   const parts = partsOf(2, { leftOut: [unit, all[1]] });
@@ -67,14 +79,10 @@ test("names no unit test where all are skipped, or Xcode would run the rest", ()
 });
 
 test("finds the UI tests by their names", () => {
-  const folder = mkdtempSync(path.join(os.tmpdir(), "bb-vision-parts-"));
-  try {
-    writeFileSync(
-      path.join(folder, "Shop.swift"),
-      "  func testPays() throws {}\n  func pays() {}\nfunc testBuys() {}\n",
-    );
-    assert.deepEqual(screenTestsIn(folder), [all[1], all[2]]);
-  } finally {
-    rmSync(folder, { recursive: true, force: true });
-  }
+  const folder = makeFolder("parts");
+  writeFileSync(
+    path.join(folder, "Shop.swift"),
+    "  func testPays() throws {}\n  func pays() {}\nfunc testBuys() {}\n",
+  );
+  assert.deepEqual(screenTestsIn(folder), [all[1], all[2]]);
 });
