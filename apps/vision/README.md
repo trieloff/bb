@@ -1280,8 +1280,8 @@ for it with the page's box.
   the plugin doesn't say where its copies are from.
 - `ThreadCovers` is the one source of a thread's pictures. The first of its own is its
   thumbnail (`ThreadTile`) and lies behind its bar. Its project's doesn't count, as it would be
-  the same in all its threads. When a thread has answered, its cover is read again twice within
-  a minute, for the plugin copies a picture only then. A server without covers has the app look
+  the same in all its threads. When a thread has answered, its cover is read again 12 and 72
+  seconds later, for the plugin copies a picture only then. A server without covers has the app look
   for the last picture itself (`PictureFinder`).
 - A thread without a picture of its own has a drawing: its texture in one of eight outlines
   (`Outline`), both by its ID. The thumbnail is the same drawing, made for its size
@@ -1289,9 +1289,9 @@ for it with the page's box.
   the texture that tell them apart, so the outlines are few and unlike each other. Letters are
   only there if it can't be drawn, which the log has under "thumbnails".
 - `SkyLook` keeps the look a thread opened with. News of it shows the next time.
-- `SkyColours` makes all colours from the hue. Lightness and strength are fixed, and
-  `Tests/SkyTests.swift` measures the contrast for all 360 hues. With Increase Contrast
-  the ground stays neutral, and links and buttons get stronger.
+- `SkyColours` makes all colours from the hue, for the widgets and the watch as well.
+  Lightness and strength are fixed, and `Tests/SkyTests.swift` measures the contrast for all
+  360 hues. With Increase Contrast the ground stays neutral, and links and buttons get stronger.
 - What one can act on in a thread is in the colour across from the thread's: links,
   mentions, code in a line, the arrow that sends, and the buttons in its details. Red,
   amber and green mean something here, so an opposite between them is turned on to cyan or
@@ -1299,10 +1299,18 @@ for it with the page's box.
   stands beside it, and `Shade.link`, `.linkGround`, `.inWords` and `.suggestion` are the
   thread's there and the app's blue elsewhere. A colour that says how something stands
   stays the same everywhere.
-- Where threads come together, each has its own colour: `ThreadTile` in Work, and
-  `ThreadDisc` in the Inbox, Search, letters, and the lists of threads in the details and
-  in the box. A sign on it is amber or red if the person has to act, and in the
-  thread's own colour otherwise.
+- Where threads come together, `ThreadTile` stands for each: in the lists, ⌘K, suggestions,
+  letters, the Inbox, Up next, the details and the box. What goes on in it is a sign in a
+  circle at its corner, amber or red if the person has to act. What's of several threads has
+  only the circle (`EventDisc`).
+- The suggested answer to a question is in the colours of the thread that asks, everywhere it
+  can be given (`Entry.asker`).
+- Widgets, the Lock Screen, the watch and CarPlay know nothing of the app's covers. The queue
+  has the hue and the thumbnail of each thread in it, `ThreadLook`, and `LookTile` draws that.
+  `Thumbnails` keeps small copies where the app and its widgets find them, as a widget can't
+  load one while it's drawn. They're loaded side by side, and nothing waits for them longer than
+  three seconds: what comes later shows the next time. For the Lock Screen the app or the widget
+  brings it. Without one, or with an older bb-decisions, they have the drawing.
 - What another thread wrote is on paper in the colours of that thread, and so are the links
   and names on it (`Stationery`).
 - A thread has one of nine textures by its ID, whatever its pictures are: grain, print, ribbed
@@ -1370,9 +1378,7 @@ is new belongs there, not beside the box.
 The box stands in a `safeAreaBar`, which gets no touches beyond its own edge. So the
 suggestions hang over the messages, by `SuggestionPlace` at the view that has the bar.
 Coordinators are a list of their own there, above the threads that match no better, and
-three at most, so that threads stay in view. As
-people in Messages do, they have a filled disc; a thread has only a bubble in its colour,
-and says whom it works for. The letters found are bold, not coloured: colour is for
+three at most, so that threads stay in view. A thread says whom it works for. The letters found are bold, not coloured: colour is for
 what's mentioned already.
 
 `DraftStore` keeps what isn't sent, in the way the web app stores its drafts. The

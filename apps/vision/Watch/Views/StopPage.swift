@@ -69,9 +69,12 @@ private struct CardWords: View {
                 }
                 TimelineView(.everyMinute) { now in
                     let standing = entry.standing(at: now.date)
-                    ViewThatFits(in: .horizontal) {
-                        Text(standing).lineLimit(1)
-                        Text(standing).font(.caption2)
+                    HStack(spacing: 6) {
+                        LookTile(look: entry.shown, side: 20)
+                        ViewThatFits(in: .horizontal) {
+                            Text(standing).lineLimit(1)
+                            Text(standing).font(.caption2)
+                        }
                     }
                     .accessibilityLabel(entry.spokenStanding(at: now.date))
                 }
@@ -116,7 +119,10 @@ struct StopBar: View {
     @Environment(WristDesk.self) private var desk
     let entry: Attention.Entry
 
-    var body: some View {
+    var body: some View { buttons.coloursBesideBars(of: entry.asker.colours) }
+
+    @ViewBuilder
+    private var buttons: some View {
         if entry.takesWords {
             TalkButton(
                 name: entry.name, subject: .init(threadID: entry.threadID, entryID: entry.id)
@@ -220,6 +226,7 @@ struct Choices: View {
                 }
             }
         }
+        .coloursBesideBars(of: entry.asker.colours)
     }
 
     @ViewBuilder
@@ -313,6 +320,7 @@ private struct PlanPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(entry.name)
+        .coloursBesideBars(of: entry.asker.colours)
     }
 
     private var lines: [(words: AttributedString, isHeading: Bool)] {

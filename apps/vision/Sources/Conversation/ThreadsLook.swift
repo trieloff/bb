@@ -154,7 +154,7 @@ extension ThreadSummary {
     /// How it stands, in a word. The sign has the thread's colour, unless the person has to act.
     func standing(in colours: SkyColours) -> Standing {
         archivedAt == nil || state == .running
-            ? .init(label: standingLabel, symbol: state.symbol, shade: state.shadeOnDisc ?? colours.ink)
+            ? .init(label: standingLabel, symbol: state.symbol, shade: state.shade ?? colours.ink)
             : .init(label: standingLabel, symbol: "archivebox", shade: colours.ink)
     }
 }

@@ -420,7 +420,7 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
     private func takeSigns() {
         let pictures = model.board.projectPictures
         signs = projects.reduce(into: [:]) { signs, project in
-            signs[project.id] = pictures.look(of: project.id, hue: Cover.hue(of: project.name))?.sign
+            signs[project.id] = pictures.look(of: project.id, hue: ThreadLook.hue(of: project.name))?.sign
         }
     }
 

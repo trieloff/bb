@@ -125,9 +125,7 @@ struct ThreadDetails: View {
                         let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
                         let standing = [member.state.label, age].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
-                            symbol: member.state.symbolOnDisc,
-                            tint: member.state.shadeOnDisc ?? board.colours(of: member).onTile,
-                            disc: board.colours(of: member), title: member.title,
+                            thread: member, title: member.title,
                             detail: member.state.wantsWord ? standing : age,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
@@ -277,12 +275,11 @@ struct ThreadDetails: View {
 }
 
 extension ThreadSummary.State {
-    var symbolOnDisc: String {
-        self == .idle ? "bubble.left.and.bubble.right" : symbol
-    }
+    /// At the corner of its picture; nil if there's nothing to say.
+    var signOnTile: TileSign? { self == .idle ? nil : .init(symbol: symbol, shade: shade) }
 
-    /// Nil if it waits for nobody, and the sign is in the thread's colour as well.
-    var shadeOnDisc: Shade? {
+    /// Its sign's, if the person has to act. Else that's in the thread's own colour.
+    var shade: Shade? {
         switch self {
         case .needsYou: .asking
         case .failed: .alarming

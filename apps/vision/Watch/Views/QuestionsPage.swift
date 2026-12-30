@@ -30,6 +30,7 @@ struct QuestionsPage: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .navigationTitle(entry.name)
+        .coloursBesideBars(of: entry.asker.colours)
     }
 
     private func isComplete(_ questions: [Attention.Entry.Question]) -> Bool {

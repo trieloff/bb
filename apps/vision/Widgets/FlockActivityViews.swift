@@ -59,6 +59,12 @@
         }
         var shade: Shade { undo == nil ? entry?.kind.shade ?? .going : .going }
 
+        /// The thread's whose name the card has; nil for small things of several.
+        var look: ThreadLook? {
+            guard undo == nil, let entry, state.card?.things == nil else { return nil }
+            return entry.shown
+        }
+
         var link: URL {
             if let entry { return AppLink.inbox(entry) }
             return state.waiting > 0 ? AppLink.inbox : AppLink.projects
@@ -207,7 +213,11 @@
 
         private func headline(@ViewBuilder _ more: () -> some View) -> some View {
             HStack(spacing: 6) {
-                if hasSign {
+                if let look = news.look {
+                    LookTile(look: look, side: 24, sign: .init(symbol: news.symbol, shade: news.shade))
+                        .padding(.vertical, -2)
+                        .padding(.trailing, 3)
+                } else if hasSign {
                     Image(systemName: news.symbol).font(.headline).foregroundStyle(news.shade)
                         .accessibilityHidden(true)
                 }
@@ -281,6 +291,7 @@
                         .buttonStyle(style(news.tone, isMain: true, height: 36))
                 }
             }
+            .colours(of: news.entry?.asker.colours)
             .frame(maxWidth: isSmall ? .infinity : 158, alignment: .trailing)
             .fixedSize(horizontal: !isSmall, vertical: false)
         }
@@ -291,7 +302,7 @@
                 ? AttentionButtonStyle(
                     tone: tone, isMain: isMain, height: Self.low, fillsWidth: true, reach: Self.low)
                 : AttentionButtonStyle(
-                    tone: tone, isMain: isMain, ground: isMain ? news.shade : nil, height: height)
+                    tone: .plain, isMain: isMain, height: height)
         }
 
         private func title(_ choice: AttentionChoice) -> some View {
@@ -428,9 +439,15 @@
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline, spacing: 5) {
-                        Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
-                            .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
-                            .accessibilityHidden(true)
+                        if !news.isOld, let look = news.look {
+                            LookTile(look: look, side: 18, sign: .init(symbol: news.symbol, shade: news.shade))
+                                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
+                                .padding(.trailing, 4)
+                        } else {
+                            Image(systemName: news.isOld ? "clock.arrow.trianglehead.counterclockwise.rotate.90" : news.symbol)
+                                .foregroundStyle(tone == .plain && !news.isOld ? news.shade : tone.words)
+                                .accessibilityHidden(true)
+                        }
                         if namesWho {
                             Text(title).fontWeight(.bold).lineLimit(1).minimumScaleFactor(0.8)
                             Spacer(minLength: 4)

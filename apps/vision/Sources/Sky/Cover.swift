@@ -38,34 +38,7 @@ extension Cover {
     /// everywhere, as the plugin works it out for a new one. One that's alone needn't be told from
     /// others with that name.
     init(threadID: String, name: String, isAlone: Bool) {
-        let hue = Self.hue(of: name)
-        self.init(
-            threadId: threadID, hue: isAlone ? hue : Self.hue(hue, within: threadID),
-            hueFrom: "name")
-    }
-
-    /// That of the letters in a thread's row.
-    static func hue(of name: String) -> Int {
-        let part = ThreadTile.hue(of: name) * 6
-        let rest = part - part.rounded(.down)
-        let value = 0.7
-        let low = value * 0.5
-        let falling = value * (1 - 0.5 * rest)
-        let rising = value * (1 - 0.5 * (1 - rest))
-        let (red, green, blue): (Double, Double, Double) =
-            switch Int(part) {
-            case 0: (value, rising, low)
-            case 1: (falling, value, low)
-            case 2: (low, value, rising)
-            case 3: (low, falling, value)
-            case 4: (rising, low, value)
-            default: (value, low, falling)
-            }
-        return Oklab.hue(red: red, green: green, blue: blue)
-    }
-
-    /// Threads of one project are near each other, but not the same.
-    static func hue(_ hue: Int, within threadID: String) -> Int {
-        (hue + (Int(threadID.steadyHash % 5) - 2) * 15 + 360) % 360
+        let look = ThreadLook(threadID: threadID, name: name, isAlone: isAlone)
+        self.init(threadId: threadID, hue: look.hue, hueFrom: "name")
     }
 }

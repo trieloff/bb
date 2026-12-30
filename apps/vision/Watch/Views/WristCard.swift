@@ -140,12 +140,13 @@ struct Pulse: View {
 
 /// Buttons of the system, in the app's colours.
 struct WristButtonLook: ViewModifier {
+    @Environment(\.accents) private var accents
     var isMain = false
 
     func body(content: Content) -> some View {
         Group {
             if isMain {
-                content.buttonStyle(.borderedProminent).tint(Shade.suggestion.dark)
+                content.buttonStyle(.borderedProminent).tint((accents?.suggestion ?? .suggestion).dark)
             } else {
                 content.buttonStyle(.bordered)
             }
@@ -161,11 +162,23 @@ extension View {
     }
 
     /// The one in the middle of the bar at the bottom.
-    func mainBarButton(_ shade: Shade = .suggestion, isRound: Bool = true) -> some View {
-        controlSize(.large)
+    /// - Parameter shade: nil for a suggestion's, which has the colour of the thread that asks.
+    func mainBarButton(_ shade: Shade? = nil, isRound: Bool = true) -> some View {
+        modifier(MainBarButton(shade: shade, isRound: isRound))
+    }
+}
+
+private struct MainBarButton: ViewModifier {
+    @Environment(\.accents) private var accents
+    let shade: Shade?
+    let isRound: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .controlSize(.large)
             .buttonStyle(.borderedProminent)
             .buttonBorderShape(isRound ? .circle : .capsule)
-            .tint(shade.dark)
+            .tint((shade ?? accents?.suggestion ?? .suggestion).dark)
             .foregroundStyle(.white)
     }
 }

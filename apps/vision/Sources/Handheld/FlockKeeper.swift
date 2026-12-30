@@ -109,7 +109,7 @@
                 .accessibilityHidden(true)
                 .onChange(of: news, initial: true) { _, news in
                     // iOS only lets one begin while the app is in front.
-                    if scenePhase == .active || news.wish == .nothing { FlockKeeper.shared.follow(news.wish) }
+                    if scenePhase == .active || news.wish == .nothing { follow(news.wish) }
                 }
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     guard phase == .active else { return }
@@ -117,9 +117,28 @@
                     Task {
                         // What the app remembers may have been answered long ago.
                         await model.board.refreshInbox()
-                        FlockKeeper.shared.follow(news.wish)
+                        follow(news.wish)
                     }
                 }
+        }
+
+        /// The Lock Screen can't load the thread's picture, so it has to be on the device before.
+        private func follow(_ wish: FlockKeeper.Wish) {
+            guard case .flock(_, let state) = wish, let hash = state.card?.entry?.shown.picture,
+                !Thumbnails.has(hash)
+            else {
+                FlockKeeper.shared.follow(wish)
+                return
+            }
+            let covers = model.board.covers
+            Task {
+                await Thumbnails.bring([hash]) { hash in
+                    guard let file = await covers.file(of: hash) else { throw URLError(.cannotLoadFromNetwork) }
+                    return try Data(contentsOf: file)
+                }
+                // What came meanwhile is shown already.
+                if wish == news.wish { FlockKeeper.shared.follow(wish) }
+            }
         }
 
         private var news: News {

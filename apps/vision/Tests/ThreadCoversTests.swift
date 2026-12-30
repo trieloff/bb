@@ -126,6 +126,13 @@ struct ThreadCoversTests {
         #expect(await covers.thumbnail(gone) == nil)
     }
 
+    @Test func cutsAPictureForTheWidgets() throws {
+        let small = try #require(Thumbnails.square(Self.picture))
+        #expect(small.width == small.height && small.width <= 132)
+        #expect(Thumbnails.square(Data("no picture".utf8)) == nil)
+        #expect(Thumbnails.image("../server") == nil)
+    }
+
     private static var picture: Data {
         UIGraphicsImageRenderer(size: CGSize(width: 60, height: 30)).pngData {
             UIColor.red.setFill()
@@ -152,10 +159,11 @@ struct ThreadCoversTests {
     }
 
     @Test func tellsOnlyWhatWaitsForThePersonByColour() {
-        for state in [ThreadSummary.State.running, .unread, .idle] {
-            #expect(state.shadeOnDisc == nil)
+        for state in [ThreadSummary.State.running, .unread] {
+            #expect(state.signOnTile != nil && state.signOnTile?.shade == nil)
         }
-        #expect(ThreadSummary.State.needsYou.shadeOnDisc != nil)
-        #expect(ThreadSummary.State.failed.shadeOnDisc != nil)
+        #expect(ThreadSummary.State.idle.signOnTile == nil)
+        #expect(ThreadSummary.State.needsYou.signOnTile?.shade == .asking)
+        #expect(ThreadSummary.State.failed.signOnTile?.shade == .alarming)
     }
 }

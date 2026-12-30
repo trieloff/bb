@@ -75,7 +75,8 @@ private struct WorkRow: View {
             await board.news.readChanges(of: [thread])
             await board.news.readAppointments(of: thread.id)
         }
-        .task(id: Need(id: thread.id, date: thread.attentionAt)) {
+        // Only once it's known that the server has none.
+        .task(id: Need(id: thread.id, date: thread.attentionAt, isOn: board.covers.isMissing)) {
             await board.findPicture(of: thread)
         }
         .task(id: Need(id: subject.id, isOn: tellsStep)) {

@@ -76,10 +76,11 @@ struct LetterName: View {
         let ink = isOnItsPaper ? colours?.ink : nil
         HStack(spacing: 7) {
             Group {
-                if let ink {
-                    Image(sign: letter.symbol).font(.footnote).foregroundStyle(ink)
-                } else if let colours {
-                    ThreadDisc(colours: colours, side: 24) { Image(sign: letter.symbol) }
+                if let id = letter.from?.threadId {
+                    ThreadTile(
+                        id: id, name: letter.name(on: model.board), side: 24, sign: .init(symbol: letter.symbol)
+                    )
+                    .padding(.trailing, 2)
                 } else {
                     Image(sign: letter.symbol).font(.footnote).foregroundStyle(.secondary)
                 }
