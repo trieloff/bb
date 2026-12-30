@@ -1,6 +1,10 @@
 import OSLog
 import SwiftUI
 
+// The shape says what something is: a rounded rectangle is a thread, coordinators included, and
+// a circle a project, a trigger or an event. Every place takes them from here, and what isn't in
+// the app takes `LookTile`.
+
 /// What stands for a thread among others, the same everywhere: its own picture, or else its
 /// drawing, which the thread's header has as well.
 struct ThreadTile: View {
@@ -14,14 +18,8 @@ struct ThreadTile: View {
     /// How large it is at the usual text size.
     var side = 44.0
     /// What goes on in it, small at its corner.
-    var sign: Sign?
+    var sign: TileSign?
     @State private var made: Made?
-
-    struct Sign: Equatable {
-        let symbol: String
-        /// Nil for the thread's own.
-        var shade: Shade?
-    }
 
     enum Look: Hashable, Sendable {
         /// By its hash.
@@ -53,7 +51,7 @@ struct ThreadTile: View {
         let colours = SkyColours(hue: cover.hue)
         let side = (side * min(scale, 1.6)).rounded()
         let need = need(cover, side)
-        let shape = RoundedRectangle(cornerRadius: side * Self.corner, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: side * TileSign.corner, style: .continuous)
         // The one from before stays until there's the next one.
         let made = made?.id == id ? made : nil
         let image = model.board.covers.known(need) ?? made?.image
@@ -71,13 +69,14 @@ struct ThreadTile: View {
         .clipShape(shape)
         .overlay { shape.strokeBorder(Shade.hairline, lineWidth: 0.5) }
         .animation(.easeOut(duration: 0.15), value: image == nil)
-        .overlay(alignment: .bottomTrailing) { if let sign { CornerSign(sign: sign, side: side, own: colours.ink) } }
+        .overlay(alignment: .bottomTrailing) {
+            if let sign {
+                CornerSign(image: Image(sign: sign.symbol), sign: sign, side: side, own: colours.ink)
+            }
+        }
         .accessibilityHidden(true)
         .task(id: need) { await make(need, cover, side) }
     }
-
-    /// As a share of its side, at every size.
-    static let corner = 0.23
 
     private func need(_ cover: Cover, _ side: Double) -> Need {
         if let hash = cover.own.first?.hash {
@@ -93,7 +92,7 @@ struct ThreadTile: View {
             let isDark = scheme == .dark
         #endif
         let art = TextureArt.tile(
-            of: id, Texture(threadID: id).shown(contrast), hue: cover.hue, isDark: isDark, side: side,
+            of: id, model.board.texture(of: id).shown(contrast), hue: cover.hue, isDark: isDark, side: side,
             scale: displayScale)
         return Need(look: .drawing(art), side: side, scale: displayScale)
     }
@@ -118,40 +117,83 @@ struct ThreadTile: View {
         name.split { !$0.isLetter && !$0.isNumber }.prefix(2)
             .compactMap(\.first).map { String($0).localizedUppercase }.joined()
     }
-
-    /// The same for a name each time, on every device.
-    nonisolated static func hue(of name: String) -> Double {
-        // Near ones can't be told apart.
-        Double(name.steadyHash % 12) / 12
-    }
 }
 
-/// A sign in a circle over the corner of a tile, which leaves the picture free.
-private struct CornerSign: View {
-    let sign: ThreadTile.Sign
-    /// The tile's.
-    let side: Double
-    /// The thread's colour.
-    let own: Shade
-
-    /// Nothing shows through it, wherever it is.
-    private static let ground = Shade(.white, dark: Color(hex: 0x1C1C1E), glass: Color(hex: 0x2C2D35))
+/// The tile of a thread with how it stands.
+struct StandingTile: View {
+    @Environment(AppModel.self) private var model
+    let thread: ThreadSummary
+    var side = 30.0
+    /// Whether only what waits for the person has a sign.
+    var isQuiet = false
 
     var body: some View {
-        let size = max(14, side * 0.44)
-        Image(sign: sign.symbol)
-            .font(.system(size: size * 0.8, weight: .semibold))
-            .signed(in: sign.shade ?? own)
-            .frame(width: size, height: size)
-            .background(Self.ground, in: .circle)
-            .offset(x: size * 0.3, y: size * 0.3)
+        let standing = model.board.standing(of: thread)
+        ThreadTile(
+            id: thread.id, name: thread.title, side: side,
+            sign: isQuiet ? standing.waitingSign : standing.sign)
     }
 }
 
-/// Something of several threads, or of one that isn't known: its sign in a circle.
+/// What stands for a project, the same everywhere: a circle with its picture, or else its
+/// letters.
+struct ProjectDisc: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .headline) private var scale = 1.0
+    let id: String
+    let name: String
+    /// Behind its letters, or for an icon it shares. Without any it's the colour that the
+    /// name gives.
+    var colours: SkyColours?
+    /// How large it is at the usual text size.
+    var side = 44.0
+
+    var body: some View {
+        let colours = colours ?? SkyColours(hue: ThreadLook.hue(of: name))
+        let image = model.board.projectPictures.look(of: id, hue: colours.hue)?.tile
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(ThreadTile.letters(of: name))
+                    .font(.growing(side * 0.36, .semibold, with: .headline, at: typeSize))
+                    .foregroundStyle(colours.onTile)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(colours.tile)
+            }
+        }
+        .frame(width: side * scale, height: side * scale)
+        .clipShape(.circle)
+        .overlay { Circle().strokeBorder(Shade.hairline, lineWidth: 0.5) }
+        .animation(.easeOut(duration: 0.15), value: image == nil)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Puts a project's picture in front of a row's words, with which its line begins.
+struct BesideProjectDisc: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    let id: String
+    let name: String
+    var colours: SkyColours?
+
+    func body(content: Content) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            // Large words need all the room.
+            if !typeSize.isAccessibilitySize {
+                ProjectDisc(id: id, name: name, colours: colours).padding(.top, 2)
+            }
+            content.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        }
+    }
+}
+
+/// A trigger, such as an automation, or what goes on in several threads: its sign in a circle.
+/// Together with a thread, it's at the corner of the thread's tile.
 struct EventDisc: View {
     @ScaledMetric(relativeTo: .subheadline) private var scale = 1.0
-    let sign: ThreadTile.Sign
+    let sign: TileSign
     var side = 30.0
 
     var body: some View {

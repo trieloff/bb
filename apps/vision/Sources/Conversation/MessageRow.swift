@@ -108,6 +108,8 @@ struct EchoRow: View {
                 .opacity(0.7)
             Text("Sending…").font(.subheadline).foregroundStyle(.secondary)
         }
+        // The end of a long thread glides up with it, but a short one has nowhere to go.
+        .modifier(ComesIn(from: CGSize(width: 0, height: 24), isNew: echo.isFresh))
         .padding(.leading, 48)
         .padding(.top, Rhythm.turn)
         .frame(maxWidth: .infinity, alignment: .trailing)

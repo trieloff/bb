@@ -1,140 +1,148 @@
 import SwiftUI
 
-/// A coordinator with what its project is at: what's open there, what it says itself,
-/// and at the foot its water of the last week. All rows are as tall, as in Work.
+/// The coordinators that need the person, or are at work, each in a row.
+struct CoordinatorRows: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.threadHand) private var hand
+    @Environment(\.threadOrder) private var order
+    let families: [ThreadFamily]
+    let coordinators: [String: Coordinator]
+    /// What waits for the person, by coordinator; nil for those where it's about their work.
+    var entries: [String: [Attention.Entry]]?
+
+    var body: some View {
+        ForEach(families) { family in
+            CoordinatorRow(
+                family: family, coordinator: coordinators[family.id], entries: entries.map { $0[family.id] ?? [] }
+            )
+            .tag(family.id)
+            .modifier(RowPlace(id: family.id))
+            .modifier(PinDraggable(id: family.id))
+            .modifier(ThreadSwipeActions(family: family, hand: hand) { order.next(after: family.id) })
+        }
+    }
+}
+
+/// A coordinator with what the person has to do for it, or with what it says itself and how
+/// many work for it. All rows of a group are as tall.
 struct CoordinatorRow: View {
     @Environment(AppModel.self) private var model
-    let row: ThreadListRow
-    let coordinator: Coordinator
-    /// Nil for a server that doesn't say what was open. The row asks for it itself.
-    let water: () -> WaterPictures.Row?
-    var sign: Attention.Entry.Kind?
-    /// Whether the list's card ends with it.
-    var isLast = false
-    let onFold: () -> Void
-
     @Environment(\.dynamicTypeSize) private var typeSize
+    let family: ThreadFamily
+    /// Nil if it has just stopped being one.
+    let coordinator: Coordinator?
+    /// The first one first; nil in the group of those at work.
+    var entries: [Attention.Entry]?
 
-    /// What's between the words and the card's edges.
-    private static let insets = EdgeInsets(top: 9, leading: 20, bottom: 9, trailing: 20)
-    /// How round the card's corners are.
-    private static let corner = 26.0
-
-    private var name: String { row.family.thread.title.withoutCoordinator }
+    private var thread: ThreadSummary { family.thread }
+    private var name: String { thread.title.withoutCoordinator }
+    private var words: String {
+        model.board.told(entries?.first?.text ?? coordinator?.headline ?? thread.projectName)
+    }
 
     private var hasNews: Bool {
-        model.board.decisions?.hasNews(row.family.thread, at: model.board.time) ?? false
+        model.board.decisions?.hasNews(thread, at: model.board.time) ?? false
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                heading
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityAddTraits(.isStaticText)
-                    .accessibilityLabel(row.family.thread.title)
-                    .accessibilityValue(spoken)
-                if !row.family.members.isEmpty {
-                    FoldButton(count: row.family.count, isOpen: row.isOpen, action: onFold) {
-                        FoldLabel(count: row.family.count, isOpen: row.isOpen)
-                    }
-                }
+                CoordinatorName(name: name)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                sign
             }
-            Text(coordinator.headline.map(model.board.told) ?? row.family.thread.projectName)
+            Text(words)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-                .lineLimit(2, reservesSpace: true)
+                .lineLimit(entries == nil ? 1 : 2, reservesSpace: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityHidden(true)
-                .learnsNames(in: coordinator.headline)
+                .learnsNames(in: entries?.first?.text ?? coordinator?.headline)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(thread.title)
+        .accessibilityValue(spoken)
         .modifier(
-            BesideProjectTile(
-                id: coordinator.projectID(of: row.family.thread), name: name,
-                colours: model.board.colours(of: row.family.thread))
+            BesideProjectDisc(
+                id: coordinator?.projectID(of: thread) ?? thread.projectID, name: name,
+                colours: model.board.colours(of: thread))
         )
         .marksNews(hasNews, y: 10.5)
-        .modifier(WaterRow(row: water(), insets: Self.insets, corner: isLast ? Self.corner : 0))
-        .listRowInsets(.horizontal, Self.insets.leading)
+        .listRowInsets(.horizontal, 20)
     }
 
-    /// What it's called and waits for, and to the right as many of its project's
-    /// numbers as there's room for.
-    @ViewBuilder private var heading: some View {
-        if typeSize.isAccessibilitySize {
-            // The name needs all of the width.
-            VStack(alignment: .leading, spacing: 2) {
-                title.frame(maxWidth: .infinity, alignment: .leading)
-                ZStack(alignment: .leading) {
-                    // As high without any.
-                    CountLabel(count: .init(label: "", symbol: GitHubSign.issue.symbol, value: 0)).hidden()
-                    numbers { EmptyView() }
-                }
-            }
-        } else {
-            numbers {
-                Usual(width: 110) { title }.frame(maxWidth: .infinity, alignment: .leading)
-            }
+    /// What it wants and how often, or how many work for it.
+    @ViewBuilder private var sign: some View {
+        if let entries, let kind = entries.first?.kind {
+            label(kind.symbol, entries.count > 1 ? entries.count : nil, kind.shade)
+        } else if entries == nil {
+            let workers = coordinator?.openThreads ?? 0
+            label("gearshape.fill", workers > 0 ? workers : nil, .going)
         }
     }
 
-    private func numbers(@ViewBuilder after title: @escaping () -> some View) -> some View {
-        let counts = CoordinatorFigures(coordinator: coordinator).others
-        return ViewThatFits(in: .horizontal) {
-            ForEach((0...counts.count).reversed(), id: \.self) { some in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    title()
-                    ForEach(counts.prefix(some)) { CountLabel(count: $0) }
-                }
-            }
+    private func label(_ symbol: String, _ count: Int?, _ shade: Shade) -> some View {
+        HStack(spacing: 3) {
+            Image(sign: symbol).signedInRow(shade)
+            if let count { Text(count, format: .number).monospacedDigit() }
         }
-    }
-
-    private var title: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 5) {
-            Text(name).foregroundStyle(Shade.words.inRow).lineLimit(1)
-            if let sign {
-                Image(systemName: sign.symbol).imageScale(.small).signedInRow(sign.shade)
-            }
-        }
-        .font(.headline)
+        .font(.footnote)
+        .foregroundStyle(shade.inWriting.inRow)
+        .fixedSize()
     }
 
     private var spoken: String {
-        model.board.told(
-            coordinator.spoken(
-                sign: sign, hasNews: hasNews, isWorking: row.family.isWorking,
-                project: row.family.thread.projectName, water: water()?.spoken))
+        let workers = coordinator?.openThreads ?? 0
+        let isGoing = entries == nil && workers > 0
+        return coordinator?.spoken(
+            sign: entries?.first?.kind, hasNews: hasNews, isWorking: family.isWorking, words: words,
+            workers: isGoing ? workers : 0, project: thread.projectName, water: nil) ?? words
     }
 }
 
-/// Asks for as much width as what's in it needs, but no more than is usual. A longer name
-/// gives way to what's beside it.
-private struct Usual: Layout {
-    let width: Double
+/// Projects of one kind often begin alike. That part is paler, so that one reads the rest.
+struct CoordinatorName: View {
+    @Environment(\.commonBeginning) private var beginning
+    let name: String
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard let name = subviews.first else { return .zero }
-        return name.sizeThatFits(
-            ProposedViewSize(
-                width: proposal.width ?? min(width, name.sizeThatFits(.unspecified).width),
-                height: proposal.height))
+    var body: some View {
+        let cut = name.hasPrefix(beginning) && name.count > beginning.count ? beginning.count : 0
+        Text("\(pale(name.prefix(cut)))\(Text(name.dropFirst(cut)).foregroundStyle(Shade.words.inRow))")
+            .lineLimit(1)
     }
 
-    func placeSubviews(
-        in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
-    ) {
-        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+    private func pale(_ part: Substring) -> Text {
+        Text(part).fontWeight(.regular).foregroundStyle(Shade.softWords.inRow)
+    }
+}
+
+extension EnvironmentValues {
+    /// With what many of the coordinators' names begin, such as "garden-".
+    @Entry var commonBeginning = ""
+}
+
+extension [String] {
+    /// The first word that at least four of these names have in common with its hyphen, and no
+    /// other has more.
+    var commonBeginning: String {
+        let words = compactMap { name in name.firstIndex(of: "-").map { String(name[...$0]) } }
+        let counts = Dictionary(words.map { ($0, 1) }, uniquingKeysWith: +)
+        guard let most = counts.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }), most.value > 3
+        else { return "" }
+        return most.key
     }
 }
 
 extension Coordinator {
     /// What its row says, and its card as well, for who can't see them.
     func spoken(
-        sign: Attention.Entry.Kind?, hasNews: Bool, isWorking: Bool, project: String, water: String?
+        sign: Attention.Entry.Kind?, hasNews: Bool, isWorking: Bool, words: String? = nil, workers: Int = 0,
+        project: String, water: String?
     ) -> String {
         ([
-            sign?.spoken, hasNews ? Word.unread : nil, isWorking ? Word.working : nil, headline, project,
+            sign?.spoken, hasNews ? Word.unread : nil, isWorking ? Word.working : nil, words ?? headline,
+            workers > 0 ? Word.workers(workers) : nil, project,
         ] + CoordinatorFigures(coordinator: self).others.map(\.spoken)
             + [water])
             .compactMap { $0 }.joined(separator: ", ")

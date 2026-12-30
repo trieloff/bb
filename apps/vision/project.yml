@@ -64,7 +64,7 @@ targets:
         destinationFilters: [iOS]
       # The app compares what the widget shows with what it knows, and tests draw it.
       - path: Widgets
-        includes: ["OneCard*.swift"]
+        includes: ["OneCard*.swift", "Waterline.swift"]
       # Runs what a surface calculates. Quick in a debug build, too, and an engine that finds
       # a mistake of its own mustn't end the app.
       - path: Engine

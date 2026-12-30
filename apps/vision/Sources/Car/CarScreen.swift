@@ -110,7 +110,8 @@ final class CarScreen: NSObject {
             item.handler = open
             return item
         }
-        let item = CPListItem(text: row.title, detailText: row.detail)
+        let item = CPListItem(
+            text: row.title, detailText: row.detail, image: CarSign.tile(row.entry.shown, row.entry.kind))
         item.accessoryType = .disclosureIndicator
         item.handler = open
         return item

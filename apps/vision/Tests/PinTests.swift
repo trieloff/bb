@@ -190,6 +190,34 @@ struct CardGroundTests {
         }
     }
 
+    /// The same where there's a picture on it, or its drawing, at its lightest.
+    @Test(arguments: Texture.allCases)
+    func isLegibleOnADrawing(texture: Texture) throws {
+        for (hue, outline) in [(100, Outline.peak), (225, .peak), (340, .peak)] {
+            let art = TextureArt(
+                texture: texture, place: .sky(bar: 116), hue: hue, isDark: true,
+                size: CGSize(width: 180, height: 104), scale: 2, outline: outline)
+            let image = try #require(art.image())
+            let data = try #require(image.dataProvider?.data) as Data
+            // Dots and grains are finer than a stroke, so it's the mean of a small square.
+            let side = 12
+            var most = 0.0
+            for y in stride(from: 0, to: image.height - side, by: side) {
+                for x in stride(from: 0, to: image.width - side, by: side) {
+                    var sum = 0.0
+                    for row in 0..<side {
+                        for column in 0..<side {
+                            let place = (y + row) * image.bytesPerRow + (x + column) * image.bitsPerPixel / 8
+                            sum += (0..<3).reduce(0.0) { $0 + Double(data[place + $1]) } / 3
+                        }
+                    }
+                    most = max(most, sum / Double(side * side) / 255)
+                }
+            }
+            #expect(contrast(.white, Color(white: most)) >= 4, "\(texture) \(hue): \(most)")
+        }
+    }
+
     /// New lines, those of the last days, and the oldest.
     @Test func showsItsWaterInEveryHue() {
         for hue in stride(from: 0, to: 360, by: 15) {

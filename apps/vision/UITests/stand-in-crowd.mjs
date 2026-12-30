@@ -391,12 +391,13 @@ export const crowdAnswers = {
     undoAnswer: ({ answerId }) => ({ ok: answered.delete(answerId) }),
     listCoordinators: () => ({
       coordinators: coordinators.map(
-        ({ id, project, headline, metrics, mttr }) => ({
+        ({ id, name, project, headline, metrics, mttr }) => ({
           threadId: id,
           projectIds: [projectID(project)],
           headline,
           openQuestions: 0,
-          openThreads: 1,
+          openThreads: work.filter(([of, title]) => of === name && title)
+            .length,
           metrics: {
             prOpen: metrics[0],
             prDraft: metrics[1],

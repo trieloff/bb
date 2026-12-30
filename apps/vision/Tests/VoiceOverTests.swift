@@ -249,6 +249,6 @@ struct WithoutColourTests {
         let fine = BoxNews.Subject.agents(count: 2, title: "Links", needsYou: false)
         let asking = BoxNews.Subject.agents(count: 2, title: "Links", needsYou: true)
         #expect(fine.plainSymbol == fine.symbol && asking.symbol == fine.symbol)
-        #expect(asking.plainSymbol != fine.plainSymbol && asking.spoken == "2 agents, needs you, Links")
+        #expect(asking.plainSymbol != fine.plainSymbol && asking.spoken == "2 workers, needs you, Links")
     }
 }

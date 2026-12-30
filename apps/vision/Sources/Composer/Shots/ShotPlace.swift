@@ -52,6 +52,7 @@ struct ShotPlace: View {
                         lead: composer.frame.minX - area.minX,
                         trail: area.maxX - composer.frame.maxX
                     )
+                    .modifier(ComesIn(from: CGSize(width: 0, height: 20)))
                     .frame(width: area.width, height: height)
                     .offset(y: end - height)
                 }

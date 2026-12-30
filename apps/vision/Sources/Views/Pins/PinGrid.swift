@@ -207,7 +207,7 @@ struct PinGrid: View {
         if !family.members.isEmpty {
             menu.append(
                 .menu(
-                    title: "\(family.count) threads", symbol: "bubble.left.and.bubble.right",
+                    title: Word.workers(family.count), symbol: AppTab.work.symbol,
                     family.members.map { member in
                         .deed(Deed(title: member.thread.title) { links.open(member.thread) })
                     }))
@@ -350,13 +350,15 @@ private struct PinButtonCard: View {
         let mine = entries.filter { $0.belongs(to: thread.id) }.sorted(by: Attention.Entry.comesBefore)
         let sign = PinFace.Sign(mine, hasNews: hasNews)
         let water = board.water(of: [thread.id])
+        let cover = board.cover(of: thread)
         Button {
             links?.open(thread)
         } label: {
             PinCard(
                 face: PinFace(
-                    name: thread.title.withoutCoordinator, hue: board.cover(of: thread).hue,
-                    water: water, sign: sign, isWorking: family.isWorking),
+                    name: thread.title.withoutCoordinator, hue: cover.hue,
+                    texture: board.texture(of: thread.id), outline: Outline(threadID: thread.id),
+                    picture: cover.own.first?.hash, water: water, sign: sign, isWorking: family.isWorking),
                 isSelected: isSelected)
         }
         .buttonStyle(PinButtonStyle())

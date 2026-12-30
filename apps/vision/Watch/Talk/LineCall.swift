@@ -24,7 +24,7 @@ final class LineCall: NSObject {
     }
 
     func start() async throws {
-        let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: "bb"))
+        let action = CXStartCallAction(call: id, handle: CXHandle(type: .generic, value: Word.app))
         try await controller.request(CXTransaction(action: action))
     }
 

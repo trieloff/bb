@@ -256,6 +256,10 @@ private struct SideStopView: View {
         case .more:
             SideWebView(shell: shell, room: room, tab: nil)
                 .modifier(SideBar(room: room, title: "Open"))
+        case .automations:
+            SideAutomationsView(room: room).modifier(SideBar(room: room, title: "Automations"))
+        case .automation(let id):
+            SideAutomationView(room: room, id: id).modifier(SideBar(room: room, title: "Automation"))
         case .tab(let id):
             SideTabView(shell: shell, room: room, id: id)
         }
@@ -479,7 +483,7 @@ private struct SideTabRow: View {
         ) {
             if tab.canClose {
                 Button("Close \(room.title(of: tab))", systemImage: "xmark") {
-                    withAnimation { room.close([tab.id]) }
+                    withAnimation(.unlessStill()) { room.close([tab.id]) }
                 }
                 .labelStyle(.iconOnly)
                 .font(.footnote.bold())

@@ -18,8 +18,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
     /// Whether the person left it at its end.
     @State private var isAtEnd = true
     @State private var phase = ScrollPhase.idle
-    /// When it, or what's in it, last took another size.
-    @State private var sized = ContinuousClock.now
+    @State private var following = Following()
     /// The cards that showed, or nearly.
     @State private var made: Set<Item.ID> = []
 
@@ -157,6 +156,7 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .defaultScrollAnchor(staysAtEnd ? .trailing : .leading, for: .initialOffset)
             .onScrollPhaseChange { old, new, context in
                 phase = new
+                if new == .tracking || new == .interacting { following.end() }
                 // What moves it otherwise isn't the person.
                 guard new == .idle, old != .animating else { return }
                 let geometry = context.geometry
@@ -168,20 +168,68 @@ struct GalleryStrip<Item: Identifiable, Card: View>: View where Item.ID: Hashabl
             .onScrollGeometryChange(for: Extent.self) {
                 Extent($0, count: items.count)
             } action: { old, new in
-                if !new.isSized(as: old) { sized = .now }
-                // With another size it may take its place some steps later. At any other time
-                // it's someone who pulls at it, which moves it before its phase says so.
-                guard staysAtEnd, isAtEnd, !new.isAtEnd, phase == .idle || phase == .animating,
-                    sized.duration(to: .now) < .milliseconds(500)
-                else { return }
-                let isNew = new.count > old.count
-                withAnimation(isNew && !reducesMotion ? .snappy(duration: 0.3) : nil) {
-                    if let last = items.last { reader.scrollTo(last.id, anchor: .trailing) }
-                }
+                following.note(isThere: new.isAtEnd)
+                if staysAtEnd, !new.isSized(as: old) { following.begin { goToEnd(reader) } }
+                guard !new.isAtEnd, following.isUnderWay else { return }
+                goToEnd(reader, isAnimated: new.count > old.count && !reducesMotion)
             }
+            .onAppear { if staysAtEnd { following.begin { goToEnd(reader) } } }
         }
         .padding(.leading, -column.lead)
         .padding(.trailing, -column.trail)
+    }
+
+    /// Unless the person has it, or left it elsewhere.
+    private func goToEnd(_ reader: ScrollViewProxy, isAnimated: Bool = false) {
+        guard staysAtEnd, isAtEnd, phase == .idle || phase == .animating, let last = items.last else { return }
+        withAnimation(isAnimated ? .snappy(duration: 0.3) : nil) { reader.scrollTo(last.id, anchor: .trailing) }
+    }
+}
+
+/// Goes along with a strip's end, from when the strip or what's in it takes another size until
+/// it has stood at its end for a while. It may take its place some steps later. At any other time
+/// it's someone who pulls at it, which moves it before its phase says so.
+///
+/// It counts looks and not the time, which goes on while the app is held up.
+@MainActor
+private final class Following {
+    private(set) var isUnderWay = false
+    private var isThere = true
+    /// Looks since it last moved.
+    private var still = 0
+    private var looking: Task<Void, Never>?
+
+    func note(isThere: Bool) {
+        self.isThere = isThere
+        still = 0
+    }
+
+    func begin(_ goToEnd: @escaping () -> Void) {
+        isUnderWay = true
+        still = 0
+        looking?.cancel()
+        looking = Task { [weak self] in
+            var tries = 0
+            while true {
+                try? await Task.sleep(for: .milliseconds(50))
+                guard !Task.isCancelled, let self else { return }
+                still += 1
+                if isThere {
+                    if still >= 10 { return end() }
+                } else if still >= 7 {
+                    // It was asked to go there, and didn't.
+                    guard tries < 10 else { return }
+                    tries += 1
+                    still = 0
+                    goToEnd()
+                }
+            }
+        }
+    }
+
+    func end() {
+        isUnderWay = false
+        looking?.cancel()
     }
 }
 

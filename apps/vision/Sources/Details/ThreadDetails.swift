@@ -12,7 +12,7 @@ struct ThreadDetails: View {
     @State private var facts = ThreadFacts()
     @State private var showsAllDecisions = false
     @State private var showsAllForYou = false
-    @State private var showsAllThreads = false
+    @State private var showsAllWorkers = false
     @State private var showsAllForks = false
     @State private var showsCommits = false
     /// What `SideRoom.seeksPages` goes to.
@@ -35,6 +35,7 @@ struct ThreadDetails: View {
                 waiting
                 pulls(of: thread)
                 family(of: thread)
+                DetailsAutomations(thread: thread, room: room)
             }
             let servers = traces.servers(among: facts.servers, on: room.place.hostID)
             if !servers.isEmpty { DetailsServers(servers: servers) }
@@ -50,6 +51,7 @@ struct ThreadDetails: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .followsAutomations(of: thread)
         .task(id: Need(threadID: shell.thread?.threadID, environmentIDs: environmentIDs)) {
             guard let id = shell.thread?.threadID else { return }
             await facts.load(id, environmentIDs, model.session(for: shell.profile))
@@ -126,30 +128,44 @@ struct ThreadDetails: View {
 
     @ViewBuilder
     private func family(of thread: ThreadSummary) -> some View {
-        members("Threads", board.descendants(of: thread.id), isOpen: $showsAllThreads)
+        let agents = shell.conversation.current?.work.part(.agents).flatMap(\.items) ?? []
+        members(Word.workers, board.descendants(of: thread.id), and: agents, isOpen: $showsAllWorkers)
         members("Forks", facts.forks.compactMap(board.thread), isOpen: $showsAllForks)
     }
 
+    /// - Parameter agents: those inside of the thread. They're at work, so they come first.
     @ViewBuilder
-    private func members(_ title: String, _ threads: [ThreadSummary], isOpen: Binding<Bool>) -> some View {
-        if !threads.isEmpty {
-            DetailsGroup(title: title, count: threads.count) {
-                ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(Self.most))) { member in
+    private func members(
+        _ title: String, _ threads: [ThreadSummary], and agents: [ActiveWork.Item] = [],
+        isOpen: Binding<Bool>
+    ) -> some View {
+        let count = agents.count + threads.count
+        if count > 0 {
+            DetailsGroup(title: title, count: count) {
+                ForEach(isOpen.wrappedValue ? agents : Array(agents.prefix(Self.most))) { agent in
+                    let title = agent.title.map(board.told) ?? "Worker"
+                    DetailsRow(
+                        symbol: AppTab.work.symbol, tint: .going, title: title,
+                        spoken: "\(title), \(Word.working)", action: nil
+                    ) { EmptyView() }
+                }
+                ForEach(isOpen.wrappedValue ? threads : Array(threads.prefix(max(0, Self.most - agents.count)))) { member in
                     TimelineView(.everyMinute) { time in
-                        let age = member.state == .running ? nil : member.updatedAt.age(at: time.date)
+                        let how = board.standing(of: member)
+                        let age = member.time(at: time.date)
                         let standing = [
-                            member.isUnread && member.state != .unread ? NewsSign.spoken : nil, member.state.label, age,
+                            member.isUnread && !how.isNews ? NewsSign.spoken : nil, how.spoken, age,
                         ].compactMap(\.self).joined(separator: ", ")
                         DetailsRow(
                             thread: member, isNew: member.isUnread, title: member.title,
-                            detail: member.state.wantsWord ? standing : age,
+                            detail: [how.word, age].compactMap(\.self).joined(separator: ", ").nonEmpty,
                             spoken: "\(member.title), \(standing)"
                         ) { go(to: member.id) }
                     }
                     .readiesThread(member.id)
                 }
-                if threads.count > Self.most {
-                    DetailsMore(count: threads.count - Self.most, isOpen: isOpen)
+                if count > Self.most {
+                    DetailsMore(count: count - Self.most, isOpen: isOpen)
                 }
             }
         }
@@ -193,7 +209,7 @@ struct ThreadDetails: View {
                 if !pages.isEmpty {
                     DetailsRow(
                         symbol: "photo.on.rectangle.angled", title: "Pages and pictures",
-                        action: { withAnimation { room.showsPages.toggle() } }
+                        action: { withAnimation(.unlessStill()) { room.showsPages.toggle() } }
                     ) {
                         HStack(spacing: 8) {
                             Text(pages.count, format: .number).monospacedDigit()
@@ -220,7 +236,7 @@ struct ThreadDetails: View {
     private func commits(_ commits: [ThreadFacts.Commit]) -> some View {
         DetailsRow(
             symbol: "point.3.connected.trianglepath.dotted", title: "Commits",
-            action: { withAnimation { showsCommits.toggle() } }
+            action: { withAnimation(.unlessStill()) { showsCommits.toggle() } }
         ) {
             HStack(spacing: 8) {
                 Text(commits.count, format: .number).monospacedDigit().foregroundStyle(Shade.softWords)
@@ -231,7 +247,7 @@ struct ThreadDetails: View {
         if showsCommits {
             ForEach(commits) { commit in
                 TimelineView(.everyMinute) { time in
-                    let age = Date(milliseconds: commit.authoredAt).age(at: time.date)
+                    let age = Date(milliseconds: commit.authoredAt).when(from: time.date)
                     DetailsRow(
                         symbol: "circle", title: commit.subject, detail: "\(commit.shortSha), \(age)",
                         action: nil
@@ -326,22 +342,6 @@ struct ThreadDetails: View {
                     .disabled(thread?.state == .running)
                     .opacity(thread?.state == .running ? 0.5 : 1)
             }
-        }
-    }
-}
-
-extension ThreadSummary.State {
-    /// At the corner of its picture; nil if there's nothing to say. News is a dot beside the title.
-    var signOnTile: ThreadTile.Sign? {
-        self == .idle || self == .unread ? nil : .init(symbol: symbol, shade: shade)
-    }
-
-    /// Its sign's, if the person has to act. Else that's in the thread's own colour.
-    var shade: Shade? {
-        switch self {
-        case .needsYou: .asking
-        case .failed: .alarming
-        case .running, .unread, .idle: nil
         }
     }
 }

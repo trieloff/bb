@@ -9,6 +9,7 @@ struct MainWindow: View {
     @SceneStorage("places") private var storedPlaces = ""
     @State private var shell: WebShell?
     @State private var places = AppPlaces()
+    @Namespace private var barSpace
 
     var body: some View {
         @Bindable var model = model
@@ -22,6 +23,7 @@ struct MainWindow: View {
         .modifier(TalkStage(shell: shell))
         .modifier(GrantsTalks(shell: shell))
         .environment(places)
+        .environment(\.barSpace, barSpace)
         .focusedSceneValue(places)
         #if os(iOS)
             .windowTheme(shell?.theme)
@@ -31,8 +33,8 @@ struct MainWindow: View {
             .frame(minWidth: 900, minHeight: 600)
         #endif
         .readsBarDirection()
-        .presentsSheet(isPresented: $model.isShowingServers) { ServersView() }
-        .presentsSheet(isPresented: $model.isShowingOpenSource) { OpenSourceView() }
+        .presentsSheet(isPresented: $model.isShowingServers) { ServersView().grownFromBar(places, in: barSpace) }
+        .presentsSheet(isPresented: $model.isShowingOpenSource) { OpenSourceView().grownFromBar(places, in: barSpace) }
         .onOpenURL { follow($0) }
         #if DEBUG
             // The Simulator asks before it opens a link, so scripts pass theirs

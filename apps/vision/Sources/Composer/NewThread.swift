@@ -220,7 +220,7 @@ struct ProjectChips: View {
                             if project == Self.none {
                                 Image(systemName: "folder.badge.minus")
                             } else {
-                                ProjectTile(id: project.id, name: project.name, side: 24)
+                                ProjectDisc(id: project.id, name: project.name, side: 24)
                             }
                         }
                     }
@@ -231,7 +231,7 @@ struct ProjectChips: View {
             .buttonStyle(.plain)
             // One chosen in the menu may be out of view.
             .onChange(of: start.projectID, initial: true) { _, id in
-                Task { withAnimation { row.scrollTo(id) } }
+                Task { withAnimation(.unlessStill()) { row.scrollTo(id) } }
             }
         }
         // Before the lists are there, none has been used.
@@ -420,7 +420,7 @@ private struct AllProjectsMenu<Sign: View>: View, Equatable {
     private func takeSigns() {
         let pictures = model.board.projectPictures
         signs = projects.reduce(into: [:]) { signs, project in
-            signs[project.id] = pictures.look(of: project.id, hue: Cover.hue(of: project.name))?.sign
+            signs[project.id] = pictures.look(of: project.id, hue: ThreadLook.hue(of: project.name))?.sign
         }
     }
 

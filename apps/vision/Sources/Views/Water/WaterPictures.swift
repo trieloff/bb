@@ -18,7 +18,6 @@ final class WaterPictures {
         var tint = WaterTint.light
         var band = 72.0
         var bars = 18.0
-        var row = 25.0
         var names = 16.0
     }
 
@@ -42,20 +41,11 @@ final class WaterPictures {
         let open: [Int]
     }
 
-    struct Row: Sendable {
-        let image: CGImage?
-        let height: Double
-        let spoken: String?
-    }
-
     private(set) var band: Band?
     private(set) var strip: Strip?
-    private(set) var rows: [String: Row] = [:]
 
     /// The last bit to the right, where what's open goes on past now.
     nonisolated static let tail = 20.0
-    /// What a row keeps clear of at the list's sides.
-    nonisolated static let margin = 16.0
 
     @ObservationIgnored private var subject: Subject?
     @ObservationIgnored private var order: [String]?
@@ -64,17 +54,16 @@ final class WaterPictures {
         guard subject != nil else { return }
         (subject, order) = (nil, nil)
         (band, strip) = (nil, nil)
-        rows = [:]
     }
 
     /// - Parameter order: the coordinators as they're listed.
     func make(of water: Water, _ subject: Subject, order: [String]) async {
         guard subject.width > 60 else { return }
         if subject != self.subject {
-            let made = await Self.pictures(of: water, subject)
+            let made = await Self.band(of: water, subject)
             guard !Task.isCancelled else { return }
             self.subject = subject
-            (band, rows) = made
+            band = made
             self.order = nil
         }
         guard order != self.order else { return }
@@ -85,9 +74,9 @@ final class WaterPictures {
     }
 
     @concurrent
-    nonisolated private static func pictures(
+    nonisolated private static func band(
         of water: Water, _ subject: Subject
-    ) async -> (Band, [String: Row]) {
+    ) async -> Band {
         let time = WaterTime(now: water.minutes(at: subject.date), end: subject.width - tail)
         let painter = painter(of: water, subject, time)
         var bars = painter
@@ -96,27 +85,7 @@ final class WaterPictures {
             date: subject.date, time: time, water: painter.picture(of: water.lines),
             landed: bars.landed(of: water.lines), open: water.open(at: subject.date),
             days: WaterDay.days(in: time, from: water.start, room: subject.names * 1.6))
-        let own = water.groups.keys.map { ($0, water.of($0)) }
-        let most = water.largest
-        var row = painter
-        row.size = CGSize(width: subject.width - 2 * margin, height: subject.row)
-        row.inset = margin
-        row.height = .root(most: Double(most))
-        row.soft = 4
-        row.fades = false
-        var rows: [String: Row] = [:]
-        for (id, lines) in own {
-            guard !Task.isCancelled else { break }
-            // As high as it gets, to keep no more than there is.
-            let share = row.height.share(of: Double(time.peak(of: lines)))
-            var painter = row
-            painter.size.height = (share * subject.row * subject.scale).rounded(.up) / subject.scale
-            painter.height = .root(most: Double(most) * pow(painter.size.height / subject.row, 2))
-            rows[id] = Row(
-                image: share > 0 ? painter.picture(of: lines) : nil, height: painter.size.height,
-                spoken: lines.spoken(at: time.now))
-        }
-        return (band, rows)
+        return band
     }
 
     nonisolated private static func painter(

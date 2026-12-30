@@ -129,7 +129,7 @@ private struct JobTerminal: View {
 
     private func spoken(_ last: TerminalText.Line?) -> String {
         [
-            job.start.map { "since \($0.moment(from: .now))" },
+            job.start.map { "since \($0.when(from: .now, in: .sentence))" },
             last.map { $0.pieces.map(\.text).joined() } ?? job.notes.last,
         ]
         .compactMap { $0 }.joined(separator: ", ")

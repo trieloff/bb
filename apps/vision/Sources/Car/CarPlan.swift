@@ -50,7 +50,7 @@ enum CarPlan {
             switch line.state {
             case .idle, .over: return nil
             case .connecting, .broken: self = .connecting
-            case .open: self = line.voice == .bb ? .speaking : line.isMuted ? .muted : .listening
+            case .open: self = line.voice == .doubbleV ? .speaking : line.isMuted ? .muted : .listening
             }
         }
     }

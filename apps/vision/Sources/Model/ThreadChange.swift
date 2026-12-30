@@ -41,7 +41,7 @@ extension ThreadBoard {
     }
 
     private static func snoozed(_ until: Date?) -> String {
-        until.map { "Snoozed until \($0.wakeTime(from: .now))" } ?? "Snoozed"
+        until.map { "Snoozed until \($0.when(from: .now, in: .sentence))" } ?? "Snoozed"
     }
 
     private static func requests(toTakeBack change: Change, answer: Data) -> [Request] {

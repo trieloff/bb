@@ -68,7 +68,7 @@ struct SelectionBars: ViewModifier {
     }
 
     private func finish() {
-        withAnimation {
+        withAnimation(.unlessStill()) {
             isPicking = false
             picked = []
         }

@@ -198,6 +198,9 @@ enum PictureReader {
         CGImageSourceCreateWithData(data as CFData, nil).flatMap { image($0, side) }
     }
 
+    @concurrent
+    static func jpeg(of image: UIImage) async -> Data? { image.jpegData(compressionQuality: 0.8) }
+
     private static func image(_ source: CGImageSource, _ side: Double) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,

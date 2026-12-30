@@ -70,6 +70,7 @@ struct ListControls: ViewModifier {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     @Environment(\.barsRunDownSide) private var barsRunDownSide
+    @Environment(\.barSpace) private var barSpace
     let shell: WebShell
     let tab: AppTab
 
@@ -90,6 +91,7 @@ struct ListControls: ViewModifier {
                 ToolbarItem(placement: .topBarTrailing) {
                     SettingsMenu(shell: shell).signInBar(isOnPicture: isOnPicture)
                 }
+                .isSpot(.settings, in: tab, barSpace)
                 .runningDownSide()
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
                 PluginToolbarItems(
@@ -98,6 +100,7 @@ struct ListControls: ViewModifier {
                 ToolbarItem(placement: .topBarTrailing) {
                     NewButton(shell: shell, tab: tab).signInBar(isOnPicture: isOnPicture)
                 }
+                .isSpot(.new, in: tab, barSpace)
                 .runningDownSide()
             #endif
         }
@@ -149,7 +152,10 @@ struct NewButton: View {
 
     var body: some View {
         if tab == .projects, places.isStacked || places.showsList {
-            Button("New project", systemImage: "plus") { places.isAddingProject = true }
+            Button("New project", systemImage: "plus") {
+                places.press(.new)
+                places.isAddingProject = true
+            }
         } else {
             NewThreadButton(shell: shell)
         }
@@ -161,7 +167,10 @@ struct NewThreadButton: View {
     let shell: WebShell
 
     var body: some View {
-        Button("New thread", systemImage: "square.and.pencil") { places.beginThread(with: shell) }
+        Button("New thread", systemImage: "square.and.pencil") {
+            places.press(.new)
+            places.beginThread(with: shell)
+        }
             .keyboardShortcut("n", modifiers: .command)
     }
 }
@@ -184,10 +193,22 @@ struct SettingsMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(AppPlaces.self) private var places
     let shell: WebShell
+    @AppStorage("coordinatorOrder") private var order = CoordinatorOrder.hardest
 
     var body: some View {
         Menu("Servers and settings", systemImage: "slider.horizontal.3") {
-            PlaceMenuItems(places: shell.places) { places.page = $0 }
+            if places.tab == .projects, model.board.decisions?.coordinators.isEmpty == false {
+                Section {
+                    Picker("Sort", systemImage: "arrow.up.arrow.down", selection: $order) {
+                        ForEach(CoordinatorOrder.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+            PlaceMenuItems(places: shell.places) {
+                places.press(.settings)
+                places.page = $0
+            }
             Section {
                 if model.profiles.count > 1 {
                     Picker("Server", systemImage: "server.rack", selection: server) {
@@ -196,6 +217,7 @@ struct SettingsMenu: View {
                     .pickerStyle(.menu)
                 }
                 Button("Servers…", systemImage: "slider.horizontal.3") {
+                    places.press(.settings)
                     model.isShowingServers = true
                 }
             }
@@ -209,7 +231,10 @@ struct SettingsMenu: View {
                 ReloadButton(shell: shell)
             }
             Section {
-                Button("Open source", systemImage: "text.document") { model.isShowingOpenSource = true }
+                Button("Open source", systemImage: "text.document") {
+                    places.press(.settings)
+                    model.isShowingOpenSource = true
+                }
             }
         }
         .accessibilityIdentifier("settings")

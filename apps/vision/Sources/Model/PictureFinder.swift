@@ -106,7 +106,7 @@ final class PictureFinder {
                 let picture = try? await ThreadBoard.content(
                     of: source, threadID: thread.id, projectID: thread.projectID, session),
                 let image = await PictureReader.image(in: picture, fitting: Self.side),
-                let copy = image.jpegData(compressionQuality: 0.8)
+                let copy = await PictureReader.jpeg(of: image)
             else { continue }
             guard !Task.isCancelled else { return }
             await covers.learn(copy, width: image.size.width, height: image.size.height, of: cover)

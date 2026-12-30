@@ -84,6 +84,20 @@ const known = [
     pictures: ["c1", "c2"].map(picture),
     total: 2,
   },
+  {
+    threadId: "thr_coord_lantern",
+    hue: 150,
+    hueFrom: "picture",
+    pictures: ["a5"].map(picture),
+    total: 1,
+  },
+  {
+    threadId: "thr_coord_hazel",
+    hue: 62,
+    hueFrom: "picture",
+    pictures: ["a3", "c2"].map(picture),
+    total: 2,
+  },
 ].map((cover) => ({ ...cover, turns }));
 
 const chosen = new Map();

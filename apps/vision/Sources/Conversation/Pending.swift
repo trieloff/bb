@@ -104,8 +104,10 @@ final class Pending {
 
     // MARK: - What the person does
 
-    func choose(_ choice: ThreadAsk.Choice, for ask: ThreadAsk) async {
-        await answer(ask, choice.id, Data(choice.resolution.utf8))
+    /// The server takes no words along with a choice, so they follow at once.
+    func choose(_ choice: ThreadAsk.Choice, for ask: ThreadAsk, saying words: String? = nil) async {
+        guard await answer(ask, choice.id, Data(choice.resolution.utf8)), let words else { return }
+        await act("POST", "send", ThreadBoard.message(words, to: "").body)
     }
 
     /// Answers whether the server took it.

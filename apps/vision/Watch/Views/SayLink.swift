@@ -63,6 +63,7 @@ struct SayLink: View {
 /// Looks like the system's, and says when the finger is down. A gesture of its own
 /// would keep the finger from scrolling.
 private struct HoldStyle: ButtonStyle {
+    @Environment(\.accents) private var accents
     let isMain: Bool
     let press: (Bool) -> Void
 
@@ -72,7 +73,7 @@ private struct HoldStyle: ButtonStyle {
             .padding(.vertical, 8.5)
             .foregroundStyle(.white)
             .background(
-                isMain ? AnyShapeStyle(Shade.suggestion.dark) : AnyShapeStyle(Color(white: 0.25)),
+                isMain ? AnyShapeStyle((accents?.suggestion ?? .suggestion).dark) : AnyShapeStyle(Color(white: 0.25)),
                 in: .rect(cornerRadius: 22))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .contentShape(.rect(cornerRadius: 22))
