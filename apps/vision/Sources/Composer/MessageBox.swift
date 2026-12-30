@@ -26,6 +26,8 @@ struct MessageBox: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     let shell: WebShell
     let place: Place
+    /// Where the arrow is if it's not in the box.
+    var outside: SendPlace?
     @State private var known = BoxNews.Known()
     /// What the person wants to read of what the page says.
     @State private var lifted: PageNotices.Notice.ID?
@@ -85,6 +87,7 @@ struct MessageBox: View {
                         // system's views in it stay with the composer they were made for.
                         WritingBox(
                             shell: shell, composer: composer, isHere: isHere, placeholder: placeholder, spoken: spoken,
+                            hasArrow: outside == nil,
                             signs: news.flatMap { news in
                                 news.signs.isEmpty ? nil : BoxSigns(news: news) { lifted = $0 }
                             }
@@ -108,6 +111,10 @@ struct MessageBox: View {
                         head: news?.head?.id, ask: content.askID, isWriting: content.isWriting,
                         hasAttached: composer.showsAttached))
                 .modifier(HoldsSuggestions(composer: composer))
+                .anchorPreference(key: OutsideArrow.self, value: .bounds) { box in
+                    guard let outside, content.isWriting else { return nil }
+                    return OutsideArrow(composer: composer, place: outside, box: box)
+                }
             }
             if isOnShow, let left = shell.leftBox { Color.clear.frame(height: left.height) }
         }
@@ -255,6 +262,49 @@ extension WebShell {
     var coversBar: Bool { covers.contains { $0.minY < 100 } }
 }
 
+/// Beside the message box, in the column of the system's bar.
+struct SendPlace: Equatable {
+    let edge: HorizontalEdge
+    /// How far it is from the box.
+    let distance: Double
+}
+
+/// The arrow of a box that has it outside. The system gives the box no touch from beyond the
+/// page's edges, so what's around the page and its bars draws it.
+struct OutsideArrow: PreferenceKey {
+    let composer: Composer
+    let place: SendPlace
+    let box: Anchor<CGRect>
+
+    static var defaultValue: OutsideArrow? { nil }
+
+    static func reduce(value: inout OutsideArrow?, nextValue: () -> OutsideArrow?) {
+        value = value ?? nextValue()
+    }
+}
+
+extension View {
+    /// Draws it at the height of the box's last line.
+    func hasOutsideArrow(of shell: WebShell, in sky: SkyColours?, isHidden: Bool) -> some View {
+        overlayPreferenceValue(OutsideArrow.self) { arrow in
+            if let arrow, !isHidden {
+                GeometryReader { proxy in
+                    let box = proxy[arrow.box]
+                    let distance = arrow.place.distance + BarColumn.button / 2
+                    SendButton(shell: shell, composer: arrow.composer, isOutside: true)
+                        .floats(in: .circle, isButton: true)
+                        .id(ObjectIdentifier(arrow.composer))
+                        .position(
+                            x: arrow.place.edge == .leading ? box.minX - distance : box.maxX + distance,
+                            y: box.maxY - BoxSize.radius)
+                }
+                .ignoresSafeArea()
+                .colours(of: sky)
+            }
+        }
+    }
+}
+
 /// Where the message is written: one row, whether someone writes or not. It only
 /// grows with the lines, and with what goes along above them.
 private struct WritingBox: View {
@@ -265,6 +315,8 @@ private struct WritingBox: View {
     let placeholder: String
     /// What the box is called for VoiceOver.
     let spoken: String
+    /// Whether the arrow is in the row.
+    let hasArrow: Bool
     /// What goes on around the thread, before the arrow.
     let signs: BoxSigns?
 
@@ -300,11 +352,12 @@ private struct WritingBox: View {
                     placeholder: placeholder, spoken: spoken, maximumHeight: shell.room * 0.36
                 )
                 .frame(minWidth: BoxSize.words)
-                .padding(.horizontal, 2)
+                .padding(.leading, 2)
+                .padding(.trailing, hasArrow || signs != nil ? 2 : 13)
                 .padding(.vertical, (BoxSize.target - Reach.hand) / 2)
                 // It takes what the words leave it.
                 signs?.layoutPriority(1)
-                SendButton(shell: shell, composer: composer)
+                if hasArrow { SendButton(shell: shell, composer: composer) }
             }
             .padding(3)
         }

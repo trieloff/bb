@@ -29,6 +29,10 @@ struct SideFileView: View {
             case .page(let html): SideFilePage(html: html, file: file, room: room)
             case .surface(let text):
                 SurfaceDocument(source: text, file: file, threadID: room.thread.threadID, profile: shell.profile)
+            case .diagram(let dot):
+                DiagramDocument(
+                    dot: dot, path: file.path, threadID: room.thread.threadID, profile: shell.profile
+                ) { SideFileText(text: dot, file: file) }
             case .picture(let url): SidePicture(room: room, file: file, copy: url)
             case .document(let url): SystemPreview(file: url)
             case .failed(let reason):
@@ -49,6 +53,14 @@ struct SideFileView: View {
                     }
                 }
             })
+        .toolbar {
+            if case .diagram? = content {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Toggle("Source", systemImage: "chevron.left.forwardslash.chevron.right", isOn: $showsSource)
+                        .accessibilityIdentifier("diagram-source")
+                }
+            }
+        }
         .task { await load() }
         .modifier(ReloadsAfterWork { await load() })
         .refreshedByPulling { await load() }
@@ -120,6 +132,7 @@ enum SideFileContent: Equatable {
     case markdown(MessageText)
     case page(String)
     case surface(String)
+    case diagram(String)
     case picture(URL)
     case document(URL)
     case failed(String)
@@ -128,7 +141,7 @@ enum SideFileContent: Equatable {
     var source: String? {
         switch self {
         case .markdown(let text): text.source
-        case .page(let text), .surface(let text): text
+        case .page(let text), .surface(let text), .diagram(let text): text
         default: nil
         }
     }
@@ -152,7 +165,7 @@ enum SideFileContent: Equatable {
     @concurrent
     private static func read(_ data: Data, of file: SideFile) async -> Self {
         let kind = file.kind
-        if [.markdown, .page, .surface, .code].contains(kind), data.count <= mostText,
+        if [.markdown, .page, .surface, .diagram, .code].contains(kind), data.count <= mostText,
             !data.prefix(8000).contains(0)
         {
             let text = String(decoding: data, as: UTF8.self)
@@ -160,6 +173,7 @@ enum SideFileContent: Equatable {
             case .markdown: .markdown(MessageText(file: text, picture: file.picture))
             case .page: .page(text)
             case .surface: .surface(text)
+            case .diagram: .diagram(text)
             default: .text(text)
             }
         }

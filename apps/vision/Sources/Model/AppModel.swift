@@ -196,6 +196,8 @@ final class AppModel {
         board.attach(activeProfile.map(session(for:)))
         PictureFinder.forget(profile.id)
         Stills.forget(profile.id)
+        DiagramStore.shared.forget(profile.id)
+        DiagramNotes.shared.forget(profile.id)
         ThreadCovers.forget(profile.id)
         PageToolbar.forget(profile.id, in: .standard)
         ProjectPictures.forget(profile.id)

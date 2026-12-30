@@ -39,7 +39,7 @@ struct PulsingTests {
         let row = Row()
         staged.window.rootViewController = UIHostingController(rootView: Rows(row: row))
         staged.window.isHidden = false
-        #expect(await soon { Self.look(at: staged.window)?.red == 140..<160 })
+        #expect(await soon { Self.look(at: staged.window).map { Self.isNear($0.red, 140..<160) } == true })
 
         (row.above, row.side) = (240, 60)
         var places: [Range<Int>] = []
@@ -51,9 +51,14 @@ struct PulsingTests {
             places.append(look.red)
             shades.insert(look.shade)
         }
-        #expect(places.last == 240..<300)
-        #expect(places.allSatisfy { $0 == 140..<160 || $0 == 240..<300 }, "It glides: \(places)")
+        #expect(places.last.map { Self.isNear($0, 240..<300) } == true)
+        #expect(places.allSatisfy { Self.isNear($0, 140..<160) || Self.isNear($0, 240..<300) }, "It glides: \(places)")
         #expect(shades.count > 3, "It doesn't breathe: \(shades)")
+    }
+
+    /// An edge may be drawn half a point off.
+    private static func isNear(_ red: Range<Int>, _ place: Range<Int>) -> Bool {
+        abs(red.lowerBound - place.lowerBound) <= 1 && abs(red.upperBound - place.upperBound) <= 1
     }
 
     /// Where the red is, as it's on the screen right now, and how much white shows through it.

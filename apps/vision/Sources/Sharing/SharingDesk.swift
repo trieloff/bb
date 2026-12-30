@@ -33,15 +33,18 @@ final class SharingDesk: Identifiable {
     var problem: String?
 
     @ObservationIgnored private let server: SharingServer
+    @ObservationIgnored private let settings: UserDefaults
     /// What the server has already, by project and file, for another try.
     @ObservationIgnored private var kept: [String: [UUID: [String: Any]]] = [:]
 
     init(
-        _ matter: SharedMatter, files: [SharedFile] = [], project: String? = nil, server: SharingServer
+        _ matter: SharedMatter, files: [SharedFile] = [], project: String? = nil, server: SharingServer,
+        settings: UserDefaults = NewThreadChoices.home()
     ) {
         self.matter = matter
         self.files = files
         self.server = server
+        self.settings = settings
         projectID = project
     }
 
@@ -66,7 +69,7 @@ final class SharingDesk: Identifiable {
     func load() async {
         phase = .loading
         do {
-            let answer = try await server.get("sidebar-bootstrap")
+            let answer = try await server.get("sidebar-bootstrap", [])
             let all = try await Task.detached {
                 try JSONDecoder().decode(SidebarBootstrap.self, from: answer).summaries(at: .now)
             }.value
@@ -122,7 +125,9 @@ final class SharingDesk: Identifiable {
             case .new:
                 guard let projectID else { return nil }
                 struct Begun: Decodable { let id, projectId: String }
-                let body = Self.opening(try await input(in: projectID), in: projectID)
+                let input = try await input(in: projectID)
+                let terms = await NewThreadChoices(in: settings).terms(in: projectID, ask: server.get)
+                let body = Self.opening(input, in: projectID, on: terms)
                 let answer = try await server.post("threads", Self.json(body))
                 AppGroup.sharingProject = projectID
                 let begun = try JSONDecoder().decode(Begun.self, from: answer)
@@ -134,12 +139,15 @@ final class SharingDesk: Identifiable {
         }
     }
 
-    /// What begins a thread, with everything else as the project usually has it.
-    static func opening(_ input: [[String: Any]], in project: String) -> [String: Any] {
-        [
+    /// What begins a thread, with everything the terms don't name as the project usually has it.
+    static func opening(
+        _ input: [[String: Any]], in project: String, on terms: [String: Any]
+    ) -> [String: Any] {
+        let usual: [String: Any] = [
             "projectId": project, "origin": "app", "input": input,
             "environment": ["type": "project-default"],
         ]
+        return usual.merging(terms) { $1 }
     }
 
     /// The message as bb takes it.

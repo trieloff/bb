@@ -151,6 +151,10 @@ private struct MessageBlock: View {
             SurfaceFileRow(path: path, title: title, isInWorkspace: isInWorkspace)
         case .unfinishedSurface:
             SurfaceBeingWritten()
+        case .diagram(let dot):
+            DiagramInMessage(dot: dot)
+        case .unfinishedDiagram(let dot):
+            DiagramBeingWritten(dot: dot)
         case .rule:
             Divider().padding(.vertical, 4)
         }

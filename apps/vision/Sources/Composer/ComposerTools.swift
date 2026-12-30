@@ -74,12 +74,14 @@ struct PlusButton: UIViewRepresentable {
 struct SendButton: View {
     let shell: WebShell
     let composer: Composer
+    /// Whether it stands on glass of its own, as large as the bar's buttons.
+    var isOutside = false
 
     private var stops: Bool { composer.isWorking && !composer.hasMessage && !composer.isStarting }
 
     var body: some View {
         // Said here, as SwiftUI has a button of UIKit's be what it takes it to be.
-        SendArrow(shell: shell, composer: composer, stops: stops)
+        SendArrow(shell: shell, composer: composer, stops: stops, isOutside: isOutside)
             .disabled(!stops && !composer.isReady)
     }
 }
@@ -89,9 +91,11 @@ private struct SendArrow: UIViewRepresentable {
     let shell: WebShell
     let composer: Composer
     let stops: Bool
+    let isOutside: Bool
 
     /// The row leaves it no more than that.
     private var disc: Double { min(scaled, BoxSize.target) }
+    private var side: Double { isOutside ? BarColumn.button : BoxSize.target }
 
     func makeUIView(context: Context) -> BoxButton {
         let button = BoxButton { [weak shell, weak composer] frame in
@@ -108,12 +112,13 @@ private struct SendArrow: UIViewRepresentable {
 
     func updateUIView(_ button: BoxButton, context: Context) {
         let isReady = context.environment.isEnabled
-        let ground = (isReady && !stops ? Shade.suggestion : .hollow).resolve(in: context.environment)
+        let ground = (isReady && !stops ? Shade.suggestion : isOutside ? .clear : .hollow)
+            .resolve(in: context.environment)
         button.fade(context.transaction.animation != nil && button.accents != context.environment.accents) {
             button.show(
                 stops ? "stop.fill" : "arrow.up", size: disc * (stops ? 0.38 : 0.47), weight: .bold,
                 colour: stops ? .label : isReady ? .white : .tertiaryLabel,
-                disc: (UIColor(ground), disc), isBusy: composer.isStarting)
+                disc: (UIColor(ground), isOutside ? side : disc), in: side, isBusy: composer.isStarting)
         }
         button.accents = context.environment.accents
         button.isEnabled = isReady
@@ -124,7 +129,7 @@ private struct SendArrow: UIViewRepresentable {
 
     func sizeThatFits(
         _ proposal: ProposedViewSize, uiView: BoxButton, context: Context
-    ) -> CGSize? { CGSize(width: BoxSize.target, height: BoxSize.target) }
+    ) -> CGSize? { CGSize(width: side, height: side) }
 }
 
 extension Composer.Way {
@@ -198,7 +203,7 @@ final class BoxButton: UIButton {
 
     func show(
         _ symbol: String, size: Double, weight: UIImage.SymbolWeight, colour: UIColor,
-        disc: (colour: UIColor, side: Double)? = nil, isBusy: Bool = false
+        disc: (colour: UIColor, side: Double)? = nil, in side: Double = BoxSize.target, isBusy: Bool = false
     ) {
         var look = UIButton.Configuration.plain()
         look.image = UIImage(
@@ -209,7 +214,7 @@ final class BoxButton: UIButton {
         look.showsActivityIndicator = isBusy
         look.cornerStyle = .capsule
         if let disc {
-            let inset = (BoxSize.target - disc.side) / 2
+            let inset = (side - disc.side) / 2
             look.background.backgroundColor = disc.colour
             look.background.backgroundInsets = .init(
                 top: inset, leading: inset, bottom: inset, trailing: inset)
