@@ -743,12 +743,14 @@ Apple has to allow an app in CarPlay, and only from iOS 26.4 on for apps to talk
 
 1. Ask for it at [developer.apple.com/carplay](https://developer.apple.com/carplay/), as a
    voice-based conversational app.
-2. Once it's granted, turn on the capability for the App ID, and make its App Store profile
-   anew.
-3. Add `BB_VISION_IPHONE_ENTITLEMENTS = Car` to `Config/Local.xcconfig`.
+2. Once it's granted, turn on the capability for the App ID. That makes all profiles of
+   that App ID invalid, so make both anew, the iPhone's and the Mac's, and replace them in
+   the secrets of `testflight`.
 
-Until then the app is signed without it and isn't in CarPlay. A build for the Simulator
-always has it. It's silent there, as on the watch.
+Apple has allowed it for this app since 30 December 2026. An App ID of your own needs its
+own permission: until then add `BB_VISION_IPHONE_ENTITLEMENTS = App` to
+`Config/Local.xcconfig`, and the app is signed without it and isn't in CarPlay. A build for
+the Simulator always has it. It's silent there, as on the watch.
 
 ## Siri and Shortcuts
 
