@@ -1546,6 +1546,9 @@ fonts, and tells the plugin how wide each sign is that occurs, so that all words
   view is painted anew for each size once a finger rests, over a rough one of all. A
   `CATiledLayer` did that at first, but its thread commits what else has changed in the app, and
   UIKit ended the app as the keyboard came.
+- It moves by itself only to bring a part that's picked into what the keyboard leaves in view.
+  Once the person moves it, it stays there until another part is picked, whatever the bars, the
+  window or the next diagram do (`DiagramBoard.taken`).
 - A tap finds the smallest node there, else the nearest line within a finger's reach, else the
   frame around it (`Diagram.part`). What's written on it is kept until it's sent, across launches
   too (`DiagramNotes`), and goes out as one message through the plugin (`annotate`).
