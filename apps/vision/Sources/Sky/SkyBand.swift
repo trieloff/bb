@@ -6,7 +6,7 @@ struct SkyBand: View {
     @Environment(AppModel.self) private var model
     let cover: Cover
     let colours: SkyColours
-    let texture: Texture
+    let drawing: ThreadDrawing
     /// How much of the window's top the bars take.
     let top: Double
     let width: Double
@@ -122,7 +122,7 @@ struct SkyBand: View {
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var hasEdge: Bool {
-        texture.shown(contrast)?.isOpenBelow(!cover.own.isEmpty) != true
+        contrast == .increased || !drawing.isOpenBelow(!cover.own.isEmpty)
     }
     private var mist: Color { (hasEdge ? colours.tint : colours.glow).resolve(in: environment) }
 
@@ -132,23 +132,20 @@ struct SkyBand: View {
         let place = water == nil ? TextureArt.Place.band(bar: bar) : .sky(bar: bar)
         if let hash = cover.own.first?.hash {
             Textured(
-                texture: texture, place: place, colours: colours, size: size,
+                drawing: drawing, place: place, colours: colours, size: size,
                 tiles: [.band(hash, size)]
             ) {
                 // As dark as a picture is there, so that the bar looks the same on it.
                 Rectangle().fill(isPrinted ? colours.skyBelow.resolve(in: environment) : colours.hills[2].dark)
             }
         } else {
-            Textured(
-                texture: texture, outline: Outline(threadID: cover.threadId), place: place, colours: colours,
-                size: size
-            ) {
+            Textured(drawing: drawing, place: place, colours: colours, size: size) {
                 PlainSky(colours: colours)
             }
         }
     }
 
-    private var isPrinted: Bool { texture.shown(contrast) == .print }
+    private var isPrinted: Bool { drawing.texture.shown(contrast) == .print }
 
     /// How far down a picture is darker, for what lies on it. On a dark ground that's all of
     /// it, or a light one would end in a bright line.
@@ -210,7 +207,7 @@ struct ThreadGround: View {
                         let sides = Self.sides(proxy.safeAreaInsets)
                         // As wide as the band, whose ribs go on in it.
                         Textured(
-                            texture: model.board.texture(of: threadID), place: .ground, colours: sky,
+                            drawing: model.board.drawing(of: threadID), place: .ground, colours: sky,
                             size: CGSize(
                                 width: proxy.size.width + sides.leading + sides.trailing,
                                 height: TextureArt.groundHeight)
@@ -364,7 +361,7 @@ struct ThreadSky: View {
 
     private func skyBand(_ colours: SkyColours, top: Double, width: Double) -> SkyBand {
         SkyBand(
-            cover: cover, colours: colours, texture: model.board.texture(of: thread.threadID), top: top,
+            cover: cover, colours: colours, drawing: model.board.drawing(of: thread.threadID), top: top,
             width: width,
             water: model.board.water(of: [thread.threadID]),
             isWorking: model.board.pace(of: thread.threadID)?.state == .working,

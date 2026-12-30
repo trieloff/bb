@@ -9,17 +9,21 @@ struct ThreadLook: Hashable, Sendable {
     var picture: String?
     /// When the thread was created, in milliseconds since 1970; nil if the server doesn't say.
     var createdAt: Double?
+    /// What it's written in; nil if the server doesn't say.
+    var languages: Languages?
 
     var colours: SkyColours { SkyColours(hue: hue) }
 
     /// The same as in the app.
-    var texture: Texture {
-        Texture(threadID: threadID, createdAt: createdAt.map { Date(timeIntervalSince1970: $0 / 1000) })
+    var drawing: ThreadDrawing {
+        ThreadDrawing(
+            threadID: threadID, createdAt: createdAt.map { Date(timeIntervalSince1970: $0 / 1000) },
+            languages: languages)
     }
 }
 
 extension ThreadLook: Decodable {
-    private enum CodingKeys: String, CodingKey { case threadID = "threadId", hue, picture, createdAt }
+    private enum CodingKeys: String, CodingKey { case threadID = "threadId", hue, picture, createdAt, languages }
 }
 
 extension ThreadLook {

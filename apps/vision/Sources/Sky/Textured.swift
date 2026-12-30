@@ -6,9 +6,7 @@ struct Textured<Plain: View>: View {
     @Environment(\.displayScale) private var scale
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
-    let texture: Texture
-    /// What there is where there's no picture.
-    var outline = Outline.peak
+    let drawing: ThreadDrawing
     let place: TextureArt.Place
     let colours: SkyColours
     let size: CGSize
@@ -76,9 +74,11 @@ struct Textured<Plain: View>: View {
         #else
             let (isDark, isOnGlass) = (scheme == .dark, false)
         #endif
-        return TextureArt(
-            texture: texture.shown(contrast), place: place, hue: colours.hue, isDark: isDark,
-            isOnGlass: isOnGlass, size: size, scale: scale, outline: outline)
+        var art = TextureArt(
+            texture: nil, place: place, hue: colours.hue, isDark: isDark, isOnGlass: isOnGlass, size: size,
+            scale: scale)
+        art.take(drawing, isPlain: contrast == .increased)
+        return art
     }
 }
 
@@ -87,7 +87,7 @@ extension Texture {
     func shown(_ contrast: ColorSchemeContrast) -> Texture? { contrast == .increased ? nil : self }
 }
 
-/// What a thread without pictures has, by its ID, as its thumbnail does.
+/// What a thread without pictures has, as its thumbnail does.
 struct Hill: View {
     @Environment(AppModel.self) private var model
     let threadID: String
@@ -96,8 +96,7 @@ struct Hill: View {
     var body: some View {
         GeometryReader { proxy in
             Textured(
-                texture: model.board.texture(of: threadID), outline: Outline(threadID: threadID), place: .open,
-                colours: colours, size: proxy.size
+                drawing: model.board.drawing(of: threadID), place: .open, colours: colours, size: proxy.size
             ) {
                 PlainSky(colours: colours)
             }

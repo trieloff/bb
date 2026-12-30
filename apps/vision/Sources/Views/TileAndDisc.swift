@@ -92,8 +92,8 @@ struct ThreadTile: View {
             let isDark = scheme == .dark
         #endif
         let art = TextureArt.tile(
-            of: id, model.board.texture(of: id).shown(contrast), hue: cover.hue, isDark: isDark, side: side,
-            scale: displayScale)
+            model.board.drawing(of: id), isPlain: contrast == .increased, hue: cover.hue, isDark: isDark,
+            side: side, scale: displayScale)
         return Need(look: .drawing(art), side: side, scale: displayScale)
     }
 

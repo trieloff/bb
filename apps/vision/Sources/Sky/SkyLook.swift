@@ -64,9 +64,12 @@ extension ThreadBoard {
     }
 
     /// The same for a thread wherever it's shown.
-    func texture(of threadID: String) -> Texture {
-        let known = covers.covers[threadID]?.createdAt.map(Date.init(milliseconds:))
-        return Texture(threadID: threadID, createdAt: known ?? thread(threadID)?.createdAt)
+    func drawing(of threadID: String) -> ThreadDrawing {
+        let cover = covers.covers[threadID]
+        return ThreadDrawing(
+            threadID: threadID,
+            createdAt: cover?.createdAt.map(Date.init(milliseconds:)) ?? thread(threadID)?.createdAt,
+            languages: cover?.languages)
     }
 
     /// What stands for a thread among others has these; nil for one that isn't known here.

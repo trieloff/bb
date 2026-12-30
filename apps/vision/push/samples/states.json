@@ -595,7 +595,11 @@
             "threadId": "thr_worker",
             "hue": 130,
             "picture": null,
-            "createdAt": 1799996400500
+            "createdAt": 1799996400500,
+            "languages": [
+              { "name": "typescript", "share": 0.7 },
+              { "name": "shell", "share": 0.2 }
+            ]
           },
           {
             "threadId": "thr_flock_harbor",
@@ -631,7 +635,8 @@
           },
           "cover": {
             "hue": 130,
-            "createdAt": 1799996400
+            "createdAt": 1799996400,
+            "languages": { "typescript": 7, "shell": 2 }
           },
           "coordinatorCover": {
             "hue": 249,
