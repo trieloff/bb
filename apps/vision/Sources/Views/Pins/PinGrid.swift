@@ -137,6 +137,8 @@ struct PinDraggable: ViewModifier {
 /// The pinned coordinators as cards, in the person's order.
 struct PinGrid: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.cardSpace) private var cardSpace
     @Environment(\.editMode) private var editMode
     @Environment(\.threadHand) private var hand
     @Environment(\.threadLinks) private var links
@@ -168,6 +170,8 @@ struct PinGrid: View {
             .disabled(isPicking)
             .opacity(isPicking ? 0.4 : 1)
             .environment(model)
+            .environment(places)
+            .environment(\.cardSpace, cardSpace)
             .environment(\.threadHand, hand)
             .environment(\.threadLinks, links)
             .environment(\.threadsAhead, ahead)
@@ -332,6 +336,9 @@ private struct PinCards: View {
 /// A card to open and drag. Its menu is the grid's.
 private struct PinButtonCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppPlaces.self) private var places
+    @Environment(\.cardSpace) private var cardSpace
+    @State private var height = 0.0
     @Environment(\.threadHand) private var hand
     @Environment(\.threadLinks) private var links
     let family: ThreadFamily
@@ -352,7 +359,7 @@ private struct PinButtonCard: View {
         let water = board.water(of: [thread.id])
         let cover = board.cover(of: thread)
         Button {
-            links?.open(thread)
+            open()
         } label: {
             PinCard(
                 face: PinFace(
@@ -362,6 +369,9 @@ private struct PinButtonCard: View {
                 isSelected: isSelected)
         }
         .buttonStyle(PinButtonStyle())
+        .onGeometryChange(for: Double.self) { $0.size.height } action: { height = $0 }
+        .growsToThread(
+            thread.id, isOpen: places.card == thread.id, in: cardSpace, corner: CardOutline.corner(height))
         .contentShape(CardOutline())
         .contentShape([.dragPreview, .hoverEffect], CardOutline())
         #if os(visionOS)
@@ -380,13 +390,18 @@ private struct PinButtonCard: View {
                         project: thread.projectName, water: water?.spoken) ?? ""), place,
             ].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityIdentifier("pinned")
-        .accessibilityAction { links?.open(thread) }
+        .accessibilityAction { open() }
         .accessibilityActions {
             ForEach(moves(thread.id)) { DeedButton(deed: $0) }
             if let hand { DeedButton(deed: hand.pin(family)) }
         }
         // SwiftUI takes the place it had before the cards moved.
         .accessibilityActivationPoint(.center)
+    }
+
+    private func open() {
+        links?.open(thread)
+        places.noteCard(thread.id)
     }
 }
 

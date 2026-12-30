@@ -193,6 +193,25 @@ struct AppPlacesFrameTests {
         #expect(places.pressed == nil)
     }
 
+    /// Any other way to the same thread has it slide.
+    @Test func knowsACardOnlyWhileItsThreadIsOnTheWay() {
+        let places = AppPlaces(tab: .projects)
+        places.open(thread("a"))
+        #expect(places.card == nil, "Its row was tapped")
+        places.noteCard("a")
+        #expect(places.card == "a")
+        places.follow(thread("b"))
+        #expect(places.card == "a", "The way back leads through it")
+        places.setPath([thread("a")], in: .projects)
+        #expect(places.card == "a")
+        places.leave()
+        #expect(places.card == nil)
+        places.isStacked = false
+        places.open(thread("a"))
+        places.noteCard("a")
+        #expect(places.card == nil, "Beside its list a thread doesn't grow")
+    }
+
     @Test func keepsAThreadBesideItsListWhenItsTabIsChosenAgain() {
         let places = AppPlaces(tab: .work)
         places.isStacked = false

@@ -139,13 +139,28 @@ struct AgendaTests {
     private final class Plugin {
         var isOn = true
         var refusal: String?
+        /// When it runs next.
+        var next: Double?
         var calls: [String] = []
+        /// What each list was asked for.
+        var lists: [String] = []
+        var isAway = false
+        /// What bb-decisions says, as JSON; nil without the plugin.
+        var upNext: String?
 
         func answer(_ request: ThreadBoard.Request) throws -> Data {
-            let method = String(request.path.split(separator: "_").last ?? "")
+            let method = String(request.path.split { "_/".contains($0) }.last ?? "")
             calls.append(method)
-            let row = #"{"id":"a","projectId":"p","name":"Look","enabled":\#(isOn),"execution":{"mode":"agent"},"trigger":{"triggerType":"schedule","cron":"0 8 * * *","timezone":"UTC"},"updatedAt":\#(calls.count)}"#
+            if isAway { throw URLError(.networkConnectionLost) }
+            if method == "list" {
+                let input = try JSONDecoder().decode([String: String].self, from: request.body ?? Data())
+                lists += input.values
+            }
+            let row = #"{"id":"a","projectId":"p","name":"Look","enabled":\#(isOn),"execution":{"mode":"agent"},"trigger":{"triggerType":"schedule","cron":"0 8 * * *","timezone":"UTC"},"nextRunAt":\#(next.map { String(Int($0)) } ?? "null"),"updatedAt":\#(calls.count)}"#
             switch method {
+            case "listUpNext":
+                guard let upNext else { throw ThreadBoard.RequestFailure(status: 404) }
+                return Data(#"{"result":\#(upNext)}"#.utf8)
             case "overview":
                 return Data(#"{"result":{"automations":[{"automation":\#(row),"project":{"id":"p","name":"Shop"}}]}}"#.utf8)
             case "list": return Data(#"{"result":[\#(row)]}"#.utf8)
@@ -168,7 +183,126 @@ struct AgendaTests {
         plugin.refusal = "One-shot run time must be in the future"
         #expect(await agenda.perform(.turn(true), on: one) == plugin.refusal)
         #expect(agenda.busy.isEmpty)
-        #expect(plugin.calls == ["overview", "pause", "list", "resume", "list"])
+        #expect(plugin.calls == ["listUpNext", "overview", "pause", "list", "resume", "list"])
+    }
+
+    /// All there ever was is megabytes on a bb with many of them.
+    @Test func asksOnlyForWhatAPageShows() async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        agenda.attach(sending: plugin.answer)
+        await agenda.read(AutomationScope(threadID: "t"))
+        #expect(plugin.lists == ["t"])
+        plugin.lists = []
+        let scope = AutomationScope(threadID: "c", projectIDs: ["p", "q"], workerProjectIDs: ["q", "r"])
+        await agenda.read(scope)
+        #expect(plugin.lists == ["p", "q", "r", "c"])
+        #expect(!plugin.calls.contains("overview"))
+    }
+
+    // MARK: - What's next in all threads
+
+    private func upNext(_ rows: String, omitted: Int = 0) -> String {
+        #"{"automations":[\#(rows)],"omitted":{"automations":\#(omitted)}}"#
+    }
+    private let row = #"{"id":"n","name":"Water","at":"2100-01-15T08:00:00.000Z","threadId":null,"projectName":"Garden"}"#
+
+    @Test func takesWhatIsNextFromDecisions() async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        plugin.upNext = upNext(row)
+        agenda.attach(sending: plugin.answer)
+        await agenda.read()
+        await agenda.read()
+        #expect(plugin.calls == ["listUpNext"])
+        let date = Date(timeIntervalSince1970: 4_103_683_200)
+        #expect(agenda.items == [.init(id: "n", name: "Water", date: date, projectName: "Garden")])
+        // A page's own don't take their place.
+        await agenda.read(AutomationScope(threadID: "t"))
+        #expect(agenda.items.map(\.id) == ["n"] && agenda.all.map(\.id) == ["a"])
+    }
+
+    @Test(arguments: [
+        nil, #"{"automations":[{"id":"n","name":"Water","at":"2100-01-15T08:00:00.000Z","threadId":null}]}"#, "{}7",
+    ])
+    func readsAllWithoutDecisionsOrWithAnOlderOne(answer: String?) async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        plugin.upNext = answer
+        agenda.attach(sending: plugin.answer)
+        await agenda.read()
+        await agenda.read()
+        #expect(plugin.calls == ["listUpNext", "overview"])
+        #expect(agenda.all.map(\.id) == ["a"])
+    }
+
+    /// Out of reach for a moment is no reason to ask for megabytes.
+    @Test func keepsWhatIsNextWhileItCannotBeRead() async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        plugin.upNext = upNext("")
+        agenda.attach(sending: plugin.answer)
+        plugin.isAway = true
+        await agenda.read()
+        plugin.isAway = false
+        plugin.upNext = #"{"automations":null,"omitted":{"automations":null}}"#
+        await agenda.read()
+        plugin.upNext = upNext(row)
+        await agenda.read()
+        #expect(plugin.calls == ["listUpNext", "listUpNext", "listUpNext"])
+        #expect(agenda.items.map(\.id) == ["n"])
+    }
+
+    /// It names twelve. With one of them over there's room for the next.
+    @Test func asksSoonerWhenItRunsShortOrOneWasChanged() async throws {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        let past = row.replacing("2100", with: "2001")
+        plugin.upNext = upNext(past)
+        agenda.attach(sending: plugin.answer)
+        await agenda.read()
+        await agenda.read()
+        #expect(plugin.calls.count == 1, "It has no more")
+        agenda.attach(sending: plugin.answer)
+        plugin.upNext = upNext(past, omitted: 3)
+        await agenda.read()
+        plugin.upNext = upNext(row)
+        await agenda.read()
+        await agenda.read()
+        #expect(plugin.calls.count == 3)
+
+        plugin.next = 4_000_000_000_000
+        await agenda.read(AutomationScope(threadID: "t"))
+        await agenda.read()
+        let changes = agenda.changes
+        plugin.calls = []
+        #expect(await agenda.perform(.turn(false), on: try #require(agenda.all.first)) == nil)
+        #expect(agenda.changes == changes + 1)
+        await agenda.read()
+        #expect(plugin.calls == ["pause", "list", "listUpNext"])
+    }
+
+    /// The details, the list and one that's opened follow the same ones.
+    @Test func asksAgainOnlyForWhatHasNews() async {
+        let (agenda, plugin) = (Agenda(), Plugin())
+        agenda.attach(sending: plugin.answer)
+        let scope = AutomationScope(threadID: "c", projectIDs: ["p", "q"])
+        func asked(anew: Bool = false) async -> [String] {
+            plugin.lists = []
+            async let first: Void = agenda.read(scope, anew: anew)
+            async let second: Void = agenda.read(scope)
+            _ = await (first, second)
+            return plugin.lists.sorted()
+        }
+        #expect(await asked() == ["c", "p", "q"])
+        #expect(await asked() == [])
+        agenda.hear(
+            #"{"type":"plugin-signal","pluginId":"automations","channel":"automations","payload":{"projectId":"q"}}"#)
+        #expect(await asked() == ["c", "q"])
+        agenda.reconnect()
+        #expect(await asked() == ["c", "p", "q"])
+        #expect(await asked(anew: true) == ["c", "p", "q"])
+
+        agenda.reconnect()
+        plugin.isAway = true
+        #expect(await asked() == [])
+        plugin.isAway = false
+        #expect(await asked() == ["c", "p", "q"], "A list that didn't come isn't asked for again")
     }
 
     /// A second one was dropped, and the sheet closed as if it had been saved.

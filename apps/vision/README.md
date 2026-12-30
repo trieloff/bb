@@ -300,8 +300,8 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   hold one to run, pause or delete it. Open it for its message, its times and its last runs, each
   of which leads to its thread. What has stood still for a week is folded, as agents leave
   hundreds, and what had its one time isn't listed. An agent makes new ones. `Agenda.swift` asks the
-  plugin for all of them every five minutes at most, and for one project's as a thread
-  opens and once the server says that something changed there. Usual schedules are in words (`Cadence.swift`), others as cron has
+  plugin for what a thread's page shows, project by project, and again once the server says that
+  something changed there. Only Up next may ask for all of them. Usual schedules are in words (`Cadence.swift`), others as cron has
   them.
 - **Servers** a thread shares through bb connect are in its details, each with its port and
   address. A tap opens it, and holding it copies the link. bb connect doesn't keep which
@@ -430,8 +430,9 @@ With the [Decisions](#plugins) plugin on the server:
   models did no better, and a guess is off by more than half or double most of the
   time. A moon marks the snoozes, whose time is the latest: most threads are back sooner, and
   VoiceOver says "by". Those that wake around the same time are one line. `UpNext.swift` puts it together, `Agenda.swift` reads the
-  automations: bb answers with every one there ever was, so it's asked every five minutes at
-  most, and only while the page shows.
+  automations from bb-decisions' `listUpNext`, every five minutes at most and only while the page
+  shows. Without that, or if it doesn't say their projects, bb answers with every one there ever
+  was.
 - **What a thread waits for** is at the head of its message box, with the
   suggested answer on it if there's room. An answer can be taken back for five
   seconds in the same place. The rest of the line leads to all of the thread's questions: on an
@@ -1169,6 +1170,7 @@ for each platform.
 GitHub gives its Macs out in no order. So the first job cancels the pull request runs none of
 whose Macs has begun, and the last one starts them again, however the uploads ended
 (`Scripts/aside.mjs`). It leaves out those that were pushed to, joined or closed meanwhile.
+The first job also ends a nightly run that's under way, which only comes back the next night.
 
 First make an environment `testflight` that only `main` may use, for GitHub would make one
 without that limit. Its secrets, those in `_BASE64` encoded with `base64`:
@@ -1527,6 +1529,7 @@ once large. The rest is the system's, and what's done all day has none.
 | -------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | A picture                                                            | `grows(_:)` in what `opensPictures` (`PictureScreen`)                             |
 | Something of a thread in large: output, a page, a table, a letter    | `grows(_:isOpen:in:)` and `grown(from:in:)` (`Growing`)                           |
+| A pinned coordinator's thread, on a phone                            | Grows out of its card (`growsToThread`, `grownFromCard`)                          |
 | A thread from a list, a step in the details                          | Slides, as in Reminders                                                           |
 | A sheet from a button in the bar over a list, on a phone             | Grows out of it (`isSpot`, `grownFromBar`); from below if anything else opened it |
 | A sheet with something to do, or half as high as the screen          | From below                                                                        |
@@ -1546,7 +1549,8 @@ once large. The rest is the system's, and what's done all day has none.
 - A thread only glides for a message just sent, and not far: the system's blur at its edges goes
   along. It's in its new place at once and only drawn on its way, so no line is broken anew.
 - A Mac and Apple Vision Pro keep their own ways: there `grows` and `grown` do nothing.
-- A page that grew closes when it's pulled down. So don't use it for what needs that pull.
+- A page that grew closes when it's pulled down at its top, also by a flick that ends there. What's
+  read by pulling needs `StaysWhenPulled`, as a thread has. The swipe back and the button stay.
 - A sheet that's always dark says so with `colorScheme` for what's in it and
   `toolbarColorScheme` for its bar. `preferredColorScheme` would darken the app behind it.
 

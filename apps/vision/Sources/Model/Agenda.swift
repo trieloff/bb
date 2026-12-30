@@ -16,10 +16,16 @@ final class Agenda {
     /// Those that were asked for so far, without the ones that had their one time.
     private(set) var all: [Automation] = [] {
         didSet {
-            let new = Self.items(all, names)
-            if new != items { items = new }
+            guard isFromUpNext else { return show(Self.items(all, names)) }
+            // What bb-decisions said is from before that.
+            if Self.items(all, names) != Self.items(oldValue, names) {
+                nextRead = .now
+                changes += 1
+            }
         }
     }
+    /// How often what's next has to be asked for again, sooner than usual.
+    private(set) var changes = 0
     /// How often the server said that something of a project's changed.
     private(set) var news: [String: Int] = [:]
     /// Those the server is at work on.
@@ -37,6 +43,13 @@ final class Agenda {
     @ObservationIgnored private var visit = 0
     @ObservationIgnored private var names: [String: String] = [:]
     @ObservationIgnored private var nextRead = ContinuousClock.now
+    /// Whether `items` are what bb-decisions said, and if it has more of them.
+    @ObservationIgnored private var isFromUpNext = false
+    @ObservationIgnored private var hasMore = false
+    /// What the server had said when each list was asked for, by the project or thread.
+    @ObservationIgnored private var known: [String: Mark] = [:]
+
+    private struct Mark: Equatable { let news, gaps: Int }
     @ObservationIgnored private var last: Task<Void, Never>?
 
     /// The answer has every automation there ever was, so it isn't asked for often.
@@ -54,7 +67,9 @@ final class Agenda {
     func attach(sending send: ((ThreadBoard.Request) async throws -> Data)?) {
         self.send = send
         visit += 1
+        (isFromUpNext, hasMore, items) = (false, false, [])
         (all, names, news, waiting, started) = ([], [:], [:], [:], [:])
+        known = [:]
         nextRead = .now
         last = nil
     }
@@ -62,18 +77,39 @@ final class Agenda {
     /// Has the next read ask the server, whenever the last one was.
     func readSoon() { nextRead = .now }
 
-    /// Only for a view that shows it.
+    private func show(_ new: [Item]) { if new != items { items = new } }
+
+    /// What's next in all threads, only for a view that shows it. bb-decisions says that in a
+    /// few kilobytes. Without it, or with an older one, it takes everything there ever was.
     func read() async {
-        guard ContinuousClock.now >= nextRead else { return }
+        let runsShort = hasMore && items.first.map { $0.date <= .now } ?? true
+        guard ContinuousClock.now >= nextRead || runsShort else { return }
         nextRead = .now + Self.interval
         await inTurn { [self] in
             do {
+                guard let next = try await ask(ThreadBoard.rpc("listUpNext"), Self.upNext) else { return }
+                if let new = next.items {
+                    (isFromUpNext, hasMore) = (true, next.hasMore)
+                    return show(new)
+                }
+                if next.isUnread {
+                    nextRead = .now
+                    return
+                }
+            } catch is ThreadBoard.RequestFailure {
+            } catch is DecodingError {
+            } catch {
+                nextRead = .now
+                return
+            }
+            do {
                 guard let (rows, names) = try await ask(AutomationCall.overview, Self.overview) else { return }
-                self.names = names
-                if rows != all { all = rows }
+                (isFromUpNext, hasMore, self.names) = (false, false, names)
+                all = rows
             } catch {
                 // One out of reach for a moment still has them, and is asked again soon.
                 if (error as? ThreadBoard.RequestFailure)?.isMissing == true {
+                    (isFromUpNext, hasMore) = (false, false)
                     all = []
                 } else if !(error is DecodingError) {
                     nextRead = .now
@@ -82,20 +118,35 @@ final class Agenda {
         }
     }
 
-    /// Those of a coordinator's projects anew, which is less than all.
-    func read(projects: Set<String>) async {
-        for id in projects.sorted() {
-            await merge(AutomationCall.list(in: id)) { $0.projectID == id }
+    /// Those of one thread's page. What the server has said nothing new of isn't asked for again,
+    /// but for `anew`.
+    func read(_ scope: AutomationScope, anew: Bool = false) async {
+        for id in scope.places.sorted() { await read(project: id, anew: anew) }
+        let id = scope.threadID
+        await merge(AutomationCall.list(writingTo: id), of: id, anew: anew) { [self] in
+            news.values.reduce(0, +)
+        } over: {
+            $0.threadID == id
         }
     }
 
-    func read(writingTo threadID: String) async {
-        await merge(AutomationCall.list(writingTo: threadID)) { $0.threadID == threadID }
+    private func read(project id: String, anew: Bool) async {
+        await merge(AutomationCall.list(in: id), of: id, anew: anew) { [self] in
+            news[id] ?? 0
+        } over: {
+            $0.projectID == id
+        }
     }
 
-    private func merge(_ call: ThreadBoard.Request, over isOne: @escaping (Automation) -> Bool) async {
+    private func merge(
+        _ call: ThreadBoard.Request, of id: String, anew: Bool, news: @escaping () -> Int,
+        over isOne: @escaping (Automation) -> Bool
+    ) async {
         await inTurn { [self] in
-            guard let rows = try? await ask(call, Self.list) else { return }
+            // From before the answer, as something may change meanwhile.
+            let mark = Mark(news: news(), gaps: gaps)
+            guard anew || known[id] != mark, let rows = try? await ask(call, Self.list) else { return }
+            known[id] = mark
             let ids = Set(rows.map(\.id))
             let new = all.filter { !isOne($0) && !ids.contains($0.id) } + rows
             if new.sorted(by: { $0.id < $1.id }) != all.sorted(by: { $0.id < $1.id }) { all = new }
@@ -170,7 +221,7 @@ final class Agenda {
         }
         guard visit == self.visit else { return nil }
         // If it failed, someone else may have been faster.
-        await merge(AutomationCall.list(in: one.projectID)) { $0.projectID == one.projectID }
+        await read(project: one.projectID, anew: true)
         if visit == self.visit { waiting[one.id] = waiting[one.id].flatMap { $0 > 1 ? $0 - 1 : nil } }
         return failure
     }
@@ -186,6 +237,44 @@ final class Agenda {
     }
 
     // MARK: - What the server answers
+
+    private struct Next: Sendable {
+        /// Nil from a plugin that doesn't say their projects.
+        var items: [Item]?
+        var hasMore = false
+        /// bb-decisions couldn't read them this time.
+        var isUnread = false
+    }
+
+    nonisolated private static func upNext(_ data: Data) throws -> Next {
+        struct Row: Decodable {
+            let item: Item
+            let hasProject: Bool
+
+            enum Key: String, CodingKey { case id, name, at, threadId, projectName }
+
+            init(from decoder: any Decoder) throws {
+                let values = try decoder.container(keyedBy: Key.self)
+                let time = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+                hasProject = values.contains(.projectName)
+                item = Item(
+                    id: try values.decode(String.self, forKey: .id),
+                    name: try values.decode(String.self, forKey: .name),
+                    date: try Date(values.decode(String.self, forKey: .at), strategy: time),
+                    threadID: try values.decodeIfPresent(String.self, forKey: .threadId),
+                    projectName: try values.decodeIfPresent(String.self, forKey: .projectName) ?? "")
+            }
+        }
+        struct Answer: Decodable {
+            struct Omitted: Decodable { let automations: Int? }
+            let automations: [Row]?
+            let omitted: Omitted?
+        }
+        let answer = try PluginAnswer.result(Answer.self, data)
+        guard let rows = answer.automations else { return Next(isUnread: true) }
+        guard rows.allSatisfy(\.hasProject) else { return Next() }
+        return Next(items: rows.map(\.item), hasMore: (answer.omitted?.automations ?? 0) > 0)
+    }
 
     private struct Overview: Decodable {
         struct Row: Decodable {
