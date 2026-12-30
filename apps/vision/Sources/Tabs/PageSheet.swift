@@ -4,6 +4,7 @@ import SwiftUI
 /// settings and those of plugins. Whoever closes it is where they were.
 struct PageSheet: ViewModifier {
     @Environment(AppPlaces.self) private var places
+    @Environment(\.barSpace) private var barSpace
     let shell: WebShell
 
     func body(content: Content) -> some View {
@@ -29,6 +30,7 @@ struct PageSheet: ViewModifier {
             #if os(visionOS)
                 .frame(minWidth: 900, minHeight: 760)
             #endif
+            .grownFromBar(places, in: barSpace)
         }
         // What belongs to the thread would open anew over the page.
         .onChange(of: places.page != nil) { _, isOpen in if isOpen { shell.closePanels() } }

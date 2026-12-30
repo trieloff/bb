@@ -138,7 +138,7 @@ struct ThreadList<Content: View>: View {
     /// Begins selecting several, with these.
     private func pick(_ ids: Set<String>) {
         beganPicking = .now
-        withAnimation {
+        withAnimation(.unlessStill()) {
             isPicking = true
             picked = ids
         }
@@ -198,7 +198,7 @@ struct ThreadList<Content: View>: View {
     /// The page doesn't stay on a thread archived or deleted from the list. With
     /// the plugin it goes on to the next one, to get through them all.
     private func leave(_ threads: [ThreadSummary], for next: String?) {
-        withAnimation {
+        withAnimation(.unlessStill()) {
             isPicking = false
             picked = []
         }
@@ -283,7 +283,7 @@ struct ThreadRows: View {
 
     private func fold(_ row: ThreadListRow) {
         guard !opensAll else { return }
-        withAnimation { model.board.setFamily(row.id, isOpen: !row.isOpen) }
+        withAnimation(.unlessStill()) { model.board.setFamily(row.id, isOpen: !row.isOpen) }
     }
 }
 

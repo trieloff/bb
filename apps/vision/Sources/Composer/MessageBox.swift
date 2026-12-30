@@ -74,6 +74,7 @@ struct MessageBox: View {
                         AskCard(shell: shell, pending: conversation.pending, ask: ask)
                             .environment(shell.model)
                             .environment(conversation)
+                            .modifier(TapsOnceSettled(for: ask.id, isNew: isHere))
                             .modifier(ComesIn(isNew: isHere))
                             .transition(.identity)
                     case .writing:

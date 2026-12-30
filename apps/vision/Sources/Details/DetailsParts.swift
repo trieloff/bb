@@ -181,7 +181,7 @@ struct DetailsMore: View {
     @Binding var isOpen: Bool
 
     var body: some View {
-        Button { withAnimation { isOpen.toggle() } } label: {
+        Button { withAnimation(.unlessStill()) { isOpen.toggle() } } label: {
             Text(isOpen ? "Fewer" : "\(count) more")
                 .foregroundStyle(Shade.link)
                 .padding(.horizontal, 14)

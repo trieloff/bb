@@ -62,7 +62,7 @@ struct DetailsPlace: ViewModifier {
             .overlay(alignment: .trailing) {
                 if isBeside { column.transition(.move(edge: .trailing)) }
             }
-            .animation(.default, value: isBeside)
+            .animation(.unlessStill(), value: isBeside)
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         }
 

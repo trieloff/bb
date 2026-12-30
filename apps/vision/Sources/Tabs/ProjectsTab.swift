@@ -221,7 +221,7 @@ private struct ArchivedButton: View {
     @Binding var isOpen: Bool
 
     var body: some View {
-        Button { withAnimation { isOpen.toggle() } } label: { FoldLabel(count: count, isOpen: isOpen) }
+        Button { withAnimation(.unlessStill()) { isOpen.toggle() } } label: { FoldLabel(count: count, isOpen: isOpen) }
             .buttonStyle(RoomyButtonStyle(height: RowSize.least))
             .padding(.vertical, -10)
             .accessibilityLabel("Archived projects")
