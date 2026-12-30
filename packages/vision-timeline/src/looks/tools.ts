@@ -1,22 +1,28 @@
 import type { JsonValue } from "@bb/domain";
 import type { TimelineRow } from "@bb/server-contract";
-import type { DisplayCardItem, DisplayLook } from "../display.js";
+import { readAutomated } from "../automated.js";
+import type {
+  DisplayCardItem,
+  DisplayLook,
+  DisplayWaking,
+} from "../display.js";
 import { snooze, tidy } from "./bb.js";
-
-type Arguments = Record<string, JsonValue>;
+import { file } from "./files.js";
+import { pagesOfTool } from "./pages.js";
+import {
+  type Arguments,
+  calledTool,
+  ownName,
+  secret,
+  textOf,
+} from "./secrets.js";
+import { tickets } from "./tickets.js";
 
 const RESULT = /^#{2,4} \d+\. (.+)\n(?:\*\*)?URL:(?:\*\*)? (https?:\/\/\S+)/gmu;
 const MOST_PAGES = 8;
 
-const textOf = (value: JsonValue | undefined) =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : null;
-
 const textsOf = (value: JsonValue | undefined) =>
   Array.isArray(value) ? value.flatMap((entry) => textOf(entry) ?? []) : [];
-
-export function ownName(toolName: string): string {
-  return toolName.split(/__|:/u).at(-1) ?? toolName;
-}
 
 function answered(
   item: DisplayCardItem,
@@ -41,6 +47,7 @@ function itemsOf(args: Arguments): DisplayCardItem[] {
     options: [],
     recommended: null,
     images: [],
+    context: [],
     state: "open" as const,
     answer: null,
   };
@@ -60,6 +67,7 @@ function itemsOf(args: Arguments): DisplayCardItem[] {
               options: textsOf(question.options),
               recommended: textOf(question.recommended),
               images: textsOf(question.images),
+              context: textsOf(question.contextImages),
             },
           ];
     }),
@@ -101,31 +109,104 @@ function search(args: Arguments, output: string): DisplayLook | null {
     : { kind: "search", query, pages: pages.slice(0, MOST_PAGES) };
 }
 
+const NUMBERED = /^ *(\d+)(?:→|\t)/u;
+
+function read(args: Arguments, output: string): DisplayLook | null {
+  const path = textOf(args.path) ?? textOf(args.file_path);
+  if (path === null) return null;
+  const from = typeof args.offset === "number" ? args.offset : 1;
+  const first = NUMBERED.exec(output)?.[1];
+  const text = output
+    .split("\n")
+    .map((line) => line.replace(NUMBERED, ""))
+    .join("\n");
+  return first === undefined
+    ? file(path, output, Math.max(1, from))
+    : file(path, text, Number(first));
+}
+
+function skill(args: Arguments, output: string): DisplayLook | null {
+  const name = textOf(args.skill) ?? textOf(args.name);
+  if (name === null || output.trim() === "") return null;
+  return {
+    kind: "file",
+    path: `${name}/SKILL.md`,
+    skill: name,
+    about: null,
+    from: 1,
+    others: [],
+    lines: [],
+  };
+}
+
 export function lookOfTool(
   toolName: string,
   args: Arguments,
   output: string,
   later: () => Later,
 ): DisplayLook | null {
+  const called = calledTool(toolName, args);
+  if (called !== null) {
+    return lookOfTool(called.name, called.args, output, later);
+  }
   const name = ownName(toolName);
   switch (name) {
     case "post_decision_card":
       return decision(args, output, later);
-    case "snooze_this_thread":
-      return snooze(output, textOf(args.pullRequestUrl));
+    case "snooze_this_thread": {
+      const { isAgain, woke } = later();
+      return snooze(output, textOf(args.pullRequestUrl), isAgain, woke);
+    }
     case "set_coordinator_status": {
       const headline = tidy(textOf(args.headline));
       return headline !== null && output.startsWith("Status updated")
         ? { kind: "status", headline }
         : null;
     }
+    case "read":
+    case "Read":
+      return read(args, output);
+    case "Skill":
+      return skill(args, output);
   }
-  return /search/iu.test(name) ? search(args, output) : null;
+  const known = secret(name, args, output) ?? tickets(output);
+  if (known !== null) return known;
+  if (/search/iu.test(name)) return search(args, output);
+  const addresses = [textOf(args.url) ?? [], textsOf(args.urls)].flat();
+  return pagesOfTool(name, addresses, output);
 }
 
 export interface Later {
   messages: string[];
   isReplaced: boolean;
+  isAgain: boolean;
+  woke: DisplayWaking | null;
+}
+
+type Spoken = Extract<TimelineRow, { kind: "conversation" }>;
+
+function waking({ text, startedAt }: Spoken): DisplayWaking {
+  const known = readAutomated(text);
+  const by =
+    known?.sort === "snooze"
+      ? "time"
+      : known?.sort === "pull"
+        ? "pull"
+        : "message";
+  const [first = ""] = known?.beside?.split("\n") ?? [];
+  return {
+    at: startedAt,
+    by,
+    what: by === "pull" ? tidy(first.replace(/^[-*•]\s+/u, "")) : null,
+  };
+}
+
+function pullOf(row: TimelineRow): string | null {
+  const isSnooze =
+    row.kind === "work" &&
+    row.workKind === "tool" &&
+    ownName(row.toolName) === "snooze_this_thread";
+  return isSnooze ? textOf(row.toolArgs?.pullRequestUrl) : null;
 }
 
 export function laterThan(rows: readonly TimelineRow[], seq: number): Later {
@@ -140,10 +221,21 @@ export function laterThan(rows: readonly TimelineRow[], seq: number): Later {
       ownName(row.toolName) === "post_decision_card" &&
       row.status === "completed",
   );
-  const messages = later
-    .slice(0, next < 0 ? undefined : next)
-    .flatMap((row) =>
-      row.kind === "conversation" && row.role === "user" ? [row.text] : [],
-    );
-  return { messages, isReplaced: next >= 0 };
+  const spoken = later.filter(
+    (row): row is Spoken => row.kind === "conversation" && row.role === "user",
+  );
+  const end = later[next]?.sourceSeqStart ?? Infinity;
+  const own = flat.find((row) => row.sourceSeqStart === seq && pullOf(row));
+  const pull = own === undefined ? null : pullOf(own);
+  const [first] = spoken;
+  return {
+    messages: spoken
+      .filter((row) => row.sourceSeqStart < end)
+      .map(({ text }) => text),
+    isReplaced: next >= 0,
+    isAgain:
+      pull !== null &&
+      flat.some((row) => row.sourceSeqStart < seq && pullOf(row) === pull),
+    woke: first === undefined ? null : waking(first),
+  };
 }

@@ -74,7 +74,7 @@ struct CallCard: View {
             }
         }
         .frame(width: Self.width(call, scale, in: column), height: Self.height(scale), alignment: .top)
-        .task(id: Need(version: call.version, card: cardOnShow)) {
+        .task(id: Need(version: call.version, card: cardOnShow, latest: latestRow)) {
             guard call.hasContent else { return }
             if let content = await conversation.content(of: call), !Task.isCancelled {
                 latest = content
@@ -102,6 +102,13 @@ struct CallCard: View {
     private struct Need: Equatable {
         let version: String
         let card: Date?
+        let latest: String?
+    }
+
+    /// What comes next wakes the thread up, which only the rows after it tell.
+    private var latestRow: String? {
+        guard case .snooze(let snooze) = content?.look, snooze.woke == nil else { return nil }
+        return conversation.entries.last?.id
     }
 
     /// Once its card is gone, only the thread has what the person said to it.

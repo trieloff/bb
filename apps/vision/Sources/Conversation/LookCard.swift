@@ -21,6 +21,17 @@ struct LookCard: View {
             AutomationLook(call: call, look: automation, scale: scale, open: open)
         case .status(let headline): StatusLook(call: call, headline: headline, open: open)
         case .search(let search): SearchLook(call: call, look: search, open: open)
+        case .page(let page): VisitLook(call: call, look: page, scale: scale, open: open)
+        case .commits(let commits): CommitsLook(call: call, look: commits, open: open)
+        case .copy(let copy): CopyLook(call: call, look: copy, scale: scale, open: open)
+        case .changes(let changes): ChangesLook(call: call, look: changes, open: open)
+        case .build(let build): BuildLook(call: call, look: build, scale: scale, open: open)
+        case .file(let file): ReadingLook(call: call, look: file, scale: scale, open: open)
+        case .tickets(let tickets): TicketsLook(call: call, look: tickets, open: open)
+        case .secret(let secret): SecretLook(call: call, look: secret, scale: scale, open: open)
+        case .answer(let answer): AnswerLook(call: call, look: answer, scale: scale, open: open)
+        case .download(let download): DownloadLook(call: call, look: download, scale: scale, open: open)
+        case .several(let several): SeveralLook(call: call, look: several, open: open)
         case nil:
             Rectangle().fill(Shade.paper).modifier(PaperCard())
                 .accessibilityElement()
@@ -50,6 +61,8 @@ struct LookFrame<Content: View>: View {
     var lead: (() -> Void)?
     /// What else one can go to, by name.
     var others: [(name: String, action: () -> Void)] = []
+    /// What a long press leads to besides the call.
+    var menu: [(name: String, action: () -> Void)] = []
     let open: () -> Void
     @ViewBuilder let content: Content
 
@@ -70,7 +83,12 @@ struct LookFrame<Content: View>: View {
         }
         .buttonStyle(.plain)
         .modifier(PaperCard())
-        .contextMenu { Button("Show the call", systemImage: "apple.terminal", action: open) }
+        .contextMenu {
+            Button("Show the call", systemImage: "apple.terminal", action: open)
+            ForEach(menu.indices, id: \.self) { index in
+                Button(menu[index].name, action: menu[index].action)
+            }
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(.isButton)
         .accessibilityLabel(called ?? title)

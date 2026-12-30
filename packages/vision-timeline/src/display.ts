@@ -94,6 +94,7 @@ export interface DisplayCardItem {
   options: string[];
   recommended: string | null;
   images: string[];
+  context: string[];
   state: "open" | "answered" | "sent" | "handedBack";
   answer: string | null;
 }
@@ -118,7 +119,13 @@ export type DisplayLook =
       items: DisplayCardItem[];
       isReplaced: boolean;
     }
-  | { kind: "snooze"; until: number; pull: string | null }
+  | {
+      kind: "snooze";
+      until: number;
+      pull: string | null;
+      isAgain: boolean;
+      woke: DisplayWaking | null;
+    }
   | {
       kind: "github";
       did:
@@ -129,13 +136,14 @@ export type DisplayLook =
         | "ready"
         | "closed"
         | "commented"
-        | "seen";
+        | "seen"
+        | "listed";
       items: DisplayGitHubItem[];
       folder: string | null;
     }
   | {
       kind: "results";
-      of: "tests" | "checks";
+      of: "tests" | "checks" | "runs";
       passed: number;
       failed: number;
       running: number;
@@ -163,7 +171,91 @@ export type DisplayLook =
       kind: "search";
       query: string;
       pages: { title: string; url: string }[];
+    }
+  | {
+      kind: "page";
+      did: "read" | "opened";
+      pages: { url: string; title: string | null }[];
+      asked: string | null;
+    }
+  | {
+      kind: "commits";
+      items: { subject: string; at: number | null }[];
+      count: number;
+    }
+  | {
+      kind: "copy";
+      branch: string | null;
+      ahead: number;
+      behind: number;
+      changed: number;
+      added: number;
+      deleted: number;
+      conflicts: number;
+      folder: string | null;
+    }
+  | {
+      kind: "changes";
+      files: { path: string; added: number; removed: number }[];
+      count: number;
+      added: number;
+      removed: number;
+    }
+  | {
+      kind: "build";
+      of: "build" | "lint" | "types";
+      isFailed: boolean;
+      errors: number;
+      warnings: number;
+      problems: { place: string; text: string }[];
+    }
+  | {
+      kind: "file";
+      path: string;
+      skill: string | null;
+      about: string | null;
+      from: number;
+      others: string[];
+      lines: string[];
+    }
+  | {
+      kind: "tickets";
+      items: {
+        title: string;
+        customer: string | null;
+        channel: string | null;
+        platform: string;
+        isResolved: boolean | null;
+        isUrgent: boolean;
+        url: string | null;
+      }[];
+      count: number;
+    }
+  | {
+      kind: "secret";
+      did: "read" | "saved" | "deleted";
+      name: string;
+      vault: string | null;
+    }
+  | {
+      kind: "answer";
+      host: string;
+      path: string;
+      status: number | null;
+      method: string;
+      fields: { name: string; value: string }[];
+    }
+  | { kind: "download"; name: string; host: string }
+  | {
+      kind: "several";
+      parts: { sign: Sign | null; name: string; look: DisplayLook | null }[];
     };
+
+export interface DisplayWaking {
+  at: number;
+  by: "time" | "pull" | "message";
+  what: string | null;
+}
 
 export interface DisplayCallContent {
   look: DisplayLook | null;

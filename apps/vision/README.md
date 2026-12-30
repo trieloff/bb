@@ -173,10 +173,14 @@ These come with bb. Turn one off, and what it does is missing in the app too:
   select and copy all of it, with what the agent thought before.
 - **What came of it** shows instead of the output where the app can tell: the threads a
   call started, told or put away, a decision with its options or pictures and what
-  you answered, a snooze and when it ends, pull requests and issues as they stand now,
-  tests and checks with the names of what failed, a commit, an automation, a
-  coordinator's status and what a web search found. Touch such a card to go to the
-  thread, the decision or the page. Its title line or a long press has the whole call.
+  you answered, a snooze with what ended it, pull requests and issues as they stand now
+  or as a list, tests, checks and builds with what failed, a commit, an automation, a
+  coordinator's status, what a web search found, and a page that was read or opened, as a
+  link's card shows it. So do commits, changes and the working copy as git has them, the
+  first lines of a file, a skill, a customer's question, a server's answer and a download.
+  A secret shows its name only, here and in the whole call. A command that did several of
+  these has a line for each. Touch such a card to go to the thread, the decision or the
+  page. Its title line or a long press has the whole call.
 - **Threads an answer names** are small cards below it, with how they stand.
 - **Pictures** an agent looked at, made or shows, and those you sent, are strips of
   their own, in their own proportions. One opens as large as the window, and so does
@@ -1222,8 +1226,11 @@ while there may be more to come or if the last call has a look (below).
 With the rest of a call comes its `look` (`src/looks`), if it did one of the things
 `DisplayLook` lists. The package reads that from the command, the tool's arguments and
 the output, and is sure or says nothing: a name in a variable, an output that was cut
-or a call that failed leaves the terminal. Only tests and checks that found
-something are shown although they failed. `src/shell.ts` takes commands apart, for this
+or a call that failed leaves the terminal. Only tests, checks and builds that found
+something are shown although they failed. `src/looks/index.ts` reads each part of a
+command by itself. If two or more say something, the look is `several`, and what's known
+of the others is their name. One that says little, like git's status, only shows if there
+was nothing else to see. `secrets.ts` takes a secret out of what's shown. `src/shell.ts` takes commands apart, for this
 and for the signs. The title line only says that there will be a look, for the card to
 be on paper from the start. `LookCard.swift` has the paper, and each kind its own
 view, which adds what the app knows by now: how a thread or a pull request stands, or

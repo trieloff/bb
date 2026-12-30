@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// Until when the thread sleeps, on a dial of twelve hours.
+/// How long the thread sleeps or slept, on a dial of twelve hours, and what for.
 struct SnoozeLook: View {
+    @Environment(AppModel.self) private var model
+    @Environment(Conversation.self) private var conversation
     @Environment(\.openURL) private var openURL
     let call: AgentCall
     let look: CallLook.Snooze
@@ -11,26 +13,75 @@ struct SnoozeLook: View {
     private static let night = Shade(Color(hex: 0x5356A8), dark: Color(hex: 0xA9ABEE), glass: Color(hex: 0xC6C8FF))
 
     private var start: Date { Date(milliseconds: call.startedAt) }
-    private var end: Date { Date(milliseconds: look.until) }
-    private var pull: PullRequestLink? { look.pull.flatMap(PullRequestLink.init) }
+    private var planned: Date { Date(milliseconds: look.until) }
+    private var woke: Date? { look.woke.map { Date(milliseconds: $0.at) } }
+    private var link: PullRequestLink? { look.pull.flatMap(PullRequestLink.init) }
+    private var links: LinkPreviews { conversation.session.links }
+
+    private var pull: GitHubSubject? {
+        guard let link, let number = Int(link.url.lastPathComponent) else { return nil }
+        return GitHubSubject(
+            .init(sort: .pull, number: number, repo: link.repository, title: nil), did: .seen, in: nil,
+            model.board, links, project: conversation.projectID)
+    }
 
     var body: some View {
-        let time = end.when(from: start)
+        let pull = pull
         LookFrame(
-            call: call, symbol: "moon.zzz", title: "Snoozed",
-            spoken: ["Until \(end.when(from: start, in: .sentence))", pull.map { "or when \($0.name) changes" }].compactMap(\.self).joined(separator: " "),
-            lead: pull.map { pull in { openURL(pull.url) } }, open: open
+            call: call, symbol: "moon.zzz", title: "Snoozed", note: look.isAgain ? .init(text: "Again") : nil,
+            spoken: spoken(pull), lead: link.map { link in { openURL(link.url) } }, open: open
         ) {
             LookColumns(scale: scale) {
                 Rectangle().fill(Self.night.opacity(0.13))
-                    .overlay { Dial(start: start, end: end, shade: Self.night).padding(16) }
+                    .overlay { Dial(start: start, end: woke ?? planned, shade: Self.night).padding(16) }
             } words: {
-                Text(time).font(.title2.bold()).monospacedDigit().lineLimit(2).minimumScaleFactor(0.7)
+                Text(time).font(.title2.bold()).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
+                if woke != nil, look.woke?.by != .time {
+                    Text("Until \(planned.when(from: start, in: .sentence))")
+                        .font(.footnote).strikethrough().foregroundStyle(.secondary).lineLimit(1)
+                }
                 if let pull {
-                    Text("or \(pull.name) changes").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Image(sign: pull.symbol).foregroundStyle(pull.shade)
+                        Text(pull.title.map { "#\(pull.item.number) \($0)" } ?? pull.name).lineLimit(2)
+                    }
+                    .font(.footnote)
+                }
+                if let reason {
+                    Label(reason, systemImage: "sunrise").font(.footnote).foregroundStyle(Self.night).lineLimit(2)
                 }
             }
         }
+        .task {
+            guard let link else { return }
+            await links.loadState(of: link, conversation.session)
+            await links.load(link.url, conversation.session)
+        }
+    }
+
+    /// "23:00 – 0:03", or only the end while that's to come.
+    private var time: String {
+        guard let woke else { return planned.when(from: start) }
+        return "\(start.formatted(date: .omitted, time: .shortened)) – \(woke.when(from: start))"
+    }
+
+    /// What woke it, unless that was the time.
+    private var reason: String? {
+        switch look.woke?.by {
+        case .pull: look.woke?.what ?? "Changed"
+        case .message: "Message"
+        case .time, nil: nil
+        }
+    }
+
+    private func spoken(_ pull: GitHubSubject?) -> String {
+        let name = pull.map { $0.title ?? $0.name }
+        if let woke {
+            return ["Until \(woke.when(from: start, in: .sentence))", reason.map { "woken by: \($0)" }, name]
+                .compactMap(\.self).joined(separator: ", ")
+        }
+        return ["Until \(planned.when(from: start, in: .sentence))", name.map { "or when \($0) changes" }]
+            .compactMap(\.self).joined(separator: " ")
     }
 
     private struct Dial: View {
@@ -87,12 +138,10 @@ struct ResultsLook: View {
     }
 
     var body: some View {
-        let words = ((look.running > 0 ? [progress.spoken] : []).compactMap(\.self)
-            + parts.map { "\($0.count) \($0.word)" }).joined(separator: ", ")
+        let words = ((look.running > 0 ? [progress.spoken] : []).compactMap(\.self) + [look.sum]).joined(separator: ", ")
         LookFrame(
             call: call, symbol: CallSign.symbols[look.of == .tests ? "test" : "checks"] ?? "testtube.2",
-            title: look.of == .tests ? "Tests" : "Checks",
-            note: note, spoken: ([words] + look.failures).joined(separator: ", "), open: open
+            title: look.of.title, note: LookNote(length: call.length), spoken: ([words] + look.failures).joined(separator: ", "), open: open
         ) {
             LookColumns(scale: scale) {
                 RingParts(parts: progress.parts(), width: 8)
@@ -121,10 +170,22 @@ struct ResultsLook: View {
             }
         }
     }
+}
 
-    private var note: LookNote? {
-        call.length.map {
-            .init(text: $0.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow, maximumUnitCount: 2)))
+extension CallLook.Results {
+    /// "1 failed, 6 passed"
+    var sum: String {
+        [(failed, "failed"), (running, "running"), (passed, "passed"), (skipped, "skipped")]
+            .filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
+    }
+}
+
+extension CallLook.Results.Subject {
+    var title: String {
+        switch self {
+        case .tests: "Tests"
+        case .checks: "Checks"
+        case .runs: "Runs"
         }
     }
 }
@@ -170,22 +231,11 @@ struct CommitLook: View {
     private struct Size: View {
         let added, removed: Int
 
-        private static let blocks = 5
-
         var body: some View {
-            let total = added + removed
-            let green = total == 0 ? 0 : Int((Double(added) / Double(total) * Double(Self.blocks)).rounded())
             VStack(spacing: 5) {
                 Text(verbatim: "+\(added)").foregroundStyle(Shade.pullOpen)
                 Text(verbatim: "−\(removed)").foregroundStyle(Shade.alarming)
-                HStack(spacing: 3) {
-                    ForEach(0..<Self.blocks, id: \.self) { index in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(total == 0 ? Shade.pullDraft : index < green ? Shade.pullOpen : Shade.alarming)
-                            .frame(width: 9, height: 9)
-                    }
-                }
-                .padding(.top, 3)
+                SizeBlocks(added: added, removed: removed).padding(.top, 3)
             }
             .font(.headline)
             .monospacedDigit()
