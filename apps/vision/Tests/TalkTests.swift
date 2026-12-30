@@ -15,6 +15,7 @@ struct TalkScriptTests {
           lines: [{ id: "1", role: "agent", text: "Hello", ok: true }], answers: [],
         };
         var controls = { version: 1,
+          start: ({ device }) => log.push("start " + device),
           setMuted: (muted) => log.push("muted " + muted),
           voices: async () => ({ provider: "p", chosen: "a", voices: [] }) };
         var detach = bb.native.voice.attach(controls);
@@ -34,13 +35,18 @@ struct TalkScriptTests {
         let talk = PageTalk()
         var asked = 0
         var told: [String] = []
+        var options: [String: String]?
         talk.ask = { _ in
             asked += 1
             return asked > 2
         }
-        talk.page = { function, _ in told.append(function) }
+        talk.page = { function, arguments in
+            told.append(function)
+            options = arguments.first as? [String: String]
+        }
         #expect(await talk.begin())
         #expect(asked == 3 && told == ["start"])
+        #expect(options == ["device": Device.current.rawValue])
         let page = try await page().0
         try await page.wait { !reports(page).isEmpty }
         reports(page).forEach(talk.receive)
@@ -85,6 +91,7 @@ struct TalkScriptTests {
         let (page, _) = try await page()
         try await page.run(
             """
+            __bbVisionTalk.start({ device: "ipad" });
             __bbVisionTalk.setMuted(true);
             __bbVisionTalk.undo("x");
             __bbVisionTalk.voices().then((voices) => { window.result = log + voices; });
@@ -94,7 +101,7 @@ struct TalkScriptTests {
             answer = try await page.run("")
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(answer == #"muted true{"provider":"p","chosen":"a","voices":[]}"#)
+        #expect(answer == #"start ipad,muted true{"provider":"p","chosen":"a","voices":[]}"#)
     }
 
     @Test func saysThatThePluginWentAway() async throws {
