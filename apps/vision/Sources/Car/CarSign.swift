@@ -4,6 +4,15 @@ import SwiftUI
 /// The pictures on the car's screen, for light and dark.
 @MainActor
 enum CarSign {
+    /// Stands for a film or a model there's no still of.
+    static func sign(of showing: Showing) -> UIImage {
+        let size = CGSize(width: 480, height: 300)
+        let sign = draw(showing.symbol, size: 90, side: 160, .white)
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            sign.draw(in: CGRect(x: (size.width - 160) / 2, y: (size.height - 160) / 2, width: 160, height: 160))
+        }
+    }
+
     // MARK: - The talk
 
     /// As on the watch: a disc that's largest while bb speaks. CarPlay takes 150 points.

@@ -381,6 +381,32 @@ describe("what the agent did between two texts", () => {
     expect(calls.map(({ ports }) => ports)).toEqual([[8000], [3000, 80], []]);
   });
 
+  it("has a film or a model the agent read among its pictures", () => {
+    const read = (seq: number, path: string, status = "completed") =>
+      ({
+        ...picture(seq, path),
+        workKind: "file-read",
+        cmd: null,
+        status,
+      }) as TimelineRow;
+    const { rows } = render(
+      started([
+        question(1, "How does it look?"),
+        read(2, "/demo/lamp.stl"),
+        read(3, "/demo/tour.mp4", "error"),
+        read(4, "/demo/lamp.ts"),
+        answer(5, "Fine."),
+      ]),
+    );
+    const runs = Object.values(rows).flatMap((row) =>
+      row.kind === "run" ? [row] : [],
+    );
+    expect(runs.flatMap((row) => row.pictures.map(({ path }) => path))).toEqual(
+      ["/demo/lamp.stl"],
+    );
+    expect(runs.flatMap((row) => row.calls)).toHaveLength(2);
+  });
+
   it("is one run, with its calls in their order and its pictures", () => {
     const timeline = started([
       question(1, "Look"),

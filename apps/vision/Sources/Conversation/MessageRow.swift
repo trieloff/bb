@@ -151,6 +151,10 @@ private struct AnswerRow: View {
                 // sentence, which then lies over a surface or a page below it.
                 .background { Color.clear.contentShape(.rect) }
                 .contextMenu { AnswerMenuItems(answer: answer) } preview: { AnswerPreview(answer: answer) }
+            if !answer.isLive {
+                PictureStrip(
+                    pictures: answer.text.linkedTiles.map { .init(source: $0.source, label: $0.alt, id: $0.source) })
+            }
             AttachmentsView(attachments: answer.attachments)
             if let threads = answer.threads, !threads.isEmpty { MentionStrip(ids: threads) }
             // Its links are only certain once it's written.

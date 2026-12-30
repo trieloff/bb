@@ -52,7 +52,7 @@ struct GrowsOut: ViewModifier {
     }
 }
 
-/// One picture as large as the window. A swipe goes to the next, two taps go closer, and a
+/// One picture, film or model as large as the window. A swipe goes to the next, two taps go closer, and a
 /// flick down puts it away.
 private struct PictureScreen: View {
     let show: PictureShow
@@ -64,6 +64,9 @@ private struct PictureScreen: View {
     @State private var readsWords = false
     /// Whether somebody went closer to it. A move is for looking around, then.
     @State private var isClose = false
+
+    /// What the bars take at each edge.
+    @State private var edges = EdgeInsets()
 
     /// The last one gets a neighbour once another picture is found.
     private struct Need: Equatable {
@@ -79,6 +82,9 @@ private struct PictureScreen: View {
             GeometryReader { pages(in: $0.size) }
                 .clipped()
                 .ignoresSafeArea()
+                .background {
+                    Color.clear.onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { edges = $0 }
+                }
                 .background { ground.ignoresSafeArea() }
                 .navigationTitle(show.slide?.title ?? "")
                 .navigationBarTitleDisplayMode(.inline)
@@ -131,7 +137,20 @@ private struct PictureScreen: View {
 
     private func page(_ slide: PictureShow.Slide) -> some View {
         ZStack {
-            if let look = show.looks[slide.id] {
+            if slide.showing != .picture {
+                MovingPage(
+                    showing: slide.showing, file: show.files[slide.id], state: state(of: slide),
+                    isInFront: slide.id == show.current
+                ) {
+                    withAnimation(.easeOut(duration: 0.2)) { isBare.toggle() }
+                } onZoom: { isClose in
+                    if slide.id == show.current { self.isClose = isClose }
+                } load: {
+                    Task { await show.ask() }
+                }
+                // The system's buttons for it aren't to lie below the bar.
+                .padding(slide.showing == .film ? edges : EdgeInsets())
+            } else if let look = show.looks[slide.id] {
                 ZoomingPicture(
                     picture: look, isInFront: slide.id == show.current,
                     readsWords: readsWords && slide.id == show.current
@@ -152,14 +171,20 @@ private struct PictureScreen: View {
                 ProgressView()
             }
         }
-        .accessibilityElement(children: .ignore)
+        // A film has the system's buttons in it.
+        .accessibilityElement(children: slide.showing == .picture ? .ignore : .contain)
         .accessibilityLabel(slide.spoken)
-        .accessibilityAddTraits(.isImage)
+        .accessibilityAddTraits(slide.showing == .picture ? .isImage : [])
         .accessibilityIdentifier("large-picture")
         .accessibilityAction(.escape) { show.close() }
         .accessibilityScrollAction { edge in
             if edge == .trailing { show.go(1) } else if edge == .leading { show.go(-1) }
         }
+    }
+
+    private func state(of slide: PictureShow.Slide) -> MovingPage.State {
+        if let bytes = show.waiting[slide.id] { return .waits(bytes) }
+        return show.missing.contains(slide.id) ? .missing : .loading
     }
 
     @ToolbarContentBuilder

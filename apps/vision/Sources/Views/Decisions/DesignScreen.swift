@@ -97,7 +97,7 @@ struct DesignScreen: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Close", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
-                ToolbarItem(placement: .topBarTrailing) { drawButton }
+                if option.showing == .picture { ToolbarItem(placement: .topBarTrailing) { drawButton } }
             }
         }
     #endif
@@ -133,7 +133,7 @@ struct DesignScreen: View {
             HStack(spacing: 12) {
                 takeButton
                 #if os(visionOS)
-                    drawButton.buttonStyle(RoundButtonStyle())
+                    if option.showing == .picture { drawButton.buttonStyle(RoundButtonStyle()) }
                 #endif
             }
         }
@@ -199,7 +199,9 @@ private struct DesignPage: View {
 
     var body: some View {
         ZStack {
-            if let picture {
+            if entry.options[index].showing != .picture {
+                MovingDesign(item: ThreadBoard.item(index, of: entry), isInFront: isInFront, onZoom: onZoom)
+            } else if let picture {
                 DesignCanvas(
                     picture: picture, marks: designs.sketch(on: index, of: entry)?.marks,
                     isDrawing: isDrawing, pen: pen
@@ -237,5 +239,27 @@ private struct DesignPage: View {
 
     private var look: DesignDesk.Look? {
         if case .there(let look) = designs[entry, index] { look } else { nil }
+    }
+}
+
+/// A film or a model among the designs. It comes once it's in front.
+private struct MovingDesign: View {
+    @Environment(AppModel.self) private var model
+    let item: ThreadBoard.CardItem?
+    let isInFront: Bool
+    let onZoom: (Bool) -> Void
+    @State private var file: URL?
+    @State private var isMissing = false
+
+    var body: some View {
+        MovingPage(
+            showing: item?.showing ?? .film, file: file, state: isMissing ? .missing : .loading,
+            isInFront: isInFront, onZoom: onZoom
+        )
+        .task(id: isInFront) {
+            guard isInFront, file == nil else { return }
+            let found = await model.board.file(of: item)
+            if !Task.isCancelled { (file, isMissing) = (found, found == nil) }
+        }
     }
 }

@@ -8,7 +8,7 @@ import OrderedJSON
 /// The JSON of A2UI's own code. The app has a `JSONValue` as well.
 typealias CoreValue = OrderedJSON.JSONValue
 
-/// What a surface can be made of: A2UI's own parts, and the four that bb adds.
+/// What a surface can be made of: A2UI's own parts, and the five that bb adds.
 enum SurfaceCatalog {
     private static let basic = "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"
 

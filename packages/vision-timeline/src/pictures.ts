@@ -1,6 +1,6 @@
 import type { ThreadTimelineResponse, TimelineRow } from "@bb/server-contract";
 import { displayAttachments } from "./messages.js";
-import { displayPicture, isCall } from "./runs.js";
+import { displayPicture, isCall, isMoving } from "./runs.js";
 import { isSentPicture, sentPictures } from "./sent.js";
 
 const MOST = 4;
@@ -26,7 +26,7 @@ export function describePictures(json: string, most = MOST): string {
   const sent = sentPictures(rows);
   const own = rows
     .flatMap((row) => picturesOf(row, sent))
-    .filter((source) => !/^https?:/iu.test(source))
+    .filter((source) => !/^https?:/iu.test(source) && !isMoving(source))
     .reverse();
   return JSON.stringify([...new Set(own)].slice(0, most));
 }

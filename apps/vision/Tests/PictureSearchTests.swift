@@ -53,7 +53,7 @@ struct PictureSearchTests {
     @Test func addsWhatIsFoundLater() {
         let show = PictureShow()
         let slides = ["a", "b"].map { PictureShow.Slide(place: "", source: $0) }
-        show.open(slides[1].id, among: slides) { _ in .gone }
+        show.open(slides[1].id, among: slides) { _, _ in .gone }
         #expect(show.left == 0 && !show.canGo(1))
         let more = PictureShow.Slide(place: "", source: "/lamps/c.png")
         show.add(more)

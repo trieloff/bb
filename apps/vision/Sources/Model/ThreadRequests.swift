@@ -162,6 +162,23 @@ extension ThreadBoard {
     static func answer(
         to call: Request, _ session: ServerSession
     ) async throws -> (data: Data, response: HTTPURLResponse?) {
+        let request = await urlRequest(for: call, session)
+        var (data, response) = try await URLSession.shared.data(for: request)
+        // bb connect and bb answer so before anything happens: while the tunnel
+        // comes back, or a plugin starts again.
+        for pause in [Duration.seconds(1), .seconds(3)] {
+            guard (response as? HTTPURLResponse)?.statusCode == 503 else { break }
+            try await Task.sleep(for: pause)
+            (data, response) = try await URLSession.shared.data(for: request)
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            throw RequestFailure(status: status, answer: data)
+        }
+        return (data, response as? HTTPURLResponse)
+    }
+
+    static func urlRequest(for call: Request, _ session: ServerSession) async -> URLRequest {
         await session.prepare()
         let url = session.profile.serverURL.appending(path: "api/v1/\(call.path)")
         var request = URLRequest(url: call.query.isEmpty ? url : url.appending(queryItems: call.query))
@@ -176,18 +193,6 @@ extension ThreadBoard {
         if let cookies = await session.cookieHeader() {
             request.setValue(cookies, forHTTPHeaderField: "cookie")
         }
-        var (data, response) = try await URLSession.shared.data(for: request)
-        // bb connect and bb answer so before anything happens: while the tunnel
-        // comes back, or a plugin starts again.
-        for pause in [Duration.seconds(1), .seconds(3)] {
-            guard (response as? HTTPURLResponse)?.statusCode == 503 else { break }
-            try await Task.sleep(for: pause)
-            (data, response) = try await URLSession.shared.data(for: request)
-        }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else {
-            throw RequestFailure(status: status, answer: data)
-        }
-        return (data, response as? HTTPURLResponse)
+        return request
     }
 }

@@ -10,16 +10,47 @@ extension Conversation {
     }
 
     func fetchFile(_ source: String, named name: String? = nil) async throws -> URL {
-        let hash = SHA256.hash(data: Data(source.utf8)).prefix(12)
-            .map { String(format: "%02x", $0) }.joined()
-        let folder = URL.temporaryDirectory.appending(path: "conversation/\(threadID)/\(hash)")
-        let known = try? FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: nil)
-        if let file = known?.first { return file }
+        let folder = folder(for: source)
+        if let file = Self.file(in: folder) { return file }
         var data = try await content(source)
         // One that came out empty isn't kept: it may come another time.
         if DrawnPicture.isDrawing(data), let drawn = try await DrawnPicture.png(of: data) { data = drawn }
         return try ThreadBoard.keep(data, as: name ?? Self.name(of: source, data), in: folder)
+    }
+
+    /// A film or a model, which goes straight to its file. Without being asked for, a large
+    /// one doesn't come.
+    func fetchLarge(_ source: String, isAsked: Bool) async throws -> URL {
+        let folder = folder(for: source)
+        if let file = Self.file(in: folder) { return file }
+        guard !source.hasPrefix("data:") else {
+            let name = "\(Showing(source).rawValue).\(Showing.ending(of: source))"
+            return try ThreadBoard.keep(try await content(source), as: name, in: folder)
+        }
+        let request: URLRequest =
+            if let request = ThreadBoard.webRequest(for: source) {
+                request
+            } else {
+                await ThreadBoard.urlRequest(
+                    for: ThreadBoard.request(for: source, threadID, projectID), session)
+            }
+        let file = try await LargeFile.fetch(request, isAsked: isAsked)
+        return try ThreadBoard.keep(file, as: Self.name(of: source), in: folder)
+    }
+
+    private func folder(for source: String) -> URL {
+        let hash = SHA256.hash(data: Data(source.utf8)).prefix(12)
+            .map { String(format: "%02x", $0) }.joined()
+        return .temporaryDirectory.appending(path: "conversation/\(threadID)/\(hash)")
+    }
+
+    private static func file(in folder: URL) -> URL? {
+        try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first
+    }
+
+    private static func name(of source: String) -> String {
+        let last = source.hasPrefix("data:") ? "" : (source as NSString).lastPathComponent
+        return String(source.contains("://") ? last.prefix { $0 != "?" && $0 != "#" } : last[...])
     }
 
     /// The system goes by a file's ending to tell what it is.
@@ -64,7 +95,7 @@ extension ThreadBoard {
     }
 
     /// What was attached is kept with the project, by a path of its own.
-    private static func request(
+    static func request(
         for path: String, _ threadID: String, _ projectID: String?
     ) -> Request {
         if path.hasPrefix(Conversation.onServer) {
@@ -130,9 +161,12 @@ struct AttachmentsView: View {
         if !attachments.isEmpty {
             VStack(alignment: alignment, spacing: 8) {
                 PictureStrip(
-                    pictures: attachments.images.enumerated().map { .init(source: $1, id: "\($0)") },
+                    pictures: attachments.images.enumerated().map { .init(source: $1, id: "\($0)") }
+                        + attachments.files.filter(\.isShown).map {
+                            .init(source: $0.path, label: $0.name, bytes: $0.sizeBytes, id: $0.path)
+                        },
                     alignment: alignment)
-                ForEach(attachments.files, id: \.self) { ConversationFile(file: $0) }
+                ForEach(attachments.files.filter { !$0.isShown }, id: \.self) { ConversationFile(file: $0) }
             }
         }
     }

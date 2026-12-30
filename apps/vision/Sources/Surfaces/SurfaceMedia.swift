@@ -24,10 +24,17 @@ extension SurfaceModel {
 /// The pictures of a surface go one after the other, as those of a thread do.
 extension SurfaceModel {
     /// Of two that are the same, each has a small copy of its own.
-    func slide(_ node: Node, _ address: String?, _ label: String, at place: String) -> PictureShow.Slide? {
+    func slide(
+        _ node: Node, _ address: String?, _ label: String, at place: String, showing: Showing = .picture
+    ) -> PictureShow.Slide? {
         source(address).map {
-            .init(place: "\(place) surface \(self.place?.index ?? 0) \(node.place)", source: $0, label: label)
+            .init(place: "\(place) surface \(self.place?.index ?? 0) \(node.place)", source: $0, label: label,
+                showing: showing)
         }
+    }
+
+    func movingSlide(_ node: Node, at place: String) -> PictureShow.Slide? {
+        node.moving.flatMap { slide(node, node.string(for: "url"), node.pictureWords, at: place, showing: $0) }
     }
 
     /// Those one can open, also behind other tabs. What's in a button or a dialog isn't with them.
@@ -36,6 +43,7 @@ extension SurfaceModel {
             switch node.type {
             case "Button", "Modal": []
             case "Image": node.isSmallPicture ? [] : [slide(node, node.string(for: "url"), node.pictureWords, at: place)]
+            case "Video", "Model": [movingSlide(node, at: place)]
             case "Compare":
                 ["before", "after"].map {
                     let side = node.json($0)
@@ -56,6 +64,13 @@ extension SurfaceModel {
 extension Node {
     fileprivate var pictureWords: String {
         explicitAccessibilityAttributes?.label ?? string(for: "description") ?? ""
+    }
+
+    /// What a `Video` or a `Model` is, by its address. Nil for one that's a page, or something
+    /// the app can't show.
+    var moving: Showing? {
+        let showing = string(for: "url").flatMap(Showing.told)
+        return showing == (type == "Model" ? .model : .film) ? showing : nil
     }
 
     /// One that's only a sign.
@@ -102,7 +117,7 @@ private struct LoadsPictures: ViewModifier {
     func body(content: Content) -> some View {
         content.task(id: sources) {
             for source in sources where [nil, .unreachable].contains(conversation.pictures[source]) {
-                let fate = await conversation.fate(of: source)
+                let fate = await conversation.tile(of: source)
                 if !Task.isCancelled { conversation.pictures[source] = fate }
             }
         }
@@ -138,7 +153,7 @@ struct SurfacePicture: View {
         Group {
             switch fate {
             case .there(let file, let shape): picture(file, shape)
-            case .gone, .unreachable: MissingPicture(words: words)
+            case .gone, .unreachable, .waits: MissingPicture(words: words)
             case nil: frame(4.0 / 3) { Rectangle().fill(Shade.hollow) }
             }
         }
@@ -335,7 +350,67 @@ struct SurfaceCompare: View {
     }
 }
 
-/// A film or a sound, which the system plays.
+/// A film or a model, as a tile that opens large.
+struct SurfaceMoving: View {
+    @Environment(\.displayScale) private var displayScale
+    @Environment(Conversation.self) private var conversation
+    @Environment(SurfaceModel.self) private var surface
+    @Environment(PictureShow.self) private var show: PictureShow?
+    @Environment(\.picturePlace) private var place
+    let node: Node
+    @State private var look: UIImage?
+
+    /// As high as those of a message.
+    private static let height = 220.0
+
+    var body: some View {
+        let slide = surface.movingSlide(node, at: place)
+        let source = slide?.id.source
+        let fate = source.map { conversation.pictures[$0] } ?? .gone
+        Group {
+            if fate == .gone {
+                MissingPicture(words: node.pictureWords)
+            } else if let slide, let source {
+                Button {
+                    OpensSlide(conversation: conversation, surface: surface, show: show, place: place)(slide, look)
+                } label: {
+                    tile(slide.showing, conversation.pictures.stills[source], conversation.pictures.shape(of: source), fate)
+                }
+                .buttonStyle(.plain)
+                .grows(slide.id)
+                .accessibilityIdentifier("surface-\(slide.showing.rawValue)")
+                .accessibilityLabel(
+                    slide.showing.spoken(node.pictureWords, seconds: conversation.pictures.stills[source]?.seconds))
+            }
+        }
+        .modifier(LoadsPictures(sources: source.map { [$0] } ?? []))
+    }
+
+    private func tile(
+        _ showing: Showing, _ still: Still?, _ shape: Double, _ fate: PictureFates.Fate?
+    ) -> some View {
+        let bytes: Int? = if case .waits(let bytes) = fate { bytes } else { nil }
+        let width = Self.height * shape
+        return Color.clear
+            .aspectRatio(shape, contentMode: .fit)
+            .overlay {
+                Rectangle().fill(Shade.hollow)
+                if let look { Image(uiImage: look).resizable().scaledToFill() }
+                ShowingSign(showing: showing, seconds: still?.seconds, bytes: bytes, hasStill: look != nil)
+            }
+            .clipShape(GalleryCard.shape)
+            .overlay { GalleryCard.shape.strokeBorder(.separator, lineWidth: 0.5) }
+            .frame(idealWidth: width, maxWidth: width)
+            .contentShape(GalleryCard.shape)
+            .lightsUp(in: GalleryCard.shape)
+            .task(id: still?.file) {
+                guard let file = still?.file else { return }
+                look = await PictureReader.image(in: file, fitting: max(width, Self.height) * displayScale)
+            }
+    }
+}
+
+/// A sound, or a film or model that isn't a file the app knows, which the system opens.
 struct SurfaceRecording: View {
     @Environment(Conversation.self) private var conversation
     @Environment(SurfaceModel.self) private var surface
@@ -345,7 +420,21 @@ struct SurfaceRecording: View {
     @State private var hasFailed = false
     @State private var shown: URL?
 
-    private var isFilm: Bool { node.type == "Video" }
+    private var symbol: String {
+        switch node.type {
+        case "Video": "play.rectangle"
+        case "Model": "cube"
+        default: "waveform"
+        }
+    }
+
+    private var name: String {
+        switch node.type {
+        case "Video": "Video"
+        case "Model": "3D model"
+        default: "Audio"
+        }
+    }
 
     var body: some View {
         let words = node.string(for: "description") ?? ""
@@ -354,10 +443,10 @@ struct SurfaceRecording: View {
                 if isLoading {
                     ProgressView().controlSize(.small)
                 } else {
-                    Image(systemName: hasFailed ? "exclamationmark.triangle" : isFilm ? "play.rectangle" : "waveform")
+                    Image(systemName: hasFailed ? "exclamationmark.triangle" : symbol)
                         .foregroundStyle(Shade.link)
                 }
-                Text(words.isEmpty ? isFilm ? "Video" : "Audio" : words).multilineTextAlignment(.leading)
+                Text(words.isEmpty ? name : words).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, GalleryCard.margin)

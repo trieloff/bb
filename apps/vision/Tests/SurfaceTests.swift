@@ -319,6 +319,22 @@ struct SurfaceTapTests {
         #expect(Set(slides.map(\.id)).count == 3)
     }
 
+    /// A page with a film on it is no film, and opens as before.
+    @Test func hasFilmsAndModelsAmongThem() throws {
+        let surface = try surface(
+            Server(),
+            """
+            {"createSurface":{"surfaceId":"s","components":[
+            {"id":"root","component":"Column","children":["tour","lamp","page"]},
+            {"id":"tour","component":"Video","url":"thread-storage:tour.mp4","description":"The tour"},
+            {"id":"lamp","component":"Model","url":"thread-storage:lamp.glb","description":"The lamp"},
+            {"id":"page","component":"Video","url":"https://example.com/watch?v=1"}]}}
+            """)
+        let slides = surface.slides(at: "row")
+        #expect(slides.map(\.showing) == [.film, .model])
+        #expect(slides.map(\.title) == ["The tour", "The lamp"])
+    }
+
     @Test func sendsAnotherAnswerAfterAChange() async throws {
         let server = Server()
         server.answers[Self.sendPath] = #"{"delivery":"queued","sent":null}"#

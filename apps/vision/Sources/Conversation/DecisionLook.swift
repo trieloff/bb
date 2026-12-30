@@ -50,17 +50,19 @@ struct DecisionLook: View {
         {
             return file
         }
+        guard Showing(question.images[index]) == .picture else { return nil }
         return try? await conversation.fetchFile(question.images[index])
     }
 
     /// The first of what the question is about.
     private func context(of question: Item, on card: DecisionInbox.Card?) async -> URL? {
         if let card, let item = card.items.first(where: { $0.kind == .question && $0.text == question.text }),
-            let pictures = card.questionPictures(of: item), let file = await model.board.picture(0, of: pictures)
+            let pictures = card.questionPictures(of: item), let first = ThreadBoard.item(0, of: pictures),
+            let file = await model.board.still(of: first)?.file
         {
             return file
         }
-        guard let first = question.context.first else { return nil }
+        guard let first = question.context.first, Showing(first) == .picture else { return nil }
         return try? await conversation.fetchFile(first)
     }
 

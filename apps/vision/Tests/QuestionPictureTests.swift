@@ -61,6 +61,8 @@ struct QuestionPictureTests {
         }
         #expect(query(.context(1)) == ["threadId=t", "itemId=q0", "contextIndex=1", "v=4000"])
         #expect(query(.option(1)) == ["threadId=t", "itemId=q0", "index=1", "v=4000"])
+        let still = ThreadBoard.request(for: .context(0), of: "q0", in: "t", posted: posted, isStill: true)
+        #expect(still.query.last == URLQueryItem(name: "still", value: "1"))
     }
 
     /// Also an icon that's as low as a badge.
