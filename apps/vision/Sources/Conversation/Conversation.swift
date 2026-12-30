@@ -127,19 +127,6 @@ final class Conversation {
         var isFresh: Bool { time.duration(to: .now) < .seconds(0.5) }
     }
 
-    /// What the person did, or is asked, that has the end of the conversation move.
-    struct Moment: Equatable {
-        var echo: Echo.ID?
-        var ask: String?
-        /// Whether something is attached in the message box.
-        var hasAttached = false
-    }
-
-    /// Whether the message box shows something attached.
-    @ObservationIgnored var hasAttached: () -> Bool = { false }
-
-    var moment: Moment { Moment(echo: echo?.id, ask: pending.ask?.id, hasAttached: hasAttached()) }
-
     /// What's known of the pictures in it.
     let pictures = PictureFates()
     @ObservationIgnored let session: ServerSession

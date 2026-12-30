@@ -109,9 +109,6 @@ struct MessageBox: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .onChange(of: scene, initial: true) { _, scene in settled = scene }
-        .onChange(of: conversation.map(ObjectIdentifier.init), initial: true) {
-            conversation?.hasAttached = { [weak composer] in composer?.showsAttached == true }
-        }
         .onChange(of: Waiting(place: place, entries: news?.entries ?? []), initial: true) { _, waiting in
             known.note(waiting.entries, at: waiting.place)
         }

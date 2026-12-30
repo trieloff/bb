@@ -1496,8 +1496,8 @@ once large. The rest is the system's, and what's done all day has none.
   drawn on its way. What it replaces is gone at once, so nothing hangs on an animation's end.
 - Animations of our own go through `.unlessStill`. The system's zoom fades by itself with
   Reduce Motion.
-- A thread only glides for what the person did or is asked. It's in its new place at once and only
-  drawn on its way, so no line is broken anew.
+- A thread only glides for a message just sent, and not far: the system's blur at its edges goes
+  along. It's in its new place at once and only drawn on its way, so no line is broken anew.
 - A Mac and Apple Vision Pro keep their own ways: there `grows` and `grown` do nothing.
 - A page that grew closes when it's pulled down. So don't use it for what needs that pull.
 - A sheet that's always dark says so with `colorScheme` for what's in it and
