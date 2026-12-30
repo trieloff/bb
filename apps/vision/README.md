@@ -1052,7 +1052,7 @@ ahead, so give one more time than a `timeout` of a few minutes then.
 writing, and keeps the result in `builds` under its commit. With changes that aren't
 committed, the name has a mark for them, such as `1a2b3c4d5e6f-changed-7a8b9c`. Whoever asks
 for the same again gets it without a build. What's in use stays, and for a day the latest of
-each checkout for each platform: twelve at most, and no more than 3 GB together, for which the
+each checkout for each platform: two at most, and no more than 1 GB together, for which the
 oldest go first. So one builds, and the others test:
 
 ```sh
